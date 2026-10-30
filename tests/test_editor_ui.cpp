@@ -1646,7 +1646,6 @@ int main() {
 
         const float TL   = 124.0f < (VH * 0.30f) ? 124.0f : (VH * 0.30f > 58.0f ? VH * 0.30f : 58.0f);
         const float ty   = VY + VH - TL;
-        const float TX0  = VX + 6.0f + 54.0f + 12.0f;
         const float TX1  = VX + VW - 10.0f;
 
         // The show's own duration, the way the strip computes it: holds plus
@@ -1659,6 +1658,9 @@ int main() {
         float dur = f0.hold_s + tr1.duration_s + f1.hold_s;
         const dai_show_plan *pl = dai_show_get_plan(sh);
         if (pl && dai_show_plan_duration(pl) > dur) dur = dai_show_plan_duration(pl);
+        char tmax[64];
+        std::snprintf(tmax, sizeof(tmax), "%.2f / %.2f s", (double)dur, (double)dur);
+        const float TX0  = VX + 6.0f + std::max(54.0f, dai_ui_text_width(ui, tmax)) + 12.0f;
         const float PPS = (TX1 - TX0) / dur;
 
         // The first figure's bar ends at its hold; the diamond is there, on
