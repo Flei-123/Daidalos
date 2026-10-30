@@ -15,6 +15,10 @@ function ojShopLayout(L) {
   return { u: u, x: (L.W - w) / 2, y: (L.H - h) / 2, w: w, h: h, size: 18 * u, rh: 34 * u, pad: 24 * u };
 }
 
+function ojShopRight(S) {
+  return S.x + S.w - S.pad;
+}
+
 function ojShopHeader(G, S, y, title) {
   gui.text(S.x + S.pad, y + 6 * S.u, title, 15 * S.u, OJ_COL.dim);
   gui.rect(S.x + S.pad, y + 26 * S.u, S.w - S.pad * 2, Math.max(1, S.u), OJ_COL.line);
@@ -28,16 +32,16 @@ function ojShopRow(G, S, y, n, it) {
   gui.text(c + 36 * S.u, y, it.name, S.size, G.owned[it.id] ? OJ_COL.dim : OJ_COL.text);
   gui.text(c + 250 * S.u, y, ojMoney(it.price), S.size, OJ_COL.text);
   gui.text(c + 360 * S.u, y, OJ_EFFECT[it.id] || "", S.size * 0.9, OJ_COL.dim);
-  gui.text(S.x + S.w - S.pad - ojTextW(st[0], S.size), y, st[0], S.size, st[1]);
+  gui.text(ojShopRight(S) - ojTextW(st[0], S.size), y, st[0], S.size, st[1]);
 }
 
 function ojShopDraw(G) {
   var L = ojUiScale(), S = ojShopLayout(L), u = S.u;
-  gui.rect(0, 0, L.W, L.H, 0x70000000);
-  ojPanel(S.x, S.y, S.w, S.h, u);
+  gui.rect(0, 0, L.W, L.H, OJ_COL.backdrop);
+  ojPanel(S.x, S.y, S.w, S.h, u, true);
   gui.text(S.x + S.pad, S.y + 18 * u, "JOB VAN - TOOLS AND GEAR", 28 * u, OJ_COL.gold);
   var m = "Cash " + ojMoney(G.money);
-  gui.text(S.x + S.w - S.pad - ojTextW(m, 22 * u), S.y + 22 * u, m, 22 * u, OJ_COL.text);
+  gui.text(ojShopRight(S) - ojTextW(m, 22 * u), S.y + 22 * u, m, 22 * u, OJ_COL.text);
   var rows = ojShopRows(), y = S.y + 70 * u, n = 0;
   y = ojShopHeader(G, S, y, "TOOLS");
   for (var i = 0; i < rows.length; i++) {

@@ -1,4 +1,4 @@
-var OJ_SCN = { name: "", hold: false, freezeAt: 0.62, frames: 0 };
+var OJ_SCN = { name: "", hold: false, freezeAt: 0.62, frames: 0, clean: false };
 
 function ojScnPose(G, x, y, z, yaw, pitch) {
   G.player.pos = [x, y, z]; G.player.yaw = yaw; G.player.pitch = pitch; G.player.mode = "walk";
@@ -111,11 +111,18 @@ function ojScnEnding(G) {
   ojScnPose(G, c[0], 0, c[2] - 4, -18, 6);
 }
 
+function ojScnTower(G) {
+  ojScnFace(G, 0, 7, 122, 0, 36, 0);
+  OJ_SCN.clean = true;
+  G.stopped = true;
+}
+
 function ojScenarioInit(G, name) {
   OJ_SCN.name = name;
   var c = G.plan.site.spawn.pos;
   if (name === "card") { ojScnPose(G, 0, 0, 104, 0, 17); return; }
   G.ui.card = false;
+  if (name === "tower") { ojScnTower(G); return; }
   if (name === "base") ojScnPose(G, 3, 0, 21, 8, 52);
   else if (name === "aim") ojScnAim(G);
   else if (name === "shop") {
@@ -141,5 +148,6 @@ function ojScenarioIntent(G, dt) {
 
 function ojScenarioFrame(G, name) {
   OJ_SCN.frames++;
+  if (OJ_SCN.clean) for (var id in ojN.hand) ojPark(ojN.hand[id]);
   if (OJ_SCN.hold && G.aim.progress >= OJ_SCN.freezeAt) { OJ_SCN.hold = false; G.stopped = true; }
 }

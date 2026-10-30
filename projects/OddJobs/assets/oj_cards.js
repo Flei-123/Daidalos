@@ -36,7 +36,7 @@ function ojJobCardDraw(G) {
   var L = ojUiScale(), u = L.u, ts = 30 * u, size = 19 * u, title = "JOB #1: DISMANTLE THE EIFFEL TOWER";
   var lines = ojCardText(G), B = ojCardBox(L, lines, title, ts, size);
   gui.rect(0, 0, L.W, L.H, 0x60000000);
-  ojPanel(B.x, B.y, B.w, B.h, u);
+  ojPanel(B.x, B.y, B.w, B.h, u, true);
   gui.text(B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  CONTRACT", 16 * u, OJ_COL.dim);
   gui.text(B.x + 40 * u, B.y + 46 * u, title, ts, OJ_COL.gold);
   ojCardLines(B, L, lines, size);
@@ -59,8 +59,8 @@ function ojEndingLines(G) {
 function ojEndingDraw(G) {
   var L = ojUiScale(), u = L.u, ts = 30 * u, size = 20 * u, title = "JOB DONE: THE EIFFEL TOWER IS GONE";
   var lines = ojEndingLines(G), B = ojCardBox(L, lines, title, ts, size);
-  gui.rect(0, 0, L.W, L.H, 0x80000000);
-  ojPanel(B.x, B.y, B.w, B.h, u);
+  gui.rect(0, 0, L.W, L.H, OJ_COL.backdrop);
+  ojPanel(B.x, B.y, B.w, B.h, u, true);
   gui.text(B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  JOB #1 COMPLETE", 16 * u, OJ_COL.dim);
   gui.text(B.x + 40 * u, B.y + 46 * u, title, ts, OJ_COL.gold);
   ojCardLines(B, L, lines, size);

@@ -48,8 +48,9 @@ var GLYPH = {
   "S": [[1, 6, 4, 1], [0, 4, 1, 2], [1, 3, 3, 1], [4, 1, 1, 2], [0, 0, 4, 1]],
   " ": []
 };
-function writeWord(word, parent, x, cy, cz, cell) {
-  var w = word.length * 6 * cell - cell, z0 = cz + w / 2;
+function writeWord(word, parent, x, cy, cz, width) {
+  var cell = width / (word.length * 6 - 1), z0 = cz + width / 2;
+  cy -= 3.5 * cell;
   for (var i = 0; i < word.length; i++) {
     var gl = GLYPH[word.charAt(i)] || [];
     for (var b = 0; b < gl.length; b++) {
@@ -131,9 +132,9 @@ function buildVan(site) {
   box("JobVan.Hood", vn, 0, 1.0, -2.4, 2.0, 1.1, 1.1, M.van);
   box("JobVan.Windshield", vn, 0, 1.95, -1.93, 1.9, 0.9, 0.06, M.glass);
   box("JobVan.Stripe", vn, 1.06, 1.05, 0.3, 0.04, 0.22, 4.4, M.sign);
-  box("JobVan.Door", vn, 1.06, 1.45, -0.6, 0.03, 1.6, 1.1, M.bed);
-  box("JobVan.SignPanel", vn, 1.07, 2.1, 0.75, 0.04, 0.9, 2.9, M.tire);
-  writeWord("ODD JOBS", vn, 1.11, 1.82, 0.75, 0.075);
+  box("JobVan.Door", vn, 1.06, 1.45, -1.25, 0.03, 1.6, 1.1, M.bed);
+  box("JobVan.SignPanel", vn, 1.07, 2.05, 0.93, 0.04, 0.8, 2.85, M.tire);
+  writeWord("ODD JOBS", vn, 1.11, 2.05, 0.93, 2.55);
   box("JobVan.Bumper", vn, 0, 0.45, -2.98, 2.1, 0.25, 0.08, M.bed);
   box("JobVan.Beacon", vn, 0, 2.72, 0.3, 0.9, 0.12, 0.3, M.sign);
   var wz = [-2.0, 1.7];
@@ -220,7 +221,7 @@ function buildEnvironment(plan) {
   buildLadder(props);
   buildLift(props);
   buildDrone(props);
-  cyl("Prop.AimMarker", props, 0, PARK, 0, 0.16, 0.05, M.marker, 12);
+  node.setVec(grp("Prop.AimMarker", props), "transform.position", 0, PARK, 0);
   buildHands(props);
   var sun = editor.add("Sun");
   node.setNum(sun, "renderer.enabled", 0);

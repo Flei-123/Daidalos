@@ -7,7 +7,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECT = os.path.join(ROOT, "projects", "OddJobs")
 RUNTIME = os.path.join(ROOT, "build", "daidalos_runtime")
-SCENES = ("scenes/eiffel.daiscene", "assets/Scenes/eiffel.daidalos")
+SCENE = "assets/Scenes/eiffel.daidalos"
 SCRIPT_RE = re.compile(r"^(\s*script\s+)oj_game\.js\{[^}\n]*\}", re.M)
 
 
@@ -24,17 +24,14 @@ def make_copy(fields, width=None, height=None, tag="oj"):
     work = tempfile.mkdtemp(prefix="%s-" % tag)
     proj = os.path.join(work, "OddJobs")
     shutil.copytree(PROJECT, proj, ignore=shutil.ignore_patterns("saves"))
-    for rel in SCENES:
-        path = os.path.join(proj, rel)
-        if not os.path.exists(path):
-            continue
-        with open(path) as f:
-            text = f.read()
-        text, n = SCRIPT_RE.subn(lambda m: m.group(1) + field_text(fields), text)
-        if n != 1:
-            raise RuntimeError("GameLogic script field not found in %s" % rel)
-        with open(path, "w") as f:
-            f.write(text)
+    path = os.path.join(proj, SCENE)
+    with open(path) as f:
+        text = f.read()
+    text, n = SCRIPT_RE.subn(lambda m: m.group(1) + field_text(fields), text)
+    if n != 1:
+        raise RuntimeError("GameLogic script field not found in %s" % SCENE)
+    with open(path, "w") as f:
+        f.write(text)
     if width and height:
         boot = os.path.join(proj, "boot.cfg")
         with open(boot) as f:

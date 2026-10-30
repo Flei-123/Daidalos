@@ -9,7 +9,7 @@ Rules for every module: English only (the repo runs a no-German CI guard). No co
 | module | owns these files and only these |
 |---|---|
 | **engine** | `include/dai_script.h` (append only), `src/dai_script.cpp`, `include/dai_store_host.inl` (new), `examples/runtime_main.cpp`, `examples/editor_demo.cpp`, `tests/test_script.cpp`, `docs/SCRIPTING.md` (new sections "Including files" and "Saving") |
-| **tower** | `projects/OddJobs/assets/oj_tower_plan.js`, `examples/scripts/oddjobs_eiffel.js`, `projects/OddJobs/assets/materials/oj_*.daimat`, `tools/oddjobs_scene.py`, the generated `projects/OddJobs/scenes/eiffel.daiscene` and `projects/OddJobs/assets/Scenes/eiffel.daidalos` |
+| **tower** | `projects/OddJobs/assets/oj_tower_plan.js`, `examples/scripts/oddjobs_eiffel.js`, `projects/OddJobs/assets/materials/oj_*.daimat`, `tools/oddjobs_scene.py`, the generated `projects/OddJobs/assets/Scenes/eiffel.daidalos` (the one scene; boot.cfg and the editor both load it) |
 | **gameplay** | `projects/OddJobs/assets/oj_game.js`, `oj_state.js`, `oj_rules.js`, `oj_player.js`, `oj_input.js`, `oj_girders.js`, `oj_shop_logic.js`, `oj_save.js`, `oj_selftest.js` (all in `projects/OddJobs/assets/`) |
 | **ui** | `projects/OddJobs/assets/oj_hud.js`, `oj_shop_ui.js`, `oj_cards.js`, `oj_autoplay.js`, `oj_scenario.js`, `tools/oddjobs_check.py`, `tools/oddjobs_shots.py`, `projects/OddJobs/README.md`, and the two OddJobs blocks added to `tools/run_tests.sh` |
 
@@ -86,7 +86,7 @@ The `PLAN` object:
 
 ## 3. tower → gameplay, ui: node names in the scene
 
-`examples/scripts/oddjobs_eiffel.js` builds the scene through the bridge using the FEEDING HALL helper style, and `tools/oddjobs_scene.py` runs it with `build/modeling_shot --serve` and saves the scene to both paths. The game finds nodes by these exact names:
+`examples/scripts/oddjobs_eiffel.js` builds the scene through the bridge using the FEEDING HALL helper style, and `tools/oddjobs_scene.py` runs it with `build/modeling_shot --serve` and saves the scene to that path. The game finds nodes by these exact names:
 
 | name | what it is |
 |---|---|
@@ -97,7 +97,7 @@ The `PLAN` object:
 | `Ground` | ground box, top surface at y = 0, about 240 × 240 m, plus paths and grass patches |
 | `ScrapTruck` | group at `site.truck.pos`. `ScrapTruck.Bed` is the open bed whose top surface is at `site.truck.bed` |
 | `JobVan` | group at `site.van.pos`. Its side carries a sign written in 5×7 bar glyphs reading `ODD JOBS` |
-| `Prop.Ladder`, `Prop.Lift`, `Prop.Drone`, `Prop.AimMarker` | parked at y = −60 and positioned by gameplay. `Prop.Lift` is a group: deck plus scissor arms |
+| `Prop.Ladder`, `Prop.Lift`, `Prop.Drone`, `Prop.AimMarker` | parked at y = −60 and positioned by gameplay. `Prop.Lift` is a group: deck plus scissor arms. `Prop.AimMarker` is an empty anchor; the visible bolt highlight is a thin outline ring drawn by `oj_hud.js` |
 | `Prop.Hand.<toolId>` | one small first-person tool model per tool id (see §4), parked at y = −60 |
 | `Sun` | `light.mode 3` |
 | `Main Camera` | `camera.enabled 1`, tag `MainCamera`, fov 70 |

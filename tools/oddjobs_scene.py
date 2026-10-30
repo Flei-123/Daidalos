@@ -13,7 +13,7 @@ from daibridge import Bridge, read_sources
 PLAN = "projects/OddJobs/assets/oj_tower_plan.js"
 BUILDER = "examples/scripts/oddjobs_eiffel.js"
 PROJECT = "projects/OddJobs"
-OUTPUTS = ["projects/OddJobs/scenes/eiffel.daiscene", "projects/OddJobs/assets/Scenes/eiffel.daidalos"]
+OUTPUT = "projects/OddJobs/assets/Scenes/eiffel.daidalos"
 NODE_LIMIT = 3400
 VIEWS = [
     ("front", [0, 30, 72], [0, 36, 0], 62),
@@ -71,13 +71,12 @@ def build(port, preview):
         if info["nodes"] > NODE_LIMIT:
             print("error: %d nodes above the budget of %d" % (info["nodes"], NODE_LIMIT))
             return 1
-        for out in OUTPUTS:
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            saved = b.save(os.path.abspath(out))
-            if not saved.get("ok"):
-                print("error: could not save %s: %r" % (out, saved.get("error")))
-                return 1
-            print("saved %s" % out)
+        os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+        saved = b.save(os.path.abspath(OUTPUT))
+        if not saved.get("ok"):
+            print("error: could not save %s: %r" % (OUTPUT, saved.get("error")))
+            return 1
+        print("saved %s" % OUTPUT)
         if preview:
             os.makedirs(preview, exist_ok=True)
             for name, eye, target, fov in VIEWS:

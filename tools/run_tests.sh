@@ -666,7 +666,7 @@ if [ -x build/daidalos_runtime ] && command -v python3 >/dev/null 2>&1; then
     TOTAL_PASS=$((TOTAL_PASS + P - F))
     TOTAL_FAIL=$((TOTAL_FAIL + F))
     if [ "$RC" = "0" ] && [ "$F" = "0" ] && [ "$P" != "0" ]; then
-        printf '%-20s %3s/%-3s  ok  (%s/oj-0[1-7]-*.png, wide-oj-*)\n' "oddjobs_shots" "$P" "$F" "$SHOTS"
+        printf '%-20s %3s/%-3s  ok  (%s/oj-0[0-7]-*.png, wide-oj-*)\n' "oddjobs_shots" "$P" "$F" "$SHOTS"
         [ "$VERBOSE" = "1" ] && printf '%s\n' "$OUT" | sed 's/^/    /'
     else
         FAILED="$FAILED oddjobs_shots"

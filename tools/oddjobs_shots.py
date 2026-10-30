@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oddjobs_run as R
 
-SHOTS = [("01", "card"), ("02", "base"), ("03", "aim"), ("04", "shop"), ("05", "truck"), ("06", "half"), ("07", "ending")]
+SHOTS = [("00", "tower"), ("01", "card"), ("02", "base"), ("03", "aim"), ("04", "shop"), ("05", "truck"), ("06", "half"), ("07", "ending")]
 SIZES = [("", 1280, 720), ("wide-", 1920, 1080)]
 FRAMES = 150
 

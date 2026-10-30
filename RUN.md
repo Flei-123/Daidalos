@@ -545,9 +545,9 @@ tools/build_runtime.sh linux                 # build/daidalos_runtime, ends in "
 build/daidalos_runtime projects/OddJobs      # play: Enter, WASD, mouse, hold LMB, E, Space, C
 build/daidalos_runtime projects/OddJobs --headless 600 --save-dir /tmp/oj   # no window
 python3 tools/oddjobs_check.py               # autoplay x2 + load, ends in "ok: 18 checks, 0 failures"
-python3 tools/oddjobs_shots.py               # 14 PNGs in .gauntlet-shots, ends in "ok: 15 checks, 0 failures"
+python3 tools/oddjobs_shots.py               # 16 PNGs in .gauntlet-shots, ends in "ok: 17 checks, 0 failures"
 ```
 
 The scene is generated: `python3 tools/oddjobs_scene.py` (needs `tools/build_modeling_shot.sh`) rebuilds
-`projects/OddJobs/scenes/eiffel.daiscene` from `assets/oj_tower_plan.js`. Controls and the check are described in
+`projects/OddJobs/assets/Scenes/eiffel.daidalos` (the one scene the runtime and the editor load) from `assets/oj_tower_plan.js`. Controls and the check are described in
 `projects/OddJobs/README.md`. The check takes about 1.5 minutes, the screenshots about 1 minute.

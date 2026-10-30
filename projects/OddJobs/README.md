@@ -35,20 +35,20 @@ Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 s
 python3 tools/oddjobs_shots.py
 ```
 
-Writes `.gauntlet-shots/oj-01-card.png` ... `oj-07-ending.png` at 1280x720 and `wide-oj-*.png` at 1920x1080 through the runtime's `--shot`, then runs `tools/shot_guard.py` on them.
+Writes `.gauntlet-shots/oj-00-tower.png` (the intact tower from about 120 m, no HUD), `oj-01-card.png` ... `oj-07-ending.png` at 1280x720 and `wide-oj-*.png` at 1920x1080 through the runtime's `--shot`, then runs `tools/shot_guard.py` on them.
 
 Both run inside `tools/run_tests.sh`.
 
 ## Behaviour fields
 
-`GameLogic` carries `oj_game.js{...}`: `autoplay`, `seed`, `fresh` (ignore the save), `autoSteps` (simulation steps per frame), `stopAt` (save and stop at this many simulated seconds), `selfTest`, `shot` (`card`, `base`, `aim`, `shop`, `truck`, `half`, `ending`), `mouseSens`.
+`GameLogic` carries `oj_game.js{...}`: `autoplay`, `seed`, `fresh` (ignore the save), `autoSteps` (simulation steps per frame), `stopAt` (save and stop at this many simulated seconds), `selfTest`, `shot` (`tower`, `card`, `base`, `aim`, `shop`, `truck`, `half`, `ending`), `mouseSens`.
 
 ## Files
 
 | file | what |
 |---|---|
 | `assets/oj_tower_plan.js` | the tower: girders, bolts, structure graph, site layout |
-| `examples/scripts/oddjobs_eiffel.js`, `tools/oddjobs_scene.py` | build `scenes/eiffel.daiscene` from the plan over the bridge |
+| `examples/scripts/oddjobs_eiffel.js`, `tools/oddjobs_scene.py` | build `assets/Scenes/eiffel.daidalos` (the only scene, used by the runtime and the editor) from the plan over the bridge |
 | `assets/oj_game.js` | the behaviour: fields, includes, init and frame |
 | `assets/oj_state.js`, `oj_rules.js`, `oj_player.js`, `oj_input.js`, `oj_girders.js`, `oj_shop_logic.js`, `oj_save.js` | gameplay |
 | `assets/oj_hud.js`, `oj_shop_ui.js`, `oj_cards.js` | HUD, progress ring, shop, job card, ending |
