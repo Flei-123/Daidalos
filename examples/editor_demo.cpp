@@ -38,6 +38,7 @@
 #include <dirent.h>
 #include "dai_prelude.h"
 #include "dai_native.h"
+#include "dai_store_host.inl"
 #endif
 
 #include <atomic>
@@ -1391,6 +1392,34 @@ static void editor_audio_listener(const double *pos, const double *fwd, void *) 
 static dai_script_audio_host g_editor_audio_host = { editor_audio_play, editor_audio_stop,
                                                      editor_audio_listener, nullptr };
 
+static char *editor_include_read(const char *path, size_t *len, void *) {
+    if (!g_assets_dir[0]) return nullptr;
+    std::string full = std::string(g_assets_dir) + "/" + path;
+    FILE *f = std::fopen(full.c_str(), "rb");
+    if (!f) return nullptr;
+    std::fseek(f, 0, SEEK_END);
+    long n = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    char *out = n >= 0 ? (char *)std::malloc((size_t)n + 1) : nullptr;
+    if (out && n > 0 && std::fread(out, 1, (size_t)n, f) != (size_t)n) { std::free(out); out = nullptr; }
+    std::fclose(f);
+    if (!out) return nullptr;
+    out[n] = 0;
+    *len = (size_t)n;
+    return out;
+}
+
+static void editor_include_release(char *data, void *) { std::free(data); }
+
+static dai_script_include_host g_editor_include_host = { editor_include_read, editor_include_release, nullptr };
+static dai_store_dir g_editor_store_dir;
+
+static std::string editor_save_dir() {
+    if (g_project) return std::string(dai_project_path(g_project)) + "/saves";
+    if (!g_assets_dir[0]) return std::string();
+    return std::string(g_assets_dir) + "/../saves";
+}
+
 static void scripts_start() {
     scripts_stop();
     if (!g_scene_doc) return;
@@ -1506,6 +1535,12 @@ static void scripts_start() {
             dai_script_bind_gui(s, &g_gui_host);
             editor_audio_ensure();
             if (g_play_audio) dai_script_bind_audio(s, &g_editor_audio_host);
+            dai_script_bind_include(s, &g_editor_include_host);
+            {
+                g_editor_store_dir.dir = editor_save_dir();
+                dai_script_store_host sh = dai_store_dir_host(&g_editor_store_dir);
+                dai_script_bind_store(s, &sh);
+            }
             if (dai_script_load(s, full, err, sizeof(err)) != DAI_OK) {
                 std::printf("script %s: %s\n", path.c_str(), err);
                 if (g_panels_for_log) {

@@ -33,6 +33,11 @@ struct dai_script {
     int has_audio = 0;
     dai_script_fx_host fx{};
     int has_fx = 0;
+    dai_script_include_host inc{};
+    int has_include = 0;
+    std::vector<std::string> included;
+    dai_script_store_host store{};
+    int has_store = 0;
     std::string last_path;
     uint32_t errors = 0;
 };
@@ -1102,5 +1107,132 @@ void dai_script_anim_event(dai_script *s, const char *event, const char *clip, d
     }
     JS_FreeValue(s->ctx, handlers);
     JS_FreeValue(s->ctx, anim);
+    JS_FreeValue(s->ctx, global);
+}
+
+
+namespace {
+
+const size_t kStoreMax = 256 * 1024;
+
+bool include_path_ok(const std::string &p) {
+    if (p.empty() || p.size() > 512) return false;
+    if (p[0] == '/' || p.find('\\') != std::string::npos || p.find(':') != std::string::npos) return false;
+    size_t start = 0;
+    while (start <= p.size()) {
+        size_t end = p.find('/', start);
+        if (end == std::string::npos) end = p.size();
+        if (p.compare(start, end - start, "..") == 0 && end - start == 2) return false;
+        start = end + 1;
+    }
+    return true;
+}
+
+std::string first_stack_line(JSContext *ctx, JSValueConst e) {
+    JSValue stack = JS_GetPropertyStr(ctx, e, "stack");
+    std::string out = JS_IsUndefined(stack) ? std::string() : str(ctx, stack);
+    JS_FreeValue(ctx, stack);
+    size_t b = out.find_first_not_of(" \t\n");
+    if (b == std::string::npos) return std::string();
+    size_t e2 = out.find('\n', b);
+    return out.substr(b, e2 == std::string::npos ? std::string::npos : e2 - b);
+}
+
+JSValue js_include(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    if (!s->has_include || !s->inc.read) return JS_ThrowPlainError(ctx, "include: not available");
+    std::string path = argc >= 1 && JS_IsString(argv[0]) ? str(ctx, argv[0]) : std::string();
+    if (!include_path_ok(path)) return JS_ThrowPlainError(ctx, "include: bad path");
+    for (size_t i = 0; i < s->included.size(); ++i)
+        if (s->included[i] == path) return JS_TRUE;
+    size_t len = 0;
+    char *code = s->inc.read(path.c_str(), &len, s->inc.user);
+    if (!code) return JS_ThrowPlainError(ctx, "include: cannot read %s", path.c_str());
+    std::string text(code, len);
+    if (s->inc.release) s->inc.release(code, s->inc.user);
+    s->included.push_back(path);
+    JSValue v = JS_Eval(ctx, text.c_str(), text.size(), path.c_str(), JS_EVAL_TYPE_GLOBAL);
+    if (!JS_IsException(v)) { JS_FreeValue(ctx, v); return JS_TRUE; }
+    for (size_t i = 0; i < s->included.size(); ++i)
+        if (s->included[i] == path) { s->included.erase(s->included.begin() + (long)i); break; }
+    JSValue e = JS_GetException(ctx);
+    std::string msg = str(ctx, e);
+    std::string where = first_stack_line(ctx, e);
+    JS_FreeValue(ctx, e);
+    if (!where.empty()) msg += " (" + where + ")";
+    return JS_ThrowPlainError(ctx, "include %s: %s", path.c_str(), msg.c_str());
+}
+
+bool store_key_ok(const std::string &k) {
+    if (k.empty() || k.size() > 48) return false;
+    for (char c : k) {
+        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                  c == '_' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+bool store_key(JSContext *ctx, int argc, JSValueConst *argv, std::string &key) {
+    key = argc >= 1 && JS_IsString(argv[0]) ? str(ctx, argv[0]) : std::string();
+    if (store_key_ok(key)) return true;
+    JS_ThrowTypeError(ctx, "store: bad key");
+    return false;
+}
+
+JSValue js_store_get(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    std::string key;
+    if (!store_key(ctx, argc, argv, key)) return JS_EXCEPTION;
+    if (!s->has_store || !s->store.read) return JS_NULL;
+    std::string buf(kStoreMax + 1, '\0');
+    int n = s->store.read(key.c_str(), &buf[0], buf.size(), s->store.user);
+    if (n < 0 || (size_t)n > kStoreMax) return JS_NULL;
+    return JS_NewStringLen(ctx, buf.data(), (size_t)n);
+}
+
+JSValue js_store_set(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    std::string key;
+    if (!store_key(ctx, argc, argv, key)) return JS_EXCEPTION;
+    if (!s->has_store || !s->store.write || argc < 2) return JS_FALSE;
+    size_t len = 0;
+    const char *v = JS_ToCStringLen(ctx, &len, argv[1]);
+    if (!v) return JS_EXCEPTION;
+    int ok = len <= kStoreMax && s->store.write(key.c_str(), v, len, s->store.user);
+    JS_FreeCString(ctx, v);
+    return ok ? JS_TRUE : JS_FALSE;
+}
+
+JSValue js_store_remove(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    std::string key;
+    if (!store_key(ctx, argc, argv, key)) return JS_EXCEPTION;
+    if (!s->has_store || !s->store.remove) return JS_FALSE;
+    return s->store.remove(key.c_str(), s->store.user) ? JS_TRUE : JS_FALSE;
+}
+
+} // namespace
+
+void dai_script_bind_include(dai_script *s, const dai_script_include_host *host) {
+    if (!s || !host) return;
+    s->inc = *host;
+    s->has_include = 1;
+    s->included.clear();
+    JSValue global = JS_GetGlobalObject(s->ctx);
+    JS_SetPropertyStr(s->ctx, global, "include", JS_NewCFunction(s->ctx, js_include, "include", 1));
+    JS_FreeValue(s->ctx, global);
+}
+
+void dai_script_bind_store(dai_script *s, const dai_script_store_host *host) {
+    if (!s || !host) return;
+    s->store = *host;
+    s->has_store = 1;
+    JSValue global = JS_GetGlobalObject(s->ctx);
+    JSValue st = JS_NewObject(s->ctx);
+    JS_SetPropertyStr(s->ctx, st, "get", JS_NewCFunction(s->ctx, js_store_get, "get", 1));
+    JS_SetPropertyStr(s->ctx, st, "set", JS_NewCFunction(s->ctx, js_store_set, "set", 2));
+    JS_SetPropertyStr(s->ctx, st, "remove", JS_NewCFunction(s->ctx, js_store_remove, "remove", 1));
+    JS_SetPropertyStr(s->ctx, global, "store", st);
     JS_FreeValue(s->ctx, global);
 }

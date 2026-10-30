@@ -342,6 +342,21 @@ DAI_API dai_result dai_script_call(dai_script *s, const char *fn, char *err, siz
 /* How many times a script error has been swallowed - a HUD can show it. */
 DAI_API uint32_t dai_script_error_count(const dai_script *s);
 
+typedef struct dai_script_include_host {
+    char *(*read)(const char *path, size_t *len, void *user);
+    void  (*release)(char *data, void *user);
+    void  *user;
+} dai_script_include_host;
+DAI_API void dai_script_bind_include(dai_script *s, const dai_script_include_host *host);
+
+typedef struct dai_script_store_host {
+    int  (*read)(const char *key, char *out, size_t cap, void *user);
+    int  (*write)(const char *key, const char *value, size_t len, void *user);
+    int  (*remove)(const char *key, void *user);
+    void *user;
+} dai_script_store_host;
+DAI_API void dai_script_bind_store(dai_script *s, const dai_script_store_host *host);
+
 #ifdef __cplusplus
 }
 #endif

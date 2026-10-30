@@ -345,3 +345,61 @@ a string - which made `typeof v === "number"` false and every tuned number fall
 back to its default. A game that is subtly different from what the editor
 showed is worse than one that does not start; `tools/innen_walk.py` walks a
 player through three rooms in the real runtime to keep it honest.
+
+
+## Including files
+
+Every behaviour runs in its own JS context, so a game that is more than one
+file pulls its other files in with `include`:
+
+```js
+include("oj_rules.js");
+include("lib/math.js");
+```
+
+- The path is relative to the project's `assets/` folder, never to the file
+  that calls `include`. In the exported game it is read out of the archive, so
+  an include that works in the editor works in the shipped build.
+- The file is evaluated in the caller's global scope: its functions, `var`s and
+  top level `let`/`const` are visible to the caller and to every file included
+  after it.
+- Each path runs once per behaviour. A second `include` of the same path
+  returns `true` without evaluating it again, so two files may both include a
+  shared helper.
+- An absolute path, a `..` segment, a backslash or a drive letter throws
+  `include: bad path`.
+- A missing file, a syntax error or a top level throw raises an `Error` whose
+  message names the file (`include oj_rules.js: ...`), so the runtime log says
+  which file broke. A file that failed is not marked as included.
+
+A host that does not bind it (`dai_script_bind_include`) leaves `include`
+undefined.
+
+## Saving
+
+`store` keeps strings between runs, one file per key:
+
+```js
+store.set("job1", JSON.stringify(game));   // true / false
+var text = store.get("job1");              // the string, or null
+store.remove("job1");                      // true / false
+```
+
+- A key is 1 to 48 characters of `A-Z a-z 0-9 _ -`. Anything else throws
+  `store: bad key`.
+- A value is a string of up to 256 KiB (UTF-8). `set` answers `false` for a
+  larger one and leaves the old value alone.
+- A key becomes `<save dir>/<key>.sav`. A write goes to `<key>.tmp` first and is
+  renamed over the old file, so a crash never leaves half a save behind. The
+  directory is created on the first write.
+
+Where the save dir is:
+
+| host | save dir |
+|---|---|
+| runtime | `--save-dir DIR`, else `$DAI_SAVE_DIR`, else `<project dir>/saves`, else `<exe dir>/saves` |
+| editor | `<project>/saves` |
+
+The runtime prints `save dir: <path>` once at start-up. The shared
+implementation is `include/dai_store_host.inl`; a host that does not call
+`dai_script_bind_store` leaves `store` undefined.

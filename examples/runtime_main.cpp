@@ -60,6 +60,7 @@
 // document stores the SHAPE, and building it is the host's job in the editor
 // and here alike.
 #include "dai_blockout_host.inl"
+#include "dai_store_host.inl"
 #endif
 
 #include <chrono>
@@ -349,6 +350,20 @@ static dai_doc_sync  *g_sync = nullptr;
 // samples itself, which is fine for a project folder and is the one thing a
 // .dpk cannot do yet - the log says so rather than failing silently.
 static std::string        g_project_dir;      /* "" when we run from an archive */
+
+static std::string g_save_dir;
+
+static std::string rt_pick_save_dir(const char *cli, const char *self) {
+    if (cli && *cli) return cli;
+    const char *env = std::getenv("DAI_SAVE_DIR");
+    if (env && *env) return env;
+    if (!g_project_dir.empty()) return g_project_dir + "/saves";
+    std::string exe = self ? self : "";
+    size_t sl = exe.find_last_of("/\\");
+    if (sl == std::string::npos) return "saves";
+    return exe.substr(0, sl) + "/saves";
+}
+
 static dai_audio_backend *g_audio = nullptr;
 static std::string        g_audio_root;
 
@@ -1082,6 +1097,22 @@ static dai_script_play_host g_play_host = {
 struct RunningScript { dai_script *s; std::string path; };
 static std::vector<RunningScript> g_running;
 
+static char *rt_include_read(const char *path, size_t *len, void *) {
+    std::string vpath = std::string("assets/") + path;
+    size_t n = 0;
+    void *bytes = dai_vfs_read(vpath.c_str(), &n);
+    if (!bytes) return nullptr;
+    char *out = (char *)std::malloc(n + 1);
+    if (out) { std::memcpy(out, bytes, n); out[n] = 0; *len = n; }
+    dai_vfs_free(bytes);
+    return out;
+}
+
+static void rt_include_release(char *data, void *) { std::free(data); }
+
+static dai_script_include_host g_include_host = { rt_include_read, rt_include_release, nullptr };
+static dai_store_dir g_store_dir;
+
 // The node's `script` field, in the editor's own format:
 //   "a.js{target=Box};b.js"   path plus the references assigned in the
 //                             inspector, which arrive as `params`.
@@ -1218,6 +1249,12 @@ static void scripts_start(void) {
             dai_script_bind_gui(s, &g_gui_host);
             if (g_audio) dai_script_bind_audio(s, &g_audio_host);
             dai_script_bind_fx(s, &g_fx_host);
+            dai_script_bind_include(s, &g_include_host);
+            {
+                g_store_dir.dir = g_save_dir;
+                dai_script_store_host sh = dai_store_dir_host(&g_store_dir);
+                dai_script_bind_store(s, &sh);
+            }
             // The node the behaviour is ON, so a script can move itself
             // without looking its own name up.
             dai_script_set_number(s, "self", (double)(uint32_t)all[k]);
@@ -1369,14 +1406,16 @@ int main(int argc, char **argv) {
     // pulled out of the mixer and written to a WAV at the end. That is how a
     // build server hears a game - the pictures already have --shot.
     const char *audio_dump = nullptr;
+    const char *save_dir_arg = nullptr;
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--headless") { headless_frames = (i + 1 < argc) ? std::atoi(argv[++i]) : 120; }
         else if (a == "--shot") { shot_path = (i + 1 < argc) ? argv[++i] : nullptr; }
         else if (a == "--audio-dump") { audio_dump = (i + 1 < argc) ? argv[++i] : nullptr; }
+        else if (a == "--save-dir") { save_dir_arg = (i + 1 < argc) ? argv[++i] : nullptr; }
         else if (a == "--help" || a == "-h") {
             rt_log("usage: %s [project-dir | archive.dpk] [--headless <frames>] "
-                   "[--shot <file.ppm>] [--audio-dump <file.wav>]", argv[0]);
+                   "[--shot <file.ppm>] [--audio-dump <file.wav>] [--save-dir <dir>]", argv[0]);
             return 0;
         } else if (!source) source = argv[i];
     }
@@ -1418,6 +1457,9 @@ int main(int argc, char **argv) {
         rt_log("usage: %s [project-dir | archive.dpk] [--headless <frames>]", argv[0]);
         return 1;
     }
+
+    g_save_dir = rt_pick_save_dir(save_dir_arg, self);
+    rt_log("save dir: %s", g_save_dir.c_str());
 
     // ---- how to start
     dai_boot_config cfg = dai_boot_config_default();

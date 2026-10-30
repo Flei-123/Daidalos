@@ -5,8 +5,13 @@
 #include "dai_script.h"
 #include "dai_ui.h"
 #include "dai_font.h"
+#include "dai_store_host.inl"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #include <string>
 
 static int g_fail = 0, g_pass = 0;
@@ -25,6 +30,210 @@ static uint32_t verts(dai_ui *ui) {
 static void write_file(const std::string &path, const char *text) {
     FILE *f = std::fopen(path.c_str(), "wb");
     if (f) { std::fwrite(text, 1, std::strlen(text), f); std::fclose(f); }
+}
+
+static bool file_exists(const std::string &path) {
+    FILE *f = std::fopen(path.c_str(), "rb");
+    if (f) std::fclose(f);
+    return f != nullptr;
+}
+
+static std::string g_inc_dir;
+static int g_inc_reads = 0;
+
+static char *inc_read(const char *path, size_t *len, void *) {
+    ++g_inc_reads;
+    std::string full = g_inc_dir + "/" + path;
+    FILE *f = std::fopen(full.c_str(), "rb");
+    if (!f) return nullptr;
+    std::fseek(f, 0, SEEK_END);
+    long n = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    char *out = (char *)std::malloc((size_t)n + 1);
+    size_t got = n > 0 ? std::fread(out, 1, (size_t)n, f) : 0;
+    std::fclose(f);
+    out[got] = 0;
+    *len = got;
+    return out;
+}
+
+static void inc_release(char *data, void *) { std::free(data); }
+
+static double js_num(dai_script *s, const char *code, double fallback) {
+    char err[512] = { 0 };
+    std::string full = std::string("state.__probe = (") + code + ");";
+    if (dai_script_eval(s, full.c_str(), "probe", err, sizeof(err)) != DAI_OK) {
+        std::printf("  probe '%s' threw: %s\n", code, err);
+        return fallback;
+    }
+    return dai_script_get_number(s, "__probe", fallback);
+}
+
+static std::string js_str(dai_script *s, const char *code) {
+    char err[512] = { 0 };
+    std::string full = std::string("state.__probe = String(") + code + ");";
+    if (dai_script_eval(s, full.c_str(), "probe", err, sizeof(err)) != DAI_OK) return "<threw>";
+    char out[512] = { 0 };
+    dai_script_get_string(s, "__probe", out, sizeof(out));
+    return out;
+}
+
+static void test_include(const std::string &dir) {
+    std::printf("include\n");
+    char err[512] = { 0 };
+    dai_script *s = dai_script_create(err, sizeof(err));
+    CHECK(s != nullptr, "script creation failed: %s", err);
+    if (!s) return;
+    CHECK(js_num(s, "typeof include === 'undefined' ? 1 : 0", -1) == 1.0,
+          "include existed before anything bound it");
+
+    g_inc_dir = dir + "/dai_inc_test";
+#ifdef _WIN32
+    _mkdir(g_inc_dir.c_str());
+    _mkdir((g_inc_dir + "/sub").c_str());
+#else
+    mkdir(g_inc_dir.c_str(), 0755);
+    mkdir((g_inc_dir + "/sub").c_str(), 0755);
+#endif
+    write_file(g_inc_dir + "/inc_a.js",
+               "var runs = (typeof runs === 'number' ? runs : 0) + 1;\n"
+               "function helperA() { return 41; }\n"
+               "let sharedLet = 7;\n"
+               "const SHARED_CONST = 'k';\n");
+    write_file(g_inc_dir + "/sub/inc_b.js", "include('inc_a.js'); var fromB = helperA() + sharedLet;\n");
+    write_file(g_inc_dir + "/inc_bad.js", "var ok = 1;\nfunction ( {\n");
+    write_file(g_inc_dir + "/inc_throw.js", "throw new Error('top level boom');\n");
+
+    dai_script_include_host ih{};
+    ih.read = inc_read;
+    ih.release = inc_release;
+    dai_script_bind_include(s, &ih);
+
+    g_inc_reads = 0;
+    CHECK(js_num(s, "include('inc_a.js') ? 1 : 0", -1) == 1.0, "include did not return true");
+    CHECK(js_num(s, "include('inc_a.js') ? 1 : 0", -1) == 1.0, "a second include did not return true");
+    CHECK(js_num(s, "runs", -1) == 1.0, "the included file ran %.0f times, not once", js_num(s, "runs", -1));
+    CHECK(g_inc_reads == 1, "the host was asked %d times for a file already included", g_inc_reads);
+    CHECK(js_num(s, "helperA() + 1", -1) == 42.0, "a function from the included file is not global");
+    CHECK(js_num(s, "sharedLet", -1) == 7.0, "a top level let from the included file is not shared");
+    CHECK(js_str(s, "SHARED_CONST") == "k", "a top level const from the included file is not shared");
+    CHECK(js_num(s, "include('sub/inc_b.js') ? fromB : -1", -1) == 48.0,
+          "a nested include did not see the globals of the first");
+    CHECK(js_num(s, "runs", -1) == 1.0, "a nested include of a known file ran it again");
+
+    const char *bad[] = { "/etc/passwd", "../x.js", "a/../b.js", "..", "a\\\\b.js", "", "C:/x.js" };
+    for (const char *b : bad) {
+        std::string code = std::string("(function(){ try { include('") + b +
+                           "'); return 'none'; } catch (e) { return e.message; } })()";
+        std::string msg = js_str(s, code.c_str());
+        CHECK(msg == "include: bad path", "include('%s') answered '%s'", b, msg.c_str());
+    }
+    CHECK(js_str(s, "(function(){ try { include(5); return 'none'; } catch (e) { return e.message; } })()")
+          == "include: bad path", "a non string path did not throw");
+
+    std::string missing = js_str(s,
+        "(function(){ try { include('nope_missing.js'); return 'none'; }"
+        " catch (e) { return (e instanceof Error ? 'E:' : '') + e.message; } })()");
+    CHECK(missing.rfind("E:", 0) == 0 && missing.find("nope_missing.js") != std::string::npos,
+          "a missing file answered '%s'", missing.c_str());
+
+    std::string syn = js_str(s,
+        "(function(){ try { include('inc_bad.js'); return 'none'; }"
+        " catch (e) { return (e instanceof Error ? 'E:' : '') + e.message; } })()");
+    CHECK(syn.rfind("E:", 0) == 0 && syn.find("inc_bad.js") != std::string::npos,
+          "a syntax error answered '%s'", syn.c_str());
+    std::string syn2 = js_str(s,
+        "(function(){ try { include('inc_bad.js'); return 'none'; } catch (e) { return e.message; } })()");
+    CHECK(syn2 != "none", "a file that failed once counted as included the second time");
+
+    std::string thr = js_str(s,
+        "(function(){ try { include('inc_throw.js'); return 'none'; } catch (e) { return e.message; } })()");
+    CHECK(thr.find("inc_throw.js") != std::string::npos && thr.find("top level boom") != std::string::npos,
+          "a throwing file answered '%s'", thr.c_str());
+
+    std::printf("  missing: %s\n  syntax: %s\n", missing.c_str(), syn.c_str());
+    std::remove((g_inc_dir + "/inc_a.js").c_str());
+    std::remove((g_inc_dir + "/sub/inc_b.js").c_str());
+    std::remove((g_inc_dir + "/inc_bad.js").c_str());
+    std::remove((g_inc_dir + "/inc_throw.js").c_str());
+#ifndef _WIN32
+    rmdir((g_inc_dir + "/sub").c_str());
+    rmdir(g_inc_dir.c_str());
+#endif
+    dai_script_destroy(s);
+}
+
+static void test_store(const std::string &dir) {
+    std::printf("store\n");
+    char err[512] = { 0 };
+    dai_script *s = dai_script_create(err, sizeof(err));
+    CHECK(s != nullptr, "script creation failed: %s", err);
+    if (!s) return;
+    CHECK(js_num(s, "typeof store === 'undefined' ? 1 : 0", -1) == 1.0,
+          "store existed before anything bound it");
+
+    std::string root = dir + "/dai_store_test";
+    dai_store_dir sd;
+    sd.dir = root + "/saves";
+    const char *keys[] = { "slot_1", "big" };
+    for (const char *k : keys) {
+        std::remove((sd.dir + "/" + k + ".sav").c_str());
+        std::remove((sd.dir + "/" + k + ".tmp").c_str());
+    }
+#ifndef _WIN32
+    rmdir(sd.dir.c_str());
+    rmdir(root.c_str());
+#endif
+    dai_script_store_host sh = dai_store_dir_host(&sd);
+    dai_script_bind_store(s, &sh);
+
+    CHECK(js_num(s, "store.get('slot_1') === null ? 1 : 0", -1) == 1.0, "an absent key did not answer null");
+    CHECK(js_num(s, "store.remove('slot_1') ? 1 : 0", -1) == 0.0, "removing an absent key answered true");
+    CHECK(js_num(s, "store.set('slot_1', 'hello') ? 1 : 0", -1) == 1.0, "set answered false");
+    CHECK(file_exists(sd.dir + "/slot_1.sav"), "the save directory or file was not created on first write");
+    CHECK(!file_exists(sd.dir + "/slot_1.tmp"), "the atomic write left a .tmp file behind");
+    CHECK(js_str(s, "store.get('slot_1')") == "hello", "get did not return what set wrote");
+    CHECK(js_num(s, "store.set('slot_1', JSON.stringify({m: 120, t: [1, 2]})) ? 1 : 0", -1) == 1.0,
+          "overwriting answered false");
+    CHECK(js_num(s, "JSON.parse(store.get('slot_1')).t[1]", -1) == 2.0, "the overwritten value did not round trip");
+    CHECK(!file_exists(sd.dir + "/slot_1.tmp"), "overwriting left a .tmp file behind");
+    CHECK(js_num(s, "store.set('slot_1', '\\u00e9t\\u00e9') ? store.get('slot_1').length : -1", -1) == 3.0,
+          "a non ASCII value did not round trip");
+    CHECK(js_num(s, "store.set('slot_1', '') ? store.get('slot_1').length : -1", -1) == 0.0,
+          "an empty value did not round trip as an empty string");
+    CHECK(js_num(s, "store.remove('slot_1') ? 1 : 0", -1) == 1.0, "remove answered false");
+    CHECK(js_num(s, "store.get('slot_1') === null ? 1 : 0", -1) == 1.0, "a removed key still answered");
+    CHECK(!file_exists(sd.dir + "/slot_1.sav"), "remove left the file behind");
+
+    CHECK(js_num(s, "store.set('big', 'x'.repeat(256 * 1024)) ? store.get('big').length : -1", -1) == 262144.0,
+          "a 256 KiB value did not round trip");
+    CHECK(js_num(s, "store.set('big', 'y'.repeat(256 * 1024 + 1)) ? 1 : 0", -1) == 0.0,
+          "a value over 256 KiB was accepted");
+    CHECK(js_num(s, "store.get('big').charAt(0) === 'x' ? 1 : 0", -1) == 1.0,
+          "a refused write damaged the previous value");
+    CHECK(js_num(s, "store.set('" "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV" "', 'k') ? 1 : 0", -1) == 1.0,
+          "a 48 character key was refused");
+    std::remove((sd.dir + "/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV.sav").c_str());
+    std::remove((sd.dir + "/big.sav").c_str());
+
+    const char *bad[] = { "'a b'", "''", "'x'.repeat(49)", "'../x'", "'a/b'", "'a.sav'", "12", "null" };
+    for (const char *b : bad) {
+        std::string code = std::string("(function(){ var r = []; ['get','set','remove'].forEach(function(f){"
+                           " try { store[f](") + b + ", 'v'); r.push('none'); } catch (e) { r.push(e.message); } });"
+                           " return r.join('|'); })()";
+        std::string msg = js_str(s, code.c_str());
+        CHECK(msg == "store: bad key|store: bad key|store: bad key", "key %s answered '%s'", b, msg.c_str());
+    }
+
+    dai_store_dir nowhere;
+    dai_script_store_host nh = dai_store_dir_host(&nowhere);
+    CHECK(nh.write("k", "v", 1, nh.user) == 0, "a store with no directory accepted a write");
+    CHECK(nh.read("k", err, sizeof(err), nh.user) == -1, "a store with no directory answered a read");
+#ifndef _WIN32
+    rmdir(sd.dir.c_str());
+    rmdir(root.c_str());
+#endif
+    dai_script_destroy(s);
 }
 
 int main(int argc, char **argv) {
@@ -228,6 +437,8 @@ int main(int argc, char **argv) {
     }
 
     dai_script_destroy(s);
+    test_include(dir);
+    test_store(dir);
     dai_ui_destroy(ui);
     dai_font_free(font);
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
