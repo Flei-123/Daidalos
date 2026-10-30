@@ -258,6 +258,7 @@ typedef struct dai_script_gui_host {
      * or the right edge without being told how big the window is. */
     void (*size)(double *w, double *h, void *user);
     void *user;
+    double (*text_width)(const char *utf8, double size, void *user);
 } dai_script_gui_host;
 DAI_API void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host);
 

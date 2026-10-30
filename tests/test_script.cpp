@@ -236,6 +236,34 @@ static void test_store(const std::string &dir) {
     dai_script_destroy(s);
 }
 
+static double gw_width(const char *t, double size, void *user) {
+    ++*(int *)user;
+    return std::strlen(t) * size * 0.5;
+}
+
+static void test_gui_text_width() {
+    char err[512] = { 0 };
+    dai_script *s = dai_script_create(err, sizeof(err));
+    CHECK(s != nullptr, "script creation failed: %s", err);
+    if (!s) return;
+    CHECK(js_num(s, "typeof gui === 'undefined' ? 1 : 0", -1) == 1.0, "gui exists before it is bound");
+    int calls = 0;
+    dai_script_gui_host est{};
+    dai_script_bind_gui(s, &est);
+    CHECK(js_num(s, "gui.textWidth('abcd', 10)", -1) == 24.0, "the estimate for four glyphs at 10 px was not 24");
+    CHECK(js_num(s, "gui.textWidth('\u00e9t\u00e9', 10)", -1) == 18.0, "the estimate counted bytes, not glyphs");
+    CHECK(js_num(s, "gui.textWidth('', 10)", -1) == 0.0, "an empty string has a width");
+    CHECK(js_num(s, "gui.textWidth()", -1) == 0.0, "no argument did not answer 0");
+    dai_script_gui_host host{};
+    host.text_width = gw_width;
+    host.user = &calls;
+    dai_script_bind_gui(s, &host);
+    CHECK(js_num(s, "gui.textWidth('abcd', 20)", -1) == 40.0, "the host's measure was not used");
+    CHECK(js_num(s, "gui.textWidth('ab')", -1) == 24.0, "the default size is not 24");
+    CHECK(calls == 2, "the host was asked %d times, not twice", calls);
+    dai_script_destroy(s);
+}
+
 int main(int argc, char **argv) {
     std::string dir = argc > 1 ? argv[1] : "/tmp";
     char err[512] = {0};
@@ -439,6 +467,7 @@ int main(int argc, char **argv) {
     dai_script_destroy(s);
     test_include(dir);
     test_store(dir);
+    test_gui_text_width();
     dai_ui_destroy(ui);
     dai_font_free(font);
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

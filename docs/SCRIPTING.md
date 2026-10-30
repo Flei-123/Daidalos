@@ -182,6 +182,7 @@ function frame() {
 - `gui.rect(x, y, w, h, colour)`
 - `gui.image(x, y, w, h, "textures/heart.png", tint)`
 - `gui.button(x, y, w, h, label)` - true on the frame it is released over
+- `gui.textWidth(text, size)` - how wide `gui.text` will draw it, for right-aligned and centred labels
 - `gui.size()` - the view, so you can lay out against the middle or the right
 
 Colours are `0xAARRGGBB`. Coordinates are pixels from the top left of the view.

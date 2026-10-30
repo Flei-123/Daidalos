@@ -587,6 +587,17 @@ JSValue js_gui_button(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv
                          arg_num(ctx, argv[2]), arg_num(ctx, argv[3]),
                          str(ctx, argv[4]).c_str(), s->gui.user) ? JS_TRUE : JS_FALSE;
 }
+JSValue js_gui_text_width(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (argc < 1) return JS_NewFloat64(ctx, 0);
+    std::string t = str(ctx, argv[0]);
+    double size = argc >= 2 ? arg_num(ctx, argv[1]) : 24.0;
+    if (!(size > 0)) size = 24.0;
+    if (s->has_gui && s->gui.text_width) return JS_NewFloat64(ctx, s->gui.text_width(t.c_str(), size, s->gui.user));
+    size_t glyphs = 0;
+    for (unsigned char c : t) if ((c & 0xC0) != 0x80) ++glyphs;
+    return JS_NewFloat64(ctx, (double)glyphs * 0.6 * size);
+}
 JSValue js_gui_size(JSContext *ctx, JSValueConst, int, JSValueConst *) {
     dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
     double w = 0, h = 0;
@@ -700,6 +711,7 @@ void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host) {
     JS_SetPropertyStr(s->ctx, gui, "image", JS_NewCFunction(s->ctx, js_gui_image, "image", 6));
     JS_SetPropertyStr(s->ctx, gui, "button", JS_NewCFunction(s->ctx, js_gui_button, "button", 5));
     JS_SetPropertyStr(s->ctx, gui, "size", JS_NewCFunction(s->ctx, js_gui_size, "size", 0));
+    JS_SetPropertyStr(s->ctx, gui, "textWidth", JS_NewCFunction(s->ctx, js_gui_text_width, "textWidth", 2));
     JS_SetPropertyStr(s->ctx, global, "gui", gui);
     JS_FreeValue(s->ctx, global);
 }

@@ -729,8 +729,13 @@ static void rt_gui_size(double *w, double *h, void *) {
     if (w) *w = g_gui_w;
     if (h) *h = g_gui_h;
 }
+static double rt_gui_text_width(const char *t, double size, void *) {
+    const double base = g_ui && dai_ui_text_height(g_ui) > 0.0f ? dai_ui_text_height(g_ui) : 13.0;
+    if (!g_ui || !t) return t ? std::strlen(t) * 0.6 * size : 0.0;
+    return dai_ui_text_width(g_ui, t) * size / base;
+}
 static dai_script_gui_host g_gui_host = {
-    rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr
+    rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr, rt_gui_text_width
 };
 
 static void draw_hud(dai_renderer *r, float w, float h) {
