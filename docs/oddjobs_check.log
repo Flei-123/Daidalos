@@ -1,0 +1,1013 @@
+OddJobs verification log - commit a502751, clean checkout, 2026-10-30T18:40Z
+
+===== ./build.sh =====
+heavy: queued (FIFO, 20 slots, load 28/24) ...
+-- physics backend availability
+-- engine core (no Talos include path - this is the leak test)
+-- physics backend: null
+-- physics backend: talos (/root/projects/talos)
+-- audio
+In file included from src/dai_audio.cpp:23:
+/root/projects/aulos/include/aulos.h:88:58: warning: "/*" within comment [-Wcomment]
+   88 |  * give me the bytes of this path. Return 1 and fill *out/*len on success, 0 on
+      |                                                           
+-- scene layer
+src/dai_dock.cpp:363:6: warning: 'void {anonymous}::unclose(dai_dock*, const std::string&)' defined but not used [-Wunused-function]
+  363 | void unclose(dai_dock *d, const std::string &title) {
+      |      ^~~~~~~
+-- drone show (sampling, assignment, layering, validation, export)
+-- scene document (editor truth: stable ids, generic undo)
+-- shaders
+-- renderer: vulkan 1.3
+src/rhi_vulkan.cpp: In function 'dai_renderer* dai_render_create(const dai_render_desc*, char*, size_t)':
+src/rhi_vulkan.cpp:436:62: warning: ' (Vulkan ' directive output may be truncated writing 9 bytes into a region of size between 1 and 256 [-Wformat-truncation=]
+  436 |     std::snprintf(r->device_name, sizeof(r->device_name), "%s (Vulkan %u.%u.%u)",
+      |                                                              ^~~~~~~~~
+src/rhi_vulkan.cpp:436:59: note: directive argument in the range [0, 127]
+  436 |     std::snprintf(r->device_name, sizeof(r->device_name), "%s (Vulkan %u.%u.%u)",
+      |                                                           ^~~~~~~~~~~~~~~~~~~~~~
+src/rhi_vulkan.cpp:436:59: note: directive argument in the range [0, 1023]
+src/rhi_vulkan.cpp:436:59: note: directive argument in the range [0, 4095]
+src/rhi_vulkan.cpp:436:18: note: 'snprintf' output between 16 and 279 bytes into a destination of size 256
+  436 |     std::snprintf(r->device_name, sizeof(r->device_name), "%s (Vulkan %u.%u.%u)",
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  437 |         props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  438 |         VK_API_VERSION_MINOR(props.apiVersion), VK_API_VERSION_PATCH(props.apiVersion));
+      |         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/rhi_vulkan_texture.cpp: In function 'bool vk_init_default_material(dai_renderer*)':
+src/rhi_vulkan_texture.cpp:454:23: warning: variable 'd' set but not used [-Wunused-but-set-variable]
+  454 |     dai_material_desc d = dai_material_desc_default();
+      |                       ^
+-- window backend: X11
+src/dai_ui.cpp: In function 'int dai_ui_color(dai_ui*, const char*, float*, const char*)':
+src/dai_ui.cpp:1101:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |         ^~
+src/dai_ui.cpp:1101:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |                                 ^~
+src/dai_ui.cpp:1017:33: warning: unused variable 'BAR' [-Wunused-variable]
+ 1017 |     const float WHEEL = 132.0f, BAR = 18.0f, GAP = 8.0f;
+      |                                 ^~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:3275:11: warning: unused variable 't' [-Wunused-variable]
+ 3275 |     float t = u->time;
+      |           ^
+src/dai_show_ui.cpp: At global scope:
+src/dai_show_ui.cpp:168:6: warning: 'void {anonymous}::ellide_middle(dai_ui*, char*, size_t, const char*, const char*, float, size_t)' defined but not used [-Wunused-function]
+  168 | void ellide_middle(dai_ui *ui, char *out, size_t cap, const char *head,
+      |      ^~~~~~~~~~~~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:1199:46: warning: '%s' directive output may be truncated writing up to 299 bytes into a region of size 292 [-Wformat-truncation=]
+ 1199 |     std::snprintf(src, sizeof(src), "image://%s?w=%.1f&th=%d", u->image_path,
+      |                                              ^~
+In function 'void {anonymous}::add_image(dai_show_ui*)',
+    inlined from 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)' at src/dai_show_ui.cpp:3142:26:
+src/dai_show_ui.cpp:1199:18: note: 'snprintf' output between 20 and 638 bytes into a destination of size 300
+ 1199 |     std::snprintf(src, sizeof(src), "image://%s?w=%.1f&th=%d", u->image_path,
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1200 |                   (double)used, (int)u->image_threshold);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_viewport(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2158:28: warning: 'by2' may be used uninitialized [-Wmaybe-uninitialized]
+ 2158 |                 dai_ui_line(ui, ax, ay, bx2, by2, 1.0f, COL_HORIZON);
+      |                 ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp:2152:32: note: 'by2' was declared here
+ 2152 |             float ax, ay, bx2, by2;
+      |                                ^~~
+src/dai_show_ui.cpp:2158:28: warning: 'bx2' may be used uninitialized [-Wmaybe-uninitialized]
+ 2158 |                 dai_ui_line(ui, ax, ay, bx2, by2, 1.0f, COL_HORIZON);
+      |                 ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp:2152:27: note: 'bx2' was declared here
+ 2152 |             float ax, ay, bx2, by2;
+      |                           ^~~
+src/dai_editor_ui.cpp: In function 'int dai_editor_ui_asset_selected(const dai_editor_ui*)':
+src/dai_editor_ui.cpp:5030:5: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 5030 |     if (p && (p->asset_sel < 0 || p->asset_sel >= (int)p->assets.size())) return -1; return p ? p->asset_sel : -1; }
+      |     ^~
+src/dai_editor_ui.cpp:5030:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 5030 |     if (p && (p->asset_sel < 0 || p->asset_sel >= (int)p->assets.size())) return -1; return p ? p->asset_sel : -1; }
+      |                                                                                      ^~~~~~
+src/dai_editor_ui.cpp: In function 'void run_context_menus(dai_editor_ui*)':
+src/dai_editor_ui.cpp:5972:39: warning: unused variable 'COMP_MENU' [-Wunused-variable]
+ 5972 |         static const dai_ui_menu_item COMP_MENU[3] = {
+      |                                       ^~~~~~~~~
+src/dai_editor_ui.cpp: At global scope:
+src/dai_editor_ui.cpp:4666:12: warning: 'int view_tab(dai_editor_ui*, float, float, float, float, const char*, int)' defined but not used [-Wunused-function]
+ 4666 | static int view_tab(dai_editor_ui *p, float x, float y, float w, float h,
+      |            ^~~~~~~~
+src/dai_editor_ui.cpp: In function 'int dai_editor_ui_script_save(dai_editor_ui*)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 2109 |         dai_editor_ui_toast(p, msg, 1.5f);
+      |                                ~~~              
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'int dai_editor_ui_script_save(dai_editor_ui*)' at src/dai_editor_ui.cpp:2109:28:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void inspector_body(dai_editor_ui*)':
+src/dai_editor_ui.cpp:3658:49: warning: '%s' directive output may be truncated writing up to 1610 bytes into a region of size 227 [-Wformat-truncation=]
+ 3657 |                     std::snprintf(line, sizeof(line),
+      |                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3658 |                                   "no entry for %s in the current language - it will show the key",
+      |                                   ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3659 |                                   r.text + 1);
+      |                                   ~~~~~~~~~~~    
+src/dai_editor_ui.cpp:3657:34: note: 'snprintf' output between 61 and 1671 bytes into a destination of size 240
+ 3657 |                     std::snprintf(line, sizeof(line),
+      |                     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+ 3658 |                                   "no entry for %s in the current language - it will show the key",
+      |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3659 |                                   r.text + 1);
+      |                                   ~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void run_context_menus(dai_editor_ui*)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 5693 |                 dai_editor_ui_toast(p, msg, 2.0f);
+      |                                        ~~~      
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void run_context_menus(dai_editor_ui*)' at src/dai_editor_ui.cpp:5693:36:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void dai_editor_ui_frame(dai_editor_ui*, float, float)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 8533 |                         dai_editor_ui_toast(p, im, 1.5f);
+      |                                                ~~
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void dai_editor_ui_frame(dai_editor_ui*, float, float)' at src/dai_editor_ui.cpp:8533:44:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void dai_editor_ui_frame(dai_editor_ui*, float, float)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 6536 |         dai_editor_ui_toast(p, msg, 1.6f);
+      |                                ~~~              
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void project_move(dai_editor_ui*, const std::string&, const std::string&)' at src/dai_editor_ui.cpp:6536:28,
+    inlined from 'void dai_editor_ui_frame(dai_editor_ui*, float, float)' at src/dai_editor_ui.cpp:8446:33:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+-- embedded include/dai_native.h (23166 bytes) -> build/dai_native_header.cpp
+embedded 15 shaders -> build/dai_shaders_embed.cpp
+-- assets: Mnemosyne + glTF (/root/projects/mnemosyne)
+-- leak test: no talos.h outside src/physics_talos.cpp
+-- leak test: no Vulkan outside src/rhi_vulkan*
+-- leak test: engine + scene link without a renderer
+-- scripting: quickjs
+-- tests
+live transform: rotation follows the body
+live transform: the centre offset is undone with the BODY's rotation
+play drag: the object moves from its live pose, not the document's
+edit drag: still one undo step on the document
+penetration: two boxes must not stand inside each other
+  worst box/box overlap 0.0353 m, worst box/ground overlap 0.0687 m
+mesh freeze: pinning the mesh does not resize it
+cylinder: a real collider, not a box wearing a cylinder mesh
+  pushed at 5 m/s it rolled 21.32 m (a box collider slides ~2 m)
+cylinder: survives save/load, and a bad shape is refused
+a node without a body still moves while playing
+freeze constraints: a locked axis does not move
+
+61 passed, 0 failed
+tests/test_objmodel.cpp: In function 'void fp_mouse(double*, double*, int*, void*)':
+tests/test_objmodel.cpp:112:5: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+  112 |     if (dx) *dx = 0; if (dy) *dy = 0; if (b) *b = 0;
+      |     ^~
+tests/test_objmodel.cpp:112:22: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+  112 |     if (dx) *dx = 0; if (dy) *dy = 0; if (b) *b = 0;
+      |                      ^~
+drone show pipeline
+
+stage 1 - sampling: the minimum distance is a guarantee
+
+stage 2 - assignment: exact, auction, clustered
+  n = 512   exact 6846.60 m (14.1 ms)   auction 6846.60 m (+0.00%, 79.1 ms)
+  n = 1536   cluster 22524.41 m (+2.33%, 18.4 ms, 4 clusters, 30 seam swaps)
+
+[3a] constructed crossings, separated and then measured
+
+[3b] what cannot be separated is reported, not hidden
+
+[3c] the profiles are the shapes they claim to be
+
+[3d] v_max and a_max hold, and min_duration is the boundary
+
+[3e] staggered departures, and everyone home on time
+
+[3f] the plan is keyframes, and it stays keyframes
+  plan for 10000 drones x 8 keys: 1.87 MB (materialised ticks: 3433 MB)
+
+[3g] a solved show reports the planted conflict, and only that
+
+[3g] the sampled show - the one on the screenshots - is clean too
+
+[3i] a fault in the formation is counted as one, not as a crossing
+
+[3j] a formation packed under the floor is reported, not signed off
+
+[3k] three faults in one figure are counted, reported and listed as three
+
+[3l] a crossing is never re-filed as a formation fault
+
+[3m] a formation fault next to a detour is still not the transition's
+
+[3h] a leg across the whole field is not lost by the broadphase
+
+validation - a collision that was put there on purpose
+
+validation - each rule, broken once
+
+validation - each rule alone: which pair, how much, against what, when
+
+validation - the grid agrees with every-pair, and does far less work
+
+export - out and back in, key for key
+
+export - the .skyc, read back and flown, is flyable
+  flown from the file: 0.400 m closest, 8.000 m/s fastest, 2.501 m/s2 hardest, over 85.6 s at 10 Hz x 4
+
+editing - a figure that was never moved is untouched
+
+editing - moving a figure moves the world, not the model
+
+editing - a scale shrinks the figure where it stands
+
+editing - ninety degrees about Y is ninety degrees about Y
+
+editing - the spacing after the move, measured not assumed
+
+editing - a move throws the solve away, a swatch does not
+
+editing - three levels of colour, in the right order
+
+editing - a repainted plan is the plan a fresh solve would build
+
+editing - the transform and the colour go through the file
+
+editing - set_point_world lands where it says, rotated or not
+
+editing - steps are chapters of one running order
+
+editing - the audit names the figure with the wrong count
+
+editing - from_image lights the right cells
+
+editing - replace_points re-samples in place
+
+editing - a stroke starts at its second, not at the first frame
+
+editing - drone_point_at answers where the dot actually is
+
+editing - a takeoff grid goes to the front of its step
+
+editing - takeoff_points lays a legal grid at any spacing
+
+[7v] one metre apart, by default
+
+[7t] undo: snapshot, restore, and the plan it drops
+
+[7u] painted colour is part of what undo covers
+
+determinism - the same input, twice, byte for byte
+
+timings - the show total is the sum of its transitions
+
+scaling - measured, not claimed (milliseconds)
+    drones     sample     assign      layer    profile   validate    plan MB   check MB    ticks
+       100      18.32       2.22       1.32       0.01      11.96       0.01       0.02      701   (34 ms wall)
+      1000     108.97     528.18      15.45       0.16     192.41       0.14       0.21      946   (846 ms wall)
+     10000    1265.22     135.96    3101.07       2.69    6198.37       1.87       2.44     2437   (10712 ms wall)
+
+ok: 491 checks, 0 failures
+==================================
+ SVG
+==================================
+
+[1] Gefuelltes Rechteck
+
+[2] Linie mit Strichbreite
+
+[3] Loch (evenodd und nonzero)
+
+[4] Kurven
+
+[5] transform
+
+[6] fill=none, style=""
+
+[7] Dieselbe Quelle, zwei Groessen
+  Deckung 16px 6.4%, 48px 6.4%
+  voll gedeckte Pixel: 16px 1, 48px 106
+  check, 16x16:
+                    
+                    
+                    
+                    
+               .%.  
+              .%=   
+             .%=    
+       =    .%=     
+       #+  .%=      
+       .#+.%=       
+        .#@=        
+         .-         
+                    
+                    
+                    
+                    
+
+[8] Eingebautes Icon-Set
+  71 Icons, Atlas 256x256
+  play, aus dem Atlas:
+                    
+                    
+                    
+                    
+         #=         
+         %@#:       
+         %@@@+      
+         %@@@@%-    
+         %@@@@%-    
+         %@@@+      
+         %@#:       
+         #=         
+                    
+                    
+                    
+                    
+
+[9] Muell
+
+==================================
+  118 bestanden, 0 fehlgeschlagen
+==================================
+a box
+scale and position do not change the picture
+orientation
+tint
+empty and broken input
+indexed and non indexed agree
+primitive shapes
+prefab parts
+
+43 passed, 0 failed
+tests/test_render_visual.cpp: In function 'Box2D silhouette(const Frame&, float)':
+tests/test_render_visual.cpp:74:17: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+   74 |                 if ((int)x < b.x0) b.x0 = x; if ((int)x > b.x1) b.x1 = x;
+      |                 ^~
+tests/test_render_visual.cpp:74:46: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+   74 |                 if ((int)x < b.x0) b.x0 = x; if ((int)x > b.x1) b.x1 = x;
+      |                                              ^~
+tests/test_render_visual.cpp:75:17: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+   75 |                 if ((int)y < b.y0) b.y0 = y; if ((int)y > b.y1) b.y1 = y;
+      |                 ^~
+tests/test_render_visual.cpp:75:46: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+   75 |                 if ((int)y < b.y0) b.y0 = y; if ((int)y > b.y1) b.y1 = y;
+      |                                              ^~
+ok: 32 key codes match X11 exactly, 0 wrong
+32 passed, 0 failed
+ok: 15 euler checks, 0 wrong
+15 passed, 0 failed
+tests/test_ui.cpp:20:17: warning: 'uint32_t total_verts(dai_ui*)' defined but not used [-Wunused-function]
+   20 | static uint32_t total_verts(dai_ui *ui) {
+      |                 ^~~~~~~~~~~
+src/dai_ui.cpp: In function 'int dai_ui_color(dai_ui*, const char*, float*, const char*)':
+src/dai_ui.cpp:1101:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |         ^~
+src/dai_ui.cpp:1101:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |                                 ^~
+src/dai_ui.cpp:1017:33: warning: unused variable 'BAR' [-Wunused-variable]
+ 1017 |     const float WHEEL = 132.0f, BAR = 18.0f, GAP = 8.0f;
+      |                                 ^~~
+src/dai_editor_ui.cpp: In function 'int dai_editor_ui_asset_selected(const dai_editor_ui*)':
+src/dai_editor_ui.cpp:5030:5: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 5030 |     if (p && (p->asset_sel < 0 || p->asset_sel >= (int)p->assets.size())) return -1; return p ? p->asset_sel : -1; }
+      |     ^~
+src/dai_editor_ui.cpp:5030:86: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 5030 |     if (p && (p->asset_sel < 0 || p->asset_sel >= (int)p->assets.size())) return -1; return p ? p->asset_sel : -1; }
+      |                                                                                      ^~~~~~
+src/dai_editor_ui.cpp: In function 'void run_context_menus(dai_editor_ui*)':
+src/dai_editor_ui.cpp:5972:39: warning: unused variable 'COMP_MENU' [-Wunused-variable]
+ 5972 |         static const dai_ui_menu_item COMP_MENU[3] = {
+      |                                       ^~~~~~~~~
+src/dai_editor_ui.cpp: At global scope:
+src/dai_editor_ui.cpp:4666:12: warning: 'int view_tab(dai_editor_ui*, float, float, float, float, const char*, int)' defined but not used [-Wunused-function]
+ 4666 | static int view_tab(dai_editor_ui *p, float x, float y, float w, float h,
+      |            ^~~~~~~~
+src/dai_editor_ui.cpp: In function 'int dai_editor_ui_script_save(dai_editor_ui*)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 2109 |         dai_editor_ui_toast(p, msg, 1.5f);
+      |                                ~~~              
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'int dai_editor_ui_script_save(dai_editor_ui*)' at src/dai_editor_ui.cpp:2109:28:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void inspector_body(dai_editor_ui*)':
+src/dai_editor_ui.cpp:3658:49: warning: '%s' directive output may be truncated writing up to 1610 bytes into a region of size 227 [-Wformat-truncation=]
+ 3657 |                     std::snprintf(line, sizeof(line),
+      |                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3658 |                                   "no entry for %s in the current language - it will show the key",
+      |                                   ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3659 |                                   r.text + 1);
+      |                                   ~~~~~~~~~~~    
+src/dai_editor_ui.cpp:3657:34: note: 'snprintf' output between 61 and 1671 bytes into a destination of size 240
+ 3657 |                     std::snprintf(line, sizeof(line),
+      |                     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~
+ 3658 |                                   "no entry for %s in the current language - it will show the key",
+      |                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 3659 |                                   r.text + 1);
+      |                                   ~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void run_context_menus(dai_editor_ui*)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 5693 |                 dai_editor_ui_toast(p, msg, 2.0f);
+      |                                        ~~~      
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void run_context_menus(dai_editor_ui*)' at src/dai_editor_ui.cpp:5693:36:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void dai_editor_ui_frame(dai_editor_ui*, float, float)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 8533 |                         dai_editor_ui_toast(p, im, 1.5f);
+      |                                                ~~
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void dai_editor_ui_frame(dai_editor_ui*, float, float)' at src/dai_editor_ui.cpp:8533:44:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_editor_ui.cpp: In function 'void dai_editor_ui_frame(dai_editor_ui*, float, float)':
+src/dai_editor_ui.cpp:1961:48: warning: '%s' directive output may be truncated writing up to 191 bytes into a region of size 160 [-Wformat-truncation=]
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |                                                ^~
+......
+ 6536 |         dai_editor_ui_toast(p, msg, 1.6f);
+      |                                ~~~              
+In function 'void dai_editor_ui_toast(dai_editor_ui*, const char*, float)',
+    inlined from 'void project_move(dai_editor_ui*, const std::string&, const std::string&)' at src/dai_editor_ui.cpp:6536:28,
+    inlined from 'void dai_editor_ui_frame(dai_editor_ui*, float, float)' at src/dai_editor_ui.cpp:8446:33:
+src/dai_editor_ui.cpp:1961:18: note: 'snprintf' output between 1 and 192 bytes into a destination of size 160
+ 1961 |     std::snprintf(p->toast, sizeof(p->toast), "%s", text ? text : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_dock.cpp:363:6: warning: 'void {anonymous}::unclose(dai_dock*, const std::string&)' defined but not used [-Wunused-function]
+  363 | void unclose(dai_dock *d, const std::string &title) {
+      |      ^~~~~~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:3275:11: warning: unused variable 't' [-Wunused-variable]
+ 3275 |     float t = u->time;
+      |           ^
+src/dai_show_ui.cpp: At global scope:
+src/dai_show_ui.cpp:168:6: warning: 'void {anonymous}::ellide_middle(dai_ui*, char*, size_t, const char*, const char*, float, size_t)' defined but not used [-Wunused-function]
+  168 | void ellide_middle(dai_ui *ui, char *out, size_t cap, const char *head,
+      |      ^~~~~~~~~~~~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:1199:46: warning: '%s' directive output may be truncated writing up to 299 bytes into a region of size 292 [-Wformat-truncation=]
+ 1199 |     std::snprintf(src, sizeof(src), "image://%s?w=%.1f&th=%d", u->image_path,
+      |                                              ^~
+In function 'void {anonymous}::add_image(dai_show_ui*)',
+    inlined from 'void dai_show_ui_figures(dai_show_ui*, dai_ui*, float, float, float, float)' at src/dai_show_ui.cpp:3142:26:
+src/dai_show_ui.cpp:1199:18: note: 'snprintf' output between 20 and 638 bytes into a destination of size 300
+ 1199 |     std::snprintf(src, sizeof(src), "image://%s?w=%.1f&th=%d", u->image_path,
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ 1200 |                   (double)used, (int)u->image_threshold);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp: In function 'void dai_show_ui_viewport(dai_show_ui*, dai_ui*, float, float, float, float)':
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2418:38: warning: 'tipx' may be used uninitialized [-Wmaybe-uninitialized]
+ 2418 |                 u->giz_sx[a] = tipx[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:19: note: 'tipx' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                   ^~~~
+src/dai_show_ui.cpp:2419:38: warning: 'tipy' may be used uninitialized [-Wmaybe-uninitialized]
+ 2419 |                 u->giz_sy[a] = tipy[a];
+      |                                ~~~~~~^
+src/dai_show_ui.cpp:2410:28: note: 'tipy' declared here
+ 2410 |             float tipx[3], tipy[3];
+      |                            ^~~~
+src/dai_show_ui.cpp:2158:28: warning: 'by2' may be used uninitialized [-Wmaybe-uninitialized]
+ 2158 |                 dai_ui_line(ui, ax, ay, bx2, by2, 1.0f, COL_HORIZON);
+      |                 ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp:2152:32: note: 'by2' was declared here
+ 2152 |             float ax, ay, bx2, by2;
+      |                                ^~~
+src/dai_show_ui.cpp:2158:28: warning: 'bx2' may be used uninitialized [-Wmaybe-uninitialized]
+ 2158 |                 dai_ui_line(ui, ax, ay, bx2, by2, 1.0f, COL_HORIZON);
+      |                 ~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+src/dai_show_ui.cpp:2152:27: note: 'bx2' was declared here
+ 2152 |             float ax, ay, bx2, by2;
+      |                           ^~~
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+
+6 passed, 0 failed
+src/dai_ui.cpp: In function 'int dai_ui_color(dai_ui*, const char*, float*, const char*)':
+src/dai_ui.cpp:1101:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |         ^~
+src/dai_ui.cpp:1101:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |                                 ^~
+src/dai_ui.cpp:1017:33: warning: unused variable 'BAR' [-Wunused-variable]
+ 1017 |     const float WHEEL = 132.0f, BAR = 18.0f, GAP = 8.0f;
+      |                                 ^~~
+src/dai_ui.cpp: In function 'int dai_ui_color(dai_ui*, const char*, float*, const char*)':
+src/dai_ui.cpp:1101:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |         ^~
+src/dai_ui.cpp:1101:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |                                 ^~
+src/dai_ui.cpp:1017:33: warning: unused variable 'BAR' [-Wunused-variable]
+ 1017 |     const float WHEEL = 132.0f, BAR = 18.0f, GAP = 8.0f;
+      |                                 ^~~
+click, type, enter
+second click places the caret
+home, arrows, backspace
+escape cancels
+click away commits
+what each field accepts
+ctrl+a
+a search box near the bottom edge keeps its caret
+a field that is no longer drawn lets go
+cursor shapes
+window edges
+array rows: drag the grip, the element moves
+segmented strip in a narrow panel
+array row: the element label and its field do not overlap
+vector row: three boxes, pairwise disjoint, digits inside
+label column: measured, shrinking, and never silent
+fit_text: whole characters, ellipsis, never wider than asked
+
+77 passed, 0 failed
+src/dai_dock.cpp:363:6: warning: 'void {anonymous}::unclose(dai_dock*, const std::string&)' defined but not used [-Wunused-function]
+  363 | void unclose(dai_dock *d, const std::string &title) {
+      |      ^~~~~~~
+src/dai_ui.cpp: In function 'int dai_ui_color(dai_ui*, const char*, float*, const char*)':
+src/dai_ui.cpp:1101:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |         ^~
+src/dai_ui.cpp:1101:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+ 1101 |         if (t < 0.0f) t = 0.0f; if (t > 1.0f) t = 1.0f;
+      |                                 ^~
+src/dai_ui.cpp:1017:33: warning: unused variable 'BAR' [-Wunused-variable]
+ 1017 |     const float WHEEL = 132.0f, BAR = 18.0f, GAP = 8.0f;
+      |                                 ^~~
+default layout
+tabs
+tear off
+layout text
+close / reopen
+splitter
+  hierarchy 199 -> 280
+edge dock
+  inspector x 998 -> 199, scene x 199 -> 631
+tab dock
+lock pair
+  { v 0.7200 { h 0.7800 { leaf 1 "Hierarchy" "Game" "Scene" } { leaf 0 "Inspector" } } { leaf 0 "Project" } }  floats=0
+lock pair restore
+  { h 0.2000 { leaf 0 "Hierarchy" } { leaf 0 "Scene" "Game" } }  floats=0
+leaf menu
+drop window
+
+97 passed, 0 failed
+project + settings
+  layout, marker and startup scene: all present
+  is_valid: three directories, no more, no less
+  20 bad names refused, none of them created anything
+  settings round trip: byte identical, floats included
+  only non default values reach the file
+  unknown keys: read past, written back, never duplicated
+  missing file -> defaults, foreign file -> refused with defaults
+  cache/ deleted and reopened: repaired, project intact
+  list: 3 projects, sorted, junk folders ignored
+  prefs round trip, and last_project reopens
+  prefs path: $DAI_PREFS_DIR > $XDG_CONFIG_HOME > ~/.config
+  kinds: droneshow round trips, no kind line means game
+  show settings: only what changed, unknown keys handed back
+ok: 231 checks, 0 failures
+tests/test_editor_ui.cpp: In function 'int main()':
+tests/test_editor_ui.cpp:1458:15: warning: variable 'px0' set but not used [-Wunused-but-set-variable]
+ 1458 |         float px0 = 0.0f, py0 = 0.0f;
+      |               ^~~
+tests/test_editor_ui.cpp:1458:27: warning: variable 'py0' set but not used [-Wunused-but-set-variable]
+ 1458 |         float px0 = 0.0f, py0 = 0.0f;
+      |                           ^~~
+tests/test_editor_ui.cpp:82:14: warning: unused variable 'childA' [-Wunused-variable]
+   82 |     dai_node childA = dai_doc_add(doc, &r);
+      |              ^~~~~~
+what the scene can place
+
+what a .daimat carries
+
+68 passed, 0 failed
+-- diagnostics
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+edit       7 instances, 10122 ui verts -> build/editor_shots/editor_edit.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+hover      7 instances, 10122 ui verts -> build/editor_shots/editor_hover.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+rotate     7 instances, 10536 ui verts -> build/editor_shots/editor_rotate.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+playing    7 instances, 10116 ui verts -> build/editor_shots/editor_playing.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+flythrough 7 instances, 10122 ui verts -> build/editor_shots/editor_flythrough.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+focus      7 instances, 10122 ui verts -> build/editor_shots/editor_focus.png
+   viewport rect: 230.0 60.0 1050.0x597.0 (frame 1600x900)
+game-mode  7 instances, 10122 ui verts -> .gauntlet-shots/09-game-mode-editor.png
+tools/droneshow_shot.cpp: In function 'int main(int, char**)':
+tools/droneshow_shot.cpp:685:10: warning: variable 'panel_shot' set but not used [-Wunused-but-set-variable]
+  685 |     auto panel_shot = [&](const char *name, const char *focus, float mx, float my, int down) {
+      |          ^~~~~~~~~~
+tools/droneshow_shot.cpp:699:10: warning: variable 'in_panel' set but not used [-Wunused-but-set-variable]
+  699 |     auto in_panel = [&](const char *title, float fx, float fy, float *mx, float *my) {
+      |          ^~~~~~~~
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+project Fixture Game     kind game
+project Drone Show Demo  kind droneshow
+formation 0  Sphere   420 points
+formation 1  Ring     420 points
+formation 2  Cube     420 points
+formation 3  near miss injected between drones 172 and 173
+formation 4  point 64 lifted to 15 m over the 120 m ceiling, points 310 and 311 parked 1.2 m apart inside the 2.0 m floor
+solve 1 transition conflicts could not be separated: assign 140.2 ms, layer 2651.8 ms, validate 124.7 ms, 3 conflicts
+  conflict  0  t   80.60s  drones 172+216  kind 0  0.400 of 2.000 m
+  conflict  1  t  122.40s  drones 20+76  kind 0  1.200 of 2.000 m
+  conflict  2  t  125.60s  drones 200+200  kind 3  135.000 of 120.000 m
+exported into build/shot_projects/Drone Show Demo/assets: 3 files
+mesh assets/test/blender_scene.glb 2004 triangles -> selected in the storyboard
+.gauntlet-shots/01-start.png                   15192 ui vertices
+02-transition at t 20.05s - the middle of the 32.11s move out of 1. Sphere (t 0.00s) into 2. Ring (t 36.11s)
+  the fleet at that instant is 8.3 m off the Sphere it left and 11.9 m off the Ring it is flying to
+.gauntlet-shots/02-transition.png              15198 ui vertices
+02b-ring-formation   t  38.11s - 2. Ring, standing (hold 4.0s, the timeline is in figure 2)
+.gauntlet-shots/02b-ring-formation.png         15198 ui vertices
+02c-cube-formation   t  70.59s - 3. Cube, standing (hold 4.0s, the timeline is in figure 3)
+.gauntlet-shots/02c-cube-formation.png         15198 ui vertices
+conflict 1 at 122.40s between drones 20 and 76 (1.20 m)
+.gauntlet-shots/03-viewport-conflict.png       15396 ui vertices
+Validation       the dock gives it  480 x  870 px at    0,   0
+validation row at 120,85 -> conflict 0 selected, the timeline is at 80.60s
+.gauntlet-shots/04-validation.png              8712 ui vertices
+Preview          alone in its dock: 1600 x  870 px at    0,   0
+.gauntlet-shots/07-preview-full.png            6942 ui vertices
+clicked validation row at 120,717 -> conflict 0, t=80.60, drone 172
+.gauntlet-shots/08-conflict-clicked.png        17142 ui vertices
+only one validation row took a click - conflict 0
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+project Fixture Game     kind game
+project Drone Show Demo  kind droneshow
+formation 0  Sphere   420 points
+formation 1  Ring     420 points
+formation 2  Cube     420 points
+formation 3  near miss injected between drones 172 and 173
+formation 4  point 64 lifted to 15 m over the 120 m ceiling, points 310 and 311 parked 1.2 m apart inside the 2.0 m floor
+solve 1 transition conflicts could not be separated: assign 123.4 ms, layer 2461.4 ms, validate 140.6 ms, 3 conflicts
+  conflict  0  t   80.60s  drones 172+216  kind 0  0.400 of 2.000 m
+  conflict  1  t  122.40s  drones 20+76  kind 0  1.200 of 2.000 m
+  conflict  2  t  125.60s  drones 200+200  kind 3  135.000 of 120.000 m
+exported into build/shot_projects/Drone Show Demo/assets: 3 files
+mesh assets/test/blender_scene.glb 2004 triangles -> selected in the storyboard
+.gauntlet-shots/narrow-01-start.png            14904 ui vertices
+02-transition at t 20.05s - the middle of the 32.11s move out of 1. Sphere (t 0.00s) into 2. Ring (t 36.11s)
+  the fleet at that instant is 8.3 m off the Sphere it left and 11.9 m off the Ring it is flying to
+.gauntlet-shots/narrow-02-transition.png       14910 ui vertices
+02b-ring-formation   t  38.11s - 2. Ring, standing (hold 4.0s, the timeline is in figure 2)
+.gauntlet-shots/narrow-02b-ring-formation.png  14910 ui vertices
+02c-cube-formation   t  70.59s - 3. Cube, standing (hold 4.0s, the timeline is in figure 3)
+.gauntlet-shots/narrow-02c-cube-formation.png  14910 ui vertices
+conflict 1 at 122.40s between drones 20 and 76 (1.20 m)
+.gauntlet-shots/narrow-03-viewport-conflict.png 15108 ui vertices
+Validation       the dock gives it  330 x  670 px at    0,   0
+validation row at 120,85 -> conflict 0 selected, the timeline is at 80.60s
+.gauntlet-shots/narrow-04-validation.png       8190 ui vertices
+Preview          alone in its dock: 1100 x  670 px at    0,   0
+.gauntlet-shots/narrow-07-preview-full.png     6906 ui vertices
+clicked validation row at 120,569 -> conflict 0, t=80.60, drone 172
+.gauntlet-shots/narrow-08-conflict-clicked.png 15342 ui vertices
+only one validation row took a click - conflict 0
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+error: XDG_RUNTIME_DIR is invalid or not set in the environment.
+project Fixture Game     kind game
+project Drone Show Demo  kind droneshow
+formation 0  Sphere   420 points
+formation 1  Ring     420 points
+formation 2  Cube     420 points
+formation 3  near miss injected between drones 172 and 173
+formation 4  point 64 lifted to 15 m over the 120 m ceiling, points 310 and 311 parked 1.2 m apart inside the 2.0 m floor
+solve 1 transition conflicts could not be separated: assign 123.5 ms, layer 2349.6 ms, validate 122.5 ms, 3 conflicts
+  conflict  0  t   80.60s  drones 172+216  kind 0  0.400 of 2.000 m
+  conflict  1  t  122.40s  drones 20+76  kind 0  1.200 of 2.000 m
+  conflict  2  t  125.60s  drones 200+200  kind 3  135.000 of 120.000 m
+exported into build/shot_projects/Drone Show Demo/assets: 3 files
+mesh assets/test/blender_scene.glb 2004 triangles -> selected in the storyboard
+.gauntlet-shots/wide-01-start.png              15168 ui vertices
+02-transition at t 20.05s - the middle of the 32.11s move out of 1. Sphere (t 0.00s) into 2. Ring (t 36.11s)
+  the fleet at that instant is 8.3 m off the Sphere it left and 11.9 m off the Ring it is flying to
+.gauntlet-shots/wide-02-transition.png         15174 ui vertices
+02b-ring-formation   t  38.11s - 2. Ring, standing (hold 4.0s, the timeline is in figure 2)
+.gauntlet-shots/wide-02b-ring-formation.png    15174 ui vertices
+02c-cube-formation   t  70.59s - 3. Cube, standing (hold 4.0s, the timeline is in figure 3)
+.gauntlet-shots/wide-02c-cube-formation.png    15174 ui vertices
+conflict 1 at 122.40s between drones 20 and 76 (1.20 m)
+.gauntlet-shots/wide-03-viewport-conflict.png  15372 ui vertices
+Validation       the dock gives it  576 x 1050 px at    0,   0
+validation row at 120,85 -> conflict 0 selected, the timeline is at 80.60s
+.gauntlet-shots/wide-04-validation.png         8844 ui vertices
+Preview          alone in its dock: 1920 x 1050 px at    0,   0
+.gauntlet-shots/wide-07-preview-full.png       7158 ui vertices
+clicked validation row at 120,850 -> conflict 0, t=80.60, drone 172
+.gauntlet-shots/wide-08-conflict-clicked.png   17808 ui vertices
+only one validation row took a click - conflict 0
+-- examples
+examples/hello_daidalos.cpp: In function 'void write_wav(const char*, const std::vector<float>&, uint32_t)':
+examples/hello_daidalos.cpp:57:9: warning: this 'if' clause does not guard... [-Wmisleading-indentation]
+   57 |         if (s > 1.0f) s = 1.0f; if (s < -1.0f) s = -1.0f;
+      |         ^~
+examples/hello_daidalos.cpp:57:33: note: ...this statement, but the latter is misleadingly indented as if it were guarded by the 'if'
+   57 |         if (s > 1.0f) s = 1.0f; if (s < -1.0f) s = -1.0f;
+      |                                 ^~
+examples/editor_demo.cpp: In function 'int open_asset_cb(const char*, const char*, void*)':
+examples/editor_demo.cpp:1660:82: warning: '%s' directive output may be truncated writing up to 699 bytes into a region of size between 441 and 1140 [-Wformat-truncation=]
+ 1660 |                   "(command -v code >/dev/null && code --goto '%s') || xdg-open '%s' &", full, full);
+      |                                                                                  ^~            ~~~~
+examples/editor_demo.cpp:1659:18: note: 'snprintf' output between 64 and 1462 bytes into a destination of size 1200
+ 1659 |     std::snprintf(cmd, sizeof(cmd),
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~
+ 1660 |                   "(command -v code >/dev/null && code --goto '%s') || xdg-open '%s' &", full, full);
+      |                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp: In function 'void update_worker()':
+examples/editor_demo.cpp:166:96: warning: '%s' directive output may be truncated writing up to 511 bytes into a region of size between 160 and 210 [-Wformat-truncation=]
+  166 |         std::snprintf(line, sizeof(line), "update: %s available (%llu bytes), downloading to \"%s.new\"",
+      |                                                                                                ^~
+  167 |                       g_update.info.version, (unsigned long long)g_update.info.size,
+  168 |                       g_update.exe_path);
+      |                       ~~~~~~~~~~~~~~~~~                                                         
+examples/editor_demo.cpp:166:22: note: 'snprintf' output between 52 and 613 bytes into a destination of size 256
+  166 |         std::snprintf(line, sizeof(line), "update: %s available (%llu bytes), downloading to \"%s.new\"",
+      |         ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  167 |                       g_update.info.version, (unsigned long long)g_update.info.size,
+      |                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  168 |                       g_update.exe_path);
+      |                       ~~~~~~~~~~~~~~~~~~
+In function 'void strings_use(const char*)',
+    inlined from 'int _ZL11loc_save_cbPv.part.0(void*)' at examples/editor_demo.cpp:2822:16:
+examples/editor_demo.cpp:2729:18: warning: 'snprintf' argument 4 overlaps destination object 'g_lang' [-Wrestrict]
+ 2729 |     std::snprintf(g_lang, sizeof(g_lang), "%s", code ? code : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp: In function 'int _ZL11loc_save_cbPv.part.0(void*)':
+examples/editor_demo.cpp:2690:13: note: destination object referenced by 'restrict'-qualified argument 1 was declared here
+ 2690 | static char g_lang[16] = { 0 };                 // "de", "" = no table loaded
+      |             ^~~~~~
+In function 'void strings_use(const char*)',
+    inlined from 'void draw_project_settings(void*)' at examples/editor_demo.cpp:2904:73:
+examples/editor_demo.cpp:2729:18: warning: 'snprintf' argument 4 overlaps destination object 'g_lang' [-Wrestrict]
+ 2729 |     std::snprintf(g_lang, sizeof(g_lang), "%s", code ? code : "");
+      |     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp: In function 'void draw_project_settings(void*)':
+examples/editor_demo.cpp:2690:13: note: destination object referenced by 'restrict'-qualified argument 1 was declared here
+ 2690 | static char g_lang[16] = { 0 };                 // "de", "" = no table loaded
+      |             ^~~~~~
+examples/editor_demo.cpp: In function 'int main(int, char**)':
+examples/editor_demo.cpp:3604:48: warning: '/scripts_open.txt' directive output may be truncated writing 17 bytes into a region of size between 1 and 512 [-Wformat-truncation=]
+ 3604 |         std::snprintf(spath, sizeof(spath), "%s/scripts_open.txt", g_projects_root);
+      |                                                ^~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp:3604:22: note: 'snprintf' output between 18 and 529 bytes into a destination of size 512
+ 3604 |         std::snprintf(spath, sizeof(spath), "%s/scripts_open.txt", g_projects_root);
+      |         ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp:5169:48: warning: '/scripts_open.txt' directive output may be truncated writing 17 bytes into a region of size between 1 and 512 [-Wformat-truncation=]
+ 5169 |         std::snprintf(spath, sizeof(spath), "%s/scripts_open.txt", g_projects_root);
+      |                                                ^~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp:5169:22: note: 'snprintf' output between 18 and 529 bytes into a destination of size 512
+ 5169 |         std::snprintf(spath, sizeof(spath), "%s/scripts_open.txt", g_projects_root);
+      |         ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp:3927:56: warning: '%s' directive output may be truncated writing up to 511 bytes into a region of size 186 [-Wformat-truncation=]
+ 3927 |                 std::snprintf(msg, sizeof(msg), "saved %s", base ? base + 1 : sp);
+      |                                                        ^~
+examples/editor_demo.cpp:3927:30: note: 'snprintf' output between 7 and 518 bytes into a destination of size 192
+ 3927 |                 std::snprintf(msg, sizeof(msg), "saved %s", base ? base + 1 : sp);
+      |                 ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+examples/editor_demo.cpp:4100:72: warning: '%s' directive output may be truncated writing up to 699 bytes into a region of size 512 [-Wformat-truncation=]
+ 4100 |                     std::snprintf(g_scene_path, sizeof(g_scene_path), "%s", full2);
+      |                                                                        ^~   ~~~~~
+examples/editor_demo.cpp:4100:34: note: 'snprintf' output between 1 and 700 bytes into a destination of size 512
+ 4100 |                     std::snprintf(g_scene_path, sizeof(g_scene_path), "%s", full2);
+      |                     ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+-- ok
+   -rwxr-xr-x 1 root root 1863592 Oct 30 18:26 build/hello_daidalos
+   -rw-r--r-- 1 root root 1026970 Oct 30 18:21 build/libdaidalos.a
+   -rw-r--r-- 1 root root  237284 Oct 30 18:21 build/libdaidalos_assets.a
+   -rw-r--r-- 1 root root 2137238 Oct 30 18:21 build/libdaidalos_vk.a
+   -rwxr-xr-x 1 root root 1884728 Oct 30 18:21 build/test_daidalos
+
+===== tools/build_runtime.sh linux =====
+heavy: queued (FIFO, 20 slots, load 27/24) ...
+-- linux runtime
+In file included from examples/runtime_main.cpp:57:
+include/dai_material_host.inl:203:13: warning: 'void dai_material_host_apply(const dai_ext_host*)' defined but not used [-Wunused-function]
+  203 | static void dai_material_host_apply(const dai_ext_host *h) {
+      |             ^~~~~~~~~~~~~~~~~~~~~~~
+   ok: build/daidalos_runtime
+   ok: build/dai_pack
+  boot config: round trips, tolerates new keys, rejects junk
+  archive: 7 entries, 5680 bytes, aligned, sorted, hashes match
+  refuses: missing startup scene, missing template - and leaves nothing
+  append: runtime intact, archive at 10000, trailer points at it
+  vfs: reads from the archive, refuses '..', '/', and lies about paths
+  mounts: priority wins in both directions, listing is a sorted union
+  damage: no archive / truncated -> refused, flipped byte -> caught by verify
+  writer: rejects duplicates and '..', keeps zero length entries
+ok: 89 checks, 0 failures
+   selftest: ok: 93 entries, every payload matches its hash
+   -rwxr-xr-x 1 root root  186072 Oct 30 18:28 build/dai_pack
+   -rwxr-xr-x 1 root root 5196008 Oct 30 18:28 build/daidalos_runtime
+-- ok
+
+===== ./tools/run_tests.sh =====
+  OK    no German in code beyond the baseline ({'path': 18, 'identifier': 33, 'comment': 68, 'string': 99})
+-- png fixtures generated in /tmp/pngfix
+-- test_daitex compiled (header-only feature, not in build.sh)
+-- test_gltf_headless compiled (the GPU-less half of a suite build.sh does not name)
+-- test_ui_headless compiled (the GPU-less half of a suite build.sh does not name)
+-- test_viewport_headless compiled (the GPU-less half of a suite build.sh does not name)
+test_daidalos         51/0    ok
+test_image            25/0    ok
+test_merge            45/0    ok
+test_save             13/0    ok
+test_input            25/0    ok
+test_editor           67/0    ok
+test_editor_live      61/0    ok
+test_doc             1688/0    ok
+test_play             41/0    ok
+test_cam              33/0    ok
+test_talos            26/0    ok
+test_font             16/0    ok
+test_svg             118/0    ok
+test_keys             32/0    ok
+test_euler            15/0    ok
+test_fracture        1044/0    ok
+test_update           72/0    ok
+test_ui_window        62/0    ok
+test_ui_field         77/0    ok
+test_dock             97/0    ok
+test_project         231/0    ok
+test_droneshow       491/0    ok
+test_script          106/0    ok
+test_strings          24/0    ok
+test_hud              57/0    ok
+test_objmodel         44/0    ok
+test_spawn            36/0    ok
+test_assets          101/0    ok
+test_thumb            43/0    ok
+test_assetkind        68/0    ok
+test_editor_ui       245/0    ok
+test_window_two       10/0    ok
+test_daitex          349/0    ok
+test_gltf_headless   161/0    ok
+test_ui_headless      40/0    ok
+test_viewport_headless 162/0    ok
+test_postfx           26/0    ok
+droneshow_shot plain   -/-    ok  (.gauntlet-shots 1600x900)
+droneshow_shot narrow-   -/-    ok  (.gauntlet-shots 1100x700)
+droneshow_shot wide-   -/-    ok  (.gauntlet-shots 1920x1080)
+editor_shot            -/-    ok  (.gauntlet-shots/09-game-mode-editor.png)
+bridge_check          53/0    ok
+modeling_shot plain    -/-    ok  (.gauntlet-shots/10..13-modeling-*.png 1600x900)
+modeling_shot wide-    -/-    ok  (.gauntlet-shots/wide-10..13-modeling-*.png 1920x1080)
+modeling_shot narrow-   -/-    ok  (.gauntlet-shots/narrow-10..13-modeling-*.png 1100x700)
+innen_check           68/0    ok
+innen_gen            100/0    ok
+innen_haus            27/0    ok
+innen_puls            29/0    ok
+innen_anker           27/0    ok
+innen_gen_shot         -/-    ok  (.gauntlet-shots/2[7-9]-innen-gen-*.png)
+innen_shots plain      -/-    ok  (.gauntlet-shots/2[0-3]-innen-*.png 1600x900)
+innen_shots narrow-    -/-    ok  (.gauntlet-shots/narrow-2[0-3]-innen-*.png 1100x700)
+innen_walk            28/0    ok
+oddjobs_check         18/0    ok
+oddjobs_shots         17/0    ok  (.gauntlet-shots/oj-0[0-7]-*.png, wide-oj-*)
+blockout_shot plain    -/-    ok  (.gauntlet-shots/14..15-blockout-*, 16..19-modifier-*.png 1600x900)
+blockout_shot wide-    -/-    ok  (.gauntlet-shots/wide-14..15-blockout-*, wide-16..19-modifier-*.png 1920x1080)
+blockout_shot narrow-   -/-    ok  (.gauntlet-shots/narrow-14..15-blockout-*, narrow-16..19-modifier-*.png 1100x700)
+-- 94 shots in .gauntlet-shots, no two of them the same picture
+-- no build/last_win.log (run ./build_win.sh) - RUN.md's Windows tail is whatever it was
+-- RUN.md quotes TOTAL 6158 passed, this run made 6169
+-- RUN.md: the totals block refreshed from this run
+layout_guard: ok - nothing cut off, nothing overlapping in 29 frame(s)
+shot_guard: ok - 94 pictures, all distinct, none blank, canary caught
+-------------------------------------------
+TOTAL 6171 passed, 0 failed
+not run (needs GPU): test_render_visual test_ui_text test_gltf test_particles test_skinning test_ui test_viewport test_window
+all green
+
+===== python3 tools/oddjobs_check.py =====
+-- run A and A': autoplay seed=7, 900 s simulated, 4 steps per frame
+  [pass] run A started the game (rc=0, 202 OJ lines)
+  [pass] self tests reported: 10
+  [pass] all self tests pass (0 failing)
+  [pass] load-bearing girder 0 refused its last bolt, blocker 4, hint: Can't: NE leg ring, east face, tier 0 still rests on this girder
+  [pass] same girder released after 255 girders above it came down
+  [pass] mobility ladder       cap=5 p1=0 p2=0
+  [pass] mobility harness      cap=14 p1=1 p2=0
+  [pass] mobility lift+harness cap=28 p2=1
+  [pass] mobility jetpack      cap=90 p2=1 p3=1
+  [pass] stats lines: 30
+  [pass] money earned rises: 15 -> 8061 (cash 15 -> 4811, peak 4811)
+  [pass] upgrades bought: 4 (screwdriver $50 at 38.4s, harness $300 at 92.5s, ratchet $400 at 149.1s, drill $2500 at 427.4s)
+  [pass] girders down: 28, sold at the truck: 28
+  [pass] tower gone: 4.5 %
+  [pass] climbed to 10 m, never above the mobility cap (0 violations)
+  [pass] run A saved at t=900.0 digest=f3d052fb0227a80c
+  [pass] run A' identical to run A: 202 vs 202 OJ lines
+-- run B: autoplay off, loading run A's save
+  [pass] save -> load round trip: saved f3d052fb0227a80c, loaded f3d052fb0227a80c (money=4811 bolts=78 down=28)
+ok: 18 checks, 0 failures
