@@ -121,7 +121,7 @@ function init() {
   ojCollectNodes(G);
   print("OJ ready girders=" + plan.girders.length + " bolts=" + G.bolts.length + " mass=" + Math.round(plan.totals.mass) +
         " seed=" + seed + " loaded=" + (loaded ? 1 : 0));
-  if (loaded) print("OJ loaded digest=" + ojDigest(G) + " money=" + G.money + " bolts=" + G.boltsRemoved + " down=" + G.girdersDown);
+  if (loaded) print("OJ loaded digest=" + ojDigest(G) + " t=" + ojF1(G.t) + " earned=" + G.earned + " money=" + G.money + " bolts=" + G.boltsRemoved + " down=" + G.girdersDown);
   if (selfTest) ojSelfTest(seed);
   if (shot) ojScenarioInit(G, shot);
 }
@@ -135,7 +135,7 @@ function frame() {
     ojStep(G, dt, it);
     if (stopAt > 0 && G.t >= stopAt && !G.stopped) {
       ojSave(G);
-      print("OJ saved t=" + ojF1(G.t) + " digest=" + ojDigest(G));
+      print("OJ saved t=" + ojF1(G.t) + " earned=" + G.earned + " money=" + G.money + " digest=" + ojDigest(G));
       G.stopped = true;
     }
   }

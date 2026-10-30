@@ -219,8 +219,12 @@ function ojInteract(G) {
   ojHint(G, ojNearTruck(G) ? "Bring a fallen girder here" : "Nothing to pick up here", 1.5);
 }
 
+function ojFinalBolt(G, bi) {
+  return G.totalGirders - G.girdersDown <= 1 && ojBoltIsLast(G, bi);
+}
+
 function ojDroneEligible(G, bi) {
-  return ojBoltWorkable(G, bi) && bi !== G.aim.bolt && ojBoltBlockHint(G, bi) === "";
+  return ojBoltWorkable(G, bi) && bi !== G.aim.bolt && !ojFinalBolt(G, bi) && ojBoltBlockHint(G, bi) === "";
 }
 
 function ojDroneStep(G, dt) {

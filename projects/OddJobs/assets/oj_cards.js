@@ -45,15 +45,31 @@ function ojJobCardDraw(G) {
   ojTextC(B.x + B.w / 2, B.y + B.h - 48 * u, btn, bs, OJ_COL.ink);
 }
 
+function ojLawnCount(G) {
+  var n = 0;
+  for (var i = 0; i < G.girders.length; i++) {
+    var st = G.girders[i].state;
+    if (st === "ground" || st === "falling" || st === "carried") n++;
+  }
+  return n;
+}
+
+function ojLawnText(G) {
+  var n = ojLawnCount(G);
+  if (n === 0) return "Every girder is on the scrap truck. Paris has a very large empty lawn now.";
+  if (n === 1) return "The last girder still lies on the lawn. Paris has a very large lawn now.";
+  return n + " girders still lie on the lawn. Paris has a very large lawn now.";
+}
+
 function ojEndingLines(G) {
   return [["Time on the job", "text", ojClock(G.endT || G.t)],
           ["Bolts removed", "text", ojMoney(G.boltsRemoved).slice(1)],
           ["Girders down", "text", G.girdersDown + " of " + G.totalGirders],
-          ["Girders sold for scrap", "text", String(G.girdersSold)],
+          ["Girders sold for scrap", "text", G.girdersSold + " of " + G.totalGirders],
           ["Money earned", "gold", ojMoney(G.earned)],
           ["Cash in hand", "text", ojMoney(G.money)],
           ["", "gap"],
-          ["Paris has a very large empty lawn now.", "dim"]];
+          [ojLawnText(G), "dim"]];
 }
 
 function ojEndingDraw(G) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import math
 import os
 import sys
@@ -96,6 +97,28 @@ def check_progress(C, lines):
     C.check(not over and top > 5, "climbed to %d m, never above the mobility cap (%d violations)" % (top, len(over)))
 
 
+def save_file(save):
+    try:
+        with open(os.path.join(save, "oddjobs_job1.sav")) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def check_save_fields(C, saved, loaded, data):
+    keys = ("t", "earned", "money")
+    ok = saved is not None and loaded is not None and all(saved.get(k) is not None and saved.get(k) == loaded.get(k) for k in keys)
+    C.check(ok, "loaded state equals the save line: %s" %
+            ", ".join("%s %s -> %s" % (k, saved and saved.get(k), loaded and loaded.get(k)) for k in keys))
+    ok = data is not None and saved is not None and "%.1f" % float(data.get("t", -1)) == saved.get("t") and \
+        str(data.get("earned")) == saved.get("earned") and str(data.get("money")) == saved.get("money") and \
+        isinstance(data.get("pl"), dict) and len(data["pl"].get("pos", [])) == 3
+    C.check(ok, "save file holds t=%s earned=%s money=%s player=%s, %d girder poses" %
+            (data and "%.1f" % float(data.get("t", -1)), data and data.get("earned"), data and data.get("money"),
+             data and data.get("pl", {}).get("pos") and ",".join("%.2f" % v for v in data["pl"]["pos"]),
+             len(data.get("gp", [])) if data else 0))
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=7)
@@ -122,6 +145,7 @@ def main(argv):
     diff = next((i for i, (x, y) in enumerate(zip(la, lb)) if x != y), min(len(la), len(lb)))
     C.check(same, "run A' identical to run A: %d vs %d OJ lines%s" % (len(la), len(lb), "" if same else ", first difference at line %d" % diff))
     print("-- run B: autoplay off, loading run A's save")
+    data = save_file(sa)
     rcl, outl = run_load(sa)
     loaded = first(R.oj_lines(outl), "OJ loaded ")
     ready = first(R.oj_lines(outl), "OJ ready ")
@@ -129,6 +153,7 @@ def main(argv):
     C.check(ok, "save -> load round trip: saved %s, loaded %s (money=%s bolts=%s down=%s)" %
             (saved and saved.get("digest"), loaded and loaded.get("digest"), loaded and loaded.get("money"),
              loaded and loaded.get("bolts"), loaded and loaded.get("down")))
+    check_save_fields(C, saved, loaded, data)
     R.cleanup(wa)
     R.cleanup(wb)
     if C.fails:

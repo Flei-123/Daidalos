@@ -1,11 +1,11 @@
-var OJ_GLYPH = 0.6, OJ_FOV = 70, OJ_RING_R = 30, OJ_AIM_R = 0.2;
+var OJ_GLYPH = 0.6, OJ_FOV = 70, OJ_RING_R = 34, OJ_AIM_R = 0.2;
 function ojArgb(c) {
   return ((c & 0xFF00FF00) | ((c >>> 16) & 0xFF) | ((c & 0xFF) << 16)) >>> 0;
 }
 
 var OJ_COL = { panel: ojArgb(0xE6101218), edge: ojArgb(0xFFC8A15A), text: ojArgb(0xFFF2EBDD), dim: ojArgb(0xFFB4AEA4),
                gold: ojArgb(0xFFFFC857), good: ojArgb(0xFF7DDB7D), bad: ojArgb(0xFFFF8A7A), ring: ojArgb(0xFFFFC857),
-               ringBg: 0x90FFFFFF, fuel: ojArgb(0xFF59C3FF), shade: ojArgb(0xC8101218), line: ojArgb(0x80C8A15A),
+               track: ojArgb(0x8C101218), fuel: ojArgb(0xFF59C3FF), shade: ojArgb(0xC8101218), line: ojArgb(0x80C8A15A),
                sel: ojArgb(0x60C8A15A), aim: ojArgb(0xFF7DFF9A), ink: ojArgb(0xFF101218), solid: ojArgb(0xFF14171E), backdrop: 0xC0000000, dark: ojArgb(0xC0303438) };
 
 function ojUiScale() {
@@ -66,7 +66,7 @@ function ojHudDraw(G) {
     lw = Math.max(lw, ojTextW(rows[i][0], size * 0.85));
     vw = Math.max(vw, ojTextW(rows[i][1], size));
   }
-  var x = 16 * u, y = 16 * u, w = pad * 3 + lw + vw, h = pad * 2 + lh * rows.length;
+  var x = 16 * u, y = 16 * u, w = pad * 3 + lw + vw, h = pad * 2 + lh * (rows.length - 1) + size * 1.15;
   var fuelH = G.owned.jetpack ? 30 * u : 0;
   ojPanel(x, y, w, h + fuelH, u);
   for (var r = 0; r < rows.length; r++) {
@@ -74,7 +74,7 @@ function ojHudDraw(G) {
     gui.text(x + pad, ry + size * 0.1, rows[r][0], size * 0.85, OJ_COL.dim);
     gui.text(x + pad * 2 + lw, ry, rows[r][1], size, rows[r][2]);
   }
-  if (G.owned.jetpack) ojFuelDraw(G, x + pad, y + h - 4 * u, w - pad * 2, u);
+  if (G.owned.jetpack) ojFuelDraw(G, x + pad, y + h + 4 * u, w - pad * 2, u);
   ojCrosshair(L);
   ojPromptDraw(G, L);
 }
@@ -104,41 +104,58 @@ function ojProject(G, p, L) {
            y: L.H / 2 - (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) * k, k: k };
 }
 
-function ojDotRing(cx, cy, R, n, d, col) {
-  for (var i = 0; i < n; i++) {
-    var a = i / n * Math.PI * 2;
-    gui.rect(cx + Math.cos(a) * R - d / 2, cy + Math.sin(a) * R - d / 2, d, d, col);
+function ojAlpha(col, a) {
+  return (((Math.round(((col >>> 24) & 0xFF) * a) & 0xFF) << 24) | (col & 0xFFFFFF)) >>> 0;
+}
+
+function ojArcCover(dx, dy, R, w, frac) {
+  var r = Math.sqrt(dx * dx + dy * dy), c = Math.max(0, Math.min(1, w / 2 + 0.5 - Math.abs(r - R)));
+  if (c <= 0 || frac >= 1) return c;
+  var a = Math.atan2(dx, -dy);
+  if (a < 0) a += Math.PI * 2;
+  var end = frac * Math.PI * 2, s = a > end + (Math.PI * 2 - end) / 2 ? a - Math.PI * 2 : a;
+  var k = Math.min(s * r + 0.5, (end - a) * r + 0.5);
+  return c * Math.max(0, Math.min(1, k));
+}
+
+function ojArc(cx, cy, R, w, frac, col) {
+  if (!(frac > 0) || !(R > 0)) return;
+  var ro = R + w / 2 + 1, ri = Math.max(0, R - w / 2 - 1);
+  var y0 = Math.floor(cy - ro), y1 = Math.ceil(cy + ro);
+  for (var py = y0; py < y1; py++) {
+    var dy = py + 0.5 - cy, ho = ro * ro - dy * dy;
+    if (ho <= 0) continue;
+    var xo = Math.sqrt(ho), xi = ri * ri - dy * dy > 0 ? Math.sqrt(ri * ri - dy * dy) : -1;
+    var x0 = Math.floor(cx - xo), x1 = Math.ceil(cx + xo), runX = 0, runN = 0, runQ = 0;
+    for (var px = x0; px <= x1; px++) {
+      var dx = px + 0.5 - cx, q = 0;
+      if (px <= x1 - 1 && !(xi > 0 && Math.abs(dx) < xi - 0.75)) q = Math.round(ojArcCover(dx, dy, R, w, frac) * 16);
+      if (q === runQ && runN > 0 && px <= x1 - 1) { runN++; continue; }
+      if (runN > 0 && runQ > 0) gui.rect(runX, py, runN, 1, ojAlpha(col, runQ / 16));
+      runX = px; runN = 1; runQ = q;
+    }
   }
 }
 
 function ojAimOutlineDraw(G) {
-  if (!(G.aim.bolt >= 0) || !G.bolts[G.aim.bolt] || G.ui.shop || G.ui.card) return;
+  if (!(G.aim.bolt >= 0) || !G.bolts[G.aim.bolt] || G.ui.shop || G.ui.card || G.aim.progress > 0) return;
   var L = ojUiScale(), u = L.u, s = ojProject(G, G.bolts[G.aim.bolt].p, L);
   if (!s) return;
-  var R = Math.max(9 * u, Math.min(60 * u, OJ_AIM_R * s.k)), d = Math.max(2, 2 * u);
-  if (G.aim.progress > 0) {
-    var off = Math.sqrt((s.x - L.W / 2) * (s.x - L.W / 2) + (s.y - L.H / 2) * (s.y - L.H / 2));
-    R = Math.min(R, OJ_RING_R * u - Math.max(3, 5 * u) - off - 3 * u);
-    if (R < 6 * u) return;
-  }
-  var n = Math.max(16, Math.min(48, Math.round(R / (2.2 * u))));
-  ojDotRing(s.x, s.y, R, n, d + 2, OJ_COL.dark);
-  ojDotRing(s.x, s.y, R, n, d, OJ_COL.aim);
+  var R = Math.max(9 * u, Math.min(60 * u, OJ_AIM_R * s.k)), w = Math.max(1.5, 2 * u);
+  ojArc(s.x, s.y, R, w + 2.5, 1, OJ_COL.dark);
+  ojArc(s.x, s.y, R, w, 1, OJ_COL.aim);
 }
 
 function ojRingDraw(G) {
   if (!(G.aim.progress > 0) || G.ui.shop || G.ui.card) return;
-  var L = ojUiScale(), u = L.u, cx = L.W / 2, cy = L.H / 2, R = OJ_RING_R * u, n = 40, d = Math.max(3, 5 * u);
-  var lit = Math.floor(G.aim.progress * n + 1e-6);
-  for (var i = 0; i < n; i++) {
-    var a = -Math.PI / 2 + i / n * Math.PI * 2;
-    var px = cx + Math.cos(a) * R - d / 2, py = cy + Math.sin(a) * R - d / 2;
-    gui.rect(px, py, d, d, i < lit ? OJ_COL.ring : OJ_COL.ringBg);
-  }
-  var size = 16 * u, label = "Unscrewing " + Math.floor(G.aim.progress * 100) + " %";
+  var L = ojUiScale(), u = L.u, cx = L.W / 2, cy = L.H / 2, R = OJ_RING_R * u, w = Math.max(3, 5 * u);
+  var p = Math.max(0, Math.min(1, G.aim.progress));
+  ojArc(cx, cy, R, w + 3 * u, 1, OJ_COL.track);
+  ojArc(cx, cy, R, w, p, OJ_COL.ring);
+  var size = 16 * u, label = "Unscrewing " + Math.floor(p * 100) + " %";
   var tw = ojTextW(label, size);
-  gui.rect(cx - tw / 2 - 8 * u, cy + R + 10 * u, tw + 16 * u, size + 10 * u, OJ_COL.shade);
-  ojTextC(cx, cy + R + 15 * u, label, size, OJ_COL.gold);
+  gui.rect(cx - tw / 2 - 8 * u, cy + R + 12 * u, tw + 16 * u, size + 10 * u, OJ_COL.shade);
+  ojTextC(cx, cy + R + 17 * u, label, size, OJ_COL.gold);
 }
 
 function ojPromptText(G) {

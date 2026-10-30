@@ -34,7 +34,21 @@ function ojSaveData(G) {
   return { v: 1, n: G.girders.length, nb: G.bolts.length, money: G.money, earned: G.earned, owned: owned,
            tool: G.tool, fuel: G.fuel, boltsRemoved: G.boltsRemoved, girdersDown: G.girdersDown,
            girdersSold: G.girdersSold, t: G.t, rng: G.rng, sold: G.soldOrder.slice(), g: gcode, gp: gp, b: bcode,
-           done: G.done, endT: G.endT };
+           done: G.done, endT: G.endT, pl: ojPlayerSave(G) };
+}
+
+function ojPlayerSave(G) {
+  var p = G.player;
+  return { pos: p.pos.slice(), yaw: p.yaw, pitch: p.pitch, mode: p.mode, vy: p.vy || 0, climbRec: G.climbRec,
+           lift: [G.lift.x, G.lift.z, G.lift.h, G.lift.out ? 1 : 0] };
+}
+
+function ojPlayerLoad(G, pl) {
+  if (!pl || !pl.pos || pl.pos.length !== 3 || !pl.lift) return;
+  var p = G.player;
+  p.pos = pl.pos.slice(); p.yaw = pl.yaw; p.pitch = pl.pitch; p.mode = pl.mode; p.vy = pl.vy;
+  G.climbRec = pl.climbRec;
+  G.lift.x = pl.lift[0]; G.lift.z = pl.lift[1]; G.lift.h = pl.lift[2]; G.lift.out = pl.lift[3] === 1;
 }
 
 function ojFnv(str, h) {
@@ -50,7 +64,9 @@ function ojHex8(v) {
 
 function ojDigest(G) {
   var d = ojSaveData(G);
-  var s = [d.money, d.owned.join(","), d.tool, Math.round(d.fuel * 1000), d.boltsRemoved, d.girdersDown, d.girdersSold, d.g, d.b].join("|");
+  var pp = d.pl.pos.map(ojR4).join(",") + "," + ojR4(d.pl.yaw) + "," + ojR4(d.pl.pitch) + "," + d.pl.mode;
+  var s = [d.money, d.earned, ojF1(d.t), pp, d.owned.join(","), d.tool, Math.round(d.fuel * 1000), d.boltsRemoved,
+           d.girdersDown, d.girdersSold, d.g, d.b, JSON.stringify(d.gp)].join("|");
   return ojHex8(ojFnv(s, 2166136261)) + ojHex8(ojFnv(s, 0x811c9dc5 ^ 0x5f3759df));
 }
 
@@ -95,6 +111,7 @@ function ojLoad(G, key) {
   ojBedLayout(G);
   G.done = d.done === true; G.endT = d.endT || 0;
   G.ui.ending = G.done;
+  ojPlayerLoad(G, d.pl);
   G.player.carrying = -1;
   G.dirtyAll = true;
   return true;

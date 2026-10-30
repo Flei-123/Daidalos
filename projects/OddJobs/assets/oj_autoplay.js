@@ -162,6 +162,12 @@ function ojAutoUnscrew(G, it, dt) {
   return it;
 }
 
+function ojAutoLawnBusy(G) {
+  if (G.totalGirders - G.girdersDown > 1) return false;
+  for (var i = 0; i < G.girders.length; i++) if (G.girders[i].state === "falling") return true;
+  return false;
+}
+
 function ojAutoIntent(G, dt) {
   var it = ojEmptyIntent();
   if (G.ui.card) { it.confirm = true; return it; }
@@ -173,5 +179,6 @@ function ojAutoIntent(G, dt) {
   var gid = ojNearestGround(G, 1e9);
   if (gid < 0) gid = ojAutoGroundGirder(G);
   if (gid >= 0) return ojAutoFetch(G, it, gid);
+  if (ojAutoLawnBusy(G)) { ojAutoGoal(G, "clear lawn"); return it; }
   return ojAutoUnscrew(G, it, dt);
 }

@@ -7,10 +7,10 @@ A first person game for the Daidalos runtime. The design is in `GDD.md`, the mod
 One command from the repository root builds everything and starts the game:
 
 ```bash
-./build.sh && tools/build_runtime.sh linux && build/daidalos_runtime projects/OddJobs
+./build.sh && build/daidalos_runtime projects/OddJobs
 ```
 
-`./build.sh` builds the engine, the editor and the tests, but not the standalone runtime. `build/daidalos_runtime` comes from `tools/build_runtime.sh linux`, which links against the archives `./build.sh` just produced. Once both have run, `build/daidalos_runtime projects/OddJobs` alone starts the game again. Without a display, `xvfb-run -a build/daidalos_runtime projects/OddJobs` works too.
+`./build.sh` builds the engine, the editor, the tests and, as its last step, the standalone runtime `build/daidalos_runtime` (through `tools/build_runtime.sh linux`). After that, `build/daidalos_runtime projects/OddJobs` alone starts the game again. Without a display, `xvfb-run -a build/daidalos_runtime projects/OddJobs` works too.
 
 | key | action |
 |---|---|
@@ -23,7 +23,7 @@ One command from the repository root builds everything and starts the game:
 | Space | climb (ladder or harness), ride the scissor lift up, jetpack thrust |
 | C or Ctrl | go down |
 
-Rules: a bolt pays $3. A girder with no bolts left falls; carry it to the truck for scrap money by mass. A girder keeps its last bolt while anything still standing rests on it, and the hint names the girder in the way. How high you can reach depends on your gear: ladder 5 m, harness 14 m, lift + harness 28 m (platform 2), jetpack everywhere (with fuel). Money, gear and every removed girder are saved to `projects/OddJobs/saves/` (or `--save-dir DIR`).
+Rules: a bolt pays $3. A girder with no bolts left falls; carry it to the truck for scrap money by mass. A girder keeps its last bolt while anything still standing rests on it, and the hint names the girder in the way. How high you can reach depends on your gear: ladder 5 m, harness 14 m, lift + harness 28 m (platform 2), jetpack everywhere (with fuel). The job is done when the last girder is down; the bolt drone leaves the tower's very last bolt to you, so you can clear the lawn first. Money, gear and every removed girder are saved to `projects/OddJobs/saves/` (or `--save-dir DIR`).
 
 ## Check that it works
 
@@ -31,7 +31,7 @@ Rules: a bolt pays $3. A girder with no bolts left falls; carry it to the truck 
 python3 tools/oddjobs_check.py
 ```
 
-Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 stopAt=900 selfTest=true` and once more with `autoplay=false` on the first run's save. It checks the self tests (structure rule refuse/release, mobility gates, save round trip, full top-down order), that money rises, that at least two upgrades are bought, at least 20 girders come down, the tower % rises, both runs print identical lines, and the save loads back with the same digest. It ends in `ok: N checks, 0 failures`. A real run on this commit prints:
+Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 stopAt=900 selfTest=true` and once more with `autoplay=false` on the first run's save. It checks the self tests (structure rule refuse/release, mobility gates, save round trip, full top-down order), that money rises, that at least two upgrades are bought, at least 20 girders come down, the tower % rises, both runs print identical lines, and the save loads back with the same digest. The digest covers money, earned, the time (to 0.1 s), the player's position and view, gear, tool, fuel, the counters, every girder and bolt state and the pose of every girder on the lawn; the loaded time, earned and cash are also compared with the save line and the save file. It ends in `ok: N checks, 0 failures`. A real run on this commit prints:
 
 ```
 -- run A and A': autoplay seed=7, 900 s simulated, 4 steps per frame
@@ -50,11 +50,13 @@ Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 s
   [pass] girders down: 28, sold at the truck: 28
   [pass] tower gone: 4.5 %
   [pass] climbed to 10 m, never above the mobility cap (0 violations)
-  [pass] run A saved at t=900.0 digest=ce819e1697f28f11
+  [pass] run A saved at t=900.0 digest=ff87348b91e28cee
   [pass] run A' identical to run A: 203 vs 203 OJ lines
 -- run B: autoplay off, loading run A's save
-  [pass] save -> load round trip: saved ce819e1697f28f11, loaded ce819e1697f28f11 (money=4814 bolts=79 down=28)
-ok: 18 checks, 0 failures
+  [pass] save -> load round trip: saved ff87348b91e28cee, loaded ff87348b91e28cee (money=4814 bolts=79 down=28)
+  [pass] loaded state equals the save line: t 900.0 -> 900.0, earned 8064 -> 8064, money 4814 -> 4814
+  [pass] save file holds t=900.0 earned=8064 money=4814 player=-1.99,0.00,-10.32, 0 girder poses
+ok: 20 checks, 0 failures
 ```
 
 ```bash
@@ -67,11 +69,11 @@ The truck, half and ending shots are not staged. `tools/oddjobs_bake.py` first l
 
 ```
   early: t=900.0 money=4814 earned=8064 tool=drill mobility=ladder+harness bolts=79 down=28 sold=28 pct=4.5
-  half: t=14400.0 money=45903 earned=109153 tool=impact mobility=ladder+harness+lift+jetpack bolts=969 down=315 sold=315 pct=50.1
-  end: OJ done t=21190.1 bolts=1636 money=50684, last stats: earned=193748 down=567 sold=567
+  half: t=15300.0 money=44419 earned=107669 tool=impact mobility=ladder+harness+lift+jetpack bolts=967 down=329 sold=329 pct=52.3
+  end: OJ done t=22625.7 bolts=1636 money=71180, last stats: earned=214427 down=628 sold=628
 ```
 
-From the half save, the truck shot lets the autoplay sell four more girders, then flies up beside the truck to look onto the bed. The whole job takes the autoplay about 5 h 53 min of game time and about ten minutes of wall time. The saves are cached in `build/oddjobs_bakes/<key>`, keyed by the game's scripts, the scene and the runtime binary, so a second run only takes the pictures (`--no-cache` bakes again).
+From the half save, the truck shot lets the autoplay sell four more girders, then flies up beside the truck to look onto the bed. The whole job takes the autoplay about 6 h 17 min of game time (the ending screen: 629 of 629 girders down, 628 sold, $214,430 earned, $71,180 in hand) and about ten minutes of wall time. The saves are cached in `build/oddjobs_bakes/<key>`, keyed by the game's scripts, the scene and the runtime binary, so a second run only takes the pictures (`--no-cache` bakes again).
 
 Both run inside `tools/run_tests.sh`.
 

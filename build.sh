@@ -559,6 +559,10 @@ if [ "$VK_OK" = "1" ]; then
 fi
 
 Jwait
+if [ "$VK_OK" = "1" ]; then
+    echo "-- runtime"
+    tools/build_runtime.sh linux 2>&1 | sed 's/^/   /'
+fi
 echo "-- ok"
 Jwait
 ls -la build/*.a build/test_daidalos build/hello_daidalos 2>/dev/null | sed 's/^/   /'
