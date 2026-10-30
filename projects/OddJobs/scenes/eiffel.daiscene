@@ -1,5 +1,5 @@
 daidalos-scene 1
-next-id 2493
+next-id 2494
 
 node 1
   name Tower
@@ -19,35 +19,35 @@ node 2268
   bosize 240 1 240
 end
 
-node 2309
+node 2310
   name ScrapTruck
   pos 20 0 30
   rot 0 -0.70710677 0 0.70710677
   hidden 1
 end
 
-node 2327
+node 2328
   name JobVan
   pos -20 0 30
   rot 0 -0.70710677 0 0.70710677
   hidden 1
 end
 
-node 2371
+node 2372
   name Props
   hidden 1
 end
 
-node 2490
+node 2491
   name Sun
-  rot 0.38791162 0.2747084 -0.12230806 0.87126374
+  rot -0.10776332 0.89037144 -0.3417816 -0.28073302
   light 3
   lcolor 1 0.88 0.72
   lpower 1.25
   hidden 1
 end
 
-node 2491
+node 2492
   name Main Camera
   tag MainCamera
   pos 0 1.75 36
@@ -56,7 +56,7 @@ node 2491
   hidden 1
 end
 
-node 2492
+node 2493
   name GameLogic
   script oj_game.js{autoplay=false,seed=1}
   hidden 1
@@ -24296,6 +24296,15 @@ node 2267
 end
 
 node 2269
+  name Ground.Far
+  parent 2268
+  pos 0 -0.04 0
+  materials materials/oj_grass.daimat
+  blockout 1
+  bosize 1440 1 1440
+end
+
+node 2270
   name Ground.Grass0
   parent 2268
   pos -17 0.51 78
@@ -24304,7 +24313,7 @@ node 2269
   bosize 18 0.02 64
 end
 
-node 2270
+node 2271
   name Ground.Grass1
   parent 2268
   pos 17 0.51 78
@@ -24313,7 +24322,7 @@ node 2270
   bosize 18 0.02 64
 end
 
-node 2271
+node 2272
   name Ground.Grass2
   parent 2268
   pos -17 0.51 -78
@@ -24322,7 +24331,7 @@ node 2271
   bosize 18 0.02 64
 end
 
-node 2272
+node 2273
   name Ground.Grass3
   parent 2268
   pos 17 0.51 -78
@@ -24331,7 +24340,7 @@ node 2272
   bosize 18 0.02 64
 end
 
-node 2273
+node 2274
   name Ground.Grass4
   parent 2268
   pos -62 0.51 0
@@ -24340,7 +24349,7 @@ node 2273
   bosize 40 0.02 60
 end
 
-node 2274
+node 2275
   name Ground.Grass5
   parent 2268
   pos 62 0.51 0
@@ -24349,7 +24358,7 @@ node 2274
   bosize 40 0.02 60
 end
 
-node 2275
+node 2276
   name Ground.Grass6
   parent 2268
   pos -30 0.51 30
@@ -24358,7 +24367,7 @@ node 2275
   bosize 10 0.02 10
 end
 
-node 2276
+node 2277
   name Ground.Grass7
   parent 2268
   pos 30 0.51 -30
@@ -24367,7 +24376,7 @@ node 2276
   bosize 10 0.02 10
 end
 
-node 2277
+node 2278
   name Ground.PathSouth
   parent 2268
   pos 0 0.52 78
@@ -24376,7 +24385,7 @@ node 2277
   bosize 7 0.02 84
 end
 
-node 2278
+node 2279
   name Ground.PathNorth
   parent 2268
   pos 0 0.52 -78
@@ -24385,7 +24394,7 @@ node 2278
   bosize 7 0.02 84
 end
 
-node 2279
+node 2280
   name Ground.PathEast
   parent 2268
   pos 78 0.52 0
@@ -24394,7 +24403,7 @@ node 2279
   bosize 84 0.02 6
 end
 
-node 2280
+node 2281
   name Ground.PathWest
   parent 2268
   pos -78 0.52 0
@@ -24403,7 +24412,7 @@ node 2280
   bosize 84 0.02 6
 end
 
-node 2281
+node 2282
   name Ground.Tree0.Trunk
   parent 2268
   pos -29 2 50
@@ -24413,7 +24422,7 @@ node 2281
   boseg 8
 end
 
-node 2282
+node 2283
   name Ground.Tree0.Crown
   parent 2268
   pos -29 4.6 50
@@ -24422,7 +24431,7 @@ node 2282
   bosize 3.4 3.2 3.4
 end
 
-node 2283
+node 2284
   name Ground.Tree1.Trunk
   parent 2268
   pos -29 2 60
@@ -24432,7 +24441,7 @@ node 2283
   boseg 8
 end
 
-node 2284
+node 2285
   name Ground.Tree1.Crown
   parent 2268
   pos -29 4.6 60
@@ -24441,7 +24450,7 @@ node 2284
   bosize 3.4 3.2 3.4
 end
 
-node 2285
+node 2286
   name Ground.Tree2.Trunk
   parent 2268
   pos -29 2 70
@@ -24451,7 +24460,7 @@ node 2285
   boseg 8
 end
 
-node 2286
+node 2287
   name Ground.Tree2.Crown
   parent 2268
   pos -29 4.6 70
@@ -24460,7 +24469,7 @@ node 2286
   bosize 3.4 3.2 3.4
 end
 
-node 2287
+node 2288
   name Ground.Tree3.Trunk
   parent 2268
   pos -29 2 80
@@ -24470,7 +24479,7 @@ node 2287
   boseg 8
 end
 
-node 2288
+node 2289
   name Ground.Tree3.Crown
   parent 2268
   pos -29 4.6 80
@@ -24479,7 +24488,7 @@ node 2288
   bosize 3.4 3.2 3.4
 end
 
-node 2289
+node 2290
   name Ground.Tree4.Trunk
   parent 2268
   pos -29 2 90
@@ -24489,7 +24498,7 @@ node 2289
   boseg 8
 end
 
-node 2290
+node 2291
   name Ground.Tree4.Crown
   parent 2268
   pos -29 4.6 90
@@ -24498,7 +24507,7 @@ node 2290
   bosize 3.4 3.2 3.4
 end
 
-node 2291
+node 2292
   name Ground.Tree5.Trunk
   parent 2268
   pos -29 2 100
@@ -24508,7 +24517,7 @@ node 2291
   boseg 8
 end
 
-node 2292
+node 2293
   name Ground.Tree5.Crown
   parent 2268
   pos -29 4.6 100
@@ -24517,7 +24526,7 @@ node 2292
   bosize 3.4 3.2 3.4
 end
 
-node 2293
+node 2294
   name Ground.Tree6.Trunk
   parent 2268
   pos -29 2 110
@@ -24527,7 +24536,7 @@ node 2293
   boseg 8
 end
 
-node 2294
+node 2295
   name Ground.Tree6.Crown
   parent 2268
   pos -29 4.6 110
@@ -24536,7 +24545,7 @@ node 2294
   bosize 3.4 3.2 3.4
 end
 
-node 2295
+node 2296
   name Ground.Tree7.Trunk
   parent 2268
   pos 29 2 50
@@ -24546,7 +24555,7 @@ node 2295
   boseg 8
 end
 
-node 2296
+node 2297
   name Ground.Tree7.Crown
   parent 2268
   pos 29 4.6 50
@@ -24555,7 +24564,7 @@ node 2296
   bosize 3.4 3.2 3.4
 end
 
-node 2297
+node 2298
   name Ground.Tree8.Trunk
   parent 2268
   pos 29 2 60
@@ -24565,7 +24574,7 @@ node 2297
   boseg 8
 end
 
-node 2298
+node 2299
   name Ground.Tree8.Crown
   parent 2268
   pos 29 4.6 60
@@ -24574,7 +24583,7 @@ node 2298
   bosize 3.4 3.2 3.4
 end
 
-node 2299
+node 2300
   name Ground.Tree9.Trunk
   parent 2268
   pos 29 2 70
@@ -24584,7 +24593,7 @@ node 2299
   boseg 8
 end
 
-node 2300
+node 2301
   name Ground.Tree9.Crown
   parent 2268
   pos 29 4.6 70
@@ -24593,7 +24602,7 @@ node 2300
   bosize 3.4 3.2 3.4
 end
 
-node 2301
+node 2302
   name Ground.Tree10.Trunk
   parent 2268
   pos 29 2 80
@@ -24603,7 +24612,7 @@ node 2301
   boseg 8
 end
 
-node 2302
+node 2303
   name Ground.Tree10.Crown
   parent 2268
   pos 29 4.6 80
@@ -24612,7 +24621,7 @@ node 2302
   bosize 3.4 3.2 3.4
 end
 
-node 2303
+node 2304
   name Ground.Tree11.Trunk
   parent 2268
   pos 29 2 90
@@ -24622,7 +24631,7 @@ node 2303
   boseg 8
 end
 
-node 2304
+node 2305
   name Ground.Tree11.Crown
   parent 2268
   pos 29 4.6 90
@@ -24631,7 +24640,7 @@ node 2304
   bosize 3.4 3.2 3.4
 end
 
-node 2305
+node 2306
   name Ground.Tree12.Trunk
   parent 2268
   pos 29 2 100
@@ -24641,7 +24650,7 @@ node 2305
   boseg 8
 end
 
-node 2306
+node 2307
   name Ground.Tree12.Crown
   parent 2268
   pos 29 4.6 100
@@ -24650,7 +24659,7 @@ node 2306
   bosize 3.4 3.2 3.4
 end
 
-node 2307
+node 2308
   name Ground.Tree13.Trunk
   parent 2268
   pos 29 2 110
@@ -24660,7 +24669,7 @@ node 2307
   boseg 8
 end
 
-node 2308
+node 2309
   name Ground.Tree13.Crown
   parent 2268
   pos 29 4.6 110
@@ -24669,108 +24678,108 @@ node 2308
   bosize 3.4 3.2 3.4
 end
 
-node 2310
+node 2311
   name ScrapTruck.Chassis
-  parent 2309
+  parent 2310
   pos 0 0.75 -0.2
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 2.3 0.35 7.2
 end
 
-node 2311
+node 2312
   name ScrapTruck.Cab
-  parent 2309
+  parent 2310
   pos 0 1.75 -2.6
   materials materials/oj_truck.daimat
   blockout 1
   bosize 2.4 1.9 2
 end
 
-node 2312
+node 2313
   name ScrapTruck.Windshield
-  parent 2309
+  parent 2310
   pos 0 2.2 -3.62
   materials materials/oj_glass.daimat
   blockout 1
   bosize 2 0.8 0.06
 end
 
-node 2313
+node 2314
   name ScrapTruck.SideWindowL
-  parent 2309
+  parent 2310
   pos -1.22 2.25 -2.6
   materials materials/oj_glass.daimat
   blockout 1
   bosize 0.06 0.7 1.2
 end
 
-node 2314
+node 2315
   name ScrapTruck.SideWindowR
-  parent 2309
+  parent 2310
   pos 1.22 2.25 -2.6
   materials materials/oj_glass.daimat
   blockout 1
   bosize 0.06 0.7 1.2
 end
 
-node 2315
+node 2316
   name ScrapTruck.Grille
-  parent 2309
+  parent 2310
   pos 0 1.25 -3.62
   materials materials/oj_tire.daimat
   blockout 1
   bosize 2 0.5 0.06
 end
 
-node 2316
+node 2317
   name ScrapTruck.Bed
-  parent 2309
+  parent 2310
   pos 0 1.25 1
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 2.4 0.2 4.6
 end
 
-node 2317
+node 2318
   name ScrapTruck.BedSideL
-  parent 2309
+  parent 2310
   pos -1.17 1.75 1
   materials materials/oj_truck.daimat
   blockout 1
   bosize 0.06 0.8 4.6
 end
 
-node 2318
+node 2319
   name ScrapTruck.BedSideR
-  parent 2309
+  parent 2310
   pos 1.17 1.75 1
   materials materials/oj_truck.daimat
   blockout 1
   bosize 0.06 0.8 4.6
 end
 
-node 2319
+node 2320
   name ScrapTruck.BedFront
-  parent 2309
+  parent 2310
   pos 0 1.75 -1.27
   materials materials/oj_truck.daimat
   blockout 1
   bosize 2.4 0.8 0.06
 end
 
-node 2320
+node 2321
   name ScrapTruck.BedBack
-  parent 2309
+  parent 2310
   pos 0 1.6 3.27
   materials materials/oj_truck.daimat
   blockout 1
   bosize 2.4 0.5 0.06
 end
 
-node 2321
+node 2322
   name ScrapTruck.Wheel0_0
-  parent 2309
+  parent 2310
   pos -1.15 0.5 -2.6
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24779,9 +24788,9 @@ node 2321
   boseg 14
 end
 
-node 2322
+node 2323
   name ScrapTruck.Wheel0_1
-  parent 2309
+  parent 2310
   pos 1.15 0.5 -2.6
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24790,9 +24799,9 @@ node 2322
   boseg 14
 end
 
-node 2323
+node 2324
   name ScrapTruck.Wheel1_0
-  parent 2309
+  parent 2310
   pos -1.15 0.5 0.6
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24801,9 +24810,9 @@ node 2323
   boseg 14
 end
 
-node 2324
+node 2325
   name ScrapTruck.Wheel1_1
-  parent 2309
+  parent 2310
   pos 1.15 0.5 0.6
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24812,9 +24821,9 @@ node 2324
   boseg 14
 end
 
-node 2325
+node 2326
   name ScrapTruck.Wheel2_0
-  parent 2309
+  parent 2310
   pos -1.15 0.5 2.2
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24823,9 +24832,9 @@ node 2325
   boseg 14
 end
 
-node 2326
+node 2327
   name ScrapTruck.Wheel2_1
-  parent 2309
+  parent 2310
   pos 1.15 0.5 2.2
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -24834,360 +24843,360 @@ node 2326
   boseg 14
 end
 
-node 2328
+node 2329
   name JobVan.Body
-  parent 2327
+  parent 2328
   pos 0 1.55 0.3
   materials materials/oj_van.daimat
   blockout 1
   bosize 2.1 2.2 4.4
 end
 
-node 2329
+node 2330
   name JobVan.Hood
-  parent 2327
+  parent 2328
   pos 0 1 -2.4
   materials materials/oj_van.daimat
   blockout 1
   bosize 2 1.1 1.1
 end
 
-node 2330
+node 2331
   name JobVan.Windshield
-  parent 2327
+  parent 2328
   pos 0 1.95 -1.93
   materials materials/oj_glass.daimat
   blockout 1
   bosize 1.9 0.9 0.06
 end
 
-node 2331
+node 2332
   name JobVan.Stripe
-  parent 2327
+  parent 2328
   pos 1.06 1.05 0.3
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.04 0.22 4.4
 end
 
-node 2332
+node 2333
   name JobVan.Door
-  parent 2327
+  parent 2328
   pos 1.06 1.45 -0.6
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.03 1.6 1.1
 end
 
-node 2333
+node 2334
   name JobVan.SignPanel
-  parent 2327
+  parent 2328
   pos 1.07 2.1 0.75
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.04 0.9 2.9
 end
 
-node 2334
+node 2335
   name JobVan.Sign.0_0
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 2.325
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2335
+node 2336
   name JobVan.Sign.0_1
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 2.325
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2336
+node 2337
   name JobVan.Sign.0_2
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 2.475
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2337
+node 2338
   name JobVan.Sign.0_3
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 2.175
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2338
+node 2339
   name JobVan.Sign.1_0
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 2.025
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.525 0.075
 end
 
-node 2339
+node 2340
   name JobVan.Sign.1_1
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 1.875
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2340
+node 2341
   name JobVan.Sign.1_2
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 1.875
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2341
+node 2342
   name JobVan.Sign.1_3
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 1.725
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2342
+node 2343
   name JobVan.Sign.2_0
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 1.575
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.525 0.075
 end
 
-node 2343
+node 2344
   name JobVan.Sign.2_1
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 1.425
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2344
+node 2345
   name JobVan.Sign.2_2
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 1.425
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2345
+node 2346
   name JobVan.Sign.2_3
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 1.275
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2346
+node 2347
   name JobVan.Sign.4_0
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 0.4875
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.3
 end
 
-node 2347
+node 2348
   name JobVan.Sign.4_1
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 0.45
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2348
+node 2349
   name JobVan.Sign.4_2
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 0.5625
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.15
 end
 
-node 2349
+node 2350
   name JobVan.Sign.4_3
-  parent 2327
+  parent 2328
   pos 1.11 1.97 0.675
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.15 0.075
 end
 
-node 2350
+node 2351
   name JobVan.Sign.5_0
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 0.075
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2351
+node 2352
   name JobVan.Sign.5_1
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 0.075
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2352
+node 2353
   name JobVan.Sign.5_2
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 0.225
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2353
+node 2354
   name JobVan.Sign.5_3
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 -0.075
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.375 0.075
 end
 
-node 2354
+node 2355
   name JobVan.Sign.6_0
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 -0.225
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.525 0.075
 end
 
-node 2355
+node 2356
   name JobVan.Sign.6_1
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 -0.375
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2356
+node 2357
   name JobVan.Sign.6_2
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 -0.375
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2357
+node 2358
   name JobVan.Sign.6_3
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 -0.375
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2358
+node 2359
   name JobVan.Sign.6_4
-  parent 2327
+  parent 2328
   pos 1.11 2.195 -0.525
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.15 0.075
 end
 
-node 2359
+node 2360
   name JobVan.Sign.6_5
-  parent 2327
+  parent 2328
   pos 1.11 1.97 -0.525
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.15 0.075
 end
 
-node 2360
+node 2361
   name JobVan.Sign.7_0
-  parent 2327
+  parent 2328
   pos 1.11 2.3075 -0.8625
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.3
 end
 
-node 2361
+node 2362
   name JobVan.Sign.7_1
-  parent 2327
+  parent 2328
   pos 1.11 2.195 -0.675
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.15 0.075
 end
 
-node 2362
+node 2363
   name JobVan.Sign.7_2
-  parent 2327
+  parent 2328
   pos 1.11 2.0825 -0.825
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.225
 end
 
-node 2363
+node 2364
   name JobVan.Sign.7_3
-  parent 2327
+  parent 2328
   pos 1.11 1.97 -0.975
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.15 0.075
 end
 
-node 2364
+node 2365
   name JobVan.Sign.7_4
-  parent 2327
+  parent 2328
   pos 1.11 1.8575 -0.7875
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.06 0.075 0.3
 end
 
-node 2365
+node 2366
   name JobVan.Bumper
-  parent 2327
+  parent 2328
   pos 0 0.45 -2.98
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 2.1 0.25 0.08
 end
 
-node 2366
+node 2367
   name JobVan.Beacon
-  parent 2327
+  parent 2328
   pos 0 2.72 0.3
   materials materials/oj_sign.daimat
   blockout 1
   bosize 0.9 0.12 0.3
 end
 
-node 2367
+node 2368
   name JobVan.Wheel0_0
-  parent 2327
+  parent 2328
   pos -1 0.42 -2
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -25196,9 +25205,9 @@ node 2367
   boseg 14
 end
 
-node 2368
+node 2369
   name JobVan.Wheel0_1
-  parent 2327
+  parent 2328
   pos 1 0.42 -2
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -25207,9 +25216,9 @@ node 2368
   boseg 14
 end
 
-node 2369
+node 2370
   name JobVan.Wheel1_0
-  parent 2327
+  parent 2328
   pos -1 0.42 1.7
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -25218,9 +25227,9 @@ node 2369
   boseg 14
 end
 
-node 2370
+node 2371
   name JobVan.Wheel1_1
-  parent 2327
+  parent 2328
   pos 1 0.42 1.7
   rot 0 0 0.70710677 0.70710677
   materials materials/oj_tire.daimat
@@ -25229,30 +25238,30 @@ node 2370
   boseg 14
 end
 
-node 2372
+node 2373
   name Prop.Ladder
-  parent 2371
+  parent 2372
   pos 0 -60 0
   hidden 1
 end
 
-node 2393
+node 2394
   name Prop.Lift
-  parent 2371
+  parent 2372
   pos 0 -60 0
   hidden 1
 end
 
-node 2451
+node 2452
   name Prop.Drone
-  parent 2371
+  parent 2372
   pos 0 -60 0
   hidden 1
 end
 
-node 2461
+node 2462
   name Prop.AimMarker
-  parent 2371
+  parent 2372
   pos 0 -60 0
   materials materials/oj_marker.daimat
   blockout 2
@@ -25260,333 +25269,333 @@ node 2461
   boseg 12
 end
 
-node 2462
+node 2463
   name Prop.Hand.eyeglass
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2466
-  name Prop.Hand.screwdriver
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2469
-  name Prop.Hand.ratchet
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2473
-  name Prop.Hand.drill
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2478
-  name Prop.Hand.impact
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2484
-  name Prop.Hand.drone
-  parent 2371
-  pos 0 -60 0
-  hidden 1
-end
-
-node 2373
-  name Prop.Ladder.RailL
   parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2467
+  name Prop.Hand.screwdriver
+  parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2470
+  name Prop.Hand.ratchet
+  parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2474
+  name Prop.Hand.drill
+  parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2479
+  name Prop.Hand.impact
+  parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2485
+  name Prop.Hand.drone
+  parent 2372
+  pos 0 -60 0
+  hidden 1
+end
+
+node 2374
+  name Prop.Ladder.RailL
+  parent 2373
   pos -0.24 2.75 0
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 5.5 0.08
 end
 
-node 2374
+node 2375
   name Prop.Ladder.RailR
-  parent 2372
+  parent 2373
   pos 0.24 2.75 0
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 5.5 0.08
 end
 
-node 2375
+node 2376
   name Prop.Ladder.Rung0
-  parent 2372
+  parent 2373
   pos 0 0.3 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2376
+node 2377
   name Prop.Ladder.Rung1
-  parent 2372
+  parent 2373
   pos 0 0.6 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2377
+node 2378
   name Prop.Ladder.Rung2
-  parent 2372
+  parent 2373
   pos 0 0.9 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2378
+node 2379
   name Prop.Ladder.Rung3
-  parent 2372
+  parent 2373
   pos 0 1.2 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2379
+node 2380
   name Prop.Ladder.Rung4
-  parent 2372
+  parent 2373
   pos 0 1.5 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2380
+node 2381
   name Prop.Ladder.Rung5
-  parent 2372
+  parent 2373
   pos 0 1.8 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2381
+node 2382
   name Prop.Ladder.Rung6
-  parent 2372
+  parent 2373
   pos 0 2.1 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2382
+node 2383
   name Prop.Ladder.Rung7
-  parent 2372
+  parent 2373
   pos 0 2.4 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2383
+node 2384
   name Prop.Ladder.Rung8
-  parent 2372
+  parent 2373
   pos 0 2.7 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2384
+node 2385
   name Prop.Ladder.Rung9
-  parent 2372
+  parent 2373
   pos 0 3 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2385
+node 2386
   name Prop.Ladder.Rung10
-  parent 2372
+  parent 2373
   pos 0 3.3 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2386
+node 2387
   name Prop.Ladder.Rung11
-  parent 2372
+  parent 2373
   pos 0 3.6 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2387
+node 2388
   name Prop.Ladder.Rung12
-  parent 2372
+  parent 2373
   pos 0 3.9 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2388
+node 2389
   name Prop.Ladder.Rung13
-  parent 2372
+  parent 2373
   pos 0 4.2 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2389
+node 2390
   name Prop.Ladder.Rung14
-  parent 2372
+  parent 2373
   pos 0 4.5 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2390
+node 2391
   name Prop.Ladder.Rung15
-  parent 2372
+  parent 2373
   pos 0 4.8 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2391
+node 2392
   name Prop.Ladder.Rung16
-  parent 2372
+  parent 2373
   pos 0 5.1 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2392
+node 2393
   name Prop.Ladder.Rung17
-  parent 2372
+  parent 2373
   pos 0 5.4 0
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.44 0.04 0.05
 end
 
-node 2394
+node 2395
   name Prop.Lift.Deck
-  parent 2393
+  parent 2394
   pos 0 -0.1 0
   materials materials/oj_lift.daimat
   blockout 1
   bosize 2.4 0.2 2.4
 end
 
-node 2395
+node 2396
   name Prop.Lift.RailF
-  parent 2393
+  parent 2394
   pos 0 0.95 -1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 2.4 0.06 0.06
 end
 
-node 2396
+node 2397
   name Prop.Lift.RailB
-  parent 2393
+  parent 2394
   pos 0 0.95 1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 2.4 0.06 0.06
 end
 
-node 2397
+node 2398
   name Prop.Lift.RailL
-  parent 2393
+  parent 2394
   pos -1.15 0.95 0
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 0.06 2.4
 end
 
-node 2398
+node 2399
   name Prop.Lift.Post0
-  parent 2393
+  parent 2394
   pos -1.15 0.5 -1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 1 0.06
 end
 
-node 2399
+node 2400
   name Prop.Lift.Post1
-  parent 2393
+  parent 2394
   pos 1.15 0.5 -1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 1 0.06
 end
 
-node 2400
+node 2401
   name Prop.Lift.Post2
-  parent 2393
+  parent 2394
   pos -1.15 0.5 1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 1 0.06
 end
 
-node 2401
+node 2402
   name Prop.Lift.Post3
-  parent 2393
+  parent 2394
   pos 1.15 0.5 1.15
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.06 1 0.06
 end
 
-node 2402
+node 2403
   name Prop.Lift.ArmA0_0
-  parent 2393
+  parent 2394
   pos -1 -0.8 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2403
-  name Prop.Lift.ArmB0_0
-  parent 2393
-  pos -1 -0.8 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2404
-  name Prop.Lift.ArmA0_1
-  parent 2393
-  pos 1 -0.8 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB0_0
+  parent 2394
+  pos -1 -0.8 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2405
+  name Prop.Lift.ArmA0_1
+  parent 2394
+  pos 1 -0.8 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2406
   name Prop.Lift.ArmB0_1
-  parent 2393
+  parent 2394
   pos 1 -0.8 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25594,39 +25603,39 @@ node 2405
   bosize 0.08 0.1 2.505993
 end
 
-node 2406
+node 2407
   name Prop.Lift.ArmA1_0
-  parent 2393
+  parent 2394
   pos -1 -2 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2407
-  name Prop.Lift.ArmB1_0
-  parent 2393
-  pos -1 -2 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2408
-  name Prop.Lift.ArmA1_1
-  parent 2393
-  pos 1 -2 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB1_0
+  parent 2394
+  pos -1 -2 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2409
+  name Prop.Lift.ArmA1_1
+  parent 2394
+  pos 1 -2 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2410
   name Prop.Lift.ArmB1_1
-  parent 2393
+  parent 2394
   pos 1 -2 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25634,39 +25643,39 @@ node 2409
   bosize 0.08 0.1 2.505993
 end
 
-node 2410
+node 2411
   name Prop.Lift.ArmA2_0
-  parent 2393
+  parent 2394
   pos -1 -3.2 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2411
-  name Prop.Lift.ArmB2_0
-  parent 2393
-  pos -1 -3.2 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2412
-  name Prop.Lift.ArmA2_1
-  parent 2393
-  pos 1 -3.2 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB2_0
+  parent 2394
+  pos -1 -3.2 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2413
+  name Prop.Lift.ArmA2_1
+  parent 2394
+  pos 1 -3.2 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2414
   name Prop.Lift.ArmB2_1
-  parent 2393
+  parent 2394
   pos 1 -3.2 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25674,39 +25683,39 @@ node 2413
   bosize 0.08 0.1 2.505993
 end
 
-node 2414
+node 2415
   name Prop.Lift.ArmA3_0
-  parent 2393
+  parent 2394
   pos -1 -4.4 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2415
-  name Prop.Lift.ArmB3_0
-  parent 2393
-  pos -1 -4.4 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2416
-  name Prop.Lift.ArmA3_1
-  parent 2393
-  pos 1 -4.4 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB3_0
+  parent 2394
+  pos -1 -4.4 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2417
+  name Prop.Lift.ArmA3_1
+  parent 2394
+  pos 1 -4.4 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2418
   name Prop.Lift.ArmB3_1
-  parent 2393
+  parent 2394
   pos 1 -4.4 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25714,39 +25723,39 @@ node 2417
   bosize 0.08 0.1 2.505993
 end
 
-node 2418
+node 2419
   name Prop.Lift.ArmA4_0
-  parent 2393
+  parent 2394
   pos -1 -5.6 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2419
-  name Prop.Lift.ArmB4_0
-  parent 2393
-  pos -1 -5.6 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2420
-  name Prop.Lift.ArmA4_1
-  parent 2393
-  pos 1 -5.6 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB4_0
+  parent 2394
+  pos -1 -5.6 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2421
+  name Prop.Lift.ArmA4_1
+  parent 2394
+  pos 1 -5.6 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2422
   name Prop.Lift.ArmB4_1
-  parent 2393
+  parent 2394
   pos 1 -5.6 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25754,39 +25763,39 @@ node 2421
   bosize 0.08 0.1 2.505993
 end
 
-node 2422
+node 2423
   name Prop.Lift.ArmA5_0
-  parent 2393
+  parent 2394
   pos -1 -6.8 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2423
-  name Prop.Lift.ArmB5_0
-  parent 2393
-  pos -1 -6.8 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2424
-  name Prop.Lift.ArmA5_1
-  parent 2393
-  pos 1 -6.8 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB5_0
+  parent 2394
+  pos -1 -6.8 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2425
+  name Prop.Lift.ArmA5_1
+  parent 2394
+  pos 1 -6.8 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2426
   name Prop.Lift.ArmB5_1
-  parent 2393
+  parent 2394
   pos 1 -6.8 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25794,39 +25803,39 @@ node 2425
   bosize 0.08 0.1 2.505993
 end
 
-node 2426
+node 2427
   name Prop.Lift.ArmA6_0
-  parent 2393
+  parent 2394
   pos -1 -8 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2427
-  name Prop.Lift.ArmB6_0
-  parent 2393
-  pos -1 -8 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2428
-  name Prop.Lift.ArmA6_1
-  parent 2393
-  pos 1 -8 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB6_0
+  parent 2394
+  pos -1 -8 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2429
+  name Prop.Lift.ArmA6_1
+  parent 2394
+  pos 1 -8 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2430
   name Prop.Lift.ArmB6_1
-  parent 2393
+  parent 2394
   pos 1 -8 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25834,39 +25843,39 @@ node 2429
   bosize 0.08 0.1 2.505993
 end
 
-node 2430
+node 2431
   name Prop.Lift.ArmA7_0
-  parent 2393
+  parent 2394
   pos -1 -9.2 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2431
-  name Prop.Lift.ArmB7_0
-  parent 2393
-  pos -1 -9.2 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2432
-  name Prop.Lift.ArmA7_1
-  parent 2393
-  pos 1 -9.2 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB7_0
+  parent 2394
+  pos -1 -9.2 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2433
+  name Prop.Lift.ArmA7_1
+  parent 2394
+  pos 1 -9.2 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2434
   name Prop.Lift.ArmB7_1
-  parent 2393
+  parent 2394
   pos 1 -9.2 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25874,39 +25883,39 @@ node 2433
   bosize 0.08 0.1 2.505993
 end
 
-node 2434
+node 2435
   name Prop.Lift.ArmA8_0
-  parent 2393
+  parent 2394
   pos -1 -10.4 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2435
-  name Prop.Lift.ArmB8_0
-  parent 2393
-  pos -1 -10.4 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2436
-  name Prop.Lift.ArmA8_1
-  parent 2393
-  pos 1 -10.4 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB8_0
+  parent 2394
+  pos -1 -10.4 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2437
+  name Prop.Lift.ArmA8_1
+  parent 2394
+  pos 1 -10.4 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2438
   name Prop.Lift.ArmB8_1
-  parent 2393
+  parent 2394
   pos 1 -10.4 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25914,39 +25923,39 @@ node 2437
   bosize 0.08 0.1 2.505993
 end
 
-node 2438
+node 2439
   name Prop.Lift.ArmA9_0
-  parent 2393
+  parent 2394
   pos -1 -11.6 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2439
-  name Prop.Lift.ArmB9_0
-  parent 2393
-  pos -1 -11.6 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2440
-  name Prop.Lift.ArmA9_1
-  parent 2393
-  pos 1 -11.6 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB9_0
+  parent 2394
+  pos -1 -11.6 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2441
+  name Prop.Lift.ArmA9_1
+  parent 2394
+  pos 1 -11.6 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2442
   name Prop.Lift.ArmB9_1
-  parent 2393
+  parent 2394
   pos 1 -11.6 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25954,39 +25963,39 @@ node 2441
   bosize 0.08 0.1 2.505993
 end
 
-node 2442
+node 2443
   name Prop.Lift.ArmA10_0
-  parent 2393
+  parent 2394
   pos -1 -12.8 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2443
-  name Prop.Lift.ArmB10_0
-  parent 2393
-  pos -1 -12.8 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2444
-  name Prop.Lift.ArmA10_1
-  parent 2393
-  pos 1 -12.8 0
-  rot 0.24708746 0 0 0.9689932
+  name Prop.Lift.ArmB10_0
+  parent 2394
+  pos -1 -12.8 0
+  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2445
+  name Prop.Lift.ArmA10_1
+  parent 2394
+  pos 1 -12.8 0
+  rot 0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2446
   name Prop.Lift.ArmB10_1
-  parent 2393
+  parent 2394
   pos 1 -12.8 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -25994,29 +26003,29 @@ node 2445
   bosize 0.08 0.1 2.505993
 end
 
-node 2446
+node 2447
   name Prop.Lift.ArmA11_0
-  parent 2393
+  parent 2394
   pos -1 -14 0
   rot 0.24708746 0 0 0.9689932
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.08 0.1 2.505993
-end
-
-node 2447
-  name Prop.Lift.ArmB11_0
-  parent 2393
-  pos -1 -14 0
-  rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.08 0.1 2.505993
 end
 
 node 2448
+  name Prop.Lift.ArmB11_0
+  parent 2394
+  pos -1 -14 0
+  rot -0.24708746 0 0 0.9689932
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.08 0.1 2.505993
+end
+
+node 2449
   name Prop.Lift.ArmA11_1
-  parent 2393
+  parent 2394
   pos 1 -14 0
   rot 0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -26024,9 +26033,9 @@ node 2448
   bosize 0.08 0.1 2.505993
 end
 
-node 2449
+node 2450
   name Prop.Lift.ArmB11_1
-  parent 2393
+  parent 2394
   pos 1 -14 0
   rot -0.24708746 0 0 0.9689932
   materials materials/oj_truck_bed.daimat
@@ -26034,53 +26043,53 @@ node 2449
   bosize 0.08 0.1 2.505993
 end
 
-node 2450
+node 2451
   name Prop.Lift.Base
-  parent 2393
+  parent 2394
   pos 0 -14.75 0
   materials materials/oj_truck.daimat
   blockout 1
   bosize 2.6 0.5 2.6
 end
 
-node 2452
+node 2453
   name Prop.Drone.Body
-  parent 2451
+  parent 2452
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.36 0.12 0.36
 end
 
-node 2453
+node 2454
   name Prop.Drone.Head
-  parent 2451
+  parent 2452
   pos 0 -0.1 -0.12
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.12 0.1 0.12
 end
 
-node 2454
+node 2455
   name Prop.Drone.ArmA
-  parent 2451
+  parent 2452
   rot 0 0.38268346 0 0.9238795
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.9 0.04 0.05
 end
 
-node 2455
+node 2456
   name Prop.Drone.ArmB
-  parent 2451
+  parent 2452
   rot 0 -0.38268346 0 0.9238795
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.9 0.04 0.05
 end
 
-node 2456
+node 2457
   name Prop.Drone.Rotor0
-  parent 2451
+  parent 2452
   pos 0.318 0.05 0.318
   materials materials/oj_glass.daimat
   blockout 2
@@ -26088,9 +26097,9 @@ node 2456
   boseg 12
 end
 
-node 2457
+node 2458
   name Prop.Drone.Rotor1
-  parent 2451
+  parent 2452
   pos -0.318 0.05 0.318
   materials materials/oj_glass.daimat
   blockout 2
@@ -26098,9 +26107,9 @@ node 2457
   boseg 12
 end
 
-node 2458
+node 2459
   name Prop.Drone.Rotor2
-  parent 2451
+  parent 2452
   pos 0.318 0.05 -0.318
   materials materials/oj_glass.daimat
   blockout 2
@@ -26108,9 +26117,9 @@ node 2458
   boseg 12
 end
 
-node 2459
+node 2460
   name Prop.Drone.Rotor3
-  parent 2451
+  parent 2452
   pos -0.318 0.05 -0.318
   materials materials/oj_glass.daimat
   blockout 2
@@ -26118,18 +26127,18 @@ node 2459
   boseg 12
 end
 
-node 2460
+node 2461
   name Prop.Drone.Led
-  parent 2451
+  parent 2452
   pos 0 0.07 -0.18
   materials materials/oj_marker.daimat
   blockout 1
   bosize 0.06 0.03 0.03
 end
 
-node 2463
+node 2464
   name Prop.Hand.eyeglass.0
-  parent 2462
+  parent 2463
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck_bed.daimat
   blockout 2
@@ -26137,9 +26146,9 @@ node 2463
   boseg 10
 end
 
-node 2464
+node 2465
   name Prop.Hand.eyeglass.1
-  parent 2462
+  parent 2463
   pos 0 0 -0.07
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_bolt.daimat
@@ -26148,9 +26157,9 @@ node 2464
   boseg 10
 end
 
-node 2465
+node 2466
   name Prop.Hand.eyeglass.2
-  parent 2462
+  parent 2463
   pos 0 0 0.048
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_lift.daimat
@@ -26159,9 +26168,9 @@ node 2465
   boseg 10
 end
 
-node 2467
+node 2468
   name Prop.Hand.screwdriver.0
-  parent 2466
+  parent 2467
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck.daimat
   blockout 2
@@ -26169,9 +26178,9 @@ node 2467
   boseg 10
 end
 
-node 2468
+node 2469
   name Prop.Hand.screwdriver.1
-  parent 2466
+  parent 2467
   pos 0 0 -0.13
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck_bed.daimat
@@ -26180,26 +26189,26 @@ node 2468
   boseg 10
 end
 
-node 2470
+node 2471
   name Prop.Hand.ratchet.0
-  parent 2469
+  parent 2470
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.03 0.022 0.22
 end
 
-node 2471
+node 2472
   name Prop.Hand.ratchet.1
-  parent 2469
+  parent 2470
   pos 0 0 0.05
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.034 0.03 0.11
 end
 
-node 2472
+node 2473
   name Prop.Hand.ratchet.2
-  parent 2469
+  parent 2470
   pos 0 0 -0.13
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck_bed.daimat
@@ -26208,36 +26217,36 @@ node 2472
   boseg 10
 end
 
-node 2474
+node 2475
   name Prop.Hand.drill.0
-  parent 2473
+  parent 2474
   pos 0 0 -0.03
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.07 0.09 0.22
 end
 
-node 2475
+node 2476
   name Prop.Hand.drill.1
-  parent 2473
+  parent 2474
   pos 0 -0.1 0.04
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.05 0.15 0.06
 end
 
-node 2476
+node 2477
   name Prop.Hand.drill.2
-  parent 2473
+  parent 2474
   pos 0 -0.19 0.04
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.08 0.05 0.11
 end
 
-node 2477
+node 2478
   name Prop.Hand.drill.3
-  parent 2473
+  parent 2474
   pos 0 0 -0.17
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck_bed.daimat
@@ -26246,36 +26255,36 @@ node 2477
   boseg 10
 end
 
-node 2479
+node 2480
   name Prop.Hand.impact.0
-  parent 2478
+  parent 2479
   pos 0 0 -0.03
   materials materials/oj_lift.daimat
   blockout 1
   bosize 0.09 0.11 0.26
 end
 
-node 2480
+node 2481
   name Prop.Hand.impact.1
-  parent 2478
+  parent 2479
   pos 0 -0.12 0.05
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.06 0.17 0.07
 end
 
-node 2481
+node 2482
   name Prop.Hand.impact.2
-  parent 2478
+  parent 2479
   pos 0 -0.22 0.05
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.1 0.06 0.13
 end
 
-node 2482
+node 2483
   name Prop.Hand.impact.3
-  parent 2478
+  parent 2479
   pos 0 0 -0.2
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_truck_bed.daimat
@@ -26284,9 +26293,9 @@ node 2482
   boseg 10
 end
 
-node 2483
+node 2484
   name Prop.Hand.impact.4
-  parent 2478
+  parent 2479
   pos 0 0 -0.24
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_bolt.daimat
@@ -26295,17 +26304,17 @@ node 2483
   boseg 10
 end
 
-node 2485
+node 2486
   name Prop.Hand.drone.0
-  parent 2484
+  parent 2485
   materials materials/oj_tire.daimat
   blockout 1
   bosize 0.18 0.035 0.12
 end
 
-node 2486
+node 2487
   name Prop.Hand.drone.1
-  parent 2484
+  parent 2485
   pos -0.045 0.03 0
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_lift.daimat
@@ -26314,9 +26323,9 @@ node 2486
   boseg 10
 end
 
-node 2487
+node 2488
   name Prop.Hand.drone.2
-  parent 2484
+  parent 2485
   pos 0.045 0.03 0
   rot 0.70710677 0 0 0.70710677
   materials materials/oj_lift.daimat
@@ -26325,18 +26334,18 @@ node 2487
   boseg 10
 end
 
-node 2488
+node 2489
   name Prop.Hand.drone.3
-  parent 2484
+  parent 2485
   pos 0.07 0.07 0.05
   materials materials/oj_truck_bed.daimat
   blockout 1
   bosize 0.008 0.12 0.008
 end
 
-node 2489
+node 2490
   name Prop.Hand.drone.4
-  parent 2484
+  parent 2485
   pos 0 0.02 -0.04
   materials materials/oj_marker.daimat
   blockout 1

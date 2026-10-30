@@ -83,6 +83,7 @@ function buildTower(plan) {
 function buildGround(site) {
   var S = site.groundHalf * 2;
   var gnd = box("Ground", undefined, 0, -0.5, 0, S, 1, S, M.ground);
+  box("Ground.Far", gnd, 0, -0.04, 0, S * 6, 1, S * 6, M.grass);
   var lawns = [[-17, 78, 18, 64], [17, 78, 18, 64], [-17, -78, 18, 64], [17, -78, 18, 64],
                [-62, 0, 40, 60], [62, 0, 40, 60], [-30, 30, 10, 10], [30, -30, 10, 10]];
   for (var i = 0; i < lawns.length; i++)
@@ -227,7 +228,7 @@ function buildEnvironment(plan) {
   node.setNum(sun, "light.mode", 3);
   node.setVec(sun, "light.color", 1.0, 0.88, 0.72);
   node.setNum(sun, "light.intensity", 1.25);
-  rot(sun, 48, 35, 0);
+  rot(sun, 42, 215, 0);
   var cam = editor.add("Main Camera");
   node.setNum(cam, "renderer.enabled", 0);
   node.setNum(cam, "camera.enabled", 1);
