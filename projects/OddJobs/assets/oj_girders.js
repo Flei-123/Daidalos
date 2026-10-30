@@ -1,15 +1,40 @@
 var OJ_CONE = 12;
 
+function ojBoltGrid3(G) {
+  if (G.boltGrid3) return G.boltGrid3;
+  var grid = {};
+  for (var b = 0; b < G.bolts.length; b++) {
+    var p = G.bolts[b].p, k = ojCellKey(Math.floor(p[0] / OJ_CELL), Math.floor(p[2] / OJ_CELL)) * 64 + Math.max(0, Math.min(63, Math.floor(p[1] / OJ_CELL)));
+    if (!grid[k]) grid[k] = [];
+    grid[k].push(b);
+  }
+  G.boltGrid3 = grid;
+  return grid;
+}
+
+function ojBoltsNear(G, e, r) {
+  var grid = ojBoltGrid3(G), out = [];
+  var y0 = Math.max(0, Math.floor((e[1] - r) / OJ_CELL)), y1 = Math.min(63, Math.floor((e[1] + r) / OJ_CELL));
+  for (var cx = Math.floor((e[0] - r) / OJ_CELL); cx <= Math.floor((e[0] + r) / OJ_CELL); cx++)
+    for (var cz = Math.floor((e[2] - r) / OJ_CELL); cz <= Math.floor((e[2] + r) / OJ_CELL); cz++) {
+      var base = ojCellKey(cx, cz) * 64;
+      for (var cy = y0; cy <= y1; cy++) {
+        var c = grid[base + cy];
+        if (c) for (var i = 0; i < c.length; i++) out.push(c[i]);
+      }
+    }
+  return out;
+}
+
 function ojConeScan(G, maxDist, needReach) {
   var e = ojEye(G), f = ojForward(G), cc = Math.cos(OJ_CONE * OJ_DEG), best = -1, bd = 1e9;
-  var cand = ojGridQuery(G.boltGrid, e[0], e[2], maxDist);
-  cand.sort(function (a, b) { return a - b; });
+  var cand = ojBoltsNear(G, e, maxDist);
   for (var c = 0; c < cand.length; c++) {
     var i = cand[c];
-    if (!ojBoltWorkable(G, i)) continue;
     var p = G.bolts[i].p, dx = p[0] - e[0], dy = p[1] - e[1], dz = p[2] - e[2];
     var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (d > maxDist || d >= bd || d < 1e-4) continue;
+    if (d > maxDist || d > bd || (d === bd && i > best) || d < 1e-4) continue;
+    if (!ojBoltWorkable(G, i)) continue;
     if ((dx * f[0] + dy * f[1] + dz * f[2]) / d < cc) continue;
     if (needReach && !ojHeightOk(G.owned, p[1])) continue;
     best = i; bd = d;
@@ -203,13 +228,12 @@ function ojDroneStep(G, dt) {
   if (!G.owned.drone) return;
   if (d.bolt >= 0 && (!ojDroneEligible(G, d.bolt) || ojDist3(e, G.bolts[d.bolt].p) > OJ_DRONE_RANGE)) { d.bolt = -1; d.progress = 0; }
   if (d.bolt < 0) {
-    var bd = OJ_DRONE_RANGE, cand = ojGridQuery(G.boltGrid, e[0], e[2], OJ_DRONE_RANGE);
-    cand.sort(function (a, b) { return a - b; });
+    var bd = OJ_DRONE_RANGE, cand = ojBoltsNear(G, e, OJ_DRONE_RANGE);
     for (var c = 0; c < cand.length; c++) {
       var i = cand[c];
       if (G.bolts[i].out) continue;
       var dist = ojDist3(e, G.bolts[i].p);
-      if (dist < bd && ojDroneEligible(G, i)) { bd = dist; d.bolt = i; }
+      if ((dist < bd || (dist === bd && d.bolt >= 0 && i < d.bolt)) && ojDroneEligible(G, i)) { bd = dist; d.bolt = i; }
     }
   }
   if (d.bolt < 0) { d.pos = [e[0] + 1.2, e[1] + 1.4, e[2]]; return; }

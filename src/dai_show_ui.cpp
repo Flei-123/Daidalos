@@ -2910,7 +2910,10 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
     if (by + bh + 4.0f + dai_ui_text_height(ui) < ty + TL)
         dai_ui_text(ui, bx, by + bh + 4.0f, tstr, st->text_dim);
 
-    const float TX0 = bx + bw + 12.0f;
+    char tmax[64];
+    std::snprintf(tmax, sizeof(tmax), "%.2f / %.2f s", (double)dur, (double)dur);
+    const float gutter = std::max(bw, dai_ui_text_width(ui, tmax));
+    const float TX0 = bx + gutter + 12.0f;
     const float TX1 = x + w - 10.0f;
     const float PPS = (TX1 > TX0 + 20.0f) ? (TX1 - TX0) / dur : 0.0f;   // px per second
 
@@ -3303,9 +3306,20 @@ void dai_show_ui_figures(dai_show_ui *u, dai_ui *ui, float x, float y, float w, 
     auto row_hit = [&](float ry) {
         return lmx >= x && lmx < x + w && lmy >= ry - 0.5f && lmy < ry + ROW_H;
     };
+    int short_tails = 0;
+    for (uint32_t i = 0; i < n && !short_tails; ++i) {
+        dai_show_formation_info info;
+        if (!dai_show_formation_get(u->sh, i, &info)) continue;
+        char head[192], tail[64];
+        std::snprintf(head, sizeof(head), "%u. %s", i + 1u, info.name);
+        std::snprintf(tail, sizeof(tail), "%u  \xc2\xb7  %.1f s",
+                      info.point_count, (double)info.t_start);
+        float room = (x + w - 8.0f) - (x + 36.0f) - dai_ui_text_width(ui, tail) - 8.0f;
+        if (dai_ui_text_width(ui, head) > room) short_tails = 1;
+    }
     // text, then a dimmer tail pushed to the right edge
     auto draw_row = [&](float ry, float indent, const char *head, const char *tail,
-                        int selected, uint32_t head_col) {
+                        int selected, uint32_t head_col, const char *tail_short = nullptr) {
         int hov = row_hit(ry);
         if (selected)  dai_ui_rect(ui, x + 1.0f, ry, w - 2.0f, ROW_H, COL_SEL);
         else if (hov)  dai_ui_rect(ui, x + 1.0f, ry, w - 2.0f, ROW_H, COL_HOVER);
@@ -3313,6 +3327,12 @@ void dai_show_ui_figures(dai_show_ui *u, dai_ui *ui, float x, float y, float w, 
         float tx2 = x + 6.0f + indent;
         uint32_t tc = selected ? rgba(0xFF, 0xFF, 0xFF, 255) : head_col;
         float room = (x + w - 8.0f) - tx2;
+        if (tail && tail[0] && tail_short) {
+            float hw = dai_ui_text_width(ui, head);
+            if (short_tails) tail = tail_short;
+            float rs = room - dai_ui_text_width(ui, tail) - 8.0f;
+            if (hw > rs && rs < 90.0f && hw <= room) tail = nullptr;
+        }
         if (tail && tail[0]) {
             float tw = dai_ui_text_width(ui, tail);
             room -= tw + 8.0f;
@@ -3382,10 +3402,11 @@ void dai_show_ui_figures(dai_show_ui *u, dai_ui *ui, float x, float y, float w, 
         if (info.group < 32 && ((u->hi_collapsed >> info.group) & 1u)) continue;
 
         int here = ((int)i == u->sel_formation);
-        char head[192], tail[64];
+        char head[192], tail[64], tail_short[32];
         std::snprintf(head, sizeof(head), "%u. %s", i + 1u, info.name);
         std::snprintf(tail, sizeof(tail), "%u  \xc2\xb7  %.1f s",
                       info.point_count, (double)info.t_start);
+        std::snprintf(tail_short, sizeof(tail_short), "%.1f s", (double)info.t_start);
         float rx = 0.0f, ry = 0.0f;
         dai_ui_cursor_pos(ui, &rx, &ry);
         if (ry < top - 0.5f || ry + pitch > bottom + 0.5f) {
@@ -3404,7 +3425,7 @@ void dai_show_ui_figures(dai_show_ui *u, dai_ui *ui, float x, float y, float w, 
             u->time          = info.t_start;
             u->playing       = 0;
         }
-        draw_row(ry, 30.0f, head, tail, here, st->text);
+        draw_row(ry, 30.0f, head, tail, here, st->text, tail_short);
         dai_ui_advance(ui, w - 16.0f, ROW_H);
     }
 

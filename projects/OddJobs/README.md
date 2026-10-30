@@ -4,11 +4,13 @@ A first person game for the Daidalos runtime. The design is in `GDD.md`, the mod
 
 ## Play
 
+One command from the repository root builds everything and starts the game:
+
 ```bash
-./build.sh
-tools/build_runtime.sh linux
-build/daidalos_runtime projects/OddJobs
+./build.sh && tools/build_runtime.sh linux && build/daidalos_runtime projects/OddJobs
 ```
+
+`./build.sh` builds the engine, the editor and the tests, but not the standalone runtime. `build/daidalos_runtime` comes from `tools/build_runtime.sh linux`, which links against the archives `./build.sh` just produced. Once both have run, `build/daidalos_runtime projects/OddJobs` alone starts the game again. Without a display, `xvfb-run -a build/daidalos_runtime projects/OddJobs` works too.
 
 | key | action |
 |---|---|
@@ -29,13 +31,47 @@ Rules: a bolt pays $3. A girder with no bolts left falls; carry it to the truck 
 python3 tools/oddjobs_check.py
 ```
 
-Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 stopAt=900 selfTest=true` and once more with `autoplay=false` on the first run's save. It checks the self tests (structure rule refuse/release, mobility gates, save round trip, full top-down order), that money rises, that at least two upgrades are bought, at least 20 girders come down, the tower % rises, both runs print identical lines, and the save loads back with the same digest. It ends in `ok: N checks, 0 failures`.
+Runs the game headless twice with `autoplay=true seed=7 fresh=true autoSteps=4 stopAt=900 selfTest=true` and once more with `autoplay=false` on the first run's save. It checks the self tests (structure rule refuse/release, mobility gates, save round trip, full top-down order), that money rises, that at least two upgrades are bought, at least 20 girders come down, the tower % rises, both runs print identical lines, and the save loads back with the same digest. It ends in `ok: N checks, 0 failures`. A real run on this commit prints:
+
+```
+-- run A and A': autoplay seed=7, 900 s simulated, 4 steps per frame
+  [pass] run A started the game (rc=0, 203 OJ lines)
+  [pass] self tests reported: 10
+  [pass] all self tests pass (0 failing)
+  [pass] load-bearing girder 0 refused its last bolt, blocker 4, hint: Can't: NE leg ring, east face, tier 0 still rests on this girder
+  [pass] same girder released after 255 girders above it came down
+  [pass] mobility ladder       cap=5 p1=0 p2=0
+  [pass] mobility harness      cap=14 p1=1 p2=0
+  [pass] mobility lift+harness cap=28 p2=1
+  [pass] mobility jetpack      cap=90 p2=1 p3=1
+  [pass] stats lines: 30
+  [pass] money earned rises: 15 -> 8064 (cash 15 -> 4814, peak 4814)
+  [pass] upgrades bought: 4 (screwdriver $50 at 38.5s, harness $300 at 92.6s, ratchet $400 at 149.3s, drill $2500 at 427.9s)
+  [pass] girders down: 28, sold at the truck: 28
+  [pass] tower gone: 4.5 %
+  [pass] climbed to 10 m, never above the mobility cap (0 violations)
+  [pass] run A saved at t=900.0 digest=ce819e1697f28f11
+  [pass] run A' identical to run A: 203 vs 203 OJ lines
+-- run B: autoplay off, loading run A's save
+  [pass] save -> load round trip: saved ce819e1697f28f11, loaded ce819e1697f28f11 (money=4814 bolts=79 down=28)
+ok: 18 checks, 0 failures
+```
 
 ```bash
 python3 tools/oddjobs_shots.py
 ```
 
 Writes `.gauntlet-shots/oj-00-tower.png` (the intact tower from about 120 m, no HUD), `oj-01-card.png` ... `oj-07-ending.png` at 1280x720 and `wide-oj-*.png` at 1920x1080 through the runtime's `--shot`, then runs `tools/shot_guard.py` on them.
+
+The truck, half and ending shots are not staged. `tools/oddjobs_bake.py` first lets the autoplay (seed 7) play the job for real, in chunks that save and load like a player would (900 s each, 3600 s for the last stretch): to 900 s, on until 50 % of the tower is gone, then on until the last girder is down. The shots load those saves, so Time, money, tools and the tower match a real run:
+
+```
+  early: t=900.0 money=4814 earned=8064 tool=drill mobility=ladder+harness bolts=79 down=28 sold=28 pct=4.5
+  half: t=14400.0 money=45903 earned=109153 tool=impact mobility=ladder+harness+lift+jetpack bolts=969 down=315 sold=315 pct=50.1
+  end: OJ done t=21190.1 bolts=1636 money=50684, last stats: earned=193748 down=567 sold=567
+```
+
+From the half save, the truck shot lets the autoplay sell four more girders, then flies up beside the truck to look onto the bed. The whole job takes the autoplay about 5 h 53 min of game time and about ten minutes of wall time. The saves are cached in `build/oddjobs_bakes/<key>`, keyed by the game's scripts, the scene and the runtime binary, so a second run only takes the pictures (`--no-cache` bakes again).
 
 Both run inside `tools/run_tests.sh`.
 
@@ -53,3 +89,4 @@ Both run inside `tools/run_tests.sh`.
 | `assets/oj_state.js`, `oj_rules.js`, `oj_player.js`, `oj_input.js`, `oj_girders.js`, `oj_shop_logic.js`, `oj_save.js` | gameplay |
 | `assets/oj_hud.js`, `oj_shop_ui.js`, `oj_cards.js` | HUD, progress ring, shop, job card, ending |
 | `assets/oj_autoplay.js`, `oj_scenario.js`, `oj_selftest.js` | the self playing brain, screenshot scenarios, self tests |
+| `tools/oddjobs_check.py`, `tools/oddjobs_shots.py`, `tools/oddjobs_bake.py`, `tools/oddjobs_run.py` | the check, the screenshots, the real autoplay runs the late-game shots load, the shared project copy and runtime launcher |

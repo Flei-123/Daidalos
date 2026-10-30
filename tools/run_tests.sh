@@ -657,7 +657,7 @@ fi
 
 # ...and photographed: the seven states of job 1 at 1280x720 and 1920x1080.
 if [ -x build/daidalos_runtime ] && command -v python3 >/dev/null 2>&1; then
-    OUT=$(DAI_SHADER_DIR=shaders timeout 900 python3 tools/oddjobs_shots.py --out "$SHOTS" 2>&1)
+    OUT=$(DAI_SHADER_DIR=shaders timeout 2400 python3 tools/oddjobs_shots.py --out "$SHOTS" 2>&1)
     RC=$?
     P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ checks' | tail -1 | grep -oE '[0-9]+')
     F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failures' | tail -1 | grep -oE '[0-9]+')

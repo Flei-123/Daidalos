@@ -1,4 +1,4 @@
-var OJ_AUTO = { tgt: -1, goal: "", tt: 0, bad: {}, refuel: false };
+var OJ_AUTO = { tgt: -1, goal: "", tt: 0, bad: {}, refuel: false, alt: {}, steal: 0 };
 var OJ_AUTO_PRIO = ["screwdriver", "harness", "ratchet", "drill", "lift", "impact", "jetpack", "drone"];
 
 function ojAutoGoal(G, g) {
@@ -16,10 +16,21 @@ function ojAutoFace(G, it, tx, ty, tz) {
   it.dpitch = Math.max(-20, Math.min(20, pitch - G.player.pitch));
 }
 
+function ojAutoDescend(G, it) {
+  var p = G.player.pos;
+  it.down = true;
+  if (G.player.mode === "walk" && p[1] > 0.05) {
+    var r = Math.hypot(p[0], p[2]) || 1;
+    ojAutoFace(G, it, p[0] + p[0] / r * 20, ojEye(G)[1], p[2] + p[2] / r * 20);
+    it.fwd = 1;
+  }
+  return it;
+}
+
 function ojAutoWalk(G, it, x, z, near) {
   var p = G.player.pos;
   if (Math.hypot(x - p[0], z - p[2]) <= near) return true;
-  if (p[1] > 0.05 && G.player.mode !== "fly") { it.down = true; return false; }
+  if (p[1] > 0.05 && G.player.mode !== "fly") { ojAutoDescend(G, it); return false; }
   ojAutoFace(G, it, x, ojEye(G)[1], z);
   it.fwd = 1;
   return false;
@@ -34,7 +45,19 @@ function ojAutoDoable(G, gid) {
 
 function ojAutoStand(G, bi) {
   var b = G.bolts[bi].p, r = Math.hypot(b[0], b[2]), ox = r > 0.1 ? b[0] / r : 0, oz = r > 0.1 ? b[2] / r : 1;
-  return [b[0] + ox, Math.max(0, Math.min(ojMobilityCap(G), b[1] - OJ_EYE)), b[2] + oz];
+  var k = OJ_AUTO.alt[bi] || 0, c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k];
+  var dx = ox * c - oz * s, dz = ox * s + oz * c;
+  return [b[0] + dx, Math.max(0, Math.min(ojMobilityCap(G), b[1] - OJ_EYE)), b[2] + dz];
+}
+
+function ojAutoStolen(G, dt, atHeight) {
+  var A = OJ_AUTO;
+  if (!atHeight || G.aim.bolt < 0 || G.aim.bolt === A.tgt) { A.steal = 0; return; }
+  A.steal += dt;
+  if (A.steal < 1.5) return;
+  A.steal = 0;
+  A.alt[A.tgt] = (A.alt[A.tgt] || 0) + 1;
+  if (A.alt[A.tgt] > 3) { A.alt[A.tgt] = 0; A.bad[A.tgt] = 1; A.tgt = -1; }
 }
 
 function ojAutoStandOk(G, sp) {
@@ -96,7 +119,7 @@ function ojAutoFetch(G, it, gid) {
   ojAutoGoal(G, "fetch");
   var p = G.player, gp = G.girders[gid].pos;
   if (ojGirderAxisDist(G, gid, p.pos[0], p.pos[2]) < 2.5 && p.pos[1] < 1) { it.interact = true; return it; }
-  if (p.pos[1] > 0.05 && p.mode !== "walk") { it.down = true; return it; }
+  if (p.pos[1] > 0.05 && p.mode !== "walk") return ojAutoDescend(G, it);
   ojAutoWalk(G, it, gp[0], gp[2], 0.5);
   return it;
 }
@@ -110,10 +133,19 @@ function ojAutoUnscrew(G, it, dt) {
   A.tt += dt;
   if (A.tgt >= 0 && A.tt > 40) { A.bad[A.tgt] = 1; A.tgt = -1; }
   if (A.tgt < 0 || G.bolts[A.tgt].out || !ojAutoDoable(G, G.bolts[A.tgt].gid)) { A.tgt = ojAutoPickBolt(G); A.tt = 0; }
-  if (A.tgt < 0) { ojAutoGoal(G, "idle"); if (p.pos[1] > 0.05) it.down = true; return it; }
+  if (A.tgt < 0 && Object.keys(A.bad).length > 0) { A.bad = {}; A.tgt = ojAutoPickBolt(G); }
+  if (A.tgt < 0) { ojAutoGoal(G, "idle"); if (p.pos[1] > 0.05) ojAutoDescend(G, it); return it; }
   ojAutoGoal(G, "unscrew");
   var b = G.bolts[A.tgt].p, sp = ojAutoStand(G, A.tgt), want = sp[1];
   var hd = Math.hypot(sp[0] - p.pos[0], sp[2] - p.pos[2]);
+  if (G.owned.jetpack) {
+    if (G.fuel <= 0.05 && p.pos[1] < want - 0.3) A.refuel = true;
+    if (A.refuel) {
+      if (p.pos[1] > 0.05) return ojAutoDescend(G, it);
+      if (G.fuel < G.fuelMax - 0.01) return it;
+      A.refuel = false;
+    }
+  }
   if (hd > 1.2) {
     if (p.pos[1] > 0.05 && (hd > 6 || p.mode === "climb") && p.mode !== "fly" && p.mode !== "lift") { it.down = true; return it; }
     ojAutoFace(G, it, sp[0], ojEye(G)[1], sp[2]);
@@ -121,18 +153,12 @@ function ojAutoUnscrew(G, it, dt) {
     if (p.pos[1] < want - 0.5) it.up = true;
     return it;
   }
-  if (G.owned.jetpack && want > ojAutoNoJetCap(G) + 0.1) {
-    if (G.fuel <= 0.05 && p.pos[1] < want - 0.3) A.refuel = true;
-    if (A.refuel) {
-      if (p.pos[1] > 0.05) { it.down = true; return it; }
-      if (G.fuel < G.fuelMax - 0.01) return it;
-      A.refuel = false;
-    }
-  }
   if (p.pos[1] < want - 0.3) it.up = true;
   else if (p.pos[1] > want + 1.0) it.down = true;
+  ojAutoStolen(G, dt, !it.up && !it.down);
+  if (A.tgt < 0) return it;
   ojAutoFace(G, it, b[0], b[1], b[2]);
-  it.use = true;
+  it.use = G.aim.bolt >= 0;
   return it;
 }
 

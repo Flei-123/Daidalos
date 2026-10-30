@@ -83,31 +83,19 @@ function ojScnAim(G) {
   OJ_SCN.hold = true;
 }
 
-function ojScnLongest(G) {
-  var best = -1;
-  for (var i = 0; i < G.girders.length; i++)
-    if (G.girders[i].state === "ground" && (best < 0 || G.plan.girders[i].size[1] > G.plan.girders[best].size[1])) best = i;
-  return best;
-}
-
 function ojScnTruck(G) {
-  ojScnRemove(G, 40);
-  ojScnSell(G, 4);
-  var gid = ojScnLongest(G), gp = G.girders[gid].pos, bed = G.plan.site.truck.bed, it = ojEmptyIntent();
-  ojScnPose(G, gp[0], 0, gp[2], 0, 0);
-  it.interact = true; ojStep(G, 1 / 60, it);
-  ojScnPose(G, bed[0] - 7.5, 0, bed[2] + 5.5, -90, 0);
-  ojStep(G, 1 / 60, it);
-  var d = G.girders[gid].pos, dx = d[0] - bed[0], dz = d[2] - bed[2], l = Math.hypot(dx, dz);
-  ojScnFace(G, d[0] + dx / l * 2.4, 0, d[2] + dz / l * 2.4, bed[0], 0.6, bed[2]);
-  ojStep(G, 1 / 60, ojEmptyIntent());
+  var bed = G.plan.site.truck.bed, dt = 1 / 60, it = ojEmptyIntent(), sold = G.girdersSold;
+  for (var i = 0; i < 60 * 900 && G.girdersSold < sold + OJ_BED_VISIBLE; i++) ojStep(G, dt, ojAutoIntent(G, dt));
+  ojScnFace(G, bed[0] - 2.2, 0, bed[2] + 5.6, bed[0] + 0.6, 1.4, bed[2]);
+  it.up = true;
+  for (var k = 0; k < 600 && G.player.pos[1] < 3.0; k++) ojStep(G, dt, it);
+  ojScnFace(G, G.player.pos[0], G.player.pos[1], G.player.pos[2], bed[0] + 0.6, 1.2, bed[2]);
+  G.player.mode = "fly";
+  G.stopped = true;
 }
 
 function ojScnEnding(G) {
   var c = G.plan.site.spawn.pos;
-  ojScnRemove(G, G.totalGirders - 1);
-  ojScnSell(G, G.totalGirders);
-  ojScnRemove(G, 1);
   ojScnPose(G, c[0], 0, c[2] - 4, -18, 6);
 }
 
@@ -123,6 +111,8 @@ function ojScenarioInit(G, name) {
   if (name === "card") { ojScnPose(G, 0, 0, 104, 0, 17); return; }
   G.ui.card = false;
   if (name === "tower") { ojScnTower(G); return; }
+  if ((name === "truck" || name === "half" || name === "ending") && G.t <= 0)
+    print("OJ scenario " + name + " needs a save from an autoplay run");
   if (name === "base") ojScnPose(G, 3, 0, 21, 8, 52);
   else if (name === "aim") ojScnAim(G);
   else if (name === "shop") {
@@ -132,11 +122,7 @@ function ojScenarioInit(G, name) {
     G.ui.shopSel = 3;
   }
   else if (name === "truck") ojScnTruck(G);
-  else if (name === "half") {
-    ojScnRemove(G, Math.round(G.totalGirders * 0.5));
-    ojScnSell(G, 12); ojScnBuy(G, ["screwdriver", "harness", "ratchet"]);
-    ojScnPose(G, 5, 0, 70, 3, 16);
-  }
+  else if (name === "half") ojScnPose(G, 5, 0, 78, 3, 15);
   else if (name === "ending") ojScnEnding(G);
 }
 
