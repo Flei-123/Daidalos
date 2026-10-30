@@ -1,0 +1,2 @@
+daidalos-project-settings 1
+default-scene scenes/eiffel.daiscene

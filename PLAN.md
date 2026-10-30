@@ -610,3 +610,9 @@ writes, not the first.
    changes.
 9. No existing test weakened, no assertion removed, no fixture thinned.
 10. Every number in RUN.md comes out of `build/last_run.log`.
+
+
+# ODD JOBS, job 1 (Eiffel Tower)
+
+The module split, file ownership and interfaces for the game live in
+`projects/OddJobs/PLAN.md`; the design is `projects/OddJobs/GDD.md`.
