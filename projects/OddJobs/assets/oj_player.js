@@ -163,12 +163,13 @@ function ojGoUp(G, dt) {
     return;
   }
   if (p.carrying >= 0) { ojHint(G, "Drop the girder first (E)", 1.5); return; }
-  if (!ojNearClimbable(G, pos[0], pos[1], pos[2])) { if (p.mode !== "climb") ojHint(G, "Nothing to climb here", 1.2); return; }
-  if (pos[1] >= cap - 1e-6) { ojHint(G, "Too high - need " + ojNeedFor(G, cap + OJ_EYE + 2), 1.5); return; }
+  var empty = G.owned.jetpack && pos[1] > 0.05 ? "Jetpack empty - land to refuel" : "";
+  if (!ojNearClimbable(G, pos[0], pos[1], pos[2])) { ojHint(G, empty || "Nothing to climb here", 1.2); return; }
+  if (pos[1] >= cap - 1e-6) { ojHint(G, empty || "Too high - need " + ojNeedFor(G, cap + OJ_EYE + 2), 1.5); return; }
   p.mode = "climb"; p.vy = 0;
   var ny = Math.min(cap, pos[1] + (G.owned.harness ? 2.5 : 1.5) * dt);
   if (ojNearClimbable(G, pos[0], ny, pos[2])) pos[1] = ny;
-  else ojHint(G, "Nothing to hold on to above - move closer", 1.2);
+  else ojHint(G, empty || "Nothing to hold on to above - move closer", 1.2);
 }
 
 function ojGoDown(G, dt) {
