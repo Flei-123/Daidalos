@@ -111,7 +111,9 @@ def bake_all(work_root, cache_root=None):
         if hit:
             return hit, True
         work_root = root
-        shutil.rmtree(root, ignore_errors=True)
+        os.makedirs(cache_root, exist_ok=True)
+        for old in os.listdir(cache_root):
+            shutil.rmtree(os.path.join(cache_root, old), ignore_errors=True)
         os.makedirs(root)
     early = autoplay(work_root, "early", EARLY_T)
     half = until(work_root, "half", early, lambda b: b.pct() >= HALF_PCT, CHUNK)
