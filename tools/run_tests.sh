@@ -807,6 +807,46 @@ if [ -f "$WIN_LOG" ]; then
         echo "   re-run ./build_win.sh"
     fi
 fi
+# ---- and the text in them has to fit its box ------------------------------
+# M3: tools/modeling_shot.cpp writes <shot>.layout.json next to every picture -
+# every string with the box it went into and the clip it sat under. CUT_OFF and
+# OVERLAP are always errors (nobody decides those); a label the panel shortened
+# itself is a note, because a 174 px tree showing "Wall.Front.D..." is behaving
+# and an inspector reading "Pos..." is not, and only a human can tell those two
+# apart today.
+if ls "$SHOTS"/*.layout.json >/dev/null 2>&1; then
+    if python3 tools/layout_guard.py "$SHOTS" --newer-than "$SHOT_MARK" --quiet; then
+        TOTAL_PASS=$((TOTAL_PASS + 1))
+    else
+        TOTAL_FAIL=$((TOTAL_FAIL + 1))
+        FAILED="$FAILED layout_guard"
+    fi
+else
+    MISSING="$MISSING layout_guard(no dumps)"
+fi
+
+# ---- the screenshots have to be different pictures -------------------------
+# Gauntlet round 1 delivered four required shots that were ONE file under four
+# names (md5 b598614a...), and nothing here noticed; a human reading the report
+# found it. tools/shot_guard.py is that check: byte duplicates, near-duplicates
+# by perceptual hash, blank frames, and a canary that must be caught or the
+# comparison itself is declared broken. Judged on the VIEWPORT rectangle, not
+# the whole editor screenshot - a hash over the panels mostly measures the
+# inspector and calls two different rooms identical.
+if [ -d "$SHOTS" ] && ls "$SHOTS"/*.png >/dev/null 2>&1; then
+    if python3 tools/shot_guard.py "$SHOTS" --crop 184,150,840,463 \
+            --newer-than "$SHOT_MARK" --quiet; then
+        TOTAL_PASS=$((TOTAL_PASS + 1))
+    else
+        TOTAL_FAIL=$((TOTAL_FAIL + 1))
+        FAILED="$FAILED shot_guard"
+    fi
+else
+    MISSING="$MISSING shot_guard(no shots)"
+fi
+rm -f "$SHOT_MARK"
+
+if [ "$GUARD_FAIL" -ne 0 ]; then FAILED="$FAILED no_german_guard"; fi
 if [ -f RUN.md ]; then
     if [ -f "$WIN_LOG" ]; then
         # The tail worth quoting: the section headers and the "ok:" lines the
@@ -877,44 +917,6 @@ if [ -f RUN.md ]; then
     fi
 fi
 
-# ---- and the text in them has to fit its box ------------------------------
-# M3: tools/modeling_shot.cpp writes <shot>.layout.json next to every picture -
-# every string with the box it went into and the clip it sat under. CUT_OFF and
-# OVERLAP are always errors (nobody decides those); a label the panel shortened
-# itself is a note, because a 174 px tree showing "Wall.Front.D..." is behaving
-# and an inspector reading "Pos..." is not, and only a human can tell those two
-# apart today.
-if ls "$SHOTS"/*.layout.json >/dev/null 2>&1; then
-    if python3 tools/layout_guard.py "$SHOTS" --newer-than "$SHOT_MARK" --quiet; then
-        TOTAL_PASS=$((TOTAL_PASS + 1))
-    else
-        TOTAL_FAIL=$((TOTAL_FAIL + 1))
-        FAILED="$FAILED layout_guard"
-    fi
-else
-    MISSING="$MISSING layout_guard(no dumps)"
-fi
-
-# ---- the screenshots have to be different pictures -------------------------
-# Gauntlet round 1 delivered four required shots that were ONE file under four
-# names (md5 b598614a...), and nothing here noticed; a human reading the report
-# found it. tools/shot_guard.py is that check: byte duplicates, near-duplicates
-# by perceptual hash, blank frames, and a canary that must be caught or the
-# comparison itself is declared broken. Judged on the VIEWPORT rectangle, not
-# the whole editor screenshot - a hash over the panels mostly measures the
-# inspector and calls two different rooms identical.
-if [ -d "$SHOTS" ] && ls "$SHOTS"/*.png >/dev/null 2>&1; then
-    if python3 tools/shot_guard.py "$SHOTS" --crop 184,150,840,463 \
-            --newer-than "$SHOT_MARK" --quiet; then
-        TOTAL_PASS=$((TOTAL_PASS + 1))
-    else
-        TOTAL_FAIL=$((TOTAL_FAIL + 1))
-        FAILED="$FAILED shot_guard"
-    fi
-else
-    MISSING="$MISSING shot_guard(no shots)"
-fi
-rm -f "$SHOT_MARK"
 
 echo "-------------------------------------------"
 printf 'TOTAL %d passed, %d failed\n' "$TOTAL_PASS" "$TOTAL_FAIL"
@@ -922,7 +924,6 @@ echo "not run (needs GPU): $GPU_ONLY"
 [ -n "$MISSING" ] && echo "not built:$MISSING"
 [ -n "$SUITES_SKIPPED" ] && echo "skipped:$SUITES_SKIPPED"
 [ -n "$NOCOUNT" ] && echo "no counts parsed (summary line changed shape?):$NOCOUNT"
-if [ "$GUARD_FAIL" -ne 0 ]; then FAILED="$FAILED no_german_guard"; fi
 if [ -n "$FAILED" ]; then
     echo "RED:$FAILED"
     exit 1
