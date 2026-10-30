@@ -361,7 +361,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
                                                   r.collider_center.z * ws.z });
                 wp = { wp.x + off.x, wp.y + off.y, wp.z + off.z };
             }
-            dai_body_set_transform(s->world, l.body, wp, wr);
+            dai_scene_set_transform(s->scene, l.entity, wp, wr);
             if (s->zero_velocities && l.body != DAI_INVALID_BODY)
                 dai_body_set_velocity(s->world, l.body, dai_vec3{ 0,0,0 }, dai_vec3{ 0,0,0 });
             // A zero colour means "no colour was chosen": the object wears

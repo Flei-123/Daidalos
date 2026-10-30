@@ -1599,6 +1599,9 @@ int main(int argc, char **argv) {
     if (cam == DAI_INVALID_NODE)
         rt_log("no node tagged '%s' - framing the scene instead", CAMERA_TAG);
 
+    g_gui_w = (float)cfg.width;
+    g_gui_h = (float)cfg.height;
+
     // Behaviours run from here on. There is no play button: this IS play.
     scripts_start();
 
@@ -1617,6 +1620,7 @@ int main(int argc, char **argv) {
         for (int f = 0; f < headless_frames; ++f) {
             float alpha = 1.0f;
             dai_advance(g_world, dt, &alpha);
+            g_gui_cmds.clear();
             scripts_frame(dt);
             dai_doc_sync_apply(g_sync);
             if (g_audio) dai_audio_update(g_audio);

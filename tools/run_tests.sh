@@ -632,6 +632,51 @@ else
     MISSING="$MISSING innen_walk"
 fi
 
+# ODD JOBS - job 1, the Eiffel Tower, played by its own autoplay in the shipped
+# runtime: two identical 900 s runs, the self tests, and a save that loads back.
+if [ -x build/daidalos_runtime ] && command -v python3 >/dev/null 2>&1; then
+    OUT=$(DAI_SHADER_DIR=shaders timeout 1200 python3 tools/oddjobs_check.py 2>&1)
+    RC=$?
+    P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ checks' | tail -1 | grep -oE '[0-9]+')
+    F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failures' | tail -1 | grep -oE '[0-9]+')
+    [ -z "${P:-}" ] && P=0
+    [ -z "${F:-}" ] && F=0
+    TOTAL_PASS=$((TOTAL_PASS + P - F))
+    TOTAL_FAIL=$((TOTAL_FAIL + F))
+    if [ "$RC" = "0" ] && [ "$F" = "0" ] && [ "$P" != "0" ]; then
+        printf '%-20s %3s/%-3s  ok\n' "oddjobs_check" "$P" "$F"
+        [ "$VERBOSE" = "1" ] && printf '%s\n' "$OUT" | sed 's/^/    /'
+    else
+        FAILED="$FAILED oddjobs_check"
+        printf '%-20s %3s/%-3s  rc=%s  FAIL\n' "oddjobs_check" "$P" "$F" "$RC"
+        printf '%s\n' "$OUT" | tail -12 | sed 's/^/    /'
+    fi
+else
+    MISSING="$MISSING oddjobs_check"
+fi
+
+# ...and photographed: the seven states of job 1 at 1280x720 and 1920x1080.
+if [ -x build/daidalos_runtime ] && command -v python3 >/dev/null 2>&1; then
+    OUT=$(DAI_SHADER_DIR=shaders timeout 900 python3 tools/oddjobs_shots.py --out "$SHOTS" 2>&1)
+    RC=$?
+    P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ checks' | tail -1 | grep -oE '[0-9]+')
+    F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failures' | tail -1 | grep -oE '[0-9]+')
+    [ -z "${P:-}" ] && P=0
+    [ -z "${F:-}" ] && F=0
+    TOTAL_PASS=$((TOTAL_PASS + P - F))
+    TOTAL_FAIL=$((TOTAL_FAIL + F))
+    if [ "$RC" = "0" ] && [ "$F" = "0" ] && [ "$P" != "0" ]; then
+        printf '%-20s %3s/%-3s  ok  (%s/oj-0[1-7]-*.png, wide-oj-*)\n' "oddjobs_shots" "$P" "$F" "$SHOTS"
+        [ "$VERBOSE" = "1" ] && printf '%s\n' "$OUT" | sed 's/^/    /'
+    else
+        FAILED="$FAILED oddjobs_shots"
+        printf '%-20s %3s/%-3s  rc=%s  FAIL\n' "oddjobs_shots" "$P" "$F" "$RC"
+        printf '%s\n' "$OUT" | tail -12 | sed 's/^/    /'
+    fi
+else
+    MISSING="$MISSING oddjobs_shots"
+fi
+
 # The blockout round's pictures: the room built through dai_doc in C++, drawn
 # by the real editor with the blockout host attached - the CSG wall with its
 # door hole, the stairs, the arch, the socket gizmo, and the modifier stack's

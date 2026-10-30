@@ -131,7 +131,7 @@ function frame() {
   var dt = (typeof state === "object" && state && state.dt > 0) ? Math.min(state.dt, 0.1) : 1 / 60;
   var n = Math.max(1, Math.floor(autoSteps));
   for (var i = 0; i < n && !G.stopped; i++) {
-    var it = autoplay ? ojAutoIntent(G, dt) : ojHumanIntent(G);
+    var it = shot ? ojScenarioIntent(G, dt) : (autoplay ? ojAutoIntent(G, dt) : ojHumanIntent(G));
     ojStep(G, dt, it);
     if (stopAt > 0 && G.t >= stopAt && !G.stopped) {
       ojSave(G);

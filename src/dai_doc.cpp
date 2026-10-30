@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
+#include <unordered_map>
 
 namespace daidoc {
 
@@ -450,21 +451,22 @@ uint32_t dai_doc_nodes(const dai_doc *d, dai_node *out, uint32_t max) {
     // Parents before children, ids ascending: a stable order means saved files
     // and test expectations do not shuffle between runs of an unordered_map.
     std::vector<dai_node> roots;
+    std::unordered_map<dai_node, std::vector<dai_node>> kids;
     for (const auto &kv : d->nodes) {
         if (!kv.second.alive) continue;
         if (!find(d, kv.second.d.parent)) roots.push_back(kv.first);   // parentless = root
+        else kids[kv.second.d.parent].push_back(kv.first);
     }
     std::sort(roots.begin(), roots.end());
+    for (auto &kv : kids) std::sort(kv.second.begin(), kv.second.end());
 
     std::vector<dai_node> order;
     order.reserve(d->nodes.size());
     for (size_t i = 0; i < roots.size(); ++i) order.push_back(roots[i]);
     for (size_t i = 0; i < order.size(); ++i) {
-        std::vector<dai_node> kids;
-        for (const auto &kv : d->nodes)
-            if (kv.second.alive && kv.second.d.parent == order[i]) kids.push_back(kv.first);
-        std::sort(kids.begin(), kids.end());
-        for (dai_node k : kids) order.push_back(k);
+        auto it = kids.find(order[i]);
+        if (it == kids.end()) continue;
+        for (dai_node k : it->second) order.push_back(k);
     }
     uint32_t w = 0;
     for (dai_node id : order) { if (out && w < max) out[w] = id; ++w; }

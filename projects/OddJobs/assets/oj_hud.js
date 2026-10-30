@@ -1,0 +1,146 @@
+var OJ_GLYPH = 0.6;
+function ojArgb(c) {
+  return ((c & 0xFF00FF00) | ((c >>> 16) & 0xFF) | ((c & 0xFF) << 16)) >>> 0;
+}
+
+var OJ_COL = { panel: ojArgb(0xE6101218), edge: ojArgb(0xFFC8A15A), text: ojArgb(0xFFF2EBDD), dim: ojArgb(0xFFB4AEA4),
+               gold: ojArgb(0xFFFFC857), good: ojArgb(0xFF7DDB7D), bad: ojArgb(0xFFFF8A7A), ring: ojArgb(0xFFFFC857),
+               ringBg: 0x90FFFFFF, fuel: ojArgb(0xFF59C3FF), shade: ojArgb(0xC8101218), line: ojArgb(0x80C8A15A),
+               sel: ojArgb(0x60C8A15A), ink: ojArgb(0xFF101218), dark: ojArgb(0xC0303438) };
+
+function ojUiScale() {
+  var s = typeof gui === "object" && gui ? gui.size() : [1280, 720];
+  var W = s[0] > 0 ? s[0] : 1280, H = s[1] > 0 ? s[1] : 720;
+  return { W: W, H: H, u: Math.min(W / 1280, H / 720) };
+}
+
+function ojTextW(str, size) {
+  return String(str).length * OJ_GLYPH * size;
+}
+
+function ojMoney(v) {
+  var n = Math.round(Math.abs(v)), s = String(n), out = "";
+  while (s.length > 3) { out = "," + s.slice(s.length - 3) + out; s = s.slice(0, s.length - 3); }
+  return (v < 0 ? "-$" : "$") + s + out;
+}
+
+function ojClock(t) {
+  var s = Math.max(0, Math.floor(t)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  var mm = (m < 10 ? "0" : "") + m, ss = (r < 10 ? "0" : "") + r;
+  return h > 0 ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+}
+
+function ojPanel(x, y, w, h, u) {
+  gui.rect(x, y, w, h, OJ_COL.panel);
+  gui.rect(x, y, w, Math.max(2, 3 * u), OJ_COL.edge);
+}
+
+function ojTextC(cx, y, str, size, col) {
+  gui.text(cx - ojTextW(str, size) / 2, y, str, size, col);
+}
+
+function ojReachName(G) {
+  if (G.owned.jetpack) return "Jetpack";
+  if (G.owned.lift && G.owned.harness) return "Lift + harness";
+  if (G.owned.lift) return "Lift + ladder";
+  if (G.owned.harness) return "Climbing harness";
+  return "Ladder";
+}
+
+function ojHudRows(G) {
+  var tool = ojItem(G.tool);
+  return [["Money", ojMoney(G.money), OJ_COL.gold],
+          ["Tool", tool ? tool.name : G.tool, OJ_COL.text],
+          ["Gone", ojF1(ojPct(G)) + " % of the tower gone", OJ_COL.text],
+          ["Bolts removed", String(G.boltsRemoved), OJ_COL.text],
+          ["Girders down", G.girdersDown + " / " + G.totalGirders, OJ_COL.text],
+          ["Time", ojClock(G.t), OJ_COL.text],
+          ["Reach", ojReachName(G) + " (" + ojMobilityCap(G) + " m)", OJ_COL.dim]];
+}
+
+function ojHudDraw(G) {
+  var L = ojUiScale(), u = L.u, size = 18 * u, lh = 27 * u, pad = 14 * u;
+  var rows = ojHudRows(G), lw = 0, vw = 0;
+  for (var i = 0; i < rows.length; i++) {
+    lw = Math.max(lw, ojTextW(rows[i][0], size * 0.85));
+    vw = Math.max(vw, ojTextW(rows[i][1], size));
+  }
+  var x = 16 * u, y = 16 * u, w = pad * 3 + lw + vw, h = pad * 2 + lh * rows.length;
+  var fuelH = G.owned.jetpack ? 30 * u : 0;
+  ojPanel(x, y, w, h + fuelH, u);
+  for (var r = 0; r < rows.length; r++) {
+    var ry = y + pad + r * lh;
+    gui.text(x + pad, ry + size * 0.1, rows[r][0], size * 0.85, OJ_COL.dim);
+    gui.text(x + pad * 2 + lw, ry, rows[r][1], size, rows[r][2]);
+  }
+  if (G.owned.jetpack) ojFuelDraw(G, x + pad, y + h - 4 * u, w - pad * 2, u);
+  ojCrosshair(L);
+  ojPromptDraw(G, L);
+}
+
+function ojFuelDraw(G, x, y, w, u) {
+  var size = 15 * u, bw = w - ojTextW("Fuel", size) - 10 * u, bx = x + w - bw, bh = 12 * u;
+  gui.text(x, y, "Fuel", size, OJ_COL.dim);
+  gui.rect(bx, y + 2 * u, bw, bh, OJ_COL.dark);
+  var f = G.fuelMax > 0 ? Math.max(0, Math.min(1, G.fuel / G.fuelMax)) : 0;
+  gui.rect(bx, y + 2 * u, bw * f, bh, f > 0.25 ? OJ_COL.fuel : OJ_COL.bad);
+}
+
+function ojCrosshair(L) {
+  var cx = L.W / 2, cy = L.H / 2, u = L.u, a = 9 * u, t = Math.max(2, 2 * u);
+  gui.rect(cx - a, cy - t / 2, a * 2, t, 0xD0FFFFFF);
+  gui.rect(cx - t / 2, cy - a, t, a * 2, 0xD0FFFFFF);
+}
+
+function ojRingDraw(G) {
+  if (!(G.aim.progress > 0) || G.ui.shop || G.ui.card) return;
+  var L = ojUiScale(), u = L.u, cx = L.W / 2, cy = L.H / 2, R = 30 * u, n = 40, d = Math.max(3, 5 * u);
+  var lit = Math.floor(G.aim.progress * n + 1e-6);
+  for (var i = 0; i < n; i++) {
+    var a = -Math.PI / 2 + i / n * Math.PI * 2;
+    var px = cx + Math.cos(a) * R - d / 2, py = cy + Math.sin(a) * R - d / 2;
+    gui.rect(px, py, d, d, i < lit ? OJ_COL.ring : OJ_COL.ringBg);
+  }
+  var size = 16 * u, label = "Unscrewing " + Math.floor(G.aim.progress * 100) + " %";
+  var tw = ojTextW(label, size);
+  gui.rect(cx - tw / 2 - 8 * u, cy + R + 10 * u, tw + 16 * u, size + 10 * u, OJ_COL.shade);
+  ojTextC(cx, cy + R + 15 * u, label, size, OJ_COL.gold);
+}
+
+function ojPromptText(G) {
+  if (G.ui.shop || G.ui.card || G.ui.ending) return "";
+  var p = G.player;
+  if (p.carrying >= 0) return ojNearTruck(G) ? "E: sell girder" : "E: drop girder (sell it at the scrap truck)";
+  if (ojNearVan(G)) return "E: open shop";
+  if (ojNearestGround(G, 3.0) >= 0) return "E: pick up girder";
+  if (G.aim.bolt >= 0 && G.aim.progress <= 0) return "Hold left mouse: unscrew bolt";
+  return "";
+}
+
+function ojPromptDraw(G, L) {
+  var t = ojPromptText(G);
+  if (!t) return;
+  var u = L.u, size = 18 * u, tw = ojTextW(t, size), y = L.H / 2 + 92 * u;
+  gui.rect(L.W / 2 - tw / 2 - 10 * u, y - 6 * u, tw + 20 * u, size + 12 * u, OJ_COL.shade);
+  ojTextC(L.W / 2, y, t, size, OJ_COL.text);
+}
+
+function ojHintDraw(G) {
+  if (!G.hint.text || G.ui.card) return;
+  var L = ojUiScale(), u = L.u, size = 19 * u, tw = ojTextW(G.hint.text, size);
+  var y = L.H - 70 * u, col = G.hint.text.indexOf("Can't") === 0 || G.hint.text.indexOf("Too high") === 0 ? OJ_COL.bad : OJ_COL.text;
+  gui.rect(L.W / 2 - tw / 2 - 14 * u, y - 8 * u, tw + 28 * u, size + 16 * u, OJ_COL.panel);
+  ojTextC(L.W / 2, y, G.hint.text, size, col);
+}
+
+function ojDrawUi(G) {
+  if (typeof gui !== "object" || !gui || !G) return;
+  if (!G.ui.card && !G.ui.ending && !G.ui.shop) {
+    ojHudDraw(G);
+    ojRingDraw(G);
+    ojHintDraw(G);
+  }
+  if (G.ui.shop) ojShopDraw(G);
+  if (G.ui.card) ojJobCardDraw(G);
+  if (G.ui.ending) ojEndingDraw(G);
+}

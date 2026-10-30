@@ -42,7 +42,7 @@ function ojTestRefuseRelease(S) {
   S.quiet = true;
   var label = bl >= 0 ? S.plan.girders[bl].label : "";
   var ok = early === n - 1 && r === "refused" && bl >= 0 && label !== "" && hint.indexOf(label) >= 0 && !S.bolts[last].out;
-  ojTestLine("refuse", ok, "gid=" + gid + " blocker=" + bl + " bolts=" + n + " hint=\"" + hint + "\"");
+  ojTestLine("refuse", ok, "gid=" + gid + " blocker=" + bl + " bolts=" + n + " label=\"" + label + "\" hint=\"" + hint + "\"");
   var above = ojCarriedClosure(S, gid), order = ojTopDownOrder(S.plan), fails = 0, downed = 0;
   for (var i = 0; i < order.length; i++) {
     if (!above[order[i]]) continue;

@@ -131,10 +131,12 @@ echo "-- scene document (editor truth: stable ids, generic undo)"
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc.cpp -o build/dai_doc.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_text.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
+Jwait
 
 ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_input.o build/dai_editor.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
+       build/dai_material.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
        build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o
 
@@ -456,6 +458,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_fo
     J $CXX $FLAGS $ARCH -Iinclude tests/test_viewport.cpp $VKLIBS -o build/test_viewport
     # Exit 77 = "no Vulkan device here" (headers present, no driver). That is a
     # skip, not a failure - CI runners without lavapipe hit exactly this.
+    Jwait
     DAI_SHADER_DIR=shaders ./build/test_viewport || { rc=$?; [ "$rc" = 77 ] && echo "   (skipped: no Vulkan device)" || exit $rc; }
     # Windows and the solid texel every rectangle in the interface is drawn
     # with. Needs no renderer: it reads the atlas and the vertices.
@@ -510,6 +513,7 @@ if [ "$VK_OK" = "1" ]; then
     # one picture the drone show set is compared against goes next to it in
     # .gauntlet-shots - so nothing in that folder is a leftover nobody can
     # regenerate.
+    Jwait
     mkdir -p build/editor_shots .gauntlet-shots
     DAI_SHADER_DIR=shaders ./build/editor_shot build/editor_shots 1600 900 .gauntlet-shots
     # The show panels, photographed. Next to editor_shot because it is the same
@@ -519,6 +523,7 @@ if [ "$VK_OK" = "1" ]; then
     # claim that the project type works. No display needed - the renderer draws
     # into an image and writes the PNG.
     J $CXX $FLAGS $ARCH -Iinclude tools/droneshow_shot.cpp $VKLIBS -o build/droneshow_shot
+    Jwait
     mkdir -p .gauntlet-shots
     # All three window sizes, from one command: the plain names are the
     # default 1600x900, `narrow-` is where a panel that guesses its layout

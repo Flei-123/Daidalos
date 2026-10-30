@@ -241,11 +241,16 @@ function buildEnvironment(plan) {
   node.setStr(gl, "script", "oj_game.js{autoplay=false,seed=1}");
 }
 
+function noBodies() {
+  for (var i = 0; i < editor.count(); i++) node.setNum(editor.at(i), "rigidbody.enabled", 0);
+}
+
 clearScene();
 editor.begin("ODD JOBS - Eiffel Tower");
 var OJ_SCENE_PLAN = ojTowerPlan();
 buildTower(OJ_SCENE_PLAN);
 buildEnvironment(OJ_SCENE_PLAN);
+noBodies();
 editor.commit();
 editor.camera([0, 1.75, 36], [0, 20, 0], 70);
 JSON.stringify({ nodes: editor.count(), girders: OJ_SCENE_PLAN.totals.girders, bolts: OJ_SCENE_PLAN.totals.bolts,

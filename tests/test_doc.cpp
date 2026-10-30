@@ -6,6 +6,7 @@
 // Most of what follows is proving exactly that.
 
 #include "dai_doc.h"
+#include <algorithm>
 #include <cstdio>
 #include <cmath>
 #include <cstring>
@@ -57,6 +58,54 @@ static dai_node add_named(dai_doc *d, const char *name, dai_vec3 pos, dai_node p
 // one suffix off that leaves "Box (2) (1)" as the base - so the next copy was
 // "Box (2) (1) (1)" all over again. Copy of a copy means "another one of
 // those", so the list must read Box, Box (1), Box (2), Box (3).
+static void test_node_order() {
+    std::printf("node order (roots ascending, then breadth first, siblings ascending)\n");
+    dai_doc *d = dai_doc_create();
+    std::vector<dai_node> made;
+    dai_node r1 = add_named(d, "R1", { 0, 0, 0 });
+    dai_node r2 = add_named(d, "R2", { 0, 0, 0 });
+    made.push_back(r1); made.push_back(r2);
+    uint32_t x = 12345u;
+    for (int i = 0; i < 3000; ++i) {
+        x = x * 1664525u + 1013904223u;
+        dai_node parent = made[(x >> 8) % made.size()];
+        made.push_back(add_named(d, "N", { 0, 0, 0 }, parent));
+    }
+    dai_node late = add_named(d, "Late", { 0, 0, 0 });
+    dai_node later = add_named(d, "Later", { 0, 0, 0 });
+    dai_doc_set_parent(d, made[5], late);
+    dai_doc_set_parent(d, r2, later);
+    made.push_back(late);
+
+    std::vector<dai_node> ref;
+    uint32_t n = dai_doc_count(d);
+    std::vector<dai_node> all(n);
+    std::vector<dai_node> roots;
+    {
+        std::vector<dai_node> ids;
+        for (dai_node id : made) ids.push_back(id);
+        ids.push_back(later);
+        std::sort(ids.begin(), ids.end());
+        for (dai_node id : ids) {
+            dai_node_desc rec{};
+            if (dai_doc_get(d, id, &rec) == DAI_OK && !dai_doc_valid(d, rec.parent)) roots.push_back(id);
+        }
+    }
+    for (dai_node r : roots) ref.push_back(r);
+    for (size_t i = 0; i < ref.size(); ++i) {
+        uint32_t k = dai_doc_children(d, ref[i], nullptr, 0);
+        std::vector<dai_node> kids(k);
+        if (k) dai_doc_children(d, ref[i], kids.data(), k);
+        for (dai_node c : kids) ref.push_back(c);
+    }
+    uint32_t got = dai_doc_nodes(d, all.data(), n);
+    CHECK(got == n && ref.size() == n, "nodes() listed %u of %u, reference %zu", got, n, ref.size());
+    CHECK(all == ref, "nodes() order differs from the breadth first reference");
+    CHECK(dai_doc_nodes(d, nullptr, 0) == n, "nodes() count query is wrong");
+    std::printf("  %u nodes in reference order\n", n);
+    dai_doc_destroy(d);
+}
+
 static void test_unique_names() {
     std::printf("duplicate names: count up, never grow parentheses\n");
 
@@ -830,6 +879,33 @@ int main() {
         dai_doc_destroy(scene);
     }
 
+    {
+        dai_doc *bd = dai_doc_create();
+        dai_scene *bs = dai_scene_create(w);
+        dai_doc_sync *by = dai_doc_sync_create(bd, bs);
+        dai_node_desc nd = dai_node_desc_default();
+        std::snprintf(nd.name, sizeof(nd.name), "Bodiless");
+        nd.no_body = 1;
+        nd.position = { 1, 2, 3 };
+        dai_node n = dai_doc_add(bd, &nd);
+        dai_doc_sync_apply(by);
+        dai_render_instance inst[4];
+        uint32_t ni = dai_scene_instances(bs, inst, 4, 1.0f);
+        CHECK(ni == 1 && near3(inst[0].position, { 1, 2, 3 }), "a bodiless node did not spawn where it stands");
+        dai_doc_get(bd, n, &nd);
+        nd.position = { 7, -60, 5 };
+        dai_doc_set(bd, n, &nd);
+        dai_doc_sync_apply(by);
+        ni = dai_scene_instances(bs, inst, 4, 1.0f);
+        CHECK(ni == 1 && near3(inst[0].position, { 7, -60, 5 }),
+              "a moved bodiless node is drawn at %.2f %.2f %.2f, not where the document puts it",
+              ni ? inst[0].position.x : 0.0f, ni ? inst[0].position.y : 0.0f, ni ? inst[0].position.z : 0.0f);
+        std::printf("  a node without a body follows the document when it moves\n");
+        dai_doc_sync_destroy(by);
+        dai_doc_destroy(bd);
+        dai_scene_destroy(bs);
+    }
+
     // ---- editing a node must not repaint it black -------------------------
     //
     // A node with no colour of its own gets one from the scene's palette when
@@ -893,6 +969,7 @@ int main() {
     dai_destroy(w);
 
     test_text_component();
+    test_node_order();
     test_unique_names();
     test_blockout();
     test_blockout_csg_measured();

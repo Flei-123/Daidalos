@@ -190,5 +190,5 @@ both)
 esac
 
 [ "$built_any" = "1" ] || { echo "-- nothing built"; exit 1; }
-ls -la build/daidalos_runtime build/dai_pack build-win/daidalos_runtime.exe build-win/dai_pack.exe 2>/dev/null | sed 's/^/   /'
+ls -la build/daidalos_runtime build/dai_pack build-win/daidalos_runtime.exe build-win/dai_pack.exe 2>/dev/null | sed 's/^/   /' || true
 echo "-- ok"
