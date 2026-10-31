@@ -117,6 +117,21 @@ DAI_API int      dai_show_ui_gizmo_handle(const dai_show_ui *u, int axis,
 DAI_API int      dai_show_ui_point_handle(const dai_show_ui *u, int axis,
                                           float *sx, float *sy);
 DAI_API int      dai_show_ui_selected_is_drone(const dai_show_ui *u);
+DAI_API int      dai_show_ui_timeline_x(const dai_show_ui *u, float t, float *x);
+DAI_API int      dai_show_ui_timeline_block(const dai_show_ui *u, uint32_t formation,
+                                            float *x0, float *x1);
+DAI_API uint32_t dai_show_ui_timeline_label_hits(const dai_show_ui *u);
+
+/* What the last Validation frame drew: row `k` of the visible conflict list,
+ * its rectangle (x0, y0, x1, y1), the conflict text and the figure text as
+ * they were written. Returns 0 past the last drawn row. */
+DAI_API int      dai_show_ui_validation_row(const dai_show_ui *u, uint32_t k, float rect[4],
+                                            char *what, size_t what_cap,
+                                            char *figure, size_t figure_cap);
+/* The conflict labels the last viewport frame placed: label `k`'s plate
+ * (x0, y0, x1, y1) and the centre of the marker it names. */
+DAI_API int      dai_show_ui_conflict_label(const dai_show_ui *u, uint32_t k, float box[4],
+                                            float anchor[2]);
 
 /* The point brush. `pick_on` makes a click in the preview select a point of the
  * selected figure; `paint_on` makes a drag colour every point under the brush.

@@ -101,7 +101,7 @@ file was written from - pasted out of `build/last_run.log`, which is where both
 ```
 TOTAL 6211 passed, 0 failed
 not run (needs GPU): test_render_visual test_ui_text test_gltf test_particles test_skinning test_ui test_viewport test_window
-RED: no_german_guard
+all green
 ```
 <!-- END totals -->
 

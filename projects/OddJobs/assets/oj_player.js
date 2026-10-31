@@ -1,6 +1,7 @@
 var OJ_WALK = 4.5, OJ_CARRY_WALK = 2.6, OJ_CLIMB_WALK = 1.5, OJ_FLY_WALK = 6, OJ_LIFT_WALK = 2;
 var OJ_LIFT_TOP = 14, OJ_LIFT_RATE = 2.2, OJ_THRUST = 5, OJ_GLIDE = 2;
 var ojN = { cam: -1, hand: {}, ladder: -1, lift: -1, drone: -1, aim: -1 };
+var OJ_HAND = { off: [0.37, -0.24, -0.82], yaw: 62, pitch: 10, spinning: { eyeglass: true, screwdriver: true } };
 
 function ojQuatMul(a, b) {
   return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
@@ -229,18 +230,29 @@ function ojPark(n) {
   if (n >= 0) node.setPos(n, 0, OJ_PARK_Y, 0);
 }
 
-function ojApplyPlayer(G) {
-  var p = G.player, e = ojEye(G), cq = ojYawPitchQuat(p.yaw, p.pitch);
-  if (ojN.cam >= 0) { node.setPos(ojN.cam, e[0], e[1], e[2]); node.setRot(ojN.cam, cq[0], cq[1], cq[2], cq[3]); }
+function ojHandHidden(G) {
+  if (G.ui.card || G.ui.ending) return true;
+  return typeof OJ_SCN === "object" && (OJ_SCN.name === "truck" || OJ_SCN.name === "half");
+}
+
+function ojApplyHand(G, e, cq) {
+  var hide = ojHandHidden(G);
   for (var id in ojN.hand) {
     var n = ojN.hand[id];
-    if (id !== G.tool || G.ui.card || G.ui.ending) { ojPark(n); continue; }
-    var off = ojQuatRot(cq, [0.3, -0.27, -0.55]);
-    var spin = G.aim.progress > 0 ? G.t * 720 : 0;
-    var hq = ojQuatMul(cq, ojQuatMul(ojAxisQuat(0, 1, 0, 12), ojAxisQuat(0, 0, 1, spin)));
+    if (id !== G.tool || hide) { ojPark(n); continue; }
+    var off = ojQuatRot(cq, OJ_HAND.off);
+    var work = G.aim.progress > 0, spin = work ? (OJ_HAND.spinning[id] ? G.t * 720 : Math.sin(G.t * 90) * 3) : 0;
+    var tilt = ojQuatMul(ojAxisQuat(0, 1, 0, OJ_HAND.yaw), ojAxisQuat(1, 0, 0, OJ_HAND.pitch));
+    var hq = ojQuatMul(cq, ojQuatMul(tilt, ojAxisQuat(0, 0, 1, spin)));
     node.setPos(n, e[0] + off[0], e[1] + off[1], e[2] + off[2]);
     node.setRot(n, hq[0], hq[1], hq[2], hq[3]);
   }
+}
+
+function ojApplyPlayer(G) {
+  var p = G.player, e = ojEye(G), cq = ojYawPitchQuat(p.yaw, p.pitch);
+  if (ojN.cam >= 0) { node.setPos(ojN.cam, e[0], e[1], e[2]); node.setRot(ojN.cam, cq[0], cq[1], cq[2], cq[3]); }
+  ojApplyHand(G, e, cq);
   if (ojN.ladder >= 0) {
     if (p.mode === "climb" && !G.owned.harness) {
       var lq = ojAxisQuat(0, 1, 0, p.yaw), y = p.yaw * OJ_DEG;

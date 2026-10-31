@@ -616,6 +616,17 @@ struct dai_show_ui {
     float tl_drag_mx = 0.0f;                 // pointer x when the drag began
     float tl_drag_v0 = 0.0f;                 // the value it began at
     int   tl_scrub = 0;                      // the playhead is being dragged
+    float tl_x0  = 0.0f;
+    float tl_pps = 0.0f;
+    struct TlBlock { uint32_t fi; float x0, x1; };
+    std::vector<TlBlock> tl_blocks;
+    struct TlBox { float x0, x1, y0, y1; };
+    std::vector<TlBox> tl_labels;
+    std::vector<TlBox> tl_marks;
+    struct VRow { float x0, y0, x1, y1; std::string what, figure; };
+    std::vector<VRow> val_rows;
+    struct CLabel { float x0, y0, x1, y1, ax, ay; };
+    std::vector<CLabel> conf_labels;
 
     // ---- solving without being asked --------------------------------------
     // The plan is a cache: every edit throws it away, and until it is rebuilt
@@ -1539,6 +1550,50 @@ void dai_show_ui_deselect(dai_show_ui *u) {
     u->colour_for    = -1;
 }
 
+int dai_show_ui_timeline_x(const dai_show_ui *u, float t, float *x) {
+    if (!u || !(u->tl_pps > 0.0f)) return 0;
+    if (x) *x = u->tl_x0 + t * u->tl_pps;
+    return 1;
+}
+
+int dai_show_ui_timeline_block(const dai_show_ui *u, uint32_t formation, float *x0, float *x1) {
+    if (!u) return 0;
+    for (const auto &b : u->tl_blocks) {
+        if (b.fi != formation) continue;
+        if (x0) *x0 = b.x0;
+        if (x1) *x1 = b.x1;
+        return 1;
+    }
+    return 0;
+}
+
+int dai_show_ui_validation_row(const dai_show_ui *u, uint32_t k, float rect[4],
+                               char *what, size_t what_cap, char *figure, size_t figure_cap) {
+    if (!u || k >= u->val_rows.size()) return 0;
+    const auto &r = u->val_rows[k];
+    if (rect) { rect[0] = r.x0; rect[1] = r.y0; rect[2] = r.x1; rect[3] = r.y1; }
+    if (what && what_cap)     std::snprintf(what, what_cap, "%s", r.what.c_str());
+    if (figure && figure_cap) std::snprintf(figure, figure_cap, "%s", r.figure.c_str());
+    return 1;
+}
+
+int dai_show_ui_conflict_label(const dai_show_ui *u, uint32_t k, float box[4], float anchor[2]) {
+    if (!u || k >= u->conf_labels.size()) return 0;
+    const auto &l = u->conf_labels[k];
+    if (box)    { box[0] = l.x0; box[1] = l.y0; box[2] = l.x1; box[3] = l.y1; }
+    if (anchor) { anchor[0] = l.ax; anchor[1] = l.ay; }
+    return 1;
+}
+
+uint32_t dai_show_ui_timeline_label_hits(const dai_show_ui *u) {
+    if (!u) return 0;
+    uint32_t hits = 0;
+    for (const auto &l : u->tl_labels)
+        for (const auto &m : u->tl_marks)
+            if (m.x1 > l.x0 && m.x0 < l.x1 && m.y1 > l.y0 && m.y0 < l.y1) { ++hits; break; }
+    return hits;
+}
+
 uint32_t dai_show_ui_selected_formation(const dai_show_ui *u) {
     return u ? (uint32_t)(u->sel_formation < 0 ? 0 : u->sel_formation) : 0u;
 }
@@ -1923,6 +1978,7 @@ void dai_show_ui_parameters(dai_show_ui *u, dai_ui *ui, float x, float y, float 
 
 void dai_show_ui_validation(dai_show_ui *u, dai_ui *ui, float x, float y, float w, float h) {
     if (!u || !ui) return;
+    u->val_rows.clear();
     dai_ui_panel_begin(ui, x, y, w, h, nullptr);
     dai_show_timings t = dai_show_get_timings(u->sh);
     uint32_t shown = dai_show_conflict_count(u->sh);
@@ -1972,55 +2028,125 @@ void dai_show_ui_validation(dai_show_ui *u, dai_ui *ui, float x, float y, float 
     // advance the layout even when they are not drawn.
     float cx = 0.0f, cyy = 0.0f;
     dai_ui_cursor_pos(ui, &cx, &cyy);
-    const float pitch  = row_pitch(ui);
-    const float space  = std::max(pitch, y + h - cyy - 8.0f);
-    const int   visible = (int)std::floor(space / pitch);
-    const float list_h  = (float)visible * pitch;
-    const float list_top = cyy, list_bottom = cyy + list_h;
-    dai_ui_scroll_begin(ui, "showconf", list_h);
+
+    struct VText { dai_show_conflict c; uint32_t where; char what[160]; char fig[160]; };
+    std::vector<VText> vt;
+    vt.reserve(shown);
     for (uint32_t i = 0; i < shown; ++i) {
-        dai_show_conflict c;
-        if (!dai_show_conflict_at(u->sh, i, &c)) continue;
-        char row[192];
+        VText r{};
+        if (!dai_show_conflict_at(u->sh, i, &r.c)) continue;
+        const dai_show_conflict &c = r.c;
         if (c.a == c.b)
-            std::snprintf(row, sizeof(row), "%7.2fs  drone %u %s  %.2f / %.2f",
+            std::snprintf(r.what, sizeof(r.what), "%.2fs  drone %u %s  %.2f / %.2f",
                           (double)c.time_s, c.a, conflict_word(c.kind),
                           (double)c.value, (double)c.limit);
         else
-            std::snprintf(row, sizeof(row), "%7.2fs  drones %u+%u %s  %.2f m (-%.2f)",
+            std::snprintf(r.what, sizeof(r.what), "%.2fs  drones %u+%u %s  %.2f m (-%.2f)",
                           (double)c.time_s, c.a, c.b, conflict_word(c.kind),
                           (double)c.value, (double)(c.limit - c.value));
-        // Which figure the moment belongs to, on the row itself. A time stamp
-        // says WHEN, and a director fixes a show by opening the figure it
-        // happens in - so the row carries the place too, and clicking it
-        // selects that figure in the Storyboard as well as the drones.
-        uint32_t where = dai_show_formation_at_time(u->sh, c.time_s);
+        r.where = dai_show_formation_at_time(u->sh, c.time_s);
         dai_show_formation_info wi;
-        if (where != 0xFFFFFFFFu && dai_show_formation_get(u->sh, where, &wi)) {
-            size_t used = std::strlen(row);
-            std::snprintf(row + used, sizeof(row) - used, "   in %u. %s",
-                          (unsigned)(where + 1u), wi.name);
+        if (r.where != 0xFFFFFFFFu && dai_show_formation_get(u->sh, r.where, &wi))
+            std::snprintf(r.fig, sizeof(r.fig), "in %u. %s", (unsigned)(r.where + 1u), wi.name);
+        vt.push_back(r);
+    }
+
+    const float pitch1 = row_pitch(ui);
+    const float GAP = 14.0f, PADX = 6.0f, INDENT = 12.0f;
+    const float space  = std::max(pitch1, y + h - cyy - 8.0f);
+    const float list_h  = space;
+    const float list_top = cyy, list_bottom = cyy + list_h;
+    float lmx = 0.0f, lmy = 0.0f; int ldown = 0, lpressed = 0;
+    dai_ui_mouse(ui, &lmx, &lmy, &ldown, &lpressed);
+    dai_ui_scroll_begin(ui, "showconf", list_h);
+    const float rw = dai_ui_panel_width(ui) - st->padding * 2.0f;
+    const float room = rw - 2.0f * PADX;
+    auto wrap = [&](const char *text, std::vector<std::string> &lines) {
+        std::vector<std::string> words;
+        std::string cur;
+        for (const char *q = text; ; ++q) {
+            if (*q == ' ' || *q == 0) { words.push_back(cur); cur.clear(); if (!*q) break; }
+            else cur += *q;
         }
-        ellide(ui, row, row_text_width(ui));
+        std::string line;
+        for (const std::string &wd : words) {
+            std::string probe = line.empty() ? wd : line + " " + wd;
+            if (!line.empty() && dai_ui_text_width(ui, probe.c_str()) > room) {
+                lines.push_back(line);
+                line = wd;
+            } else if (line.empty() && wd.empty() && !lines.empty()) {
+                continue;
+            } else {
+                line = probe;
+            }
+        }
+        if (!line.empty() || lines.empty()) lines.push_back(line);
+        for (std::string &l : lines) {
+            if (dai_ui_text_width(ui, l.c_str()) <= room) continue;
+            char cut[192];
+            std::snprintf(cut, sizeof(cut), "%s", l.c_str());
+            ellide(ui, cut, room);
+            l = cut;
+        }
+    };
+    for (size_t k = 0; k < vt.size(); ++k) {
+        const VText &r = vt[k];
+        std::vector<std::string> lines;
+        wrap(r.what, lines);
+        char fig[160];
+        std::snprintf(fig, sizeof(fig), "%s", r.fig);
+        float fx_off = 0.0f, froom = 0.0f;
+        int fig_line = (int)lines.size() - 1;
+        if (fig[0]) {
+            float lastw = dai_ui_text_width(ui, lines.back().c_str());
+            if (lastw + GAP + dai_ui_text_width(ui, r.fig) <= room) {
+                fx_off = lastw + GAP; froom = room - fx_off;
+            } else {
+                fig_line = (int)lines.size(); fx_off = INDENT; froom = room - INDENT;
+            }
+            ellide(ui, fig, froom);
+        }
+        const int nlines = std::max((int)lines.size(), fig_line + 1);
+        const float ROW_H = pitch1 - st->spacing + (float)(nlines - 1) * th;
         float rx = 0.0f, ry = 0.0f;
         dai_ui_cursor_pos(ui, &rx, &ry);
-        if (ry < list_top - 0.5f || ry + pitch > list_bottom + 0.5f) {
-            dai_ui_advance(ui, w - 16.0f, pitch - dai_ui_style_of(ui)->spacing);
+        if (ry < list_top - 0.5f || ry + ROW_H > list_bottom + 0.5f) {
+            dai_ui_advance(ui, rw, ROW_H);
             continue;
         }
-        int sel = ((int)i == u->sel_conflict);
-        if (dai_ui_toggle_button(ui, row, sel)) {
-            // The whole reason this list is clickable: the timeline goes to the
-            // moment and the drones involved are the ones drawn red.
-            u->sel_conflict = (int)i;
+        const int i = (int)k;
+        const int sel = (i == u->sel_conflict);
+        const int hov = (lmx >= rx && lmx < rx + rw && lmy >= ry && lmy < ry + ROW_H &&
+                         lmy >= list_top && lmy <= list_bottom);
+        uint32_t bg = sel ? st->accent
+                          : (hov ? rgba(0xFF, 0xFF, 0xFF, 22) : rgba(0xFF, 0xFF, 0xFF, (k & 1u) ? 8 : 14));
+        dai_ui_rect(ui, rx, ry, rw, ROW_H, bg);
+        const float tx = rx + PADX;
+        const float ty0 = ry + (pitch1 - st->spacing - th) * 0.5f;
+        const uint32_t tc = sel ? rgba(0xFF, 0xFF, 0xFF, 255) : st->text;
+        std::string what;
+        for (size_t l = 0; l < lines.size(); ++l) {
+            dai_ui_text(ui, tx, ty0 + (float)l * th, lines[l].c_str(), tc);
+            what += (l ? " " : "") + lines[l];
+        }
+        if (fig[0])
+            dai_ui_text(ui, tx + fx_off, ty0 + (float)fig_line * th, fig,
+                        sel ? rgba(0xE0, 0xE8, 0xF4, 255) : st->text_dim);
+        if (std::strcmp(fig, r.fig) != 0) {
+            char full[330];
+            std::snprintf(full, sizeof(full), "%s  %s", r.what, r.fig);
+            dai_ui_tooltip_at(ui, rx, ry, rw, ROW_H, full);
+        }
+        u->val_rows.push_back(dai_show_ui::VRow{ rx, ry, rx + rw, ry + ROW_H, what, fig });
+        dai_ui_advance(ui, rw, ROW_H);
+        if (hov && lpressed) {
+            const dai_show_conflict &c = r.c;
+            u->sel_conflict = i;
             u->sel_drone    = c.a;
             u->sel_drone_b  = (c.b == c.a) ? 0xFFFFFFFFu : c.b;
             u->time         = c.time_s;
             u->playing      = 0;
-            // ...and the figure it happens in, so the Show Parameters panel
-            // shows the move that produced it and the Storyboard highlights
-            // the row the fix belongs to.
-            if (where != 0xFFFFFFFFu) u->sel_formation = (int)where;
+            if (r.where != 0xFFFFFFFFu) u->sel_formation = (int)r.where;
         }
     }
     dai_ui_scroll_end(ui);
@@ -2039,6 +2165,7 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
     float vh = h - TL;
 
     u->vp_x = x; u->vp_y = y; u->vp_w = w; u->vp_h = h - TL;
+    u->conf_labels.clear();
     refresh_fleet(u);
     if (u->framed_for != (int)u->fleet.size()) frame_plan(u);
 
@@ -2298,15 +2425,7 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
             std::snprintf(tag, sizeof(tag), "%u  %.1f m/s2", c.a, (double)c.value);
         else
             std::snprintf(tag, sizeof(tag), "%u  %.2f m", c.a, (double)c.value);
-        // The label sits BESIDE the marker, not on it. Written centred over
-        // the ring it covered the drones it was about with its own plate; a
-        // reader could see that something was wrong there but not what the
-        // figure looked like at the moment it went wrong. So: a fixed 20 px
-        // offset out of the cloud, a leader line back to the ring - the line
-        // is what keeps the offset honest - and on a narrow window, where 20 px
-        // still lands in the middle of the same cloud, the label folds all the
-        // way out to the near edge of the view and the leader gets longer.
-        const float OFF   = 20.0f;      // marker centre -> label box
+        const float OFF   = 20.0f;
         const float PAD_X = 5.0f, PAD_Y = 3.0f;
         const float EDGE  = 4.0f;
         float anchor_x = pair ? 0.5f * (ax + bx2) : ax;
@@ -2314,30 +2433,32 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
         float anchor_r = (pair && gap <= 2.2f * RING_R) ? RING_R + gap * 0.5f : RING_R;
 
         float lw = dai_ui_text_width(ui, tag), lh = dai_ui_text_height(ui);
-        // The WINDOW's width, not the panel's: the viewport is drawn straight
-        // onto the frame, so this is the number the rule is about.
-        float frame_w = dai_ui_panel_width(ui);
-        if (frame_w < w) frame_w = w;
-        const int narrow = (frame_w < 1200.0f);
-        float lx, ly;
-        if (narrow) {
-            int right = (anchor_x > x + w * 0.5f);
-            lx = right ? x + w - lw - PAD_X - EDGE : x + PAD_X + EDGE;
-            ly = anchor_y - lh * 0.5f;
-        } else {
-            lx = anchor_x + OFF;
-            ly = anchor_y - OFF - lh;
-            if (lx + lw + PAD_X > x + w - EDGE) lx = anchor_x - OFF - lw;  // fold left
-            if (ly - PAD_Y < y + EDGE)          ly = anchor_y + OFF;       // fold down
+        const float off = OFF + std::max(0.0f, anchor_r - RING_R) * 0.7f;
+        const float cand[4][2] = {
+            { anchor_x + off,      anchor_y - off - lh },
+            { anchor_x - off - lw, anchor_y - off - lh },
+            { anchor_x + off,      anchor_y + off      },
+            { anchor_x - off - lw, anchor_y + off      },
+        };
+        LabelBox box{ 0.0f, 0.0f, 0.0f, 0.0f };
+        bool placed = false;
+        for (int k2 = 0; k2 < 4 && !placed; ++k2) {
+            float lx = cand[k2][0], ly = cand[k2][1];
+            if (lx - PAD_X < x + EDGE || lx + lw + PAD_X > x + w - EDGE) continue;
+            if (ly - PAD_Y < y + EDGE || ly + lh + PAD_Y > y + vh - EDGE) continue;
+            LabelBox b2{ lx - PAD_X, ly - PAD_Y, lx + lw + PAD_X, ly + lh + PAD_Y };
+            bool clash = false;
+            for (size_t k = 0; k < taken.size() && !clash; ++k)
+                clash = !(b2.x1 < taken[k].x0 || taken[k].x1 < b2.x0 ||
+                          b2.y1 < taken[k].y0 || taken[k].y1 < b2.y0);
+            if (clash) continue;
+            box = b2;
+            placed = true;
         }
-        lx = std::max(x + PAD_X + EDGE, std::min(lx, x + w - lw - PAD_X - EDGE));
-        ly = std::max(y + PAD_Y + EDGE, std::min(ly, y + vh - lh - PAD_Y - EDGE));
-        LabelBox box{ lx - PAD_X, ly - PAD_Y, lx + lw + PAD_X, ly + lh + PAD_Y };
-        bool clash = false;
-        for (size_t k = 0; k < taken.size() && !clash; ++k)
-            clash = !(box.x1 < taken[k].x0 || taken[k].x1 < box.x0 ||
-                      box.y1 < taken[k].y0 || taken[k].y1 < box.y0);
-        if (clash) continue;
+        if (!placed) continue;
+        float lx = box.x0 + PAD_X, ly = box.y0 + PAD_Y;
+        u->conf_labels.push_back(dai_show_ui::CLabel{ box.x0, box.y0, box.x1, box.y1,
+                                                      anchor_x, anchor_y });
         taken.push_back(box);
 
         // The leader, drawn first so the plate covers its last pixel: from the
@@ -2852,7 +2973,7 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
     dai_ui_rect(ui, x, ty, w, TL, st->chrome);
     dai_ui_rect(ui, x, ty, w, 1.0f, st->panel_border);
 
-    struct Bar { uint32_t fi; int group; float t0, t1; int first; float transit; float hold; };
+    struct Bar { uint32_t fi; int group; float t0, t1; int first; float transit; float hold; float tin; };
     std::vector<Bar> bars;
     std::vector<int> groups;                 // step ids, in the order first seen
     float dur_calc = 0.0f;
@@ -2871,6 +2992,7 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
             return ia.group < ib.group;
         });
         float clock = 0.0f;
+        const int solved = dai_show_get_plan(u->sh) != nullptr;
         for (size_t k = 0; k < ord.size(); ++k) {
             dai_show_formation_info info;
             if (!dai_show_formation_get(u->sh, ord[k], &info)) continue;
@@ -2884,7 +3006,10 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
             if (k > 0 && dai_show_transition_get(u->sh, ord[k], &tr))
                 b.transit = tr.duration_s;
             b.hold = info.hold_s;
+            b.tin = clock;
             b.t0 = clock + b.transit;
+            if (solved && (k == 0 || info.t_start > 0.0f)) b.t0 = info.t_start;
+            if (b.t0 < b.tin) b.tin = b.t0;
             b.t1 = b.t0 + b.hold;
             clock = b.t1;
             if (b.t1 > dur_calc) dur_calc = b.t1;
@@ -2917,9 +3042,23 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
     const float TX1 = x + w - 10.0f;
     const float PPS = (TX1 > TX0 + 20.0f) ? (TX1 - TX0) / dur : 0.0f;   // px per second
 
+    u->tl_x0  = TX0;
+    u->tl_pps = PPS;
+    u->tl_blocks.clear();
+    u->tl_labels.clear();
+    u->tl_marks.clear();
     if (PPS > 0.0f) {
-        const float RULER_H = 16.0f;
+        const float LABEL_H = dai_ui_text_height(ui);
+        const float RULER_H = LABEL_H + 7.0f;
         const float ruler_y = ty + 3.0f;
+        const float mark_y  = ruler_y + LABEL_H + 2.0f;
+        const float play_x  = TX0 + std::min(u->time, dur) * PPS;
+        std::vector<float> conflict_x;
+        for (uint32_t i = 0; i < cn; ++i) {
+            dai_show_conflict c;
+            if (dai_show_conflict_at(u->sh, i, &c))
+                conflict_x.push_back(TX0 + std::min(c.time_s, dur) * PPS);
+        }
         // Ticks at a spacing that stays legible: the first of 1, 2, 5, 10, 30,
         // 60, 300 seconds that leaves at least 60 px between two labels.
         const float CAND[7] = { 1.0f, 2.0f, 5.0f, 10.0f, 30.0f, 60.0f, 300.0f };
@@ -2938,8 +3077,13 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
             dai_ui_rect(ui, px2, ruler_y + RULER_H - 5.0f, 1.0f, 5.0f, st->panel_border);
             char lab[24];
             std::snprintf(lab, sizeof(lab), "%g", (double)t);
-            if (px2 + 2.0f + dai_ui_text_width(ui, lab) <= LABEL_EDGE)
-                dai_ui_text(ui, px2 + 2.0f, ruler_y, lab, st->text_dim);
+            const float lw = dai_ui_text_width(ui, lab);
+            const float lx0 = px2 + 1.0f, lx1 = px2 + 3.0f + lw;
+            if (lx1 > LABEL_EDGE) continue;
+            if (play_x + 1.0f >= lx0 - 2.0f && play_x - 1.0f <= lx1 + 2.0f) continue;
+            dai_ui_rect(ui, lx0, ruler_y, lx1 - lx0, LABEL_H, st->chrome);
+            dai_ui_text(ui, px2 + 2.0f, ruler_y, lab, st->text_dim);
+            u->tl_labels.push_back(dai_show_ui::TlBox{ lx0, lx1, ruler_y, ruler_y + LABEL_H });
         }
 
         const float rows_y = ruler_y + RULER_H + 2.0f;
@@ -2982,11 +3126,12 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
             // The flight in, as a thinner bar - a show is mostly transitions,
             // and a sheet that draws only the holds hides where the time goes.
             if (!b.first) {
-                float xt = TX0 + (b.t0 - b.transit) * PPS;
+                float xt = TX0 + b.tin * PPS;
                 dai_ui_rect(ui, xt, ry + row_h * 0.35f, std::max(1.0f, x0 - xt),
                             std::max(1.0f, row_h * 0.3f), TRN_COL);
             }
             int sel = ((int)b.fi == u->sel_formation);
+            u->tl_blocks.push_back(dai_show_ui::TlBlock{ b.fi, x0, x1 });
             dai_ui_rect(ui, x0, ry + 2.0f, std::max(2.0f, x1 - x0),
                         std::max(2.0f, row_h - 4.0f), sel ? BAR_SEL : BAR_COL);
             dai_show_formation_info ni;
@@ -3021,16 +3166,13 @@ void dai_show_ui_viewport(dai_show_ui *u, dai_ui *ui, float x, float y, float w,
         // somebody typed after "120", which is what a reviewer saw and said
         // out loud. Kept short and pushed to the bottom edge of the ruler, it
         // reads as what it is: a mark at a second.
-        for (uint32_t i = 0; i < cn; ++i) {
-            dai_show_conflict c;
-            if (!dai_show_conflict_at(u->sh, i, &c)) continue;
-            dai_ui_rect(ui, TX0 + std::min(c.time_s, dur) * PPS - 1.0f,
-                        ruler_y + RULER_H - 4.0f, 3.0f, 4.0f, COL_CONFLICT);
+        for (float cx3 : conflict_x) {
+            dai_ui_rect(ui, cx3 - 1.0f, mark_y, 3.0f, 4.0f, COL_CONFLICT);
+            u->tl_marks.push_back(dai_show_ui::TlBox{ cx3 - 1.0f, cx3 + 2.0f, mark_y, mark_y + 4.0f });
         }
 
-        // The playhead, over everything.
-        dai_ui_rect(ui, TX0 + std::min(u->time, dur) * PPS - 1.0f, ty + 2.0f,
-                    2.0f, TL - 4.0f, st->text);
+        dai_ui_rect(ui, play_x - 1.0f, ty + 2.0f, 2.0f, TL - 4.0f, st->text);
+        u->tl_marks.push_back(dai_show_ui::TlBox{ play_x - 1.0f, play_x + 1.0f, ty + 2.0f, ty + TL - 2.0f });
 
         // ---- the gestures --------------------------------------------------
         const int in_strip = (mx >= TX0 - 8.0f && mx <= TX1 + 8.0f &&
@@ -3343,6 +3485,14 @@ void dai_show_ui_figures(dai_show_ui *u, dai_ui *ui, float x, float y, float w, 
         std::snprintf(cut, sizeof(cut), "%s", head);
         ellide(ui, cut, room);
         dai_ui_text(ui, tx2, ty2, cut, tc);
+        const int head_cut = std::strcmp(cut, head) != 0;
+        const int tail_lost = tail_short && !(tail && tail[0]);
+        if (head_cut || tail_lost) {
+            char full[288];
+            if (tail_short) std::snprintf(full, sizeof(full), "%s  -  t %s", head, tail_short);
+            else            std::snprintf(full, sizeof(full), "%s", head);
+            dai_ui_tooltip_at(ui, x + 1.0f, ry, w - 2.0f, ROW_H, full);
+        }
         return hov;
     };
 

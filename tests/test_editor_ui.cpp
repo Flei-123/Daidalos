@@ -1725,6 +1725,198 @@ int main() {
         dai_show_destroy(sh);
     }
 
+    {
+        std::printf("\n-- show: timeline bars sit on the ruler's seconds\n");
+        dai_show_settings s5 = dai_show_settings_default();
+        s5.drone_count = 16; s5.min_distance_m = 2.0f; s5.fps = 10; s5.seed = 11u;
+        dai_show *sh = dai_show_create(&s5);
+        const float heights[5] = { 40.0f, 140.0f, 40.0f, 40.0f, 160.0f };
+        const char *names[5] = { "Sphere", "Ring", "Cube", "Sphere (near miss)", "Cube (out of bounds)" };
+        const float holds[5] = { 4.0f, 4.0f, 4.0f, 5.0f, 5.0f };
+        for (int f = 0; f < 5; ++f) {
+            dai_show_point pts[16];
+            for (int i = 0; i < 16; ++i) {
+                pts[i] = dai_show_point{};
+                pts[i].x = (float)(i % 4) * 6.0f - 9.0f;
+                pts[i].y = heights[f];
+                pts[i].z = (float)(i / 4) * 6.0f - 9.0f;
+                pts[i].r = 200; pts[i].g = 200; pts[i].b = 200;
+            }
+            if (f == 3) { pts[5] = pts[4]; pts[5].x += 0.4f; }
+            dai_show_formation_add(sh, names[f], "builtin://figure", pts, 16, holds[f]);
+        }
+        char serr[256] = { 0 };
+        dai_show_solve(sh, serr, sizeof(serr));
+        dai_show_validate_show(sh);
+        dai_show_ui *su = dai_show_ui_create(sh);
+        const float VX = 0.0f, VY = 0.0f, VW = 1100.0f, VH = 520.0f;
+        auto tframe = [&]() {
+            dai_ui_input in{};
+            in.mouse_x = -50.0f; in.mouse_y = -50.0f;
+            dai_ui_begin(ui, 1280, 720, &in);
+            dai_show_ui_viewport(su, ui, VX, VY, VW, VH);
+            dai_ui_end(ui);
+        };
+        dai_show_formation_info f4{};
+        dai_show_formation_get(sh, 3, &f4);
+        float naive = 0.0f;
+        for (uint32_t k = 0; k < 3; ++k) {
+            dai_show_formation_info fk{};
+            dai_show_formation_get(sh, k, &fk);
+            naive += fk.hold_s;
+            dai_show_transition tk{};
+            if (dai_show_transition_get(sh, k + 1, &tk)) naive += tk.duration_s;
+        }
+        dai_show_ui_seek(su, f4.t_start);
+        tframe();
+        tframe();
+        float bx0 = 0.0f, bx1 = 0.0f, rx = 0.0f, rnaive = 0.0f;
+        int have_block = dai_show_ui_timeline_block(su, 3, &bx0, &bx1);
+        int have_ruler = dai_show_ui_timeline_x(su, f4.t_start, &rx);
+        dai_show_ui_timeline_x(su, naive, &rnaive);
+        std::printf("  4. %s starts at t %.1f s (holds + transitions alone: %.1f s): "
+                    "block x %.1f, ruler x %.1f, naive x %.1f\n", f4.name,
+                    (double)f4.t_start, (double)naive, (double)bx0, (double)rx, (double)rnaive);
+        CHECK(have_block && have_ruler, "the strip drew no block for figure 4 or no ruler");
+        CHECK(std::fabs(f4.t_start - naive) > 1.0f,
+              "the fixture did not stretch a transition: t_start %.2f s, naive %.2f s",
+              (double)f4.t_start, (double)naive);
+        CHECK(std::fabs(bx0 - rx) <= 3.0f,
+              "figure 4's block starts at x %.1f, the ruler puts t %.1f s at x %.1f",
+              (double)bx0, (double)f4.t_start, (double)rx);
+        for (uint32_t k = 0; k < 5; ++k) {
+            dai_show_formation_info fk{};
+            dai_show_formation_get(sh, k, &fk);
+            float kx0 = 0.0f, kx1 = 0.0f, kr = 0.0f;
+            dai_show_ui_timeline_block(su, k, &kx0, &kx1);
+            dai_show_ui_timeline_x(su, fk.t_start, &kr);
+            CHECK(std::fabs(kx0 - kr) <= 3.0f, "figure %u block x %.1f, ruler x %.1f",
+                  k + 1u, (double)kx0, (double)kr);
+        }
+        CHECK(dai_show_conflict_count(sh) > 0, "the planted near miss produced no conflict");
+        uint32_t hits = dai_show_ui_timeline_label_hits(su);
+        CHECK(hits == 0, "%u ruler labels are covered by a conflict mark or the playhead", hits);
+        float t_end = 0.0f;
+        dai_show_formation_info f5{};
+        dai_show_formation_get(sh, 4, &f5);
+        t_end = f5.t_start + f5.hold_s;
+        for (float t = 0.0f; t <= t_end; t += 0.5f) {
+            dai_show_ui_seek(su, t);
+            tframe();
+            hits += dai_show_ui_timeline_label_hits(su);
+        }
+        CHECK(hits == 0, "scrubbing the show covered %u ruler labels", hits);
+
+        auto fframe = [&](float mxp, float myp) {
+            dai_ui_input in{};
+            in.mouse_x = mxp; in.mouse_y = myp;
+            dai_ui_begin(ui, 1280, 720, &in);
+            dai_show_ui_figures(su, ui, 0.0f, 0.0f, 180.0f, 500.0f);
+            dai_ui_end(ui);
+        };
+        std::string tip;
+        for (float yy = 4.0f; yy < 400.0f && tip.empty(); yy += 2.0f) {
+            fframe(60.0f, yy);
+            fframe(60.0f, yy);
+            const char *tt = dai_ui_tooltip_text(ui);
+            if (tt && std::strstr(tt, "4. Sphere (near miss)")) tip = tt;
+        }
+        std::printf("  narrow hierarchy tooltip: \"%s\"\n", tip.c_str());
+        char want_t[32];
+        std::snprintf(want_t, sizeof(want_t), "%.1f s", (double)f4.t_start);
+        CHECK(!tip.empty() && std::strstr(tip.c_str(), want_t),
+              "a 180 px hierarchy gives no tooltip with the full name and time of figure 4");
+        dai_show_ui_destroy(su);
+        dai_show_destroy(sh);
+    }
+
+    {
+        std::printf("\n-- show: validation rows fill the panel, only the figure name gives way\n");
+        dai_show_settings s6 = dai_show_settings_default();
+        s6.drone_count = 16; s6.min_distance_m = 2.0f; s6.fps = 10; s6.seed = 11u;
+        dai_show *sh = dai_show_create(&s6);
+        const float heights[5] = { 40.0f, 140.0f, 40.0f, 40.0f, 160.0f };
+        const char *names[5] = { "Sphere", "Ring", "Cube", "Sphere (near miss)", "Cube (out of bounds)" };
+        for (int f = 0; f < 5; ++f) {
+            dai_show_point pts[16];
+            for (int i = 0; i < 16; ++i) {
+                pts[i] = dai_show_point{};
+                pts[i].x = (float)(i % 4) * 6.0f - 9.0f;
+                pts[i].y = heights[f];
+                pts[i].z = (float)(i / 4) * 6.0f - 9.0f;
+                pts[i].r = 200; pts[i].g = 200; pts[i].b = 200;
+            }
+            if (f == 3) { pts[5] = pts[4]; pts[5].x += 0.4f; }
+            dai_show_formation_add(sh, names[f], "builtin://figure", pts, 16, f < 3 ? 4.0f : 5.0f);
+        }
+        char serr[256] = { 0 };
+        dai_show_solve(sh, serr, sizeof(serr));
+        dai_show_validate_show(sh);
+        CHECK(dai_show_conflict_count(sh) > 0, "the planted near miss produced no conflict");
+        dai_show_ui *su = dai_show_ui_create(sh);
+        const float pad = dai_ui_style_of(ui)->padding;
+        const float widths[4] = { 900.0f, 478.0f, 320.0f, 240.0f };
+        for (float W : widths) {
+            for (int f = 0; f < 2; ++f) {
+                dai_ui_input in{};
+                in.mouse_x = -50.0f; in.mouse_y = -50.0f;
+                dai_ui_begin(ui, 1280, 720, &in);
+                dai_show_ui_validation(su, ui, 0.0f, 0.0f, W, 2000.0f);
+                dai_ui_end(ui);
+            }
+            float r[4];
+            char what[192], fig[192];
+            uint32_t rows = 0, cut_what = 0, narrow_rows = 0, bad_fig = 0, near_full = 0;
+            for (uint32_t k = 0; dai_show_ui_validation_row(su, k, r, what, sizeof(what), fig, sizeof(fig)); ++k) {
+                ++rows;
+                if (std::strstr(what, "...")) ++cut_what;
+                if (r[0] < 0.0f || r[2] > W || (r[2] - r[0]) < W - pad * 2.0f - 10.5f) ++narrow_rows;
+                if (fig[0] && std::strncmp(fig, "in ", 3) != 0) ++bad_fig;
+                if (std::strcmp(fig, "in 4. Sphere (near miss)") == 0) ++near_full;
+                if (k == 0 || std::strstr(fig, "near miss"))
+                    std::printf("  %4.0f px: row x %.0f..%.0f y %.0f..%.0f \"%s\" | \"%s\"\n", (double)W,
+                                (double)r[0], (double)r[2], (double)r[1], (double)r[3], what, fig);
+            }
+            CHECK(rows > 0, "a %.0f px Validation panel drew no conflict row", (double)W);
+            CHECK(narrow_rows == 0, "%u rows of a %.0f px Validation panel do not span its width",
+                  narrow_rows, (double)W);
+            CHECK(cut_what == 0, "%u rows of a %.0f px panel cut the conflict text, not the figure",
+                      cut_what, (double)W);
+            CHECK(bad_fig == 0, "%u figure texts lost their 'in N.' front at %.0f px", bad_fig, (double)W);
+            if (W >= 320.0f)
+                CHECK(near_full > 0, "at %.0f px no row names '4. Sphere (near miss)' in full", (double)W);
+        }
+
+        dai_show_conflict c0{};
+        dai_show_conflict_at(sh, 0, &c0);
+        const float sizes[3][2] = { { 1100.0f, 520.0f }, { 700.0f, 420.0f }, { 520.0f, 360.0f } };
+        for (const auto &sz : sizes) {
+            dai_show_ui_seek(su, c0.time_s);
+            for (int f = 0; f < 2; ++f) {
+                dai_ui_input in{};
+                in.mouse_x = -50.0f; in.mouse_y = -50.0f;
+                dai_ui_begin(ui, 1280, 720, &in);
+                dai_show_ui_viewport(su, ui, 0.0f, 0.0f, sz[0], sz[1]);
+                dai_ui_end(ui);
+            }
+            float b[4], a[2], worst = 0.0f;
+            uint32_t labels = 0;
+            for (uint32_t k = 0; dai_show_ui_conflict_label(su, k, b, a); ++k) {
+                ++labels;
+                float dx = std::max(std::max(b[0] - a[0], a[0] - b[2]), 0.0f);
+                float dy = std::max(std::max(b[1] - a[1], a[1] - b[3]), 0.0f);
+                worst = std::max(worst, std::sqrt(dx * dx + dy * dy));
+            }
+            std::printf("  viewport %.0fx%.0f at t %.1f s: %u labels, farthest %.1f px from its marker\n",
+                        (double)sz[0], (double)sz[1], (double)c0.time_s, labels, (double)worst);
+            CHECK(labels > 0, "the %.0f px viewport labelled no conflict at its own time", (double)sz[0]);
+            CHECK(worst <= 40.0f, "a conflict label sits %.1f px from its marker at %.0f px",
+                  (double)worst, (double)sz[0]);
+        }
+        dai_show_ui_destroy(su);
+        dai_show_destroy(sh);
+    }
+
     // ---- moving through a show without the right button ---------------------
     //
     // W A S D used to walk only WHILE the right button was held. On a machine

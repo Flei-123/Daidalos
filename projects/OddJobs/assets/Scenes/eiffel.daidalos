@@ -1,5 +1,5 @@
 daidalos-scene 1
-next-id 2494
+next-id 2502
 
 node 1
   name Tower
@@ -44,7 +44,7 @@ node 2372
   hidden 1
 end
 
-node 2491
+node 2499
   name Sun
   rot -0.10776332 0.89037144 -0.3417816 -0.28073302
   nobody 1
@@ -54,7 +54,7 @@ node 2491
   hidden 1
 end
 
-node 2492
+node 2500
   name Main Camera
   tag MainCamera
   pos 0 1.75 36
@@ -64,7 +64,7 @@ node 2492
   hidden 1
 end
 
-node 2493
+node 2501
   name GameLogic
   nobody 1
   script oj_game.js{autoplay=false,seed=1}
@@ -27661,7 +27661,7 @@ node 2467
   hidden 1
 end
 
-node 2470
+node 2471
   name Prop.Hand.ratchet
   parent 2372
   pos 0 -60 0
@@ -27669,7 +27669,7 @@ node 2470
   hidden 1
 end
 
-node 2474
+node 2476
   name Prop.Hand.drill
   parent 2372
   pos 0 -60 0
@@ -27677,7 +27677,7 @@ node 2474
   hidden 1
 end
 
-node 2479
+node 2483
   name Prop.Hand.impact
   parent 2372
   pos 0 -60 0
@@ -27685,7 +27685,7 @@ node 2479
   hidden 1
 end
 
-node 2485
+node 2493
   name Prop.Hand.drone
   parent 2372
   pos 0 -60 0
@@ -28609,34 +28609,34 @@ node 2464
   parent 2463
   rot 0.70710677 0 0 0.70710677
   nobody 1
-  materials materials/oj_truck_bed.daimat
+  materials materials/oj_truck.daimat
   blockout 2
-  bosize 0.024 0.09 0.024
-  boseg 10
+  bosize 0.016 0.07 0.016
+  boseg 14
 end
 
 node 2465
   name Prop.Hand.eyeglass.1
   parent 2463
-  pos 0 0 -0.07
+  pos 0 0 -0.055
   rot 0.70710677 0 0 0.70710677
   nobody 1
   materials materials/oj_bolt.daimat
   blockout 2
-  bosize 0.006 0.05 0.006
-  boseg 10
+  bosize 0.005 0.04 0.005
+  boseg 14
 end
 
 node 2466
   name Prop.Hand.eyeglass.2
   parent 2463
-  pos 0 0 0.048
+  pos 0 0 0.037
   rot 0.70710677 0 0 0.70710677
   nobody 1
   materials materials/oj_lift.daimat
   blockout 2
-  bosize 0.028 0.008 0.028
-  boseg 10
+  bosize 0.018 0.006 0.018
+  boseg 14
 end
 
 node 2468
@@ -28646,198 +28646,292 @@ node 2468
   nobody 1
   materials materials/oj_truck.daimat
   blockout 2
-  bosize 0.048 0.12 0.048
-  boseg 10
+  bosize 0.032 0.09 0.032
+  boseg 14
 end
 
 node 2469
   name Prop.Hand.screwdriver.1
   parent 2467
-  pos 0 0 -0.13
+  pos 0 0 0.047
   rot 0.70710677 0 0 0.70710677
   nobody 1
-  materials materials/oj_truck_bed.daimat
+  materials materials/oj_tire.daimat
   blockout 2
-  bosize 0.012 0.14 0.012
-  boseg 10
+  bosize 0.034 0.006 0.034
+  boseg 14
 end
 
-node 2471
-  name Prop.Hand.ratchet.0
-  parent 2470
-  nobody 1
-  materials materials/oj_truck_bed.daimat
-  blockout 1
-  bosize 0.03 0.022 0.22
-end
-
-node 2472
-  name Prop.Hand.ratchet.1
-  parent 2470
-  pos 0 0 0.05
-  nobody 1
-  materials materials/oj_tire.daimat
-  blockout 1
-  bosize 0.034 0.03 0.11
-end
-
-node 2473
-  name Prop.Hand.ratchet.2
-  parent 2470
-  pos 0 0 -0.13
-  rot 0.70710677 0 0 0.70710677
-  nobody 1
-  materials materials/oj_truck_bed.daimat
-  blockout 2
-  bosize 0.068 0.04 0.068
-  boseg 10
-end
-
-node 2475
-  name Prop.Hand.drill.0
-  parent 2474
-  pos 0 0 -0.03
-  nobody 1
-  materials materials/oj_lift.daimat
-  blockout 1
-  bosize 0.07 0.09 0.22
-end
-
-node 2476
-  name Prop.Hand.drill.1
-  parent 2474
-  pos 0 -0.1 0.04
-  nobody 1
-  materials materials/oj_tire.daimat
-  blockout 1
-  bosize 0.05 0.15 0.06
-end
-
-node 2477
-  name Prop.Hand.drill.2
-  parent 2474
-  pos 0 -0.19 0.04
-  nobody 1
-  materials materials/oj_tire.daimat
-  blockout 1
-  bosize 0.08 0.05 0.11
-end
-
-node 2478
-  name Prop.Hand.drill.3
-  parent 2474
-  pos 0 0 -0.17
-  rot 0.70710677 0 0 0.70710677
-  nobody 1
-  materials materials/oj_truck_bed.daimat
-  blockout 2
-  bosize 0.04 0.06 0.04
-  boseg 10
-end
-
-node 2480
-  name Prop.Hand.impact.0
-  parent 2479
-  pos 0 0 -0.03
-  nobody 1
-  materials materials/oj_lift.daimat
-  blockout 1
-  bosize 0.09 0.11 0.26
-end
-
-node 2481
-  name Prop.Hand.impact.1
-  parent 2479
-  pos 0 -0.12 0.05
-  nobody 1
-  materials materials/oj_tire.daimat
-  blockout 1
-  bosize 0.06 0.17 0.07
-end
-
-node 2482
-  name Prop.Hand.impact.2
-  parent 2479
-  pos 0 -0.22 0.05
-  nobody 1
-  materials materials/oj_tire.daimat
-  blockout 1
-  bosize 0.1 0.06 0.13
-end
-
-node 2483
-  name Prop.Hand.impact.3
-  parent 2479
-  pos 0 0 -0.2
-  rot 0.70710677 0 0 0.70710677
-  nobody 1
-  materials materials/oj_truck_bed.daimat
-  blockout 2
-  bosize 0.06 0.06 0.06
-  boseg 10
-end
-
-node 2484
-  name Prop.Hand.impact.4
-  parent 2479
-  pos 0 0 -0.24
+node 2470
+  name Prop.Hand.screwdriver.2
+  parent 2467
+  pos 0 0 -0.095
   rot 0.70710677 0 0 0.70710677
   nobody 1
   materials materials/oj_bolt.daimat
   blockout 2
-  bosize 0.044 0.04 0.044
-  boseg 10
+  bosize 0.008 0.1 0.008
+  boseg 14
 end
 
-node 2486
-  name Prop.Hand.drone.0
-  parent 2485
+node 2472
+  name Prop.Hand.ratchet.0
+  parent 2471
+  pos 0 0 -0.02
+  nobody 1
+  materials materials/oj_bolt.daimat
+  blockout 1
+  bosize 0.02 0.014 0.13
+end
+
+node 2473
+  name Prop.Hand.ratchet.1
+  parent 2471
+  pos 0 0 0.065
   nobody 1
   materials materials/oj_tire.daimat
   blockout 1
-  bosize 0.18 0.035 0.12
+  bosize 0.026 0.022 0.08
+end
+
+node 2474
+  name Prop.Hand.ratchet.2
+  parent 2471
+  pos 0 0 -0.095
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_truck_bed.daimat
+  blockout 2
+  bosize 0.04 0.026 0.04
+  boseg 14
+end
+
+node 2475
+  name Prop.Hand.ratchet.3
+  parent 2471
+  pos 0 0 -0.115
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_bolt.daimat
+  blockout 2
+  bosize 0.024 0.016 0.024
+  boseg 14
+end
+
+node 2477
+  name Prop.Hand.drill.0
+  parent 2476
+  pos 0 0 -0.01
+  nobody 1
+  materials materials/oj_lift.daimat
+  blockout 1
+  bosize 0.045 0.055 0.12
+end
+
+node 2478
+  name Prop.Hand.drill.1
+  parent 2476
+  pos 0 0 0.055
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 2
+  bosize 0.052 0.02 0.052
+  boseg 14
+end
+
+node 2479
+  name Prop.Hand.drill.2
+  parent 2476
+  pos 0 -0.065 0.025
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 1
+  bosize 0.032 0.085 0.036
+end
+
+node 2480
+  name Prop.Hand.drill.3
+  parent 2476
+  pos 0 -0.118 0.025
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 1
+  bosize 0.05 0.028 0.068
+end
+
+node 2481
+  name Prop.Hand.drill.4
+  parent 2476
+  pos 0 0 -0.085
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_truck_bed.daimat
+  blockout 2
+  bosize 0.028 0.03 0.028
+  boseg 14
+end
+
+node 2482
+  name Prop.Hand.drill.5
+  parent 2476
+  pos 0 0 -0.115
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_bolt.daimat
+  blockout 2
+  bosize 0.006 0.04 0.006
+  boseg 14
+end
+
+node 2484
+  name Prop.Hand.impact.0
+  parent 2483
+  pos 0 0 -0.012
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_lift.daimat
+  blockout 2
+  bosize 0.084 0.15 0.084
+  boseg 14
+end
+
+node 2485
+  name Prop.Hand.impact.1
+  parent 2483
+  pos 0 0 0.07
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 2
+  bosize 0.088 0.022 0.088
+  boseg 14
+end
+
+node 2486
+  name Prop.Hand.impact.2
+  parent 2483
+  pos 0 0 -0.105
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 2
+  bosize 0.062 0.05 0.062
+  boseg 14
 end
 
 node 2487
-  name Prop.Hand.drone.1
-  parent 2485
-  pos -0.045 0.03 0
-  rot 0.70710677 0 0 0.70710677
-  nobody 1
-  materials materials/oj_lift.daimat
-  blockout 2
-  bosize 0.016 0.03 0.016
-  boseg 10
-end
-
-node 2488
-  name Prop.Hand.drone.2
-  parent 2485
-  pos 0.045 0.03 0
-  rot 0.70710677 0 0 0.70710677
-  nobody 1
-  materials materials/oj_lift.daimat
-  blockout 2
-  bosize 0.016 0.03 0.016
-  boseg 10
-end
-
-node 2489
-  name Prop.Hand.drone.3
-  parent 2485
-  pos 0.07 0.07 0.05
+  name Prop.Hand.impact.3
+  parent 2483
+  pos 0 0 -0.138
   nobody 1
   materials materials/oj_truck_bed.daimat
   blockout 1
-  bosize 0.008 0.12 0.008
+  bosize 0.016 0.016 0.024
+end
+
+node 2488
+  name Prop.Hand.impact.4
+  parent 2483
+  pos 0 0 -0.165
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_truck_bed.daimat
+  blockout 2
+  bosize 0.042 0.045 0.042
+  boseg 14
+end
+
+node 2489
+  name Prop.Hand.impact.5
+  parent 2483
+  pos 0 -0.085 0.026
+  rot -0.12186935 0 0 0.99254614
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 1
+  bosize 0.038 0.13 0.048
 end
 
 node 2490
+  name Prop.Hand.impact.6
+  parent 2483
+  pos 0 -0.04 -0.016
+  nobody 1
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.014 0.03 0.014
+end
+
+node 2491
+  name Prop.Hand.impact.7
+  parent 2483
+  pos 0 -0.165 0.035
+  nobody 1
+  materials materials/oj_lift.daimat
+  blockout 1
+  bosize 0.078 0.045 0.115
+end
+
+node 2492
+  name Prop.Hand.impact.8
+  parent 2483
+  pos 0 -0.14 0.035
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 1
+  bosize 0.07 0.01 0.1
+end
+
+node 2494
+  name Prop.Hand.drone.0
+  parent 2493
+  nobody 1
+  materials materials/oj_tire.daimat
+  blockout 1
+  bosize 0.11 0.022 0.07
+end
+
+node 2495
+  name Prop.Hand.drone.1
+  parent 2493
+  pos -0.028 0.016 0
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_lift.daimat
+  blockout 2
+  bosize 0.012 0.014 0.012
+  boseg 14
+end
+
+node 2496
+  name Prop.Hand.drone.2
+  parent 2493
+  pos 0.028 0.016 0
+  rot 0.70710677 0 0 0.70710677
+  nobody 1
+  materials materials/oj_lift.daimat
+  blockout 2
+  bosize 0.012 0.014 0.012
+  boseg 14
+end
+
+node 2497
+  name Prop.Hand.drone.3
+  parent 2493
+  pos 0.045 0.045 0.03
+  nobody 1
+  materials materials/oj_truck_bed.daimat
+  blockout 1
+  bosize 0.005 0.07 0.005
+end
+
+node 2498
   name Prop.Hand.drone.4
-  parent 2485
-  pos 0 0.02 -0.04
+  parent 2493
+  pos 0 0.012 -0.026
   nobody 1
   materials materials/oj_marker.daimat
   blockout 1
-  bosize 0.03 0.01 0.01
+  bosize 0.02 0.006 0.006
 end

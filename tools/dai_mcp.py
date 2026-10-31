@@ -174,8 +174,8 @@ TOOLS = [
     {
         "name": "state",
         "description": "Is a Daidalos runtime up, which binaries exist and how old are they "
-                       "against the sources? Start here - it also answers the trap that "
-                       "build.sh does NOT build build/daidalos_runtime (tools/build_runtime.sh does).",
+                       "against the sources? Start here. ./build.sh also builds build/daidalos_runtime "
+                       "(through tools/build_runtime.sh linux).",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {

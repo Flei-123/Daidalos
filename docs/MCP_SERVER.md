@@ -28,7 +28,7 @@ browser screenshot of it.
 
 | tool | what it does |
 |---|---|
-| `state` | Is a runtime up, which binaries exist, and are they **older than a source**? Also states the trap that `build.sh` does not build `build/daidalos_runtime` — `tools/build_runtime.sh` does. |
+| `state` | Is a runtime up, which binaries exist, and are they **older than a source**? `./build.sh` builds `build/daidalos_runtime` as its last step (through `tools/build_runtime.sh linux`). |
 | `js` | Run JavaScript in the runtime's script context; returns the value of the last expression. `files:[...]` concatenates repo files into ONE eval, which is how a level script gets its library in front of it. |
 | `shot` | Render and **return the PNG as a picture**. `eye`, `target`, `fov`. |
 | `scene` | The scene graph as JSON — instead of guessing what the last script built or reading `.daiscene` by hand. |

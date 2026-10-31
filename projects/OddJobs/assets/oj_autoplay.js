@@ -1,4 +1,5 @@
 var OJ_AUTO = { tgt: -1, goal: "", tt: 0, bad: {}, refuel: false, alt: {}, steal: 0 };
+var OJ_AUTO_BAND = 4;
 var OJ_AUTO_PRIO = ["screwdriver", "harness", "ratchet", "drill", "lift", "impact", "jetpack", "drone"];
 
 function ojAutoGoal(G, g) {
@@ -67,13 +68,18 @@ function ojAutoStandOk(G, sp) {
   return ojNearClimbable(G, sp[0], from, sp[2]) && ojNearClimbable(G, sp[0], sp[1], sp[2]);
 }
 
+function ojAutoBand(G, gid) {
+  if (!G.owned.jetpack) return 0;
+  return Math.floor((G.plan.height + 10 - G.plan.girders[gid].center[1]) / OJ_AUTO_BAND) * 1000;
+}
+
 function ojAutoPickBolt(G) {
   var p = G.player.pos, best = -1, bs = 1e9;
   for (var i = 0; i < G.bolts.length; i++) {
     var b = G.bolts[i];
     if (b.out || OJ_AUTO.bad[i] || !ojAutoDoable(G, b.gid) || ojBoltBlockHint(G, i) !== "") continue;
     if (!ojAutoStandOk(G, ojAutoStand(G, i))) continue;
-    var s = Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) + Math.abs(b.p[1] - p[1]) * 1.5;
+    var s = Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) + Math.abs(b.p[1] - p[1]) * 1.5 + ojAutoBand(G, b.gid);
     if (s < bs) { bs = s; best = i; }
   }
   return best;

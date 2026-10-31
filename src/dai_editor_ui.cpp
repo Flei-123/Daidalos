@@ -5178,9 +5178,15 @@ void dai_editor_ui_layout_reset(dai_editor_ui *p, float vw, float vh) {
         // behind opened black in every screenshot over a status line that said
         // "5 figures". A panel nobody draws is not a placeholder, it is a hole
         // in the window, so the panel that does the job opens in its place.
+        const float INSPECTOR_FRAC = 0.24f;
+        const float HIERARCHY_MIN_PX = 240.0f;
+        float hierarchy_frac = 0.22f;
+        const float left_px = vw * (1.0f - INSPECTOR_FRAC);
+        if (left_px > 0.0f && hierarchy_frac * left_px < HIERARCHY_MIN_PX)
+            hierarchy_frac = std::min(0.40f, HIERARCHY_MIN_PX / left_px);
         dai_dock_add(p->dock, "Scene", DAI_DOCK_NONE, 0.0f);
-        dai_dock_add(p->dock, "Hierarchy", DAI_DOCK_LEFT, 0.22f);
-        dai_dock_add(p->dock, "Inspector", DAI_DOCK_RIGHT, 0.24f);
+        dai_dock_add(p->dock, "Hierarchy", DAI_DOCK_LEFT, hierarchy_frac);
+        dai_dock_add(p->dock, "Inspector", DAI_DOCK_RIGHT, INSPECTOR_FRAC);
         dai_dock_add(p->dock, "Console", DAI_DOCK_BOTTOM, 0.26f);
         // The show's numbers are the project's settings, so they are in the
         // Settings panel - one tab beside the inspector, not a panel of its
