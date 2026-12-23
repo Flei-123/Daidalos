@@ -39,6 +39,7 @@ Steps and renders N ticks and reports time, draw calls, triangles, memory.
 - `seed` (integer): random seed of a newly started run (default 1)
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
@@ -70,6 +71,7 @@ Several moments of one run in a single contact sheet.
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels (shot 960, sheet tile 480)
 - `height` (integer): pixels (shot 540, sheet tile 270)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (array): ascending tick offsets, e.g. [0,30,90]
 - `frames` (integer): without ticks: number of pictures (default 8)
@@ -93,6 +95,7 @@ One clean picture, optionally after stepping.
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels (shot 960, sheet tile 480)
 - `height` (integer): pixels (shot 540, sheet tile 270)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (integer): ticks to step before the picture
 - `input` (array): [{tick, key, down}] with tick counted from this call

@@ -25,8 +25,10 @@ vkCmdDrawIndexed
 vkCmdEndRendering
 vkCmdPipelineBarrier2
 vkCmdPushConstants
+vkCmdResetQueryPool
 vkCmdSetScissor
 vkCmdSetViewport
+vkCmdWriteTimestamp2
 vkCreateBuffer
 vkCreateCommandPool
 vkCreateDescriptorPool
@@ -38,6 +40,7 @@ vkCreateImage
 vkCreateImageView
 vkCreateInstance
 vkCreatePipelineLayout
+vkCreateQueryPool
 vkCreateSampler
 vkCreateSemaphore
 vkCreateShaderModule
@@ -53,6 +56,7 @@ vkDestroyImageView
 vkDestroyInstance
 vkDestroyPipeline
 vkDestroyPipelineLayout
+vkDestroyQueryPool
 vkDestroySampler
 vkDestroySemaphore
 vkDestroyShaderModule
@@ -76,6 +80,7 @@ vkGetPhysicalDeviceQueueFamilyProperties
 vkGetPhysicalDeviceSurfaceCapabilitiesKHR
 vkGetPhysicalDeviceSurfaceFormatsKHR
 vkGetPhysicalDeviceSurfaceSupportKHR
+vkGetQueryPoolResults
 vkGetSwapchainImagesKHR
 vkMapMemory
 vkQueuePresentKHR

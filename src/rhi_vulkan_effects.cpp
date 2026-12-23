@@ -189,6 +189,7 @@ EffectRun surface_run(dai_renderer *r) {
     if (has_reflections(r->active)) {
         run.inputs[3] = e->surface.view;
         run.push.settings[1] = r->active.reflection_strength;
+        run.push.settings[2] = (float)(e->resting_frames % kHistoryFrames);
     }
     return run;
 }

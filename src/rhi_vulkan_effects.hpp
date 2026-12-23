@@ -53,6 +53,9 @@ bool vk_effects_need_surface(const dai_renderer *r);
 const Image *vk_effects_record(dai_renderer *r);
 
 // ---- src/rhi_vulkan_antialias.cpp ------------------------------------------
+// Pictures averaged while the camera rests. Enough for a clean edge; more only
+// makes a changing light trail.
+const uint32_t kHistoryFrames = 16;
 // Shifts the camera by part of a pixel while it rests.
 void vk_antialias_jitter(dai_renderer *r, Mat4 *viewproj);
 // The smoothed, tone mapped picture, or null when edge smoothing is off.

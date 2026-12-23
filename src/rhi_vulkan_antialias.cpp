@@ -10,9 +10,6 @@
 
 namespace {
 
-// Enough samples for a clean edge; more only makes a changing light trail.
-const uint32_t kHistoryFrames = 16;
-
 float halton(uint32_t index, uint32_t base) {
     float result = 0.0f, part = 1.0f;
     for (; index; index /= base) {

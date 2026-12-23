@@ -17,13 +17,15 @@ layout(set = 1, binding = 3) uniform sampler2D uSurface;     // normal, 1 - refl
 
 layout(push_constant) uniform Push {
     vec4 view;
-    vec4 settings;   // x = occlusion strength, y = reflection strength
+    vec4 settings;   // x = occlusion strength, y = reflection strength, z = picture of a resting camera
 } P;
 
 layout(location = 0) out vec4 outColor;
 
 const float LEVEL_FLOOR = 0.9;     // how upright a normal has to be to reflect
 const float REACH = 30.0;          // metres a reflection ray travels
+// Moves the noise so that the pictures antialiasing averages do not repeat it.
+const float NOISE_PER_PICTURE = 5.588238;
 
 // The four nearest half size texels, weighted by how well their depth fits.
 float occlusion_at(vec2 pixel, float here) {
@@ -50,60 +52,112 @@ float fog_share(float away) {
     return 1.0 - exp(-d * d);
 }
 
+const float NOTHING = -REACH;      // no scene behind the point: sky, or the floor
+
 // Distance the point lies behind what the camera sees there; negative = in front.
 // Whatever does not rise over the reflecting floor is the floor itself, which a
 // shallow ray would otherwise hit in the next pixel.
-float behind_scene(vec3 point, vec4 floor_plane, out vec2 pixel, out bool on_screen) {
-    vec4 clip = F.viewproj * vec4(point, 1.0);
-    vec2 ndc = clip.xy / max(clip.w, 1e-6);
-    on_screen = clip.w > 0.0 && all(lessThan(abs(ndc), vec2(1.0)));
-    if (!on_screen) return -1.0;
-    pixel = pixel_of_ndc(ndc, P.view);
-    float depth = texelFetch(uDepth, ivec2(pixel), 0).r;
-    if (depth >= SKY_DEPTH) return -1.0;
-    vec3 seen = world_at(vec2(ivec2(pixel)) + 0.5, depth, P.view);
+float behind_scene(vec3 point, ivec2 pixel, vec4 floor_plane) {
+    float depth = texelFetch(uDepth, pixel, 0).r;
+    if (depth >= SKY_DEPTH) return NOTHING;
+    vec3 seen = world_at(vec2(pixel) + 0.5, depth, P.view);
     float away = length(seen - F.cam_pos.xyz);
-    if (dot(seen, floor_plane.xyz) - floor_plane.w < 0.004 * away) return -1.0;
+    if (dot(seen, floor_plane.xyz) - floor_plane.w < 0.004 * away) return NOTHING;
     return length(point - F.cam_pos.xyz) - away;
+}
+
+// A ray as the camera sees it: even steps along `share` are even steps across
+// the picture, so small things are not stepped over however far away they are.
+struct ScreenRay {
+    vec3 from, dir;
+    float reach;             // metres
+    vec2 ndc_from, ndc_to;
+    float w_from, w_to;
+};
+
+ScreenRay screen_ray(vec3 from, vec3 dir) {
+    ScreenRay r;
+    r.from = from;
+    r.dir = dir;
+    r.reach = REACH;
+    vec4 a = F.viewproj * vec4(from, 1.0);
+    float w_per_metre = (F.viewproj * vec4(dir, 0.0)).w;
+    const float NEAREST_W = 0.05;
+    if (a.w + w_per_metre * REACH < NEAREST_W) r.reach = (NEAREST_W - a.w) / w_per_metre;
+    vec4 b = F.viewproj * vec4(from + dir * r.reach, 1.0);
+    r.ndc_from = a.xy / a.w;
+    r.ndc_to = b.xy / b.w;
+    r.w_from = a.w;
+    r.w_to = b.w;
+    return r;
+}
+
+// Share of the ray at which it leaves the picture.
+float leaves_picture(ScreenRay r) {
+    vec2 way = r.ndc_to - r.ndc_from;
+    vec2 side = mix(vec2(-1.0), vec2(1.0), greaterThanEqual(way, vec2(0.0)));
+    vec2 room = (side - r.ndc_from) / (side * max(abs(way), vec2(1e-6)));
+    return clamp(min(room.x, room.y), 0.0, 1.0);
+}
+
+float metres_at(ScreenRay r, float share) {
+    return r.reach * share * r.w_from / mix(r.w_to, r.w_from, share);
+}
+
+ivec2 pixel_at(ScreenRay r, float share) {
+    vec2 pixel = pixel_of_ndc(mix(r.ndc_from, r.ndc_to, share), P.view);
+    return ivec2(clamp(pixel, P.view.xy, P.view.xy + P.view.zw - 1.0));
+}
+
+float behind_at(ScreenRay r, float share, vec4 floor_plane) {
+    return behind_scene(r.from + r.dir * metres_at(r, share), pixel_at(r, share), floor_plane);
+}
+
+float border_fade(ivec2 pixel) {
+    vec2 border = 1.0 - abs(ndc_of_pixel(vec2(pixel) + 0.5, P.view));
+    return smoothstep(0.0, 0.12, min(border.x, border.y));
 }
 
 // rgb = what the ray hits, a = how far to trust it.
 vec4 reflected(vec3 at, vec3 N, vec3 dir, float noise) {
+    const int STEPS = 40;
     vec4 floor_plane = vec4(N, dot(N, at));
-    const int STEPS = 28;
-    const float growth = 1.18;
-    float step_size = REACH * (growth - 1.0) / (pow(growth, float(STEPS)) - 1.0);
-    float previous = 0.0, t = step_size * (0.3 + 0.7 * noise);
-    vec2 pixel;
-    bool on_screen;
+    ScreenRay ray = screen_ray(at, dir);
+    float last = leaves_picture(ray);
+    float previous = 0.0;
+    bool in_front = true;
+    vec4 beside = vec4(0.0);
     for (int i = 0; i < STEPS; ++i) {
-        float behind = behind_scene(at + dir * t, floor_plane, pixel, on_screen);
-        if (!on_screen) return vec4(0.0);
-        // deeper than one step means the ray passed behind something thin
-        if (behind > 0.0 && behind < step_size + 0.25) {
-            float low = previous, high = t;
-            for (int k = 0; k < 6; ++k) {
+        float part = (float(i) + 0.3 + 0.7 * noise) / float(STEPS);
+        float share = last * mix(part, part * part, 0.5);     // finer where things touch the floor
+        float behind = behind_at(ray, share, floor_plane);
+        if (behind > 0.0 && in_front) {
+            float low = previous, high = share;
+            for (int k = 0; k < 8; ++k) {
                 float middle = (low + high) * 0.5;
-                if (behind_scene(at + dir * middle, floor_plane, pixel, on_screen) > 0.0) high = middle; else low = middle;
+                if (behind_at(ray, middle, floor_plane) > 0.0) high = middle; else low = middle;
             }
-            float miss = behind_scene(at + dir * high, floor_plane, pixel, on_screen);
-            if (!on_screen) return vec4(0.0);
-            // At a silhouette the search ends where the depth jumps: the ray
-            // passed behind that object and did not touch it.
-            float tolerance = 0.03 + 0.01 * length(at + dir * high - F.cam_pos.xyz);
-            float touched = 1.0 - smoothstep(tolerance, 3.0 * tolerance, miss);
+            float metres = metres_at(ray, high);
+            float far_fade = smoothstep(REACH, REACH * 0.6, metres);
+            float tolerance = 0.03 + 0.01 * length(at + dir * metres - F.cam_pos.xyz);
+            float touched = 1.0 - smoothstep(tolerance, 3.0 * tolerance, behind_at(ray, high, floor_plane));
+            ivec2 pixel = pixel_at(ray, high);
             if (touched > 0.0) {
-                vec2 border = 1.0 - abs(ndc_of_pixel(pixel, P.view));
-                float edge = smoothstep(0.0, 0.12, min(border.x, border.y));
-                float trust = touched * edge * smoothstep(REACH, REACH * 0.6, high);
-                return vec4(texelFetch(uScene, ivec2(pixel), 0).rgb, trust);
+                vec4 hit = vec4(texelFetch(uScene, pixel, 0).rgb, border_fade(pixel) * far_fade);
+                return mix(beside, hit, touched);
+            }
+            // The depth jumps here: the ray passed behind that object, and what
+            // it goes on to hit is hidden. The surface next to it stands in.
+            if (beside.a == 0.0) {
+                pixel = pixel_at(ray, low);
+                float near = 1.0 - smoothstep(0.3, 1.5, -behind_at(ray, low, floor_plane));
+                beside = vec4(texelFetch(uScene, pixel, 0).rgb, near * border_fade(pixel) * far_fade);
             }
         }
-        previous = t;
-        t += step_size;
-        step_size *= growth;
+        previous = share;
+        in_front = behind <= 0.0;
     }
-    return vec4(0.0);
+    return beside;
 }
 
 void main() {
@@ -125,7 +179,7 @@ void main() {
         vec3 N = normalize(surface.xyz * 2.0 - 1.0);
         if (reflectance > 0.004 && N.y > LEVEL_FLOOR) {
             vec3 dir = reflect(-view_direction(gl_FragCoord.xy, P.view), N);
-            vec4 hit = reflected(at, N, dir, interleaved_noise(gl_FragCoord.xy));
+            vec4 hit = reflected(at, N, dir, interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * P.settings.z));
             color = mix(color, hit.rgb, clamp(reflectance, 0.0, 1.0) * hit.a);
         }
     }
