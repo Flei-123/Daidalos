@@ -21,6 +21,7 @@
 
 #include "droneshow_cases.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <cmath>
@@ -145,6 +146,24 @@ static double now_ms() {
 // algorithm, and wall time on a shared build machine judges the neighbours:
 // the same code once "failed" at 33 s only because the load was at 180.
 static double cpu_ms() { return 1000.0 * (double)std::clock() / (double)CLOCKS_PER_SEC; }
+
+// Processor time of a fixed piece of work: sorting two million numbers. Under
+// load the neighbours share the caches, the memory and the core itself, and
+// every processor millisecond gets less done - for this as for the show. A cost
+// counted in yardsticks is the same on a busy machine and on another one.
+static double yardstick_ms() {
+    std::vector<uint32_t> numbers(2000000);
+    uint32_t seed = 1;
+    for (uint32_t &n : numbers) {
+        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+        n = seed;
+    }
+    const double start = cpu_ms();
+    std::sort(numbers.begin(), numbers.end());
+    const double spent = cpu_ms() - start;
+    CHECK(numbers.front() <= numbers.back(), "the yardstick did not sort");   // and is not optimised away
+    return spent;
+}
 
 // Builds a whole show from scratch and hands back every byte a caller could
 // observe: the plan's keyframes and the conflict list. Two calls must produce
@@ -326,6 +345,10 @@ static void aggregation(void) {
     dai_show_destroy(sh);
 }
 
+// 49 to 53 were measured; 130 is where the 30 seconds this row may take on a
+// quiet machine (230 ms per yardstick) end.
+static const double MOST_YARDSTICKS = 130.0;
+
 static void scaling(int with_10k) {
     show_section("scaling - measured, not claimed (milliseconds)");
     std::printf("  %8s %10s %10s %10s %10s %10s %10s %10s %8s\n",
@@ -333,15 +356,18 @@ static void scaling(int with_10k) {
                 "plan MB", "check MB", "ticks");
 
     const uint32_t sizes[3] = { 100, 1000, 10000 };
-    double cpu_of[3]   = { 0.0, 0.0, 0.0 };
+    double yards_of[3] = { 0.0, 0.0, 0.0 };      // processor time in yardsticks
     double ticks_of[3] = { 1.0, 1.0, 1.0 };
     for (int i = 0; i < (with_10k ? 3 : 2); ++i) {
         dai_show_timings t{};
         size_t plan_bytes = 0;
+        const double yard_before = yardstick_ms();
         double t0 = now_ms(), c0 = cpu_ms();
         run_pipeline(sizes[i], nullptr, &t, &plan_bytes);
         double wall = now_ms() - t0;
-        cpu_of[i] = cpu_ms() - c0;
+        const double cpu = cpu_ms() - c0;
+        // Before and after: the load can change during a row of twenty seconds.
+        yards_of[i] = cpu / (0.5 * (yard_before + yardstick_ms()));
         // Two memory columns, because they answer two questions: "plan MB" is
         // what the show COSTS to keep (dai_show_plan_bytes - keyframes, the
         // number this design exists to make small) and "check MB" is what the
@@ -356,12 +382,12 @@ static void scaling(int with_10k) {
         // fixture instead of the code.
         ticks_of[i] = (t.last_validate.ticks_checked > 0)
                           ? (double)t.last_validate.ticks_checked : 1.0;
-        std::printf("  %8u %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %8.0f   (%.0f ms wall, %.0f ms cpu)\n",
+        std::printf("  %8u %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %8.0f   (%.0f ms wall, %.0f ms cpu, %.1f yardsticks)\n",
                     sizes[i], t.sample_ms, t.assign_ms, t.layer_ms, t.profile_ms,
                     t.validate_ms,
                     (double)plan_bytes / (1024.0 * 1024.0),
                     (double)t.last_validate.peak_bytes / (1024.0 * 1024.0),
-                    ticks_of[i], wall, cpu_of[i]);
+                    ticks_of[i], wall, cpu, yards_of[i]);
 
         CHECK((double)plan_bytes < 64.0 * 1024.0 * 1024.0,
               "%u drones: the plan is %.1f MB - that is materialised ticks, not keyframes",
@@ -394,16 +420,16 @@ static void scaling(int with_10k) {
     // ratio all by itself and a cubic assignment a hundred. The ceiling is the
     // second half of the same claim: a ratio is meaningless if both rows are
     // already too slow to sell.
-    if (with_10k && cpu_of[1] > 0.0) {
-        double growth = (cpu_of[2] / ticks_of[2]) / (cpu_of[1] / ticks_of[1]);
+    if (with_10k && yards_of[1] > 0.0) {
+        double growth = (yards_of[2] / ticks_of[2]) / (yards_of[1] / ticks_of[1]);
         CHECK(growth < 15.0,
               "10,000 drones cost %.1f x the 1,000 drone time per tick "
-              "(%.0f ms / %.0f ticks vs %.0f ms / %.0f ticks) - that is the shape "
+              "(%.1f yardsticks / %.0f ticks vs %.1f / %.0f ticks) - that is the shape "
               "of an O(n^2) or O(n^3) path, not of the broadphase",
-              growth, cpu_of[2], ticks_of[2], cpu_of[1], ticks_of[1]);
-        CHECK(cpu_of[2] < 30000.0,
-              "the 10,000 drone show took %.0f ms of processor time - too slow to be the "
-              "scaling this feature is sold on", cpu_of[2]);
+              growth, yards_of[2], ticks_of[2], yards_of[1], ticks_of[1]);
+        CHECK(yards_of[2] < MOST_YARDSTICKS,
+              "the 10,000 drone show took %.1f yardsticks of processor time - too slow to be the "
+              "scaling this feature is sold on", yards_of[2]);
     }
 }
 
