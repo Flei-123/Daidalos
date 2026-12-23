@@ -52,8 +52,8 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
     ds.depthCompareOp = s.depth_op;
 
     bool has_color = s.color != VK_FORMAT_UNDEFINED;
-    const uint32_t color_count = !has_color ? 0 : s.surface != VK_FORMAT_UNDEFINED ? 2 : 1;
-    const VkFormat formats[2] = { s.color, s.surface };
+    const uint32_t color_count = !has_color ? 0 : s.pass == ScenePass::Surface ? 2 : 1;
+    const VkFormat formats[2] = { s.color, DAI_SURFACE_FORMAT };
     const VkPipelineColorBlendAttachmentState blend[2] = { blend_of(s.blend), blend_of(s.blend) };
     VkPipelineColorBlendStateCreateInfo cb{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
     cb.attachmentCount = color_count; cb.pAttachments = blend;
@@ -78,6 +78,12 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
     if (ok) {
         VkPipelineShaderStageCreateInfo stages[2] = { stage_of(VK_SHADER_STAGE_VERTEX_BIT, vs),
                                                       stage_of(VK_SHADER_STAGE_FRAGMENT_BIT, fs) };
+        // SPOT_SHADOWS and SURFACE_TARGET of the lit fragment shaders
+        const VkBool32 enabled[2] = { s.pass >= ScenePass::SpotShadows, s.pass == ScenePass::Surface };
+        const VkSpecializationMapEntry entries[2] = { { 0, 0, sizeof(VkBool32) },
+                                                      { 1, sizeof(VkBool32), sizeof(VkBool32) } };
+        const VkSpecializationInfo constants{ 2, entries, sizeof(enabled), enabled };
+        stages[1].pSpecializationInfo = &constants;
         ok = create(r, s, stages, s.frag ? 2 : 1, out) == VK_SUCCESS;
     }
     if (vs) vkDestroyShaderModule(r->dev, vs, nullptr);
@@ -86,13 +92,16 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
 }
 
 bool vk_build_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, ScenePipeline *out) {
-    PipelineSpec with_surface = spec;
-    with_surface.surface = DAI_SURFACE_FORMAT;
-    return vk_build_pipeline(r, spec, &out->variant[0]) && vk_build_pipeline(r, with_surface, &out->variant[1]);
+    PipelineSpec variant = spec;
+    for (int i = 0; i < (int)ScenePass::Count; ++i) {
+        variant.pass = (ScenePass)i;
+        if (!vk_build_pipeline(r, variant, &out->variant[i])) return false;
+    }
+    return true;
 }
 
 void vk_bind_scene_pipeline(dai_renderer *r, const ScenePipeline &pipe) {
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.variant[r->scene_has_surface ? 1 : 0]);
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.variant[(int)r->scene_pass]);
 }
 
 void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline *pipe) {

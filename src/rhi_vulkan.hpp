@@ -162,10 +162,16 @@ struct ShadowMaps {
 };
 static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
 
-// Pipelines that draw into the scene pass exist twice: for the pass with only
-// the HDR attachment, and for the one that also records the surface target
-// (normal and reflectance, shaders/include/surface_target.glsl).
-struct ScenePipeline { VkPipeline variant[2] = {}; };
+// What the scene pass of this frame has to do. Pipelines that draw into it exist
+// once per kind: code for an effect that is off costs time on an integrated GPU
+// even when a branch skips it.
+enum class ScenePass {
+    Plain,
+    SpotShadows,     // lamps cast shadows
+    Surface,         // that, and a second attachment (shaders/include/surface_target.glsl)
+    Count
+};
+struct ScenePipeline { VkPipeline variant[(int)ScenePass::Count] = {}; };
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -221,8 +227,7 @@ struct dai_renderer {
     VkPipelineLayout layout = VK_NULL_HANDLE;
     ScenePipeline pipe_mesh, pipe_sky, pipe_particle;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
-    // the open scene pass has the surface target attached
-    bool scene_has_surface = false;
+    ScenePass scene_pass = ScenePass::Plain;
     GpuBuffer particles;
     uint32_t particle_capacity = 0, particle_count = 0;
 

@@ -3,6 +3,7 @@
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
+layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePass
 
 struct Light {
     vec3 position; float range;
@@ -215,7 +216,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
         float vdh_p = max(dot(V, Hp), 0.0);
         vec3 spec_p = F_Schlick(f0, vdh_p) * D_GGX(ndh_p, a) * V_Smith(ndv, ndl_p, a);
         vec3 radiance = lg.color * lg.intensity * atten * ndl_p;
-        if (lg.shadow_map > 0.5)
+        if (SPOT_SHADOWS && lg.shadow_map > 0.5)
             radiance *= spot_shadow_factor(s.world, N, ndl_p, Ld, dist, int(lg.shadow_map) - 1);
         color += (diffuse_color / PI + spec_p) * radiance * PI;
     }

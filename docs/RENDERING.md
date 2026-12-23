@@ -142,6 +142,11 @@ GPU milliseconds per frame, `hall_shot` (`tools/hall`), walking camera, 4x MSAA,
 | **high** | 14.6 | 1.36 | 2.93 |
 | **ultra** | 18.9 | 1.74 | 3.80 |
 
+With the effects off the scene costs what it did before they existed: RX 7600 XT,
+gorge view, 3840x2160, low, 9.94 ms against 9.95. That needs the pipelines in
+three kinds (`ScenePass`): the shadow code for lamps cost 1% even when a branch
+skipped it.
+
 The iGPU (Ryzen 7 5825U) changed its clock between runs and had other work, so
 its numbers are good to about 1.5 ms; at 1920x1080 a single run gave 17, 22, 24
 and 32 ms for the four levels. The RTX numbers repeat to 0.03 ms.

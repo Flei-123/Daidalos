@@ -146,7 +146,8 @@ VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r) {
 
 void begin_scene_pass(dai_renderer *r) {
     const dai_scene_effects *e = r->scene_effects;
-    r->scene_has_surface = vk_effects_need_surface(r);
+    const bool has_surface = vk_effects_need_surface(r);
+    if (has_surface) r->scene_pass = ScenePass::Surface;
     for (const Image *img : { &r->hdr, &r->hdr_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
     attach_target(r, r->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
     if (vk_effects_need_depth(r)) attach_target(r, e->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
@@ -155,7 +156,7 @@ void begin_scene_pass(dai_renderer *r) {
     float clear[3];
     vk_display_to_scene(r->clear, r->exposure, clear);
     color[0].clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
-    if (r->scene_has_surface) {
+    if (has_surface) {
         for (const Image *img : { &e->surface, &e->surface_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
         color[1] = color_attachment(e->surface, e->surface_ms);
         color[1].clearValue.color = { { 0.5f, 0.5f, 0.5f, 1.0f } };     // reflects nothing
@@ -165,7 +166,7 @@ void begin_scene_pass(dai_renderer *r) {
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { r->width, r->height } };
     ri.layerCount = 1;
-    ri.colorAttachmentCount = r->scene_has_surface ? 2 : 1;
+    ri.colorAttachmentCount = has_surface ? 2 : 1;
     ri.pColorAttachments = color;
     ri.pDepthAttachment = &depth;
     vkCmdBeginRendering(r->cmd, &ri);
@@ -251,7 +252,6 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_particles(r);
     }
     vkCmdEndRendering(r->cmd);
-    r->scene_has_surface = false;
 }
 
 uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
@@ -346,6 +346,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
     vk_spot_shadow_fit(r, camera, &shadow);
+    r->scene_pass = shadow.spots ? ScenePass::SpotShadows : ScenePass::Plain;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
