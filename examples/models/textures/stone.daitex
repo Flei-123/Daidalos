@@ -1,0 +1,32 @@
+{
+  "daitex": 1,
+  "name": "Weathered stone",
+  "resolution": 1024,
+  "seed": 1311,
+  "tiling_m": 1.1,
+  "relief_m": 0.05,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 6, "octaves": 5 } },
+    { "id": "mass", "type": "noise", "kind": "ridged", "params": { "cells": 3, "octaves": 7, "gain": 0.52, "seed": 2 } },
+    { "id": "mass_bent", "type": "warp", "in": "mass", "in_b": "bend", "params": { "strength": 0.12 } },
+    { "id": "blocks", "type": "cells", "params": { "cells": 4, "jitter": 1, "seed": 4 } },
+    { "id": "blocks_bent", "type": "warp", "in": "blocks", "in_b": "bend", "params": { "strength": 0.2 } },
+    { "id": "crack", "type": "levels", "in": "blocks_bent.edge", "params": { "in_max": 0.06, "gamma": 1.6 } },
+    { "id": "grit", "type": "noise", "kind": "perlin", "params": { "cells": 40, "octaves": 4, "gain": 0.6, "seed": 6 } },
+    { "id": "face", "type": "mix", "in": "mass_bent", "in_b": "grit", "params": { "factor": 0.3 } },
+    { "id": "height", "type": "mix", "kind": "mul", "in": "face", "in_b": "crack", "params": { "factor": 0.4 } },
+    { "id": "stone", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.0, "rgb": [ 0.150, 0.140, 0.125 ] },
+      { "t": 0.25, "rgb": [ 0.330, 0.315, 0.285 ] },
+      { "t": 0.55, "rgb": [ 0.450, 0.430, 0.385 ] },
+      { "t": 1.0, "rgb": [ 0.610, 0.590, 0.535 ] } ] },
+    { "id": "spots", "type": "levels", "in": "bend", "params": { "in_min": 0.6, "in_max": 0.7, "out_max": 0.4 } },
+    { "id": "lichen", "type": "const", "rgb": [ 0.54, 0.55, 0.42 ] },
+    { "id": "colour", "type": "mix", "in": "stone", "in_b": "lichen", "fac": "spots" },
+    { "id": "rough", "type": "levels", "in": "height", "params": { "out_min": 0.96, "out_max": 0.78 } },
+    { "id": "ao", "type": "ao", "in": "height", "params": { "size": 0.02, "strength": 1 } }
+  ],
+
+  "out": { "base_color": "colour", "occlusion": "ao", "roughness": "rough", "height": "height" }
+}

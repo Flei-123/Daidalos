@@ -15,10 +15,12 @@
 extern "C" {
 #endif
 
-/* Builds the recipe and writes `out_glb`, levels of detail included. `report` (optional) receives a JSON summary with a
+/* Builds the recipe and writes `out_glb`, levels of detail included.
+ * Relative .daitex paths in the recipe start at `base_dir` (NULL = the working
+ * directory). `report` (optional) receives a JSON summary with a
  * mesh check per part; release it with dai_modelling_free. */
-DAI_API dai_result dai_modelling_build(const char *recipe, size_t recipe_len, const char *out_glb,
-                                       char **report, char *err, size_t err_len);
+DAI_API dai_result dai_modelling_build(const char *recipe, size_t recipe_len, const char *base_dir,
+                                       const char *out_glb, char **report, char *err, size_t err_len);
 
 /* Mesh check of any .glb, the engine's own or an imported one: holes, non
  * manifold edges, triangle count and stretched UVs, each with a location. */

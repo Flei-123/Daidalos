@@ -1,0 +1,19 @@
+{
+  "daitex": 1,
+  "name": "Horn",
+  "resolution": 512,
+  "seed": 9,
+  "tiling_m": 0.3,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 3 } },
+    { "id": "rings", "type": "noise", "kind": "ridged", "params": { "cells": 3, "cells_y": 14, "octaves": 4 } },
+    { "id": "bent", "type": "warp", "in": "rings", "in_b": "bend", "params": { "strength": 0.08 } },
+    { "id": "colour", "type": "colorramp", "in": "bent", "stops": [
+      { "t": 0.1, "rgb": [ 0.540, 0.460, 0.320 ] },
+      { "t": 0.8, "rgb": [ 0.240, 0.180, 0.120 ] } ] }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.45, "height": "bent" }
+}

@@ -109,6 +109,7 @@ int main() {
         std::snprintf(m.base_color_map, sizeof(m.base_color_map), "textures/raufaser_wand_basecolor.png");
         std::snprintf(m.orm_map, sizeof(m.orm_map), "textures/raufaser_wand_orm.png");
         std::snprintf(m.normal_map, sizeof(m.normal_map), "textures/raufaser_wand_normal.png");
+        std::snprintf(m.emissive_map, sizeof(m.emissive_map), "textures/lamp_emissive.png");
         m.normal_strength = 0.75f;
         m.triplanar = 1;
         m.triplanar_scale = 2.0f;
@@ -121,9 +122,10 @@ int main() {
               "the material this round writes does not load again:\n%s", buf);
         CHECK(std::strcmp(back.base_color_map, m.base_color_map) == 0 &&
               std::strcmp(back.orm_map, m.orm_map) == 0 &&
-              std::strcmp(back.normal_map, m.normal_map) == 0,
-              "a map path did not survive the round trip: '%s' '%s' '%s'",
-              back.base_color_map, back.orm_map, back.normal_map);
+              std::strcmp(back.normal_map, m.normal_map) == 0 &&
+              std::strcmp(back.emissive_map, m.emissive_map) == 0,
+              "a map path did not survive the round trip: '%s' '%s' '%s' '%s'",
+              back.base_color_map, back.orm_map, back.normal_map, back.emissive_map);
         CHECK(back.triplanar == 1 && back.triplanar_scale == 2.0f && back.triplanar_blend == 6.0f,
               "the projection did not survive the round trip: %d, %g m, blend %g",
               back.triplanar, (double)back.triplanar_scale, (double)back.triplanar_blend);

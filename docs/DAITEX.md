@@ -1,9 +1,10 @@
 # .daitex - the procedural texture baker
 
-A `.daitex` is a small node graph, written as JSON, that bakes into the three
-maps this engine already renders: **base colour**, **ORM** and **normal**. It
-exists for one reason: Jarvis cannot open Blender, and a wall still needs a
-surface.
+A `.daitex` is a small node graph, written as JSON, that bakes into the maps
+this engine renders: **base colour**, **ORM**, **normal** and, when it glows,
+**emissive**. It is the only way to make a procedural surface here: objects wear
+the maps through a `.daimat`, models made from a recipe (`docs/MODELLING.md`)
+name the same graphs in their materials.
 
 It does not change what a material is. From `docs/MATERIALS.md`:
 
@@ -19,6 +20,7 @@ projects/Untitled/assets/textures/
     beton_basecolor.png      <- baked; sRGB
     beton_orm.png            <- baked; linear, R=AO G=roughness B=metallic
     beton_normal.png         <- baked; linear tangent space, +Y up
+    lava_emissive.png        <- only for a graph with an emissive output
 ```
 
 The four graphs that ship are `raufaser_wand` (woodchip wallpaper),
@@ -27,15 +29,38 @@ The four graphs that ship are `raufaser_wand` (woodchip wallpaper),
 
 ---
 
+## From the command line
+
+| command | what it does |
+|---|---|
+| `texture.templates` | the surfaces that ship with the engine |
+| `texture.nodes` | every node type with its channels, parameters and ranges |
+| `texture.new template=bark out=bark.daitex` | a template as a file to edit |
+| `texture.bake texture=bark.daitex material=bark.daimat` | the maps, and a material that wears them |
+| `texture.render texture=bark.daitex out=bark.png` | a picture on a ball and a board |
+
+`texture` is a `.daitex` path or a template's name. `texture.bake` and
+`texture.render` answer with `warnings`: unknown node types, misspelled
+parameters and nodes nobody reads still bake, but they are named.
+
+Templates: `dragon_scales`, `mossy_rock`, `bark`, `needles`, `forest_soil`,
+`rust`. They are compiled in (`src/daitex/library/`), so a name works in every
+working directory.
+
+---
+
 ## The contract
 
 **Deterministic.** Same graph plus same seed = bit identical PNG bytes, on
-every machine and every run. There is no clock, no `rand()`, no thread and no
-libm transcendental in the evaluation: the only randomness is an integer hash
+every machine, every run and **any number of cores**. There is no clock, no
+`rand()` and no libm transcendental in the evaluation, the compiler may not fuse
+multiplications and additions (`tools/build_daitex.sh`), and rows baked in
+parallel never read each other: the only randomness is an integer hash
 of the lattice coordinate and the seed, integer powers are repeated
 multiplication, and the one place that needs `x^e` (the levels gamma) uses
 `daitex::pow_pos`, written out in floats. `tests/test_daitex.cpp` bakes each
-graph twice and compares the FILES byte for byte.
+graph twice and compares the FILES byte for byte, `tests/test_daitex_surfaces.cpp`
+compares 1, 3 and 16 cores and holds one digest fixed.
 
 **Tileable.** Every generator is periodic over the unit square - the noise
 lattices wrap, the blur wraps, the Sobel wraps - because the maps are
@@ -93,30 +118,41 @@ Two machines are compared by reading that line, not by diffing a PNG.
   on every machine. Inputs are `"in"`, `"in_b"` and `"fac"`.
 * An `out` slot is either a node id or a plain number: metal that is metal
   everywhere does not need a node to say so. A slot nobody wrote gets the
-  neutral value (white AO, 0.5 roughness, 0 metal, the flat normal).
-* Every node evaluates to an RGB image. A height, a mask and a colour are the
-  same kind of thing; a "height" is just an image whose red channel is read.
+  neutral value (white AO, 0.5 roughness, 0 metal, no glow).
+* **Heights.** Name the relief in `"height"` and say in `"relief_m"` how many
+  metres lie between 0 and 1. The normal map follows from that and from
+  `tiling_m`, and a model baked from a recipe gets the same depth. A `normal`
+  output still wins over it.
+* **Channels.** Some nodes answer several questions at once: `cells` gives
+  `distance`, `edge` and `id`. `"in": "stones.edge"` picks one; without a name it
+  is the first. Filters hand the names on, so a warped `cells` still has an
+  `edge`.
 
 ### The nodes
 
-| type | kind | params | what it is |
-|---|---|---|---|
-| `noise` | `value` `perlin` `worley` | cells, octaves, gain, lacunarity, seed | fbm over a periodic lattice |
-| `gradient` | `x` `y` `radial` `diag` | from, to | a ramp |
-| `brick` | (free) | rows, cols, gap, shift, bevel, variation | courses with mortar, every other row offset |
-| `checker` | | rows, cols | 0 and 1 |
-| `mix` | `mix` `add` `sub` `mul` `min` `max` `screen` `overlay` | factor | `in` and `in_b`, blended by `factor` or by the `fac` input |
-| `levels` | | in_min, in_max, out_min, out_max, gamma | the contrast tool; out_min > out_max INVERTS |
-| `blur` | | radius, passes | separable box, wrapped; three passes is a gaussian |
-| `colorramp` | | (stops) | grey in, colour out |
-| `normal` | | strength | Sobel of the height, +Y up, exact (128,128,255) where flat |
-| `ao` | | radius, strength | eight directions, four steps, all fixed |
-| `const` | | value / rgb | a number or a colour |
+`dai texture.nodes` prints every parameter with its range and meaning; the table
+it reads (`src/daitex/nodes.cpp`) is also the parser's and the inspector's.
 
-`include/dai_daitex_ranges.inl` is the one table of slider ranges. It is a
-block of statements rather than a header because both the baker's clamp and
-the inspector need it and the inspector - itself a block of statements inside
-`asset_inspector_body` - cannot include anything.
+| type | kind / channels | what it is |
+|---|---|---|
+| `noise` | `value` `perlin` `ridged` `worley` | fractal noise; ridged has sharp crests; `cells_y` stretches it |
+| `cells` | .distance .edge .id | Voronoi cells: middle, border (F2 - F1), a random grey per cell |
+| `scales` | .height .edge .id | overlapping scales, tips towards the bottom of the picture (+v) |
+| `scatter` | `needle` `leaf` `chip`, .height .edge .id | single pieces strewn about |
+| `gradient` | `x` `y` `radial` `diag` | a ramp |
+| `brick`, `checker`, `const` | | courses with mortar; 0 and 1; a number or `"rgb"` |
+| `warp` | | moves `in` about by the grey field `in_b` |
+| `mix` | `mix` `add` `sub` `mul` `min` `max` `screen` `overlay` | `in` and `in_b`, by `factor` or by the `fac` input |
+| `height_blend` | .mask .height .seam | lays one height over another, filling the pits first |
+| `levels`, `colorramp` | | contrast, out_min > out_max inverts; grey in, colour out |
+| `blur` | | separable box, wrapped |
+| `edges` | `outer` `inner` `both` | worn ridges, dirty grooves |
+| `normal`, `ao` | | of a height, +Y up; ambient occlusion |
+
+Reaches (`blur`, `edges`, `ao`) take `size`, a share of the tile, which looks the
+same at every resolution, or `radius` in pixels.
+
+A new node: its function in `src/daitex/nodes_*.cpp`, its row in `nodes.cpp`.
 
 ---
 
@@ -125,7 +161,7 @@ the inspector need it and the inspector - itself a block of statements inside
 * **Project panel.** A `.daitex` row shows its baked base colour as the
   thumbnail, so a folder of graphs is a folder of surfaces rather than four
   identical file icons.
-* **Inspector.** The preview, the names of the three maps it writes, and every
+* **Inspector.** The preview, the names of the maps it writes, and every
   parameter of every node as an editable row - dragged like a slider, clamped
   to the range above, typed into when a number is meant exactly. `Save and
   bake` writes the file; the poll sees the newer mtime and re-bakes it, which
@@ -164,8 +200,10 @@ tint what the ORM already carries rather than replacing it.
 
 | file | what it is |
 |---|---|
-| `include/dai_daitex.h` | the baker: parse, evaluate, quantise, write. Header-only, because `build.sh` is frozen and names every translation unit it compiles. |
-| `include/dai_daitex_ranges.inl` | the slider ranges, once |
+| `src/daitex/` | the baker; its README names the files |
+| `include/dai_daitex.h` | one header for all of it |
 | `include/dai_daitex_host.inl` | the editor/tool seam: watch, bake, preview |
 | `src/dai_editor_ui_daitex.inl` | the inspector |
-| `tests/test_daitex.cpp` | 349 checks, run by `tools/run_tests.sh` |
+| `src/agent/commands/cmd_texture.cpp` | the `texture.*` commands |
+| `src/modelling/texture.cpp` | the same surfaces on recipe models |
+| `tests/test_daitex.cpp`, `tests/test_daitex_surfaces.cpp` | format, old nodes, determinism; new nodes, templates, core counts |

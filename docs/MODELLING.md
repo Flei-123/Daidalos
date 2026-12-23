@@ -67,13 +67,22 @@ rotation in the bind pose, so clip rotations are about model axes.
 `subdivide`, `solidify`, `array`, `mirror` (see `docs/BLOCKOUT.md`).
 
 ## Materials
-`{ "color", "roughness", "metallic", "layers": [...] }` - colours as picked
-(sRGB). Layers apply in order; they are functions of 3D position, so there are
-no seams. Layer keys: `pattern` (`flat`, `fbm`, `ridged`, `cells`, `scales`),
-`scale` (metres per feature), `stretch`, `seed`, `range`, `invert`, `color`,
-`strength`, `vary` (per cell brightness), `roughness`, `metallic`, `height`
-(metres, goes to the normal map), `mask: { up: [lo,hi], height: [lo,hi],
-noise_scale, noise }` (`up` is the normal's y; reverse the pair for undersides).
+`{ "color", "roughness", "metallic", "layers": [...] }`. Layers apply in order.
+What a surface looks like is a `.daitex` graph (`docs/DAITEX.md`), a layer only
+says which one and where; there is no other way to draw a pattern.
+
+| layer key | |
+|---|---|
+| `texture` | a template's name, or a `.daitex` path relative to the recipe |
+| `tile` | metres one repeat covers (default: the graph's `tiling_m`); the depth scales with it |
+| `along` | axis the texture's top points to, `x` `y` `z` (default `y`) |
+| `relief` | times the depth of the graph |
+| `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer |
+| `strength`, `mask` | how much and where: `mask: { up: [lo,hi], height: [lo,hi], noise_scale, noise }`; `up` is the normal's y, reverse the pair for undersides |
+
+Textures are projected along the three axes in the bind pose and blended by the
+normal, so there are no seams and no UVs to care about. A graph with an
+`emissive` output gives the model an emissive map.
 
 `{ "gradient": [colour, ...], "roughness", "emissive" }` is not baked: foliage,
 teeth, eyes. The ramp runs from the base of each element to its tip.
@@ -85,7 +94,7 @@ phase, bias, harmonic }` (or a list of waves), and/or `move: { axis, metres,
 phase }`. Tracks on `*_l` joints are mirrored to `*_r`.
 
 ## Output
-Parts with procedural materials share one atlas (one draw call), each gradient
+Parts with layered materials share one atlas (one draw call), each gradient
 material is one more. LODs are in the
 same file (glTF extension `MSFT_lod`, same materials) and the engine switches
 between them by itself: up to three, each ratio smaller than the one before.
@@ -93,5 +102,6 @@ between them by itself: up to three, each ratio smaller than the one before.
 ## Limits
 - The maps have no alpha: foliage is geometry, not cards.
 - No sculpting, no hand painted textures, no retopology by hand.
-- `cells`/`scales` are 3D cells: scales follow no flow along a neck.
+- Textures are projected along the axes: scales point along one axis and do not
+  follow a bent neck.
 - Determinism holds per build (same binary, same machine architecture).

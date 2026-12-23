@@ -1,6 +1,6 @@
 #include "model_stage.hpp"
 
-#include "dai_effects.h"
+#include "studio.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +10,6 @@ namespace {
 
 const float PI = 3.14159265f;
 const float FOV = 32.0f;
-const uint32_t SHADOW_SIZE = 4096;
 const uint32_t MAX_INSTANCES = 64;
 
 float radians(float degrees) { return degrees * PI / 180; }
@@ -23,14 +22,10 @@ ModelStage::~ModelStage() {
 }
 
 bool ModelStage::open(const std::string &glb, uint32_t width, uint32_t height, std::string *error) {
-    dai_render_desc desc{};
-    desc.width = width;
-    desc.height = height;
-    desc.msaa = 4;
-    desc.shadow_size = SHADOW_SIZE;
+    renderer_ = open_studio(width, height, error);
+    if (!renderer_) return false;
     char message[256] = { 0 };
-    renderer_ = dai_render_create(&desc, message, sizeof(message));
-    if (renderer_) model_ = dai_gltf_load(renderer_, glb.c_str(), message, sizeof(message));
+    model_ = dai_gltf_load(renderer_, glb.c_str(), message, sizeof(message));
     if (!model_) {
         *error = message;
         return false;
@@ -42,37 +37,18 @@ bool ModelStage::open(const std::string &glb, uint32_t width, uint32_t height, s
     radius_ = std::sqrt(half_.x * half_.x + half_.y * half_.y + half_.z * half_.z);
     floor_ = std::min(0.0f, lo.y);
     joints_ = info.joints;
-    light();
+    light_studio(renderer_, radius_ * 1.6f);
     return true;
 }
 
 bool ModelStage::set_effects(const std::string &text, std::string *error) {
-    dai_effects effects = {};
-    int quality = DAI_QUALITY_MEDIUM;
-    char message[256] = { 0 };
-    if (!dai_effects_parse(text.c_str(), &effects, &quality, message, sizeof(message))) {
-        *error = message;
-        return false;
-    }
-    dai_render_quality(renderer_, quality);
-    dai_render_effects(renderer_, &effects);
-    return true;
+    return set_studio_effects(renderer_, text, error);
 }
 
 void ModelStage::focus(dai_vec3 centre, float radius) {
     centre_ = centre;
     radius_ = radius;
     half_ = dai_vec3{ 0, 0, 0 };
-    dai_render_shadow_extent(renderer_, radius_ * 1.6f);
-}
-
-void ModelStage::light() {
-    dai_render_sun(renderer_, dai_vec3{ 0.45f, 0.75f, 0.5f }, dai_vec3{ 1.0f, 0.95f, 0.86f }, 1.7f);
-    dai_render_ambient(renderer_, dai_vec3{ 0.55f, 0.66f, 0.85f }, dai_vec3{ 0.28f, 0.24f, 0.2f }, 0.6f);
-    dai_render_sky(renderer_, 0);
-    dai_render_clear_color(renderer_, 0.32f, 0.38f, 0.46f);
-    dai_render_fog(renderer_, 0.0f, dai_vec3{ 0, 0, 0 });
-    dai_render_exposure(renderer_, 1.0f);
     dai_render_shadow_extent(renderer_, radius_ * 1.6f);
 }
 
@@ -119,8 +95,7 @@ bool ModelStage::draw(const StageShot &shot, std::vector<uint8_t> &rgba) {
     ground.roughness = 1;
     list[n++] = ground;
     dai_render_frame(renderer_, list.data(), n);
-    rgba.resize((size_t)width() * height() * 4);
-    return dai_render_readback(renderer_, rgba.data(), rgba.size()) == DAI_OK;
+    return read_studio(renderer_, rgba);
 }
 
 }  // namespace daiagent

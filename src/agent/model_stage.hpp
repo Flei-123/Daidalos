@@ -39,7 +39,6 @@ public:
     uint32_t height() const { return dai_render_height(renderer_); }
 
 private:
-    void light();
     float framing_distance(float yaw, float pitch) const;
 
     dai_renderer *renderer_ = nullptr;

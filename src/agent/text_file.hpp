@@ -25,6 +25,11 @@ inline bool write_text(const std::string &path, const std::string &text) {
     return std::fclose(f) == 0 && written;
 }
 
+inline std::string parent_dir(const std::string &path) {
+    const size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? std::string(".") : path.substr(0, slash + 1);
+}
+
 }  // namespace daiagent
 
 #endif

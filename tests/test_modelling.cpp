@@ -169,8 +169,12 @@ void bake_slope(bool u_is_up, int *red, int *green) {
     else low.uv = { Uv{ { 0, 1 } }, Uv{ { 1, 1 } }, Uv{ { 1, 0 } }, Uv{ { 0, 0 } } };
     low.idx = { 0, 1, 2, 0, 2, 3 };
     Material mat;
+    auto step = std::make_shared<Texture>();
+    step->levels.resize(1);
+    step->levels[0].height.flat[0] = 0.6f;
+    step->levels[0].relief_m = 1;
     Layer slope;
-    slope.height = 0.6;
+    slope.texture = step;
     slope.mask.height = true;
     mat.layers.push_back(slope);
     const Bvh high(low);
@@ -198,7 +202,7 @@ void test_normal_map_convention() {
 
 std::string small_creature() {
     return std::string(R"({"name":"critter","skeleton":)") + kSkeleton + R"(,
-      "materials":{"hide":{"color":[0.3,0.4,0.2],"layers":[{"pattern":"scales","scale":0.08,"height":0.01}]},
+      "materials":{"hide":{"color":[0.3,0.4,0.2],"layers":[{"texture":"dragon_scales","tile":0.3}]},
                    "bone":{"gradient":[[0.4,0.3,0.2],[0.9,0.9,0.8]]}},
       "parts":[
         {"name":"body","material":"hide","triangles":600,"shape":{"type":"body","cell":0.05},
@@ -217,7 +221,7 @@ void test_model_skin_and_clips() {
     Model model;
     std::string err;
     if (!parse(doc, small_creature())) return;
-    CHECK(build_model(*doc.root(), model, &err), "%s", err.c_str());
+    CHECK(build_model(*doc.root(), "", model, &err), "%s", err.c_str());
     CHECK(model.surfaces.size() == 2, "expected a baked and a gradient surface, got %zu", model.surfaces.size());
     if (model.surfaces.size() != 2) return;
     bool normalised = true;
@@ -265,8 +269,8 @@ void test_same_recipe_same_bytes() {
     char err[256] = { 0 };
     for (const std::string &path : paths) {
         char *report = nullptr;
-        const dai_result res = dai_modelling_build(recipe.c_str(), recipe.size(), path.c_str(), &report, err,
-                                                   sizeof(err));
+        const dai_result res = dai_modelling_build(recipe.c_str(), recipe.size(), "", path.c_str(), &report,
+                                                   err, sizeof(err));
         CHECK(res == DAI_OK && report, "build failed: %s", err);
         dai_modelling_free(report);
     }
@@ -286,19 +290,36 @@ void test_same_recipe_same_bytes() {
     for (const std::string &path : paths) std::remove(path.c_str());
 }
 
+void test_a_glowing_texture_reaches_the_file() {
+    const char *lava = R"({"daitex":1,"resolution":16,"nodes":[{"id":"c","type":"const","rgb":[1,0.4,0]}],
+                           "out":{"base_color":"c","emissive":"c"}})";
+    FILE *f = std::fopen("build/lava.daitex", "wb");
+    CHECK(f && std::fputs(lava, f) >= 0 && std::fclose(f) == 0, "cannot write build/lava.daitex");
+    const std::string recipe = R"({"materials":{"m":{"layers":[{"texture":"lava.daitex"}]}},
+        "parts":[{"material":"m","shape":{"type":"box"}}],"bake":{"size":64,"ao_rays":0}})";
+    char err[256] = { 0 };
+    CHECK(dai_modelling_build(recipe.c_str(), recipe.size(), "build", "build/lava.glb", nullptr, err,
+                              sizeof(err)) == DAI_OK, "%s", err);
+    CHECK(contains(file_bytes("build/lava.glb"), "\"emissiveTexture\""), "the glow did not reach the glTF material");
+    std::remove("build/lava.daitex");
+    std::remove("build/lava.glb");
+}
+
 void test_bad_recipes_are_refused() {
     const char *bad[] = {
         R"({"parts":[]})",
         R"({"parts":[{"shape":{"type":"blob"}}]})",
         R"({"parts":[{"material":"nope","shape":{"type":"box"}}]})",
         R"({"materials":{"m":{"emissive":[1,1,1]}},"parts":[{"material":"m","shape":{"type":"box"}}]})",
+        R"({"materials":{"m":{"layers":[{"pattern":"scales"}]}},"parts":[{"material":"m","shape":{"type":"box"}}]})",
+        R"({"materials":{"m":{"layers":[{"texture":"nope"}]}},"parts":[{"material":"m","shape":{"type":"box"}}]})",
         R"({"parts":[{"shape":{"type":"box"}}],"lods":[0.2,0.5]})",
         "not json",
     };
     for (const char *recipe : bad) {
         char err[256] = { 0 };
-        const dai_result res = dai_modelling_build(recipe, std::strlen(recipe), "build/never.glb", nullptr, err,
-                                                   sizeof(err));
+        const dai_result res = dai_modelling_build(recipe, std::strlen(recipe), "", "build/never.glb", nullptr,
+                                                   err, sizeof(err));
         CHECK(res != DAI_OK && err[0], "accepted a broken recipe: %s", recipe);
     }
 }
@@ -314,6 +335,7 @@ int main() {
     test_normal_map_convention();
     test_model_skin_and_clips();
     test_same_recipe_same_bytes();
+    test_a_glowing_texture_reaches_the_file();
     test_bad_recipes_are_refused();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

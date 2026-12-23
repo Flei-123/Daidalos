@@ -47,6 +47,8 @@ int add_material(daigltf::Scene &scene, const Surface &s) {
     m.base_image = add_image(scene, s.maps.base, s.maps.size);
     m.orm_image = add_image(scene, s.maps.orm, s.maps.size);
     m.normal_image = add_image(scene, s.maps.normal, s.maps.size);
+    m.emissive_image = add_image(scene, s.maps.emissive, s.maps.size);
+    if (m.emissive_image >= 0) m.emissive[0] = m.emissive[1] = m.emissive[2] = 1;
     scene.materials.push_back(m);
     return static_cast<int>(scene.materials.size()) - 1;
 }

@@ -10,12 +10,12 @@ const int kMinTexture = 64, kMaxTexture = 4096;
 
 } // namespace
 
-bool read_recipe(const Json &root, Recipe &out, std::string *err) {
+bool read_recipe(const Json &root, const std::string &base_dir, Recipe &out, std::string *err) {
     if (root.type != Json::OBJECT) return fail(err, "a recipe is a JSON object");
     out.name = text(root, "name", "model");
     if (const Json *sk = root.get("skeleton"))
         if (!read_skeleton(*sk, out.skeleton, err)) return false;
-    if (!read_materials(root.get("materials"), out.materials, err)) return false;
+    if (!read_materials(root.get("materials"), base_dir, out.materials, err)) return false;
     if (!read_clips(root.get("clips"), out.skeleton, out.clips, err)) return false;
     out.parts = root.get("parts");
     if (!out.parts || !out.parts->size()) return fail(err, "the recipe has no parts");
@@ -36,9 +36,9 @@ bool read_recipe(const Json &root, Recipe &out, std::string *err) {
     return true;
 }
 
-bool build_model(const Json &root, Model &out, std::string *err) {
+bool build_model(const Json &root, const std::string &base_dir, Model &out, std::string *err) {
     Recipe recipe;
-    if (!read_recipe(root, recipe, err)) return false;
+    if (!read_recipe(root, base_dir, recipe, err)) return false;
     std::vector<Piece> pieces;
     if (!build_pieces(recipe, pieces, err)) return false;
     out.name = recipe.name;

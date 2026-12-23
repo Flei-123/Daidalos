@@ -29,13 +29,9 @@
 // ordering and every node this build happens not to know about, and it loses
 // them silently, on the first drag of the first slider.
 //
-// IT CANNOT INCLUDE A HEADER. This file is a block of statements inside a
-// function, so `#include "dai_daitex.h"` here would put a namespace inside a
-// function body. The scan below is therefore its own, small and local - and
-// the one thing that would really hurt to duplicate, the slider range of
-// every parameter, is not duplicated: dai_daitex_ranges.inl is a block of
-// statements for exactly this reason, and the baker's own clamp includes the
-// same file.
+// IT CANNOT INCLUDE A HEADER: it is a block of statements inside a function.
+// dai_editor_ui.cpp includes dai_daitex.h at the top, and the slider ranges
+// come from there (daitex::param_range).
 
 if (ext == "daitex") {
     // ---- the file, as text and as rows -----------------------------------
@@ -70,19 +66,6 @@ if (ext == "daitex") {
         *out = s.substr(q1 + 1, q2 - q1 - 1);
         return true;
     };
-    // The slider range of a parameter: the baker's table, not a second one.
-    auto range = [](const char *type, const char *key, float *lo, float *hi, float *step) {
-        *lo = 0.0f; *hi = 1.0f; *step = 0.01f;
-        int hit = 0;
-        #define DAI_DAITEX_RANGE(t, k, a, b, s)                                \
-            if (!hit && !std::strcmp(t, type) && !std::strcmp(k, key)) {       \
-                *lo = (a); *hi = (b); *step = (s); hit = 1;                    \
-            }
-        #include "dai_daitex_ranges.inl"
-        #undef DAI_DAITEX_RANGE
-        (void)hit;
-    };
-
     size_t nodes_at = text.find("\"nodes\"");
     if (nodes_at == std::string::npos) nodes_at = text.size();
     const char *TOP[3] = { "resolution", "seed", "tiling_m" };
@@ -190,7 +173,7 @@ if (ext == "daitex") {
         }
         if (r.key.empty() || r.len == 0) continue;
         float lo, hi, step;
-        range(r.type.c_str(), r.key.c_str(), &lo, &hi, &step);
+        daitex::param_range(r.type.c_str(), r.key.c_str(), &lo, &hi, &step);
         float v = r.value;
         // dai_ui_num_field, not dai_ui_slider: the same row Roughness and
         // Metallic are edited with two panels up, dragged like a slider,

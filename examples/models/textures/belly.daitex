@@ -1,0 +1,25 @@
+{
+  "daitex": 1,
+  "name": "Belly plates",
+  "resolution": 1024,
+  "seed": 5,
+  "tiling_m": 0.7,
+  "relief_m": 0.02,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 4 } },
+    { "id": "bands", "type": "scales",
+      "params": { "rows": 8, "cols": 2, "overlap": 0.6, "width": 1.5, "point": 0, "bevel": 0.12, "tilt": 0.6,
+                  "keel": 0, "jitter": 0.2 } },
+    { "id": "bent", "type": "warp", "in": "bands", "in_b": "bend", "params": { "strength": 0.05 } },
+    { "id": "fibre", "type": "noise", "kind": "ridged", "params": { "cells": 40, "cells_y": 8, "octaves": 3 } },
+    { "id": "height", "type": "mix", "kind": "mul", "in": "bent.height", "in_b": "fibre", "params": { "factor": 0.2 } },
+    { "id": "colour", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.0, "rgb": [ 0.180, 0.110, 0.060 ] },
+      { "t": 0.35, "rgb": [ 0.440, 0.320, 0.170 ] },
+      { "t": 0.9, "rgb": [ 0.700, 0.570, 0.340 ] } ] },
+    { "id": "ao", "type": "ao", "in": "height", "params": { "size": 0.012, "strength": 1.4 } }
+  ],
+
+  "out": { "base_color": "colour", "occlusion": "ao", "roughness": 0.6, "height": "height" }
+}

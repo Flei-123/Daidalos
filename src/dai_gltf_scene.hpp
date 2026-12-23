@@ -17,7 +17,7 @@ struct Material {
     float metallic = 0, roughness = 1;
     float emissive[3] = { 0, 0, 0 };
     /* indices into Scene::images (PNG bytes), -1 = none */
-    int base_image = -1, orm_image = -1, normal_image = -1;
+    int base_image = -1, orm_image = -1, normal_image = -1, emissive_image = -1;
     bool double_sided = false;
 };
 

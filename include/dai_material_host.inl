@@ -117,20 +117,32 @@ static dai_texture dai_material_host_texture(const dai_ext_host *h,
     return t.tex;
 }
 
+struct dai_material_host_maps { dai_texture base, orm, normal, emissive; };
+
+static dai_material_host_maps dai_material_host_load_maps(const dai_ext_host *h, const dai_matfile &m,
+                                                          long *stamp) {
+    dai_material_host_maps maps;
+    maps.base = dai_material_host_texture(h, m.base_color_map, 1, stamp);
+    maps.orm = dai_material_host_texture(h, m.orm_map, 0, stamp);
+    maps.normal = dai_material_host_texture(h, m.normal_map, 0, stamp);
+    maps.emissive = dai_material_host_texture(h, m.emissive_map, 1, stamp);
+    return maps;
+}
+
 // The .daimat as the renderer wants it. Everything the file does not say keeps
 // dai_material_desc_default(), so a two line material is a complete one.
 static dai_material_desc dai_material_host_desc(const dai_matfile &m, const char *name,
-                                                dai_texture base, dai_texture orm,
-                                                dai_texture normal) {
+                                                const dai_material_host_maps &maps) {
     dai_material_desc d = dai_material_desc_default();
     d.base_color = m.color;
     d.roughness = m.roughness;
     d.metallic = m.metallic;
     d.emissive = dai_vec3{ m.emissive, m.emissive, m.emissive };
     d.normal_strength = m.normal_strength;
-    d.base_color_tex = base;
-    d.orm_tex = orm;
-    d.normal_tex = normal;
+    d.base_color_tex = maps.base;
+    d.orm_tex = maps.orm;
+    d.normal_tex = maps.normal;
+    d.emissive_tex = maps.emissive;
     d.flags = m.triplanar ? (uint32_t)DAI_MAT_TRIPLANAR : 0u;
     d.triplanar_scale = m.triplanar_scale;
     d.triplanar_blend = m.triplanar_blend;
@@ -155,11 +167,9 @@ static dai_material dai_material_host_for(const dai_ext_host *h, const std::stri
         // The material itself is unchanged - but a map it names may have been
         // re-baked, and that is a texture swap, not a new material.
         long map_stamp = 0;
-        dai_texture base = dai_material_host_texture(h, e->file.base_color_map, 1, &map_stamp);
-        dai_texture orm = dai_material_host_texture(h, e->file.orm_map, 0, &map_stamp);
-        dai_texture nrm = dai_material_host_texture(h, e->file.normal_map, 0, &map_stamp);
+        const dai_material_host_maps maps = dai_material_host_load_maps(h, e->file, &map_stamp);
         if (map_stamp != e->map_stamp) {
-            dai_material_desc d = dai_material_host_desc(e->file, e->rel.c_str(), base, orm, nrm);
+            dai_material_desc d = dai_material_host_desc(e->file, e->rel.c_str(), maps);
             dai_render_material_update(h->renderer, e->mat, &d);
             e->map_stamp = map_stamp;
         }
@@ -179,9 +189,7 @@ static dai_material dai_material_host_for(const dai_ext_host *h, const std::stri
     }
 
     long map_stamp = 0;
-    dai_texture base = dai_material_host_texture(h, m.base_color_map, 1, &map_stamp);
-    dai_texture orm = dai_material_host_texture(h, m.orm_map, 0, &map_stamp);
-    dai_texture nrm = dai_material_host_texture(h, m.normal_map, 0, &map_stamp);
+    const dai_material_host_maps maps = dai_material_host_load_maps(h, m, &map_stamp);
 
     if (!e) {
         g_material_host_cache.push_back(dai_material_host_entry{});
@@ -191,7 +199,7 @@ static dai_material dai_material_host_for(const dai_ext_host *h, const std::stri
     e->file = m;
     e->stamp = stamp;
     e->map_stamp = map_stamp;
-    dai_material_desc d = dai_material_host_desc(m, e->rel.c_str(), base, orm, nrm);
+    dai_material_desc d = dai_material_host_desc(m, e->rel.c_str(), maps);
     // The handle is created once and REWRITTEN afterwards: every entity that
     // already wears this material sees the edit without being told about it,
     // which is the whole reason a material is a file and not a set of numbers

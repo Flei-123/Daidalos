@@ -219,3 +219,30 @@ action daidalos.state_query read "Positions in the running game, with a state ch
   arg nodes string optional "node names (default: moving and scripted nodes) (a JSON array)"
   arg detail bool optional "rotation and velocity too"
   returns text string "The command's JSON answer"
+
+action daidalos.texture_bake write "Bakes a texture into PNG maps, and into a material that wears them."
+  arg texture string required ".daitex file or the name of a template"
+  arg resolution int optional "pixels per side instead of the graph's own, 16..2048"
+  arg out string optional "path the maps are named after (default: the .daitex file)"
+  arg material string optional ".daimat to write; the maps must lie in the project's assets/"
+  returns text string "The command's JSON answer"
+
+action daidalos.texture_new write "Writes a template as a .daitex file to edit."
+  arg template string required "name from texture.templates"
+  arg out string required ".daitex file to write"
+  returns text string "The command's JSON answer"
+
+action daidalos.texture_nodes read "Every .daitex node type with its channels and parameters."
+  returns text string "The command's JSON answer"
+
+action daidalos.texture_render write "Photographs a texture on a ball and a board into one PNG."
+  arg texture string required ".daitex file or the name of a template"
+  arg resolution int optional "pixels per side instead of the graph's own, 16..2048"
+  arg out string required "PNG file to write"
+  arg width int optional "pixels (default 960)"
+  arg height int optional "pixels (default 480)"
+  arg effects string optional "render effects for this call, e.g. 'quality=high occlusion=gtao depth_of_field=on'"
+  returns text string "The command's JSON answer"
+
+action daidalos.texture_templates read "The surfaces that ship with the engine."
+  returns text string "The command's JSON answer"

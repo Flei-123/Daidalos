@@ -273,3 +273,38 @@ Positions in the running game, with a state checksum.
 - `seed` (integer): random seed of a newly started run (default 1)
 - `nodes` (array): node names (default: moving and scripted nodes)
 - `detail` (boolean): rotation and velocity too
+
+## texture.bake
+
+Bakes a texture into PNG maps, and into a material that wears them.
+
+- `texture*` (string): .daitex file or the name of a template
+- `resolution` (integer): pixels per side instead of the graph's own, 16..2048
+- `out` (string): path the maps are named after (default: the .daitex file)
+- `material` (string): .daimat to write; the maps must lie in the project's assets/
+
+## texture.new
+
+Writes a template as a .daitex file to edit.
+
+- `template*` (string): name from texture.templates
+- `out*` (string): .daitex file to write
+
+## texture.nodes
+
+Every .daitex node type with its channels and parameters.
+
+## texture.render
+
+Photographs a texture on a ball and a board into one PNG.
+
+- `texture*` (string): .daitex file or the name of a template
+- `resolution` (integer): pixels per side instead of the graph's own, 16..2048
+- `out*` (string): PNG file to write
+- `width` (integer): pixels (default 960)
+- `height` (integer): pixels (default 480)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
+## texture.templates
+
+The surfaces that ship with the engine.

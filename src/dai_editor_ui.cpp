@@ -5,6 +5,7 @@
 // is the model, and a second copy would be the thing that goes stale.
 
 #include "dai_editor_ui.h"
+#include "dai_daitex.h"
 #include "dai_euler.h"
 #include "dai_tr.h"
 #include "dai_dock.h"

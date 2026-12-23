@@ -49,15 +49,15 @@ TriMesh from_geometry(const dai_mesh_data &d) {
 
 } // namespace
 
-extern "C" dai_result dai_modelling_build(const char *recipe, size_t recipe_len, const char *out_glb,
-                                          char **report, char *err, size_t err_len) {
+extern "C" dai_result dai_modelling_build(const char *recipe, size_t recipe_len, const char *base_dir,
+                                          const char *out_glb, char **report, char *err, size_t err_len) {
     if (!recipe || !out_glb) return failed(DAI_ERR_INVALID_ARG, "recipe and output path are required", err, err_len);
     daijson::Document doc;
     std::string error;
     if (!doc.parse(recipe, recipe_len, &error))
         return failed(DAI_ERR_INVALID_ARG, "recipe: " + error, err, err_len);
     Model model;
-    if (!build_model(*doc.root(), model, &error)) return failed(DAI_ERR_INVALID_ARG, error, err, err_len);
+    if (!build_model(*doc.root(), base_dir ? base_dir : "", model, &error)) return failed(DAI_ERR_INVALID_ARG, error, err, err_len);
     if (!export_model(model, out_glb, &error)) return failed(DAI_ERR_FILE, error, err, err_len);
     if (report) *report = duplicate(report_json(model));
     return DAI_OK;

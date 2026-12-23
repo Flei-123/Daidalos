@@ -62,7 +62,8 @@ struct Model {
     std::vector<PartReport>           parts;
 };
 
-bool read_recipe(const Json &root, Recipe &out, std::string *err);
+/* `base_dir` is where relative paths in the recipe start. */
+bool read_recipe(const Json &root, const std::string &base_dir, Recipe &out, std::string *err);
 
 /* Runs every part's shapes, transforms, instancing and triangle budgets. */
 bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *err);
@@ -70,7 +71,7 @@ bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *er
 /* Skinning, atlas, baking and LODs: pieces become surfaces. */
 bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std::string *err);
 
-bool build_model(const Json &root, Model &out, std::string *err);
+bool build_model(const Json &root, const std::string &base_dir, Model &out, std::string *err);
 bool export_model(const Model &model, const std::string &path, std::string *err);
 std::string report_json(const Model &model);
 

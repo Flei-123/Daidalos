@@ -106,6 +106,13 @@ add_executable(hello_daidalos examples/hello_daidalos.cpp)
 target_link_libraries(hello_daidalos PRIVATE daidalos)
 target_compile_options(hello_daidalos PRIVATE ${DAI_FLAGS})
 
+# ---- texture baker: shared by the renderer and the modelling core ----------------
+file(GLOB DAITEX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/daitex/*.cpp)
+add_library(daidalos_daitex OBJECT ${DAITEX_SOURCES})
+target_include_directories(daidalos_daitex PRIVATE include src)
+# No fused multiply-add: a graph bakes to the same bits on every machine.
+target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
+
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
 add_library(daidalos_model STATIC
   src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
@@ -114,10 +121,10 @@ add_library(daidalos_model STATIC
   src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
   src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
   src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
-  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
+  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
   src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_inflate.cpp
   thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
-  thirdparty/xatlas/xatlas.cpp)
+  thirdparty/xatlas/xatlas.cpp $<TARGET_OBJECTS:daidalos_daitex>)
 target_include_directories(daidalos_model PUBLIC include
   PRIVATE src thirdparty/meshoptimizer thirdparty/xatlas)
 # xatlas single threaded: its scheduler would make the output depend on timing.

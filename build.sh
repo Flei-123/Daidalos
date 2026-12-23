@@ -134,6 +134,9 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_tex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
 Jwait
 
+# The texture baker goes into two archives, so its objects come first.
+CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_daitex.sh
+
 # THREE layers. The core is what a game and an agent link; the editor is a
 # separate archive on top that nothing below it may know about
 # (tools/check_core_headless.sh). Removed first: `ar` keeps old members.
@@ -281,7 +284,7 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_shaders_embed.cpp -o build/dai_shaders_embed.o
 Jwait
     rm -f build/libdaidalos_vk.a
-    ar rcs build/libdaidalos_vk.a $RHI_OBJS \
+    ar rcs build/libdaidalos_vk.a $RHI_OBJS build/daitex/*.o \
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
@@ -411,6 +414,8 @@ Jwait
 echo "-- modelling core"
 CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
 J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
 # really". Run here rather than merely built: three of the four are measurements

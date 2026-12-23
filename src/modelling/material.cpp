@@ -8,48 +8,34 @@ namespace daimodel {
 
 namespace {
 
-/* Pattern value 0..1 at p; `shade` returns a per cell -1..1 variation. */
-double pattern_value(const Layer &l, V3 p, double *shade) {
-    const V3 q = v3(p.x / (l.scale * l.stretch.x), p.y / (l.scale * l.stretch.y), p.z / (l.scale * l.stretch.z));
-    *shade = 0;
-    switch (l.pattern) {
-    case Pattern::Flat: return 1.0;
-    case Pattern::Fbm: return 0.5 + fbm(q, l.octaves, l.seed);
-    case Pattern::Ridged: return ridged(q, l.octaves, l.seed);
-    case Pattern::Cells:
-    case Pattern::Scales: {
-        const Cell c = voronoi(q, l.seed);
-        *shade = hash01(c.id) * 2 - 1;
-        const double rim = smoothstep(0.0, 0.18, c.f2 - c.f1);
-        double v = rim * (1.0 - 0.45 * c.f1 * c.f1);
-        /* a scale rises towards its rear edge (+z is the front), which reads
-         * as tiles lying over each other */
-        if (l.pattern == Pattern::Scales)
-            v = rim * (0.55 - 0.6 * (q.z - c.point.z) - 0.15 * c.f1);
-        return v < 0 ? 0 : (v > 1 ? 1 : v);
-    }
-    }
-    return 0;
-}
-
-double mask_weight(const Mask &m, V3 p, V3 normal, uint32_t seed) {
+double mask_weight(const Mask &m, V3 p, V3 normal) {
     double w = 1;
     double wobble = 0;
-    if (m.noise) wobble = fbm(mul(p, 1.0 / m.noise_scale), 4, seed + 977u);
+    if (m.noise) wobble = fbm(mul(p, 1.0 / m.noise_scale), 4, m.seed + 977u);
     if (m.up) w *= smoothstep(m.up_lo, m.up_hi, normal.y + wobble * 0.8);
     else if (m.noise) w *= smoothstep(m.noise_lo, m.noise_hi, 0.5 + wobble);
     if (m.height) w *= smoothstep(m.y_lo, m.y_hi, p.y + wobble * (m.y_hi - m.y_lo));
     return w;
 }
 
-V3 mix_color(V3 a, V3 b, double t) { return add(a, mul(sub(b, a), t)); }
+V3 mix(V3 a, V3 b, double t) { return add(a, mul(sub(b, a), t)); }
+double mix(double a, double b, double t) { return a + (b - a) * t; }
 
-Pattern pattern_of(const std::string &name) {
-    if (name == "fbm") return Pattern::Fbm;
-    if (name == "ridged") return Pattern::Ridged;
-    if (name == "cells") return Pattern::Cells;
-    if (name == "scales") return Pattern::Scales;
-    return Pattern::Flat;
+void apply_texture(const Layer &l, V3 p, V3 normal, double texel, double w, Sample &s) {
+    const Sample t = sample(*l.texture, l.projection, p, normal, texel);
+    s.color = mix(s.color, v3(t.color.x * l.tint.x, t.color.y * l.tint.y, t.color.z * l.tint.z), w);
+    s.emissive = mix(s.emissive, t.emissive, w);
+    s.roughness = mix(s.roughness, t.roughness, w);
+    s.metallic = mix(s.metallic, t.metallic, w);
+    s.occlusion = mix(s.occlusion, t.occlusion, w);
+    s.height += t.height * l.relief * w;
+}
+
+/* On top of a texture these correct it, without one they are the layer. */
+void apply_values(const Layer &l, double w, Sample &s) {
+    if (l.has_color) s.color = mix(s.color, l.color, w);
+    if (l.roughness >= 0) s.roughness = mix(s.roughness, l.roughness, w);
+    if (l.metallic >= 0) s.metallic = mix(s.metallic, l.metallic, w);
 }
 
 bool read_mask(const Json *j, Mask &m) {
@@ -59,31 +45,36 @@ bool read_mask(const Json *j, Mask &m) {
     if (j->get("noise_scale")) { m.noise = true; m.noise_scale = number(*j, "noise_scale", 1); }
     range(*j, "noise", &m.noise_lo, &m.noise_hi);
     if (j->get("noise")) m.noise = true;
+    m.seed = static_cast<uint32_t>(integer(*j, "seed", 1));
     return true;
 }
 
-bool read_layer(const Json &j, Layer &l, std::string *err) {
-    const std::string name = text(j, "pattern", "flat");
-    l.pattern = pattern_of(name);
-    if (l.pattern == Pattern::Flat && name != "flat") return fail(err, "unknown material pattern \"" + name + "\"");
-    l.scale = number(j, "scale", 1);
-    if (l.scale <= 0) return fail(err, "a material layer scale must be positive");
-    l.stretch = vector3(j, "stretch", l.stretch);
-    l.octaves = integer(j, "octaves", 4);
-    l.seed = static_cast<uint32_t>(integer(j, "seed", 1));
-    range(j, "range", &l.lo, &l.hi);
-    l.invert = flag(j, "invert", false);
+int axis_of(const std::string &name) { return name == "x" ? 0 : (name == "y" ? 1 : (name == "z" ? 2 : -1)); }
+
+bool read_layer(const Json &j, TextureCache &textures, Layer &l, std::string *err) {
+    if (j.get("pattern"))
+        return fail(err, "a layer has no \"pattern\": name a \"texture\" (docs/DAITEX.md) or give a plain \"color\"");
+    const std::string texture = text(j, "texture");
+    if (!texture.empty()) {
+        l.texture = textures.load(texture, err);
+        if (!l.texture) return false;
+        l.projection.tile = l.texture->levels[0].tiling_m;
+    }
+    l.projection.tile = number(j, "tile", l.projection.tile);
+    if (l.projection.tile <= 0) return fail(err, "a layer's \"tile\" is a length in metres");
+    l.projection.along = axis_of(text(j, "along", "y"));
+    if (l.projection.along < 0) return fail(err, "a layer's \"along\" is x, y or z");
+    l.relief = number(j, "relief", 1);
+    l.tint = vector3(j, "tint", l.tint);
     l.has_color = j.get("color") != nullptr;
     l.color = vector3(j, "color", l.color);
     l.strength = number(j, "strength", 1);
-    l.vary = number(j, "vary", 0);
     l.roughness = number(j, "roughness", -1);
     l.metallic = number(j, "metallic", -1);
-    l.height = number(j, "height", 0);
     return read_mask(j.get("mask"), l.mask);
 }
 
-bool read_material(const Json &j, Material &m, std::string *err) {
+bool read_material(const Json &j, TextureCache &textures, Material &m, std::string *err) {
     m.color = vector3(j, "color", m.color);
     m.roughness = number(j, "roughness", m.roughness);
     m.metallic = number(j, "metallic", 0);
@@ -93,11 +84,11 @@ bool read_material(const Json &j, Material &m, std::string *err) {
     /* baked materials share one atlas and one glTF material, whose emissive
      * factor would make the whole model glow */
     if (m.gradient.empty() && j.get("emissive"))
-        return fail(err, "material " + m.name + ": emissive needs a \"gradient\" material");
+        return fail(err, "material " + m.name + ": \"emissive\" belongs to \"gradient\" materials, use a texture that glows");
     const Json *layers = j.get("layers");
     for (size_t i = 0; layers && i < layers->size(); ++i) {
         Layer l;
-        if (!read_layer(*layers->at(i), l, err)) return false;
+        if (!read_layer(*layers->at(i), textures, l, err)) return false;
         m.layers.push_back(l);
     }
     return true;
@@ -105,27 +96,28 @@ bool read_material(const Json &j, Material &m, std::string *err) {
 
 } // namespace
 
-Sample evaluate(const Material &m, V3 p, V3 normal) {
+bool Material::glows() const {
+    for (const Layer &l : layers) if (l.texture && l.texture->glows()) return true;
+    return false;
+}
+
+Sample evaluate(const Material &m, V3 p, V3 normal, double texel) {
     Sample s;
     s.color = m.color;
     s.roughness = m.roughness;
     s.metallic = m.metallic;
     for (const Layer &l : m.layers) {
-        double shade = 0;
-        double v = pattern_value(l, p, &shade);
-        v = smoothstep(l.lo, l.hi, v);
-        if (l.invert) v = 1 - v;
-        const double w = mask_weight(l.mask, p, normal, l.seed);
-        if (l.has_color) s.color = mix_color(s.color, l.color, v * w * l.strength);
-        if (l.vary > 0) s.color = mul(s.color, 1 + shade * l.vary * w);
-        if (l.roughness >= 0) s.roughness += (l.roughness - s.roughness) * v * w;
-        if (l.metallic >= 0) s.metallic += (l.metallic - s.metallic) * v * w;
-        s.height += l.height * v * w;
+        const double w = mask_weight(l.mask, p, normal) * l.strength;
+        if (w <= 0) continue;
+        if (l.texture) apply_texture(l, p, normal, texel, w, s);
+        apply_values(l, w, s);
     }
     return s;
 }
 
-bool read_materials(const Json *table, std::map<std::string, Material> &out, std::string *err) {
+bool read_materials(const Json *table, const std::string &base_dir, std::map<std::string, Material> &out,
+                    std::string *err) {
+    TextureCache textures(base_dir);
     out["default"] = Material{};
     out["default"].name = "default";
     if (!table) return true;
@@ -133,7 +125,7 @@ bool read_materials(const Json *table, std::map<std::string, Material> &out, std
     for (const daijson::Member &member : table->members) {
         Material m;
         m.name = member.key;
-        if (!read_material(*member.value, m, err)) return false;
+        if (!read_material(*member.value, textures, m, err)) return false;
         out[member.key] = m;
     }
     return true;

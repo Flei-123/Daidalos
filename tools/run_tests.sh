@@ -81,6 +81,7 @@ test_assetkind
 test_editor_ui
 test_window_two
 test_daitex
+test_daitex_surfaces
 test_gltf_headless
 test_ui_headless
 test_viewport_headless
@@ -92,13 +93,6 @@ test_normal_map
 test_terrain
 test_water
 "
-# ...and the ones build.sh cannot build. That script is frozen and names every
-# translation unit it compiles one by one, so a feature whose implementation is
-# a HEADER (include/dai_daitex.h - see the comment at the top of it) has
-# nowhere to be compiled except next to where it is run. One g++ line each, and
-# a compile error turns the run red exactly like a failing check would.
-HEADER_ONLY="test_daitex"
-
 # The GPU-less HALVES of three suites that are on the GPU list as wholes.
 #
 # test_gltf, test_ui and test_viewport each open a Vulkan device - test_gltf in
@@ -112,8 +106,8 @@ HEADER_ONLY="test_daitex"
 #
 # So the halves live in tests/test_*_headless.cpp (and tests/ui_cases.hpp, which
 # test_ui itself now runs as well - the cases were MOVED, not copied), and they
-# are compiled here for the same reason the header-only suite above is: build.sh
-# is frozen and names its translation units one by one. Same flags, the archives
+# are compiled here because build.sh
+# names its translation units one by one. Same flags, the archives
 # that script produced, and a compile error turns the run red like a failing
 # check would.
 SPLIT_SUITES="test_gltf_headless test_ui_headless test_viewport_headless"
@@ -185,20 +179,6 @@ TOTAL_FAIL=0
 MISSING=""
 FAILED=""
 NOCOUNT=""
-
-for h in $HEADER_ONLY; do
-    [ -f "tests/$h.cpp" ] || continue
-    if g++ -std=c++17 -O2 -Wall -Wno-unused-parameter -Iinclude -Isrc \
-           "tests/$h.cpp" src/dai_json.cpp src/dai_image.cpp -o "build/$h" \
-           >"build/$h.build.log" 2>&1; then
-        echo "-- $h compiled (header-only feature, not in build.sh)"
-    else
-        echo "-- $h did NOT compile:"
-        head -12 "build/$h.build.log" | sed 's/^/    /'
-        FAILED="$FAILED $h"
-        rm -f "build/$h"
-    fi
-done
 
 TALOS=${TALOS:-$PWD/../talos}
 AULOS=${AULOS:-$PWD/../aulos}

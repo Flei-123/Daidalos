@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The modelling core as its own archive: recipe -> mesh -> textures -> glTF.
-# No renderer, no editor. Called by build.sh; CXX and FLAGS come from there.
+# No renderer, no editor. Called by build.sh after build_daitex.sh; CXX and
+# FLAGS come from there.
 #
 #   tools/build_model_lib.sh      -> build/libdaidalos_model.a
 set -euo pipefail
@@ -28,4 +29,4 @@ for f in thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do
     J $CXX $FLAGS $ARCH -w $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"
 done
 Jwait
-ar rcs build/libdaidalos_model.a "$OUT"/*.o
+ar rcs build/libdaidalos_model.a "$OUT"/*.o build/daitex/*.o

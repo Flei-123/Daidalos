@@ -56,8 +56,21 @@ std::string rest_of_line(const char *p) {
     return out;
 }
 
-void set_path(char *dst, const std::string &src) {
-    std::snprintf(dst, DAI_MATFILE_PATH, "%s", src.c_str());
+struct MapSlot {
+    const char *key;
+    char (dai_matfile::*path)[DAI_MATFILE_PATH];
+};
+
+const MapSlot MAP_SLOTS[] = {
+    { "base_color_map", &dai_matfile::base_color_map },
+    { "orm_map", &dai_matfile::orm_map },
+    { "normal_map", &dai_matfile::normal_map },
+    { "emissive_map", &dai_matfile::emissive_map },
+};
+
+const MapSlot *map_slot(const std::string &key) {
+    for (const MapSlot &s : MAP_SLOTS) if (key == s.key) return &s;
+    return nullptr;
 }
 
 } // namespace
@@ -104,9 +117,8 @@ dai_result dai_matfile_from_text(dai_matfile *out, const char *text, size_t len)
         else if (key == "roughness") parse_floats(after, &out->roughness, 1);
         else if (key == "metallic")  parse_floats(after, &out->metallic, 1);
         else if (key == "emissive")  parse_floats(after, &out->emissive, 1);
-        else if (key == "base_color_map") set_path(out->base_color_map, rest_of_line(after));
-        else if (key == "orm_map")        set_path(out->orm_map, rest_of_line(after));
-        else if (key == "normal_map")     set_path(out->normal_map, rest_of_line(after));
+        else if (const MapSlot *slot = map_slot(key))
+            std::snprintf(out->*(slot->path), DAI_MATFILE_PATH, "%s", rest_of_line(after).c_str());
         else if (key == "normal_strength") parse_floats(after, &out->normal_strength, 1);
         else if (key == "triplanar") {
             float v = 1.0f;                    // "triplanar" alone means on
@@ -170,9 +182,8 @@ size_t dai_matfile_to_text(const dai_matfile *m, char *buf, size_t buf_size) {
     // The maps and the projection, and only when they say something. A
     // material that has none of them writes exactly the file it wrote before
     // this round, which is what keeps an existing project's diff empty.
-    if (m->base_color_map[0]) { t += "base_color_map "; t += m->base_color_map; t += "\n"; }
-    if (m->orm_map[0])        { t += "orm_map ";        t += m->orm_map;        t += "\n"; }
-    if (m->normal_map[0])     { t += "normal_map ";     t += m->normal_map;     t += "\n"; }
+    for (const MapSlot &slot : MAP_SLOTS)
+        if ((m->*(slot.path))[0]) t += std::string(slot.key) + " " + m->*(slot.path) + "\n";
     if (m->normal_strength != d.normal_strength) {
         std::snprintf(line, sizeof(line), "normal_strength %s\n", fstr(m->normal_strength).c_str());
         t += line;
@@ -243,9 +254,7 @@ size_t dai_matfile_to_text_full(const dai_matfile *m, char *buf, size_t buf_size
     // The map slots are written EMPTY rather than left out: a new material is
     // opened to be filled in, and a key that is not in the file is a key the
     // author has to know the name of.
-    t += "base_color_map "; t += m->base_color_map; t += "\n";
-    t += "orm_map ";        t += m->orm_map;        t += "\n";
-    t += "normal_map ";     t += m->normal_map;     t += "\n";
+    for (const MapSlot &slot : MAP_SLOTS) t += std::string(slot.key) + " " + m->*(slot.path) + "\n";
     std::snprintf(line, sizeof(line), "normal_strength %s\n", fstr(m->normal_strength).c_str());
     t += line;
     std::snprintf(line, sizeof(line), "triplanar %d\n", m->triplanar ? 1 : 0);
@@ -266,12 +275,11 @@ size_t dai_matfile_to_text_full(const dai_matfile *m, char *buf, size_t buf_size
 
 dai_result dai_matfile_save(const dai_matfile *m, const char *path) {
     if (!m || !path || !*path) return DAI_ERR_INVALID_ARG;
-    char buf[2048];      // three paths of DAI_MATFILE_PATH and the numbers
-    size_t need = dai_matfile_to_text(m, buf, sizeof(buf));
-    if (need >= sizeof(buf)) return DAI_ERR_FILE;      // cannot happen; not assumed
+    std::string text(dai_matfile_to_text(m, nullptr, 0) + 1, '\0');
+    const size_t need = dai_matfile_to_text(m, &text[0], text.size());
     FILE *f = std::fopen(path, "wb");
     if (!f) return DAI_ERR_FILE;
-    size_t wrote = std::fwrite(buf, 1, need, f);
+    size_t wrote = std::fwrite(text.data(), 1, need, f);
     int ok = std::fclose(f) == 0 && wrote == need;
     return ok ? DAI_OK : DAI_ERR_FILE;
 }

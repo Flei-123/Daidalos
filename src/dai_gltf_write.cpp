@@ -141,6 +141,7 @@ std::string material_json(const daigltf::Material &m) {
     std::string out = "{\"name\":" + quoted(m.name) + ",\"pbrMetallicRoughness\":{" + pbr + "}";
     if (m.orm_image >= 0) out += ",\"occlusionTexture\":" + texture(m.orm_image);
     if (m.normal_image >= 0) out += ",\"normalTexture\":" + texture(m.normal_image);
+    if (m.emissive_image >= 0) out += ",\"emissiveTexture\":" + texture(m.emissive_image);
     out += ",\"emissiveFactor\":" + floats(m.emissive, 3);
     if (m.double_sided) out += ",\"doubleSided\":true";
     return out + "}";

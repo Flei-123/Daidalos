@@ -125,6 +125,12 @@ OBJS="$OBJS $OUT/dai_audio.o"
 python3 tools/embed_native.py include/dai_native.h "$OUT/dai_native_header.cpp"
 $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$OUT/dai_native_header.cpp" -o "$OUT/dai_native_header.o"
 OBJS="$OBJS $OUT/dai_native_header.o"
+# The texture baker. No fused multiply-add, as in tools/build_daitex.sh.
+for f in src/daitex/*.cpp; do
+    o="$OUT/daitex_$(basename "$f" .cpp).o"
+    $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c "$f" -o "$o"
+    OBJS="$OBJS $o"
+done
 # The modelling core and its two vendored libraries (THIRD_PARTY.md).
 MODEL_INC="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -D XA_MULTITHREADED=0"
 for f in src/modelling/*.cpp thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do

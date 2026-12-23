@@ -20,7 +20,8 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `displace` | noise displacement (field or vertices) |
 | `shape_sweep.cpp` | loft and lathe |
 | `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth |
-| `material`, `bake`, `unwrap` | procedural PBR, normal/AO baking, UV atlas |
+| `texture` | a `.daitex` surface projected onto the body; the only source of patterns |
+| `material`, `bake`, `unwrap` | layers and masks, normal/AO baking, UV atlas |
 | `skin`, `clips` | weights and animation |
 | `simplify`, `check` | triangle budgets, mesh report |
 | `thin_out` | coarser levels of foliage: fewer, larger pieces |

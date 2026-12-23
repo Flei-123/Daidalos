@@ -30,7 +30,8 @@ Result model_build(const Args &args) {
         return Result::fail(code::IO, "cannot read " + args.str("recipe"));
     char error[512] = { 0 };
     char *report = nullptr;
-    const dai_result status = dai_modelling_build(recipe.c_str(), recipe.size(), args.str("out").c_str(),
+    const dai_result status = dai_modelling_build(recipe.c_str(), recipe.size(),
+                                                  parent_dir(args.str("recipe")).c_str(), args.str("out").c_str(),
                                                   &report, error, sizeof(error));
     return report_result(status, report, error);
 }

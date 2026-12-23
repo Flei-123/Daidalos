@@ -26,6 +26,7 @@ struct BakeInput {
 struct Maps {
     int                  size = 0;
     std::vector<uint8_t> base, orm, normal;   /* rgba, row 0 = v 0 */
+    std::vector<uint8_t> emissive;            /* empty when nothing glows */
 };
 
 Maps bake(const BakeInput &in);

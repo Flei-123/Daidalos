@@ -22,7 +22,7 @@
  * renderer does not have them, and a file format that promises fields nothing
  * reads is a file format people stop trusting.
  *
- * What IS here, because the renderer does have it: the three maps of the
+ * What IS here, because the renderer does have it: the maps of the
  * glTF metallic-roughness model (docs/MATERIALS.md), and the WORLD PROJECTION
  * that lets a wall built out of boxes and CSG wear one of them without a UV
  * unwrap:
@@ -32,6 +32,7 @@
  *     base_color_map Textures/raufaser_basecolor.png
  *     orm_map Textures/raufaser_orm.png
  *     normal_map Textures/raufaser_normal.png
+ *     emissive_map Textures/lava_emissive.png
  *     triplanar 1
  *     triplanar_scale 2
  *     triplanar_blend 4
@@ -68,6 +69,7 @@ typedef struct dai_matfile {
     char     base_color_map[DAI_MATFILE_PATH];   /* sRGB   albedo            */
     char     orm_map[DAI_MATFILE_PATH];          /* linear AO/rough/metal    */
     char     normal_map[DAI_MATFILE_PATH];       /* linear tangent space     */
+    char     emissive_map[DAI_MATFILE_PATH];     /* sRGB   glow, times emissive */
     float    normal_strength;                    /* multiplies the map, 1    */
 
     /* World projection. Off by default: it costs three samples per map, and a

@@ -2,9 +2,10 @@
 
 #include "noise.hpp"
 
+#include "dai_parallel.hpp"
+
 #include <algorithm>
 #include <cmath>
-#include <thread>
 
 namespace daimodel {
 
@@ -94,8 +95,8 @@ void find_high(const Bvh &high, V3 p, V3 n, double reach, V3 *hp, V3 *hn) {
 V3 bumped_normal(const Material &m, V3 p, V3 n, double eps, double height, double strength) {
     const V3 t1 = normalise(cross(std::fabs(n.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0), n));
     const V3 t2 = cross(n, t1);
-    double d1 = (evaluate(m, add(p, mul(t1, eps)), n).height - height) / eps;
-    double d2 = (evaluate(m, add(p, mul(t2, eps)), n).height - height) / eps;
+    double d1 = (evaluate(m, add(p, mul(t1, eps)), n, eps).height - height) / eps;
+    double d2 = (evaluate(m, add(p, mul(t2, eps)), n, eps).height - height) / eps;
     d1 = std::max(-2.5, std::min(2.5, d1 * strength));
     d2 = std::max(-2.5, std::min(2.5, d2 * strength));
     return normalise(sub(n, add(mul(t1, d1), mul(t2, d2))));
@@ -143,9 +144,9 @@ struct Shader {
         const Frame f = frame_of(low, tx.triangle, in.size);
         V3 hp, hn;
         find_high(*src.high, p, n, radius * 0.5, &hp, &hn);
-        const Sample s = evaluate(*src.material, hp, hn);
-        const V3 detail = bumped_normal(*src.material, hp, hn, std::max(f.texel, 1e-4), s.height,
-                                        in.normal_strength);
+        const double texel = std::max(f.texel, 1e-4);
+        const Sample s = evaluate(*src.material, hp, hn, texel);
+        const V3 detail = bumped_normal(*src.material, hp, hn, texel, s.height, in.normal_strength);
 
         /* express `detail` as x*tu + y*tv + z*n (Cramer's rule) */
         const double det = dot(f.tu, cross(f.tv, n));
@@ -160,26 +161,16 @@ struct Shader {
                               ? occlusion(*in.occluders, p, n, radius, in.ao_rays, uint32_t(index))
                               : 1.0;
         put(maps.base, index, s.color.x, s.color.y, s.color.z);
-        put(maps.orm, index, ao, s.roughness, s.metallic);
+        put(maps.orm, index, ao * s.occlusion, s.roughness, s.metallic);
+        if (!maps.emissive.empty()) put(maps.emissive, index, s.emissive.x, s.emissive.y, s.emissive.z);
         put(maps.normal, index, ts.x * 0.5 + 0.5, ts.y * 0.5 + 0.5, ts.z * 0.5 + 0.5);
     }
 };
 
-/* Texels are independent, so any thread count gives the same maps. */
-void run_parallel(const Shader &shader, size_t count) {
-    const unsigned workers = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
-    std::vector<std::thread> pool;
-    for (unsigned w = 0; w < workers; ++w)
-        pool.emplace_back([&shader, count, w, workers] {
-            for (size_t i = w; i < count; i += workers) shader.shade(i);
-        });
-    for (std::thread &t : pool) t.join();
-}
-
 /* Grows every chart outwards so that mip levels never sample the background. */
 void dilate(Maps &maps, std::vector<uint8_t> &covered) {
     const int size = maps.size;
-    std::vector<uint8_t> *images[3] = { &maps.base, &maps.orm, &maps.normal };
+    std::vector<uint8_t> *images[] = { &maps.base, &maps.orm, &maps.normal, &maps.emissive };
     for (int round = 0; round < kDilate; ++round) {
         std::vector<uint8_t> next = covered;
         for (int y = 0; y < size; ++y)
@@ -191,7 +182,8 @@ void dilate(Maps &maps, std::vector<uint8_t> &covered) {
                     if (nx[k] < 0 || ny[k] < 0 || nx[k] >= size || ny[k] >= size) continue;
                     const size_t from = size_t(ny[k]) * size + nx[k];
                     if (!covered[from]) continue;
-                    for (auto *img : images) std::copy_n(img->begin() + from * 4, 4, img->begin() + at * 4);
+                    for (auto *img : images)
+                        if (!img->empty()) std::copy_n(img->begin() + from * 4, 4, img->begin() + at * 4);
                     next[at] = 1;
                     break;
                 }
@@ -209,13 +201,17 @@ Maps bake(const BakeInput &in) {
     maps.base.assign(count * 4, 128);
     maps.orm.assign(count * 4, 255);
     maps.normal.assign(count * 4, 128);
+    for (const BakeSource &source : *in.sources)
+        if (source.material->glows()) maps.emissive.assign(count * 4, 0);
     for (size_t i = 0; i < count; ++i) maps.normal[i * 4 + 2] = 255;
     std::vector<Texel> texels(count);
     for (uint32_t t = 0; t < in.low->triangle_count(); ++t) rasterise_triangle(*in.low, t, in.size, texels);
     V3 lo, hi;
     bounds(*in.low, &lo, &hi);
     const Shader shader{ in, texels, maps, length(sub(hi, lo)) * 0.08 };
-    run_parallel(shader, count);
+    daipar::for_rows(in.size, [&](int y) {
+        for (int x = 0; x < in.size; ++x) shader.shade(size_t(y) * in.size + x);
+    });
     std::vector<uint8_t> covered(count);
     for (size_t i = 0; i < count; ++i) covered[i] = texels[i].triangle != kNoTriangle;
     dilate(maps, covered);

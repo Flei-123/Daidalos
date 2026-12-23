@@ -20,7 +20,7 @@
 // the rows above are drawn from - the text IS the state of those rows, so
 // what is saved is exactly what the panel is showing.
 {
-    static const char *MAP_KEYS[] = { "base_color_map", "orm_map", "normal_map" };
+    static const char *MAP_KEYS[] = { "base_color_map", "orm_map", "normal_map", "emissive_map" };
     for (const char *key : MAP_KEYS) {
         std::string v = mat_line_value(key);
         if (v.empty()) continue;              // no map in that slot: no line

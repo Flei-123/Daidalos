@@ -102,7 +102,7 @@ auto mat_float_text = [](float v) -> std::string {
 //
 // Paths, relative to the project's Assets folder, exactly like every other
 // asset reference in the document. Typed or pasted here; a .daitex bakes its
-// three PNGs next to itself and the names go in the same way.
+// PNGs next to itself and the names go in the same way.
 dai_ui_advance(ui, 0, 4.0f);
 dai_ui_label(ui, "Maps");
 {
@@ -110,6 +110,7 @@ dai_ui_label(ui, "Maps");
         { "base_color_map", "Base Color", "sRGB albedo. Multiplied by the colour above." },
         { "orm_map",        "ORM",        "linear: R occlusion, G roughness, B metallic" },
         { "normal_map",     "Normal",     "linear tangent space normal map" },
+        { "emissive_map",   "Emissive",   "sRGB glow, multiplied by the emissive value above" },
     };
     for (const auto &slot : SLOTS) {
         char buf[160];      // DAI_MATFILE_PATH, which this file cannot include

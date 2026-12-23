@@ -254,6 +254,32 @@ def models(dai, out_dir):
     dai.error("E_BAD_PARAM", "model.build", recipe=recipe, out=glb)
 
 
+def textures(dai, out_dir):
+    assets = os.path.join(out_dir, "surfaces", "assets")
+    os.makedirs(assets)
+    names = [t["name"] for t in dai.ok("texture.templates")["templates"]]
+    types = [n["type"] for n in dai.ok("texture.nodes")["nodes"]]
+    check("bark" in names and "scales" in types, "templates and nodes are listed: %s %s" % (names, types))
+    graph, material = os.path.join(assets, "trunk.daitex"), os.path.join(assets, "trunk.daimat")
+    dai.ok("texture.new", template="bark", out=graph)
+    dai.error("E_NOT_FOUND", "texture.new", template="marble", out=graph)
+    baked = dai.ok("texture.bake", texture=graph, resolution=64, material=material)
+    again = dai.ok("texture.bake", texture="bark", resolution=64, out=os.path.join(out_dir, "loose.daitex"))
+    check(baked["digest"] == again["digest"] and baked["warnings"] == [] and len(baked["maps"]) == 3
+          and all(os.path.isfile(path) for path in baked["maps"]), "texture.bake writes the maps: %s" % baked)
+    with open(material) as f:
+        text = f.read()
+    check("base_color_map trunk_basecolor.png" in text and "triplanar 1" in text, "the material wears them: %s" % text)
+    dai.error("E_BAD_PARAM", "texture.bake", texture="bark", resolution=64, material=material,
+              out=os.path.join(out_dir, "outside.daitex"))
+    dai.error("E_BAD_PARAM", "texture.bake", texture="bark")
+    dai.error("E_BAD_PARAM", "texture.render", texture="bark", resolution=4, out=graph)
+    picture = os.path.join(out_dir, "trunk.png")
+    dai.ok("texture.render", texture=graph, resolution=64, out=picture, width=96, height=48)
+    width, height, colours = png_pixels(picture)
+    check((width, height) == (96, 48) and colours > 100, "texture.render: %dx%d, %d colours" % (width, height, colours))
+
+
 def command_line_and_mcp(project, out_dir):
     recipe, glb = os.path.join(out_dir, "mcp.json"), os.path.join(out_dir, "mcp.glb")
     with open(recipe, "w") as f:
@@ -301,6 +327,7 @@ def main():
         project_checks(dai, project)
         ship(dai, project, tmp)
         models(dai, tmp)
+        textures(dai, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

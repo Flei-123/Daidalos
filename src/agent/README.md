@@ -6,6 +6,8 @@ lines on `dai serve` (used by `tools/dai_mcp.py`). No editor code.
 - Entry points: `main.cpp` (command line), `protocol.cpp` (answers; stdout is
   reserved for them), `registry.hpp` (the command table), `session.cpp` (the
   running game and its input recording).
+- Pictures outside a game: `studio.hpp` (renderer and light), `model_stage.hpp`
+  (`model.render`), `texture_stage.hpp` (`texture.render`).
 - One command family per file in `commands/`. The API description (`dai api`,
   `dai help`, `docs/AGENT_API.md`, `api/ACTIONS`, MCP tool schemas) is generated
   from the registry; after changing a command run

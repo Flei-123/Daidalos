@@ -15,7 +15,7 @@
     { "id": "flecks", "type": "mix", "kind": "mix", "in": "smear", "in_b": "speck",
       "params": { "factor": 0.38 } },
 
-    { "id": "sheet", "type": "brick", "kind": "tiles",
+    { "id": "sheet", "type": "brick",
       "params": { "rows": 4, "cols": 4, "gap": 0.018, "shift": 0.0, "bevel": 0.02, "variation": 0.0 } },
 
     { "id": "height", "type": "mix", "kind": "mul", "in": "flecks", "in_b": "sheet",
