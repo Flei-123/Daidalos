@@ -1,7 +1,20 @@
 # Third party material in Daidalos
 
-No third party source code is committed to this repository. External
-libraries are fetched at build time and keep their own licences:
+Two small libraries are committed under `thirdparty/`, unmodified, so that the
+build needs no download:
+
+| Library | Used for | Licence | Version |
+|---|---|---|---|
+| meshoptimizer (`thirdparty/meshoptimizer`, simplifier + allocator only) | triangle budgets and LODs | MIT, (c) 2016-2026 Arseny Kapoulkine | v1.3, commit 9e1f07b |
+| xatlas (`thirdparty/xatlas`) | UV unwrap | MIT, (c) 2018-2020 Jonathan Young | commit f700c77 |
+
+Why these: both are dependency free, widely used (xatlas in Godot and others,
+meshoptimizer in most game engines), deterministic when run single threaded,
+and replace what would have been the two weakest hand written parts. MIT is
+compatible with the GPL-3.0; the licence files lie next to the code.
+
+The other external libraries are fetched at build time and keep their own
+licences:
 
 | Library | Used for | Licence |
 |---|---|---|
