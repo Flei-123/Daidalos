@@ -25,6 +25,8 @@ public:
     bool draw(std::vector<uint8_t> &rgba);
 
 private:
+    dai_texture upload(const std::vector<uint8_t> &pixels, uint32_t size, int use);
+
     dai_renderer *renderer_ = nullptr;
     dai_material  material_ = 0;
     float         tile_ = 1;

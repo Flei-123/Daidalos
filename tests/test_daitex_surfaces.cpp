@@ -275,7 +275,7 @@ void test_templates() {
         steps(s.height, s.size, &inside, &across);
         CHECK(across <= inside + 1e-4f, "%s has a seam: %f against %f", t.name, across, inside);
     }
-    CHECK(digests.size() == daitex::templates().size() && digests.size() >= 6, "%zu different templates", digests.size());
+    CHECK(digests.size() == daitex::templates().size() && digests.size() >= 7, "%zu different templates", digests.size());
     daitex::Graph g;
     std::string err;
     CHECK(!daitex::load_reference("marble", "", &g, &err) && err.find("bark") != std::string::npos,
@@ -328,7 +328,7 @@ void test_only_a_change_is_baked() {
     glowing.resolution = 32;
     CHECK(bakes(glowing) && !bakes(glowing), "another resolution is baked");
     std::vector<uint8_t> small;
-    CHECK(daitex::preview(path, 8, &small) && small.size() == 8 * 8 * 4, "no preview from the files");
+    CHECK(daitex::preview(glowing, path, 8, &small) && small.size() == 8 * 8 * 4, "no preview from the files");
     for (const std::string &map : daitex::map_paths(glowing, path)) std::remove(map.c_str());
 }
 

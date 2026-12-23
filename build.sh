@@ -418,6 +418,7 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_pictures.cpp build/libdaidalos_model.a -o build/test_daitex_pictures
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_gputex.cpp build/libdaidalos_model.a -o build/test_gputex
 J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
@@ -491,6 +492,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_effects.cpp $VKLIBS -o build/test_effects
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_texture_memory.cpp $VKLIBS -o build/test_texture_memory
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
     # Cheap and load bearing: dai_key must stay bit identical to the X11
@@ -550,6 +552,7 @@ Jwait
 Jwait
     ./build/test_project
     J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_ui.cpp $EVKLIBS -o build/test_editor_ui
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_material_inspector.cpp $EVKLIBS -o build/test_material_inspector
     # Which files the scene can place, and which it can paint with. No window,
     # no renderer - it links the editor UI for two functions and asks them.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_assetkind.cpp $EVKLIBS -o build/test_assetkind

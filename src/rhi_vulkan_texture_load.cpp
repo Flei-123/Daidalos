@@ -2,12 +2,14 @@
 // maps are block compressed when the GPU can read that, and kept on disk so it
 // is done once (src/gputex/).
 #include "dai_file.hpp"
-#include "dai_png.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
+#include "gputex/ktx2.hpp"
 #include "gputex/mips.hpp"
+#include "gputex/picture.hpp"
 #include "rhi_vulkan.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <functional>
 
@@ -75,6 +77,13 @@ dai_texture make_texture(dai_renderer *r, int use, const void *source, size_t si
     return upload(r, texture);
 }
 
+// A file already in blocks goes up as it is - if the GPU reads them, and if all
+// its mips are there: a surface without them flickers in the distance.
+bool ready_for_gpu(const dai_renderer *r, const gputex::TextureData &t) {
+    const uint32_t edge = std::max(t.levels[0].w, t.levels[0].h);
+    return t.format != Format::RGBA8 && r->block_compression && r->compress_textures && !(edge >> t.levels.size());
+}
+
 } // namespace
 
 extern "C" {
@@ -90,13 +99,21 @@ dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint
 dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, size_t len, int use) {
     if (!r || !bytes || !len) return 0;
     r->err[0] = 0;
-    std::vector<uint8_t> rgba;
+    const uint8_t *const file = (const uint8_t *)bytes;
+    gputex::TextureData blocks;
+    if (gputex::is_ktx2(file, len) && gputex::read_ktx2(file, len, &blocks, nullptr) && ready_for_gpu(r, blocks)) {
+        blocks.srgb = info_of(use).content == Content::COLOUR;      // the slot knows, not the file
+        return upload(r, blocks);
+    }
+    gputex::Picture picture;
     return make_texture(r, use, bytes, len, [&](Pixels *px) {
-        // The decoder also talks when it succeeds: a damaged file that still
-        // yielded a picture leaves its reason in `err`, and the editor shows it.
-        if (!daiimg::read_png((const uint8_t *)bytes, len, rgba, &px->w, &px->h, r->err, sizeof(r->err))) return false;
-        px->rgba = rgba.data();
-        return true;
+        std::string why;
+        const bool ok = gputex::read_picture(file, len, &picture, &why);
+        // Also when it succeeds: a damaged file that still gave a picture says
+        // what is wrong with it, and the editor shows that.
+        std::snprintf(r->err, sizeof(r->err), "%s", why.c_str());
+        *px = { picture.rgba.data(), picture.w, picture.h };
+        return ok;
     });
 }
 

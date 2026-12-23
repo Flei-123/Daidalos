@@ -277,6 +277,18 @@ def textures(dai, out_dir):
     with open(material) as f:
         text = f.read()
     check("base_color_map trunk_basecolor.png" in text and "triplanar 1" in text, "the material wears them: %s" % text)
+    grain = dai.ok("texture.bake", texture="grit", resolution=64, material=material, out=os.path.join(assets, "grain.daitex"))
+    with open(material) as f:
+        joined = f.read()
+    check(len(grain["maps"]) == 1 and "detail_map grain_detail.png" in joined and "detail_repeat" in joined
+          and "base_color_map trunk_basecolor.png" in joined, "a detail map joins the material: %s" % joined)
+    dai.error("E_BAD_PARAM", "texture.bake", texture="grit", resolution=64, out=os.path.join(assets, "grain.daitex"),
+              material=os.path.join(assets, "nobody.daimat"))
+    sign = os.path.join(assets, "sign.daitex")
+    with open(sign, "w") as f:
+        json.dump({"daitex": 1, "nodes": [{"id": "sign", "type": "image", "file": "trunk_basecolor.png"}],
+                   "out": {"base_color": "sign"}}, f)
+    check(dai.ok("texture.bake", texture=sign, resolution=64)["warnings"] == [], "a picture beside the graph is read")
     dai.error("E_BAD_PARAM", "texture.bake", texture="bark", resolution=64, material=material,
               out=os.path.join(out_dir, "outside.daitex"))
     dai.error("E_BAD_PARAM", "texture.bake", texture="bark")

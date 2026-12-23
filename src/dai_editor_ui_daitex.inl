@@ -139,13 +139,19 @@ if (ext == "daitex") {
         else      dai_ui_text(ui, px + 8.0f, py + SZ * 0.5f - 6.0f, "baking...", st->text_dim);
         dai_ui_rect_outline(ui, px, py, SZ, SZ, 1.0f, st->panel_border);
         // What the maps are called, so the .daimat next to it can be filled in
-        // without guessing. Base colour, ORM and normal - docs/MATERIALS.md.
+        // without guessing - docs/MATERIALS.md.
         std::string stem = base;
         size_t dot = stem.find_last_of('.');
         if (dot != std::string::npos) stem.resize(dot);
-        dai_ui_text(ui, px + SZ + 10.0f, py + 4.0f,  (stem + "_basecolor.png").c_str(), st->text_dim);
-        dai_ui_text(ui, px + SZ + 10.0f, py + 20.0f, (stem + "_orm.png").c_str(), st->text_dim);
-        dai_ui_text(ui, px + SZ + 10.0f, py + 36.0f, (stem + "_normal.png").c_str(), st->text_dim);
+        const size_t detail = text.find("\"detail\""), nodes = text.find("\"nodes\"");
+        const bool is_detail = detail < nodes && text.compare(text.find_first_not_of(" \t\r\n", text.find(':', detail) + 1), 4, "true") == 0;
+        const std::vector<const char *> suffixes = is_detail ? std::vector<const char *>{ "_detail.png" }
+            : std::vector<const char *>{ "_basecolor.png", "_orm.png", "_normal.png" };
+        float line = py + 4.0f;
+        for (const char *suffix : suffixes) {
+            dai_ui_text(ui, px + SZ + 10.0f, line, (stem + suffix).c_str(), st->text_dim);
+            line += 16.0f;
+        }
         dai_ui_text(ui, px + SZ + 10.0f, py + 58.0f, "baked on load and on change", st->text_dim);
     }
     dai_ui_separator(ui);

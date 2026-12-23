@@ -18,6 +18,20 @@ private:
     int at_ = 0;
 };
 
+class BlockReader {
+public:
+    explicit BlockReader(const uint8_t *in) : in_(in) {}
+    int take(int count) {
+        int value = 0;
+        for (int i = 0; i < count; ++i, ++at_) value |= (in_[at_ >> 3] >> (at_ & 7) & 1) << i;
+        return value;
+    }
+
+private:
+    const uint8_t *in_;
+    int at_ = 0;
+};
+
 } // namespace gputex
 
 #endif

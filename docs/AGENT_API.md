@@ -281,7 +281,7 @@ Brings a texture's PNG maps up to date, and writes a material that wears them.
 - `texture*` (string): .daitex file or the name of a template
 - `resolution` (integer): pixels per side instead of the graph's own, 16..2048
 - `out` (string): path the maps are named after (default: the .daitex file)
-- `material` (string): .daimat to write; the maps must lie in the project's assets/
+- `material` (string): .daimat to write, or to add a detail map to; the maps must lie in the project's assets/
 
 ## texture.new
 

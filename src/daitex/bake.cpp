@@ -89,6 +89,33 @@ void quantise(const Field &r, const Field &g, const Field &b, int cg, int cb, ui
 
 void quantise_colour(const Field &f, uint32_t size, std::vector<uint8_t> &out) { quantise(f, f, f, 1, 2, size, out); }
 
+/* Colours are stored about as the square root of their light. */
+float light_of(const Field &colour, size_t i) {
+    const float r = colour.at(i, 0), g = colour.at(i, 1), b = colour.at(i, 2);
+    return 0.2126f * r * r + 0.7152f * g * g + 0.0722f * b * b;
+}
+
+double mean_light(const Field &colour, uint32_t size) {
+    const size_t count = colour.is_flat() ? 1 : (size_t)size * size;
+    double sum = 0;
+    for (size_t i = 0; i < count; ++i) sum += light_of(colour, i);
+    return sum / (double)count;
+}
+
+/* The lean of the normal map, and the light of the base colour against its own
+ * average: 0.5 everywhere is a detail map that changes nothing. */
+void quantise_detail(const Surface &s, std::vector<uint8_t> &out) {
+    const float mean = (float)mean_light(s.base_color, s.size), half = mean > 0.0f ? 0.5f / mean : 0.0f;
+    out.assign((size_t)s.size * s.size * 4, 255);
+    daipar::for_rows((int)s.size, [&](int y) {
+        for (size_t i = (size_t)y * s.size, end = i + s.size; i < end; ++i) {
+            out[i * 4] = to_byte(s.normal.at(i, 0));
+            out[i * 4 + 1] = to_byte(s.normal.at(i, 1));
+            out[i * 4 + 2] = to_byte(half > 0.0f ? light_of(s.base_color, i) * half : 0.5f);
+        }
+    });
+}
+
 } // namespace
 
 bool evaluate(const Graph &g, Surface *out) {
@@ -118,6 +145,10 @@ bool bake(const Graph &g, Bake *out) {
     if (!out || !evaluate(g, &s)) return false;
     *out = Bake();
     out->size = s.size;
+    if (g.detail) {
+        quantise_detail(s, out->detail);
+        return true;
+    }
     quantise_colour(s.base_color, s.size, out->base_color);
     quantise(s.occlusion, s.roughness, s.metallic, 0, 0, s.size, out->orm);
     quantise_colour(s.normal, s.size, out->normal);

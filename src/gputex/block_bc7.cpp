@@ -3,6 +3,7 @@
 // Layout: Khronos Data Format Specification, "BPTC".
 #include "blocks.hpp"
 
+#include "bc7_tables.hpp"
 #include "block_bits.hpp"
 
 #include <algorithm>
@@ -14,25 +15,10 @@ namespace gputex {
 namespace {
 
 const int PIXELS = 16;
-const int PARTITIONS = 64;
 /* Squared error of a block, all channels: below it mode 6 is as good as it
  * needs to be and the search over the partitions is skipped. */
 const float GOOD_ENOUGH = 16.0f;
 const int REFINEMENTS = 2;
-
-/* Which pixels of a block belong to the second ramp, bit 0 = first pixel. */
-const uint16_t PARTITION[PARTITIONS] = {
-    0xCCCC,0x8888,0xEEEE,0xECC8,0xC880,0xFEEC,0xFEC8,0xEC80,0xC800,0xFFEC,0xFE80,0xE800,0xFFE8,0xFF00,0xFFF0,0xF000,
-    0xF710,0x008E,0x7100,0x08CE,0x008C,0x7310,0x3100,0x8CCE,0x088C,0x3110,0x6666,0x366C,0x17E8,0x0FF0,0x718E,0x399C,
-    0xAAAA,0xF0F0,0x5A5A,0x33CC,0x3C3C,0x55AA,0x9696,0xA55A,0x73CE,0x13C8,0x324C,0x3BDC,0x6996,0xC33C,0x9966,0x0660,
-    0x0272,0x04E4,0x4E40,0x2720,0xC936,0x936C,0x39C6,0x639C,0x9336,0x9CC6,0x817E,0xE718,0xCCF0,0x0FCC,0x7744,0xEE22 };
-/* The pixel of the second ramp whose index is stored one bit short. */
-const uint8_t SECOND_ANCHOR[PARTITIONS] = {
-    15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15, 15, 2, 8, 2, 2, 8, 8,15, 2, 8, 2, 2, 8, 8, 2, 2,
-    15,15, 6, 8, 2, 8,15,15, 2, 8, 2, 2, 2,15,15, 6,  6, 2, 6, 8,15,15, 2, 2,15,15,15,15,15, 2, 2,15 };
-
-const int WEIGHTS_8[8] = { 0, 9, 18, 27, 37, 46, 55, 64 };
-const int WEIGHTS_16[16] = { 0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64 };
 
 struct Mode {
     int channels;
@@ -41,8 +27,8 @@ struct Mode {
     int index_count;
     const int *weights;
 };
-const Mode MODE_1 = { 3, 6, true, 8, WEIGHTS_8 };
-const Mode MODE_6 = { 4, 7, false, 16, WEIGHTS_16 };
+const Mode MODE_1 = { 3, 6, true, 8, BC7_WEIGHTS_3 };
+const Mode MODE_6 = { 4, 7, false, 16, BC7_WEIGHTS_4 };
 
 struct Pixels {
     float v[PIXELS][4];
@@ -228,9 +214,9 @@ int best_partition(const Pixels &px) {
     for (int i = 0; i < PIXELS; ++i) all.add(px.v[i]);
     int best = 0;
     float least = 1e30f;
-    for (int k = 0; k < PARTITIONS; ++k) {
+    for (int k = 0; k < BC7_PARTITIONS; ++k) {
         Moments second;
-        for (int i = 0; i < PIXELS; ++i) if (PARTITION[k] >> i & 1) second.add(px.v[i]);
+        for (int i = 0; i < PIXELS; ++i) if (BC7_HALVES[k] >> i & 1) second.add(px.v[i]);
         const float left = second.off_axis() + all.without(second).off_axis();
         if (left < least) { least = left; best = k; }
     }
@@ -256,7 +242,7 @@ void write_mode_6(Ramp ramp, uint8_t *out) {
 }
 
 void write_mode_1(int partition, Ramp first, Ramp second, uint8_t *out) {
-    const int anchor = SECOND_ANCHOR[partition];
+    const int anchor = BC7_HALVES_ANCHOR[partition];
     anchor_low(MODE_1, 0, first);
     anchor_low(MODE_1, anchor, second);
     const Ramp *const ramps[2] = { &first, &second };
@@ -267,7 +253,7 @@ void write_mode_1(int partition, Ramp first, Ramp second, uint8_t *out) {
         for (const Ramp *r : ramps) for (int e = 0; e < 2; ++e) bits.put((uint32_t)r->end[e][c], 6);
     for (const Ramp *r : ramps) bits.put((uint32_t)r->p[0], 1);
     for (int i = 0; i < PIXELS; ++i)
-        bits.put(ramps[PARTITION[partition] >> i & 1]->index[i], i == 0 || i == anchor ? 2 : 3);
+        bits.put(ramps[BC7_HALVES[partition] >> i & 1]->index[i], i == 0 || i == anchor ? 2 : 3);
 }
 
 } // namespace
@@ -282,7 +268,7 @@ void encode_bc7(const uint8_t *rgba, uint8_t *out) {
     const Ramp whole = fit(MODE_6, px, 0xFFFF);
     if (opaque && whole.error > GOOD_ENOUGH) {
         const int partition = best_partition(px);
-        const uint32_t mask = PARTITION[partition];
+        const uint32_t mask = BC7_HALVES[partition];
         const Ramp first = fit(MODE_1, px, ~mask & 0xFFFF), second = fit(MODE_1, px, mask);
         if (first.error + second.error < whole.error) return write_mode_1(partition, first, second, out);
     }

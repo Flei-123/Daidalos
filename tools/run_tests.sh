@@ -80,9 +80,11 @@ test_assets
 test_thumb
 test_assetkind
 test_editor_ui
+test_material_inspector
 test_window_two
 test_daitex
 test_daitex_surfaces
+test_daitex_pictures
 test_gputex
 test_gltf_headless
 test_ui_headless
@@ -93,6 +95,7 @@ test_hdr
 test_effects
 test_normal_map
 test_texture_memory
+test_surface_detail
 test_terrain
 test_water
 "

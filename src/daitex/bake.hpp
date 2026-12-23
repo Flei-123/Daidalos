@@ -41,6 +41,8 @@ struct Bake {
     std::vector<uint8_t> orm;          /* RGBA8, linear: R=AO G=rough B=metal  */
     std::vector<uint8_t> normal;       /* RGBA8, linear, tangent space, +Y up  */
     std::vector<uint8_t> emissive;     /* RGBA8, sRGB; empty when nothing glows */
+    std::vector<uint8_t> detail;       /* RGBA8, linear: R, G lean, B brightness.
+                                          A "detail" graph has this one alone */
 };
 
 bool bake(const Graph &g, Bake *out);

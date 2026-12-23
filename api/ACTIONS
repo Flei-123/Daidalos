@@ -224,7 +224,7 @@ action daidalos.texture_bake write "Brings a texture's PNG maps up to date, and 
   arg texture string required ".daitex file or the name of a template"
   arg resolution int optional "pixels per side instead of the graph's own, 16..2048"
   arg out string optional "path the maps are named after (default: the .daitex file)"
-  arg material string optional ".daimat to write; the maps must lie in the project's assets/"
+  arg material string optional ".daimat to write, or to add a detail map to; the maps must lie in the project's assets/"
   returns text string "The command's JSON answer"
 
 action daidalos.texture_new write "Writes a template as a .daitex file to edit."

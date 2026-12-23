@@ -1,6 +1,6 @@
 // The baked maps as files beside their graph: beton.daitex gives
 // beton_basecolor.png, beton_orm.png, beton_normal.png and, when it glows,
-// beton_emissive.png. Every file carries a stamp of what it was baked from.
+// beton_emissive.png; a "detail" graph gives beton_detail.png alone. Every file carries a stamp of what it was baked from.
 #ifndef DAI_DAITEX_MAPS_HPP
 #define DAI_DAITEX_MAPS_HPP
 
@@ -36,9 +36,9 @@ bool update_maps(const Graph &g, const std::string &daitex_path, MapsResult *res
  * reading one line. */
 uint64_t digest(const Bake &b);
 
-/* The base colour on disk at `size` x `size`, RGBA8, point sampled: a filtered
+/* The first map on disk at `size` x `size`, RGBA8, point sampled: a filtered
  * thumbnail of a noise is a grey square. */
-bool preview(const std::string &daitex_path, uint32_t size, std::vector<uint8_t> *out);
+bool preview(const Graph &g, const std::string &daitex_path, uint32_t size, std::vector<uint8_t> *out);
 
 } // namespace daitex
 

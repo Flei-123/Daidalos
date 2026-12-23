@@ -3,15 +3,15 @@
 //
 //   ./build/test_gputex
 
-#include "bc_decode.hpp"
-
 #include "dai_file.hpp"
 #include "dai_parallel.hpp"
+#include "dai_png.hpp"
 #include "gputex/blocks.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
 #include "gputex/mips.hpp"
+#include "gputex/picture.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -47,11 +47,17 @@ int worst(const uint8_t *a, const uint8_t *b, int count) {
     return most;
 }
 
+int bc7_mode(const uint8_t *block) {
+    int mode = 0;
+    while (mode < 8 && !(block[0] >> mode & 1)) ++mode;
+    return mode;
+}
+
 void check_bc7(const char *what, const Block &block, int mode, int allowed) {
     uint8_t packed[16], back[64];
     gputex::encode_bc7(block.px, packed);
-    CHECK(bcdecode::bc7_mode(packed) == mode, "%s: mode %d", what, bcdecode::bc7_mode(packed));
-    CHECK(bcdecode::bc7(packed, back), "%s: not readable", what);
+    CHECK(bc7_mode(packed) == mode, "%s: mode %d", what, bc7_mode(packed));
+    gputex::decode_bc7(packed, back);
     CHECK(worst(block.px, back, 64) <= allowed, "%s: off by %d", what, worst(block.px, back, 64));
 }
 
@@ -74,20 +80,38 @@ void test_bc7() {
     }), 1, 6);
 }
 
+// Random blocks in every mode. The number was written down when all 16384 of
+// them came out the same, byte for byte, as from Pillow's own BC7 decoder.
+void test_bc7_reads_every_mode() {
+    const uint64_t AS_PILLOW_READS_THEM = 0xa87aa69b6b8ac8b3ull;
+    uint32_t seed = 1;
+    uint64_t hash = 1469598103934665603ull;
+    for (int b = 0; b < 128 * 128; ++b) {
+        uint8_t block[16], rgba[64];
+        for (uint8_t &byte : block) {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            byte = (uint8_t)(seed >> 11);
+        }
+        const int mode = b % 8;
+        block[0] = (uint8_t)((block[0] & ~((2 << mode) - 1)) | 1 << mode);
+        gputex::decode_bc7(block, rgba);
+        for (uint8_t v : rgba) hash = (hash ^ v) * 1099511628211ull;
+    }
+    CHECK(hash == AS_PILLOW_READS_THEM, "the blocks read as %016llx", (unsigned long long)hash);
+}
+
 void test_bc5() {
     const Block block([](int x, int y, uint8_t *p) { set(p, 128 + x * 20 - y * 7, 90 + y * 13, 255); });
-    uint8_t packed[16], red[16], green[16];
+    uint8_t packed[16], back[64];
     gputex::encode_bc5(block.px, packed);
-    bcdecode::bc4(packed, red);
-    bcdecode::bc4(packed + 8, green);
+    gputex::decode_bc5(packed, back);
     int off = 0;
-    for (int i = 0; i < 16; ++i)
-        off = std::max({ off, std::abs(red[i] - block.px[i * 4]), std::abs(green[i] - block.px[i * 4 + 1]) });
+    for (int i = 0; i < 16; ++i) off = std::max(off, worst(block.px + i * 4, back + i * 4, 2));
     CHECK(off <= 6, "a tilted normal is off by %d", off);
     const Block flat([](int, int, uint8_t *p) { set(p, 128, 128, 255); });
     gputex::encode_bc5(flat.px, packed);
-    bcdecode::bc4(packed, red);
-    CHECK(red[0] == 128 && red[15] == 128, "a flat normal leans: %d", red[0]);
+    gputex::decode_bc5(packed, back);
+    CHECK(!worst(flat.px, back, 64), "a flat normal leans: %d, %d, %d", back[0], back[1], back[2]);
 }
 
 std::vector<uint8_t> picture(uint32_t w, uint32_t h) {
@@ -153,6 +177,28 @@ void test_ktx2() {
           "a cube map: %s", err.c_str());
 }
 
+// The three kinds of file are one kind of picture.
+void test_pictures() {
+    const uint32_t w = 38, h = 21;                 // blocks hang over the edge
+    const std::vector<uint8_t> px = picture(w, h);
+    const TextureData rgba = gputex::build_mips(px.data(), w, h, Content::DATA);
+    struct { const char *what; std::vector<uint8_t> file; int allowed; } files[] = {
+        { "PNG", daiimg::encode_png_rgb(px.data(), w, h), 0 },
+        { "KTX2, plain", gputex::write_ktx2(rgba), 0 },
+        { "KTX2, BC7", gputex::write_ktx2(gputex::compress(rgba, Format::BC7)), 40 },
+    };
+    for (const auto &f : files) {
+        gputex::Picture back;
+        std::string err;
+        CHECK(gputex::read_picture(f.file.data(), f.file.size(), &back, &err), "%s: %s", f.what, err.c_str());
+        CHECK(back.w == w && back.h == h && back.rgba.size() == px.size() &&
+              worst(px.data(), back.rgba.data(), (int)px.size()) <= f.allowed, "%s: another picture", f.what);
+    }
+    gputex::Picture none;
+    std::string err;
+    CHECK(!gputex::read_picture(px.data(), 40, &none, &err) && !err.empty(), "bytes that are no picture were read");
+}
+
 void test_cache() {
     namespace fs = std::filesystem;
     const std::string dir = "build/gputex_cache";
@@ -188,10 +234,12 @@ void test_cache() {
 
 int main() {
     test_bc7();
+    test_bc7_reads_every_mode();
     test_bc5();
     test_mips();
     test_compress_whole_pictures();
     test_ktx2();
+    test_pictures();
     test_cache();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

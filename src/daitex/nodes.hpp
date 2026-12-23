@@ -53,6 +53,8 @@ void node_gradient(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_brick(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_checker(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_const(const Node &, const NodeInputs &, const Graph &, Image &);
+/* nodes_image.cpp */
+void node_image(const Node &, const NodeInputs &, const Graph &, Image &);
 /* nodes_combine.cpp */
 void node_mix(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_height_blend(const Node &, const NodeInputs &, const Graph &, Image &);

@@ -2,7 +2,9 @@
 
 #include "nodes.hpp"
 
+#include "../dai_file.hpp"
 #include "../dai_json.hpp"
+#include "../gputex/picture.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -98,8 +100,20 @@ int channel_of(const std::vector<Node> &nodes, const Node &source, const std::st
     return Input::NONE;
 }
 
+bool load_picture(const std::string &path, Node *n, std::string *err) {
+    std::vector<uint8_t> bytes;
+    if (!daifile::read(path.c_str(), &bytes)) return fail(err, n->id + ": cannot read " + path);
+    auto picture = std::make_shared<gputex::Picture>();
+    std::string why;
+    if (!gputex::read_picture(bytes.data(), bytes.size(), picture.get(), &why))
+        return fail(err, n->id + ": " + path + ": " + why);
+    n->picture = picture;
+    return true;
+}
+
 struct Reader {
     Graph &g;
+    const std::string &folder;
 
     void warn(const std::string &what) { g.warnings.push_back(what); }
 
@@ -136,6 +150,12 @@ struct Reader {
         }
     }
 
+    bool picture(const std::string &file, Node *n, std::string *err) {
+        if (file.empty()) return fail(err, n->id + ": an image needs a \"file\"");
+        g.files.push_back(path_in(folder, file));
+        return load_picture(g.files.back(), n, err);
+    }
+
     bool node(const Json &j, std::string *err) {
         Node n;
         n.id = j.str_at("id", "");
@@ -151,6 +171,7 @@ struct Reader {
         n.has_rgb = j.get("rgb") && j.get("rgb")->size() == 3;
         read_rgb(j.get("rgb"), n.rgb);
         locate_params(g.text, &n);
+        if (n.type == "image" && !picture(j.str_at("file", ""), &n, err)) return false;
         check(n);
         g.nodes.push_back(n);
         return true;
@@ -186,11 +207,13 @@ void read_header(const Json &root, Graph *g) {
     g->tiling_m = (float)root.num_at("tiling_m", 1.0);
     if (g->tiling_m <= 0.0f) g->tiling_m = 1.0f;
     g->relief_m = std::max(0.0f, (float)root.num_at("relief_m", 0.0));
+    const Json *detail = root.get("detail");
+    g->detail = detail && detail->type == Json::BOOL && detail->boolean;
 }
 
 } // namespace
 
-bool parse(const char *text, size_t len, Graph *g, std::string *err) {
+bool parse(const char *text, size_t len, const std::string &folder, Graph *g, std::string *err) {
     if (!text || !g) return fail(err, "no text");
     daijson::Document doc;
     std::string why;
@@ -206,7 +229,7 @@ bool parse(const char *text, size_t len, Graph *g, std::string *err) {
     *g = Graph();
     g->text.assign(text, len);
     read_header(*root, g);
-    Reader reader{ *g };
+    Reader reader{ *g, folder };
     for (size_t i = 0; i < nodes->size(); ++i)
         if (!reader.node(*nodes->at(i), err)) return false;
     reader.slot(*out, "base_color", &g->base_color, 0.8f);
@@ -221,7 +244,7 @@ bool parse(const char *text, size_t len, Graph *g, std::string *err) {
 }
 
 bool parse(const char *text, Graph *g, std::string *err) {
-    return parse(text, text ? std::strlen(text) : 0, g, err);
+    return parse(text, text ? std::strlen(text) : 0, "", g, err);
 }
 
 bool read_file(const char *path, std::string *out) {
@@ -239,7 +262,13 @@ bool read_file(const char *path, std::string *out) {
 bool parse_file(const char *path, Graph *g, std::string *err) {
     std::string text;
     if (!path || !read_file(path, &text)) return fail(err, std::string("cannot read ") + (path ? path : "(null)"));
-    return parse(text.c_str(), text.size(), g, err);
+    const size_t slash = std::string(path).find_last_of("/\\");
+    return parse(text.c_str(), text.size(), slash == std::string::npos ? "" : std::string(path, slash), g, err);
+}
+
+std::string path_in(const std::string &folder, const std::string &path) {
+    const bool absolute = path[0] == '/' || path[0] == '\\' || (path.size() > 1 && path[1] == ':');
+    return absolute || folder.empty() ? path : folder + "/" + path;
 }
 
 } // namespace daitex

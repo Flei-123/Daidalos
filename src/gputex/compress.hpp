@@ -12,6 +12,9 @@ const uint32_t ENCODER_VERSION = 1;
 /* `rgba` holds RGBA8 levels, `format` is a block format. */
 TextureData compress(const TextureData &rgba, Format format);
 
+/* The largest level as RGBA8, from any format. */
+std::vector<uint8_t> decompress(const TextureData &texture);
+
 } // namespace gputex
 
 #endif

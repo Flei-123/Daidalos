@@ -44,7 +44,7 @@ The four graphs that ship are `raufaser_wand` (woodchip wallpaper),
 parameters and nodes nobody reads still bake, but they are named.
 
 Templates: `dragon_scales`, `mossy_rock`, `bark`, `needles`, `forest_soil`,
-`rust`. They are compiled in (`src/daitex/library/`), so a name works in every
+`rust`, and `grit`, a detail map. They are compiled in (`src/daitex/library/`), so a name works in every
 working directory.
 
 ---
@@ -132,6 +132,28 @@ Two machines are compared by reading that line, not by diffing a PNG.
   is the first. Filters hand the names on, so a warped `cells` still has an
   `edge`.
 
+* **`"detail": true`** bakes one map, `*_detail.png`, instead of a surface: the
+  close-up grain another material lays over its own maps. Red and green are the
+  lean of the relief, blue is the base colour against its own average.
+  `texture.bake texture=grit.daitex material=rock.daimat` adds it to the material
+  that is there and sets `detail_repeat` from the two tile sizes.
+
+### Pictures
+
+```json
+{ "id": "sign", "type": "image", "file": "signs/stop.png",
+  "params": { "x": 0.25, "y": 0.2, "width": 0.5, "height": 0.5 } },
+{ "id": "where", "type": "image", "kind": "alpha", "file": "signs/stop.png",
+  "params": { "x": 0.25, "y": 0.2, "width": 0.5, "height": 0.5 } },
+{ "id": "painted", "type": "mix", "in": "wall", "in_b": "sign", "fac": "where" }
+```
+
+PNG, JPEG or KTX2 (RGBA8, BC5, BC7), told apart by their bytes; the path is seen
+from the `.daitex`. The picture is stretched over the given share of the tile and
+averaged when it shrinks: `colour` as light, `data` as plain numbers - for
+heights and masks. A missing file is an error that names it. A changed picture
+bakes the maps anew.
+
 ### The nodes
 
 `dai texture.nodes` prints every parameter with its range and meaning; the table
@@ -145,6 +167,7 @@ it reads (`src/daitex/nodes.cpp`) is also the parser's and the inspector's.
 | `scatter` | `needle` `leaf` `chip`, .height .edge .id | single pieces strewn about |
 | `gradient` | `x` `y` `radial` `diag` | a ramp |
 | `brick`, `checker`, `const` | | courses with mortar; 0 and 1; a number or `"rgb"` |
+| `image` | `colour` `data` `alpha` | a picture file, see above |
 | `warp` | | moves `in` about by the grey field `in_b` |
 | `mix` | `mix` `add` `sub` `mul` `min` `max` `screen` `overlay` | `in` and `in_b`, by `factor` or by the `fac` input |
 | `height_blend` | .mask .height .seam | lays one height over another, filling the pits first |

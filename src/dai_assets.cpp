@@ -403,7 +403,7 @@ uint32_t dai_assets_list(dai_assets *a, char *out, uint32_t max, uint32_t stride
                    e == "daidalos" || e == "daimat" ||
                    e == "hpp" || e == "h" || e == "json" ||
                    e == "txt" || e == "md" || e == "png" || e == "jpg" ||
-                   e == "jpeg" || e == "wav" || e == "ogg" ||
+                   e == "jpeg" || e == "ktx2" || e == "wav" || e == "ogg" ||
                    e == "glsl" || e == "vert" || e == "frag" ||
                    // Written by the Localisation window, and invisible here
                    // until this line existed - the SAME fault .daimat had,

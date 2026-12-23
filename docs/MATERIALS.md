@@ -28,7 +28,7 @@ That is the entire pipeline. There is no importer setting to get wrong.
 
 ## What a material is
 
-Exactly four maps and a handful of scalars - the glTF 2.0 metallic-roughness
+Four maps and a handful of scalars - the glTF 2.0 metallic-roughness
 model, which is also what Blender, Substance, Godot, three.js and Unreal's
 import path all speak:
 
@@ -72,6 +72,30 @@ below 0.1. Floors get real reflections from the render effects instead
 
 `dai_material_desc_default()` gives the neutral values, so a partially filled
 description is never a broken one.
+
+### Close up and far away
+
+**Detail map** (`detail_map` in a `.daimat`, `detail_tex` in C): a second, finer
+map that keeps a wall sharp when the camera is close. Linear; R and G lean the
+normal, B brightens or darkens, 0.5 changes nothing. It repeats `detail_repeat`
+times (default 8) within one repeat of the other maps and fades out by itself
+with distance. A `.daitex` with `"detail": true` bakes one, `grit` is a ready one.
+One extra sample, three when projected.
+
+**`anti_tile 1`** shifts the maps from patch to patch, so a large floor shows no
+repeat. For soil, rock, rust; it breaks bricks and tiles apart. Twice the samples.
+
+**Anisotropic filtering** (8x, where the GPU has it) is always on: a road seen at a
+flat angle stays sharp.
+
+World projection hangs a picture upright and unmirrored on every wall.
+
+### Picture files
+
+PNG, JPEG and KTX2 fit every slot and are told apart by their bytes. A KTX2 in BC5
+or BC7 that brings its mips goes to the GPU as it is; otherwise it is unpacked and
+treated like a PNG. Not read: Basis and zstd supercompression, cube maps, other
+formats - they are refused by name. The slot decides the colour space.
 
 ### The UV transform
 
@@ -173,8 +197,7 @@ that the frame actually changes when the model is drawn.
 
 ## Deliberate limits
 
-- **JPEG and KTX2 textures are not decoded.** glTF allows them; the engine
-  ships its own PNG/DEFLATE decoder and no more. A missing decode yields a
+- **No Basis Universal, WebP or supercompressed KTX2.** Such a map yields a
   white texture and a working material, never a failed load.
 - **No skinning, morph targets or animation yet.** They parse past cleanly.
 - **Shear does not survive.** A node's world matrix is decomposed to

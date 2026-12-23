@@ -5,8 +5,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace gputex { struct Picture; }
 
 namespace daitex {
 
@@ -42,6 +45,7 @@ struct Node {
     std::vector<Stop>  stops;
     float rgb[3] = { 0, 0, 0 };   /* const, when it is a colour              */
     bool  has_rgb = false;
+    std::shared_ptr<const gputex::Picture> picture;   /* image: its "file"    */
 };
 
 /* An output slot: a node, or a number where one value covers everything. */
@@ -58,8 +62,10 @@ struct Graph {
     uint32_t    seed = 0;
     float       tiling_m = 1.0f;  /* metres one tile covers                  */
     float       relief_m = 0.0f;  /* metres between height 0 and height 1    */
+    bool        detail = false;   /* bakes to one close-up map, not to a surface */
     std::vector<Node> nodes;
     Slot base_color, occlusion, roughness, metallic, normal, height, emissive;
+    std::vector<std::string> files;   /* the pictures it reads               */
     std::string text;             /* the file, verbatim: see Param::span_at  */
     /* Things that bake but are probably not meant: an unknown node type, a
      * misspelled parameter, a node nobody reads. */
@@ -71,11 +77,14 @@ struct Graph {
 const uint32_t MIN_RESOLUTION = 16, MAX_RESOLUTION = 2048;
 
 /* A graph that cannot mean anything is refused with a reason; one that is only
- * odd gets a warning. */
-bool parse(const char *text, size_t len, Graph *g, std::string *err);
+ * odd gets a warning. Pictures are looked for in `folder`. */
+bool parse(const char *text, size_t len, const std::string &folder, Graph *g, std::string *err);
 bool parse(const char *text, Graph *g, std::string *err);
 bool parse_file(const char *path, Graph *g, std::string *err);
 bool read_file(const char *path, std::string *out);
+
+/* `path` as seen from `folder`; an absolute one stays as it is. */
+std::string path_in(const std::string &folder, const std::string &path);
 
 } // namespace daitex
 

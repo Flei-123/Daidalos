@@ -19,6 +19,9 @@ const std::vector<Template> &templates() {
         { "forest_soil", "Crumbly earth with pebbles and fallen needles",
 #include "library/forest_soil.inc"
         },
+        { "grit", "Close-up grain for rock, soil and concrete; a detail map",
+#include "library/grit.inc"
+        },
         { "rust", "Painted steel, rust eating through, bare metal at the chips",
 #include "library/rust.inc"
         },
@@ -36,8 +39,7 @@ bool load_reference(const std::string &ref, const std::string &base_dir, Graph *
     const bool is_path = ref.size() > extension.size() &&
                          ref.compare(ref.size() - extension.size(), extension.size(), extension) == 0;
     if (is_path) {
-        const bool absolute = ref[0] == '/' || (ref.size() > 1 && ref[1] == ':');
-        return parse_file((absolute || base_dir.empty() ? ref : base_dir + "/" + ref).c_str(), g, err);
+        return parse_file(path_in(base_dir, ref).c_str(), g, err);
     }
     if (const Template *t = find_template(ref)) return parse(t->text, g, err);
     std::string known;

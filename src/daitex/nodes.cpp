@@ -51,6 +51,12 @@ std::vector<NodeType> make_types() {
           { { "rows", 4, 1, 32, 1, "rows" }, { "cols", 4, 1, 32, 1, "columns" } } },
         { "const", "One value, or one colour with \"rgb\".", "", {}, node_const,
           { { "value", 0.5f, 0, 1, 0.01f, "the value" } } },
+        { "image", "A picture file, \"file\" beside the graph: PNG, JPEG or KTX2. colour is averaged as light, data as it is "
+          "(heights, masks); alpha is where the picture covers the tile.",
+          "colour data alpha", {}, node_image,
+          { { "x", 0, 0, 1, 0.01f, "left edge on the tile" }, { "y", 0, 0, 1, 0.01f, "top edge on the tile" },
+            { "width", 1, 0, 1, 0.01f, "share of the tile it covers" },
+            { "height", 1, 0, 1, 0.01f, "share of the tile it covers" } } },
         { "warp", "Moves \"in\" about by the grey field \"in_b\" (0.5 = stays).", "", {}, node_warp,
           { { "strength", 0.05f, 0, 0.5f, 0.005f, "reach in tiles" } } },
         { "mix", "Two images by \"factor\", or pixel by pixel by \"fac\".", "mix add sub mul min max screen overlay", {}, node_mix,

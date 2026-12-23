@@ -2,6 +2,7 @@
 
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
+#include "gputex/picture.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -42,6 +43,11 @@ uint64_t recipe_of(const Graph &g) {
     const std::string head = std::to_string(BAKER_VERSION) + "/" + std::to_string(g.resolution) + "/";
     hash.add(head.data(), head.size());
     hash.add(g.text.data(), g.text.size());
+    for (const Node &n : g.nodes) {
+        if (!n.picture) continue;
+        hash.add(&n.picture->w, sizeof(n.picture->w));
+        hash.add(n.picture->rgba.data(), n.picture->rgba.size());
+    }
     return hash.value();
 }
 
@@ -55,17 +61,19 @@ bool stamped_digest(const std::vector<std::string> &paths, uint64_t recipe, uint
     return true;
 }
 
-bool always(const Graph &) { return true; }
-bool glows(const Graph &g) { return g.glows(); }
+bool is_surface(const Graph &g) { return !g.detail; }
+bool glows(const Graph &g) { return !g.detail && g.glows(); }
+bool is_detail(const Graph &g) { return g.detail; }
 
 } // namespace
 
 const std::vector<MapFile> &map_files() {
     static const std::vector<MapFile> files = {
-        { "_basecolor.png", &Bake::base_color, always },
-        { "_orm.png", &Bake::orm, always },
-        { "_normal.png", &Bake::normal, always },
+        { "_basecolor.png", &Bake::base_color, is_surface },
+        { "_orm.png", &Bake::orm, is_surface },
+        { "_normal.png", &Bake::normal, is_surface },
         { "_emissive.png", &Bake::emissive, glows },
+        { "_detail.png", &Bake::detail, is_detail },
     };
     return files;
 }
@@ -120,10 +128,10 @@ uint64_t digest(const Bake &b) {
     return all.value();
 }
 
-bool preview(const std::string &daitex_path, uint32_t size, std::vector<uint8_t> *out) {
+bool preview(const Graph &g, const std::string &daitex_path, uint32_t size, std::vector<uint8_t> *out) {
     std::vector<uint8_t> pixels;
     uint32_t w = 0, h = 0;
-    if (!daiimg::read_png_file(map_path(daitex_path, "_basecolor.png").c_str(), pixels, &w, &h, nullptr, 0)) return false;
+    if (!daiimg::read_png_file(map_paths(g, daitex_path)[0].c_str(), pixels, &w, &h, nullptr, 0)) return false;
     out->resize((size_t)size * size * 4);
     for (uint32_t y = 0; y < size; ++y)
         for (uint32_t x = 0; x < size; ++x)

@@ -91,10 +91,30 @@ bool inside_assets(const std::string &path, std::string *relative) {
     return true;
 }
 
+// The slots in the order of daitex::map_paths().
+std::vector<char *> slots_of(dai_matfile *m, const daitex::Graph &graph) {
+    if (graph.detail) return { m->detail_map };
+    return { m->base_color_map, m->orm_map, m->normal_map, m->emissive_map };
+}
+
+// The map alone decides, at the size it was drawn at.
+void wear_surface(dai_matfile *m, const daitex::Graph &graph) {
+    m->color = dai_vec3{ 1, 1, 1 };
+    m->roughness = m->metallic = 1;
+    m->emissive = graph.glows() ? 1.0f : 0.0f;
+    m->triplanar = 1;
+    m->triplanar_scale = graph.tiling_m;
+}
+
+// A detail map joins the material that is there; a surface makes a new one.
 bool write_material(const std::string &path, const daitex::Graph &graph, const std::vector<std::string> &maps,
                     std::string *error) {
     dai_matfile material = dai_matfile_default();
-    char *const slots[] = { material.base_color_map, material.orm_map, material.normal_map, material.emissive_map };
+    if (graph.detail && dai_matfile_load(&material, path.c_str(), nullptr, 0) != DAI_OK) {
+        *error = "a detail map needs a material to join, bake a surface into " + path + " first";
+        return false;
+    }
+    const std::vector<char *> slots = slots_of(&material, graph);
     for (size_t i = 0; i < maps.size(); ++i) {
         std::string relative;
         if (!inside_assets(maps[i], &relative) || relative.size() >= DAI_MATFILE_PATH) {
@@ -103,11 +123,8 @@ bool write_material(const std::string &path, const daitex::Graph &graph, const s
         }
         std::memcpy(slots[i], relative.c_str(), relative.size() + 1);
     }
-    material.color = dai_vec3{ 1, 1, 1 };
-    material.roughness = material.metallic = 1;    // the map alone decides
-    material.emissive = graph.glows() ? 1.0f : 0.0f;
-    material.triplanar = 1;
-    material.triplanar_scale = graph.tiling_m;
+    if (!graph.detail) wear_surface(&material, graph);
+    else if (material.triplanar) material.detail_repeat = material.triplanar_scale / graph.tiling_m;
     if (dai_matfile_save(&material, path.c_str()) == DAI_OK) return true;
     *error = "cannot write " + path;
     return false;
@@ -167,7 +184,7 @@ void register_texture_commands() {
     add_command({ "texture.bake", "Brings a texture's PNG maps up to date, and writes a material that wears them.",
                   { texture, resolution,
                     { "out", STRING, false, "path the maps are named after (default: the .daitex file)" },
-                    { "material", STRING, false, ".daimat to write; the maps must lie in the project's assets/" } },
+                    { "material", STRING, false, ".daimat to write, or to add a detail map to; the maps must lie in the project's assets/" } },
                   texture_bake, true });
     add_command({ "texture.render", "Photographs a texture on a ball and a board into one PNG.",
                   { texture, resolution,
