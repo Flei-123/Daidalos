@@ -38,6 +38,10 @@ const uint FLAG_CHECKER = 2u;
 // Tangent frame from screen space derivatives. Saves a vertex attribute and,
 // more importantly, saves every asset from needing baked tangents that must
 // match the engine's convention exactly. (Schueler, ShaderX5.)
+//
+// With y down on screen T and B come out as the NEGATIVE gradients of u and v.
+// Red leans along +u, so T is turned around; maps are +Y up (glTF), so green
+// leans against v and B is right as it is.
 vec3 apply_normal_map(vec3 N, vec3 world, vec2 uv, float strength) {
     vec3 dp1 = dFdx(world), dp2 = dFdy(world);
     vec2 duv1 = dFdx(uv),   duv2 = dFdy(uv);
@@ -47,7 +51,7 @@ vec3 apply_normal_map(vec3 N, vec3 world, vec2 uv, float strength) {
     float inv = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12);
     vec3 n = texture(uNormal, uv).xyz * 2.0 - 1.0;
     n.xy *= strength;
-    return normalize(mat3(T * inv, B * inv, N) * n);
+    return normalize(mat3(-T * inv, B * inv, N) * n);
 }
 
 // ---- world projection (triplanar) ---------------------------------------
@@ -90,8 +94,10 @@ vec3 tri_normal(vec3 N, vec3 p, vec3 sg, vec3 w, float strength) {
     vec3 ny = texture(uNormal, tri_uv_y(p, sg)).xyz * 2.0 - 1.0;
     vec3 nz = texture(uNormal, tri_uv_z(p, sg)).xyz * 2.0 - 1.0;
     nx.xy *= strength; ny.xy *= strength; nz.xy *= strength;
-    // undo the uv flip, so the detail leans the same way on both sides
-    nx.x *= -sg.x; ny.x *= sg.y; ny.y *= -sg.y; nz.x *= sg.z;
+    // undo the uv flip, so the detail leans the same way on both sides; green
+    // leans against v here as well
+    nx.x *= -sg.x; ny.x *= sg.y; nz.x *= sg.z;
+    nx.y = -nx.y;  ny.y *= sg.y; nz.y = -nz.y;
     // whiteout blend: keep the surface normal's own tilt, add the map's
     nx = vec3(nx.xy + N.zy, abs(nx.z) * N.x);
     ny = vec3(ny.xy + N.xz, abs(ny.z) * N.y);

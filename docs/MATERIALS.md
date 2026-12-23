@@ -107,6 +107,10 @@ fragment shader from screen space derivatives instead. Costs a few ALU ops,
 removes an entire class of "the normal map looks inverted on one axis" bugs,
 and means a mesh with only position/normal/uv is always enough.
 
+Normal maps are +Y up as in glTF: red leans along +u, green against +v. The UV
+path and the world projection agree on that; `tests/test_normal_map.cpp` holds
+both to it, also in the water's mirror image.
+
 ### Colour space is not the artist's problem
 
 `dai_render_texture_create(..., srgb)` picks `VK_FORMAT_R8G8B8A8_SRGB` or
