@@ -22,9 +22,42 @@ struct Surface {
     float occlusion;
 };
 
-// Cascade selection by view depth, then a 3x3 PCF tap. The cascade index is
-// chosen from the distance to the camera rather than from the depth buffer, so
-// it stays stable under a moving camera and costs one compare.
+// A tent filter over 3x3 (radius 1) or 5x5 texels in 4 or 9 fetches: the
+// hardware already compares and blends 2x2 texels per fetch, so placing and
+// weighting the fetches between texels covers the same area without reading it
+// again (I. Castano, "Shadow Mapping Summary", as used in The Witness).
+float filtered_shadow(vec2 uv, float texel, float layer, float ref, int radius) {
+    vec2 st = uv / texel;
+    vec2 base = floor(st + 0.5);
+    vec2 f = st + 0.5 - base;
+    base = (base - 0.5) * texel;
+
+    vec2 weight[3], offset[3];
+    int taps = 2;
+    float total = 16.0;
+    if (radius > 1) {
+        weight[0] = 4.0 - 3.0 * f; weight[1] = vec2(7.0); weight[2] = 1.0 + 3.0 * f;
+        offset[0] = (3.0 - 2.0 * f) / weight[0] - 2.0;
+        offset[1] = (3.0 + f) / weight[1];
+        offset[2] = f / weight[2] + 2.0;
+        taps = 3;
+        total = 144.0;
+    } else {
+        weight[0] = 3.0 - 2.0 * f; weight[1] = 1.0 + 2.0 * f;
+        offset[0] = (2.0 - f) / weight[0] - 1.0;
+        offset[1] = f / weight[1] + 1.0;
+    }
+    float s = 0.0;
+    for (int y = 0; y < taps; ++y)
+        for (int x = 0; x < taps; ++x)
+            s += weight[x].x * weight[y].y *
+                 texture(uShadow, vec4(base + vec2(offset[x].x, offset[y].y) * texel, layer, ref));
+    return s / total;
+}
+
+// Cascade selection by view depth. The cascade index is chosen from the
+// distance to the camera rather than from the depth buffer, so it stays stable
+// under a moving camera and costs one compare.
 // The shadow term.
 //
 // Two biases, because there are two different errors to hide. The NORMAL
@@ -92,15 +125,7 @@ float shadow_factor(vec3 world, vec3 N, float ndl) {
     // scale is known.
     float bias = world_per_texel * (0.25 + 1.0 * slope) * depth_per_metre;
 
-    // PCF. The hardware does the compare and the bilinear filtering, so this is
-    // 25 texture fetches (9 at low quality) and no arithmetic - the difference between a
-    // staircase edge and a soft one.
-    float s = 0.0;
-    int k = int(F.quality.x);
-    for (int y = -k; y <= k; ++y)
-        for (int x = -k; x <= k; ++x)
-            s += texture(uShadow, vec4(p.xy + vec2(x, y) * texel, float(c), p.z - bias));
-    return s / float((2 * k + 1) * (2 * k + 1));
+    return filtered_shadow(p.xy, texel, float(c), p.z - bias, int(F.quality.x));
 }
 
 float D_GGX(float ndh, float a) {
