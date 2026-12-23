@@ -16,8 +16,18 @@
 #
 #   because the default win32 thread model has no std::mutex.
 #
-#   ./build_win.sh   ->   build-win/*.exe
+#   ./build_win.sh   ->   build-win/*.exe   and   build/last_win.log
+#
+# The log is written by this run itself (same tee re-entry as build.sh):
+# tools/run_tests.sh checks that it belongs to the .exe and the sources.
 set -e
+
+if [ "${DAI_WIN_LOG:-}" != "1" ]; then
+    cd "$(dirname "$0")"
+    mkdir -p build
+    DAI_WIN_LOG=1 "$0" "$@" 2>&1 | tee build/last_win.log
+    exit "${PIPESTATUS[0]}"
+fi
 
 CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
 MNEMOSYNE=${MNEMOSYNE:-$PWD/../mnemosyne}
