@@ -97,25 +97,20 @@ code; the editor is the separate `libdaidalos_editor.a`, and
 
 ## WebAssembly
 
-The simulation core builds for the web and produces **the same numbers**:
+The simulation core, Talos physics included, builds for the web and produces
+**the same numbers**:
 
 ```bash
-./build_web.sh && node build/web/daidalos_web.js
+./build.sh && EMSDK=/path/to/emsdk ./build_web.sh    # or have em++ on PATH
 ```
 
-```
-backend   : null
-ticks     : 600
-CHECKSUM  : c45b292fa025384e      <- identical to the native build
-rollback  : ok, checksum reproduced
-```
+The last step, `tools/check_web_determinism.sh`, runs 600 ticks with 65 bodies
+and a rollback natively and in WebAssembly, once per physics backend, and fails
+unless the checksums are identical. That is the prerequisite for a browser
+client sharing a rollback session with a native one, and it is only true because
+the tick never reads the clock, the renderer or an unseeded random number.
 
-600 ticks, 65 bodies, a rollback, byte for byte the same checksum as the native
-binary of the same sources. That is the prerequisite for a browser client
-sharing a rollback session with a native one, and it is only true because the
-tick never reads the clock, the renderer or an unseeded random number.
-
-`./build_web.sh` produces three things: the headless self check above, a
+`./build_web.sh` produces three things: the headless self check, a
 **library build** (`daidalos.js` + `.wasm`, MODULARIZE'd, flat C exports) and
 **generated TypeScript declarations** (`daidalos.d.ts`) so a TS client gets
 completions and type errors instead of `any`. Transforms are read straight out

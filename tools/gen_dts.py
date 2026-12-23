@@ -13,7 +13,7 @@ import sys
 API = [
     ("dai_web_create", "number", [("backend", "number"), ("tickHz", "number"),
                                   ("maxBodies", "number"), ("seed", "number")],
-     "Creates a world and returns its pointer. backend 0 = Jolt, 1 = null."),
+     "Creates a world and returns its pointer. backend 0 = Talos, 1 = null."),
     ("dai_web_destroy", "void", [("world", "number")], "Frees the world."),
     ("dai_web_body", "number", [("world", "number"), ("shape", "number"), ("motion", "number"),
                                 ("hx", "number"), ("hy", "number"), ("hz", "number"),
