@@ -136,7 +136,7 @@ Scene build(dai_renderer *r) {
     scatter_forest(&s, tree, dice);
     scatter_rocks(&s, boulder, dice);
     add_fall(&s, -62.0f, -1.0f, dice);
-    add_fall(&s, -128.0f, 1.0f, dice);
+    add_fall(&s, -96.0f, 1.0f, dice);
     add_dragon(&s);
     return s;
 }
@@ -157,10 +157,10 @@ void add_lake(dai_renderer *r, float time) {
     dai_render_water(r, &w);
 }
 
-void set_view(dai_renderer *r, const Scene &scene) {
-    add_lake(r, 3.0f);
-    dai_vec3 eye = { centre_x(22.0f) + 0.5f, 19.0f, 22.0f };
-    dai_vec3 look = { centre_x(-50.0f), 7.0f, -50.0f };
+void set_view(dai_renderer *r, const Scene &scene, float travel) {
+    add_lake(r, 3.0f + travel / 20.0f);
+    dai_vec3 eye = { centre_x(22.0f - travel) + 0.5f, 19.0f, 22.0f - travel };
+    dai_vec3 look = { centre_x(-50.0f - travel), 7.0f, -50.0f - travel };
     dai_render_camera(r, eye, look, { 0, 1, 0 }, 62.0f, 0.5f, 600.0f);
     dai_render_sun(r, { -0.22f, 0.30f, -0.93f }, { 1.0f, 0.68f, 0.40f }, 2.6f);
     dai_render_ambient(r, { 0.23f, 0.34f, 0.55f }, { 0.20f, 0.17f, 0.14f }, 0.75f);

@@ -16,6 +16,28 @@ dai_quality parse_quality(const char *name) {
     return DAI_QUALITY_MEDIUM;
 }
 
+const float kMetresPerFrame = 0.33f;   // 20 m/s at 60 frames per second
+
+// Renders one warm up frame plus `frames` measured ones and prints the cost.
+// The last frame stays in the renderer, at travel 0 when the camera is still.
+bool measure(dai_renderer *r, const gorge::Scene &scene, const char *label, float step, int frames) {
+    double total = 0, worst = 0;
+    for (int i = 0; i <= frames; ++i) {
+        gorge::set_view(r, scene, step * (float)i);
+        if (dai_render_frame(r, scene.instances.data(), (uint32_t)scene.instances.size()) != DAI_OK) {
+            std::fprintf(stderr, "frame failed: %s\n", dai_render_last_error(r));
+            return false;
+        }
+        if (i == 0) continue;
+        total += dai_render_last_ms(r);
+        if (dai_render_last_ms(r) > worst) worst = dai_render_last_ms(r);
+    }
+    std::printf("%-6s %.2f ms/frame (worst %.2f), %u draws, %u triangles, %u instances visible\n", label,
+                total / (frames > 0 ? frames : 1), worst, dai_render_last_draws(r), dai_render_last_triangles(r),
+                dai_render_last_visible(r));
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -35,20 +57,13 @@ int main(int argc, char **argv) {
     dai_render_quality(r, parse_quality(argc > 5 ? argv[5] : "medium"));
     gorge::Scene scene = gorge::build(r);
 
-    double total = 0;
-    for (int i = 0; i <= frames; ++i) {
-        gorge::set_view(r, scene);
-        if (dai_render_frame(r, scene.instances.data(), (uint32_t)scene.instances.size()) != DAI_OK) {
-            std::fprintf(stderr, "frame failed: %s\n", dai_render_last_error(r));
-            return 1;
-        }
-        if (i > 0) total += dai_render_last_ms(r);   // the first frame fills the shadow cache
-    }
-    std::printf("device %s\n%ux%u msaa4: %.2f ms/frame over %d frames, %u draws, %u triangles, %u instances visible\n",
-                dai_render_device_name(r), desc.width, desc.height, total / (frames > 0 ? frames : 1),
-                frames, dai_render_last_draws(r), dai_render_last_triangles(r),
-                dai_render_last_visible(r));
-    bool ok = dai_render_write_png(r, argv[1]) == DAI_OK;
+    std::printf("device %s, %ux%u msaa4, %d frames each\n", dai_render_device_name(r), desc.width, desc.height,
+                frames);
+    // a still camera reuses the cached shadow maps, a flying one does not
+    bool ok = measure(r, scene, "flying", kMetresPerFrame, frames) &&
+              measure(r, scene, "still", 0.0f, frames);
+    if (!ok) return 1;
+    ok = dai_render_write_png(r, argv[1]) == DAI_OK;
     dai_render_destroy(r);
     return ok ? 0 : 1;
 }
