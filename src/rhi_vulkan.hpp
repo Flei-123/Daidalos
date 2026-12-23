@@ -96,6 +96,13 @@ struct MeshEntry {
     uint32_t index_cap = 0;
     uint32_t vertex_cap = 0;
     bool     alive = true;
+    // Largest |x|, |y|, |z| over the vertices: culling and LOD selection must
+    // not assume a mesh fits the unit cube the built in shapes happen to fit.
+    float    extent[3] = { 1, 1, 1 };
+    // Coarser levels of this mesh (their own slots), finest first.
+    uint32_t lod_count = 0;
+    uint32_t lod_mesh[DAI_MAX_LOD_LEVELS - 1] = {};
+    float    lod_screen[DAI_MAX_LOD_LEVELS - 1] = {};
 };
 
 struct GpuBuffer {
@@ -181,6 +188,8 @@ struct dai_renderer {
     uint32_t light_capacity = 0, light_count = 0;
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
+    float    lod_bias = 1.0f;
+    uint32_t last_triangles = 0;
 
     GpuBuffer joints;                 // storage buffer of mat4, all characters
     uint32_t joint_capacity = 0, joint_count = 0;
@@ -262,6 +271,13 @@ struct dai_renderer {
 };
 
 bool vk_init_default_material(dai_renderer *r);
+
+// ---- bounds and levels of detail (src/rhi_vulkan_lod.cpp) ------------------
+void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
+// World space radius of the sphere around the instance's origin that holds it.
+float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
+// The mesh slot to draw for this instance as seen by the first view.
+uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in);
 
 uint32_t vk_find_mem(VkPhysicalDevice p, uint32_t bits, VkMemoryPropertyFlags want);
 bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,

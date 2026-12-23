@@ -309,6 +309,8 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
         std::memcpy((uint32_t *)r->ibo.mapped + e.first_index, indices, (size_t)icount * sizeof(uint32_t));
         e.index_count = icount;
         e.alive = true;
+        e.lod_count = 0;
+        vk_mesh_bounds(&e, verts, vcount);
         return (dai_mesh)slot;
     }
 
@@ -326,6 +328,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     e.index_cap = icount;
     e.vertex_cap = vcount;
     e.alive = true;
+    vk_mesh_bounds(&e, verts, vcount);
     r->vtx_used += vcount;
     r->idx_used += icount;
     r->meshes.push_back(e);
@@ -352,6 +355,8 @@ void dai_render_mesh_destroy(dai_renderer *r, dai_mesh m) {
     e.alive = false;
     e.index_count = 0;                          // draws nothing until reused
     r->free_meshes.push_back(m);
+    for (uint32_t i = 0; i < e.lod_count; ++i) dai_render_mesh_destroy(r, e.lod_mesh[i]);
+    e.lod_count = 0;
 }
 
 uint32_t dai_render_mesh_count(dai_renderer *r) { return r ? (uint32_t)r->meshes.size() : 0; }

@@ -178,6 +178,7 @@ Jwait
     # The post processing chain: its own translation unit for the same reason
     # the frame recorder has one - see the header comment in the file.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_post.cpp -o build/rhi_vulkan_post.o
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_lod.cpp -o build/rhi_vulkan_lod.o
     # Window backend: DAI_WINDOW=x11|wayland|none (default: x11 if available).
     # Exactly one is linked - they define the same four entry points, which is
     # the same "one .cpp per platform" rule the renderer itself follows.
@@ -276,7 +277,7 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_shaders_embed.cpp -o build/dai_shaders_embed.o
 Jwait
     ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
-           build/rhi_vulkan_post.o \
+           build/rhi_vulkan_post.o build/rhi_vulkan_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
            build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o $HUD_OBJS \
@@ -443,6 +444,7 @@ if [ "$VK_OK" = "1" ]; then
     # the frame counter and nothing else. Run here rather than merely built -
     # it needs a device, and this block only runs when there is one.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_postfx.cpp $VKLIBS -o build/test_postfx
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_lod.cpp $VKLIBS -o build/test_lod
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys

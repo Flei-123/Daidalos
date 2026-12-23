@@ -82,11 +82,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     for (uint32_t i = 0; i < count; ++i) {
         if (!r->culling) { visible.push_back(i); continue; }
         const dai_render_instance &in = inst[i];
-        float sx = fabsf(in.scale.x), sy = fabsf(in.scale.y) + fabsf(in.param), sz = fabsf(in.scale.z);
-        float radius = sqrtf(sx*sx + sy*sy + sz*sz);
-        // skinned meshes are posed by joints the CPU does not track here, so
-        // they get a generous radius rather than a wrong one
-        if (in.joint_count) radius *= 4.0f;
+        float radius = vk_instance_radius(r, in);
         bool in_frustum = true;
         for (int p = 0; p < 6 && in_frustum; ++p) {
             float d = planes[p][0]*in.position.x + planes[p][1]*in.position.y +
@@ -106,14 +102,16 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     // culling it made shadows pop at the frame edge. The COLOUR section after
     // it uses the camera-culled list. Both sorted by (material, mesh), so
     // every pair is exactly one draw call.
+    std::vector<uint32_t> drawn(total_input);
+    for (uint32_t i = 0; i < total_input; ++i) drawn[i] = vk_select_lod(r, inst[i]);
     auto key = [&](uint32_t i) {
-        uint32_t m = inst[i].mesh < r->meshes.size() ? inst[i].mesh : (uint32_t)DAI_MESH_BOX;
+        uint32_t m = drawn[i];
         uint32_t mat = inst[i].material < r->materials.size() ? inst[i].material : 0u;
         return ((uint64_t)mat << 20) | m;
     };
     auto normalized = [&](uint32_t i) {
         dai_render_instance v = inst[i];
-        if (v.mesh >= r->meshes.size()) v.mesh = DAI_MESH_BOX;
+        v.mesh = drawn[i];
         if (v.roughness <= 0.0f) v.roughness = 1.0f;
         if (v.material >= r->materials.size()) v.material = 0;
         return v;
@@ -548,6 +546,8 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
     r->last_draws = (uint32_t)ranges.size() + cascades_drawn;
+    r->last_triangles = 0;
+    for (const Range &g : ranges) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
     r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
     return DAI_OK;

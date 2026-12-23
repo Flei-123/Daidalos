@@ -122,6 +122,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   file(GLOB DAI_HUD_SOURCES src/hud/*.cpp)
   set(DAI_VK_SOURCES
     src/rhi_vulkan.cpp src/rhi_vulkan_frame.cpp src/rhi_vulkan_texture.cpp
+    src/rhi_vulkan_post.cpp src/rhi_vulkan_lod.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp
     src/dai_gltf.cpp src/dai_gltf_geom.cpp src/dai_fracture.cpp src/dai_gltf_write.cpp

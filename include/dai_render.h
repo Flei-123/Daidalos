@@ -90,6 +90,40 @@ DAI_API void     dai_render_mesh_destroy(dai_renderer *r, dai_mesh m);
 DAI_API uint32_t dai_render_mesh_live(dai_renderer *r);
 DAI_API uint32_t dai_render_mesh_tris(dai_renderer *r, dai_mesh m);
 
+/* ---- levels of detail -------------------------------------------------- */
+
+#define DAI_MAX_LOD_LEVELS 4
+
+/* One level of detail as plain CPU data. This is the hand over format between
+ * whatever simplifies a mesh and the renderer: a producer fills an array of
+ * these, finest first, and never needs the renderer to do it.
+ *
+ * `screen_size` is the fraction of the view height the instance's bounding
+ * sphere covers (its diameter). The level is drawn once that fraction falls
+ * BELOW the value, so it is independent of scale, field of view and
+ * resolution. Level 0 is the full mesh and its screen_size is ignored; the
+ * following ones must be > 0 and strictly decreasing. */
+typedef struct dai_mesh_lod_level {
+    const dai_vertex *vertices;
+    uint32_t          vertex_count;
+    const uint32_t   *indices;
+    uint32_t          index_count;
+    float             screen_size;
+} dai_mesh_lod_level;
+
+/* Uploads 1..DAI_MAX_LOD_LEVELS levels and returns ONE handle. Instances name
+ * that handle and the renderer picks the level per instance and frame, from
+ * the camera of the first view only - nothing about it is remembered between
+ * frames, so a replay draws the same levels. dai_render_mesh_destroy on the
+ * handle frees every level. Returns 0 (DAI_MESH_BOX) on failure. */
+DAI_API dai_mesh dai_render_mesh_create_lods(dai_renderer *r, const dai_mesh_lod_level *levels,
+                                             uint32_t count);
+/* Scales every screen_size threshold: 1 = as authored, 2 = switch to coarser
+ * levels twice as early (cheaper), 0.5 = keep detail longer. */
+DAI_API void     dai_render_lod_bias(dai_renderer *r, float bias);
+/* Triangles submitted by the last frame, shadow passes excluded. */
+DAI_API uint32_t dai_render_last_triangles(dai_renderer *r);
+
 /* ---- textures and materials -------------------------------------------- */
 
 /* A texture handle. 0 is a 1x1 white texture that always exists, so a material
