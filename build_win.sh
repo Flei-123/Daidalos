@@ -79,7 +79,7 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 echo "-- engine"
 CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update \
-      physics_null"
+      dai_material dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
 CORE="$CORE dai_script"
@@ -129,7 +129,8 @@ x86_64-w64-mingw32-ar rs "$OUT/libdaidalos.a" $HUD_OBJS
 
 echo "-- editor"
 EDITOR_OBJS=""
-for f in dai_editor dai_dock dai_editor_ui; do
+for f in dai_editor dai_dock dai_editor_ui dai_show dai_show_sample dai_show_assign \
+         dai_show_plan dai_show_check dai_show_export dai_show_ui; do
     $CXX $FLAGS $ARCH $TALOS_DEFS -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     EDITOR_OBJS="$EDITOR_OBJS $OUT/$f.o"
 done
