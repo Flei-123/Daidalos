@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The modelling core as its own archive: recipe -> mesh -> textures -> glTF.
-# No renderer, no editor. Called by build.sh after build_daitex.sh; CXX and
+# No renderer, no editor. Called by build.sh after build_texture_objs.sh; CXX and
 # FLAGS come from there.
 #
 #   tools/build_model_lib.sh      -> build/libdaidalos_model.a
@@ -20,7 +20,7 @@ mkdir -p "$OUT"
 . tools/parallel.sh
 
 for f in src/modelling/*.cpp src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp \
-         src/dai_image.cpp src/dai_inflate.cpp; do
+         src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp; do
     # shellcheck disable=SC2086
     J $CXX $FLAGS $ARCH -Iinclude -Isrc $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"
 done
@@ -29,4 +29,4 @@ for f in thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do
     J $CXX $FLAGS $ARCH -w $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"
 done
 Jwait
-ar rcs build/libdaidalos_model.a "$OUT"/*.o build/daitex/*.o
+ar rcs build/libdaidalos_model.a "$OUT"/*.o build/textures/*.o

@@ -267,6 +267,13 @@ def textures(dai, out_dir):
     again = dai.ok("texture.bake", texture="bark", resolution=64, out=os.path.join(out_dir, "loose.daitex"))
     check(baked["digest"] == again["digest"] and baked["warnings"] == [] and len(baked["maps"]) == 3
           and all(os.path.isfile(path) for path in baked["maps"]), "texture.bake writes the maps: %s" % baked)
+    kept = dai.ok("texture.bake", texture=graph, resolution=64)
+    os.remove(baked["maps"][1])
+    repaired = dai.ok("texture.bake", texture=graph, resolution=64)
+    larger = dai.ok("texture.bake", texture=graph, resolution=128)
+    check([baked["baked"], kept["baked"], repaired["baked"], larger["baked"]] == [True, False, True, True]
+          and kept["digest"] == repaired["digest"] == baked["digest"] != larger["digest"],
+          "maps are baked again only when they are missing or out of date: %s" % kept)
     with open(material) as f:
         text = f.read()
     check("base_color_map trunk_basecolor.png" in text and "triplanar 1" in text, "the material wears them: %s" % text)

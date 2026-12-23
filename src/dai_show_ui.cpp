@@ -13,6 +13,7 @@
 #include "dai_show_ui.h"
 
 #include "dai_dock.h"
+#include "dai_png.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -656,15 +657,6 @@ struct dai_show_ui {
     float img_edit_w       = 60.0f;
     float img_edit_th      = 128.0f;
 };
-
-// The image readers live in the renderer's library (dai_inflate / dai_jpeg);
-// declared here the way rhi_vulkan_texture.cpp declares them.
-namespace daiimg {
-bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
-                   char *err, size_t err_len);
-bool read_jpeg_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
-                    char *err, size_t err_len);
-}
 
 namespace {
 

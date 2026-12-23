@@ -285,7 +285,7 @@ void test_templates() {
 // The contract that lets maps be compared across machines: the same bytes from
 // one core and from many, and the same bytes as when this line was written.
 void test_the_same_bytes_from_any_number_of_cores() {
-    const uint64_t SCALES_AT_128 = 0x04a4e67829335bcfull;
+    const uint64_t SCALES_AT_128 = 0x5754b81d3ecfc23eull;
     for (const daitex::Template &t : daitex::templates()) {
         daitex::Graph g;
         daitex::load_reference(t.name, "", &g, nullptr);
@@ -301,9 +301,35 @@ void test_the_same_bytes_from_any_number_of_cores() {
         CHECK(digests[0] == digests[1] && digests[0] == digests[2], "%s depends on the number of cores", t.name);
         if (!std::strcmp(t.name, "dragon_scales"))
             CHECK(digests[0] == SCALES_AT_128, "dragon_scales bakes to %016llx: a change to the baker changes every "
-                  "baked map. If that is meant, put the new number here.", (unsigned long long)digests[0]);
+                  "baked map. If that is meant, raise BAKER_VERSION in maps.cpp and put the new number here.", (unsigned long long)digests[0]);
     }
     daipar::set_workers(0);
+}
+
+void test_only_a_change_is_baked() {
+    const std::string path = "build/daitex_change.daitex";
+    const std::string node = R"({ "id": "n", "type": "noise", "params": { "cells": 4 } })";
+    daitex::Graph g = parsed(graph(node, R"("base_color": "n")"));
+    for (const std::string &map : daitex::map_paths(g, path)) std::remove(map.c_str());
+    auto bakes = [&](const daitex::Graph &wanted) {
+        daitex::MapsResult result;
+        std::string err;
+        CHECK(daitex::update_maps(wanted, path, &result, &err), "%s", err.c_str());
+        daitex::Bake b;
+        daitex::bake(wanted, &b);
+        CHECK(result.digest == daitex::digest(b), "the stamp names another digest");
+        return result.baked;
+    };
+    CHECK(bakes(g) && !bakes(g), "a graph is baked once");
+    std::remove(daitex::map_paths(g, path)[2].c_str());
+    CHECK(bakes(g) && !bakes(g), "a missing map is baked again");
+    daitex::Graph glowing = parsed(graph(node, R"("base_color": "n", "emissive": "n")"));
+    CHECK(daitex::map_paths(glowing, path).size() == 4 && bakes(glowing) && !bakes(glowing), "a changed graph is baked");
+    glowing.resolution = 32;
+    CHECK(bakes(glowing) && !bakes(glowing), "another resolution is baked");
+    std::vector<uint8_t> small;
+    CHECK(daitex::preview(path, 8, &small) && small.size() == 8 * 8 * 4, "no preview from the files");
+    for (const std::string &map : daitex::map_paths(glowing, path)) std::remove(map.c_str());
 }
 
 }  // namespace
@@ -322,6 +348,7 @@ int main() {
     test_odd_graphs_are_named();
     test_templates();
     test_the_same_bytes_from_any_number_of_cores();
+    test_only_a_change_is_baked();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

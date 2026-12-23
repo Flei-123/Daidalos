@@ -91,7 +91,8 @@ dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)
 dai_test(test_play     tests/test_play.cpp)
 dai_test(test_cam      tests/test_cam.cpp)
-dai_test(test_image    tests/test_image.cpp src/dai_inflate.cpp)
+dai_test(test_image    tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
+dai_test(test_deflate  tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
 dai_test(test_font     tests/test_font.cpp src/dai_font.cpp)
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
@@ -106,7 +107,11 @@ add_executable(hello_daidalos examples/hello_daidalos.cpp)
 target_link_libraries(hello_daidalos PRIVATE daidalos)
 target_compile_options(hello_daidalos PRIVATE ${DAI_FLAGS})
 
-# ---- texture baker: shared by the renderer and the modelling core ----------------
+# ---- textures: baker and GPU formats, shared by the renderer and the modelling core
+file(GLOB GPUTEX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/gputex/*.cpp)
+add_library(daidalos_gputex OBJECT ${GPUTEX_SOURCES})
+target_include_directories(daidalos_gputex PRIVATE include src)
+target_compile_options(daidalos_gputex PRIVATE ${DAI_FLAGS})
 file(GLOB DAITEX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/daitex/*.cpp)
 add_library(daidalos_daitex OBJECT ${DAITEX_SOURCES})
 target_include_directories(daidalos_daitex PRIVATE include src)
@@ -122,9 +127,10 @@ add_library(daidalos_model STATIC
   src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
   src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
   src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
-  src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_inflate.cpp
+  src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp
+  src/dai_jpeg.cpp
   thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
-  thirdparty/xatlas/xatlas.cpp $<TARGET_OBJECTS:daidalos_daitex>)
+  thirdparty/xatlas/xatlas.cpp $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
 target_include_directories(daidalos_model PUBLIC include
   PRIVATE src thirdparty/meshoptimizer thirdparty/xatlas)
 # xatlas single threaded: its scheduler would make the output depend on timing.

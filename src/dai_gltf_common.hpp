@@ -23,6 +23,7 @@
 
 #include "dai_gltf.h"
 #include "dai_json.hpp"
+#include "dai_png.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -31,11 +32,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-
-namespace daiimg {
-bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
-              uint32_t *w, uint32_t *h, char *err, size_t err_len);
-}
 
 namespace {
 

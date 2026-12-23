@@ -99,7 +99,7 @@ bool evaluate(const Graph &g, Surface *out) {
     out->size = g.resolution;
     out->tiling_m = g.tiling_m;
     out->relief_m = g.relief_m;
-    out->glows = g.emissive.is_node || g.emissive.value > 0.0f;
+    out->glows = g.glows();
     fill(g.base_color, images, out->base_color);
     fill(g.occlusion, images, out->occlusion);
     fill(g.roughness, images, out->roughness);

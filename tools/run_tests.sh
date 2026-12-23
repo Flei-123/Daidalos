@@ -49,6 +49,7 @@ if ! bash tools/check_core_headless.sh; then GATE_FAIL=1; fi
 SUITES="
 test_daidalos
 test_image
+test_deflate
 test_merge
 test_save
 test_input
@@ -82,6 +83,7 @@ test_editor_ui
 test_window_two
 test_daitex
 test_daitex_surfaces
+test_gputex
 test_gltf_headless
 test_ui_headless
 test_viewport_headless

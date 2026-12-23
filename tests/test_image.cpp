@@ -6,19 +6,13 @@
 //
 //   ./build/test_image /tmp/pngfix
 
+#include "dai_png.hpp"
+
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <vector>
 #include <string>
-
-namespace daiimg {
-bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
-                   char *err, size_t err_len);
-bool read_jpeg_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
-                    char *err, size_t err_len);
-bool inflate_zlib(const uint8_t *data, size_t size, std::vector<uint8_t> &out);
-}
 
 static int g_fail = 0, g_pass = 0;
 

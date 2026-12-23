@@ -57,6 +57,14 @@ static bool bake_text(const std::string &text, daitex::Bake *b, std::string *err
     return daitex::bake(g, b);
 }
 
+// A real bake even when an earlier run left its maps behind.
+static bool bake_files(const daitex::Graph &g, const std::string &path) {
+    for (const std::string &map : daitex::map_paths(g, path)) std::remove(map.c_str());
+    daitex::MapsResult result;
+    std::string err;
+    return daitex::update_maps(g, path, &result, &err) && result.baked;
+}
+
 static bool read_all(const std::string &path, std::vector<uint8_t> *out) {
     FILE *f = std::fopen(path.c_str(), "rb");
     if (!f) return false;
@@ -162,8 +170,9 @@ int main(int argc, char **argv) {
         // the files were written from.
         std::string p1 = g_out + "/daitex_det_a.daitex";
         std::string p2 = g_out + "/daitex_det_b.daitex";
-        CHECK(daitex::write_maps(a, p1, &err), "could not write the maps: %s", err.c_str());
-        CHECK(daitex::write_maps(b, p2, &err), "could not write the maps: %s", err.c_str());
+        daitex::Graph reference;
+        CHECK(daitex::parse(text.c_str(), &reference, &err), "%s", err.c_str());
+        CHECK(bake_files(reference, p1) && bake_files(reference, p2), "could not write the maps");
         const char *suffix[3] = { "_basecolor.png", "_orm.png", "_normal.png" };
         for (int i = 0; i < 3; ++i) {
             std::vector<uint8_t> f1, f2;
@@ -414,7 +423,7 @@ int main(int argc, char **argv) {
 
             // written, re-read, and identical when baked again
             std::string out = g_out + "/daitex_" + NAMES[i] + ".daitex";
-            CHECK(daitex::write_maps(bakes[i], out, &err), "%s: %s", NAMES[i], err.c_str());
+            CHECK(bake_files(g, out), "%s: the maps were not written", NAMES[i]);
             daitex::Bake again;
             CHECK(daitex::bake(g, &again) && daitex::digest(again) == dig[i],
                   "%s does not bake to the same picture twice", NAMES[i]);

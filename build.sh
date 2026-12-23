@@ -135,7 +135,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_syn
 Jwait
 
 # The texture baker goes into two archives, so its objects come first.
-CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_daitex.sh
+CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_texture_objs.sh
 
 # THREE layers. The core is what a game and an agent link; the editor is a
 # separate archive on top that nothing below it may know about
@@ -235,6 +235,7 @@ Jwait
     esac
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_meshgen.cpp      -o build/dai_meshgen.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_image.cpp        -o build/dai_image.o
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_deflate.cpp      -o build/dai_deflate.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_inflate.cpp      -o build/dai_inflate.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_jpeg.cpp         -o build/dai_jpeg.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_json.cpp         -o build/dai_json.o
@@ -284,10 +285,10 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_shaders_embed.cpp -o build/dai_shaders_embed.o
 Jwait
     rm -f build/libdaidalos_vk.a
-    ar rcs build/libdaidalos_vk.a $RHI_OBJS build/daitex/*.o \
+    ar rcs build/libdaidalos_vk.a $RHI_OBJS build/textures/*.o \
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
-           $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
+           $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
            build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o $HUD_OBJS \
            build/dai_native.o build/dai_native_header.o build/dai_tr.o \
            build/dai_strings.o
@@ -404,6 +405,7 @@ Jwait
 echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
@@ -416,6 +418,7 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_gputex.cpp build/libdaidalos_model.a -o build/test_gputex
 J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
 # really". Run here rather than merely built: three of the four are measurements

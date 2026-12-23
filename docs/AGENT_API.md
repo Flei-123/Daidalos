@@ -276,7 +276,7 @@ Positions in the running game, with a state checksum.
 
 ## texture.bake
 
-Bakes a texture into PNG maps, and into a material that wears them.
+Brings a texture's PNG maps up to date, and writes a material that wears them.
 
 - `texture*` (string): .daitex file or the name of a template
 - `resolution` (integer): pixels per side instead of the graph's own, 16..2048

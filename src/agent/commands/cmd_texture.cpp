@@ -63,29 +63,23 @@ Result texture_new(const Args &args) {
     return Result::success(Json::object().set("texture", out).set("template", found->name));
 }
 
-struct Baked {
-    daitex::Graph graph;
-    daitex::Bake maps;
-};
-
-Result bake_texture(const Args &args, Baked *baked) {
+Result load_texture(const Args &args, daitex::Graph *graph) {
     std::string error;
-    if (!daitex::load_reference(args.str("texture"), "", &baked->graph, &error))
-        return Result::fail(code::BAD_PARAM, error);
-    baked->graph.resolution = (uint32_t)args.integer("resolution", (int)baked->graph.resolution);
-    if (baked->graph.resolution < daitex::MIN_RESOLUTION || baked->graph.resolution > daitex::MAX_RESOLUTION)
+    if (!daitex::load_reference(args.str("texture"), "", graph, &error)) return Result::fail(code::BAD_PARAM, error);
+    const int resolution = args.integer("resolution", (int)graph->resolution);
+    if (resolution < (int)daitex::MIN_RESOLUTION || resolution > (int)daitex::MAX_RESOLUTION)
         return Result::fail(code::BAD_PARAM, "resolution must be 16..2048");
-    if (!daitex::bake(baked->graph, &baked->maps)) return Result::fail(code::BAD_PARAM, "the graph bakes to nothing");
+    graph->resolution = (uint32_t)resolution;
     return Result();
 }
 
-Json describe(const Baked &baked) {
-    char digest[17];
-    std::snprintf(digest, sizeof(digest), "%016llx", (unsigned long long)daitex::digest(baked.maps));
+Json describe(const daitex::Graph &graph, uint64_t digest) {
+    char text[17];
+    std::snprintf(text, sizeof(text), "%016llx", (unsigned long long)digest);
     Json warnings = Json::array();
-    for (const std::string &warning : baked.graph.warnings) warnings.push(warning);
-    return Json::object().set("resolution", baked.maps.size).set("tiling_m", (double)baked.graph.tiling_m)
-        .set("digest", digest).set("warnings", warnings);
+    for (const std::string &warning : graph.warnings) warnings.push(warning);
+    return Json::object().set("resolution", graph.resolution).set("tiling_m", (double)graph.tiling_m)
+        .set("digest", text).set("warnings", warnings);
 }
 
 // Materials name their maps relative to the project's assets folder.
@@ -97,15 +91,13 @@ bool inside_assets(const std::string &path, std::string *relative) {
     return true;
 }
 
-bool write_material(const std::string &path, const std::string &maps_base, const Baked &baked, std::string *error) {
+bool write_material(const std::string &path, const daitex::Graph &graph, const std::vector<std::string> &maps,
+                    std::string *error) {
     dai_matfile material = dai_matfile_default();
     char *const slots[] = { material.base_color_map, material.orm_map, material.normal_map, material.emissive_map };
-    const std::vector<daitex::MapFile> &files = daitex::map_files();
-    for (size_t i = 0; i < files.size(); ++i) {
-        if ((baked.maps.*(files[i].pixels)).empty()) continue;
+    for (size_t i = 0; i < maps.size(); ++i) {
         std::string relative;
-        if (!inside_assets(daitex::map_path(maps_base, files[i].suffix), &relative) ||
-            relative.size() >= DAI_MATFILE_PATH) {
+        if (!inside_assets(maps[i], &relative) || relative.size() >= DAI_MATFILE_PATH) {
             *error = "a material needs its maps in the project's assets/ folder, and a path under 160 letters";
             return false;
         }
@@ -113,9 +105,9 @@ bool write_material(const std::string &path, const std::string &maps_base, const
     }
     material.color = dai_vec3{ 1, 1, 1 };
     material.roughness = material.metallic = 1;    // the map alone decides
-    material.emissive = baked.maps.emissive.empty() ? 0.0f : 1.0f;
+    material.emissive = graph.glows() ? 1.0f : 0.0f;
     material.triplanar = 1;
-    material.triplanar_scale = baked.graph.tiling_m;
+    material.triplanar_scale = graph.tiling_m;
     if (dai_matfile_save(&material, path.c_str()) == DAI_OK) return true;
     *error = "cannot write " + path;
     return false;
@@ -125,18 +117,19 @@ Result texture_bake(const Args &args) {
     const std::string texture = args.str("texture");
     if (!args.has("out") && !names_graph(texture))
         return Result::fail(code::BAD_PARAM, "a template needs out, the path its maps are named after");
-    Baked baked;
-    const Result result = bake_texture(args, &baked);
+    daitex::Graph graph;
+    const Result result = load_texture(args, &graph);
     if (!result.ok) return result;
     const std::string base = args.str("out", texture);
+    daitex::MapsResult maps;
     std::string error;
-    if (!daitex::write_maps(baked.maps, base, &error)) return Result::fail(code::IO, error);
-    Json out = describe(baked), files = Json::array();
-    for (const daitex::MapFile &file : daitex::map_files())
-        if (!(baked.maps.*(file.pixels)).empty()) files.push(daitex::map_path(base, file.suffix));
-    out.set("maps", files);
+    if (!daitex::update_maps(graph, base, &maps, &error)) return Result::fail(code::IO, error);
+    const std::vector<std::string> paths = daitex::map_paths(graph, base);
+    Json out = describe(graph, maps.digest), files = Json::array();
+    for (const std::string &path : paths) files.push(path);
+    out.set("baked", maps.baked).set("maps", files);
     if (args.has("material")) {
-        if (!write_material(args.str("material"), base, baked, &error)) return Result::fail(code::BAD_PARAM, error);
+        if (!write_material(args.str("material"), graph, paths, &error)) return Result::fail(code::BAD_PARAM, error);
         out.set("material", args.str("material"));
     }
     return Result::success(out);
@@ -146,18 +139,20 @@ Result texture_render(const Args &args) {
     const int width = args.integer("width", DEFAULT_WIDTH), height = args.integer("height", DEFAULT_HEIGHT);
     if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE)
         return Result::fail(code::BAD_PARAM, "width/height must be 16..4096");
-    Baked baked;
-    const Result result = bake_texture(args, &baked);
+    daitex::Graph graph;
+    const Result result = load_texture(args, &graph);
     if (!result.ok) return result;
+    daitex::Bake maps;
+    if (!daitex::bake(graph, &maps)) return Result::fail(code::BAD_PARAM, "the graph bakes to nothing");
     TextureStage stage;
     std::string error;
     if (!stage.open(width, height, args.str("effects"), &error))
         return Result::fail(code::RENDER, error);
     ContactSheet picture(width, height, 1, 1);
-    if (!stage.dress(baked.maps, baked.graph.tiling_m, &error)) return Result::fail(code::RENDER, error);
+    if (!stage.dress(maps, graph.tiling_m, &error)) return Result::fail(code::RENDER, error);
     if (!stage.draw(picture.pixels)) return Result::fail(code::RENDER, "cannot read the picture back");
     if (!picture.write(args.str("out"))) return Result::fail(code::IO, "cannot write " + args.str("out"));
-    return Result::success(describe(baked).set("image", args.str("out")));
+    return Result::success(describe(graph, daitex::digest(maps)).set("image", args.str("out")));
 }
 
 void register_texture_commands() {
@@ -169,7 +164,7 @@ void register_texture_commands() {
                   { { "template", STRING, true, "name from texture.templates" },
                     { "out", STRING, true, ".daitex file to write" } },
                   texture_new, true });
-    add_command({ "texture.bake", "Bakes a texture into PNG maps, and into a material that wears them.",
+    add_command({ "texture.bake", "Brings a texture's PNG maps up to date, and writes a material that wears them.",
                   { texture, resolution,
                     { "out", STRING, false, "path the maps are named after (default: the .daitex file)" },
                     { "material", STRING, false, ".daimat to write; the maps must lie in the project's assets/" } },

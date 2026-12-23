@@ -36,7 +36,7 @@ The four graphs that ship are `raufaser_wand` (woodchip wallpaper),
 | `texture.templates` | the surfaces that ship with the engine |
 | `texture.nodes` | every node type with its channels, parameters and ranges |
 | `texture.new template=bark out=bark.daitex` | a template as a file to edit |
-| `texture.bake texture=bark.daitex material=bark.daimat` | the maps, and a material that wears them |
+| `texture.bake texture=bark.daitex material=bark.daimat` | brings the maps up to date, and writes a material that wears them |
 | `texture.render texture=bark.daitex out=bark.png` | a picture on a ball and a board |
 
 `texture` is a `.daitex` path or a template's name. `texture.bake` and
@@ -54,7 +54,7 @@ working directory.
 **Deterministic.** Same graph plus same seed = bit identical PNG bytes, on
 every machine, every run and **any number of cores**. There is no clock, no
 `rand()` and no libm transcendental in the evaluation, the compiler may not fuse
-multiplications and additions (`tools/build_daitex.sh`), and rows baked in
+multiplications and additions (`tools/build_texture_objs.sh`), and rows baked in
 parallel never read each other: the only randomness is an integer hash
 of the lattice coordinate and the seed, integer powers are repeated
 multiplication, and the one place that needs `x^e` (the levels gamma) uses
@@ -71,8 +71,12 @@ no larger than the second.
 
 **Baked on load and on change, never per frame.** The editor's seam
 (`include/dai_daitex_host.inl`) walks the project's Assets folder twice a
-second, bakes a graph whose mtime moved or whose `_basecolor.png` is missing,
-and bakes at most one per poll. The console line it prints carries the digest:
+second and bakes at most one graph per poll. What decides is the content, not the
+clock: every baked PNG carries a stamp (a `tEXt` chunk `daitex`) with a hash of
+the graph, its resolution and the baker's version, and maps whose stamps match
+are left alone. A fresh checkout or a copied project bakes nothing;
+`texture.bake` answers `"baked": false` then. The console line of a bake carries
+the digest:
 
 ```
 daitex: baked projects/Untitled/assets/textures/beton.daitex  256x256  digest 7d865afad2d81a24

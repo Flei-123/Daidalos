@@ -1,14 +1,41 @@
-// PNG encoding in memory, for files that embed pictures (glTF).
+// Pictures in files and in memory: PNG in and out, JPEG in.
 #ifndef DAI_PNG_HPP
 #define DAI_PNG_HPP
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace daiimg {
 
+/* A note inside the file, for tools: a tEXt chunk in front of the pixels. */
+struct PngText {
+    std::string key, value;
+};
+
 /* 8 bit RGB from tightly packed RGBA rows; alpha is dropped. */
-std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h);
+std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text = nullptr);
+bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text = nullptr);
+
+/* The note with this key without reading the pixels, or nothing. */
+std::string read_png_text(const char *path, const std::string &key);
+
+/* PNG or JPEG, told apart by their first bytes, as RGBA8. */
+bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
+              size_t err_len);
+bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
+                   size_t err_len);
+
+bool read_jpeg(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
+               size_t err_len);
+bool read_jpeg_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
+                    size_t err_len);
+
+/* The packed bytes of a zlib stream, src/dai_inflate.cpp. */
+bool inflate_zlib(const uint8_t *data, size_t size, std::vector<uint8_t> &out);
+
+bool write_ppm_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
 
 } // namespace daiimg
 

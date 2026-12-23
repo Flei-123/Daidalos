@@ -7,7 +7,7 @@
  *     if (!daitex::parse_file("assets/textures/rust.daitex", &g, &err)) ...
  *     daitex::Bake b;
  *     daitex::bake(g, &b);                       // RGBA8 maps
- *     daitex::write_maps(b, path, &err);         // the PNGs beside the graph
+ *     daitex::update_maps(g, path, &maps, &err); // the PNGs beside the graph
  *
  * Same graph plus same seed = the same bits on every machine, on any number of
  * cores. Node graphs are an authoring tool; the renderer consumes maps.

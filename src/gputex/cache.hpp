@@ -1,0 +1,25 @@
+// Compressed textures on disk, named by what they were made from. Compressing
+// takes a moment, so it is done once per picture and machine.
+#ifndef DAI_GPUTEX_CACHE_HPP
+#define DAI_GPUTEX_CACHE_HPP
+
+#include "texture_data.hpp"
+
+#include <string>
+
+namespace gputex {
+
+/* DAI_TEXTURE_CACHE names the folder, or is "off". Otherwise the user's cache
+ * folder; empty when there is none. */
+std::string cache_dir();
+
+/* Identifies a result: the source bytes, what they are for, how it is made. */
+std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose);
+
+bool cache_load(const std::string &key, TextureData *out);
+/* Failing to store is no error: the texture is made again next time. */
+void cache_store(const std::string &key, const TextureData &texture);
+
+} // namespace gputex
+
+#endif

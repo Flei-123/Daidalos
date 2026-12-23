@@ -87,7 +87,7 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 # physics_null is always in: dai_engine falls back to it and the linker wants
 # the symbol either way. dai_audio.cpp is compiled separately below.
 echo "-- engine"
-CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
+CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_deflate dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update \
       dai_material dai_effects dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
@@ -125,10 +125,15 @@ OBJS="$OBJS $OUT/dai_audio.o"
 python3 tools/embed_native.py include/dai_native.h "$OUT/dai_native_header.cpp"
 $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$OUT/dai_native_header.cpp" -o "$OUT/dai_native_header.o"
 OBJS="$OBJS $OUT/dai_native_header.o"
-# The texture baker. No fused multiply-add, as in tools/build_daitex.sh.
+# The texture baker. No fused multiply-add, as in tools/build_texture_objs.sh.
 for f in src/daitex/*.cpp; do
     o="$OUT/daitex_$(basename "$f" .cpp).o"
     $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c "$f" -o "$o"
+    OBJS="$OBJS $o"
+done
+for f in src/gputex/*.cpp; do
+    o="$OUT/gputex_$(basename "$f" .cpp).o"
+    $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
     OBJS="$OBJS $o"
 done
 # The modelling core and its two vendored libraries (THIRD_PARTY.md).

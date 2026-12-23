@@ -1,264 +1,159 @@
-// Image output for the renderer: PPM (trivial) and PNG.
+// Image output: PNG and PPM. No zlib and no third party header; the compressor
+// is src/dai_deflate.cpp, the reader src/dai_inflate.cpp.
 //
-// The PNG writer carries its own deflate, so it still needs no zlib and no
-// third party header - but it no longer STORES the data.
-//
-// Uncompressed was the original trade: "files are bigger, the engine has zero
-// image dependencies". The bill arrived somewhere else. A 1280x720 screenshot
-// was 2.7 MB - exactly width*height*3 plus headers - and this repository keeps
-// its evidence pictures in git: 114 files, 341 MB in .gauntlet-shots, which is
-// most of a 337 MB .git and the reason a push takes a quarter of an hour.
-//
-// So: fixed-Huffman deflate with an LZ77 match finder over a hash chain, plus
-// the PNG row filters, in about two hundred lines and still no dependency.
-// Fixed tables rather than dynamic ones because the second Huffman pass would
-// buy a few more percent for twice the code, and the row filters are where the
-// real win is on a render anyway - a screen of flat panels is almost all Up
-// and Sub predictions of zero.
+// Compressed because this repository keeps its evidence pictures in git, and
+// because every baked texture map is one of these files. The row filters do most
+// of the work on a render: a panel of one colour becomes a row of zeroes.
 
+#include "dai_deflate.hpp"
+#include "dai_parallel.hpp"
+#include "dai_png.hpp"
+
+#include <array>
 #include <cstdio>
-#include <cstdint>
 #include <cstring>
-#include <vector>
 
 namespace daiimg {
 
 namespace {
 
-uint32_t crc_table[256];
-bool crc_ready = false;
+const uint8_t SIGNATURE[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
+const size_t MAX_TEXT = 4096;
 
-void init_crc() {
+std::array<uint32_t, 256> make_crc_table() {
+    std::array<uint32_t, 256> table;
     for (uint32_t n = 0; n < 256; ++n) {
         uint32_t c = n;
         for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-        crc_table[n] = c;
+        table[n] = c;
     }
-    crc_ready = true;
+    return table;
 }
 
-uint32_t crc32_buf(const uint8_t *d, size_t n, uint32_t c = 0xFFFFFFFFu) {
-    if (!crc_ready) init_crc();
-    for (size_t i = 0; i < n; ++i) c = crc_table[(c ^ d[i]) & 0xFF] ^ (c >> 8);
-    return c;
+uint32_t crc32_buf(const uint8_t *d, size_t n) {
+    static const std::array<uint32_t, 256> table = make_crc_table();
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < n; ++i) c = table[(c ^ d[i]) & 0xFF] ^ (c >> 8);
+    return c ^ 0xFFFFFFFFu;
 }
 
 void be32(std::vector<uint8_t> &v, uint32_t x) {
-    v.push_back((uint8_t)(x >> 24)); v.push_back((uint8_t)(x >> 16));
-    v.push_back((uint8_t)(x >> 8));  v.push_back((uint8_t)x);
+    for (int shift = 24; shift >= 0; shift -= 8) v.push_back((uint8_t)(x >> shift));
+}
+
+uint32_t be32_at(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
 }
 
 void chunk(std::vector<uint8_t> &out, const char *type, const std::vector<uint8_t> &data) {
     be32(out, (uint32_t)data.size());
-    size_t start = out.size();
+    const size_t start = out.size();
     out.insert(out.end(), type, type + 4);
     out.insert(out.end(), data.begin(), data.end());
-    uint32_t c = crc32_buf(out.data() + start, out.size() - start) ^ 0xFFFFFFFFu;
-    be32(out, c);
+    be32(out, crc32_buf(out.data() + start, out.size() - start));
 }
 
-
-// ---- deflate, the little one -----------------------------------------------
-//
-// Fixed Huffman (BTYPE=01), literals and one distance code, matches found with
-// a three byte hash chain. The window is the full 32 KB deflate allows; the
-// chain is capped at 8 candidates per position, which is the knob that trades
-// ratio for time. Measured on a 1280x720 render that looks like this editor
-// (flat panels, a gradient, dither noise):
-//
-//     chain  8    96 ms   200 484 bytes      <- chosen
-//     chain 16   111 ms   195 984
-//     chain 32   145 ms   191 436
-//
-// Going from 8 to 32 buys 4.5% of size for 50% more time, and these pictures
-// are written by test runs that take screenshots by the dozen. Against the
-// 2 765 800 bytes the stored version wrote, all three are a factor of 14.
-class BitOut {
-public:
-    explicit BitOut(std::vector<uint8_t> &out) : o_(out) {}
-    // Deflate packs its bits LSB first within a byte - the opposite of the
-    // Huffman codes themselves, which are written MSB first. Mixing the two up
-    // produces a stream that looks plausible and decodes to garbage.
-    void bits(uint32_t v, int n) {
-        for (int i = 0; i < n; ++i) {
-            acc_ |= ((v >> i) & 1u) << nbits_;
-            if (++nbits_ == 8) { o_.push_back((uint8_t)acc_); acc_ = 0; nbits_ = 0; }
-        }
-    }
-    void code(uint32_t v, int n) {          // Huffman codes travel MSB first
-        for (int i = n - 1; i >= 0; --i) {
-            acc_ |= ((v >> i) & 1u) << nbits_;
-            if (++nbits_ == 8) { o_.push_back((uint8_t)acc_); acc_ = 0; nbits_ = 0; }
-        }
-    }
-    void flush() { if (nbits_) { o_.push_back((uint8_t)acc_); acc_ = 0; nbits_ = 0; } }
-private:
-    std::vector<uint8_t> &o_;
-    uint32_t acc_ = 0;
-    int nbits_ = 0;
-};
-
-// The fixed literal/length table of RFC 1951, section 3.2.6.
-void fixed_literal(BitOut &b, uint32_t lit) {
-    if (lit < 144)      b.code(0x30 + lit, 8);
-    else if (lit < 256) b.code(0x190 + lit - 144, 9);
-    else if (lit < 280) b.code(lit - 256, 7);
-    else                b.code(0xC0 + lit - 280, 8);
-}
-
-const uint16_t LEN_BASE[29] = { 3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,
-                                67,83,99,115,131,163,195,227,258 };
-const uint8_t  LEN_EXTRA[29] = { 0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0 };
-const uint16_t DIST_BASE[30] = { 1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,
-                                 1025,1537,2049,3073,4097,6145,8193,12289,16385,24577 };
-const uint8_t  DIST_EXTRA[30] = { 0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
-
-void emit_match(BitOut &b, uint32_t len, uint32_t dist) {
-    int li = 28;
-    while (li > 0 && LEN_BASE[li] > len) --li;
-    fixed_literal(b, 257u + (uint32_t)li);
-    if (LEN_EXTRA[li]) b.bits(len - LEN_BASE[li], LEN_EXTRA[li]);
-    int di = 29;
-    while (di > 0 && DIST_BASE[di] > dist) --di;
-    b.code((uint32_t)di, 5);                 // distance codes are 5 bits, fixed
-    if (DIST_EXTRA[di]) b.bits(dist - DIST_BASE[di], DIST_EXTRA[di]);
-}
-
-void deflate_fixed(const std::vector<uint8_t> &in, std::vector<uint8_t> &out) {
-    BitOut b(out);
-    b.bits(1, 1);       // final block
-    b.bits(1, 2);       // fixed Huffman
-
-    const size_t n = in.size();
-    const int HBITS = 15, HSIZE = 1 << HBITS, MAXCHAIN = 8;
-    std::vector<int32_t> head((size_t)HSIZE, -1), prev(n ? n : 1, -1);
-    auto hash3 = [&](size_t i) -> uint32_t {
-        return (uint32_t)(((in[i] << 16) ^ (in[i + 1] << 8) ^ in[i + 2]) * 2654435761u) >> (32 - HBITS);
-    };
-
-    size_t i = 0;
-    while (i < n) {
-        uint32_t best_len = 0, best_dist = 0;
-        if (i + 3 <= n && i + 2 < n) {
-            uint32_t h = hash3(i);
-            int32_t cand = head[h];
-            int chain = 0;
-            while (cand >= 0 && chain++ < MAXCHAIN) {
-                size_t d = i - (size_t)cand;
-                if (d == 0 || d > 32768) break;
-                size_t l = 0;
-                const size_t maxl = (n - i) < 258 ? (n - i) : 258;
-                while (l < maxl && in[(size_t)cand + l] == in[i + l]) ++l;
-                if (l > best_len) { best_len = (uint32_t)l; best_dist = (uint32_t)d; }
-                if (best_len >= 258) break;
-                cand = prev[(size_t)cand];
-            }
-            head[h] = (int32_t)i;
-            prev[i] = cand >= 0 ? head[h] : -1;
-            // Re-link properly: prev[i] must point at the PREVIOUS occupant of
-            // the bucket, which was read before head[h] was overwritten above.
-        }
-        if (best_len >= 3) {
-            emit_match(b, best_len, best_dist);
-            // Every position inside the match still has to enter the chain, or
-            // the next match cannot be found across it.
-            for (uint32_t k = 1; k < best_len && i + k + 2 < n; ++k) {
-                uint32_t hh = hash3(i + k);
-                prev[i + k] = head[hh];
-                head[hh] = (int32_t)(i + k);
-            }
-            i += best_len;
-        } else {
-            fixed_literal(b, in[i]);
-            ++i;
-        }
-    }
-    fixed_literal(b, 256);      // end of block
-    b.flush();
-}
-
-// ---- PNG row filters --------------------------------------------------------
-// Five predictions per row, the best one chosen by the sum of absolute
-// differences the PNG spec recommends. This is where a render compresses: a
-// panel of one colour becomes a row of zeroes under Sub, and a gradient
-// becomes small numbers under Paeth.
 uint8_t paeth(uint8_t a, uint8_t b, uint8_t c) {
-    int p = (int)a + b - c;
-    int pa = p > a ? p - a : a - p, pb = p > b ? p - b : b - p, pc = p > c ? p - c : c - p;
+    const int p = (int)a + b - c;
+    const int pa = p > a ? p - a : a - p, pb = p > b ? p - b : b - p, pc = p > c ? p - c : c - p;
     if (pa <= pb && pa <= pc) return a;
     return pb <= pc ? b : c;
 }
 
-void filter_rows(const uint8_t *rgba, uint32_t w, uint32_t h, std::vector<uint8_t> &raw) {
-    const size_t stride = (size_t)w * 3;
-    std::vector<uint8_t> cur(stride), prev(stride, 0), line(stride), best(stride);
-    raw.reserve((stride + 1) * h);
-    for (uint32_t y = 0; y < h; ++y) {
-        const uint8_t *row = rgba + (size_t)y * w * 4;
-        for (uint32_t x = 0; x < w; ++x) {
-            cur[x * 3 + 0] = row[x * 4 + 0];
-            cur[x * 3 + 1] = row[x * 4 + 1];
-            cur[x * 3 + 2] = row[x * 4 + 2];
-        }
-        uint32_t best_score = 0xFFFFFFFFu;
-        uint8_t  best_type = 0;
-        for (uint8_t t = 0; t < 5; ++t) {
-            uint32_t score = 0;
-            for (size_t k = 0; k < stride; ++k) {
-                const uint8_t a = k >= 3 ? cur[k - 3] : 0;
-                const uint8_t bb = prev[k];
-                const uint8_t c = k >= 3 ? prev[k - 3] : 0;
-                uint8_t v = 0;
-                switch (t) {
-                    case 0: v = cur[k]; break;
-                    case 1: v = (uint8_t)(cur[k] - a); break;
-                    case 2: v = (uint8_t)(cur[k] - bb); break;
-                    case 3: v = (uint8_t)(cur[k] - (uint8_t)(((int)a + bb) >> 1)); break;
-                    default: v = (uint8_t)(cur[k] - paeth(a, bb, c)); break;
-                }
-                line[k] = v;
-                score += v < 128 ? v : (uint32_t)(256 - v);   // signed magnitude
-            }
-            if (score < best_score) { best_score = score; best_type = t; best = line; }
-        }
-        raw.push_back(best_type);
-        raw.insert(raw.end(), best.begin(), best.end());
-        prev = cur;
+uint8_t predicted(int filter, uint8_t left, uint8_t above, uint8_t corner) {
+    switch (filter) {
+        case 1: return left;
+        case 2: return above;
+        case 3: return (uint8_t)(((int)left + above) >> 1);
+        case 4: return paeth(left, above, corner);
+        default: return 0;
     }
+}
+
+/* One scanline under each of the five filters; the one with the smallest sum of
+ * absolute differences is written, as the PNG specification suggests. */
+void filter_row(const uint8_t *row, const uint8_t *above, size_t stride, uint8_t *out) {
+    std::vector<uint8_t> line(stride);
+    uint32_t best = 0xFFFFFFFFu;
+    for (int filter = 0; filter < 5; ++filter) {
+        uint32_t score = 0;
+        for (size_t k = 0; k < stride; ++k) {
+            const uint8_t left = k >= 3 ? row[k - 3] : 0, corner = k >= 3 ? above[k - 3] : 0;
+            const uint8_t v = (uint8_t)(row[k] - predicted(filter, left, above[k], corner));
+            line[k] = v;
+            score += v < 128 ? v : 256u - v;
+        }
+        if (score >= best) continue;
+        best = score;
+        out[0] = (uint8_t)filter;
+        std::memcpy(out + 1, line.data(), stride);
+    }
+}
+
+std::vector<uint8_t> filtered_rows(const uint8_t *rgba, uint32_t w, uint32_t h) {
+    const size_t stride = (size_t)w * 3;
+    /* a row of zeroes first: what lies above the top row */
+    std::vector<uint8_t> rgb(stride * ((size_t)h + 1), 0), raw((stride + 1) * h);
+    daipar::for_rows((int)h, [&](int y) {
+        const uint8_t *from = rgba + (size_t)y * w * 4;
+        uint8_t *to = &rgb[stride * ((size_t)y + 1)];
+        for (uint32_t x = 0; x < w; ++x) std::memcpy(to + x * 3, from + x * 4, 3);
+    }, 64);
+    daipar::for_rows((int)h, [&](int y) {
+        filter_row(&rgb[stride * ((size_t)y + 1)], &rgb[stride * (size_t)y], stride, &raw[(stride + 1) * (size_t)y]);
+    });
+    return raw;
+}
+
+std::vector<uint8_t> text_data(const PngText &text) {
+    std::vector<uint8_t> data(text.key.begin(), text.key.end());
+    data.push_back(0);
+    data.insert(data.end(), text.value.begin(), text.value.end());
+    return data;
 }
 
 } // namespace
 
-std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h) {
-    // Filtered scanlines, then deflate. The filter is chosen per row.
-    std::vector<uint8_t> raw;
-    filter_rows(rgba, w, h, raw);
-
-    std::vector<uint8_t> z;
-    z.push_back(0x78); z.push_back(0x01);      // zlib header, default window
-    deflate_fixed(raw, z);
-    // Adler-32 over the UNCOMPRESSED data, which is what the reader checks.
-    uint32_t a = 1, b = 0;
-    for (uint8_t c : raw) { a = (a + c) % 65521; b = (b + a) % 65521; }
-    be32(z, (b << 16) | a);
-
-    std::vector<uint8_t> png = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
-    std::vector<uint8_t> ihdr;
-    be32(ihdr, w); be32(ihdr, h);
-    ihdr.push_back(8); ihdr.push_back(2); ihdr.push_back(0); ihdr.push_back(0); ihdr.push_back(0);
-    chunk(png, "IHDR", ihdr);
-    chunk(png, "IDAT", z);
+std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+    std::vector<uint8_t> png(SIGNATURE, SIGNATURE + 8), header;
+    be32(header, w);
+    be32(header, h);
+    for (uint8_t v : { 8, 2, 0, 0, 0 }) header.push_back(v);   /* 8 bit, RGB, deflate, filtered, plain */
+    chunk(png, "IHDR", header);
+    if (text) chunk(png, "tEXt", text_data(*text));
+    const std::vector<uint8_t> raw = filtered_rows(rgba, w, h);
+    chunk(png, "IDAT", zlib_compress(raw.data(), raw.size()));
     chunk(png, "IEND", {});
     return png;
 }
 
-bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) {
-    const std::vector<uint8_t> png = encode_png_rgb(rgba, w, h);
+bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+    const std::vector<uint8_t> png = encode_png_rgb(rgba, w, h, text);
     FILE *f = std::fopen(path, "wb");
     if (!f) return false;
-    bool ok = std::fwrite(png.data(), 1, png.size(), f) == png.size();
+    const bool written = std::fwrite(png.data(), 1, png.size(), f) == png.size();
+    return std::fclose(f) == 0 && written;
+}
+
+std::string read_png_text(const char *path, const std::string &key) {
+    std::string found;
+    FILE *f = std::fopen(path, "rb");
+    if (!f) return found;
+    uint8_t head[8];
+    bool reading = std::fread(head, 1, 8, f) == 8 && !std::memcmp(head, SIGNATURE, 8);
+    while (reading && found.empty() && std::fread(head, 1, 8, f) == 8 && std::memcmp(head + 4, "IDAT", 4)) {
+        const uint32_t size = be32_at(head);
+        if (std::memcmp(head + 4, "tEXt", 4) || size > MAX_TEXT) {
+            reading = std::fseek(f, (long)size + 4, SEEK_CUR) == 0;
+            continue;
+        }
+        std::string data(size + 4, '\0');                      /* with its checksum */
+        reading = std::fread(&data[0], 1, data.size(), f) == data.size();
+        if (reading && data.compare(0, key.size() + 1, key + '\0') == 0)
+            found = data.substr(key.size() + 1, size - key.size() - 1);
+    }
     std::fclose(f);
-    return ok;
+    return found;
 }
 
 bool write_ppm_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) {

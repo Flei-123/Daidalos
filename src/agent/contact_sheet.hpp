@@ -2,14 +2,12 @@
 #ifndef DAI_AGENT_CONTACT_SHEET_HPP
 #define DAI_AGENT_CONTACT_SHEET_HPP
 
+#include "dai_png.hpp"
+
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <vector>
-
-namespace daiimg {   // src/dai_image.cpp
-bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
-}
 
 namespace daiagent {
 

@@ -17,7 +17,7 @@ Callers: `include/dai_daitex_host.inl` (editor), `src/agent/commands/cmd_texture
 `src/modelling/texture.cpp`.
 
 Rule: the same bytes on every machine and from any number of cores. No libm
-beyond `sqrt`, `floor` and `ceil`, no fused multiply-add (`tools/build_daitex.sh`), a row
+beyond `sqrt`, `floor` and `ceil`, no fused multiply-add (`tools/build_texture_objs.sh`), a row
 only writes itself (`src/dai_parallel.hpp`).
 
 Tests: `tests/test_daitex.cpp`, `tests/test_daitex_surfaces.cpp`,

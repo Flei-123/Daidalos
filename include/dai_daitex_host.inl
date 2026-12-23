@@ -33,10 +33,11 @@
 //     host bumps `asset_revision`, which is what a save or an import does;
 //   * ONE graph is baked per poll. A folder of twelve graphs comes up over
 //     twelve polls instead of freezing the first frame after a project opens;
-//   * a graph is baked when its mtime moved or its `_basecolor.png` is
-//     missing, and then never again. The digest is printed with it, so two
-//     machines can be compared by reading one line rather than by diffing a
-//     PNG.
+//   * a graph is looked at when its mtime moved or its `_basecolor.png` is
+//     missing, and baked only when the stamps inside its PNGs do not match it
+//     (daitex::update_maps): opening a project whose maps are in git bakes
+//     nothing. The digest is printed with a bake, so two machines can be
+//     compared by reading one line rather than by diffing a PNG.
 
 #include "dai_daitex.h"
 
@@ -91,46 +92,35 @@ static void dai_daitex_scan(const std::string &dir, std::vector<std::string> *ou
             std::swap((*out)[j], (*out)[j - 1]);
 }
 
-// Bakes one graph and writes its three maps. Returns 0 and leaves the previous
-// PNGs alone when the file does not parse - half a wall beats no wall, and the
-// console line is what tells the author which line of which file to look at.
-static int dai_daitex_bake_one(dai_renderer *r, const std::string &path,
-                               dai_daitex_state *st) {
+static void dai_daitex_complain(dai_daitex_state *st, const std::string &path, const std::string &why) {
+    if (!st->failed) std::printf("daitex: %s: %s\n", path.c_str(), why.c_str());
+    st->failed = 1;
+}
+
+// Brings one graph's maps up to date. Returns 1 when that took a bake. A file
+// that does not parse leaves the previous PNGs alone - half a wall beats no
+// wall, and the console line is what tells the author which line of which file
+// to look at.
+static int dai_daitex_update_one(dai_renderer *r, const std::string &path, dai_daitex_state *st) {
     daitex::Graph g;
+    daitex::MapsResult maps;
     std::string err;
-    if (!daitex::parse_file(path.c_str(), &g, &err)) {
-        if (!st->failed) std::printf("daitex: %s: %s\n", path.c_str(), err.c_str());
-        st->failed = 1;
-        st->mtime = dai_daitex_mtime(path.c_str());
-        return 0;
-    }
-    daitex::Bake b;
-    if (!daitex::bake(g, &b)) {
-        if (!st->failed) std::printf("daitex: %s: nothing to bake\n", path.c_str());
-        st->failed = 1;
-        st->mtime = dai_daitex_mtime(path.c_str());
-        return 0;
-    }
-    if (!daitex::write_maps(b, path, &err)) {
-        if (!st->failed) std::printf("daitex: %s\n", err.c_str());
-        st->failed = 1;
-        st->mtime = dai_daitex_mtime(path.c_str());
+    st->mtime = dai_daitex_mtime(path.c_str());
+    if (!daitex::parse_file(path.c_str(), &g, &err) || !daitex::update_maps(g, path, &maps, &err)) {
+        dai_daitex_complain(st, path, err);
         return 0;
     }
     st->failed = 0;
-    st->mtime = dai_daitex_mtime(path.c_str());
-    st->digest = daitex::digest(b);
-    st->size = b.size;
+    st->digest = maps.digest;
+    st->size = maps.size;
     if (st->preview && r) dai_render_texture_destroy(r, st->preview);
     st->preview = 0;
-    if (r) {
-        std::vector<uint8_t> px;
-        daitex::preview(b, 64, &px);
-        st->preview = dai_render_texture_create(r, px.data(), 64, 64, 0);
-    }
-    std::printf("daitex: baked %s  %ux%u  digest %016llx\n", path.c_str(),
-                b.size, b.size, (unsigned long long)st->digest);
-    return 1;
+    std::vector<uint8_t> px;
+    if (r && daitex::preview(path, 64, &px)) st->preview = dai_render_texture_create(r, px.data(), 64, 64, 0);
+    if (maps.baked)
+        std::printf("daitex: baked %s  %ux%u  digest %016llx\n", path.c_str(), maps.size, maps.size,
+                    (unsigned long long)maps.digest);
+    return maps.baked;
 }
 
 // The Project panel's picture for a .daitex, by FULL path. A separate entry
@@ -142,7 +132,7 @@ static dai_texture dai_daitex_host_preview(dai_renderer *r, const char *full_pat
     if (!full_path || !dai_daitex_is_graph(full_path)) return 0;
     dai_daitex_state &st = g_daitex[full_path];
     long long now = dai_daitex_mtime(full_path);
-    if (!st.preview || st.mtime != now) dai_daitex_bake_one(r, full_path, &st);
+    if (!st.preview || st.mtime != now) dai_daitex_update_one(r, full_path, &st);
     return st.preview;
 }
 
@@ -159,7 +149,7 @@ static void dai_daitex_host_poll(const dai_ext_host *h) {
         dai_daitex_state &st = g_daitex[p];
         long long now = dai_daitex_mtime(p.c_str());
         int stale = (st.mtime != now);
-        if (!stale && !st.failed && st.digest == 0) stale = 1;      /* never baked */
+        if (!stale && !st.failed && st.digest == 0) stale = 1;      /* never looked at */
         if (!stale && !st.failed) {
             /* The maps are what the material loads: if one of them is gone,
              * the graph is stale no matter what its own mtime says. */
@@ -167,8 +157,7 @@ static void dai_daitex_host_poll(const dai_ext_host *h) {
             if (dai_daitex_mtime(bc.c_str()) == 0) stale = 1;
         }
         if (!stale) continue;
-        dai_daitex_bake_one(h->renderer, p, &st);
-        return;                       /* one per poll - see the header above */
+        if (dai_daitex_update_one(h->renderer, p, &st)) return;   /* one bake per poll, see above */
     }
 }
 

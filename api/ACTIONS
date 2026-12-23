@@ -220,7 +220,7 @@ action daidalos.state_query read "Positions in the running game, with a state ch
   arg detail bool optional "rotation and velocity too"
   returns text string "The command's JSON answer"
 
-action daidalos.texture_bake write "Bakes a texture into PNG maps, and into a material that wears them."
+action daidalos.texture_bake write "Brings a texture's PNG maps up to date, and writes a material that wears them."
   arg texture string required ".daitex file or the name of a template"
   arg resolution int optional "pixels per side instead of the graph's own, 16..2048"
   arg out string optional "path the maps are named after (default: the .daitex file)"

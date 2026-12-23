@@ -1,15 +1,11 @@
 // Everything whose size is the frame's size: created once, rebuilt on resize
 // and read back from.
 
+#include "dai_png.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_water.hpp"
 
 #include <vector>
-
-namespace daiimg {
-bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
-bool write_ppm_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
-}
 
 namespace {
 

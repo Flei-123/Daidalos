@@ -64,6 +64,8 @@ struct Graph {
     /* Things that bake but are probably not meant: an unknown node type, a
      * misspelled parameter, a node nobody reads. */
     std::vector<std::string> warnings;
+
+    bool glows() const { return emissive.is_node || emissive.value > 0.0f; }
 };
 
 const uint32_t MIN_RESOLUTION = 16, MAX_RESOLUTION = 2048;
