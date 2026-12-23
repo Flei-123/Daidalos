@@ -1,25 +1,18 @@
-// Writing glTF, which until now the engine could only read.
-//
-// A tool that produces geometry - the fracture baker is the first - has to put
-// it somewhere the engine can load again, and "somewhere" has to be the format
-// everything else already speaks. Writing a .glb is not hard: a JSON header
-// describing accessors into one binary blob, both wrapped in chunks.
-//
-// Deliberately narrow: positions, normals, UVs and indices, one node per mesh
-// at the identity transform. No materials, no textures, no hierarchy. A baker
-// splits a mesh; it does not invent a scene.
+// Writing glTF: a JSON header describing accessors into one binary blob, both
+// wrapped in chunks.
 
 #ifdef _WIN32
 #include <windows.h>
 #endif
-#include "dai_gltf.h"
+#include "dai_gltf_scene.hpp"
 
 #include <cstdio>
 #include <cstring>
-#include <string>
-#include <vector>
 
 namespace {
+
+const int kFloat = 5126, kUint = 5125, kUbyte = 5121;
+const int kArrayBuffer = 34962, kElementBuffer = 34963;
 
 void put_u32(std::vector<uint8_t> &b, uint32_t v) {
     b.insert(b.end(), (const uint8_t *)&v, (const uint8_t *)&v + 4);
@@ -35,120 +28,203 @@ std::string fnum(float f) {
     return buf;
 }
 
-// glTF requires min/max on the POSITION accessor - a viewer uses it to frame
-// the model without walking every vertex, and some validators reject the file
-// without it.
-struct Bounds {
-    float lo[3] = { 1e30f, 1e30f, 1e30f };
-    float hi[3] = { -1e30f, -1e30f, -1e30f };
-    void add(const dai_vec3 &p) {
-        const float v[3] = { p.x, p.y, p.z };
-        for (int i = 0; i < 3; ++i) { if (v[i] < lo[i]) lo[i] = v[i]; if (v[i] > hi[i]) hi[i] = v[i]; }
+std::string quoted(const std::string &s) {
+    std::string out = "\"";
+    for (char c : s) out += (c == '"' || c == '\\' || (unsigned char)c < 0x20) ? '_' : c;
+    return out + "\"";
+}
+
+void add_item(std::string &list, const std::string &item) {
+    if (!list.empty()) list += ",";
+    list += item;
+}
+
+std::string floats(const float *v, int n) {
+    std::string out = "[";
+    for (int i = 0; i < n; ++i) out += (i ? "," : "") + fnum(v[i]);
+    return out + "]";
+}
+
+/* The binary chunk together with the views and accessors that describe it. */
+struct Blob {
+    std::vector<uint8_t> bin;
+    std::string views, accessors;
+    int view_count = 0, accessor_count = 0;
+
+    int view(const void *data, size_t bytes, int target) {
+        pad_to_4(bin, 0);
+        std::string v = "{\"buffer\":0,\"byteOffset\":" + std::to_string(bin.size()) +
+                        ",\"byteLength\":" + std::to_string(bytes);
+        if (target) v += ",\"target\":" + std::to_string(target);
+        add_item(views, v + "}");
+        const uint8_t *p = static_cast<const uint8_t *>(data);
+        bin.insert(bin.end(), p, p + bytes);
+        return view_count++;
     }
-    bool valid() const { return lo[0] <= hi[0]; }
+
+    int accessor(int in_view, int component, size_t count, const char *type, const std::string &extra = "") {
+        add_item(accessors, "{\"bufferView\":" + std::to_string(in_view) + ",\"componentType\":" +
+                                std::to_string(component) + ",\"count\":" + std::to_string(count) +
+                                ",\"type\":\"" + type + "\"" + extra + "}");
+        return accessor_count++;
+    }
+
+    int float_accessor(const std::vector<float> &data, int width, const char *type, int target,
+                       bool with_bounds = false) {
+        std::string extra;
+        if (with_bounds && !data.empty()) {
+            std::vector<float> lo(data.begin(), data.begin() + width), hi = lo;
+            for (size_t i = 0; i < data.size(); ++i) {
+                const size_t c = i % width;
+                if (data[i] < lo[c]) lo[c] = data[i];
+                if (data[i] > hi[c]) hi[c] = data[i];
+            }
+            extra = ",\"min\":" + floats(lo.data(), width) + ",\"max\":" + floats(hi.data(), width);
+        }
+        return accessor(view(data.data(), data.size() * 4, target), kFloat, data.size() / width, type, extra);
+    }
 };
 
-} // namespace
-
-extern "C" {
-
-dai_result dai_gltf_write(const char *path, const dai_mesh_write *meshes, uint32_t count,
-                          char *err, size_t err_len) {
-    auto fail = [&](const char *m) {
-        if (err && err_len) std::snprintf(err, err_len, "%s", m);
-        return DAI_ERR_INVALID_ARG;
-    };
-    if (!path || !meshes || !count) return fail("nothing to write");
-
-    std::vector<uint8_t> bin;
-    std::string accessors, views, mesh_json, nodes, scene_nodes;
-    uint32_t acc_index = 0, view_index = 0, written = 0;
-
-    for (uint32_t i = 0; i < count; ++i) {
-        const dai_mesh_write &m = meshes[i];
-        if (!m.vertices || !m.vertex_count || !m.indices || !m.index_count) continue;
-
-        Bounds b;
-        for (uint32_t v = 0; v < m.vertex_count; ++v) b.add(m.vertices[v].position);
-        if (!b.valid()) continue;
-
-        // Three views per mesh: positions, normals, indices. Interleaving would
-        // be denser on the GPU, but this file is read once by an importer that
-        // de-interleaves anyway, and separate views keep the writer honest.
-        const size_t pos_off = bin.size();
-        for (uint32_t v = 0; v < m.vertex_count; ++v) {
-            const dai_vec3 &p = m.vertices[v].position;
-            const float f[3] = { p.x, p.y, p.z };
-            bin.insert(bin.end(), (const uint8_t *)f, (const uint8_t *)f + 12);
+std::string skin_attributes(Blob &blob, const daigltf::Primitive &p) {
+    std::vector<uint8_t> joints;
+    std::vector<float> weights;
+    for (uint32_t v = 0; v < p.vertex_count; ++v) {
+        const dai_vertex &x = p.vertices[v];
+        for (int k = 0; k < 4; ++k) {
+            joints.push_back(x.weights[k] > 0 ? x.joints[k] : 0);
+            weights.push_back(x.weights[k]);
         }
-        const size_t nrm_off = bin.size();
-        for (uint32_t v = 0; v < m.vertex_count; ++v) {
-            const dai_vec3 &n = m.vertices[v].normal;
-            const float f[3] = { n.x, n.y, n.z };
-            bin.insert(bin.end(), (const uint8_t *)f, (const uint8_t *)f + 12);
-        }
-        const size_t idx_off = bin.size();
-        for (uint32_t k = 0; k < m.index_count; ++k) put_u32(bin, m.indices[k]);
-
-        char buf[1024];
-        std::snprintf(buf, sizeof(buf),
-            "%s{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962},"
-            "{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34962},"
-            "{\"buffer\":0,\"byteOffset\":%zu,\"byteLength\":%zu,\"target\":34963}",
-            view_index ? "," : "",
-            pos_off, (size_t)m.vertex_count * 12,
-            nrm_off, (size_t)m.vertex_count * 12,
-            idx_off, (size_t)m.index_count * 4);
-        views += buf;
-
-        std::snprintf(buf, sizeof(buf),
-            "%s{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC3\","
-            "\"min\":[%s,%s,%s],\"max\":[%s,%s,%s]},"
-            "{\"bufferView\":%u,\"componentType\":5126,\"count\":%u,\"type\":\"VEC3\"},"
-            "{\"bufferView\":%u,\"componentType\":5125,\"count\":%u,\"type\":\"SCALAR\"}",
-            acc_index ? "," : "",
-            view_index, m.vertex_count,
-            fnum(b.lo[0]).c_str(), fnum(b.lo[1]).c_str(), fnum(b.lo[2]).c_str(),
-            fnum(b.hi[0]).c_str(), fnum(b.hi[1]).c_str(), fnum(b.hi[2]).c_str(),
-            view_index + 1, m.vertex_count,
-            view_index + 2, m.index_count);
-        accessors += buf;
-
-        char name[80];
-        std::snprintf(name, sizeof(name), "%s", m.name && m.name[0] ? m.name : "piece");
-        for (char *c = name; *c; ++c) if (*c == '"' || *c == '\\') *c = '_';   // keep the JSON valid
-
-        std::snprintf(buf, sizeof(buf),
-            "%s{\"name\":\"%s\",\"primitives\":[{\"attributes\":{\"POSITION\":%u,\"NORMAL\":%u},"
-            "\"indices\":%u}]}",
-            written ? "," : "", name, acc_index, acc_index + 1, acc_index + 2);
-        mesh_json += buf;
-
-        std::snprintf(buf, sizeof(buf), "%s{\"name\":\"%s\",\"mesh\":%u}",
-                      written ? "," : "", name, written);
-        nodes += buf;
-        std::snprintf(buf, sizeof(buf), "%s%u", written ? "," : "", written);
-        scene_nodes += buf;
-
-        view_index += 3;
-        acc_index += 3;
-        ++written;
     }
-    if (!written) return fail("every mesh was empty");
+    const int j = blob.accessor(blob.view(joints.data(), joints.size(), kArrayBuffer), kUbyte,
+                                p.vertex_count, "VEC4");
+    const int w = blob.float_accessor(weights, 4, "VEC4", kArrayBuffer);
+    return ",\"JOINTS_0\":" + std::to_string(j) + ",\"WEIGHTS_0\":" + std::to_string(w);
+}
 
-    std::string json =
-        "{\"asset\":{\"version\":\"2.0\",\"generator\":\"daidalos\"},"
-        "\"scene\":0,\"scenes\":[{\"nodes\":[" + scene_nodes + "]}],"
-        "\"nodes\":[" + nodes + "],"
-        "\"meshes\":[" + mesh_json + "],"
-        "\"accessors\":[" + accessors + "],"
-        "\"bufferViews\":[" + views + "],"
-        "\"buffers\":[{\"byteLength\":" + std::to_string(bin.size()) + "}]}";
+std::string primitive_json(Blob &blob, const daigltf::Primitive &p) {
+    std::vector<float> pos, nrm, uv;
+    for (uint32_t v = 0; v < p.vertex_count; ++v) {
+        const dai_vertex &x = p.vertices[v];
+        pos.insert(pos.end(), { x.position.x, x.position.y, x.position.z });
+        nrm.insert(nrm.end(), { x.normal.x, x.normal.y, x.normal.z });
+        if (p.uv) uv.insert(uv.end(), { x.u, x.v });
+    }
+    /* glTF requires min/max on POSITION: viewers frame the model with it */
+    std::string attributes = "\"POSITION\":" + std::to_string(blob.float_accessor(pos, 3, "VEC3", kArrayBuffer, true));
+    attributes += ",\"NORMAL\":" + std::to_string(blob.float_accessor(nrm, 3, "VEC3", kArrayBuffer));
+    if (p.uv) attributes += ",\"TEXCOORD_0\":" + std::to_string(blob.float_accessor(uv, 2, "VEC2", kArrayBuffer));
+    if (p.skinned) attributes += skin_attributes(blob, p);
+    const int indices = blob.accessor(blob.view(p.indices, (size_t)p.index_count * 4, kElementBuffer), kUint,
+                                      p.index_count, "SCALAR");
+    std::string out = "{\"attributes\":{" + attributes + "},\"indices\":" + std::to_string(indices);
+    if (p.material >= 0) out += ",\"material\":" + std::to_string(p.material);
+    return out + "}";
+}
 
+std::string mesh_list(Blob &blob, const daigltf::Scene &s) {
+    std::string out;
+    for (const daigltf::Mesh &m : s.meshes) {
+        std::string prims;
+        for (const daigltf::Primitive &p : m.primitives) add_item(prims, primitive_json(blob, p));
+        add_item(out, "{\"name\":" + quoted(m.name) + ",\"primitives\":[" + prims + "]}");
+    }
+    return out;
+}
+
+std::string material_json(const daigltf::Material &m) {
+    std::string pbr = "\"baseColorFactor\":[" + fnum(m.base_color[0]) + "," + fnum(m.base_color[1]) + "," +
+                      fnum(m.base_color[2]) + ",1],\"metallicFactor\":" + fnum(m.metallic) +
+                      ",\"roughnessFactor\":" + fnum(m.roughness);
+    auto texture = [](int i) { return "{\"index\":" + std::to_string(i) + "}"; };
+    if (m.base_image >= 0) pbr += ",\"baseColorTexture\":" + texture(m.base_image);
+    if (m.orm_image >= 0) pbr += ",\"metallicRoughnessTexture\":" + texture(m.orm_image);
+    std::string out = "{\"name\":" + quoted(m.name) + ",\"pbrMetallicRoughness\":{" + pbr + "}";
+    if (m.orm_image >= 0) out += ",\"occlusionTexture\":" + texture(m.orm_image);
+    if (m.normal_image >= 0) out += ",\"normalTexture\":" + texture(m.normal_image);
+    out += ",\"emissiveFactor\":" + floats(m.emissive, 3);
+    if (m.double_sided) out += ",\"doubleSided\":true";
+    return out + "}";
+}
+
+std::string node_list(const daigltf::Scene &s, std::string *roots) {
+    std::string out;
+    for (size_t i = 0; i < s.nodes.size(); ++i) {
+        const daigltf::Node &n = s.nodes[i];
+        std::string node = "{\"name\":" + quoted(n.name);
+        if (n.mesh >= 0) node += ",\"mesh\":" + std::to_string(n.mesh);
+        if (n.skin >= 0) node += ",\"skin\":" + std::to_string(n.skin);
+        if (n.translation[0] != 0 || n.translation[1] != 0 || n.translation[2] != 0)
+            node += ",\"translation\":" + floats(n.translation, 3);
+        std::string children;
+        for (size_t c = 0; c < s.nodes.size(); ++c)
+            if (s.nodes[c].parent == (int)i) add_item(children, std::to_string(c));
+        if (!children.empty()) node += ",\"children\":[" + children + "]";
+        add_item(out, node + "}");
+        if (n.parent < 0) add_item(*roots, std::to_string(i));
+    }
+    return out;
+}
+
+std::string skin_list(Blob &blob, const daigltf::Scene &s) {
+    std::string out;
+    for (const daigltf::Skin &skin : s.skins) {
+        std::string joints;
+        for (int j : skin.joints) add_item(joints, std::to_string(j));
+        const int ibm = blob.float_accessor(skin.inverse_bind, 16, "MAT4", 0);
+        add_item(out, "{\"inverseBindMatrices\":" + std::to_string(ibm) + ",\"joints\":[" + joints + "]}");
+    }
+    return out;
+}
+
+std::string animation_list(Blob &blob, const daigltf::Scene &s) {
+    std::string out;
+    for (const daigltf::Animation &a : s.animations) {
+        std::string samplers, channels;
+        for (size_t i = 0; i < a.channels.size(); ++i) {
+            const daigltf::Channel &c = a.channels[i];
+            const int in = blob.float_accessor(c.times, 1, "SCALAR", 0, true);
+            const int width = c.path == 1 ? 4 : 3;
+            const int value = blob.float_accessor(c.values, width, c.path == 1 ? "VEC4" : "VEC3", 0);
+            add_item(samplers, "{\"input\":" + std::to_string(in) + ",\"output\":" + std::to_string(value) + "}");
+            add_item(channels, "{\"sampler\":" + std::to_string(i) + ",\"target\":{\"node\":" +
+                                   std::to_string(c.node) + ",\"path\":\"" +
+                                   (c.path == 1 ? "rotation" : "translation") + "\"}}");
+        }
+        add_item(out, "{\"name\":" + quoted(a.name) + ",\"samplers\":[" + samplers + "],\"channels\":[" +
+                          channels + "]}");
+    }
+    return out;
+}
+
+std::string section(const char *name, const std::string &items) {
+    return items.empty() ? std::string() : std::string(",\"") + name + "\":[" + items + "]";
+}
+
+std::string scene_json(Blob &blob, const daigltf::Scene &s) {
+    std::string roots, materials, textures, images;
+    const std::string meshes = mesh_list(blob, s);
+    const std::string nodes = node_list(s, &roots);
+    const std::string skins = skin_list(blob, s);
+    const std::string animations = animation_list(blob, s);
+    for (const daigltf::Material &m : s.materials) add_item(materials, material_json(m));
+    for (size_t i = 0; i < s.images.size(); ++i) {
+        const int v = blob.view(s.images[i].data(), s.images[i].size(), 0);
+        add_item(images, "{\"bufferView\":" + std::to_string(v) + ",\"mimeType\":\"image/png\"}");
+        add_item(textures, "{\"source\":" + std::to_string(i) + "}");
+    }
+    pad_to_4(blob.bin, 0);
+    return "{\"asset\":{\"version\":\"2.0\",\"generator\":\"daidalos\"},\"scene\":0,"
+           "\"scenes\":[{\"nodes\":[" + roots + "]}]" +
+           section("nodes", nodes) + section("meshes", meshes) + section("materials", materials) +
+           section("textures", textures) + section("images", images) + section("skins", skins) +
+           section("animations", animations) + section("accessors", blob.accessors) +
+           section("bufferViews", blob.views) +
+           ",\"buffers\":[{\"byteLength\":" + std::to_string(blob.bin.size()) + "}]}";
+}
+
+std::vector<uint8_t> container(const std::string &json, const std::vector<uint8_t> &bin) {
     std::vector<uint8_t> jchunk(json.begin(), json.end());
     pad_to_4(jchunk, ' ');          // JSON pads with spaces, BIN with zeroes
-    pad_to_4(bin, 0);
-
     std::vector<uint8_t> out;
     out.reserve(28 + jchunk.size() + bin.size());
     const char magic[4] = { 'g', 'l', 'T', 'F' };
@@ -161,13 +237,20 @@ dai_result dai_gltf_write(const char *path, const dai_mesh_write *meshes, uint32
     put_u32(out, (uint32_t)bin.size());
     put_u32(out, 0x004E4942);       // BIN
     out.insert(out.end(), bin.begin(), bin.end());
+    return out;
+}
 
-    // Temp file and rename: an interrupted bake must not leave a half written
-    // .glb where the good one used to be.
+/* Temp file and rename, so a failed write never leaves half a .glb where the
+ * good one used to be. */
+bool replace_file(const char *path, const std::vector<uint8_t> &data, std::string *err) {
+    auto fail = [&](const char *m) {
+        if (err) *err = m;
+        return false;
+    };
     std::string tmp = std::string(path) + ".tmp";
     FILE *f = std::fopen(tmp.c_str(), "wb");
     if (!f) return fail("cannot create the output file");
-    bool ok = std::fwrite(out.data(), 1, out.size(), f) == out.size();
+    bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
     ok = (std::fflush(f) == 0) && ok;
     std::fclose(f);
     if (!ok) { std::remove(tmp.c_str()); return fail("write failed"); }
@@ -176,7 +259,48 @@ dai_result dai_gltf_write(const char *path, const dai_mesh_write *meshes, uint32
 #else
     if (std::rename(tmp.c_str(), path) != 0) { std::remove(tmp.c_str()); return fail("rename failed"); }
 #endif
-    return DAI_OK;
+    return true;
 }
 
-} // extern "C"
+} // namespace
+
+namespace daigltf {
+
+bool write_glb(const char *path, const Scene &scene, std::string *err) {
+    Blob blob;
+    const std::string json = scene_json(blob, scene);
+    return replace_file(path, container(json, blob.bin), err);
+}
+
+} // namespace daigltf
+
+extern "C" dai_result dai_gltf_write(const char *path, const dai_mesh_write *meshes, uint32_t count,
+                                     char *err, size_t err_len) {
+    auto fail = [&](const char *m) {
+        if (err && err_len) std::snprintf(err, err_len, "%s", m);
+        return DAI_ERR_INVALID_ARG;
+    };
+    if (!path || !meshes || !count) return fail("nothing to write");
+    daigltf::Scene scene;
+    for (uint32_t i = 0; i < count; ++i) {
+        const dai_mesh_write &m = meshes[i];
+        if (!m.vertices || !m.vertex_count || !m.indices || !m.index_count) continue;
+        daigltf::Primitive p;
+        p.vertices = m.vertices;
+        p.vertex_count = m.vertex_count;
+        p.indices = m.indices;
+        p.index_count = m.index_count;
+        daigltf::Mesh mesh;
+        mesh.name = m.name && m.name[0] ? m.name : "piece";
+        mesh.primitives.push_back(p);
+        daigltf::Node node;
+        node.name = mesh.name;
+        node.mesh = (int)scene.meshes.size();
+        scene.meshes.push_back(mesh);
+        scene.nodes.push_back(node);
+    }
+    if (scene.meshes.empty()) return fail("every mesh was empty");
+    std::string error;
+    if (!daigltf::write_glb(path, scene, &error)) return fail(error.c_str());
+    return DAI_OK;
+}

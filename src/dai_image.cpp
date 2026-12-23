@@ -229,7 +229,7 @@ void filter_rows(const uint8_t *rgba, uint32_t w, uint32_t h, std::vector<uint8_
 
 } // namespace
 
-bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) {
+std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h) {
     // Filtered scanlines, then deflate. The filter is chosen per row.
     std::vector<uint8_t> raw;
     filter_rows(rgba, w, h, raw);
@@ -249,7 +249,11 @@ bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h
     chunk(png, "IHDR", ihdr);
     chunk(png, "IDAT", z);
     chunk(png, "IEND", {});
+    return png;
+}
 
+bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) {
+    const std::vector<uint8_t> png = encode_png_rgb(rgba, w, h);
     FILE *f = std::fopen(path, "wb");
     if (!f) return false;
     bool ok = std::fwrite(png.data(), 1, png.size(), f) == png.size();

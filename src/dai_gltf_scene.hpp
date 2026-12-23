@@ -1,0 +1,76 @@
+// A whole glTF scene as plain data, and the one writer for it. The C function
+// dai_gltf_write() (include/dai_gltf.h) is the geometry-only shorthand; the
+// modelling core fills in materials, a skeleton and clips.
+#ifndef DAI_GLTF_SCENE_HPP
+#define DAI_GLTF_SCENE_HPP
+
+#include "dai_gltf.h"
+
+#include <string>
+#include <vector>
+
+namespace daigltf {
+
+struct Material {
+    std::string name;
+    float base_color[3] = { 1, 1, 1 };
+    float metallic = 0, roughness = 1;
+    float emissive[3] = { 0, 0, 0 };
+    /* indices into Scene::images (PNG bytes), -1 = none */
+    int base_image = -1, orm_image = -1, normal_image = -1;
+    bool double_sided = false;
+};
+
+struct Primitive {
+    const dai_vertex *vertices = nullptr;
+    uint32_t          vertex_count = 0;
+    const uint32_t   *indices = nullptr;
+    uint32_t          index_count = 0;
+    int               material = -1;
+    bool              uv = false;      /* write TEXCOORD_0 */
+    bool              skinned = false; /* write JOINTS_0 and WEIGHTS_0 */
+};
+
+struct Mesh {
+    std::string            name;
+    std::vector<Primitive> primitives;
+};
+
+struct Node {
+    std::string name;
+    int         parent = -1;
+    int         mesh = -1, skin = -1;
+    float       translation[3] = { 0, 0, 0 };
+};
+
+struct Skin {
+    std::vector<int>   joints;         /* node indices                    */
+    std::vector<float> inverse_bind;   /* 16 floats per joint, column major */
+};
+
+struct Channel {
+    int                node = 0;
+    int                path = 0;       /* 0 translation, 1 rotation (quaternion) */
+    std::vector<float> times, values;
+};
+
+struct Animation {
+    std::string          name;
+    std::vector<Channel> channels;
+};
+
+struct Scene {
+    std::vector<std::vector<uint8_t>> images;
+    std::vector<Material>             materials;
+    std::vector<Mesh>                 meshes;
+    std::vector<Node>                 nodes;
+    std::vector<Skin>                 skins;
+    std::vector<Animation>            animations;
+};
+
+/* Self contained .glb, written through a temp file and renamed. */
+bool write_glb(const char *path, const Scene &scene, std::string *err);
+
+} // namespace daigltf
+
+#endif
