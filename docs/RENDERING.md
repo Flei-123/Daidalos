@@ -121,6 +121,31 @@ effects is still the one from before they existed.
 
 `build/hall_shot` (`tools/hall`) renders the test view and prints GPU time.
 
+### What they cost
+
+GPU milliseconds per frame, `hall_shot` (`tools/hall`), walking camera, 4x MSAA,
+23.12.2026. Medians; the rows with a plus are the difference to "none".
+
+| | Radeon iGPU, 1280x720 | RTX 3060, 1280x720 | RTX 3060, 1920x1080 |
+|---|---|---|---|
+| none | 10.8 | 0.95 | 2.03 |
+| SSAO | +1.7 | +0.21 | +0.48 |
+| GTAO | +2.5 | +0.30 | +0.70 |
+| floor reflections | +4.5 | +0.41 | +0.97 |
+| spot shadows, one light | +0.1 | +0.07 | +0.13 |
+| FXAA | below noise | +0.05 | +0.11 |
+| TAA | below noise | +0.05 | +0.11 |
+| depth of field | +1.8 | +0.21 | +0.54 |
+| night vision | below noise | +0.04 | +0.10 |
+| **low** | 9.6 | 0.89 | 1.90 |
+| **medium** | 14.2 | 1.28 | 2.70 |
+| **high** | 14.6 | 1.36 | 2.93 |
+| **ultra** | 18.9 | 1.74 | 3.80 |
+
+The iGPU (Ryzen 7 5825U) changed its clock between runs and had other work, so
+its numbers are good to about 1.5 ms; at 1920x1080 a single run gave 17, 22, 24
+and 32 ms for the four levels. The RTX numbers repeat to 0.03 ms.
+
 ## Never read mapped memory
 
 Host visible buffers are often uncached: reading the instance buffer back to
