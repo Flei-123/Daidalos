@@ -22,6 +22,7 @@
 #include "droneshow_cases.hpp"
 
 #include <chrono>
+#include <ctime>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -139,6 +140,11 @@ static double now_ms() {
     using clock = std::chrono::steady_clock;
     return std::chrono::duration<double, std::milli>(clock::now().time_since_epoch()).count();
 }
+
+// Processor time of every thread in this process. The bounds below judge the
+// algorithm, and wall time on a shared build machine judges the neighbours:
+// the same code once "failed" at 33 s only because the load was at 180.
+static double cpu_ms() { return 1000.0 * (double)std::clock() / (double)CLOCKS_PER_SEC; }
 
 // Builds a whole show from scratch and hands back every byte a caller could
 // observe: the plan's keyframes and the conflict list. Two calls must produce
@@ -327,15 +333,15 @@ static void scaling(int with_10k) {
                 "plan MB", "check MB", "ticks");
 
     const uint32_t sizes[3] = { 100, 1000, 10000 };
-    double wall_of[3]  = { 0.0, 0.0, 0.0 };
+    double cpu_of[3]   = { 0.0, 0.0, 0.0 };
     double ticks_of[3] = { 1.0, 1.0, 1.0 };
     for (int i = 0; i < (with_10k ? 3 : 2); ++i) {
         dai_show_timings t{};
         size_t plan_bytes = 0;
-        double t0 = now_ms();
+        double t0 = now_ms(), c0 = cpu_ms();
         run_pipeline(sizes[i], nullptr, &t, &plan_bytes);
         double wall = now_ms() - t0;
-        wall_of[i] = wall;
+        cpu_of[i] = cpu_ms() - c0;
         // Two memory columns, because they answer two questions: "plan MB" is
         // what the show COSTS to keep (dai_show_plan_bytes - keyframes, the
         // number this design exists to make small) and "check MB" is what the
@@ -350,12 +356,12 @@ static void scaling(int with_10k) {
         // fixture instead of the code.
         ticks_of[i] = (t.last_validate.ticks_checked > 0)
                           ? (double)t.last_validate.ticks_checked : 1.0;
-        std::printf("  %8u %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %8.0f   (%.0f ms wall)\n",
+        std::printf("  %8u %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %10.2f %8.0f   (%.0f ms wall, %.0f ms cpu)\n",
                     sizes[i], t.sample_ms, t.assign_ms, t.layer_ms, t.profile_ms,
                     t.validate_ms,
                     (double)plan_bytes / (1024.0 * 1024.0),
                     (double)t.last_validate.peak_bytes / (1024.0 * 1024.0),
-                    ticks_of[i], wall);
+                    ticks_of[i], wall, cpu_of[i]);
 
         CHECK((double)plan_bytes < 64.0 * 1024.0 * 1024.0,
               "%u drones: the plan is %.1f MB - that is materialised ticks, not keyframes",
@@ -381,32 +387,23 @@ static void scaling(int with_10k) {
     // seconds here, a quadratic path would cost a hundred and a cubic one a
     // thousand.
     //
-    // The bound was sixty on the raw wall clock, which is a long way from
-    // anything measured and therefore a long way from catching anything: a
-    // stage that had gone quadratic could hide under it. Two changes make it
-    // bite. The time is divided by the number of ticks the show actually has,
-    // so the ten thousand row is compared at the same amount of work rather
-    // than at ten times the drones AND nine times the length; and the bound is
-    // fifteen, against a measured 4.3 - (9326/2437) / (842/946) at commit
-    // 6ea748e on the machine and date named in RUN.md, which is where that
-    // table comes from, so the next reader can tell a regression from a slower
-    // laptop. The same run under no load has come out at 3.8; three builds
-    // sharing eight cores is what the spread between those two numbers is, and
-    // it is why the bound is three times the measurement rather than a whisker
-    // above it. A quadratic tick would put ten in that ratio all by itself and a
-    // cubic assignment a hundred. The absolute ceiling of thirty seconds is the
+    // Processor time, divided by the number of ticks the show actually has, so
+    // the ten thousand row is compared at the same amount of work rather than
+    // at ten times the drones AND nine times the length. The bound is fifteen
+    // against a measured 3.8 to 4.3: a quadratic tick would put ten in that
+    // ratio all by itself and a cubic assignment a hundred. The ceiling is the
     // second half of the same claim: a ratio is meaningless if both rows are
     // already too slow to sell.
-    if (with_10k && wall_of[1] > 0.0) {
-        double growth = (wall_of[2] / ticks_of[2]) / (wall_of[1] / ticks_of[1]);
+    if (with_10k && cpu_of[1] > 0.0) {
+        double growth = (cpu_of[2] / ticks_of[2]) / (cpu_of[1] / ticks_of[1]);
         CHECK(growth < 15.0,
               "10,000 drones cost %.1f x the 1,000 drone time per tick "
               "(%.0f ms / %.0f ticks vs %.0f ms / %.0f ticks) - that is the shape "
               "of an O(n^2) or O(n^3) path, not of the broadphase",
-              growth, wall_of[2], ticks_of[2], wall_of[1], ticks_of[1]);
-        CHECK(wall_of[2] < 30000.0,
-              "the 10,000 drone show took %.0f ms end to end - too slow to be the "
-              "scaling this feature is sold on", wall_of[2]);
+              growth, cpu_of[2], ticks_of[2], cpu_of[1], ticks_of[1]);
+        CHECK(cpu_of[2] < 30000.0,
+              "the 10,000 drone show took %.0f ms of processor time - too slow to be the "
+              "scaling this feature is sold on", cpu_of[2]);
     }
 }
 
