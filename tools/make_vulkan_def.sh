@@ -14,7 +14,7 @@ set -e
 cd "$(dirname "$0")/.."
 grep -ohE "VKAPI_CALL vk[A-Za-z0-9]+" /usr/include/vulkan/vulkan_core.h | awk '{print $2}' | sort -u > /tmp/vk_all.txt
 grep -ohE "\bvk[A-Z][A-Za-z0-9]*" src/*.cpp src/*.hpp | sort -u > /tmp/vk_used.txt
-{ sed -n '1,6p' thirdparty/win/vulkan-1.def
+{ sed -n '1,/^EXPORTS$/p' thirdparty/win/vulkan-1.def
   comm -12 /tmp/vk_all.txt /tmp/vk_used.txt
   echo vkCreateWin32SurfaceKHR
   echo vkGetPhysicalDeviceWin32PresentationSupportKHR

@@ -27,7 +27,6 @@ vkCmdPipelineBarrier2
 vkCmdPushConstants
 vkCmdSetScissor
 vkCmdSetViewport
-vkCmdSetDepthBias
 vkCreateBuffer
 vkCreateCommandPool
 vkCreateDescriptorPool
@@ -70,6 +69,7 @@ vkGetBufferMemoryRequirements
 vkGetDeviceQueue
 vkGetImageMemoryRequirements
 vkGetPhysicalDeviceFeatures
+vkGetPhysicalDeviceFormatProperties
 vkGetPhysicalDeviceMemoryProperties
 vkGetPhysicalDeviceProperties
 vkGetPhysicalDeviceQueueFamilyProperties

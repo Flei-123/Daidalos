@@ -340,6 +340,18 @@ if grep -l "vulkan/vulkan.h\|VkDevice\|vkCmd" src/*.cpp src/*.hpp include/*.h 2>
     echo "   !! a Vulkan type escaped the backend (files listed above)"; exit 1
 fi
 Jwait
+if [ "$VK_OK" = "1" ]; then
+    echo "-- leak test: the Windows import list has every Vulkan call"
+    # a missing name only shows up when build_win.sh fails to link
+    MISSING=$(comm -23 \
+        <(comm -12 <(grep -ohE "VKAPI_CALL vk[A-Za-z0-9]+" /usr/include/vulkan/vulkan_core.h | awk '{print $2}' | sort -u) \
+                   <(grep -ohE "\bvk[A-Z][A-Za-z0-9]*" src/*.cpp src/*.hpp | sort -u)) \
+        <(grep "^vk" thirdparty/win/vulkan-1.def | sort -u))
+    if [ -n "$MISSING" ]; then
+        echo "   !! run tools/make_vulkan_def.sh, missing: $MISSING"; exit 1
+    fi
+fi
+Jwait
 echo "-- leak test: tone mapping only in shaders/tonemap.frag"
 if grep -lE "aces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag | grep -v "^shaders/tonemap.frag"; then
     echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1
