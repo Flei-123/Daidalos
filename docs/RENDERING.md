@@ -42,8 +42,27 @@ reproducible. One lake at a time; the camera is expected above the surface.
 | terrain detail distance | 1x | 1x | 1.5x |
 | mesh levels | switch at twice the size | as given | as given |
 
-Low is meant for integrated graphics. None of the levels has been measured on
-one yet.
+Low is meant for integrated graphics. Two settings are chosen when the renderer
+is created and are not part of the level: `msaa` and `shadow_size`.
+
+Gorge view, camera flying, on an AMD Radeon integrated GPU (Ryzen 7 5825U,
+Windows, 23.12.2026, machine about 70% busy with other work), milliseconds per
+frame including the wait for the GPU:
+
+| | 1280x720 | 1920x1080 |
+|---|---|---|
+| low, 4x MSAA | 17 | 22 |
+| medium, 4x MSAA | 19 | 24 to 27 |
+| high, 4x MSAA | 21 to 22 | not measured |
+| low, 4x MSAA, shadow map 1024 | 15 to 16 | not measured |
+| low, no MSAA, shadow map 1024 | not measured | 17 to 19 |
+
+Intel Iris Xe has not been measured.
+
+## Never read mapped memory
+
+Host visible buffers are often uncached: reading the instance buffer back to
+hash it once cost 70 ms of a 90 ms frame. Keep a CPU copy; `build.sh` checks.
 
 ## Looking at it
 

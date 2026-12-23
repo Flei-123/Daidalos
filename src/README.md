@@ -10,7 +10,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 |---|---|
 | `rhi_vulkan.cpp` | device creation and teardown |
 | `rhi_vulkan_frame.cpp` | records one frame: uniforms, passes, submit |
-| `rhi_vulkan_draw_list.cpp`, `_lod.cpp` | culling, levels of detail, batching |
+| `rhi_vulkan_draw_list.cpp`, `_lod.cpp` | culling per view and shadow cascade, levels of detail, batching |
 | `rhi_vulkan_shadow.cpp` | cascade fit and cache |
 | `rhi_vulkan_terrain.cpp`, `dai_terrain_lod.cpp` | terrain drawing; node selection (no Vulkan) |
 | `rhi_vulkan_water.cpp`, `_reflection.cpp` | water surface; mirrored pass at high quality |
