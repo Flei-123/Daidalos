@@ -21,3 +21,6 @@ _dev_*.cpp
 
 __pycache__/
 *.pyc
+
+# Pictures left behind by the former editor-bridge MCP server
+.dai-mcp-shots/
