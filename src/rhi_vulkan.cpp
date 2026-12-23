@@ -110,6 +110,10 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkPhysicalDeviceFeatures2 f2{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
     f2.pNext = &f13;
     f2.features.depthClamp = VK_TRUE;
+    VkPhysicalDeviceFeatures has{};
+    vkGetPhysicalDeviceFeatures(r->phys, &has);
+    f2.features.textureCompressionBC = has.textureCompressionBC;
+    r->block_compression = has.textureCompressionBC == VK_TRUE;
     uint32_t dext_n = 0;
     vkEnumerateDeviceExtensionProperties(r->phys, nullptr, &dext_n, nullptr);
     std::vector<VkExtensionProperties> dexts(dext_n);

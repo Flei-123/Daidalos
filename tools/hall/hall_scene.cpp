@@ -28,7 +28,7 @@ Materials create_materials(dai_renderer *r) {
     Materials m;
     const std::vector<uint8_t> tiles = marble_tiles(kMarblePixels);
     dai_material_desc floor = plain(kWhite, 0.10f);
-    floor.base_color_tex = dai_render_texture_create(r, tiles.data(), kMarblePixels, kMarblePixels, 1);
+    floor.base_color_tex = dai_render_texture_create(r, tiles.data(), kMarblePixels, kMarblePixels, DAI_TEXTURE_COLOR_MAP);
     floor.flags = DAI_MAT_TRIPLANAR;
     floor.triplanar_scale = 1.3f;       // two tiles
     m.marble = dai_render_material_create(r, &floor);

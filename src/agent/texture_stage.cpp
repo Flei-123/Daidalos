@@ -38,12 +38,12 @@ bool TextureStage::dress(const daitex::Bake &maps, float tiling_m, std::string *
     tile_ = tiling_m;
     dai_material_desc desc = dai_material_desc_default();
     const uint32_t size = maps.size;
-    desc.base_color_tex = dai_render_texture_create(renderer_, maps.base_color.data(), size, size, 1);
-    desc.orm_tex = dai_render_texture_create(renderer_, maps.orm.data(), size, size, 0);
-    desc.normal_tex = dai_render_texture_create(renderer_, maps.normal.data(), size, size, 0);
+    desc.base_color_tex = dai_render_texture_create(renderer_, maps.base_color.data(), size, size, DAI_TEXTURE_COLOR_MAP);
+    desc.orm_tex = dai_render_texture_create(renderer_, maps.orm.data(), size, size, DAI_TEXTURE_DATA_MAP);
+    desc.normal_tex = dai_render_texture_create(renderer_, maps.normal.data(), size, size, DAI_TEXTURE_NORMAL_MAP);
     desc.metallic = desc.roughness = 1;      // the map alone decides
     if (!maps.emissive.empty()) {
-        desc.emissive_tex = dai_render_texture_create(renderer_, maps.emissive.data(), size, size, 1);
+        desc.emissive_tex = dai_render_texture_create(renderer_, maps.emissive.data(), size, size, DAI_TEXTURE_COLOR_MAP);
         desc.emissive = dai_vec3{ 1, 1, 1 };
     }
     desc.flags = DAI_MAT_TRIPLANAR;

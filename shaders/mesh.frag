@@ -35,6 +35,13 @@ layout(location = 0) out vec4 outColor;
 #include "include/surface_target.glsl"
 
 const uint FLAG_CHECKER = 2u;
+// Only x and y are stored: block compression gives them all its precision, and
+// a direction out of the surface has just one z that fits.
+vec3 stored_normal(vec2 uv) {
+    vec2 xy = texture(uNormal, uv).xy * 2.0 - 1.0;
+    return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+}
+
 // Tangent frame from screen space derivatives. Saves a vertex attribute and,
 // more importantly, saves every asset from needing baked tangents that must
 // match the engine's convention exactly. (Schueler, ShaderX5.)
@@ -49,7 +56,7 @@ vec3 apply_normal_map(vec3 N, vec3 world, vec2 uv, float strength) {
     vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
     vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
     float inv = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12);
-    vec3 n = texture(uNormal, uv).xyz * 2.0 - 1.0;
+    vec3 n = stored_normal(uv);
     n.xy *= strength;
     return normalize(mat3(-T * inv, B * inv, N) * n);
 }
@@ -90,9 +97,9 @@ vec4 tri_sample(sampler2D t, vec3 p, vec3 sg, vec3 w) {
 // blended - which is the one part of triplanar that is not simply "sample
 // three times".
 vec3 tri_normal(vec3 N, vec3 p, vec3 sg, vec3 w, float strength) {
-    vec3 nx = texture(uNormal, tri_uv_x(p, sg)).xyz * 2.0 - 1.0;
-    vec3 ny = texture(uNormal, tri_uv_y(p, sg)).xyz * 2.0 - 1.0;
-    vec3 nz = texture(uNormal, tri_uv_z(p, sg)).xyz * 2.0 - 1.0;
+    vec3 nx = stored_normal(tri_uv_x(p, sg));
+    vec3 ny = stored_normal(tri_uv_y(p, sg));
+    vec3 nz = stored_normal(tri_uv_z(p, sg));
     nx.xy *= strength; ny.xy *= strength; nz.xy *= strength;
     // undo the uv flip, so the detail leans the same way on both sides; green
     // leans against v here as well

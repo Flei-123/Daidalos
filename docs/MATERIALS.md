@@ -47,6 +47,22 @@ material can therefore be:
 - pure maps,
 - or maps tinted by numbers.
 
+### Memory
+
+Say what a texture is for (`dai_texture_use` in `include/dai_render.h`) and the
+renderer does the rest. Surface maps are block compressed: colour and ORM as
+BC7, normals as BC5, one byte per pixel instead of four, mips included. Fonts,
+icons and other exact pictures stay RGBA8.
+
+Compressing takes a tenth of a second per 1024 px map, so the result is kept in
+the user's cache folder (`~/.cache/daidalos/textures`, `%LOCALAPPDATA%`; or
+`DAI_TEXTURE_CACHE=<folder>|off`), named by a hash of the picture. The folder
+trims itself at 2 GB and can be deleted at any time. A GPU without BC formats
+gets RGBA8, as does everything after `dai_render_texture_compression(r, 0)`.
+`dai perf` reports `texture_mb`.
+
+A normal map keeps only x and y, z follows from them.
+
 `mirror` (0..1, no map) is for glass and mirrors. There is no environment map,
 so a perfectly smooth surface in a dark room would stay black; this adds the
 light that reaches it as a dull reflection. It is an estimate, not a picture of

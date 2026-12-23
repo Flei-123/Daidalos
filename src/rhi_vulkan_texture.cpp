@@ -1,7 +1,7 @@
 // Daidalos - Vulkan backend, part 3: textures and materials.
 //
-// Textures are uploaded through a staging buffer and get a full mip chain
-// built with vkCmdBlitImage. Materials are a descriptor set with four
+// Textures are uploaded through a staging buffer, every mip level at once; what
+// is in them is decided in rhi_vulkan_texture_load.cpp. Materials are a descriptor set with four
 // samplers; the scalar parameters ride in push constants, so switching
 // material costs one descriptor bind and no buffer traffic.
 
@@ -9,20 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
-namespace daiimg {
-bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
-                   char *err, size_t err_len);
-bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
-              uint32_t *w, uint32_t *h, char *err, size_t err_len);
-}
-
 namespace {
-
-uint32_t mip_levels(uint32_t w, uint32_t h) {
-    uint32_t n = 1;
-    while (w > 1 || h > 1) { w = w > 1 ? w / 2 : 1; h = h > 1 ? h / 2 : 1; ++n; }
-    return n;
-}
 
 void one_shot_begin(dai_renderer *r, VkCommandBuffer *cb) {
     VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
@@ -133,74 +120,78 @@ static bool build_material_set(dai_renderer *r, MaterialEntry &m) {
     return true;
 }
 
-dai_texture vk_texture_upload(dai_renderer *r, const void *pixels, uint32_t w, uint32_t h,
-                              VkFormat fmt, uint32_t bytes_per_pixel, uint32_t mips) {
+// A new image of these levels in device memory, or an entry without a view.
+static TextureEntry create_texture_image(dai_renderer *r, VkFormat fmt, const std::vector<gputex::Level> &levels) {
     TextureEntry t{};
-    t.width = w; t.height = h; t.mips = mips;
+    t.width = levels[0].w; t.height = levels[0].h; t.mips = (uint32_t)levels.size();
 
     VkImageCreateInfo ii{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
     ii.imageType = VK_IMAGE_TYPE_2D; ii.format = fmt;
-    ii.extent = { w, h, 1 }; ii.mipLevels = t.mips; ii.arrayLayers = 1;
+    ii.extent = { t.width, t.height, 1 }; ii.mipLevels = t.mips; ii.arrayLayers = 1;
     ii.samples = VK_SAMPLE_COUNT_1_BIT; ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(r->dev, &ii, nullptr, &t.image) != VK_SUCCESS)
-        { std::snprintf(r->err, sizeof(r->err), "texture image failed"); return 0; }
+    if (vkCreateImage(r->dev, &ii, nullptr, &t.image) != VK_SUCCESS) return t;
     VkMemoryRequirements req; vkGetImageMemoryRequirements(r->dev, t.image, &req);
     VkMemoryAllocateInfo ma{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
-    ma.allocationSize = req.size;
+    ma.allocationSize = t.bytes = req.size;
     ma.memoryTypeIndex = vk_find_mem(r->phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    if (vkAllocateMemory(r->dev, &ma, nullptr, &t.mem) != VK_SUCCESS) return 0;
+    if (vkAllocateMemory(r->dev, &ma, nullptr, &t.mem) != VK_SUCCESS) return t;
     vkBindImageMemory(r->dev, t.image, t.mem, 0);
 
-    GpuBuffer staging{};
-    VkDeviceSize bytes = (VkDeviceSize)w * h * bytes_per_pixel;
-    if (!vk_make_buffer(r, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                        &staging, true)) return 0;
-    std::memcpy(staging.mapped, pixels, (size_t)bytes);
+    VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+    vi.image = t.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = fmt;
+    vi.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, t.mips, 0, 1 };
+    if (vkCreateImageView(r->dev, &vi, nullptr, &t.view) != VK_SUCCESS) t.view = VK_NULL_HANDLE;
+    return t;
+}
 
+static bool copy_levels(dai_renderer *r, VkImage image, const void *bytes, size_t size,
+                        const std::vector<gputex::Level> &levels) {
+    GpuBuffer staging{};
+    if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                        &staging, true)) return false;
+    std::memcpy(staging.mapped, bytes, size);
+
+    std::vector<VkBufferImageCopy> regions(levels.size());
+    for (uint32_t i = 0; i < (uint32_t)levels.size(); ++i) {
+        regions[i] = VkBufferImageCopy{};
+        regions[i].bufferOffset = levels[i].offset;
+        regions[i].imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, i, 0, 1 };
+        regions[i].imageExtent = { levels[i].w, levels[i].h, 1 };
+    }
+    const uint32_t mips = (uint32_t)levels.size();
     VkCommandBuffer cb;
     one_shot_begin(r, &cb);
-    tex_barrier(cb, t.image, 0, t.mips, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+    tex_barrier(cb, image, 0, mips, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkBufferImageCopy region{};
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { w, h, 1 };
-    vkCmdCopyBufferToImage(cb, staging.buf, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-
-    // build the mip chain by successive halving blits
-    int32_t mw = (int32_t)w, mh = (int32_t)h;
-    for (uint32_t i = 1; i < t.mips; ++i) {
-        tex_barrier(cb, t.image, i - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                    VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-        VkImageBlit blit{};
-        blit.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, i - 1, 0, 1 };
-        blit.srcOffsets[1] = { mw, mh, 1 };
-        blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, i, 0, 1 };
-        blit.dstOffsets[1] = { mw > 1 ? mw / 2 : 1, mh > 1 ? mh / 2 : 1, 1 };
-        vkCmdBlitImage(cb, t.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
-        tex_barrier(cb, t.image, i - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT,
-                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-        if (mw > 1) mw /= 2;
-        if (mh > 1) mh /= 2;
-    }
-    tex_barrier(cb, t.image, t.mips - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+    vkCmdCopyBufferToImage(cb, staging.buf, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, mips, regions.data());
+    tex_barrier(cb, image, 0, mips, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                 VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                 VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     one_shot_end(r, cb);
     vk_free_buffer(r, &staging);
+    return true;
+}
 
-    VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-    vi.image = t.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = fmt;
-    vi.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, t.mips, 0, 1 };
-    if (vkCreateImageView(r->dev, &vi, nullptr, &t.view) != VK_SUCCESS) return 0;
+static void free_texture_image(dai_renderer *r, TextureEntry &t) {
+    if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
+    if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
+    if (t.mem) vkFreeMemory(r->dev, t.mem, nullptr);
+    t = TextureEntry{};
+}
 
+dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, size_t size,
+                              const std::vector<gputex::Level> &levels) {
+    TextureEntry t = create_texture_image(r, fmt, levels);
+    if (!t.view || !copy_levels(r, t.image, bytes, size, levels)) {
+        free_texture_image(r, t);
+        std::snprintf(r->err, sizeof(r->err), "texture image failed");
+        return 0;
+    }
     if (!r->free_textures.empty()) {
         uint32_t slot = r->free_textures.back();
         r->free_textures.pop_back();
@@ -242,10 +233,7 @@ void dai_render_texture_destroy(dai_renderer *r, dai_texture tex) {
     vkDeviceWaitIdle(r->dev);
     unbind_texture(r, tex);
     vk_terrain_forget_texture(r, tex);
-    if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
-    if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
-    if (t.mem) vkFreeMemory(r->dev, t.mem, nullptr);
-    t = TextureEntry{};
+    free_texture_image(r, t);
     r->free_textures.push_back(tex);
 }
 
@@ -261,44 +249,12 @@ void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
     r->free_materials.push_back(mat);
 }
 
-dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint32_t w, uint32_t h, int srgb) {
-    if (!r || !rgba || !w || !h) return 0;
-    VkFormat fmt = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
-    return vk_texture_upload(r, rgba, w, h, fmt, 4, mip_levels(w, h));
-}
-
-dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, size_t len,
-                                           int srgb) {
-    if (!r || !bytes || !len) return 0;
-    std::vector<uint8_t> px;
-    uint32_t w = 0, h = 0;
-    char err[200] = {0};
-    if (!daiimg::read_png((const uint8_t *)bytes, len, px, &w, &h, err, sizeof(err))) {
-        std::snprintf(r->err, sizeof(r->err), "%s", err);
-        return 0;
-    }
-    std::snprintf(r->err, sizeof(r->err), "%s", err);
-    return dai_render_texture_create(r, px.data(), w, h, srgb);
-}
-
-dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int srgb) {
-    if (!r || !path) return 0;
-    std::vector<uint8_t> px;
-    uint32_t w = 0, h = 0;
-    char err[200] = {0};
-    if (!daiimg::read_png_file(path, px, &w, &h, err, sizeof(err))) {
-        std::snprintf(r->err, sizeof(r->err), "%s", err);
-        return 0;
-    }
-    // The decoder also talks on the way OUT: a file that was damaged but still
-    // yielded a picture leaves its reason in `err`. Carrying it here is what
-    // lets the editor say "58 of 330 rows" instead of showing a mangled logo
-    // and letting the user guess.
-    std::snprintf(r->err, sizeof(r->err), "%s", err);
-    return dai_render_texture_create(r, px.data(), w, h, srgb);
-}
-
 uint32_t dai_render_texture_count(dai_renderer *r) { return r ? (uint32_t)r->textures.size() : 0; }
+uint64_t dai_render_texture_bytes(dai_renderer *r) {
+    uint64_t sum = 0;
+    if (r) for (const TextureEntry &t : r->textures) sum += t.bytes;
+    return sum;
+}
 uint32_t dai_render_material_count(dai_renderer *r) { return r ? (uint32_t)r->materials.size() : 0; }
 
 // The world projection, as the shader wants it. Metres go in, the RECIPROCAL

@@ -163,12 +163,19 @@ dai_terrain *create_terrain(dai_renderer *r) {
     return nullptr;
 }
 
+dai_texture upload_grid(dai_renderer *r, VkFormat format, const void *samples, uint32_t n, size_t bytes_each) {
+    gputex::Level level;
+    level.w = level.h = n;
+    level.size = (size_t)n * n * bytes_each;
+    return vk_texture_upload(r, format, samples, level.size, { level });
+}
+
 // Heights go to the GPU as 16 bit of their own range: linear filtering of that
 // format is guaranteed everywhere, unlike 32 bit float.
 dai_texture upload_heights(dai_renderer *r, const std::vector<float> &h, uint32_t n, float low, float span) {
     std::vector<uint16_t> q(h.size());
     for (size_t i = 0; i < h.size(); ++i) q[i] = (uint16_t)std::lround((h[i] - low) / span * 65535.0f);
-    return vk_texture_upload(r, q.data(), n, n, VK_FORMAT_R16_UNORM, 2, 1);
+    return upload_grid(r, VK_FORMAT_R16_UNORM, q.data(), n, sizeof(q[0]));
 }
 
 void fill_params(dai_terrain *t, const dai_terrain_desc &d, float low, float span) {
@@ -206,7 +213,7 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     std::vector<uint8_t> noise = daiterrain::detail_noise(kNoiseSize);
     release_textures(r, t);
     t->height_tex = upload_heights(r, t->heights, d.samples, low, span);
-    t->weight_tex = vk_texture_upload(r, w.data(), d.samples, d.samples, VK_FORMAT_R8G8B8A8_UNORM, 4, 1);
+    t->weight_tex = upload_grid(r, VK_FORMAT_R8G8B8A8_UNORM, w.data(), d.samples, 4);
     t->noise_tex = dai_render_texture_create(r, noise.data(), kNoiseSize, kNoiseSize, 0);
     if (!t->height_tex || !t->weight_tex || !t->noise_tex) return false;
     write_set(r, t);

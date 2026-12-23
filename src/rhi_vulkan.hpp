@@ -3,6 +3,7 @@
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
+#include "gputex/texture_data.hpp"
 #include "dai_render.h"
 #include <vulkan/vulkan.h>
 #include <cmath>
@@ -78,6 +79,7 @@ struct TextureEntry {
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
     uint32_t width = 0, height = 0, mips = 1;
+    VkDeviceSize bytes = 0;
     // The UI draws by TEXTURE, not by material - a font atlas is a texture that
     // no material ever refers to. Without a set of its own it cannot be bound,
     // and the pass falls back to something else entirely.
@@ -228,6 +230,8 @@ struct dai_renderer {
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
     VkDescriptorPool mat_pool = VK_NULL_HANDLE;
     VkSampler tex_sampler = VK_NULL_HANDLE;
+    bool block_compression = false;     // the GPU reads BC5 and BC7
+    bool compress_textures = true;
 
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool dpool = VK_NULL_HANDLE;
@@ -358,10 +362,10 @@ struct dai_renderer {
 };
 
 bool vk_init_default_material(dai_renderer *r);
-// Staging upload of one 2D texture; with mips > 1 the chain is blitted down.
-// The handle lives in the same table as the host's textures.
-dai_texture vk_texture_upload(dai_renderer *r, const void *pixels, uint32_t w, uint32_t h,
-                              VkFormat fmt, uint32_t bytes_per_pixel, uint32_t mips);
+// Staging upload of one 2D texture, level offsets within `bytes`. The handle
+// lives in the same table as the host's textures.
+dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, size_t size,
+                              const std::vector<gputex::Level> &levels);
 
 // ---- frame sized targets (src/rhi_vulkan_targets.cpp) ----------------------
 bool vk_targets_create(dai_renderer *r);

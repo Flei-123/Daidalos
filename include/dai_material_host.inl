@@ -49,7 +49,7 @@ static long dai_material_host_stamp(const char *path) {
 
 struct dai_material_host_tex {
     std::string path;
-    int         srgb = 0;
+    int         use = 0;         // dai_texture_use
     dai_texture tex = 0;
     long        stamp = 0;
 };
@@ -71,11 +71,11 @@ static const dai_renderer                  *g_material_host_renderer = nullptr;
 
 // One picture, from wherever this host keeps its assets: a folder (fopen, the
 // editor) or an archive (h->read, the shipped game).
-static dai_texture dai_material_host_load_tex(const dai_ext_host *h, const char *full, int srgb) {
-    if (!h->read) return dai_render_texture_load(h->renderer, full, srgb);
+static dai_texture dai_material_host_load_tex(const dai_ext_host *h, const char *full, int use) {
+    if (!h->read) return dai_render_texture_load(h->renderer, full, use);
     void *bytes = nullptr; size_t len = 0;
     if (!h->read(full, &bytes, &len, h->read_user) || !bytes) return 0;
-    dai_texture t = dai_render_texture_load_memory(h->renderer, bytes, len, srgb);
+    dai_texture t = dai_render_texture_load_memory(h->renderer, bytes, len, use);
     if (h->release) h->release(bytes, h->read_user);
     return t;
 }
@@ -84,7 +84,7 @@ static dai_texture dai_material_host_load_tex(const dai_ext_host *h, const char 
 // carried so a re-bake by module 3 (which rewrites the PNG in place) reaches
 // the screen without restarting the editor.
 static dai_texture dai_material_host_texture(const dai_ext_host *h,
-                                             const char *rel, int srgb, long *stamp_out) {
+                                             const char *rel, int use, long *stamp_out) {
     if (!rel || !*rel) { if (stamp_out) *stamp_out = 0; return 0; }
     dai_renderer *r = h->renderer;
     char full[700];
@@ -95,24 +95,24 @@ static dai_texture dai_material_host_texture(const dai_ext_host *h,
     if (stamp_out) *stamp_out += stamp;
 
     for (auto &t : g_material_host_textures) {
-        if (t.path != rel || t.srgb != srgb) continue;
+        if (t.path != rel || t.use != use) continue;
         if (t.stamp == stamp) return t.tex;
         // The file changed underneath us. The slot is handed back first, so a
         // material still pointing at it is re-pointed at the default rather
         // than left with a dangling descriptor.
         if (t.tex) dai_render_texture_destroy(r, t.tex);
-        t.tex = dai_material_host_load_tex(h, full, srgb);
+        t.tex = dai_material_host_load_tex(h, full, use);
         t.stamp = stamp;
         return t.tex;
     }
     dai_material_host_tex t;
     t.path = rel;
-    t.srgb = srgb;
+    t.use = use;
     t.stamp = stamp;
     // A map that is not on disk yet is texture 0 - white, which multiplies to
     // exactly the material's own colour. A material is never broken by a file
     // that has not been baked yet.
-    t.tex = dai_material_host_load_tex(h, full, srgb);
+    t.tex = dai_material_host_load_tex(h, full, use);
     g_material_host_textures.push_back(t);
     return t.tex;
 }
@@ -122,10 +122,10 @@ struct dai_material_host_maps { dai_texture base, orm, normal, emissive; };
 static dai_material_host_maps dai_material_host_load_maps(const dai_ext_host *h, const dai_matfile &m,
                                                           long *stamp) {
     dai_material_host_maps maps;
-    maps.base = dai_material_host_texture(h, m.base_color_map, 1, stamp);
-    maps.orm = dai_material_host_texture(h, m.orm_map, 0, stamp);
-    maps.normal = dai_material_host_texture(h, m.normal_map, 0, stamp);
-    maps.emissive = dai_material_host_texture(h, m.emissive_map, 1, stamp);
+    maps.base = dai_material_host_texture(h, m.base_color_map, DAI_TEXTURE_COLOR_MAP, stamp);
+    maps.orm = dai_material_host_texture(h, m.orm_map, DAI_TEXTURE_DATA_MAP, stamp);
+    maps.normal = dai_material_host_texture(h, m.normal_map, DAI_TEXTURE_NORMAL_MAP, stamp);
+    maps.emissive = dai_material_host_texture(h, m.emissive_map, DAI_TEXTURE_COLOR_MAP, stamp);
     return maps;
 }
 

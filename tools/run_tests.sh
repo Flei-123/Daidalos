@@ -92,6 +92,7 @@ test_lod
 test_hdr
 test_effects
 test_normal_map
+test_texture_memory
 test_terrain
 test_water
 "

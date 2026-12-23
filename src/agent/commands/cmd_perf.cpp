@@ -73,6 +73,7 @@ Result perf(const Args &args) {
         dai_renderer *r = daigame::renderer();
         out.set("draw_calls", dai_render_last_draws(r)).set("triangles", triangles())
            .set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
+           .set("texture_mb", (double)dai_render_texture_bytes(r) / (1024.0 * 1024.0))
            .set("gpu_ms_avg", gpu / ticks)
            .set("device", dai_render_device_name(r))
            .set("width", dai_render_width(r)).set("height", dai_render_height(r));

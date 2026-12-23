@@ -180,14 +180,14 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     // ---- textures, cached per (image, colour space): the same image can be
     //      a base colour map (sRGB) and an ORM map (linear) in one file
     std::unordered_map<uint64_t, dai_texture> tex_cache;
-    auto load_texture = [&](int tex_index, bool srgb) -> dai_texture {
+    auto load_texture = [&](int tex_index, dai_texture_use use) -> dai_texture {
         if (tex_index < 0) return 0;
         const Value *texs = ld.root->get("textures");
         const Value *t = texs ? texs->at((size_t)tex_index) : nullptr;
         if (!t) return 0;
         int img_index = t->int_at("source", -1);
         if (img_index < 0) return 0;
-        uint64_t key = ((uint64_t)img_index << 1) | (srgb ? 1u : 0u);
+        uint64_t key = ((uint64_t)img_index << 8) | (uint64_t)use;
         auto it = tex_cache.find(key);
         if (it != tex_cache.end()) return it->second;
 
@@ -211,16 +211,9 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             bytes.assign(p, p + size);
         }
 
-        std::vector<uint8_t> rgba;
-        uint32_t w = 0, h = 0;
-        char terr[128] = {0};
-        if (!daiimg::read_png(bytes.data(), bytes.size(), rgba, &w, &h, terr, sizeof(terr))) {
-            // JPEG and KTX2 are legal in glTF but not decoded here; a white
-            // texture keeps the material usable instead of failing the load
-            tex_cache[key] = 0;
-            return 0;
-        }
-        dai_texture tex = dai_render_texture_create(r, rgba.data(), w, h, srgb ? 1 : 0);
+        // KTX2 is legal in glTF but not decoded here; the white default keeps the
+        // material usable instead of failing the load.
+        dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), use);
         tex_cache[key] = tex;
         if (tex) owned_textures.push_back(tex);
         return tex;
@@ -242,23 +235,23 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.metallic = (float)pbr->num_at("metallicFactor", 1.0);
                 d.roughness = (float)pbr->num_at("roughnessFactor", 1.0);
                 if (const Value *t = pbr->get("baseColorTexture"))
-                    d.base_color_tex = load_texture(t->int_at("index", -1), true);
+                    d.base_color_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
                 if (const Value *t = pbr->get("metallicRoughnessTexture"))
-                    d.orm_tex = load_texture(t->int_at("index", -1), false);
+                    d.orm_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
             }
             if (const Value *t = m->get("normalTexture")) {
-                d.normal_tex = load_texture(t->int_at("index", -1), false);
+                d.normal_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_NORMAL_MAP);
                 d.normal_strength = (float)t->num_at("scale", 1.0);
             }
             if (const Value *t = m->get("occlusionTexture")) {
-                dai_texture occ = load_texture(t->int_at("index", -1), false);
+                dai_texture occ = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
                 if (!d.orm_tex) d.orm_tex = occ;           // glTF packs AO in R of the same map
                 d.occlusion = (float)t->num_at("strength", 1.0);
             }
             if (const Value *e = m->get("emissiveFactor"))
                 d.emissive = { (float)e->at(0)->num(0), (float)e->at(1)->num(0), (float)e->at(2)->num(0) };
             if (const Value *t = m->get("emissiveTexture"))
-                d.emissive_tex = load_texture(t->int_at("index", -1), true);
+                d.emissive_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
 

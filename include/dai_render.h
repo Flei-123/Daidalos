@@ -134,18 +134,32 @@ typedef uint32_t dai_texture;
 /* A material handle. 0 is the default: white, matte, no maps. */
 typedef uint32_t dai_material;
 
-/* srgb = 1 for anything the artist picked by eye (base colour, emissive),
- * 0 for data (normal, roughness, metallic, occlusion, height). Getting this
- * backwards is the single most common texture bug there is. */
+/* What a texture is for. It decides the colour space - getting that backwards is
+ * the single most common texture bug there is - and whether the picture may be
+ * block compressed: the maps of a surface may, at a quarter of the memory; UI,
+ * fonts and exact values are kept as they are. */
+typedef enum dai_texture_use {
+    DAI_TEXTURE_VALUES     = 0,   /* linear, exact: fonts, masks, heights       */
+    DAI_TEXTURE_PICTURE    = 1,   /* sRGB, exact: icons, signs in the UI        */
+    DAI_TEXTURE_COLOR_MAP  = 2,   /* sRGB surface map: base colour, emissive    */
+    DAI_TEXTURE_DATA_MAP   = 3,   /* linear surface map: occlusion/rough/metal  */
+    DAI_TEXTURE_NORMAL_MAP = 4    /* tangent space normals; only x and y are kept */
+} dai_texture_use;
+
 DAI_API dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba,
-                                              uint32_t w, uint32_t h, int srgb);
-DAI_API dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int srgb);
+                                              uint32_t w, uint32_t h, int use);
+DAI_API dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int use);
 /* The same picture, already in memory. A shipped game has its PNGs inside its
  * own executable, so there is no path to open - the host reads the bytes out
  * of the archive and hands them over. */
 DAI_API dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes,
-                                                   size_t len, int srgb);
+                                                   size_t len, int use);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
+/* GPU memory of all textures, mips included. */
+DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
+/* Surface maps loaded from now on are compressed (the default) or not. Returns
+ * whether they are: 0 on a GPU without block compression, whatever was asked. */
+DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);
 /* Destroys the image and hands the slot back. Any material still sampling it
  * is pointed at the default texture first, so no descriptor is left dangling.
  * Texture 0 is the default and is never destroyed. */
