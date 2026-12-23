@@ -23,6 +23,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `material`, `bake`, `unwrap` | procedural PBR, normal/AO baking, UV atlas |
 | `skin`, `clips` | weights and animation |
 | `simplify`, `check` | triangle budgets, mesh report |
+| `thin_out` | coarser levels of foliage: fewer, larger pieces |
 
 Rule: the same recipe gives the same bytes. No clock, no unseeded random, no
 iteration over hashed containers where the order reaches the output, and any

@@ -17,19 +17,6 @@ const float kPruneError = 0.05f;   /* pruning removes pieces below this size  */
 
 const int kRepairRounds = 4;
 
-/* One id per distinct position: seams split vertices, topology must not care. */
-std::vector<uint32_t> point_ids(const TriMesh &m) {
-    std::map<std::array<long long, 3>, uint32_t> ids;
-    std::vector<uint32_t> point(m.pos.size());
-    for (size_t i = 0; i < m.pos.size(); ++i) {
-        const V3 &p = m.pos[i];
-        const std::array<long long, 3> key{ std::llround(p.x * 1e5), std::llround(p.y * 1e5),
-                                            std::llround(p.z * 1e5) };
-        point[i] = ids.emplace(key, static_cast<uint32_t>(ids.size())).first->second;
-    }
-    return point;
-}
-
 void keep_triangles(TriMesh &m, const std::vector<bool> &drop) {
     std::vector<uint32_t> kept;
     for (size_t t = 0; t < drop.size(); ++t)

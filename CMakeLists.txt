@@ -114,7 +114,7 @@ add_library(daidalos_model STATIC
   src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
   src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
   src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
-  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/unwrap.cpp
+  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
   src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_inflate.cpp
   thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
   thirdparty/xatlas/xatlas.cpp)

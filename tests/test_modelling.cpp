@@ -7,6 +7,7 @@
 #include "modelling/asset.hpp"
 #include "modelling/shapes.hpp"
 #include "modelling/simplify.hpp"
+#include "modelling/thin_out.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -128,6 +129,33 @@ void test_simplify() {
     CHECK(fine.triangle_count() > 4000 && coarse.triangle_count() <= 520, "budget missed: %zu -> %zu",
           fine.triangle_count(), coarse.triangle_count());
     CHECK(r.clean(), "simplifying opened the mesh: %zu open, %zu non manifold", r.open_edges, r.nonmanifold_edges);
+}
+
+/* A row of needles that get smaller towards the end, like the top of a tree:
+ * the coarse level must keep some everywhere and cover about the same area. */
+void test_thin_out() {
+    const int count = 400;
+    TriMesh row;
+    for (int i = 0; i < count; ++i) {
+        const double x = i * 0.1, size = 0.3 - 0.25 * i / count;
+        TriMesh needle;
+        needle.pos = { v3(x, 0, 0), v3(x + 0.05, 0, 0), v3(x, size, 0) };
+        needle.nrm.assign(3, v3(0, 0, 1));
+        needle.idx = { 0, 1, 2 };
+        append(row, needle);
+    }
+    CHECK(is_cloud(row) && !is_cloud(shape(R"({"type":"sdf","cell":0.1,"nodes":[{"shape":"sphere","radius":0.5}]})")),
+          "foliage is told apart from a solid wrongly");
+    const TriMesh coarse = thin_out(row, 100);
+    CHECK(coarse.triangle_count() >= 98 && coarse.triangle_count() <= 102, "%zu triangles kept, wanted 100",
+          coarse.triangle_count());
+    double area[2] = { 0, 0 };
+    for (size_t t = 0; t < row.triangle_count(); ++t) area[0] += length(face_normal(row, t));
+    for (size_t t = 0; t < coarse.triangle_count(); ++t) area[1] += length(face_normal(coarse, t));
+    CHECK(std::fabs(area[1] / area[0] - 1) < 0.05, "the covered area changed from %f to %f", area[0], area[1]);
+    size_t at_the_end = 0;
+    for (const V3 &p : coarse.pos) at_the_end += p.x > count * 0.09;
+    CHECK(at_the_end >= 24, "the small needles at the end are gone: %zu vertices left", at_the_end);
 }
 
 /* A quad facing +z whose u or v axis runs upward, baked with a height that
@@ -282,6 +310,7 @@ int main() {
     test_every_shape_is_closed();
     test_check_finds_defects();
     test_simplify();
+    test_thin_out();
     test_normal_map_convention();
     test_model_skin_and_clips();
     test_same_recipe_same_bytes();

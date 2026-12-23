@@ -4,6 +4,7 @@
 
 #include "simplify.hpp"
 #include "skin.hpp"
+#include "thin_out.hpp"
 #include "unwrap.hpp"
 
 #include <algorithm>
@@ -107,9 +108,11 @@ void gradient_surfaces(const std::vector<Piece> &pieces, Model &out) {
     }
 }
 
-/* Collapsing edges cannot shrink a cloud of needles. Only then are whole tiny
- * pieces dropped, with a tight error so that the model itself stays. */
+/* Collapsing edges cannot shrink a cloud of needles, that one is thinned out.
+ * Elsewhere whole tiny pieces are dropped when the budget is missed, with a
+ * tight error so that the model itself stays. */
 TriMesh level_of(const TriMesh &full, size_t target) {
+    if (is_cloud(full)) return thin_out(full, target);
     TriMesh reduced = simplify(full, target);
     if (reduced.triangle_count() > target * 3 / 2) reduced = simplify(reduced, target, true);
     return reduced;

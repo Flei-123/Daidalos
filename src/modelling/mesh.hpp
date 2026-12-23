@@ -56,6 +56,9 @@ V3 rotate_euler(V3 p, V3 deg);
  * and normals are discarded: the caller recomputes what it needs. */
 TriMesh weld(const TriMesh &m, double tolerance);
 
+/* One id per distinct position: seams split vertices, topology must not care. */
+std::vector<uint32_t> point_ids(const TriMesh &m);
+
 /* Area weighted normals; faces that meet at more than `crease_deg` get their
  * own vertex, which keeps hard edges hard. */
 void compute_normals(TriMesh &m, double crease_deg);

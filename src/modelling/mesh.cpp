@@ -1,5 +1,6 @@
 #include "mesh.hpp"
 
+#include <array>
 #include <cmath>
 #include <map>
 #include <tuple>
@@ -79,6 +80,18 @@ TriMesh weld(const TriMesh &m, double tolerance) {
         out.idx.insert(out.idx.end(), { a, b, c });
     }
     return out;
+}
+
+std::vector<uint32_t> point_ids(const TriMesh &m) {
+    std::map<std::array<long long, 3>, uint32_t> ids;
+    std::vector<uint32_t> point(m.pos.size());
+    for (size_t i = 0; i < m.pos.size(); ++i) {
+        const V3 &p = m.pos[i];
+        const std::array<long long, 3> key{ std::llround(p.x * 1e5), std::llround(p.y * 1e5),
+                                            std::llround(p.z * 1e5) };
+        point[i] = ids.emplace(key, static_cast<uint32_t>(ids.size())).first->second;
+    }
+    return point;
 }
 
 V3 face_normal(const TriMesh &m, size_t t) {
