@@ -39,7 +39,7 @@ message(STATUS "Talos: ${HAVE_TALOS}  Aulos: ${HAVE_AULOS}")
 
 add_library(daidalos STATIC
   src/dai_engine.cpp src/physics_null.cpp src/dai_audio.cpp
-  src/dai_scene.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp
+  src/dai_scene.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp src/dai_effects.cpp
   src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp)
 target_include_directories(daidalos PUBLIC include PRIVATE src)
 target_compile_options(daidalos PRIVATE ${DAI_FLAGS})
@@ -120,29 +120,18 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     COMMENT "embedding shaders")
   file(GLOB DAI_HUD_SOURCES src/hud/*.cpp)
+  # every renderer source except the window backends, of which one is chosen below
+  file(GLOB DAI_RHI_SOURCES src/rhi_vulkan*.cpp)
+  list(FILTER DAI_RHI_SOURCES EXCLUDE REGEX "rhi_vulkan_window")
   set(DAI_VK_SOURCES
-    src/rhi_vulkan.cpp src/rhi_vulkan_frame.cpp src/rhi_vulkan_texture.cpp
-    src/rhi_vulkan_post.cpp src/rhi_vulkan_lod.cpp
-    src/rhi_vulkan_math.cpp
-    src/rhi_vulkan_resources.cpp
-    src/rhi_vulkan_mesh.cpp
-    src/rhi_vulkan_state.cpp
-    src/rhi_vulkan_targets.cpp
-    src/rhi_vulkan_pipeline.cpp
-    src/rhi_vulkan_pipelines.cpp
-    src/rhi_vulkan_draw_list.cpp
-    src/rhi_vulkan_shadow.cpp
-    src/rhi_vulkan_output.cpp
-    src/rhi_vulkan_terrain.cpp
-    src/rhi_vulkan_water.cpp
-    src/rhi_vulkan_reflection.cpp
+    ${DAI_RHI_SOURCES}
     src/dai_terrain_lod.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp
     src/dai_gltf.cpp src/dai_gltf_geom.cpp src/dai_fracture.cpp src/dai_gltf_write.cpp
     src/dai_particles.cpp src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp
     src/dai_ui.cpp src/dai_update.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
-    src/dai_thumb.cpp src/rhi_vulkan_post.cpp ${DAI_HUD_SOURCES})
+    src/dai_thumb.cpp ${DAI_HUD_SOURCES})
   if(X11_FOUND)
     list(APPEND DAI_VK_SOURCES src/rhi_vulkan_window.cpp)
   endif()

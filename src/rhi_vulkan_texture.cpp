@@ -341,7 +341,7 @@ dai_material dai_render_material_create(dai_renderer *r, const dai_material_desc
     m.p.scalars[0] = desc->metallic;
     m.p.scalars[1] = desc->roughness <= 0.0f ? 1.0f : desc->roughness;
     m.p.scalars[2] = desc->normal_strength;
-    m.p.scalars[3] = 0.0f;
+    m.p.scalars[3] = desc->mirror;
     // 0 means "not set" rather than "collapse every UV to a point", which is
     // never what anyone wants and is what a zero initialised desc would ask for.
     m.p.uv[0] = desc->uv_scale.x <= 0.0f ? 1.0f : desc->uv_scale.x;
@@ -398,7 +398,7 @@ dai_result dai_render_material_update(dai_renderer *r, dai_material mat,
     m.p.scalars[0] = desc->metallic;
     m.p.scalars[1] = desc->roughness <= 0.0f ? 1.0f : desc->roughness;
     m.p.scalars[2] = desc->normal_strength;
-    m.p.scalars[3] = 0.0f;
+    m.p.scalars[3] = desc->mirror;
     m.p.uv[0] = desc->uv_scale.x <= 0.0f ? 1.0f : desc->uv_scale.x;
     m.p.uv[1] = desc->uv_scale.y <= 0.0f ? 1.0f : desc->uv_scale.y;
     m.p.uv[2] = desc->uv_offset.x;
@@ -463,7 +463,7 @@ bool vk_init_default_material(dai_renderer *r) {
     MaterialEntry m{};
     // build material 0 by hand so it gets index 0 even if creation order changes
     m.p.base_color[0] = m.p.base_color[1] = m.p.base_color[2] = 1.0f;
-    m.p.scalars[1] = 1.0f; m.p.scalars[2] = 1.0f; m.p.scalars[3] = 1.0f;
+    m.p.scalars[1] = 1.0f; m.p.scalars[2] = 1.0f; m.p.scalars[3] = 0.0f;
     m.p.extra[0] = 1.0f;
     std::snprintf(m.name, sizeof(m.name), "default");
     if (!build_material_set(r, m)) return false;

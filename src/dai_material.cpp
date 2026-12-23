@@ -115,6 +115,7 @@ dai_result dai_matfile_from_text(dai_matfile *out, const char *text, size_t len)
         }
         else if (key == "triplanar_scale") parse_floats(after, &out->triplanar_scale, 1);
         else if (key == "triplanar_blend") parse_floats(after, &out->triplanar_blend, 1);
+        else if (key == "mirror")    parse_floats(after, &out->mirror, 1);
         // Anything else is from a newer editor. Skipped, not refused: a file
         // that will not open is worse than a field that is not understood.
     }
@@ -127,6 +128,8 @@ dai_result dai_matfile_from_text(dai_matfile *out, const char *text, size_t len)
     if (out->metallic < 0.0f)   out->metallic = 0.0f;
     if (out->metallic > 1.0f)   out->metallic = 1.0f;
     if (out->emissive < 0.0f)   out->emissive = 0.0f;
+    if (out->mirror < 0.0f)     out->mirror = 0.0f;
+    if (out->mirror > 1.0f)     out->mirror = 1.0f;
     if (out->normal_strength < 0.0f) out->normal_strength = 0.0f;
     if (out->normal_strength > 4.0f) out->normal_strength = 4.0f;
     // A tiling of zero metres is not a wish, it is a division by zero three
@@ -184,6 +187,10 @@ size_t dai_matfile_to_text(const dai_matfile *m, char *buf, size_t buf_size) {
     }
     if (m->triplanar_blend != d.triplanar_blend) {
         std::snprintf(line, sizeof(line), "triplanar_blend %s\n", fstr(m->triplanar_blend).c_str());
+        t += line;
+    }
+    if (m->mirror != d.mirror) {
+        std::snprintf(line, sizeof(line), "mirror %s\n", fstr(m->mirror).c_str());
         t += line;
     }
     if (buf && buf_size) {
@@ -246,6 +253,8 @@ size_t dai_matfile_to_text_full(const dai_matfile *m, char *buf, size_t buf_size
     std::snprintf(line, sizeof(line), "triplanar_scale %s\n", fstr(m->triplanar_scale).c_str());
     t += line;
     std::snprintf(line, sizeof(line), "triplanar_blend %s\n", fstr(m->triplanar_blend).c_str());
+    t += line;
+    std::snprintf(line, sizeof(line), "mirror %s\n", fstr(m->mirror).c_str());
     t += line;
     if (buf && buf_size) {
         size_t n = t.size() < buf_size - 1 ? t.size() : buf_size - 1;

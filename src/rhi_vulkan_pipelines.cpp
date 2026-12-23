@@ -78,7 +78,7 @@ bool build_world(dai_renderer *r) {
     shadow.color = VK_FORMAT_UNDEFINED;
     shadow.samples = VK_SAMPLE_COUNT_1_BIT;
 
-    return vk_build_pipeline(r, mesh, &r->pipe_mesh) && vk_build_pipeline(r, sky, &r->pipe_sky)
+    return vk_build_scene_pipeline(r, mesh, &r->pipe_mesh) && vk_build_scene_pipeline(r, sky, &r->pipe_sky)
         && vk_build_pipeline(r, shadow, &r->pipe_shadow);
 }
 
@@ -104,7 +104,7 @@ bool build_particles(dai_renderer *r) {
     s.blend = Blend::Premultiplied;
     s.color = r->hdr_format;
     s.samples = r->samples;
-    return vk_build_pipeline(r, s, &r->pipe_particle);
+    return vk_build_scene_pipeline(r, s, &r->pipe_particle);
 }
 
 // screen space triangles, no depth at all

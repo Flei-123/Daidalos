@@ -25,13 +25,14 @@ layout(set = 1, binding = 3) uniform sampler2D uEmissive;
 layout(push_constant) uniform Mat {
     vec4 base_color;   // rgb, w = alpha cutoff
     vec4 emissive;     // rgb, w = flags
-    vec4 scalars;      // metallic, roughness, normal strength, unused
-    vec4 extra;        // occlusion strength, has_maps, has_normal_map, unused
+    vec4 scalars;      // metallic, roughness, normal strength, mirror
+    vec4 extra;        // occlusion strength, has_maps, has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
     vec4 tri;          // triplanar: on, 1/metres per repeat, blend sharpness
 } M;
 
 layout(location = 0) out vec4 outColor;
+#include "include/surface_target.glsl"
 
 const uint FLAG_CHECKER = 2u;
 // Tangent frame from screen space derivatives. Saves a vertex attribute and,
@@ -146,6 +147,8 @@ void main() {
     s.metallic = metallic;
     s.roughness = roughness;
     s.occlusion = occlusion;
+    s.mirror = M.scalars.w;
+    write_surface(s);
     float sh;
     vec3 color = light_surface(s, sh);
 

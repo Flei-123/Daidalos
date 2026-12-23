@@ -35,6 +35,7 @@
  *     triplanar 1
  *     triplanar_scale 2
  *     triplanar_blend 4
+ *     mirror 0
  *
  * The maps are paths relative to the project's Assets folder, exactly like
  * every other asset reference in the document - never a handle, so the file
@@ -74,6 +75,7 @@ typedef struct dai_matfile {
     int      triplanar;        /* 0 = sample the UV set, 1 = project in world */
     float    triplanar_scale;  /* METRES per repeat, not a repeat count       */
     float    triplanar_blend;  /* 1 wide wash .. 16 hard edge, default 4      */
+    float    mirror;           /* 0..1 dull reflection for glass and mirrors  */
 } dai_matfile;
 
 DAI_API dai_matfile dai_matfile_default(void);

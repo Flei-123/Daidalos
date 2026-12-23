@@ -22,6 +22,7 @@
 #define DAI_RENDER_H
 
 #include "daidalos.h"
+#include "dai_effects.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -190,6 +191,11 @@ typedef struct dai_material_desc {
      * material that is not projected. */
     float       triplanar_scale; /* metres per repeat, 0 -> 1                   */
     float       triplanar_blend; /* blend sharpness, 0 -> 4, clamped to 1..16   */
+    /* Glass and mirrors. A smooth surface shows its surroundings, and without
+     * an environment map a dark room leaves it black. This adds the light that
+     * reaches the surface as a dull reflection, stronger the smoother it is.
+     * 0 (default) = off, 1 = full. Metallic for a mirror, dielectric for glass. */
+    float       mirror;
 } dai_material_desc;
 
 typedef enum dai_material_flags {
@@ -220,13 +226,19 @@ DAI_API void              dai_render_material_destroy(dai_renderer *r, dai_mater
  *   LOW      3x3 filter   sky only                    switches down earlier
  *   MEDIUM   5x5 filter   sky + terrain silhouette    as authored (default)
  *   HIGH     5x5 filter   planar: the scene mirrored  terrain detail 1.5x as far
+ *   ULTRA    as HIGH; only differs in the effects it allows
+ *
+ * It also decides what dai_render_effects() turns on, see dai_effects.h.
  */
 typedef enum dai_quality {
     DAI_QUALITY_LOW = 0,
     DAI_QUALITY_MEDIUM,
-    DAI_QUALITY_HIGH
+    DAI_QUALITY_HIGH,
+    DAI_QUALITY_ULTRA
 } dai_quality;
 DAI_API void dai_render_quality(dai_renderer *r, int quality);
+/* Copied, stays until changed. NULL switches all of them off. */
+DAI_API void dai_render_effects(dai_renderer *r, const dai_effects *fx);
 
 /* ---- terrain ------------------------------------------------------------ */
 
@@ -764,6 +776,9 @@ DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* z
 DAI_API uint32_t    dai_render_width(dai_renderer *r);
 DAI_API uint32_t    dai_render_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);
+/* Time the GPU spent on the last frame, without the CPU's share and without
+ * waiting. -1 when the device cannot measure it. */
+DAI_API double      dai_render_last_gpu_ms(dai_renderer *r);
 DAI_API uint32_t    dai_render_last_draws(dai_renderer *r);
 DAI_API const char *dai_render_last_error(dai_renderer *r);
 

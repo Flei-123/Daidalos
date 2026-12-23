@@ -1,0 +1,98 @@
+/* dai_effects.h - screen space effects and spot light shadows of the renderer.
+ *
+ * Contact occlusion, floor reflections, spot light shadows, edge smoothing,
+ * depth of field and night vision. Everything here works on linear scene light
+ * BEFORE the one tone mapping pass; bloom, grain, vignette, aberration and
+ * scanlines work on the finished picture and live in dai_postfx.
+ *
+ * Off by default: until a host sets `enabled` the picture is the one the
+ * renderer drew before these effects existed. Enabled, every effect left at
+ * AUTO follows dai_render_quality(); naming a mode overrides the level.
+ *
+ *            occlusion  floor reflections  spot shadows  antialias
+ *   LOW      -          -                  -             -
+ *   MEDIUM   SSAO       -                  2             FXAA
+ *   HIGH     GTAO       -                  4             TAA
+ *   ULTRA    GTAO       yes                4, finer      TAA
+ *
+ * Depth of field and night vision are a look, not a level: AUTO is off.
+ */
+#ifndef DAI_EFFECTS_H
+#define DAI_EFFECTS_H
+
+#include "daidalos.h"
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum dai_effect_switch {
+    DAI_EFFECT_AUTO = 0,
+    DAI_EFFECT_OFF,
+    DAI_EFFECT_ON
+} dai_effect_switch;
+
+typedef enum dai_occlusion {
+    DAI_OCCLUSION_AUTO = 0,
+    DAI_OCCLUSION_OFF,
+    DAI_OCCLUSION_SSAO,      /* sample hemisphere, cheap                       */
+    DAI_OCCLUSION_GTAO       /* horizon search, darker and smoother corners    */
+} dai_occlusion;
+
+typedef enum dai_antialias {
+    DAI_ANTIALIAS_AUTO = 0,
+    DAI_ANTIALIAS_OFF,
+    DAI_ANTIALIAS_FXAA,
+    DAI_ANTIALIAS_TAA        /* FXAA, plus supersampling while the camera rests */
+} dai_antialias;
+
+typedef struct dai_effects {
+    int   enabled;             /* 0 -> none of this runs                       */
+
+    int   occlusion;           /* dai_occlusion                                */
+    float occlusion_radius;    /* metres, 0 -> 0.5                             */
+    float occlusion_strength;  /* 0 -> 1                                       */
+
+    int   reflections;         /* dai_effect_switch: glossy, level surfaces    */
+    float reflection_strength; /* 0 -> 1                                       */
+
+    int   spot_shadows;        /* dai_effect_switch: spots nearest the camera  */
+    int   antialias;           /* dai_antialias                                */
+
+    int   depth_of_field;      /* dai_effect_switch: blurs behind the focus    */
+    float focus_distance;      /* metres that are sharp, 0 -> 3                */
+    float focus_range;         /* metres until fully blurred, 0 -> 12          */
+    float blur_size;           /* blur radius in 1/1000 of the height, 0 -> 6  */
+
+    float night_vision;        /* 0..1, dark parts lose colour and turn blue   */
+} dai_effects;
+
+/* What the renderer will do: no AUTO left, every 0 replaced by its default.
+ * `quality` is a dai_quality. `fx` may be NULL (everything off). */
+DAI_API dai_effects dai_effects_resolve(const dai_effects *fx, int quality);
+
+/* One field by name, for scene files, scripts and the command line: "occlusion"
+ * takes auto|off|ssao|gtao, "antialias" auto|off|fxaa|taa, switches
+ * auto|off|on, the rest a number. Setting anything but "enabled" also enables
+ * the effects. Returns 0 and changes nothing when name or value is unknown. */
+DAI_API int dai_effects_set(dai_effects *fx, const char *key, const char *value);
+/* The field names in order, NULL past the end. */
+DAI_API const char *dai_effects_key(uint32_t index);
+
+/* "quality=high occlusion=gtao depth_of_field=on": pairs separated by spaces or
+ * commas, later ones win. "quality=high" alone switches the effects of that
+ * level on; `quality` keeps its value when the text does not name one. Returns 0
+ * and writes a message to `err` when a pair is not understood; `fx` and
+ * `quality` are then unchanged. */
+DAI_API int dai_effects_parse(const char *text, dai_effects *fx, int *quality,
+                              char *err, size_t err_size);
+
+/* "low", "medium", "high", "ultra" -> dai_quality, -1 when unknown. */
+DAI_API int dai_quality_from_name(const char *name);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

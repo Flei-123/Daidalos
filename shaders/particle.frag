@@ -20,6 +20,7 @@ layout(push_constant) uniform Atlas {
 } A;
 
 layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outSurface;   // see include/surface_target.glsl
 
 void main() {
     vec3 tint = vColor;
@@ -38,6 +39,7 @@ void main() {
         falloff = (1.0 - r2) * (1.0 - r2);
     }
 
+    outSurface = vec4(0.0);
     float a = clamp(vAlpha, 0.0, 1.0) * falloff;
     outColor = vec4(tint * a, vBlend == 1u ? 0.0 : a);
 }

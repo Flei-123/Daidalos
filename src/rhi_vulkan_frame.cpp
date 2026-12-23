@@ -1,16 +1,19 @@
 // Daidalos - Vulkan 1.3 backend: one frame.
 //
 //   1. cull, pick levels of detail, sort into draw calls
-//   2. depth only passes from the sun -> shadow cascades
+//   2. depth only passes from the sun and the spot lights -> shadow maps
 //   3. the scene (sky, meshes, particles) into the HDR target
-//   4. output: tone map, lines, UI (rhi_vulkan_output.cpp)
-//   5. optional post chain, then copy to the readback buffer
+//   4. optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp)
+//   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
+//   6. optional post chain, then copy to the readback buffer
 //
 // Everything is submitted and waited on inside this call: the renderer is a
 // screenshot machine first and a real time loop second, which is what makes
 // it testable.
 
+#include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -41,8 +44,12 @@ void set_camera_fields(FrameUBO *u, const Mat4 &view, const Mat4 &viewproj, cons
 FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32_t casters) {
     FrameUBO u{};
     for (uint32_t c = 0; c < DAI_SHADOW_CASCADES; ++c) {
-        u.lightviewproj[c] = shadow.lightvp[c < r->cascades ? c : r->cascades - 1];
+        u.lightviewproj[c] = shadow.viewproj[c < r->cascades ? c : r->cascades - 1];
         u.cascade_split[c] = shadow.splits[c + 1 <= r->cascades ? c + 1 : r->cascades];
+    }
+    for (uint32_t i = 0; i < shadow.spots; ++i) {
+        u.spot_viewproj[i] = shadow.viewproj[DAI_SHADOW_CASCADES + i];
+        u.spot_texel[i] = shadow.spot_texel[i];
     }
     u.cascade_split[3] = (float)r->light_count;      // w carries the light count
     for (int i = 0; i < 3; ++i) {
@@ -67,7 +74,9 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
 void write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = view_aspect(r, r->world_clip);
-    set_camera_fields(&u, mat_look_at(r->eye, r->target, r->up), vk_camera_viewproj(r, aspect), r->eye);
+    Mat4 camera = vk_camera_viewproj(r, aspect);
+    vk_antialias_jitter(r, &camera);
+    set_camera_fields(&u, mat_look_at(r->eye, r->target, r->up), camera, r->eye);
     std::memcpy(r->ubo.mapped, &u, sizeof(u));
     if (mirror) {
         FrameUBO m = u;
@@ -87,50 +96,84 @@ void write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters
     std::memcpy((char *)r->ubo.mapped + r->ubo_stride, &u, sizeof(u));
 }
 
-void begin_scene_pass(dai_renderer *r) {
-    bool msaa = r->samples != VK_SAMPLE_COUNT_1_BIT;
-    for (VkImage img : { r->hdr.image, r->hdr_ms.image })
-        if (img)
-            vk_barrier(r->cmd, img, VK_IMAGE_ASPECT_COLOR_BIT,
-                       VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-    vk_barrier(r->cmd, r->depth.image, VK_IMAGE_ASPECT_DEPTH_BIT,
-               VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0,
-               VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+void attach_target(dai_renderer *r, const Image &image, VkImageAspectFlags aspect) {
+    if (!image.image) return;
+    const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
+    // the resolve of a depth buffer is done by the colour output stage
+    vk_barrier(r->cmd, image.image, aspect, VK_IMAGE_LAYOUT_UNDEFINED,
+               depth ? VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, 0,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
+               depth ? VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
+                     : VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+}
 
+// `ms` is what is drawn into with multisampling, `image` what comes out.
+VkRenderingAttachmentInfo color_attachment(const Image &image, const Image &ms) {
     VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    ca.imageView = msaa ? r->hdr_ms.view : r->hdr.view;
+    const bool msaa = ms.view != VK_NULL_HANDLE;
+    ca.imageView = msaa ? ms.view : image.view;
     ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     ca.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     ca.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
-    float clear[3];
-    vk_display_to_scene(r->clear, r->exposure, clear);
-    ca.clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
     if (msaa) {
         ca.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-        ca.resolveImageView = r->hdr.view;
+        ca.resolveImageView = image.view;
         ca.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     }
-    // Depth survives the pass only when the line overlay will test against it;
-    // storing multisampled depth is real bandwidth on integrated graphics.
+    return ca;
+}
+
+VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r) {
+    // Depth survives the pass only when the line overlay will test against it
+    // or an effect reads it; storing multisampled depth is real bandwidth on
+    // integrated graphics.
+    const bool effects = vk_effects_need_depth(r), msaa = r->samples != VK_SAMPLE_COUNT_1_BIT;
     VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     da.imageView = r->depth.view; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    da.storeOp = r->lines_count ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    da.storeOp = r->lines_count || (effects && !msaa) ? VK_ATTACHMENT_STORE_OP_STORE
+                                                      : VK_ATTACHMENT_STORE_OP_DONT_CARE;
     da.clearValue.depthStencil = { 1.0f, 0 };
+    if (effects && msaa) {
+        // an average of two depths is a surface that exists nowhere
+        da.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
+        da.resolveImageView = r->scene_effects->depth.view;
+        da.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    }
+    return da;
+}
+
+void begin_scene_pass(dai_renderer *r) {
+    const dai_scene_effects *e = r->scene_effects;
+    r->scene_has_surface = vk_effects_need_surface(r);
+    for (const Image *img : { &r->hdr, &r->hdr_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
+    attach_target(r, r->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
+    if (vk_effects_need_depth(r)) attach_target(r, e->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
+
+    VkRenderingAttachmentInfo color[2] = { color_attachment(r->hdr, r->hdr_ms), {} };
+    float clear[3];
+    vk_display_to_scene(r->clear, r->exposure, clear);
+    color[0].clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
+    if (r->scene_has_surface) {
+        for (const Image *img : { &e->surface, &e->surface_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
+        color[1] = color_attachment(e->surface, e->surface_ms);
+        color[1].clearValue.color = { { 0.5f, 0.5f, 0.5f, 1.0f } };     // reflects nothing
+    }
+    const VkRenderingAttachmentInfo depth = depth_attachment(r);
 
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { r->width, r->height } };
-    ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &ca;
-    ri.pDepthAttachment = &da;
+    ri.layerCount = 1;
+    ri.colorAttachmentCount = r->scene_has_surface ? 2 : 1;
+    ri.pColorAttachments = color;
+    ri.pDepthAttachment = &depth;
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
 void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
     if (ranges.empty()) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_mesh);
+    vk_bind_scene_pipeline(r, r->pipe_mesh);
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
@@ -153,7 +196,7 @@ void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
 // Transparent, depth tested against the opaque scene, never writing depth.
 void draw_particles(dai_renderer *r) {
     if (!r->particle_count) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_particle);
+    vk_bind_scene_pipeline(r, r->pipe_particle);
     const MaterialEntry &pm = r->materials[r->particle_material < r->materials.size() ? r->particle_material : 0];
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &pm.set, 0, nullptr);
     MaterialPush pc{};
@@ -169,7 +212,7 @@ void draw_particles(dai_renderer *r) {
 
 void draw_sky(dai_renderer *r) {
     if (!r->sky_enabled) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_sky);
+    vk_bind_scene_pipeline(r, r->pipe_sky);
     vkCmdDraw(r->cmd, 3, 1, 0, 0);
 }
 
@@ -208,6 +251,21 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_particles(r);
     }
     vkCmdEndRendering(r->cmd);
+    r->scene_has_surface = false;
+}
+
+uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
+    uint32_t drawn = vk_shadow_maps_record(r, &r->sun_maps, 0, r->cascades, draws, shadow);
+    if (shadow.spots)
+        drawn += vk_shadow_maps_record(r, &r->spot_maps, DAI_SHADOW_CASCADES, shadow.spots, draws, shadow);
+    return drawn;
+}
+
+// From the lit scene to the picture the overlays are drawn on.
+void record_picture(dai_renderer *r) {
+    const Image *scene = vk_effects_record(r);
+    const Image *smoothed = vk_antialias_record(r, *scene);
+    vk_output_record(r, smoothed ? smoothed->view : scene->view, smoothed != nullptr);
 }
 
 void record_readback(dai_renderer *r) {
@@ -228,8 +286,8 @@ void record_readback(dai_renderer *r) {
     vkCmdCopyImageToBuffer(r->cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r->readback.buf, 1, &region);
 }
 
-void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t cascades_drawn) {
-    r->last_draws = (uint32_t)draws.color.size() + cascades_drawn;
+void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_maps_drawn) {
+    r->last_draws = (uint32_t)draws.color.size() + shadow_maps_drawn;
     r->last_triangles = 0;
     for (const DrawRange &g : draws.color) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
     vk_terrain_statistics(r, &r->last_draws, &r->last_triangles);
@@ -283,11 +341,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     bool mirrored = vk_reflection_camera(r, aspect, &mirror);
     const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
 
+    const bool effects_ready = vk_effects_prepare(r);
+    const Mat4 camera = vk_camera_viewproj(r, aspect);
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
+    vk_spot_shadow_fit(r, camera, &shadow);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
-    if (!vk_terrain_prepare(r, vk_camera_viewproj(r, aspect), mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
+    if (!vk_terrain_prepare(r, camera, mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
     write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vkResetFences(r->dev, 1, &r->fence);
@@ -295,13 +356,15 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(r->cmd, &bi);
-    uint32_t cascades_drawn = vk_shadow_record(r, draws, shadow);
+    vk_timing_begin(r);
+    uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     if (mirrored) mirrored = record_mirror(r, draws);
     // after the mirrored targets exist, so the surface can be pointed at them
     bool water_ready = vk_water_prepare(r);
     record_scene(r, draws, mirrored);
-    vk_output_record(r);
+    record_picture(r);
     record_readback(r);
+    vk_timing_end(r);
     vkEndCommandBuffer(r->cmd);
 
     VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
@@ -311,11 +374,12 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
 
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
-    count_statistics(r, draws, cascades_drawn);
+    vk_timing_collect(r);
+    count_statistics(r, draws, shadow_maps_drawn);
     r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
-    if (!water_ready) {
-        std::snprintf(r->err, sizeof(r->err), "water could not be created");
+    if (!water_ready || !effects_ready) {
+        std::snprintf(r->err, sizeof(r->err), "%s could not be created", water_ready ? "render effects" : "water");
         return DAI_ERR_STATE;
     }
     return DAI_OK;

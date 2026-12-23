@@ -39,6 +39,9 @@ struct Frustum {
 #define DAI_SHADOW_CASCADES 3
 // uniform slots: view 0, view 1, the water's mirrored camera
 #define DAI_UBO_SLOTS 3
+#define DAI_MAX_SPOT_SHADOWS 4
+// every depth only pass of a frame: the sun's cascades, then the spot lights
+#define DAI_SHADOW_VIEWS (DAI_SHADOW_CASCADES + DAI_MAX_SPOT_SHADOWS)
 #define DAI_UBO_REFLECTION 2
 
 struct FrameUBO {
@@ -55,6 +58,8 @@ struct FrameUBO {
     float cam_right[4];     // billboard basis
     float cam_up[4];
     float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection
+    Mat4  spot_viewproj[DAI_MAX_SPOT_SHADOWS];
+    float spot_texel[4];    // per spot map: shadow texel size at one metre
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -76,8 +81,8 @@ struct TextureEntry {
 struct MaterialPush {
     float base_color[4];   // rgb + alpha cutoff
     float emissive[4];     // rgb + flags as float
-    float scalars[4];      // metallic, roughness, normal strength, unused
-    float extra[4];        // occlusion, has_maps, has_normal_map, shadow cascade
+    float scalars[4];      // metallic, roughness, normal strength, mirror
+    float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, unused
 };
@@ -96,7 +101,9 @@ struct GpuLight {
     float position[3]; float range;
     float color[3];    float intensity;
     float direction[3]; float cos_inner;
-    float cos_outer;   float type; float pad0, pad1;
+    float cos_outer;   float type;
+    float shadow_map;  // 1 + layer in the spot shadow array, 0 = none
+    float pad0;
 };
 
 struct MeshEntry {
@@ -138,6 +145,27 @@ struct Image {
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
 struct dai_water;     // src/rhi_vulkan_water.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
+struct dai_scene_effects;   // src/rhi_vulkan_effects.cpp
+
+// One array image: a view per layer to render into, one over all of them to
+// sample. The rest is the cache that skips layers nothing has changed in.
+struct ShadowMaps {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkImageView array = VK_NULL_HANDLE;
+    VkImageView layer[DAI_MAX_SPOT_SHADOWS] = {};
+    uint32_t size = 0, layers = 0;
+    bool readable = false;      // has been through its first pass
+    bool filled[DAI_MAX_SPOT_SHADOWS] = {};
+    Mat4 last_viewproj[DAI_MAX_SPOT_SHADOWS] = {};
+    uint64_t last_hash[DAI_MAX_SPOT_SHADOWS] = {};
+};
+static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
+
+// Pipelines that draw into the scene pass exist twice: for the pass with only
+// the HDR attachment, and for the one that also records the surface target
+// (normal and reflectance, shaders/include/surface_target.glsl).
+struct ScenePipeline { VkPipeline variant[2] = {}; };
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -162,22 +190,16 @@ struct dai_renderer {
 
     VkDescriptorSetLayout output_dsl = VK_NULL_HANDLE;
     VkDescriptorPool output_pool = VK_NULL_HANDLE;
-    VkDescriptorSet output_set = VK_NULL_HANDLE;
+    // [0] reads what the output pass shows, [1] what is tone mapped off screen
+    VkDescriptorSet output_set[2] = {};
     VkPipelineLayout output_layout = VK_NULL_HANDLE;
-    VkPipeline pipe_tonemap = VK_NULL_HANDLE;
+    VkPipeline pipe_tonemap = VK_NULL_HANDLE, pipe_tonemap_offscreen = VK_NULL_HANDLE;
     VkSampler output_sampler = VK_NULL_HANDLE;
 
-    // one array image, one layer per cascade: a layer view to render into and
-    // an array view to sample from
-    VkImage shadow_img = VK_NULL_HANDLE;
-    VkDeviceMemory shadow_mem = VK_NULL_HANDLE;
-    VkImageView shadow_view = VK_NULL_HANDLE;                       // 2D array, for sampling
-    VkImageView shadow_layer[DAI_SHADOW_CASCADES] = {};             // per cascade, for rendering
+    ShadowMaps sun_maps;        // one layer per cascade
+    ShadowMaps spot_maps;       // created with the first spot that casts
     VkSampler shadow_sampler = VK_NULL_HANDLE;
     uint32_t cascades = DAI_SHADOW_CASCADES;
-    Mat4 last_lightvp[DAI_SHADOW_CASCADES] = {};   // for skipping unchanged cascades
-    uint64_t last_caster_hash[DAI_SHADOW_CASCADES] = {};
-    bool shadow_valid = false;   // false until the first full shadow render
 
     GpuBuffer vbo, ibo, inst, ubo, readback;
     uint32_t vtx_used = 0, idx_used = 0, inst_capacity = 0;
@@ -197,8 +219,10 @@ struct dai_renderer {
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkDescriptorSet dset = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipe_mesh = VK_NULL_HANDLE, pipe_shadow = VK_NULL_HANDLE, pipe_sky = VK_NULL_HANDLE;
-    VkPipeline pipe_particle = VK_NULL_HANDLE;
+    ScenePipeline pipe_mesh, pipe_sky, pipe_particle;
+    VkPipeline pipe_shadow = VK_NULL_HANDLE;
+    // the open scene pass has the surface target attached
+    bool scene_has_surface = false;
     GpuBuffer particles;
     uint32_t particle_capacity = 0, particle_count = 0;
 
@@ -219,6 +243,7 @@ struct dai_renderer {
 
     GpuBuffer lights;
     uint32_t light_capacity = 0, light_count = 0;
+    std::vector<dai_light> light_list;   // what `lights` holds, readable
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
     float    lod_bias = 1.0f;
@@ -228,6 +253,15 @@ struct dai_renderer {
     dai_water_desc water_desc{};
     bool water_on = false;
     dai_reflection *reflection = nullptr;
+
+    dai_effects effects{};              // as the host asked for them
+    dai_effects active{};               // this frame's, without AUTO
+    dai_scene_effects *scene_effects = nullptr;
+
+    VkQueryPool timestamps = VK_NULL_HANDLE;   // null when the queue has none
+    double timestamp_ms = 0.0;                 // milliseconds per tick
+    uint64_t timestamp_mask = 0;
+    double last_gpu_ms = -1.0;
     uint32_t last_triangles = 0;
 
     GpuBuffer joints;                 // storage buffer of mat4, all characters
@@ -323,14 +357,31 @@ bool vk_init_world_pipelines(dai_renderer *r);
 // ---- output pass: tone mapping, lines, UI (src/rhi_vulkan_output.cpp) ------
 VkFormat vk_pick_hdr_format(VkPhysicalDevice phys);
 bool vk_output_init(dai_renderer *r);
-void vk_output_bind_targets(dai_renderer *r);   // after every target rebuild
-void vk_output_record(dai_renderer *r);
+// `source` is the HDR scene, or with `tone_mapped` a finished picture that only
+// has to be shown. It must be in SHADER_READ_ONLY.
+void vk_output_record(dai_renderer *r, VkImageView source, bool tone_mapped);
+// Tone maps `source` into a frame sized, single sampled display image, for
+// passes that need the picture before lines and UI are on it.
+void vk_tonemap_offscreen(dai_renderer *r, VkImageView source, const Image &target);
 void vk_output_destroy(dai_renderer *r);
 // The first view's camera, for culling and for the frame's uniforms.
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.
 void vk_display_to_scene(const float display[3], float exposure, float scene[3]);
+
+// ---- shadow maps (src/rhi_vulkan_shadow_maps.cpp) ---------------------------
+bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, ShadowMaps *out);
+void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
+// Points the shader's spot map at an image that always exists.
+void vk_spot_shadow_unbind(dai_renderer *r);
+
+// ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
+void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);
+void vk_timing_begin(dai_renderer *r);
+void vk_timing_end(dai_renderer *r);
+void vk_timing_collect(dai_renderer *r);    // after the fence
+void vk_timing_destroy(dai_renderer *r);
 
 // ---- bounds and levels of detail (src/rhi_vulkan_lod.cpp) ------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);

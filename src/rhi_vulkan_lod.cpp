@@ -92,7 +92,7 @@ void dai_render_lod_bias(dai_renderer *r, float bias) {
 }
 
 void dai_render_quality(dai_renderer *r, int quality) {
-    if (r && quality >= DAI_QUALITY_LOW && quality <= DAI_QUALITY_HIGH) r->quality = quality;
+    if (r && quality >= DAI_QUALITY_LOW && quality <= DAI_QUALITY_ULTRA) r->quality = quality;
 }
 
 uint32_t dai_render_last_triangles(dai_renderer *r) { return r ? r->last_triangles : 0; }

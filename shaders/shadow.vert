@@ -1,6 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Depth only pass from the sun's point of view. Same vertex layout as
+// Depth only pass from a light's point of view. Same vertex layout as
 // mesh.vert so both pipelines share one vertex and instance buffer.
 
 layout(location = 0) in vec3  inPos;
@@ -25,7 +25,7 @@ layout(push_constant) uniform Mat {
     vec4 base_color;
     vec4 emissive;
     vec4 scalars;
-    vec4 extra;      // w = which cascade this pass is filling
+    vec4 extra;      // w = which shadow view this pass is filling
     vec4 uv;         // tiling xy, offset zw - unused in a depth only pass
 } M;
 
@@ -54,5 +54,5 @@ void main() {
     vec3 posed = (skin * vec4(inPos, 1.0)).xyz;
     vec3 local = posed * iScale + vec3(0.0, inCap * iMat.x, 0.0);
     vec3 world = rotq(iRot, local) + iPos;
-    gl_Position = F.lightviewproj[int(M.extra.w + 0.5)] * vec4(world, 1.0);
+    gl_Position = shadow_view_matrix(int(M.extra.w + 0.5)) * vec4(world, 1.0);
 }

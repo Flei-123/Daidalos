@@ -115,6 +115,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor.cpp -o build/dai_editor.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_dock.cpp -o build/dai_dock.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_project.cpp -o build/dai_project.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_material.cpp -o build/dai_material.o
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_effects.cpp -o build/dai_effects.o
 
 # The drone show pipeline. Arithmetic on points and time: no renderer, no
 # window, no physics backend - which is why it sits in the plain archive next
@@ -140,7 +141,7 @@ rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
 ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_input.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
-       build/dai_material.o
+       build/dai_material.o build/dai_effects.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
        build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o
@@ -172,17 +173,16 @@ VK_OK=0
 if [ -f /usr/include/vulkan/vulkan.h ]; then
 Jwait
     echo "-- renderer: vulkan 1.3"
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan.cpp       -o build/rhi_vulkan.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_frame.cpp -o build/rhi_vulkan_frame.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_terrain_lod.cpp -o build/dai_terrain_lod.o
-    for f in math resources mesh state targets pipeline pipelines draw_list shadow output terrain water reflection; do
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "src/rhi_vulkan_$f.cpp" -o "build/rhi_vulkan_$f.o"
+    # Every renderer source except the window backends, of which one is chosen
+    # below. build_win.sh and CMakeLists.txt collect them the same way.
+    RHI_OBJS=""
+    for f in src/rhi_vulkan*.cpp; do
+        case "$f" in src/rhi_vulkan_window*) continue;; esac
+        o="build/$(basename "$f" .cpp).o"
+        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
+        RHI_OBJS="$RHI_OBJS $o"
     done
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_texture.cpp -o build/rhi_vulkan_texture.o
-    # The post processing chain: its own translation unit for the same reason
-    # the frame recorder has one - see the header comment in the file.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_post.cpp -o build/rhi_vulkan_post.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_lod.cpp -o build/rhi_vulkan_lod.o
     # Window backend: DAI_WINDOW=x11|wayland|none (default: x11 if available).
     # Exactly one is linked - they define the same four entry points, which is
     # the same "one .cpp per platform" rule the renderer itself follows.
@@ -280,9 +280,8 @@ Jwait
     python3 tools/embed_shaders.py shaders build/dai_shaders_embed.cpp
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_shaders_embed.cpp -o build/dai_shaders_embed.o
 Jwait
-    ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
-           build/rhi_vulkan_post.o build/rhi_vulkan_lod.o \
-           build/rhi_vulkan_{math,resources,mesh,state,targets,pipeline,pipelines,draw_list,shadow,output,terrain,water,reflection}.o \
+    rm -f build/libdaidalos_vk.a
+    ar rcs build/libdaidalos_vk.a $RHI_OBJS \
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
@@ -474,6 +473,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_postfx.cpp $VKLIBS -o build/test_postfx
     J $CXX $FLAGS $ARCH -Iinclude tests/test_lod.cpp $VKLIBS -o build/test_lod
     J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_effects.cpp $VKLIBS -o build/test_effects
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
     # Cheap and load bearing: dai_key must stay bit identical to the X11
@@ -555,6 +555,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tools/gizmo_shot.cpp $EVKLIBS -o build/gizmo_shot
     J $CXX $FLAGS $ARCH -Iinclude tools/gorge/gorge_shot.cpp tools/gorge/gorge_scene.cpp \
         tools/gorge/gorge_meshes.cpp $VKLIBS -o build/gorge_shot
+    # The hall: what the render effects do and cost, tools/hall/README.md.
+    J $CXX $FLAGS $ARCH -Iinclude tools/hall/*.cpp $VKLIBS -o build/hall_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.

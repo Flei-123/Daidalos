@@ -52,11 +52,13 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
     ds.depthCompareOp = s.depth_op;
 
     bool has_color = s.color != VK_FORMAT_UNDEFINED;
-    VkPipelineColorBlendAttachmentState cba = blend_of(s.blend);
+    const uint32_t color_count = !has_color ? 0 : s.surface != VK_FORMAT_UNDEFINED ? 2 : 1;
+    const VkFormat formats[2] = { s.color, s.surface };
+    const VkPipelineColorBlendAttachmentState blend[2] = { blend_of(s.blend), blend_of(s.blend) };
     VkPipelineColorBlendStateCreateInfo cb{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-    cb.attachmentCount = has_color ? 1 : 0; cb.pAttachments = &cba;
+    cb.attachmentCount = color_count; cb.pAttachments = blend;
     VkPipelineRenderingCreateInfo prc{ VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
-    prc.colorAttachmentCount = has_color ? 1 : 0; prc.pColorAttachmentFormats = &s.color;
+    prc.colorAttachmentCount = color_count; prc.pColorAttachmentFormats = formats;
     prc.depthAttachmentFormat = s.depth;
 
     VkGraphicsPipelineCreateInfo gp{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
@@ -81,4 +83,21 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
     if (vs) vkDestroyShaderModule(r->dev, vs, nullptr);
     if (fs) vkDestroyShaderModule(r->dev, fs, nullptr);
     return ok;
+}
+
+bool vk_build_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, ScenePipeline *out) {
+    PipelineSpec with_surface = spec;
+    with_surface.surface = DAI_SURFACE_FORMAT;
+    return vk_build_pipeline(r, spec, &out->variant[0]) && vk_build_pipeline(r, with_surface, &out->variant[1]);
+}
+
+void vk_bind_scene_pipeline(dai_renderer *r, const ScenePipeline &pipe) {
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.variant[r->scene_has_surface ? 1 : 0]);
+}
+
+void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline *pipe) {
+    for (VkPipeline &p : pipe->variant) {
+        if (p) vkDestroyPipeline(r->dev, p, nullptr);
+        p = VK_NULL_HANDLE;
+    }
 }

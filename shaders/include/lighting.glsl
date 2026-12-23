@@ -2,12 +2,15 @@
 // hemisphere ambient and distance fog. Needs include/frame.glsl first.
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
+layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
 
 struct Light {
     vec3 position; float range;
     vec3 color;    float intensity;
     vec3 direction; float cos_inner;
-    float cos_outer; float type; float pad0, pad1;
+    float cos_outer; float type;
+    float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow
+    float pad0;
 };
 layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
 
@@ -20,13 +23,14 @@ struct Surface {
     float metallic;
     float roughness;
     float occlusion;
+    float mirror;         // how much of the local light a smooth surface reflects
 };
 
 // A tent filter over 3x3 (radius 1) or 5x5 texels in 4 or 9 fetches: the
 // hardware already compares and blends 2x2 texels per fetch, so placing and
 // weighting the fetches between texels covers the same area without reading it
 // again (I. Castano, "Shadow Mapping Summary", as used in The Witness).
-float filtered_shadow(vec2 uv, float texel, float layer, float ref, int radius) {
+float filtered_shadow(sampler2DArrayShadow map, vec2 uv, float texel, float layer, float ref, int radius) {
     vec2 st = uv / texel;
     vec2 base = floor(st + 0.5);
     vec2 f = st + 0.5 - base;
@@ -51,7 +55,7 @@ float filtered_shadow(vec2 uv, float texel, float layer, float ref, int radius) 
     for (int y = 0; y < taps; ++y)
         for (int x = 0; x < taps; ++x)
             s += weight[x].x * weight[y].y *
-                 texture(uShadow, vec4(base + vec2(offset[x].x, offset[y].y) * texel, layer, ref));
+                 texture(map, vec4(base + vec2(offset[x].x, offset[y].y) * texel, layer, ref));
     return s / total;
 }
 
@@ -125,7 +129,23 @@ float shadow_factor(vec3 world, vec3 N, float ndl) {
     // scale is known.
     float bias = world_per_texel * (0.25 + 1.0 * slope) * depth_per_metre;
 
-    return filtered_shadow(p.xy, texel, float(c), p.z - bias, int(F.quality.x));
+    return filtered_shadow(uShadow, p.xy, texel, float(c), p.z - bias, int(F.quality.x));
+}
+
+// The shadow of a spot light. The receiver is moved instead of the depth: a
+// length along the normal and towards the light means the same at any distance,
+// which a constant in perspective depth does not.
+float spot_shadow_factor(vec3 world, vec3 N, float ndl, vec3 to_light, float dist, int map) {
+    float texel_world = F.spot_texel[map] * dist;
+    float slope = clamp(sqrt(max(0.0, 1.0 - ndl * ndl)) / max(ndl, 0.12), 0.0, 3.0);
+    vec3 at = world + N * texel_world * (1.0 + slope) + to_light * texel_world;
+    vec4 lp = F.spot_viewproj[map] * vec4(at, 1.0);
+    if (lp.w <= 0.0) return 1.0;
+    vec3 p = lp.xyz / lp.w;
+    p.xy = p.xy * 0.5 + 0.5;
+    if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
+    float texel = 1.0 / float(textureSize(uSpotShadow, 0).x);
+    return filtered_shadow(uSpotShadow, p.xy, texel, float(map), p.z, int(F.quality.x));
 }
 
 float D_GGX(float ndh, float a) {
@@ -166,6 +186,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
     // fine up to a few dozen and honest about where the limit is. The count
     // travels in cascade_split.w.
     int light_count = int(F.cascade_split.w + 0.5);
+    vec3 local_light = vec3(0.0);     // what the lamps put on this spot, from any side
     for (int li = 0; li < light_count; ++li) {
         Light lg = gLights.items[li];
         vec3 to_light = lg.position - s.world;
@@ -185,6 +206,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
             atten *= t * t;
         }
         if (atten <= 0.0001) continue;
+        local_light += lg.color * lg.intensity * atten;
 
         float ndl_p = max(dot(N, Ld), 0.0);
         if (ndl_p <= 0.0) continue;
@@ -193,6 +215,8 @@ vec3 light_surface(Surface s, out float sun_visibility) {
         float vdh_p = max(dot(V, Hp), 0.0);
         vec3 spec_p = F_Schlick(f0, vdh_p) * D_GGX(ndh_p, a) * V_Smith(ndv, ndl_p, a);
         vec3 radiance = lg.color * lg.intensity * atten * ndl_p;
+        if (lg.shadow_map > 0.5)
+            radiance *= spot_shadow_factor(s.world, N, ndl_p, Ld, dist, int(lg.shadow_map) - 1);
         color += (diffuse_color / PI + spec_p) * radiance * PI;
     }
 
@@ -203,6 +227,16 @@ vec3 light_surface(Surface s, out float sun_visibility) {
     vec3 amb_spec = mix(F.ground_color.rgb, F.sky_color.rgb, clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0));
     color += diffuse_color * ambient_col;
     color += amb_spec * F.sky_color.w * F_Schlick(f0, ndv) * (1.0 - s.roughness) * s.occlusion;
+
+    // Without an environment map a pane or mirror in a dark room is a black
+    // rectangle. Its surroundings are estimated from what is known here: the
+    // hemisphere along the reflection and the lamps that reach the surface.
+    if (s.mirror > 0.0) {
+        float smooth_part = s.mirror * pow(1.0 - s.roughness, 3.0);
+        vec3 surroundings = amb_spec * F.sky_color.w;
+        color += (surroundings + local_light * 0.22) * F_Schlick(f0, ndv) * smooth_part * s.occlusion;
+        color += s.albedo * (surroundings + local_light * 0.10) * smooth_part * 0.5;
+    }
     return color;
 }
 

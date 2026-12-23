@@ -5,6 +5,8 @@
 // testable without a display - here through Mesa lavapipe, on a real GPU the
 // exact same code path.
 
+#include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
@@ -138,44 +140,15 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkFenceCreateInfo fci{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
     vkCreateFence(r->dev, &fci, nullptr, &r->fence);
 
+    vk_timing_init(r, qs[r->qfam].timestampValidBits, props.limits.timestampPeriod);
+
     // ---- targets
     r->hdr_format = vk_pick_hdr_format(r->phys);
     if (!vk_targets_create(r)) { dai_render_destroy(r); return fail("frame targets could not be created"); }
 
-    uint32_t ss = r->shadows ? r->shadow_size : 1;
     if (!r->shadows) r->cascades = 1;
-    {
-        VkImageCreateInfo ii{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
-        ii.imageType = VK_IMAGE_TYPE_2D; ii.format = VK_FORMAT_D32_SFLOAT;
-        ii.extent = { ss, ss, 1 }; ii.mipLevels = 1; ii.arrayLayers = r->cascades;
-        ii.samples = VK_SAMPLE_COUNT_1_BIT; ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-        ii.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-        ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        if (vkCreateImage(r->dev, &ii, nullptr, &r->shadow_img) != VK_SUCCESS)
-            { dai_render_destroy(r); return fail("shadow array image failed"); }
-        VkMemoryRequirements req; vkGetImageMemoryRequirements(r->dev, r->shadow_img, &req);
-        VkMemoryAllocateInfo ai{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
-        ai.allocationSize = req.size;
-        ai.memoryTypeIndex = vk_find_mem(r->phys, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        if (vkAllocateMemory(r->dev, &ai, nullptr, &r->shadow_mem) != VK_SUCCESS)
-            { dai_render_destroy(r); return fail("shadow memory failed"); }
-        vkBindImageMemory(r->dev, r->shadow_img, r->shadow_mem, 0);
-
-        VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-        vi.image = r->shadow_img; vi.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        vi.format = VK_FORMAT_D32_SFLOAT;
-        vi.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, r->cascades };
-        if (vkCreateImageView(r->dev, &vi, nullptr, &r->shadow_view) != VK_SUCCESS)
-            { dai_render_destroy(r); return fail("shadow array view failed"); }
-        for (uint32_t i = 0; i < r->cascades; ++i) {
-            VkImageViewCreateInfo li{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
-            li.image = r->shadow_img; li.viewType = VK_IMAGE_VIEW_TYPE_2D;
-            li.format = VK_FORMAT_D32_SFLOAT;
-            li.subresourceRange = { VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, i, 1 };
-            if (vkCreateImageView(r->dev, &li, nullptr, &r->shadow_layer[i]) != VK_SUCCESS)
-                { dai_render_destroy(r); return fail("shadow layer view failed"); }
-        }
-    }
+    if (!vk_shadow_maps_create(r, r->shadows ? r->shadow_size : 1, r->cascades, &r->sun_maps))
+        { dai_render_destroy(r); return fail("shadow maps failed"); }
 
     VkSamplerCreateInfo sci{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     sci.magFilter = sci.minFilter = VK_FILTER_LINEAR;
@@ -203,7 +176,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("instance buffer failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[4]{};
+    VkDescriptorSetLayoutBinding lb[5]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -212,12 +185,14 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     lb[3].binding = 3; lb[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; lb[3].descriptorCount = 1;
     lb[3].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    lb[4] = lb[1];
+    lb[4].binding = 4;      // spot shadow maps
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 4; dlc.pBindings = lb;
+    dlc.bindingCount = 5; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     VkDescriptorPoolSize ps[3] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 },
-                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1 },
+                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 },
                                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = 1; dpc.poolSizeCount = 3; dpc.pPoolSizes = ps;
@@ -251,7 +226,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkDescriptorBufferInfo dbi{ r->ubo.buf, 0, sizeof(FrameUBO) };
     VkDescriptorBufferInfo jbi{ r->joints.buf, 0, VK_WHOLE_SIZE };
     VkDescriptorBufferInfo lbi{ r->lights.buf, 0, VK_WHOLE_SIZE };
-    VkDescriptorImageInfo dii{ r->shadow_sampler, r->shadow_view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
+    VkDescriptorImageInfo dii{ r->shadow_sampler, r->sun_maps.array, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
     VkWriteDescriptorSet wr[4]{};
     wr[0] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
     wr[0].dstSet = r->dset; wr[0].dstBinding = 0; wr[0].descriptorCount = 1;
@@ -266,6 +241,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     wr[3].dstSet = r->dset; wr[3].dstBinding = 3; wr[3].descriptorCount = 1;
     wr[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; wr[3].pBufferInfo = &lbi;
     vkUpdateDescriptorSets(r->dev, 4, wr, 0, nullptr);
+    vk_spot_shadow_unbind(r);
 
     // ---- material descriptors: 4 samplers per material, parameters go in
     //      push constants so switching material is one bind and no upload
@@ -341,10 +317,8 @@ void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
-        if (r->pipe_mesh) vkDestroyPipeline(r->dev, r->pipe_mesh, nullptr);
-        if (r->pipe_sky) vkDestroyPipeline(r->dev, r->pipe_sky, nullptr);
+        for (ScenePipeline *p : { &r->pipe_mesh, &r->pipe_sky, &r->pipe_particle }) vk_destroy_scene_pipeline(r, p);
         if (r->pipe_shadow) vkDestroyPipeline(r->dev, r->pipe_shadow, nullptr);
-        if (r->pipe_particle) vkDestroyPipeline(r->dev, r->pipe_particle, nullptr);
         if (r->pipe_ui) vkDestroyPipeline(r->dev, r->pipe_ui, nullptr);
         if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
         vk_water_destroy(r);
@@ -369,13 +343,13 @@ void dai_render_destroy(dai_renderer *r) {
             if (t.mem) vkFreeMemory(r->dev, t.mem, nullptr);
         }
         // Before the colour targets: the post sets point at color_rt's view.
+        vk_effects_destroy(r);
         vk_post_destroy(r);
         vk_output_destroy(r);
         vk_targets_destroy(r);
-        if (r->shadow_view) vkDestroyImageView(r->dev, r->shadow_view, nullptr);
-        for (uint32_t i = 0; i < DAI_SHADOW_CASCADES; ++i)
-            if (r->shadow_layer[i]) vkDestroyImageView(r->dev, r->shadow_layer[i], nullptr);
-        if (r->shadow_img) { vkDestroyImage(r->dev, r->shadow_img, nullptr); vkFreeMemory(r->dev, r->shadow_mem, nullptr); }
+        vk_shadow_maps_destroy(r, &r->sun_maps);
+        vk_shadow_maps_destroy(r, &r->spot_maps);
+        vk_timing_destroy(r);
         if (r->fence) vkDestroyFence(r->dev, r->fence, nullptr);
         if (r->pool) vkDestroyCommandPool(r->dev, r->pool, nullptr);
         vkDestroyDevice(r->dev, nullptr);
@@ -389,6 +363,7 @@ const char *dai_render_last_error(dai_renderer *r) { return r ? r->err : "no ren
 uint32_t dai_render_width(dai_renderer *r) { return r ? r->width : 0; }
 uint32_t dai_render_height(dai_renderer *r) { return r ? r->height : 0; }
 double dai_render_last_ms(dai_renderer *r) { return r ? r->last_ms : 0.0; }
+double dai_render_last_gpu_ms(dai_renderer *r) { return r ? r->last_gpu_ms : -1.0; }
 uint32_t dai_render_last_draws(dai_renderer *r) { return r ? r->last_draws : 0; }
 
 } // extern "C"

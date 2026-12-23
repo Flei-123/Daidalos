@@ -79,7 +79,7 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 echo "-- engine"
 CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update \
-      dai_material dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
+      dai_material dai_effects dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
 CORE="$CORE dai_script"
@@ -141,11 +141,10 @@ echo "   ok: $OUT/libdaidalos_editor.a"
 echo "-- renderer (vulkan, win32 surface)"
 VKOBJS=""
 # rhi_vulkan_window.cpp IS the X11 backend; win32 is its sibling, not an addition.
-# This list is named one by one, so every new backend translation unit has to be
-# added here as well as to build.sh: on Linux it would link anyway and the
-# Windows build would fail at the last step with an undefined symbol.
-    for f in rhi_vulkan rhi_vulkan_frame rhi_vulkan_texture rhi_vulkan_post rhi_vulkan_lod \
-             rhi_vulkan_math rhi_vulkan_resources rhi_vulkan_mesh rhi_vulkan_state rhi_vulkan_targets rhi_vulkan_pipeline rhi_vulkan_pipelines rhi_vulkan_draw_list rhi_vulkan_shadow rhi_vulkan_output rhi_vulkan_terrain dai_terrain_lod rhi_vulkan_water rhi_vulkan_reflection rhi_vulkan_window_win32; do
+RHI_SOURCES=$(for f in src/rhi_vulkan*.cpp; do
+    case "$f" in src/rhi_vulkan_window*) ;; *) basename "$f" .cpp;; esac
+done)
+for f in $RHI_SOURCES rhi_vulkan_window_win32 dai_terrain_lod; do
     $CXX $FLAGS $ARCH -DVK_USE_PLATFORM_WIN32_KHR -DDAI_WINDOW_WIN32 \
         -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     VKOBJS="$VKOBJS $OUT/$f.o"

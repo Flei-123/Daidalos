@@ -12,6 +12,7 @@
 // readback buffer is the same frame, bit for bit, that reached it before this
 // file existed. tests/test_postfx.cpp [1] holds that claim.
 
+#include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
 #include <cstring>
@@ -40,62 +41,21 @@ struct PostPush {
 static_assert(sizeof(PostPush) == sizeof(MaterialPush),
               "post and material pushes share a range size on purpose");
 
-// A set pointing at one image, for a post pass to sample. Written once and
-// rewritten on resize - see the note on set_color in the struct.
-void write_set(dai_renderer *r, VkDescriptorSet set, VkImageView view) {
-    VkDescriptorImageInfo info{};
-    info.sampler = r->post_sampler;
-    info.imageView = view;
-    // Every post source is sampled, so it is always in this layout by the time
-    // the set is used; the barriers in vk_post_record put it there.
-    info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstSet = set; w.dstBinding = 0; w.descriptorCount = 1;
-    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    w.pImageInfo = &info;
-    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
-}
-
-// One fullscreen pass: begin rendering into `view`, bind, draw three vertices,
-// end. Every pass in this file is exactly this shape, so it is written once -
-// four copies of eleven lines of VkRenderingInfo is where a wrong extent hides.
 void full_pass(dai_renderer *r, VkImageView dst, uint32_t w, uint32_t h,
                VkPipeline pipe, const VkDescriptorSet *sets, uint32_t set_count,
                const PostPush &push) {
-    VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    ca.imageView = dst;
-    ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    // DONT_CARE, not CLEAR: the pass writes every pixel of its target anyway,
-    // and clearing first would be a second full write of the image.
-    ca.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-    ca.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-
-    VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    ri.renderArea = { { 0, 0 }, { w, h } };
-    ri.layerCount = 1;
-    ri.colorAttachmentCount = 1;
-    ri.pColorAttachments = &ca;
-    // No depth attachment anywhere in the chain: these are screen space passes
-    // over a triangle that covers everything, and the pipelines below disable
-    // the depth test to match.
-    vkCmdBeginRendering(r->cmd, &ri);
-
-    VkViewport vp{ 0.0f, 0.0f, (float)w, (float)h, 0.0f, 1.0f };
-    VkRect2D sc{ { 0, 0 }, { w, h } };
-    vkCmdSetViewport(r->cmd, 0, 1, &vp);
-    vkCmdSetScissor(r->cmd, 0, 1, &sc);
-
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    FullscreenPass p;
+    p.target = dst;
+    p.area = { { 0, 0 }, { w, h } };
+    p.pipe = pipe;
+    p.layout = r->post_layout;
     // Set 0 is the frame UBO's layout, which the post shaders do not use but
-    // the layout still declares, so the sampled images start at set 1 and the
-    // sets bound here go to index 1 upwards.
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->post_layout,
-                            1, set_count, sets, 0, nullptr);
-    vkCmdPushConstants(r->cmd, r->post_layout,
-                       VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(PostPush), &push);
-    vkCmdDraw(r->cmd, 3, 1, 0, 0);
-    vkCmdEndRendering(r->cmd);
+    // the layout still declares, so the sampled images start at set 1.
+    p.first_set = 1;
+    p.sets = sets; p.set_count = set_count;
+    p.push_stages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    p.push = &push; p.push_size = sizeof(push);
+    vk_fullscreen_pass(r, p);
 }
 
 }  // namespace
@@ -196,9 +156,9 @@ bool vk_post_make_targets(dai_renderer *r) {
     // every resize too, so its set has to be rewritten with the rest or the
     // composite samples an image that was freed - the resize bug this function
     // exists for.
-    write_set(r, r->set_color, r->color_rt.view);
-    write_set(r, r->set_bloom_a, r->bloom_a_view);
-    write_set(r, r->set_bloom_b, r->bloom_b_view);
+    vk_write_image_set(r, r->set_color, r->post_sampler, r->color_rt.view);
+    vk_write_image_set(r, r->set_bloom_a, r->post_sampler, r->bloom_a_view);
+    vk_write_image_set(r, r->set_bloom_b, r->post_sampler, r->bloom_b_view);
     return true;
 }
 

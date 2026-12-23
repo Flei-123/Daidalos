@@ -90,9 +90,10 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
         g.cos_inner = cosf(l.inner_deg * 3.14159265f / 180.0f);
         g.cos_outer = cosf(l.outer_deg * 3.14159265f / 180.0f);
         g.type = (float)l.type;
-        g.pad0 = g.pad1 = 0.0f;
+        g.shadow_map = g.pad0 = 0.0f;
     }
     r->light_count = count;
+    r->light_list.assign(lights, lights + count);
 }
 
 uint32_t dai_render_max_lights(dai_renderer *r) { return r ? r->light_capacity : 0; }

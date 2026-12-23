@@ -86,6 +86,7 @@ test_viewport_headless
 test_postfx
 test_lod
 test_hdr
+test_effects
 test_terrain
 test_water
 "

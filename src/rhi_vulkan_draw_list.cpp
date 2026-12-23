@@ -65,24 +65,26 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
     }
 }
 
-} // namespace
-
-namespace {
-
-// Each cascade draws only what can reach its box: the near one covers a few
+// Each shadow view draws only what can reach it: the near cascade covers a few
 // metres and would otherwise transform the whole forest.
 void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
                     const std::vector<uint32_t> &casters, const ShadowSetup &shadow, DrawList *out,
                     uint32_t *written) {
     std::vector<uint32_t> inside;
     inside.reserve(casters.size());
-    for (uint32_t c = 0; c < r->cascades; ++c) {
-        const Frustum box(shadow.lightvp[c]);
+    for (uint32_t v = 0; v < DAI_SHADOW_CASCADES + shadow.spots; ++v) {
+        const bool sun = v < DAI_SHADOW_CASCADES;
+        if (sun && v >= r->cascades) continue;
+        const Frustum view(shadow.viewproj[v]);
         inside.clear();
-        for (uint32_t i : casters)
-            if (box.holds_caster(inst[i].position, vk_instance_radius(r, inst[i]))) inside.push_back(i);
-        out->caster_hash[c] = 1469598103934665603ULL;
-        append_sorted(r, inst, drawn, inside, &out->shadow[c], written, &out->caster_hash[c]);
+        for (uint32_t i : casters) {
+            const float radius = vk_instance_radius(r, inst[i]);
+            // the sun also shines past what stands between it and the box
+            if (sun ? view.holds_caster(inst[i].position, radius) : view.holds_sphere(inst[i].position, radius))
+                inside.push_back(i);
+        }
+        out->caster_hash[v] = 1469598103934665603ULL;
+        append_sorted(r, inst, drawn, inside, &out->shadow[v], written, &out->caster_hash[v]);
     }
 }
 
@@ -90,16 +92,16 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
 
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
                         const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out) {
-    // The stream holds one section per shadow cascade, the colour section and
+    // The stream holds one section per shadow view, the colour section and
     // the mirrored one - worst case every instance in each of them.
-    const uint32_t sections = r->cascades + (mirror ? 2 : 1);
+    const uint32_t sections = r->cascades + shadow.spots + (mirror ? 2 : 1);
     if (!ensure_instances(r, count ? count * sections : 1)) return false;
 
     std::vector<uint32_t> drawn(count);
     for (uint32_t i = 0; i < count; ++i) drawn[i] = vk_select_lod(r, inst[i]);
 
     // A caster outside the camera frustum still throws a shadow INTO it, so
-    // casters are tested against the cascades, never against the camera:
+    // casters are tested against the shadow views, never against the camera:
     // culling them by the view made shadows pop at the frame edge.
     std::vector<uint32_t> casters;
     casters.reserve(count);

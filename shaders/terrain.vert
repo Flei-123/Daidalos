@@ -33,5 +33,5 @@ void main() {
     vWorld = terrain_position(pos);
     vSample = pos;
     gl_Position = P.eye.w < 0.0 ? F.viewproj * vec4(vWorld, 1.0)
-                                : F.lightviewproj[int(P.eye.w + 0.5)] * vec4(vWorld, 1.0);
+                                : shadow_view_matrix(int(P.eye.w + 0.5)) * vec4(vWorld, 1.0);
 }

@@ -29,7 +29,7 @@ struct dai_water {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipe = VK_NULL_HANDLE;
+    ScenePipeline pipe;
     VkSampler clamp = VK_NULL_HANDLE;    // the mirror must not wrap around
     GpuBuffer ubo;
     dai_texture ripples = 0;
@@ -93,7 +93,7 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
     s.blend = Blend::Premultiplied;   // the shore fades into what is underneath
     s.color = r->hdr_format;
     s.samples = r->samples;
-    return vk_build_pipeline(r, s, &w->pipe);
+    return vk_build_scene_pipeline(r, s, &w->pipe);
 }
 
 bool create_water(dai_renderer *r) {
@@ -173,7 +173,7 @@ bool vk_water_prepare(dai_renderer *r) {
 void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool sample_reflection) {
     dai_water *w = r->water;
     if (!r->water_on || !w) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, w->pipe);
+    vk_bind_scene_pipeline(r, w->pipe);
     VkDescriptorSet sets[2] = { r->dset, w->set };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, w->layout, 0, 2, sets, 1, &ubo_offset);
     const float *clip = r->world_clip;
@@ -193,7 +193,7 @@ void vk_water_destroy(dai_renderer *r) {
     vkDeviceWaitIdle(r->dev);
     dai_render_texture_destroy(r, w->ripples);
     vk_free_buffer(r, &w->ubo);
-    if (w->pipe) vkDestroyPipeline(r->dev, w->pipe, nullptr);
+    vk_destroy_scene_pipeline(r, &w->pipe);
     if (w->layout) vkDestroyPipelineLayout(r->dev, w->layout, nullptr);
     if (w->pool) vkDestroyDescriptorPool(r->dev, w->pool, nullptr);
     if (w->dsl) vkDestroyDescriptorSetLayout(r->dev, w->dsl, nullptr);

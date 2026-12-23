@@ -1,0 +1,142 @@
+// Names, defaults and quality levels of the renderer's effects. No renderer in
+// here, so tools and tests can ask what a level means without a GPU.
+
+#include "dai_effects.h"
+#include "dai_render.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+namespace {
+
+const char *const kSwitchNames[] = { "auto", "off", "on", nullptr };
+const char *const kOcclusionNames[] = { "auto", "off", "ssao", "gtao", nullptr };
+const char *const kAntialiasNames[] = { "auto", "off", "fxaa", "taa", nullptr };
+const char *const kBoolNames[] = { "off", "on", nullptr };
+const char *const kQualityNames[] = { "low", "medium", "high", "ultra", nullptr };
+
+struct Field {
+    const char *key;
+    const char *const *names;   // null = a number
+    int dai_effects::*choice;
+    float dai_effects::*number;
+};
+
+const Field kFields[] = {
+    { "enabled", kBoolNames, &dai_effects::enabled, nullptr },
+    { "occlusion", kOcclusionNames, &dai_effects::occlusion, nullptr },
+    { "occlusion_radius", nullptr, nullptr, &dai_effects::occlusion_radius },
+    { "occlusion_strength", nullptr, nullptr, &dai_effects::occlusion_strength },
+    { "reflections", kSwitchNames, &dai_effects::reflections, nullptr },
+    { "reflection_strength", nullptr, nullptr, &dai_effects::reflection_strength },
+    { "spot_shadows", kSwitchNames, &dai_effects::spot_shadows, nullptr },
+    { "antialias", kAntialiasNames, &dai_effects::antialias, nullptr },
+    { "depth_of_field", kSwitchNames, &dai_effects::depth_of_field, nullptr },
+    { "focus_distance", nullptr, nullptr, &dai_effects::focus_distance },
+    { "focus_range", nullptr, nullptr, &dai_effects::focus_range },
+    { "blur_size", nullptr, nullptr, &dai_effects::blur_size },
+    { "night_vision", nullptr, nullptr, &dai_effects::night_vision },
+};
+const uint32_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
+
+int index_of(const char *const *names, const char *value) {
+    for (int i = 0; names[i]; ++i)
+        if (!std::strcmp(names[i], value)) return i;
+    return -1;
+}
+
+bool parse_number(const char *text, float *out) {
+    char *end = nullptr;
+    const float v = std::strtof(text, &end);
+    if (end == text || *end || !std::isfinite(v) || v < 0.0f) return false;
+    *out = v;
+    return true;
+}
+
+void choose(int *mode, int automatic) {
+    if (*mode == DAI_EFFECT_AUTO) *mode = automatic;
+}
+
+void fill(float *value, float fallback) {
+    if (*value <= 0.0f) *value = fallback;
+}
+
+} // namespace
+
+extern "C" {
+
+dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
+    dai_effects out{};
+    const bool on = fx && fx->enabled;
+    if (on) out = *fx;
+    const bool medium = on && quality >= DAI_QUALITY_MEDIUM;
+    const bool high = on && quality >= DAI_QUALITY_HIGH;
+    const bool ultra = on && quality >= DAI_QUALITY_ULTRA;
+    choose(&out.occlusion, high ? DAI_OCCLUSION_GTAO : medium ? DAI_OCCLUSION_SSAO : DAI_OCCLUSION_OFF);
+    choose(&out.reflections, ultra ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
+    choose(&out.spot_shadows, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
+    choose(&out.antialias, high ? DAI_ANTIALIAS_TAA : medium ? DAI_ANTIALIAS_FXAA : DAI_ANTIALIAS_OFF);
+    choose(&out.depth_of_field, DAI_EFFECT_OFF);
+    fill(&out.occlusion_radius, 0.5f);
+    fill(&out.occlusion_strength, 1.0f);
+    fill(&out.reflection_strength, 1.0f);
+    fill(&out.focus_distance, 3.0f);
+    fill(&out.focus_range, 12.0f);
+    fill(&out.blur_size, 6.0f);
+    out.night_vision = std::fmin(out.night_vision, 1.0f);
+    return out;
+}
+
+int dai_effects_set(dai_effects *fx, const char *key, const char *value) {
+    if (!fx || !key || !value) return 0;
+    for (const Field &f : kFields) {
+        if (std::strcmp(f.key, key)) continue;
+        if (f.names) {
+            const int choice = index_of(f.names, value);
+            if (choice < 0) return 0;
+            fx->*f.choice = choice;
+        } else if (!parse_number(value, &(fx->*f.number))) {
+            return 0;
+        }
+        if (f.choice != &dai_effects::enabled) fx->enabled = 1;
+        return 1;
+    }
+    return 0;
+}
+
+const char *dai_effects_key(uint32_t index) { return index < kFieldCount ? kFields[index].key : nullptr; }
+
+int dai_quality_from_name(const char *name) { return name ? index_of(kQualityNames, name) : -1; }
+
+int dai_effects_parse(const char *text, dai_effects *fx, int *quality, char *err, size_t err_size) {
+    if (!text || !fx) return 0;
+    dai_effects parsed = *fx;
+    int level = quality ? *quality : DAI_QUALITY_MEDIUM;
+    const char *const separators = " ,\t\r\n";
+    for (const char *at = text + std::strspn(text, separators); *at; at += std::strspn(at, separators)) {
+        const std::string pair(at, std::strcspn(at, separators));
+        at += pair.size();
+        const size_t eq = pair.find('=');
+        const std::string key = pair.substr(0, eq), value = eq == std::string::npos ? "" : pair.substr(eq + 1);
+        bool ok;
+        if (key == "quality") {
+            const int named = dai_quality_from_name(value.c_str());
+            ok = named >= 0;
+            if (ok) { level = named; parsed.enabled = 1; }
+        } else {
+            ok = dai_effects_set(&parsed, key.c_str(), value.c_str()) != 0;
+        }
+        if (!ok) {
+            if (err && err_size) std::snprintf(err, err_size, "effect not understood: '%s'", pair.c_str());
+            return 0;
+        }
+    }
+    *fx = parsed;
+    if (quality) *quality = level;
+    return 1;
+}
+
+} // extern "C"

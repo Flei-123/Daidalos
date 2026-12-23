@@ -3,6 +3,7 @@ build/
 *.a
 *.spv
 *.ppm
+!tests/data/*.ppm
 *.wav
 extern/quickjs/
 build-win/

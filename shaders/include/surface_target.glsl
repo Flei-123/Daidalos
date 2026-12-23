@@ -1,0 +1,15 @@
+// Optional second attachment of the scene pass, read by the floor reflections:
+// world normal, and 1 - reflectance. Inverted so that the same blending works
+// for everything: transparent draws writing 0,0,0,0 leave it alone, and the
+// water writing alpha 1 marks itself as "not reflecting here".
+// Needs include/lighting.glsl first. Without the attachment writes go nowhere.
+layout(location = 1) out vec4 outSurface;
+
+void write_surface(Surface s) {
+    vec3 V = normalize(F.cam_pos.xyz - s.world);
+    float f0 = mix(0.04, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), s.metallic);
+    float facing = max(dot(s.normal, V), 0.0);
+    float gloss = clamp(1.0 - s.roughness * 2.0, 0.0, 1.0);
+    float reflectance = (f0 + (1.0 - f0) * pow(1.0 - facing, 5.0)) * gloss * gloss;
+    outSurface = vec4(s.normal * 0.5 + 0.5, 1.0 - reflectance);
+}

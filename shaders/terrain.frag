@@ -18,6 +18,7 @@ layout(set = 1, binding = 5) uniform sampler2D uLayer2;
 layout(set = 1, binding = 6) uniform sampler2D uLayer3;
 
 layout(location = 0) out vec4 outColor;
+#include "include/surface_target.glsl"
 
 vec3 terrain_normal(vec2 p) {
     float hx = terrain_height(p + vec2(1.0, 0.0)) - terrain_height(p - vec2(1.0, 0.0));
@@ -53,9 +54,12 @@ void main() {
     s.metallic = 0.0;
     s.roughness = clamp(dot(w, vec4(T.layer[0].w, T.layer[1].w, T.layer[2].w, T.layer[3].w)), 0.045, 1.0);
     s.occlusion = 1.0;
+    s.mirror = 0.0;
     // bend the normal by the noise slope: relief without a normal map per layer
     vec2 slope = vec2(dFdx(grain), dFdy(grain));
     s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));
+
+    write_surface(s);
 
     float sh;
     vec3 color = apply_fog(light_surface(s, sh), vWorld);

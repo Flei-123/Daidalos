@@ -48,7 +48,8 @@ struct dai_terrain {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipe = VK_NULL_HANDLE, pipe_shadow = VK_NULL_HANDLE;
+    ScenePipeline pipe;
+    VkPipeline pipe_shadow = VK_NULL_HANDLE;
     GpuBuffer ubo, grid_vbo, grid_ibo, instances;
     uint32_t grid_indices = 0, instance_capacity = 0;
 };
@@ -122,7 +123,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
     s.samples = r->samples;
-    if (!vk_build_pipeline(r, s, &t->pipe)) return false;
+    if (!vk_build_scene_pipeline(r, s, &t->pipe)) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;
     s.depth_clamp = true;
@@ -214,7 +215,7 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
 }
 
 float finest_range(const dai_renderer *r, const dai_terrain *t) {
-    const float scale[3] = { 0.75f, 1.0f, 1.5f };
+    const float scale[] = { 0.75f, 1.0f, 1.5f, 1.5f };   // by dai_quality
     return fmaxf(t->lod_distance * scale[r->quality], daiterrain::min_range(t->grid.spacing));
 }
 
@@ -261,13 +262,14 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
     return upload_nodes(r, t);
 }
 
-void vk_terrain_draw(dai_renderer *r, TerrainView view, int cascade, uint32_t ubo_offset) {
+void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_t ubo_offset) {
     dai_terrain *t = r->terrain;
     if (!t || !t->count[(int)view]) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, cascade >= 0 ? t->pipe_shadow : t->pipe);
+    if (shadow_view >= 0) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->pipe_shadow);
+    else vk_bind_scene_pipeline(r, t->pipe);
     VkDescriptorSet sets[2] = { r->dset, t->set };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->layout, 0, 2, sets, 1, &ubo_offset);
-    TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)cascade }, { daiterrain::kMorphStart, 0, 0, 0 } };
+    TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)shadow_view }, { daiterrain::kMorphStart, 0, 0, 0 } };
     vkCmdPushConstants(r->cmd, t->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { t->grid_vbo.buf, t->instances.buf };
@@ -316,7 +318,7 @@ void vk_terrain_destroy(dai_renderer *r) {
     vkDeviceWaitIdle(r->dev);
     release_textures(r, t);
     for (GpuBuffer *b : { &t->ubo, &t->grid_vbo, &t->grid_ibo, &t->instances }) vk_free_buffer(r, b);
-    if (t->pipe) vkDestroyPipeline(r->dev, t->pipe, nullptr);
+    vk_destroy_scene_pipeline(r, &t->pipe);
     if (t->pipe_shadow) vkDestroyPipeline(r->dev, t->pipe_shadow, nullptr);
     if (t->layout) vkDestroyPipelineLayout(r->dev, t->layout, nullptr);
     if (t->pool) vkDestroyDescriptorPool(r->dev, t->pool, nullptr);

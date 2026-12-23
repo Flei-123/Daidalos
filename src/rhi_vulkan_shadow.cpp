@@ -1,9 +1,6 @@
-// Cascaded sun shadows: fitting the cascades and recording their depth passes.
+// Cascaded sun shadows: fitting the cascades to the camera.
 
 #include "rhi_vulkan_frame.hpp"
-#include "rhi_vulkan_terrain.hpp"
-
-#include <algorithm>
 
 namespace {
 
@@ -54,46 +51,6 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     return mat_mul(mat_ortho(-radius, radius, -radius, radius, 0.05f, radius * 6.0f), view);
 }
 
-void draw_casters(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_shadow);
-    uint32_t dyn0 = 0;
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &dyn0);
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
-                            &r->materials[0].set, 0, nullptr);
-    // which cascade this pass writes travels in the push constant slot the
-    // shadow vertex stage reads as "extra.w"
-    MaterialPush pc = r->materials[0].p;
-    pc.extra[3] = (float)cascade;
-    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(MaterialPush), &pc);
-    VkDeviceSize off[2] = { 0, 0 };
-    VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
-    vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
-    vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
-    for (const DrawRange &g : draws.shadow[cascade]) {
-        const MeshEntry &me = r->meshes[g.mesh];
-        vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
-    }
-}
-
-void record_cascade(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
-    uint32_t ss = r->shadows ? r->shadow_size : 1;
-    VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    da.imageView = r->shadow_layer[cascade]; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; da.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    da.clearValue.depthStencil = { 1.0f, 0 };
-    VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    ri.renderArea = { { 0, 0 }, { ss, ss } };
-    ri.layerCount = 1; ri.pDepthAttachment = &da;
-    vkCmdBeginRendering(r->cmd, &ri);
-    if (r->shadows) {
-        vk_set_full_viewport(r->cmd, ss, ss);
-        if (!draws.shadow[cascade].empty()) draw_casters(r, draws, cascade);
-        vk_terrain_draw(r, TerrainView::Shadow, (int)cascade, 0);
-    }
-    vkCmdEndRendering(r->cmd);
-}
-
 } // namespace
 
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out) {
@@ -102,41 +59,5 @@ void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out) {
     float l = sqrtf(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
     if (l > 1e-6f) { fwd[0] /= l; fwd[1] /= l; fwd[2] /= l; }
     for (uint32_t c = 0; c < r->cascades; ++c)
-        out->lightvp[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1]);
-}
-
-uint32_t vk_shadow_record(dai_renderer *r, const DrawList &draws, const ShadowSetup &setup) {
-    // DEPTH_READ_ONLY -> DEPTH_ATTACHMENT (not UNDEFINED): the layers we skip
-    // this frame must keep their contents. The pass always runs, so the image
-    // ends up in the layout the descriptor set expects even with nothing drawn.
-    vk_barrier(r->cmd, r->shadow_img, VK_IMAGE_ASPECT_DEPTH_BIT,
-               r->shadow_valid ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
-               VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-               VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-               r->cascades);
-    // Cascade caching: a cascade may only be reused if NOTHING that casts into
-    // it moved. The distant cascades cover tens of metres and their light
-    // matrix is texel snapped, so it only changes when the camera has actually
-    // moved far enough. In a fixed camera shot this is ALL of the shadow cost.
-    const uint64_t ground = vk_terrain_signature(r);
-    uint32_t drawn = 0;
-    for (uint32_t c = 0; c < r->cascades; ++c) {
-        uint64_t hash = draws.caster_hash[c] ^ ground;
-        bool same = r->shadow_valid && hash == r->last_caster_hash[c];
-        for (int i = 0; i < 16 && same; ++i)
-            same = fabsf(setup.lightvp[c].m[i] - r->last_lightvp[c].m[i]) <= 1e-6f;
-        r->last_lightvp[c] = setup.lightvp[c];
-        r->last_caster_hash[c] = hash;
-        if (same) continue;
-        ++drawn;
-        record_cascade(r, draws, c);
-    }
-    r->shadow_valid = true;
-    vk_barrier(r->cmd, r->shadow_img, VK_IMAGE_ASPECT_DEPTH_BIT,
-               VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
-               VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-               r->cascades);
-    return drawn;
+        out->viewproj[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1]);
 }

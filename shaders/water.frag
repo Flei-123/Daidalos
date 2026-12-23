@@ -22,6 +22,7 @@ layout(push_constant) uniform Push {
 } P;
 
 layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outSurface;   // see include/surface_target.glsl
 
 vec2 ground_uv(vec2 xz) {
     return ((xz - W.ground.xy) / W.ground.z + 0.5) / W.ground.w;
@@ -91,6 +92,8 @@ void main() {
 
     float depth = W.shallow.w > 0.5 ? W.surface.x - ground_height(vWorld.xz) : W.surface.y;
     if (depth <= 0.0) discard;
+    // the lake has its own reflection, the floor under it must not add one
+    outSurface = vec4(0.5, 1.0, 0.5, 1.0);
     float deepness = clamp(depth / W.surface.y, 0.0, 1.0);
 
     vec3 sun = F.sun_color.rgb * F.sun_dir.w * max(normalize(F.sun_dir.xyz).y, 0.0);

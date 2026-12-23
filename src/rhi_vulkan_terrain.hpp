@@ -9,9 +9,9 @@ enum class TerrainView { Shadow = 0, Camera, Reflection };
 // Chooses levels of detail for every view of this frame and uploads them.
 // `reflection` is null when no mirrored view is rendered.
 bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflection);
-// Records the terrain into the open rendering pass. `cascade` is the shadow
-// cascade being filled, negative for colour passes.
-void vk_terrain_draw(dai_renderer *r, TerrainView view, int cascade, uint32_t ubo_offset);
+// Records the terrain into the open rendering pass. `shadow_view` is
+// the depth pass being filled (DAI_SHADOW_VIEWS), negative for colour passes.
+void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_t ubo_offset);
 // Changes whenever what the terrain casts changes; 0 = no terrain.
 uint64_t vk_terrain_signature(const dai_renderer *r);
 void vk_terrain_statistics(const dai_renderer *r, uint32_t *draws, uint32_t *triangles);
