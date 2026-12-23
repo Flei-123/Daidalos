@@ -2,7 +2,7 @@
 // capsule grown along every bone of the skeleton.
 #include "shapes.hpp"
 
-#include "noise.hpp"
+#include "displace.hpp"
 #include "sdf.hpp"
 
 namespace daimodel {
@@ -46,8 +46,12 @@ bool read_nodes(const Json &spec, Field &field, std::string *err) {
     return true;
 }
 
-bool mesh_field(const Json &spec, const Field &field, TriMesh &out, std::string *err) {
+bool mesh_field(const Json &spec, const ShapeContext &ctx, Field &field, TriMesh &out, std::string *err) {
     if (field.nodes.empty()) return fail(err, "the field has no shapes");
+    if (const Json *layers = ctx.displace) {
+        field.offset = [layers](V3 p) { return displacement(*layers, p); };
+        field.offset_reach = displacement_reach(*layers);
+    }
     out = polygonise(field, number(spec, "cell", 0.05));
     return out.empty() ? fail(err, "the field has no surface (shapes smaller than \"cell\"?)") : true;
 }
@@ -67,10 +71,10 @@ std::vector<bool> selected_joints(const Json &spec, const Skeleton &sk, std::str
 
 } // namespace
 
-bool build_sdf(const Json &spec, const ShapeContext &, TriMesh &out, std::string *err) {
+bool build_sdf(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Field field;
     if (!read_nodes(spec, field, err)) return false;
-    return mesh_field(spec, field, out, err);
+    return mesh_field(spec, ctx, field, out, err);
 }
 
 bool build_body(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
@@ -95,7 +99,7 @@ bool build_body(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::st
         field.nodes.push_back(n);
     }
     if (!read_nodes(spec, field, err)) return false;
-    return mesh_field(spec, field, out, err);
+    return mesh_field(spec, ctx, field, out, err);
 }
 
 } // namespace daimodel

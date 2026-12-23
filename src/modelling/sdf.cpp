@@ -72,7 +72,7 @@ double combine(double acc, double d, const SdfNode &n) {
 double Field::eval(V3 p) const {
     double acc = 1e9;
     for (const SdfNode &n : nodes) acc = combine(acc, node_distance(p, n), n);
-    return acc;
+    return offset ? acc - offset(p) : acc;
 }
 
 V3 Field::gradient(V3 p) const {
@@ -109,8 +109,9 @@ void Field::bounds(V3 *lo, V3 *hi) const {
         }
         }
     }
-    *lo = a;
-    *hi = b;
+    const V3 reach = v3(offset_reach, offset_reach, offset_reach);
+    *lo = sub(a, reach);
+    *hi = add(b, reach);
 }
 
 } // namespace daimodel

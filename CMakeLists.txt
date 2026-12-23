@@ -109,7 +109,7 @@ target_compile_options(hello_daidalos PRIVATE ${DAI_FLAGS})
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
 add_library(daidalos_model STATIC
   src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
-  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/export.cpp src/modelling/material.cpp
+  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/displace.cpp src/modelling/export.cpp src/modelling/material.cpp
   src/modelling/mesh.cpp src/modelling/noise.cpp src/modelling/part.cpp src/modelling/path.cpp
   src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
   src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp

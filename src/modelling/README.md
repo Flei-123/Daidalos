@@ -16,6 +16,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `shapes.cpp` | shape registry: a new shape is a builder plus one line here |
 | `shape_blockout.cpp` | the editor's blockout primitives, CSG and modifiers |
 | `shape_field.cpp`, `sdf`, `polygonise.cpp` | blended bodies |
+| `displace` | noise displacement (field or vertices) |
 | `shape_sweep.cpp` | loft and lathe |
 | `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth |
 | `material`, `bake`, `unwrap` | procedural PBR, normal/AO baking, UV atlas |

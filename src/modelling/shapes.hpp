@@ -16,11 +16,15 @@ struct ShapeContext {
     /* The surface of the parts built before this one, or null: lets scattered
      * elements sit on a body without the recipe knowing where its skin is. */
     const Bvh      *surface = nullptr;
+    const Json     *displace = nullptr;   /* noise layers, for field shapes */
 };
 
 using ShapeBuilder = bool (*)(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 
 bool build_shape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+
+/* Field shapes displace while meshing; the caller must not do it again. */
+bool displaces_in_field(const std::string &type);
 
 bool build_blockout(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_loft(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);

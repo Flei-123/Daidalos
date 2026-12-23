@@ -5,6 +5,7 @@
 
 #include "mesh.hpp"
 
+#include <functional>
 #include <vector>
 
 namespace daimodel {
@@ -23,7 +24,9 @@ struct SdfNode {
 };
 
 struct Field {
-    std::vector<SdfNode> nodes;
+    std::vector<SdfNode>       nodes;
+    std::function<double(V3)>  offset;            /* outward displacement, optional */
+    double                     offset_reach = 0;  /* its largest magnitude          */
     double eval(V3 p) const;
     V3     gradient(V3 p) const;               /* normalised */
     void   bounds(V3 *lo, V3 *hi) const;       /* of the surface, padded by blends */

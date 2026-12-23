@@ -2,6 +2,7 @@
 // the triangle budget.
 #include "asset.hpp"
 
+#include "displace.hpp"
 #include "noise.hpp"
 #include "shapes.hpp"
 #include "simplify.hpp"
@@ -17,35 +18,6 @@ namespace {
 
 const double kCrease = 50;
 const double kGoldenDegrees = 137.50776405003785;
-
-/* Moves vertices along the normal shared by everything at the same position,
- * so hard edges and seams do not crack open. */
-void displace(TriMesh &m, const Json &list) {
-    TriMesh welded = weld(m, 1e-5);
-    compute_normals(welded, 180);
-    std::map<std::array<long long, 3>, V3> normal_at;
-    auto key = [](V3 p) {
-        return std::array<long long, 3>{ std::llround(p.x * 1e5), std::llround(p.y * 1e5), std::llround(p.z * 1e5) };
-    };
-    for (size_t i = 0; i < welded.pos.size(); ++i) normal_at[key(welded.pos[i])] = welded.nrm[i];
-    for (V3 &p : m.pos) {
-        auto found = normal_at.find(key(p));
-        if (found == normal_at.end()) continue;
-        double offset = 0;
-        for (size_t i = 0; i < list.size(); ++i) {
-            const Json &d = *list.at(i);
-            const V3 q = mul(p, 1.0 / std::max(1e-6, number(d, "scale", 1)));
-            const uint32_t seed = static_cast<uint32_t>(integer(d, "seed", 1));
-            const int octaves = integer(d, "octaves", 4);
-            const std::string kind = text(d, "pattern", "fbm");
-            const double v = kind == "ridged" ? ridged(q, octaves, seed) - 0.5
-                             : kind == "cells" ? std::min(1.0, voronoi(q, seed).f1) - 0.5
-                                               : fbm(q, octaves, seed);
-            offset += v * number(d, "amount", 0.05);
-        }
-        p = add(p, mul(found->second, offset));
-    }
-}
 
 /* Copies arranged around the Y axis, climbing and shrinking: branches of a
  * conifer, petals, spiral stairs of any part. */
@@ -111,11 +83,16 @@ bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::strin
     return true;
 }
 
+const Json *displacement_of(const Json &shape, const Json &part) {
+    const Json *layers = shape.get("displace") ? shape.get("displace") : part.get("displace");
+    return layers && layers->size() ? layers : nullptr;
+}
+
 void place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk) {
     if (m.nrm.empty()) compute_normals(m, number(shape, "crease", kCrease));
-    const Json *noise = shape.get("displace") ? shape.get("displace") : part.get("displace");
-    if (noise && noise->size()) {
-        displace(m, *noise);
+    const Json *noise = displacement_of(shape, part);
+    if (noise && !displaces_in_field(text(shape, "type"))) {
+        displace_vertices(m, *noise);
         compute_normals(m, number(shape, "crease", kCrease));
     }
     for (const Json *spec : { &shape, &part })
@@ -132,7 +109,7 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     auto found = recipe.materials.find(material);
     if (found == recipe.materials.end()) return fail(err, piece.part + ": unknown material " + material);
     piece.material = &found->second;
-    const ShapeContext ctx{ recipe.skeleton, surface };
+    const ShapeContext ctx{ recipe.skeleton, surface, displacement_of(shape, part) };
     if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
     if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
     if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;

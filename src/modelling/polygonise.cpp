@@ -36,7 +36,7 @@ void sample_block(const Field &f, Grid &g, int bx, int by, int bz) {
                          std::min(bz + kBlock, g.n[2]) };
     const double half = kBlock * 0.5 * g.cell;
     const double centre = f.eval(add(g.point(bx, by, bz), v3(half, half, half)));
-    const bool far = std::fabs(centre) > half * 1.7320508 * 2.0 + g.cell;
+    const bool far = std::fabs(centre) > half * 1.7320508 * 2.0 + g.cell + 2 * f.offset_reach;
     for (int z = bz; z < end[2]; ++z)
         for (int y = by; y < end[1]; ++y)
             for (int x = bx; x < end[0]; ++x) {

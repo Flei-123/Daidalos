@@ -18,6 +18,8 @@ const ShapeEntry kShapes[] = {
 
 } // namespace
 
+bool displaces_in_field(const std::string &type) { return type == "sdf" || type == "body"; }
+
 bool build_shape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     const std::string type = text(spec, "type");
     for (const ShapeEntry &e : kShapes)
