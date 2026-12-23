@@ -361,7 +361,7 @@ if grep -nE "\(const [A-Za-z0-9_]+ ?\*\)[^;]*mapped" src/rhi_vulkan*.cpp; then
 fi
 Jwait
 echo "-- leak test: tone mapping only in shaders/tonemap.frag"
-if grep -lE "aces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag | grep -v "^shaders/tonemap.frag"; then
+if grep -lE "\baces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag shaders/include/*.glsl | grep -v "^shaders/tonemap.frag"; then
     echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1
 fi
 Jwait
