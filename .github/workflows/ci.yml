@@ -18,6 +18,14 @@ jobs:
         run: |
           (cd talos && TAL_LIB_ONLY=1 ./build.sh release)
           (cd aulos && ./build.sh)
+      - name: Script runtime (quickjs-ng, not vendored; needed for the game and the agent tool)
+        working-directory: daidalos
+        run: |
+          git init -q extern/quickjs && cd extern/quickjs
+          git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs fe6f3d5598d03c26017e949a39ac04caafe1bc75
+          git checkout -q FETCH_HEAD
+          for f in quickjs libregexp libunicode dtoa; do gcc -O2 -D_GNU_SOURCE -c $f.c; done
+          ar rcs libquickjs.a *.o
       - name: build.sh (reference build with leak tests)
         working-directory: daidalos
         run: ./build.sh

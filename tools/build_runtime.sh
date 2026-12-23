@@ -163,7 +163,8 @@ build_windows() {
         SCRIPT_DEF="-DDAI_WITH_SCRIPT"
         SCRIPT_INC="-Iextern/quickjs"
     else
-        echo "   scripting: skipped (no $QJS_WIN)"
+        echo "-- windows runtime: skipped (no $QJS_WIN - a game needs scripts)"
+        return 1
     fi
 
     TALOS_LINK=""

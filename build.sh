@@ -578,12 +578,16 @@ if [ "$VK_OK" = "1" ]; then
 fi
 
 Jwait
-if [ "$VK_OK" = "1" ]; then
+# The game session needs a script runtime: without QuickJS there is no game to
+# ship and no agent tool, so neither is built.
+if [ "$VK_OK" = "1" ] && [ -f "$QJS/libquickjs.a" ]; then
     echo "-- runtime"
     tools/build_runtime.sh linux 2>&1 | sed 's/^/   /'
 Jwait
     echo "-- gate: the core carries no editor code"
     tools/check_core_headless.sh
+elif [ "$VK_OK" = "1" ]; then
+    echo "-- runtime, agent tool: skipped (extern/quickjs/libquickjs.a missing)"
 fi
 echo "-- ok"
 Jwait
