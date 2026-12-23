@@ -4,9 +4,14 @@ A model is a **recipe**: one JSON file with a skeleton, parts, materials and
 clips. Building it writes a `.glb` the engine (or any glTF viewer) loads, plus a
 JSON report with a mesh check per part.
 
+An agent does all of it with the agent tool (parameters: `docs/AGENT_API.md`):
+
 ```
-DAI_SHADER_DIR=shaders ./build/model_shot examples/models/dragon.json OUTDIR          # build + 9 pictures
-DAI_SHADER_DIR=shaders ./build/model_shot OUTDIR/dragon.glb OUTDIR 960 720 0 2.6 2 0.8 # frame a detail
+build/dai model.build  '{"recipe":"examples/models/dragon.json","out":"/tmp/dragon.glb"}'
+build/dai model.render '{"model":"/tmp/dragon.glb","out":"/tmp/sides.png"}'
+build/dai model.render '{"model":"/tmp/dragon.glb","out":"/tmp/flap.png","clip":"flap"}'
+build/dai model.render '{"model":"/tmp/dragon.glb","out":"/tmp/head.png","focus":[0,2.6,2],"radius":0.8}'
+build/dai model.check  '{"model":"/tmp/dragon.glb"}'
 ```
 
 From code: `dai_modelling_build()` / `dai_modelling_check_file()`
@@ -19,6 +24,11 @@ angles are degrees.
 3. Read the report: `parts[].check` must be `clean` (no holes, no non manifold
    or flipped edges); locations say where to fix.
 4. Raise the texture size and add LODs for the final build.
+
+UVs are only final in the `.glb`, so `model.check` is what reports them:
+`stretched_uv` lists distorted mappings; `collapsed_uv_triangles` counts
+triangles without UV area, which is expected for colour ramp materials (their
+UVs are a lookup) and a defect anywhere else.
 
 ## Top level
 ```json

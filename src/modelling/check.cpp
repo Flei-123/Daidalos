@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <map>
 
 namespace daimodel {
@@ -55,6 +56,8 @@ std::vector<Hole> group_holes(const TriMesh &m, const std::vector<std::pair<uint
     return out;
 }
 
+const double kCollapsed = std::numeric_limits<double>::infinity();
+
 /* Anisotropy of the map uv -> surface: ratio of the singular values. */
 double uv_stretch(const TriMesh &m, size_t t) {
     const uint32_t a = m.idx[t * 3], b = m.idx[t * 3 + 1], c = m.idx[t * 3 + 2];
@@ -62,13 +65,13 @@ double uv_stretch(const TriMesh &m, size_t t) {
     const double du1 = m.uv[b][0] - m.uv[a][0], dv1 = m.uv[b][1] - m.uv[a][1];
     const double du2 = m.uv[c][0] - m.uv[a][0], dv2 = m.uv[c][1] - m.uv[a][1];
     const double det = du1 * dv2 - du2 * dv1;
-    if (std::fabs(det) < 1e-14) return 1e6;
+    if (std::fabs(det) < 1e-14) return kCollapsed;
     const V3 su = mul(sub(mul(e1, dv2), mul(e2, dv1)), 1 / det);
     const V3 sv = mul(sub(mul(e2, du1), mul(e1, du2)), 1 / det);
     const double e = dot(su, su), f = dot(su, sv), g = dot(sv, sv);
     const double root = std::sqrt((e - g) * (e - g) + 4 * f * f);
     const double small = (e + g - root) * 0.5;
-    return small > 1e-18 ? std::sqrt((e + g + root) * 0.5 / small) : 1e6;
+    return small > 1e-18 ? std::sqrt((e + g + root) * 0.5 / small) : kCollapsed;
 }
 
 void check_triangles(const TriMesh &welded, const TriMesh &original, CheckReport &r) {
@@ -84,9 +87,14 @@ void check_triangles(const TriMesh &welded, const TriMesh &original, CheckReport
         if (ratio <= kStretchLimit) continue;
         const uint32_t *i = &original.idx[t * 3];
         const V3 centre = mul(add(add(original.pos[i[0]], original.pos[i[1]]), original.pos[i[2]]), 1.0 / 3);
+        if (ratio == kCollapsed) {
+            r.collapsed_uv_at.push_back(centre);
+            continue;
+        }
         r.stretched.push_back(Stretch{ centre, ratio });
     }
     r.stretched_triangles = r.stretched.size();
+    r.collapsed_uv_triangles = r.collapsed_uv_at.size();
     std::stable_sort(r.stretched.begin(), r.stretched.end(),
                      [](const Stretch &a, const Stretch &b) { return a.ratio > b.ratio; });
     if (r.stretched.size() > kListed) r.stretched.resize(kListed);
@@ -141,6 +149,8 @@ std::string to_json(const CheckReport &r) {
     field("flipped_at", list(r.flipped_at, [](const V3 &p) { return json_point(p); }));
     field("degenerate_triangles", std::to_string(r.degenerate));
     field("has_uv", r.has_uv ? "true" : "false");
+    field("collapsed_uv_triangles", std::to_string(r.collapsed_uv_triangles));
+    field("collapsed_uv_at", list(r.collapsed_uv_at, [](const V3 &p) { return json_point(p); }));
     field("stretched_uv_triangles", std::to_string(r.stretched_triangles));
     field("stretched_uv", list(r.stretched, [](const Stretch &s) {
               return "{\"at\":" + json_point(s.centre) + ",\"ratio\":" + json_number(s.ratio) + "}";

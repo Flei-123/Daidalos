@@ -23,12 +23,16 @@ struct CheckReport {
     size_t triangles = 0, vertices = 0;
     size_t open_edges = 0, nonmanifold_edges = 0, flipped_edges = 0, degenerate = 0;
     size_t stretched_triangles = 0;
+    /* No UV area at all. Intended for colour ramp materials, whose UVs are a
+     * lookup and not a surface mapping; a defect everywhere else. */
+    size_t collapsed_uv_triangles = 0;
     bool   has_uv = false;
     V3     lo, hi;
     std::vector<Hole>    holes;          /* one per boundary loop   */
     std::vector<V3>      nonmanifold_at;
     std::vector<V3>      flipped_at;
     std::vector<Stretch> stretched;      /* the worst ones first    */
+    std::vector<V3>      collapsed_uv_at;
 
     bool clean() const { return !open_edges && !nonmanifold_edges && !flipped_edges; }
 };

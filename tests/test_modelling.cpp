@@ -112,6 +112,11 @@ void test_check_finds_defects() {
     CHECK(s.stretched_triangles == 1 && !s.stretched.empty() && s.stretched[0].ratio > 19,
           "a 20:1 stretched UV was not reported");
     CHECK(to_json(s).find("\"stretched_uv_triangles\":1") != std::string::npos, "the report JSON lacks the count");
+
+    quad.uv = { Uv{ { 0.5f, 0 } }, Uv{ { 0.5f, 0.5f } }, Uv{ { 0.5f, 1 } } };
+    const CheckReport c = check_mesh(quad);
+    CHECK(c.collapsed_uv_triangles == 1 && c.stretched_triangles == 0 && c.collapsed_uv_at.size() == 1,
+          "a UV mapping without area was not reported as collapsed");
 }
 
 void test_simplify() {
