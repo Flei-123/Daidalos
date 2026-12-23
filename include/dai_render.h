@@ -261,6 +261,30 @@ typedef struct dai_terrain_desc {
 /* Replaces the terrain (NULL removes it). The data is copied. */
 DAI_API dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *desc);
 
+/* ---- water -------------------------------------------------------------- */
+
+/* A calm lake: one horizontal surface with two scrolling normal maps, Fresnel
+ * reflection (see dai_quality), a colour that follows the depth above the
+ * terrain and a soft shore. Depth and shore come from dai_render_terrain's
+ * heights; without a terrain the water is uniformly deep. */
+typedef struct dai_water_desc {
+    float       level;           /* world Y of the surface                    */
+    float       min_x, min_z;    /* extent                                    */
+    float       max_x, max_z;
+    dai_vec3    shallow_color;   /* linear albedo at the shore                */
+    dai_vec3    deep_color;
+    float       deep_at;         /* metres of depth reaching deep_color, 0 -> 4 */
+    float       shore_fade;      /* metres of depth over which it fades in, 0 -> 0.6 */
+    float       ripple_size;     /* metres per ripple repeat, 0 -> 9          */
+    float       ripple_strength; /* 0 -> mirror flat                          */
+    dai_vec2    flow;            /* metres per second the ripples drift       */
+    float       time;            /* seconds, from the host: never the clock   */
+    dai_texture normal_map;      /* tangent space, linear; 0 -> built in      */
+} dai_water_desc;
+
+/* Copied, stays until changed; NULL removes the water. */
+DAI_API void dai_render_water(dai_renderer *r, const dai_water_desc *desc);
+
 /* ---- what to draw ------------------------------------------------------ */
 
 typedef struct dai_render_instance {

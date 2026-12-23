@@ -6,6 +6,7 @@
 // exact same code path.
 
 #include "rhi_vulkan_terrain.hpp"
+#include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
 
 #include <cstdio>
@@ -194,7 +195,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkDeviceSize ualign = pd.limits.minUniformBufferOffsetAlignment;
     if (ualign < 16) ualign = 16;
     r->ubo_stride = (uint32_t)((sizeof(FrameUBO) + ualign - 1) / ualign * ualign);
-    if (!vk_make_buffer(r, (VkDeviceSize)r->ubo_stride * 2, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host, &r->ubo, true))
+    if (!vk_make_buffer(r, (VkDeviceSize)r->ubo_stride * DAI_UBO_SLOTS, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host, &r->ubo, true))
         { dai_render_destroy(r); return fail("uniform buffer failed"); }
     r->inst_capacity = 1024;
     if (!vk_make_buffer(r, (VkDeviceSize)r->inst_capacity * sizeof(dai_render_instance),
@@ -346,6 +347,7 @@ void dai_render_destroy(dai_renderer *r) {
         if (r->pipe_particle) vkDestroyPipeline(r->dev, r->pipe_particle, nullptr);
         if (r->pipe_ui) vkDestroyPipeline(r->dev, r->pipe_ui, nullptr);
         if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
+        vk_water_destroy(r);
         vk_terrain_destroy(r);
         vk_free_buffer(r, &r->lines);
         vk_free_buffer(r, &r->ui_verts);

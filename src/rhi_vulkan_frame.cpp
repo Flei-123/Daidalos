@@ -12,8 +12,10 @@
 
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_terrain.hpp"
+#include "rhi_vulkan_water.hpp"
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 
 namespace {
@@ -56,16 +58,23 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.ground_color[3] = r->fog_density;
     u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
     u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
+    u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
 }
 
-// Both views share sun, fog and shadow cascades; each has its own camera.
-void write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters) {
+// All views share sun, fog and shadow cascades; each has its own camera.
+void write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = view_aspect(r, r->world_clip);
     set_camera_fields(&u, mat_look_at(r->eye, r->target, r->up), vk_camera_viewproj(r, aspect), r->eye);
     std::memcpy(r->ubo.mapped, &u, sizeof(u));
+    if (mirror) {
+        FrameUBO m = u;
+        set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye);
+        if (!mat_invert(mirror->ray_viewproj, &m.invviewproj)) m.invviewproj = mat_identity();
+        std::memcpy((char *)r->ubo.mapped + DAI_UBO_REFLECTION * r->ubo_stride, &m, sizeof(m));
+    }
     if (!r->view2_active) return;
 
     float aspect2 = view_aspect(r, r->view2_clip);
@@ -119,15 +128,15 @@ void begin_scene_pass(dai_renderer *r) {
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
-void draw_meshes(dai_renderer *r, const DrawList &draws) {
-    if (draws.color.empty()) return;
+void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
+    if (ranges.empty()) return;
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_mesh);
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     uint32_t bound_material = 0xFFFFFFFFu;
-    for (const DrawRange &g : draws.color) {
+    for (const DrawRange &g : ranges) {
         if (g.material != bound_material) {
             const MaterialEntry &mat = r->materials[g.material];
             vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
@@ -158,20 +167,44 @@ void draw_particles(dai_renderer *r) {
     vkCmdDraw(r->cmd, 6, r->particle_count, 0, 0);
 }
 
+void draw_sky(dai_renderer *r) {
+    if (!r->sky_enabled) return;
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_sky);
+    vkCmdDraw(r->cmd, 3, 1, 0, 0);
+}
+
+void bind_view(dai_renderer *r, uint32_t ubo_offset) {
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &ubo_offset);
+}
+
+// Everything the water mirrors. false = the mirrored targets are unavailable.
+bool record_mirror(dai_renderer *r, const DrawList &draws) {
+    if (!vk_reflection_begin(r)) return false;
+    uint32_t dyn = DAI_UBO_REFLECTION * r->ubo_stride;
+    bind_view(r, dyn);
+    draw_sky(r);
+    vk_terrain_draw(r, TerrainView::Reflection, -1, dyn);
+    bind_view(r, dyn);
+    draw_meshes(r, draws.mirror);
+    draw_particles(r);
+    vk_reflection_end(r);
+    return true;
+}
+
 // One world pass per view: view 0 is the Scene (editor camera), view 1 the
 // Game panel next to it (game camera).
-void record_scene(dai_renderer *r, const DrawList &draws) {
+void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
     begin_scene_pass(r);
     for (int view = 0; view < vk_view_count(r); ++view) {
         if (!vk_set_view_rect(r, view)) continue;
         uint32_t dyn = (uint32_t)view * r->ubo_stride;
-        vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &dyn);
-        if (r->sky_enabled) {
-            vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_sky);
-            vkCmdDraw(r->cmd, 3, 1, 0, 0);
-        }
+        bind_view(r, dyn);
+        draw_sky(r);
         vk_terrain_draw(r, TerrainView::Camera, -1, dyn);
-        draw_meshes(r, draws);
+        bind_view(r, dyn);
+        draw_meshes(r, draws.color);
+        vk_water_draw(r, dyn, mirrored && view == 0);
+        bind_view(r, dyn);
         draw_particles(r);
     }
     vkCmdEndRendering(r->cmd);
@@ -245,13 +278,17 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (count && !inst) return DAI_ERR_INVALID_ARG;
     auto t0 = std::chrono::high_resolution_clock::now();
 
-    DrawList draws;
-    if (!vk_build_draw_list(r, inst, count, &draws)) return DAI_ERR_OUT_OF_MEMORY;
-    ShadowSetup shadow{};
     float aspect = view_aspect(r, r->world_clip);
+    Reflection mirror{};
+    bool mirrored = vk_reflection_camera(r, aspect, &mirror);
+    const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
+
+    DrawList draws;
+    if (!vk_build_draw_list(r, inst, count, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
+    ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
-    if (!vk_terrain_prepare(r, vk_camera_viewproj(r, aspect), nullptr)) return DAI_ERR_OUT_OF_MEMORY;
-    write_uniforms(r, shadow, draws.casters);
+    if (!vk_terrain_prepare(r, vk_camera_viewproj(r, aspect), mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
+    write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vkResetFences(r->dev, 1, &r->fence);
     vkResetCommandBuffer(r->cmd, 0);
@@ -259,7 +296,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkBeginCommandBuffer(r->cmd, &bi);
     uint32_t cascades_drawn = vk_shadow_record(r, draws, shadow);
-    record_scene(r, draws);
+    if (mirrored) mirrored = record_mirror(r, draws);
+    // after the mirrored targets exist, so the surface can be pointed at them
+    bool water_ready = vk_water_prepare(r);
+    record_scene(r, draws, mirrored);
     vk_output_record(r);
     record_readback(r);
     vkEndCommandBuffer(r->cmd);
@@ -274,5 +314,9 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     count_statistics(r, draws, cascades_drawn);
     r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
+    if (!water_ready) {
+        std::snprintf(r->err, sizeof(r->err), "water could not be created");
+        return DAI_ERR_STATE;
+    }
     return DAI_OK;
 }

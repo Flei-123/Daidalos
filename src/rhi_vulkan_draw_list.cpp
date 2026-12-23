@@ -58,10 +58,11 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
 
 } // namespace
 
-bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count, DrawList *out) {
-    // The stream holds the shadow section (ALL casters) plus the colour
-    // section (visible only) - worst case twice the input count.
-    if (!ensure_instances(r, count ? count * 2 : 1)) return false;
+bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
+                        const Mat4 *mirror, DrawList *out) {
+    // The stream holds the shadow section (ALL casters), the colour section
+    // (visible only) and the mirrored one - worst case the input thrice.
+    if (!ensure_instances(r, count ? count * (mirror ? 3 : 2) : 1)) return false;
 
     std::vector<uint32_t> drawn(count);
     for (uint32_t i = 0; i < count; ++i) drawn[i] = vk_select_lod(r, inst[i]);
@@ -79,5 +80,11 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     append_sorted(r, inst, drawn, casters, &out->shadow, &written);
     out->casters = written;
     append_sorted(r, inst, drawn, visible, &out->color, &written);
+    if (!mirror) return true;
+    const Frustum frustum(*mirror);
+    std::vector<uint32_t> mirrored;
+    for (uint32_t i = 0; i < count; ++i)
+        if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i]))) mirrored.push_back(i);
+    append_sorted(r, inst, drawn, mirrored, &out->mirror, &written);
     return true;
 }

@@ -133,12 +133,6 @@ Scene build(dai_renderer *r) {
     dai_mesh boulder = upload(r, { rock(2), rock(1), rock(0) }, { 0.09f, 0.03f });
     dai_mesh tree = upload(r, { conifer(8), conifer(5), conifer(3) }, { 0.14f, 0.05f });
     Dice dice;
-    // the lake: a flat dark sheet until there is a water surface
-    float mid = (kNearZ + kFarZ) * 0.5f;
-    s.instances.push_back(place(DAI_MESH_PLANE, { 0, kWaterLevel, mid },
-                                { kHalfWidth, 1, (kNearZ - kFarZ) * 0.5f }, { 0.015f, 0.045f, 0.055f }));
-    s.instances.back().roughness = 0.12f;
-    s.instances.back().flags = DAI_RI_NO_SHADOW;
     scatter_forest(&s, tree, dice);
     scatter_rocks(&s, boulder, dice);
     add_fall(&s, -62.0f, -1.0f, dice);
@@ -147,7 +141,24 @@ Scene build(dai_renderer *r) {
     return s;
 }
 
+void add_lake(dai_renderer *r, float time) {
+    dai_water_desc w = {};
+    w.level = kWaterLevel;
+    w.min_x = -90.0f; w.max_x = 90.0f;
+    w.min_z = kFarZ; w.max_z = kNearZ;
+    w.shallow_color = { 0.060f, 0.130f, 0.105f };
+    w.deep_color = { 0.006f, 0.028f, 0.040f };
+    w.deep_at = 4.5f;
+    w.shore_fade = 0.9f;
+    w.ripple_size = 14.0f;
+    w.ripple_strength = 0.045f;
+    w.flow = { 0.15f, 0.45f };
+    w.time = time;
+    dai_render_water(r, &w);
+}
+
 void set_view(dai_renderer *r, const Scene &scene) {
+    add_lake(r, 3.0f);
     dai_vec3 eye = { centre_x(22.0f) + 0.5f, 19.0f, 22.0f };
     dai_vec3 look = { centre_x(-50.0f), 7.0f, -50.0f };
     dai_render_camera(r, eye, look, { 0, 1, 0 }, 62.0f, 0.5f, 600.0f);

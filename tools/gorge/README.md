@@ -5,7 +5,8 @@ rocks, waterfalls, fog, low sun, third person camera. Fixed camera and fixed
 placement, so pictures from two builds can be compared pixel for pixel.
 
 - `gorge_shot.cpp` - renders it to a PNG and prints frame time and draw counts
-  (`build/gorge_shot <out.png> [width height frames]`)
+  (`build/gorge_shot <out.png> [width height frames low|medium|high]`,
+  built by `build.sh`)
 - `gorge_scene.cpp` - layout, camera, light
 - `gorge_meshes.cpp` - rock and conifer meshes with their levels of detail
 - `gorge_land.hpp` - the height function everything samples

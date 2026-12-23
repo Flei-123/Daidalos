@@ -1,15 +1,26 @@
 // Renders the gorge test view and reports what it cost.
 //
-//   gorge_shot <out.png> [width height frames]
+//   gorge_shot <out.png> [width height frames low|medium|high]
 
 #include "gorge_scene.hpp"
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+
+namespace {
+
+dai_quality parse_quality(const char *name) {
+    if (std::strcmp(name, "low") == 0) return DAI_QUALITY_LOW;
+    if (std::strcmp(name, "high") == 0) return DAI_QUALITY_HIGH;
+    return DAI_QUALITY_MEDIUM;
+}
+
+} // namespace
 
 int main(int argc, char **argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: gorge_shot <out.png> [width height frames]\n");
+        std::fprintf(stderr, "usage: gorge_shot <out.png> [width height frames low|medium|high]\n");
         return 2;
     }
     dai_render_desc desc = {};
@@ -21,6 +32,7 @@ int main(int argc, char **argv) {
     char err[256] = {0};
     dai_renderer *r = dai_render_create(&desc, err, sizeof(err));
     if (!r) { std::fprintf(stderr, "renderer: %s\n", err); return 1; }
+    dai_render_quality(r, parse_quality(argc > 5 ? argv[5] : "medium"));
     gorge::Scene scene = gorge::build(r);
 
     double total = 0;

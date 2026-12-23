@@ -87,6 +87,7 @@ test_postfx
 test_lod
 test_hdr
 test_terrain
+test_water
 "
 # ...and the ones build.sh cannot build. That script is frozen and names every
 # translation unit it compiles one by one, so a feature whose implementation is

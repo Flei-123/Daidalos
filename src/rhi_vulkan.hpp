@@ -34,6 +34,9 @@ struct Frustum {
 // Must match the uniform block in the shaders, std140. Every member is a
 // vec4/mat4 so the layout needs no padding gymnastics.
 #define DAI_SHADOW_CASCADES 3
+// uniform slots: view 0, view 1, the water's mirrored camera
+#define DAI_UBO_SLOTS 3
+#define DAI_UBO_REFLECTION 2
 
 struct FrameUBO {
     Mat4  viewproj;
@@ -130,6 +133,8 @@ struct Image {
 };
 
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
+struct dai_water;     // src/rhi_vulkan_water.cpp
+struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -217,6 +222,10 @@ struct dai_renderer {
     float    lod_bias = 1.0f;
     int      quality = DAI_QUALITY_MEDIUM;
     dai_terrain *terrain = nullptr;
+    dai_water *water = nullptr;
+    dai_water_desc water_desc{};
+    bool water_on = false;
+    dai_reflection *reflection = nullptr;
     uint32_t last_triangles = 0;
 
     GpuBuffer joints;                 // storage buffer of mat4, all characters

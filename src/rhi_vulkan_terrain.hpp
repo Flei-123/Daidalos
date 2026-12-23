@@ -18,8 +18,15 @@ void vk_terrain_statistics(const dai_renderer *r, uint32_t *draws, uint32_t *tri
 // The host destroyed a texture a layer may be using.
 void vk_terrain_forget_texture(dai_renderer *r, dai_texture tex);
 void vk_terrain_destroy(dai_renderer *r);
-// The height texture, for passes that need the lake bed. 0 without terrain.
-struct TerrainFootprint { float origin_x, origin_z, size, low, span; dai_texture height; };
+// What another pass needs to know about the ground: the water reads the lake
+// bed, and reflects the terrain without rendering it again.
+struct TerrainFootprint {
+    float origin_x, origin_z, spacing;
+    float low, span;               // world height = low + texel * span
+    uint32_t samples;
+    dai_texture height, weights;
+    float layer[DAI_TERRAIN_LAYERS][4];
+};
 bool vk_terrain_footprint(const dai_renderer *r, TerrainFootprint *out);
 
 #endif

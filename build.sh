@@ -175,7 +175,7 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan.cpp       -o build/rhi_vulkan.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_frame.cpp -o build/rhi_vulkan_frame.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_terrain_lod.cpp -o build/dai_terrain_lod.o
-    for f in math resources mesh state targets pipeline pipelines draw_list shadow output terrain; do
+    for f in math resources mesh state targets pipeline pipelines draw_list shadow output terrain water reflection; do
         J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "src/rhi_vulkan_$f.cpp" -o "build/rhi_vulkan_$f.o"
     done
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_texture.cpp -o build/rhi_vulkan_texture.o
@@ -282,7 +282,7 @@ Jwait
 Jwait
     ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
            build/rhi_vulkan_post.o build/rhi_vulkan_lod.o \
-           build/rhi_vulkan_{math,resources,mesh,state,targets,pipeline,pipelines,draw_list,shadow,output,terrain}.o \
+           build/rhi_vulkan_{math,resources,mesh,state,targets,pipeline,pipelines,draw_list,shadow,output,terrain,water,reflection}.o \
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
@@ -458,6 +458,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_lod.cpp $VKLIBS -o build/test_lod
     J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys
@@ -535,6 +536,8 @@ Jwait
 echo "-- diagnostics"
 if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tools/gizmo_shot.cpp $EVKLIBS -o build/gizmo_shot
+    J $CXX $FLAGS $ARCH -Iinclude tools/gorge/gorge_shot.cpp tools/gorge/gorge_scene.cpp \
+        tools/gorge/gorge_meshes.cpp $VKLIBS -o build/gorge_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.

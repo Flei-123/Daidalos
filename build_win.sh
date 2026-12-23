@@ -145,7 +145,7 @@ VKOBJS=""
 # added here as well as to build.sh: on Linux it would link anyway and the
 # Windows build would fail at the last step with an undefined symbol.
     for f in rhi_vulkan rhi_vulkan_frame rhi_vulkan_texture rhi_vulkan_post rhi_vulkan_lod \
-             rhi_vulkan_math rhi_vulkan_resources rhi_vulkan_mesh rhi_vulkan_state rhi_vulkan_targets rhi_vulkan_pipeline rhi_vulkan_pipelines rhi_vulkan_draw_list rhi_vulkan_shadow rhi_vulkan_output rhi_vulkan_terrain dai_terrain_lod rhi_vulkan_window_win32; do
+             rhi_vulkan_math rhi_vulkan_resources rhi_vulkan_mesh rhi_vulkan_state rhi_vulkan_targets rhi_vulkan_pipeline rhi_vulkan_pipelines rhi_vulkan_draw_list rhi_vulkan_shadow rhi_vulkan_output rhi_vulkan_terrain dai_terrain_lod rhi_vulkan_water rhi_vulkan_reflection rhi_vulkan_window_win32; do
     $CXX $FLAGS $ARCH -DVK_USE_PLATFORM_WIN32_KHR -DDAI_WINDOW_WIN32 \
         -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     VKOBJS="$VKOBJS $OUT/$f.o"

@@ -11,6 +11,7 @@ struct DrawRange { uint32_t mesh, material, first, count; };
 struct DrawList {
     std::vector<DrawRange> shadow;   // ALL casters, at the front of the buffer
     std::vector<DrawRange> color;    // what the camera sees, after them
+    std::vector<DrawRange> mirror;   // what the water mirrors, after those
     uint32_t casters = 0;
 };
 
@@ -21,7 +22,9 @@ struct ShadowSetup {
 
 // src/rhi_vulkan_draw_list.cpp: cull, pick levels of detail, sort into the
 // instance buffer.
-bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count, DrawList *out);
+// `mirror` is the reflected camera, null when nothing is mirrored.
+bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
+                        const Mat4 *mirror, DrawList *out);
 
 // src/rhi_vulkan_shadow.cpp
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out);

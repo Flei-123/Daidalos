@@ -134,6 +134,8 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     src/rhi_vulkan_shadow.cpp
     src/rhi_vulkan_output.cpp
     src/rhi_vulkan_terrain.cpp
+    src/rhi_vulkan_water.cpp
+    src/rhi_vulkan_reflection.cpp
     src/dai_terrain_lod.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp

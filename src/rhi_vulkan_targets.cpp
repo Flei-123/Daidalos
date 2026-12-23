@@ -1,7 +1,7 @@
 // Everything whose size is the frame's size: created once, rebuilt on resize
 // and read back from.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_water.hpp"
 
 #include <vector>
 
@@ -83,6 +83,7 @@ dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height) {
     // sets point at color_rt's view - which was just destroyed. Leave them and
     // the first post-fx frame after a resize samples freed memory.
     vk_post_free_targets(r);
+    vk_reflection_destroy(r);     // half the frame's size, rebuilt on demand
     vk_targets_destroy(r);
 
     const uint32_t old_w = r->width, old_h = r->height;

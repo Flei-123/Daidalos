@@ -297,8 +297,15 @@ void vk_terrain_forget_texture(dai_renderer *r, dai_texture tex) {
 bool vk_terrain_footprint(const dai_renderer *r, TerrainFootprint *out) {
     const dai_terrain *t = r->terrain;
     if (!t) return false;
-    *out = { t->params.origin[0], t->params.origin[2], (float)(t->grid.samples - 1) * t->grid.spacing,
-             t->params.range[0] + t->params.origin[1], t->params.range[1], t->height_tex };
+    out->origin_x = t->params.origin[0];
+    out->origin_z = t->params.origin[2];
+    out->spacing = t->grid.spacing;
+    out->low = t->params.range[0] + t->params.origin[1];
+    out->span = t->params.range[1];
+    out->samples = t->grid.samples;
+    out->height = t->height_tex;
+    out->weights = t->weight_tex;
+    std::memcpy(out->layer, t->params.layer, sizeof(out->layer));
     return true;
 }
 
