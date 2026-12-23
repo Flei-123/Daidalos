@@ -29,6 +29,10 @@ dai_render_frame(r, instances, count);
 `dai_render_postfx(r, NULL)` switches it off again. The struct is copied and
 stays in effect until it is changed.
 
+Contact occlusion, reflections, depth of field, edge smoothing and night vision
+are not part of this chain: they need the depth buffer and linear light. See
+"Render effects" in `docs/RENDERING.md`.
+
 ---
 
 ## Off is off

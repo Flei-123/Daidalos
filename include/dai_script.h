@@ -293,8 +293,12 @@ DAI_API void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *h
  *
  *   fx.set({ bloom: 0.8, threshold: 0.7, knee: 0.3, vignette: 0.35,
  *            grain: 0.04, aberration: 0.002, scanlines: 0.1 })
+ *   fx.set({ quality: "high", occlusion: "gtao", night_vision: 0.4 })
  *   fx.flash(1, 0.9, 0.2, 0.6)   -> colour + amount, THIS frame
  *   fx.off()
+ *
+ * The second line is dai_effects.h: every name there works here, with a string,
+ * a number or true/false. Unknown names and values throw.
  *
  * set() keeps what it is not given, so a game can arm its look once in init()
  * and afterwards only touch the flash. The flash is what a hit feels like:
@@ -307,6 +311,9 @@ typedef struct dai_script_fx_host {
                 const double *scanlines, void *user);
     void (*flash)(double r, double g, double b, double amount, void *user);
     void (*off)(void *user);
+    /* One render effect by name ("quality" included). Returns 0 when name or
+     * value is not understood. */
+    int  (*effect)(const char *key, const char *value, void *user);
     void *user;
 } dai_script_fx_host;
 DAI_API void dai_script_bind_fx(dai_script *s, const dai_script_fx_host *host);

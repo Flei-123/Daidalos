@@ -48,6 +48,11 @@ void stop_session();
 // Starts a session unless one for the named scene is already running.
 Result ensure_session(const Args &args);
 
+// The `effects` argument of everything that draws, on top of what the scene and
+// its scripts ask for. Without the argument an earlier one is taken back.
+Param effects_param();
+Result apply_effects(const Args &args);
+
 void apply(const Recorded &input);      // performs and records it
 uint64_t current_tick();
 // Physics checksum mixed with every node's transform: scripts move nodes that

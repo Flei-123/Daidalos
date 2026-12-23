@@ -665,24 +665,63 @@ void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host) {
 }
 
 
-/* fx.set({...}) - only the fields that are present are changed, so a game
- * arms its look once and afterwards touches nothing but the flash. */
+const char *const POSTFX_KEYS[] = { "bloom", "threshold", "knee", "vignette", "grain", "aberration", "scanlines" };
+const int POSTFX_KEY_COUNT = 7;
+
+/* The post chain's part of fx.set({...}). Fields that are absent stay as they
+ * are, so a game arms its look once and afterwards touches only the flash. */
+void set_postfx(JSContext *ctx, dai_script *s, JSValueConst values) {
+    double v[POSTFX_KEY_COUNT];
+    const double *p[POSTFX_KEY_COUNT] = {};
+    bool any = false;
+    for (int i = 0; i < POSTFX_KEY_COUNT; ++i) {
+        JSValue f = JS_GetPropertyStr(ctx, values, POSTFX_KEYS[i]);
+        if (!JS_IsUndefined(f) && !JS_IsNull(f)) { v[i] = num(ctx, f); p[i] = &v[i]; any = true; }
+        JS_FreeValue(ctx, f);
+    }
+    if (any && s->fx.set) s->fx.set(p[0], p[1], p[2], p[3], p[4], p[5], p[6], s->fx.user);
+}
+
+/* One property that is not the post chain's. false = an exception is pending. */
+bool set_effect(JSContext *ctx, dai_script *s, const char *key, JSValueConst value) {
+    for (const char *known : POSTFX_KEYS)
+        if (!std::strcmp(known, key)) return true;
+    if (JS_IsUndefined(value) || JS_IsNull(value)) return true;
+    bool ok;
+    if (JS_IsBool(value)) {
+        ok = s->fx.effect(key, JS_ToBool(ctx, value) ? "on" : "off", s->fx.user) != 0;
+    } else {
+        const char *text = JS_ToCString(ctx, value);
+        if (!text) return false;
+        ok = s->fx.effect(key, text, s->fx.user) != 0;
+        JS_FreeCString(ctx, text);
+    }
+    if (!ok) JS_ThrowTypeError(ctx, "fx.set: '%s' is unknown or does not take this value", key);
+    return ok;
+}
+
 JSValue js_fx_set(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     dai_script *s = self_of(ctx);
-    if (!s || !s->has_fx || !s->fx.set || argc < 1) return JS_UNDEFINED;
-    double v[7];
-    const double *p[7] = { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr };
-    static const char *KEY[7] = { "bloom", "threshold", "knee", "vignette",
-                                  "grain", "aberration", "scanlines" };
-    if (JS_IsObject(argv[0])) {
-        for (int i = 0; i < 7; ++i) {
-            JSValue f = JS_GetPropertyStr(ctx, argv[0], KEY[i]);
-            if (!JS_IsUndefined(f) && !JS_IsNull(f)) { v[i] = num(ctx, f); p[i] = &v[i]; }
-            JS_FreeValue(ctx, f);
+    if (!s || !s->has_fx || argc < 1 || !JS_IsObject(argv[0])) return JS_UNDEFINED;
+    set_postfx(ctx, s, argv[0]);
+    if (!s->fx.effect) return JS_UNDEFINED;
+    JSPropertyEnum *names = nullptr;
+    uint32_t count = 0;
+    if (JS_GetOwnPropertyNames(ctx, &names, &count, argv[0], JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0)
+        return JS_EXCEPTION;
+    bool ok = true;
+    for (uint32_t i = 0; i < count; ++i) {
+        const char *key = ok ? JS_AtomToCString(ctx, names[i].atom) : nullptr;
+        if (key) {
+            JSValue value = JS_GetProperty(ctx, argv[0], names[i].atom);
+            ok = set_effect(ctx, s, key, value);
+            JS_FreeValue(ctx, value);
+            JS_FreeCString(ctx, key);
         }
+        JS_FreeAtom(ctx, names[i].atom);
     }
-    s->fx.set(p[0], p[1], p[2], p[3], p[4], p[5], p[6], s->fx.user);
-    return JS_UNDEFINED;
+    js_free(ctx, names);
+    return ok ? JS_UNDEFINED : JS_EXCEPTION;
 }
 JSValue js_fx_flash(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     dai_script *s = self_of(ctx);

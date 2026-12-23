@@ -42,6 +42,8 @@ reproducible. One lake at a time; the camera is expected above the surface.
 | terrain detail distance | 1x | 1x | 1.5x |
 | mesh levels | switch at twice the size | as given | as given |
 
+`DAI_QUALITY_ULTRA` equals high here; it only allows more of the effects below.
+
 Low is meant for integrated graphics. Two settings are chosen when the renderer
 is created and are not part of the level: `msaa` and `shadow_size`.
 
@@ -59,6 +61,66 @@ frame including the wait for the GPU:
 
 Intel Iris Xe has not been measured.
 
+## Render effects (`dai_render_effects`)
+
+Contact occlusion, floor reflections, spot light shadows, edge smoothing, depth
+of field and night vision. `include/dai_effects.h` is the reference. They are
+off until something asks for them; then every effect that is not named follows
+the quality level:
+
+| | low | medium | high | ultra |
+|---|---|---|---|---|
+| `occlusion` | - | SSAO | GTAO | GTAO |
+| `reflections` (floors) | - | - | - | on |
+| `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
+| `antialias` | - | FXAA | TAA | TAA |
+| `depth_of_field`, `night_vision` | - | - | - | - |
+
+The last row is a look, so no level switches it on. Four ways to ask, all with
+the same names:
+
+| from | how |
+|---|---|
+| C | `dai_effects_parse("quality=high occlusion=ssao", &fx, &quality, ...)` or the struct, then `dai_render_quality`, `dai_render_effects` |
+| scene file | the camera's `camera.effects` property (`camfx` line): `quality=high depth_of_field=on focus_distance=4` |
+| behaviour | `fx.set({ quality: "high", night_vision: 0.4 })`, `fx.off()` returns to the scene's |
+| `dai` / MCP | `effects="quality=ultra"` on `render.shot`, `render.sheet` and `perf`, for that call |
+
+In a running game the later row wins, field by field. `enabled=off` switches all
+of them off, a `quality` alone switches the level's effects on.
+
+A frame, in order:
+
+1. shadow maps: sun cascades, then the spots nearest the camera
+   (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light or
+   something in its cone moved)
+2. the scene in linear light, with floor reflections also normal and
+   reflectance (`shaders/include/surface_target.glsl`)
+3. occlusion at half size, blurred; composite of occlusion and reflections;
+   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
+4. tone mapping, then edge smoothing - `rhi_vulkan_antialias.cpp`
+5. lines and UI, then the post chain (`docs/POSTFX.md`)
+
+What to expect:
+
+- Occlusion darkens the whole surface, not only its ambient light: this is a
+  forward renderer and the two are no longer separate. Fog fades it out.
+- Reflections show what the camera sees, on smooth and nearly level surfaces
+  only. A mirror on a wall needs the material's `mirror` value
+  (`docs/MATERIALS.md`), which is an estimate and not a picture of the room.
+  The lake keeps its own planar mirror and is left out.
+- A spot shadow map covers cones up to 160 degrees. Parts of the lamp itself
+  need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
+- TAA averages up to 16 frames while the camera rests. There are no motion
+  vectors: a moving camera gets plain FXAA, never a smear. With editor lines or
+  a second view it stays FXAA too.
+- Depth of field blurs behind the focus, not in front of it.
+
+`tests/test_effects.cpp` holds each of these, and that the picture without
+effects is still the one from before they existed.
+
+`build/hall_shot` (`tools/hall`) renders the test view and prints GPU time.
+
 ## Never read mapped memory
 
 Host visible buffers are often uncached: reading the instance buffer back to
@@ -68,4 +130,4 @@ hash it once cost 70 ms of a 90 ms frame. Keep a CPU copy; `build.sh` checks.
 
 `build/gorge_shot <out.png> [width height frames low|medium|high]` renders the
 fixed test view (`tools/gorge`) and prints frame time, draw calls and
-triangles.
+triangles. `build/hall_shot` is the indoor view for the effects.

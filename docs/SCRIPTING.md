@@ -192,6 +192,19 @@ to be deleted afterwards. A retained tree needs creation, destruction and an
 owner for every label - and its first bug is always a menu from the last game
 still hanging there after a restart.
 
+## The picture as a whole
+
+```js
+fx.set({ bloom: 0.8, vignette: 0.35, grain: 0.04 });          // docs/POSTFX.md
+fx.set({ quality: "high", depth_of_field: true, focus_distance: 4 });
+fx.flash(1, 0.2, 0.1, 0.6);   // colour and amount, fades by itself
+fx.off();                     // back to what the scene's camera asks for
+```
+
+Fields left out keep their value. The second line's names are the render effects
+of `docs/RENDERING.md`; an unknown name or value throws. The same text a scene's
+camera starts with is `self.camera.effects`.
+
 ## Autocomplete
 
 The script editor suggests after two characters: the engine API, and every

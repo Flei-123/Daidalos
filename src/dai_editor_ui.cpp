@@ -3317,7 +3317,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(restitution); DAI_MF(no_sleeping); DAI_MF(freeze);
                 DAI_MF(no_body); DAI_MF(no_collider); DAI_MF(no_rigidbody);
                 DAI_MF(script);
-                DAI_MF(camera); DAI_MF(camera_fov); DAI_MF(camera_size);
+                DAI_MF(camera); DAI_MF(camera_fov); DAI_MF(camera_size); DAI_MF(camera_effects);
                 DAI_MF(light); DAI_MF(light_color); DAI_MF(light_range);
                 DAI_MF(light_intensity); DAI_MF(light_cone);
                 DAI_MF(sprite); DAI_MF(sprite_size);

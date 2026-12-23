@@ -171,6 +171,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     defNum(Camera, "mode", "camera.mode");          // 0 none, 1 perspective, 2 ortho
     defNum(Camera, "fov", "camera.fov");
     defNum(Camera, "size", "camera.size");
+    defStr(Camera, "effects", "camera.effects");    // "quality=high occlusion=gtao"
     defBool(Camera, "enabled", "camera.enabled");
     Object.defineProperty(Camera.prototype, "orthographic", {
         get: function () { return pget(this.__n, "camera.mode", 0) === 2; },

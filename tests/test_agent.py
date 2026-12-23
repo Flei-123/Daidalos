@@ -140,6 +140,40 @@ def play(dai, project, shots):
           "perf reports numbers: %s" % perf)
 
 
+def render_effects(dai, project, shots):
+    """Scene file, fx.set() and the effects argument reach the renderer, in that order."""
+    dai.ok("sim.start", project=project)
+
+    def shot(name, **args):
+        path = os.path.join(shots, name + ".png")
+        dai.ok("render.shot", out=path, width=160, height=90, **args)
+        with open(path, "rb") as f:
+            return f.read()
+
+    plain = shot("plain")
+    occluded = shot("occluded", effects="occlusion=gtao reflections=off spot_shadows=off antialias=off")
+    check(occluded != plain, "the effects argument changes the picture")
+    check(shot("plain_again") == plain, "the effects argument lasts for one call")
+    dai.error("E_BAD_PARAM", "render.shot", out=os.path.join(shots, "bad.png"), effects="occlusion=lots")
+
+    dai.ok("script.eval", code="fx.set({occlusion: 'gtao', reflections: false, spot_shadows: false, antialias: 'off'})")
+    check(shot("scripted") == occluded, "fx.set draws the same picture as the argument")
+    check(shot("overruled", effects="enabled=off") == plain, "the argument overrules fx.set")
+    refused = dai.ok("script.eval", code="try { fx.set({occlusion: 'lots'}); 'taken' } catch (e) { 'refused' }")
+    check(refused["value"] == "refused", "fx.set refuses an unknown value: %s" % refused)
+    dai.ok("script.eval", code="fx.off()")
+    check(shot("off_again") == plain, "fx.off ends what fx.set began")
+
+    dai.error("E_BAD_PARAM", "scene.set", project=project, node="Camera", props={"camera.effects": "occlusion=lots"})
+    text = "occlusion=gtao reflections=off spot_shadows=off antialias=off"
+    dai.ok("scene.set", project=project, node="Camera", props={"camera.effects": text})
+    camera = dai.ok("scene.inspect", project=project, name="Camera", detail=True)["nodes"][0]
+    check(camera.get("effects") == text, "the scene keeps the camera's effects: %s" % camera)
+    dai.ok("sim.start", project=project)
+    check(shot("from_scene") == occluded, "the scene file draws the same picture as the argument")
+    dai.ok("scene.set", project=project, node="Camera", props={"camera.effects": ""})
+
+
 def failures(dai, project):
     dai.error("E_UNKNOWN_COMMAND", "scene.explode")
     dai.error("E_BAD_PARAM", "sim.step", ticks="many")
@@ -207,6 +241,7 @@ def main():
         dai = Dai()
         build_scene(dai, project)
         play(dai, project, tmp)
+        render_effects(dai, project, tmp)
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)

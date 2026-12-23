@@ -119,6 +119,17 @@ Result ensure_session(const Args &args) {
     return start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0);
 }
 
+Param effects_param() {
+    return { "effects", STRING, false,
+             "render effects for this call, e.g. \"quality=high occlusion=gtao depth_of_field=on\"" };
+}
+
+Result apply_effects(const Args &args) {
+    std::string error;
+    if (daigame::override_effects(args.str("effects"), &error)) return Result();
+    return Result::fail(code::BAD_PARAM, error + " (names: docs/RENDERING.md)");
+}
+
 uint64_t current_tick() { return dai_current_tick(daigame::world()); }
 
 void apply(const Recorded &input) {

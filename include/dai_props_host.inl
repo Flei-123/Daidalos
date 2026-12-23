@@ -90,6 +90,8 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "camera.fov"))           return num(&r.camera_fov);
     if (!std::strcmp(name, "camera.size"))          return num(&r.camera_size);
 
+    if (!std::strcmp(name, "camera.effects"))       return text(r.camera_effects, sizeof(r.camera_effects));
+
     if (!std::strcmp(name, "light.mode"))           return ival(&r.light);
     if (!std::strcmp(name, "light.enabled"))        return flag(&r.light, 0);
     if (!std::strcmp(name, "light.range"))          return num(&r.light_range);

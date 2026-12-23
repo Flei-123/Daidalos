@@ -2,6 +2,8 @@
 // (include/dai_props_host.inl), so both spell and convert them the same way.
 #include "scene_file.hpp"
 
+#include "dai_effects.h"
+
 namespace {
 dai_doc *g_prop_doc = nullptr;   // what the table below reads and writes
 }
@@ -14,6 +16,15 @@ namespace {
 
 Result wrong_type(const std::string &path, const char *expected) {
     return Result::fail(code::BAD_PARAM, "'" + path + "' takes " + expected);
+}
+
+// The scene file refuses to load with a text the renderer does not understand.
+Result check_effects(const std::string &text) {
+    dai_effects effects{};
+    char error[256] = { 0 };
+    if (text.find('\n') == std::string::npos &&
+        dai_effects_parse(text.c_str(), &effects, nullptr, error, sizeof(error))) return Result();
+    return Result::fail(code::BAD_PARAM, error[0] ? error : "camera.effects is a single line");
 }
 
 Result set_vector(dai_node node, const std::string &path, const daijson::Value *value) {
@@ -41,6 +52,10 @@ Result set_property(dai_doc *doc, dai_node node, const std::string &path,
     case P_VEC: return set_vector(node, path, value);
     case P_STR:
         if (value->type != daijson::Value::STRING) return wrong_type(path, "a string");
+        if (path == "camera.effects") {
+            Result understood = check_effects(value->string());
+            if (!understood.ok) return understood;
+        }
         comp_set_str(node, path.c_str(), value->string());
         return Result();
     case P_NUM:

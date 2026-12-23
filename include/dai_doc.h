@@ -149,6 +149,8 @@ typedef struct dai_node_desc {
     float    camera_fov;        /* perspective: degrees, 0 -> 60                */
     float    camera_size;       /* orthographic: half the visible height in
                                    world units, 0 -> 5                         */
+    char     camera_effects[192];   /* what dai_effects_parse() reads, e.g.
+                                   "quality=high occlusion=gtao"; empty = none */
     int      light;             /* 0 = none, 1 = point, 2 = spot, 3 = sun       */
     dai_vec3 light_color;       /* 0,0,0 -> white                               */
     float    light_range;       /* metres, 0 -> 10                              */

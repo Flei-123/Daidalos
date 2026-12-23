@@ -1,4 +1,5 @@
-// The fx.* global: bloom, grain, vignette and the hit flash.
+// The fx.* global: bloom, grain, vignette and the hit flash. The render effects
+// it also takes are kept in game_effects.cpp.
 #include "game_state.hpp"
 
 namespace daigame {
@@ -40,9 +41,10 @@ void fx_flash(double r, double g, double b, double amount, void *) {
 void fx_off(void *) {
     state().fx.enabled = 0;
     state().fx_on = false;
+    clear_script_effects();
 }
 
-const dai_script_fx_host g_fx_host = { fx_set, fx_flash, fx_off, nullptr };
+const dai_script_fx_host g_fx_host = { fx_set, fx_flash, fx_off, set_script_effect, nullptr };
 
 }  // namespace
 

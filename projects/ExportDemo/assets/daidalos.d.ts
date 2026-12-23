@@ -41,3 +41,30 @@ declare namespace ui {
     function text(x: number, y: number, msg: string): void;
     function button(label: string): boolean;
 }
+
+/** The picture as a whole. Fields left out keep their value. */
+declare namespace fx {
+    type Switch = "auto" | "off" | "on" | boolean;
+    interface Look {
+        /** Post chain on the finished picture, 0..1. */
+        bloom?: number; threshold?: number; knee?: number; vignette?: number;
+        grain?: number; aberration?: number; scanlines?: number;
+        /** Render effects, include/dai_effects.h. Naming one switches them on;
+            what stays "auto" follows the quality level. */
+        enabled?: boolean;
+        quality?: "low" | "medium" | "high" | "ultra";
+        occlusion?: "auto" | "off" | "ssao" | "gtao";
+        occlusion_radius?: number; occlusion_strength?: number;
+        reflections?: Switch; reflection_strength?: number;
+        spot_shadows?: Switch;
+        antialias?: "auto" | "off" | "fxaa" | "taa";
+        depth_of_field?: Switch;
+        focus_distance?: number; focus_range?: number; blur_size?: number;
+        night_vision?: number;
+    }
+    function set(look: Look): void;
+    /** Colour and amount; fades by itself. */
+    function flash(r: number, g: number, b: number, amount: number): void;
+    /** Back to what the scene's camera asks for. */
+    function off(): void;
+}

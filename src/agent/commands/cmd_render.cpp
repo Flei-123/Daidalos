@@ -57,7 +57,7 @@ Result prepare(const Args &args, int width, int height) {
     if ((uint32_t)width != dai_render_width(r) || (uint32_t)height != dai_render_height(r))
         if (dai_render_resize(r, (uint32_t)width, (uint32_t)height) != DAI_OK)
             return Result::fail(code::RENDER, dai_render_last_error(r));
-    return Result();
+    return apply_effects(args);
 }
 
 Result draw(const Args &args) {
@@ -161,6 +161,7 @@ std::vector<Param> picture_params() {
              { "fov", NUMBER, false, "vertical field of view in degrees" },
              { "width", INTEGER, false, "pixels (shot 960, sheet tile 480)" },
              { "height", INTEGER, false, "pixels (shot 540, sheet tile 270)" },
+             effects_param(),
              { "hud", BOOLEAN, false, "draw the game's HUD (default true)" } };
 }
 

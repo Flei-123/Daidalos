@@ -30,6 +30,13 @@ struct GuiCmd {
     std::string text;
 };
 
+// Who asked for which render effects, see game_effects.cpp.
+struct EffectLayers {
+    std::map<std::string, std::string> script;      // fx.set(), by field
+    std::string host;
+    std::string applied;        // what the renderer was last told
+};
+
 struct Input {
     dai_window *window = nullptr;   // null = only the scripted keys exist
     std::set<uint32_t> held;        // scripted keys that are down
@@ -88,6 +95,7 @@ struct State {
     dai_postfx fx{};
     bool fx_on = false;
     float flash_decay = 0.0f;
+    EffectLayers effects;
 
     bool sync_changed = true;
     MaterialCache materials;
@@ -139,6 +147,9 @@ void apply_lights();
 void draw_hud(float width, float height);
 void load_strings(const char *language);
 void advance_postfx(double dt);
+int set_script_effect(const char *key, const char *value, void *user);
+void clear_script_effects();
+void apply_effects();
 
 }  // namespace daigame
 

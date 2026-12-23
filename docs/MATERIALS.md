@@ -47,6 +47,13 @@ material can therefore be:
 - pure maps,
 - or maps tinted by numbers.
 
+`mirror` (0..1, no map) is for glass and mirrors. There is no environment map,
+so a perfectly smooth surface in a dark room would stay black; this adds the
+light that reaches it as a dull reflection. It is an estimate, not a picture of
+the room. Use it with `metallic` 1 for a mirror and 0 for glass, `roughness`
+below 0.1. Floors get real reflections from the render effects instead
+(`docs/RENDERING.md`).
+
 `dai_material_desc_default()` gives the neutral values, so a partially filled
 description is never a broken one.
 

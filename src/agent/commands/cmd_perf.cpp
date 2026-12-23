@@ -44,16 +44,21 @@ Result perf(const Args &args) {
     if (ticks < 1 || ticks > MAX_PERF_TICKS) return Result::fail(code::BAD_PARAM, "ticks must be 1..3600");
     Result result = ensure_session(args);
     if (!result.ok) return result;
+    result = apply_effects(args);
+    if (!result.ok) return result;
     InputPlan plan;
     result = plan.parse(args);
     if (!result.ok) return result;
     const bool render = args.flag("render", true) && daigame::renderer();
     daigame::phase_times() = daigame::PhaseTimes();
-    double total = 0, worst = 0;
+    double total = 0, worst = 0, gpu = 0;
     for (int i = 0; i < ticks; ++i) {
         const auto start = std::chrono::high_resolution_clock::now();
         plan.run(i, i + 1);
-        if (render) daigame::render_frame(daigame::game_camera(), 1.0f, true);
+        if (render) {
+            daigame::render_frame(daigame::game_camera(), 1.0f, true);
+            gpu += dai_render_last_gpu_ms(daigame::renderer());
+        }
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::high_resolution_clock::now() - start).count();
         total += ms;
@@ -68,6 +73,7 @@ Result perf(const Args &args) {
         dai_renderer *r = daigame::renderer();
         out.set("draw_calls", dai_render_last_draws(r)).set("triangles", triangles())
            .set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
+           .set("gpu_ms_avg", gpu / ticks)
            .set("device", dai_render_device_name(r))
            .set("width", dai_render_width(r)).set("height", dai_render_height(r));
     }
@@ -78,7 +84,8 @@ void register_perf_commands() {
     add_command({ "perf", "Steps and renders N ticks and reports time, draw calls, triangles, memory.",
                   join_params(join_params(session_params(), {
                       { "ticks", INTEGER, false, "ticks to measure (default 120)" },
-                      { "render", BOOLEAN, false, "also draw each tick (default true)" } }),
+                      { "render", BOOLEAN, false, "also draw each tick (default true)" },
+                      effects_param() }),
                       input_params()),
                   perf, true });
 }

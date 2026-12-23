@@ -11,6 +11,7 @@
 #endif
 #include "dai_doc.h"
 #include "dai_doc_internal.hpp"
+#include "dai_effects.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -126,6 +127,14 @@ std::string rest_of_line(const char *p) {
     return s;
 }
 
+bool parse_effects(const std::string &text, dai_node_desc *out) {
+    dai_effects effects{};
+    if (text.size() >= sizeof(out->camera_effects) ||
+        !dai_effects_parse(text.c_str(), &effects, nullptr, nullptr, 0)) return false;
+    std::snprintf(out->camera_effects, sizeof(out->camera_effects), "%s", text.c_str());
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -201,6 +210,7 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (r.camera != def.camera)   put(s, "  camera %d\n", r.camera);
         if (!feq(r.camera_fov, def.camera_fov))   put(s, "  camfov %s\n", fstr(r.camera_fov).c_str());
         if (!feq(r.camera_size, def.camera_size)) put(s, "  camsize %s\n", fstr(r.camera_size).c_str());
+        if (r.camera_effects[0])      put(s, "  camfx %s\n", r.camera_effects);
         if (r.light != def.light)     put(s, "  light %d\n", r.light);
         if (!feq(r.light_color.x, def.light_color.x) || !feq(r.light_color.y, def.light_color.y) ||
             !feq(r.light_color.z, def.light_color.z))
@@ -433,6 +443,7 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "emissive")  { ok = parse_floats(after, &rec.emissive, 1); }
         else if (key == "camera")  { ok = parse_i32(after, &rec.camera); }
         else if (key == "camfov")  { ok = parse_floats(after, &rec.camera_fov, 1); }
+        else if (key == "camfx")   { ok = parse_effects(rest_of_line(after), &rec); }
         else if (key == "camsize") { ok = parse_floats(after, &rec.camera_size, 1); }
         else if (key == "light")   { ok = parse_i32(after, &rec.light); }
         else if (key == "lcolor")  { ok = parse_floats(after, &rec.light_color.x, 3); }

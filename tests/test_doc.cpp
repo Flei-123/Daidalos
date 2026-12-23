@@ -426,6 +426,8 @@ int main() {
     rec.no_collider = 1;
     rec.no_rigidbody = 1;
     std::snprintf(rec.script, sizeof(rec.script), "spin.js");
+    const char *const effects = "quality=high occlusion=gtao depth_of_field=on focus_distance=4.5";
+    std::snprintf(rec.camera_effects, sizeof(rec.camera_effects), "%s", effects);
     dai_doc_set(d, spaced, &rec);
 
     size_t need = dai_doc_to_text(d, nullptr, 0);
@@ -443,6 +445,15 @@ int main() {
     dai_node_desc back{};
     CHECK(dai_doc_get(d2, spaced, &back) == DAI_OK, "node id changed across the round trip");
     CHECK(std::strcmp(back.name, "Name With Spaces") == 0, "name with spaces broke: '%s'", back.name);
+    CHECK(std::strcmp(back.camera_effects, effects) == 0, "camera effects broke: '%s'", back.camera_effects);
+    {
+        std::string broken = text;
+        broken.replace(broken.find("occlusion=gtao"), 14, "occlusion=lots");
+        dai_doc *d3 = dai_doc_create();
+        CHECK(dai_doc_from_text(d3, broken.c_str(), broken.size() - 1, err, sizeof(err)) != DAI_OK,
+              "a scene with an unknown effect loads");
+        dai_doc_destroy(d3);
+    }
     CHECK(back.position.x == 0.1f && back.position.z == 1e-3f,
           "floats are not bit exact across the round trip (%.9g %.9g)",
           (double)back.position.x, (double)back.position.z);

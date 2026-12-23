@@ -75,6 +75,9 @@ void step();
 
 Camera game_camera();       // the MainCamera node, or a framing of the scene
 Camera framing_camera();    // sees everything, whatever cameras exist
+// Render effects on top of what scene and scripts ask for, as text for
+// dai_effects_parse(); empty takes them back. false = not understood.
+bool override_effects(const std::string &text, std::string *error);
 // Draws the world, the HUD and the post chain into the renderer's target.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud);
 

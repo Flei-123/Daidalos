@@ -93,6 +93,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud) {
                                            (uint32_t)g.instances.size(), alpha);
     if (with_hud)
         draw_hud((float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer));
+    apply_effects();
     if (g.fx_on) dai_render_postfx(g.renderer, &g.fx);
     const bool ok = dai_render_frame(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);
