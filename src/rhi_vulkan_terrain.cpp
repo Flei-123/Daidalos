@@ -255,10 +255,7 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
         if (v != (int)TerrainView::Reflection || reflection) daiterrain::select(t->grid, t->tree, s, &t->nodes);
         t->count[v] = (uint32_t)t->nodes.size() - t->first[v];
     }
-    uint64_t h = 1469598103934665603ULL ^ t->version;
-    const uint8_t *bytes = (const uint8_t *)t->nodes.data();
-    for (size_t i = 0; i < (size_t)t->count[0] * sizeof(Node); ++i) { h ^= bytes[i]; h *= 1099511628211ULL; }
-    t->shadow_hash = h;
+    t->shadow_hash = vk_hash(t->nodes.data(), (size_t)t->count[0] * sizeof(Node), kHashSeed ^ t->version);
     return upload_nodes(r, t);
 }
 

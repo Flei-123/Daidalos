@@ -47,6 +47,7 @@ void dai_render_joints(dai_renderer *r, const float *matrices, uint32_t count) {
     if (count > r->joint_capacity) count = r->joint_capacity;   // clamp, never overrun
     std::memcpy(r->joints.mapped, matrices, (size_t)count * 64);
     r->joint_count = count;
+    r->joint_hash = vk_hash(matrices, (size_t)count * 64);
 }
 
 uint32_t dai_render_max_joints(dai_renderer *r) { return r ? r->joint_capacity : 0; }

@@ -9,6 +9,14 @@
 #include <cstring>
 #include <vector>
 
+// FNV-1a, for the caches that ask whether anything has changed.
+const uint64_t kHashSeed = 1469598103934665603ULL;
+inline uint64_t vk_hash(const void *data, size_t size, uint64_t hash = kHashSeed) {
+    const uint8_t *bytes = static_cast<const uint8_t *>(data);
+    for (size_t i = 0; i < size; ++i) { hash ^= bytes[i]; hash *= 1099511628211ULL; }
+    return hash;
+}
+
 // ---------------------------------------------------------------- math
 
 struct Mat4 { float m[16]; };   // column major, same as GLSL
@@ -271,6 +279,7 @@ struct dai_renderer {
 
     GpuBuffer joints;                 // storage buffer of mat4, all characters
     uint32_t joint_capacity = 0, joint_count = 0;
+    uint64_t joint_hash = 0;    // of the uploaded pose, for the shadow map cache
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };

@@ -35,13 +35,6 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
     return visible;
 }
 
-// FNV-1a. Hashed while writing, from the CPU copy: the instance buffer is
-// uncached on many GPUs and reading it back costs more than the frame.
-void hash_instance(const dai_render_instance &v, uint64_t *hash) {
-    const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&v);
-    for (size_t i = 0; i < sizeof(v); ++i) { *hash ^= bytes[i]; *hash *= 1099511628211ULL; }
-}
-
 // Writes the instances named by `order` behind `*written`, sorted by
 // (material, mesh) so every pair is exactly one draw call.
 void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
@@ -60,7 +53,10 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
         if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material)
             ranges->back().count++;
         else ranges->push_back({ v.mesh, v.material, *written, 1 });
-        if (hash) hash_instance(v, hash);
+        // hashed from the CPU copy: the instance buffer is uncached on many GPUs
+        // and reading it back costs more than the frame
+        if (hash) *hash = vk_hash(&v, sizeof(v), *hash);
+        if (hash && v.joint_count) *hash ^= r->joint_hash;
         dst[(*written)++] = v;
     }
 }
@@ -83,7 +79,7 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
             if (sun ? view.holds_caster(inst[i].position, radius) : view.holds_sphere(inst[i].position, radius))
                 inside.push_back(i);
         }
-        out->caster_hash[v] = 1469598103934665603ULL;
+        out->caster_hash[v] = kHashSeed;
         append_sorted(r, inst, drawn, inside, &out->shadow[v], written, &out->caster_hash[v]);
     }
 }

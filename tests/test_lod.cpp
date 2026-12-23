@@ -6,7 +6,8 @@
 //   [2] the drawn level follows the projected size, and the bias moves it
 //   [3] destroying the handle frees every level
 //   [4] a mesh larger than the unit cube is not culled while it is on screen
-//   [5] shadow maps are reused while no caster moves, and redrawn when one does
+//   [5] shadow maps are reused while no caster moves, and redrawn when one does,
+//       also when only its pose moves
 //   [6] a caster far towards the sun is not culled out of the shadow maps
 //   [7] levels inside a .glb arrive as levels, not as extra meshes
 
@@ -170,6 +171,15 @@ static void check_shadow_cache() {
     uint32_t moved = draws();
     CHECK(still < first, "shadow maps redrawn although nothing moved: %u, %u", first, still);
     CHECK(moved == first, "a moved caster kept the old shadow: %u, expected %u", moved, first);
+    float pose[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    inst.joint_count = 1;
+    dai_render_joints(r, pose, 1);
+    first = draws(), still = draws();
+    pose[12] = 0.5f;
+    dai_render_joints(r, pose, 1);
+    moved = draws();
+    CHECK(still < first, "shadow maps redrawn although the pose rests: %u, %u", first, still);
+    CHECK(moved == first, "a new pose kept the old shadow: %u, expected %u", moved, first);
     check_high_caster(r);
     dai_render_destroy(r);
 }
