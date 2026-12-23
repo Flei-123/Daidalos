@@ -1,0 +1,43 @@
+profile app
+
+// The bench behaviour in Firn: move along x, turn round at the edges.
+// Built with `firnc --shared`; speaks the C ABI of include/dai_native.h.
+
+// Byte offsets into struct dai_native_api; host.cpp static_asserts them.
+const API_GET_NUM: u64 = 160
+const API_SET_NUM: u64 = 168
+const EDGE: f64 = 5.0
+
+// std.cfn only wraps all-integer signatures. These holders reinterpret a C code
+// address as a `fn` value with a floating point signature, the same way it does.
+struct Record { code: u64 }
+struct GetNum { f: fn(u64, u32, u64, f64) -> f64 }
+struct SetNum { f: fn(u64, u32, u64, f64) }
+
+fn load_word(address: u64) -> u64 {
+    unsafe { return *(address as *mut u64) }
+}
+
+#[export_c]
+fn dai_behaviour_frame(api: u64, entity: u32, dt: f32) {
+    var position: [u8; 21] = "transform.position.x\0"
+    var velocity: [u8; 21] = "transform.velocity.x\0"
+    var get_record: Record = Record { code: load_word(api + API_GET_NUM) }
+    var set_record: Record = Record { code: load_word(api + API_SET_NUM) }
+    unsafe {
+        var get_slot: [u64; 1] = [0; 1]
+        var set_slot: [u64; 1] = [0; 1]
+        get_slot[0] = (&get_record) as *mut Record as u64
+        set_slot[0] = (&set_record) as *mut Record as u64
+        let get: fn(u64, u32, u64, f64) -> f64 = (*((&get_slot[0]) as *mut GetNum)).f
+        let set: fn(u64, u32, u64, f64) = (*((&set_slot[0]) as *mut SetNum)).f
+        let x_name: u64 = (&position[0 as usize]) as u64
+        let v_name: u64 = (&velocity[0 as usize]) as u64
+        var speed: f64 = get(api, entity, v_name, 0.0)
+        let x: f64 = get(api, entity, x_name, 0.0) + speed * (dt as f64)
+        if (x > EDGE && speed > 0.0) || (x < 0.0 - EDGE && speed < 0.0) {
+            set(api, entity, v_name, 0.0 - speed)
+        }
+        set(api, entity, x_name, x)
+    }
+}
