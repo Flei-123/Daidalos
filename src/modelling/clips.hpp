@@ -1,0 +1,31 @@
+// Animation clips written as data: explicit keys or repeating waves per joint.
+#ifndef DAI_MODELLING_CLIPS_HPP
+#define DAI_MODELLING_CLIPS_HPP
+
+#include "skeleton.hpp"
+
+#include <array>
+
+namespace daimodel {
+
+struct Track {
+    int                joint = 0;
+    bool               rotation = true;   /* else translation */
+    std::vector<float> times;
+    std::vector<float> values;            /* quaternions, or positions */
+};
+
+struct Clip {
+    std::string        name;
+    double             duration = 1;
+    std::vector<Track> tracks;
+};
+
+/* Rotations are in degrees about model axes (bind pose has no joint rotation),
+ * translations are offsets from the bind position. A track on a "*_l" joint is
+ * mirrored onto its "*_r" twin unless the clip says "mirror": false. */
+bool read_clips(const Json *list, const Skeleton &skeleton, std::vector<Clip> &out, std::string *err);
+
+} // namespace daimodel
+
+#endif

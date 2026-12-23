@@ -1,0 +1,73 @@
+// What the pipeline passes from stage to stage: parsed recipe, pieces in the
+// making, finished surfaces.
+#ifndef DAI_MODELLING_ASSET_HPP
+#define DAI_MODELLING_ASSET_HPP
+
+#include "bake.hpp"
+#include "check.hpp"
+#include "clips.hpp"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace daimodel {
+
+struct Recipe {
+    std::string                     name = "model";
+    Skeleton                        skeleton;
+    std::map<std::string, Material> materials;
+    std::vector<Clip>               clips;
+    const Json                     *parts = nullptr;
+    int                             texture_size = 1024;
+    int                             ao_rays = 16;
+    std::vector<double>             lod_ratios;
+};
+
+/* One shape of one part, with its material. */
+struct Piece {
+    std::string      part;
+    const Material  *material = nullptr;
+    TriMesh          high, low;   /* already skinned if bound rigidly      */
+    std::vector<int> bind;        /* joints that may move it, empty = all */
+};
+
+/* One draw call of the finished model. */
+struct Surface {
+    std::string name;
+    TriMesh     mesh;
+    Maps        maps;             /* empty size = no textures */
+    double      roughness = 1, metallic = 1;
+    V3          emissive = v3(0, 0, 0);
+};
+
+struct PartReport {
+    std::string name;
+    size_t      high_triangles = 0;
+    CheckReport check;
+};
+
+struct Model {
+    std::string                       name;
+    Skeleton                          skeleton;
+    std::vector<Clip>                 clips;
+    std::vector<Surface>              surfaces;
+    std::vector<std::vector<Surface>> lods;    /* per level: the reduced meshes, textures shared */
+    std::vector<PartReport>           parts;
+};
+
+bool read_recipe(const Json &root, Recipe &out, std::string *err);
+
+/* Runs every part's shapes, transforms, instancing and triangle budgets. */
+bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *err);
+
+/* Skinning, atlas, baking and LODs: pieces become surfaces. */
+bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std::string *err);
+
+bool build_model(const Json &root, Model &out, std::string *err);
+bool export_model(const Model &model, const std::string &path, std::string *err);
+std::string report_json(const Model &model);
+
+} // namespace daimodel
+
+#endif

@@ -1,0 +1,27 @@
+# modelling
+
+A model is a JSON recipe; this folder turns it into a skinned, textured glTF.
+No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
+
+Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
+Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
+Tests: `tests/test_modelling.cpp`. Pictures: `tools/model_shot.cpp`.
+
+Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
+`assemble.cpp` (skin, unwrap, bake, LODs) -> `export.cpp`.
+
+| File | Job |
+|---|---|
+| `mesh`, `noise`, `bvh`, `path`, `skeleton` | shared building blocks |
+| `shapes.cpp` | shape registry: a new shape is a builder plus one line here |
+| `shape_blockout.cpp` | the editor's blockout primitives, CSG and modifiers |
+| `shape_field.cpp`, `sdf`, `polygonise.cpp` | blended bodies |
+| `shape_sweep.cpp` | loft and lathe |
+| `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth |
+| `material`, `bake`, `unwrap` | procedural PBR, normal/AO baking, UV atlas |
+| `skin`, `clips` | weights and animation |
+| `simplify`, `check` | triangle budgets, mesh report |
+
+Rule: the same recipe gives the same bytes. No clock, no unseeded random, no
+iteration over hashed containers where the order reaches the output, and any
+thread only writes its own texels.

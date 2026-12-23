@@ -1,0 +1,46 @@
+{
+  "name": "mossy_rock",
+  "materials": {
+    "stone": {
+      "color": [0.36, 0.35, 0.32],
+      "roughness": 0.92,
+      "layers": [
+        { "pattern": "fbm", "scale": 0.55, "color": [0.45, 0.42, 0.36], "range": [0.4, 0.75], "height": 0.012 },
+        { "pattern": "fbm", "scale": 0.09, "seed": 5, "color": [0.27, 0.26, 0.25], "range": [0.5, 0.8], "height": 0.008 },
+        { "pattern": "cells", "scale": 0.33, "seed": 9, "invert": true, "color": [0.17, 0.16, 0.14], "strength": 0.6,
+          "height": -0.014, "mask": { "noise_scale": 0.4, "noise": [0.45, 0.7] } },
+        { "pattern": "fbm", "scale": 0.035, "seed": 11, "color": [0.55, 0.56, 0.47], "range": [0.68, 0.82], "strength": 0.45 },
+        { "pattern": "fbm", "scale": 0.16, "seed": 21, "color": [0.16, 0.22, 0.07], "range": [0.1, 0.4],
+          "height": 0.022, "roughness": 1.0, "mask": { "up": [0.35, 0.85], "noise_scale": 0.35 } },
+        { "pattern": "cells", "scale": 0.022, "seed": 31, "color": [0.28, 0.35, 0.11], "strength": 0.7, "vary": 0.18,
+          "height": 0.006, "mask": { "up": [0.55, 0.95], "noise_scale": 0.28 } }
+      ]
+    }
+  },
+  "parts": [
+    {
+      "name": "boulder",
+      "material": "stone",
+      "triangles": 3200,
+      "displace": [
+        { "pattern": "ridged", "scale": 0.62, "amount": 0.13, "octaves": 4, "seed": 3 },
+        { "pattern": "fbm", "scale": 0.16, "amount": 0.045, "octaves": 4, "seed": 8 }
+      ],
+      "shape": {
+        "type": "sdf",
+        "cell": 0.022,
+        "blend": 0.12,
+        "nodes": [
+          { "shape": "ellipsoid", "at": [0, 0.42, 0], "radii": [0.82, 0.58, 0.66] },
+          { "shape": "box", "at": [-0.34, 0.5, 0.1], "half": [0.42, 0.36, 0.38], "rotate": [12, 25, 18], "round": 0.08 },
+          { "shape": "box", "at": [0.42, 0.27, -0.1], "half": [0.38, 0.3, 0.36], "rotate": [-8, 40, -14], "round": 0.07 },
+          { "shape": "box", "at": [1.05, 0.95, 0.3], "half": [0.45, 0.4, 0.6], "rotate": [10, -20, 38], "op": "subtract", "smooth": 0.05 },
+          { "shape": "box", "at": [-0.6, 0.98, -0.42], "half": [0.55, 0.3, 0.5], "rotate": [-28, 15, -20], "op": "subtract", "smooth": 0.05 },
+          { "shape": "box", "at": [-0.1, -0.55, 0], "half": [1.6, 0.55, 1.6], "op": "subtract", "smooth": 0.04 }
+        ]
+      }
+    }
+  ],
+  "bake": { "size": 1024, "ao_rays": 24 },
+  "lods": [0.4, 0.15]
+}

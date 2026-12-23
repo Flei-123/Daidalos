@@ -1,0 +1,173 @@
+// Parts: shapes, then displacement, placement, instancing and mirroring, then
+// the triangle budget.
+#include "asset.hpp"
+
+#include "noise.hpp"
+#include "shapes.hpp"
+#include "simplify.hpp"
+#include "skin.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+namespace daimodel {
+
+namespace {
+
+const double kCrease = 50;
+const double kGoldenDegrees = 137.50776405003785;
+
+/* Moves vertices along the normal shared by everything at the same position,
+ * so hard edges and seams do not crack open. */
+void displace(TriMesh &m, const Json &list) {
+    TriMesh welded = weld(m, 1e-5);
+    compute_normals(welded, 180);
+    std::map<std::array<long long, 3>, V3> normal_at;
+    auto key = [](V3 p) {
+        return std::array<long long, 3>{ std::llround(p.x * 1e5), std::llround(p.y * 1e5), std::llround(p.z * 1e5) };
+    };
+    for (size_t i = 0; i < welded.pos.size(); ++i) normal_at[key(welded.pos[i])] = welded.nrm[i];
+    for (V3 &p : m.pos) {
+        auto found = normal_at.find(key(p));
+        if (found == normal_at.end()) continue;
+        double offset = 0;
+        for (size_t i = 0; i < list.size(); ++i) {
+            const Json &d = *list.at(i);
+            const V3 q = mul(p, 1.0 / std::max(1e-6, number(d, "scale", 1)));
+            const uint32_t seed = static_cast<uint32_t>(integer(d, "seed", 1));
+            const int octaves = integer(d, "octaves", 4);
+            const std::string kind = text(d, "pattern", "fbm");
+            const double v = kind == "ridged" ? ridged(q, octaves, seed) - 0.5
+                             : kind == "cells" ? std::min(1.0, voronoi(q, seed).f1) - 0.5
+                                               : fbm(q, octaves, seed);
+            offset += v * number(d, "amount", 0.05);
+        }
+        p = add(p, mul(found->second, offset));
+    }
+}
+
+/* Copies arranged around the Y axis, climbing and shrinking: branches of a
+ * conifer, petals, spiral stairs of any part. */
+TriMesh spiral(const TriMesh &source, const Json &spec) {
+    const int count = std::max(1, std::min(2000, integer(spec, "count", 8)));
+    double y0 = 0, y1 = 0, s0 = 1, s1 = 1, p0 = 0, p1 = 0, r0 = 0, r1 = 0;
+    range(spec, "height", &y0, &y1);
+    range(spec, "scale", &s0, &s1);
+    range(spec, "pitch", &p0, &p1);
+    range(spec, "radius", &r0, &r1);
+    const double step = number(spec, "angle_step", kGoldenDegrees), jitter = number(spec, "jitter", 0);
+    const uint32_t seed = static_cast<uint32_t>(integer(spec, "seed", 1));
+    TriMesh out;
+    for (int i = 0; i < count; ++i) {
+        const double t = count > 1 ? static_cast<double>(i) / (count - 1) : 0;
+        auto rnd = [&](int k) { return (hash01(hash3(i, k, 3, seed)) * 2 - 1) * jitter; };
+        const double size = (s0 + (s1 - s0) * t) * (1 + 0.25 * rnd(1));
+        const double yaw = i * step + 30 * rnd(2);
+        TriMesh copy = source;
+        transform(copy, v3(0, 0, 0), v3(p0 + (p1 - p0) * t + 12 * rnd(3), 0, 0), v3(size, size, size));
+        const V3 offset = rotate_euler(v3(0, y0 + (y1 - y0) * t + 0.08 * rnd(4), r0 + (r1 - r0) * t),
+                                       v3(0, yaw, 0));
+        transform(copy, offset, v3(0, yaw, 0), v3(1, 1, 1));
+        append(out, copy);
+    }
+    return out;
+}
+
+/* The twin across x = 0, bound to the twin joints. */
+TriMesh mirrored(const TriMesh &source, const Skeleton &sk) {
+    TriMesh out = source;
+    transform(out, v3(0, 0, 0), v3(0, 0, 0), v3(-1, 1, 1));
+    for (Weights &w : out.skin)
+        for (int k = 0; k < 4; ++k) {
+            if (w.weight[k] <= 0 || w.joint[k] >= sk.joints.size()) continue;
+            const int twin = sk.find(mirrored_name(sk.joints[w.joint[k]].name));
+            if (twin >= 0) w.joint[k] = static_cast<uint8_t>(twin);
+        }
+    return out;
+}
+
+/* Before mirroring, so that the twin follows the twin joint. */
+bool bind_single_joint(const Json &part, const Skeleton &sk, TriMesh &m, std::string *err) {
+    const std::string rigid = text(part, "rigid");
+    if (rigid.empty()) return true;
+    const int joint = sk.find(rigid);
+    if (joint < 0) return fail(err, "rigid: unknown joint " + rigid);
+    bind_rigid(m, joint);
+    return true;
+}
+
+bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::string *err) {
+    const Json *bind = part.get("bind");
+    for (size_t i = 0; bind && i < bind->size(); ++i) {
+        const std::string name = bind->at(i)->string();
+        const int joint = sk.find(name);
+        if (joint < 0) return fail(err, "bind: unknown joint " + name);
+        piece.bind.push_back(joint);
+        /* binding is by distance, so naming one side may safely allow both */
+        const int twin = sk.find(mirrored_name(name));
+        if (twin >= 0 && twin != joint) piece.bind.push_back(twin);
+    }
+    return true;
+}
+
+void place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk) {
+    if (m.nrm.empty()) compute_normals(m, number(shape, "crease", kCrease));
+    const Json *noise = shape.get("displace") ? shape.get("displace") : part.get("displace");
+    if (noise && noise->size()) {
+        displace(m, *noise);
+        compute_normals(m, number(shape, "crease", kCrease));
+    }
+    for (const Json *spec : { &shape, &part })
+        transform(m, vector3(*spec, "at", v3(0, 0, 0)), vector3(*spec, "rotate", v3(0, 0, 0)),
+                  vector3(*spec, "scale", v3(1, 1, 1)));
+    if (const Json *s = part.get("spiral")) m = spiral(m, *s);
+    if (flag(part, "mirror", false)) append(m, mirrored(m, sk));
+}
+
+bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, const Bvh *surface,
+                 Piece &piece, std::string *err) {
+    piece.part = text(part, "name", "part");
+    const std::string material = text(shape, "material", text(part, "material", "default").c_str());
+    auto found = recipe.materials.find(material);
+    if (found == recipe.materials.end()) return fail(err, piece.part + ": unknown material " + material);
+    piece.material = &found->second;
+    const ShapeContext ctx{ recipe.skeleton, surface };
+    if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
+    if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
+    if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;
+    place(piece.high, shape, part, recipe.skeleton);
+    piece.low = piece.high;
+    const int budget = integer(shape, "triangles", integer(part, "triangles", 0));
+    if (budget > 0 && piece.high.triangle_count() > static_cast<size_t>(budget)) {
+        piece.low = simplify(piece.high, budget);
+        compute_normals(piece.low, number(shape, "crease", 70));
+    }
+    return read_binding(part, recipe.skeleton, piece, err);
+}
+
+bool wants_surface(const Json &shape) { return flag(shape, "on_surface", false); }
+
+} // namespace
+
+bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *err) {
+    TriMesh so_far;                       /* what scattered elements sit on */
+    for (size_t i = 0; i < recipe.parts->size(); ++i) {
+        const Json &part = *recipe.parts->at(i);
+        const Json *list = part.get("shapes");
+        const size_t count = list ? list->size() : 1;
+        for (size_t s = 0; s < count; ++s) {
+            const Json *shape = list ? list->at(s) : part.get("shape");
+            if (!shape) return fail(err, "part " + text(part, "name") + " has no shape");
+            std::unique_ptr<Bvh> surface;
+            if (wants_surface(*shape) && !so_far.empty()) surface.reset(new Bvh(so_far));
+            Piece piece;
+            if (!build_piece(recipe, part, *shape, surface.get(), piece, err)) return false;
+            append(so_far, piece.high);
+            out.push_back(std::move(piece));
+        }
+    }
+    return true;
+}
+
+} // namespace daimodel

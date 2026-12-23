@@ -125,6 +125,13 @@ OBJS="$OBJS $OUT/dai_audio.o"
 python3 tools/embed_native.py include/dai_native.h "$OUT/dai_native_header.cpp"
 $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$OUT/dai_native_header.cpp" -o "$OUT/dai_native_header.o"
 OBJS="$OBJS $OUT/dai_native_header.o"
+# The modelling core and its two vendored libraries (THIRD_PARTY.md).
+MODEL_INC="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -D XA_MULTITHREADED=0"
+for f in src/modelling/*.cpp thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do
+    o="$OUT/model_$(basename "$f" .cpp).o"
+    $CXX $FLAGS $ARCH -Iinclude -Isrc $MODEL_INC -c "$f" -o "$o"
+    OBJS="$OBJS $o"
+done
 rm -f "$OUT/libdaidalos.a"
 x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos.a" $OBJS $EXTRA_OBJS
 echo "   ok: $OUT/libdaidalos.a"

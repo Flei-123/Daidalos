@@ -62,6 +62,7 @@ test_font
 test_svg
 test_keys
 test_euler
+test_modelling
 test_fracture
 test_update
 test_ui_window

@@ -1,0 +1,281 @@
+{
+  "name": "dragon",
+  "skeleton": [
+    { "name": "root", "pos": [0, 1.25, -0.25], "radius": 0.33 },
+    { "name": "spine1", "parent": "root", "pos": [0, 1.3, 0.3], "radius": 0.37 },
+    { "name": "chest", "parent": "spine1", "pos": [0, 1.42, 0.82], "radius": 0.44 },
+    { "name": "neck1", "parent": "chest", "pos": [0, 1.76, 1.3], "radius": 0.25 },
+    { "name": "neck2", "parent": "neck1", "pos": [0, 2.18, 1.52], "radius": 0.175 },
+    { "name": "neck3", "parent": "neck2", "pos": [0, 2.52, 1.76], "radius": 0.145 },
+    { "name": "head", "parent": "neck3", "pos": [0, 2.65, 2.08], "radius": 0.17 },
+    { "name": "snout", "parent": "head", "pos": [0, 2.56, 2.72], "radius": 0.078 },
+    { "name": "jaw", "parent": "head", "pos": [0, 2.49, 2.14], "radius": 0.1 },
+    { "name": "jaw_tip", "parent": "jaw", "pos": [0, 2.31, 2.62], "radius": 0.045 },
+
+    { "name": "tail1", "parent": "root", "pos": [0, 1.12, -0.82], "radius": 0.25 },
+    { "name": "tail2", "parent": "tail1", "pos": [0, 0.85, -1.42], "radius": 0.175 },
+    { "name": "tail3", "parent": "tail2", "pos": [0, 0.64, -2.05], "radius": 0.12 },
+    { "name": "tail4", "parent": "tail3", "pos": [0, 0.62, -2.7], "radius": 0.072 },
+    { "name": "tail5", "parent": "tail4", "pos": [0, 0.82, -3.28], "radius": 0.028 },
+
+    { "name": "shoulder_l", "parent": "chest", "pos": [0.34, 1.22, 0.9], "radius": 0.215 },
+    { "name": "elbow_l", "parent": "shoulder_l", "pos": [0.52, 0.74, 0.7], "radius": 0.14 },
+    { "name": "wrist_l", "parent": "elbow_l", "pos": [0.55, 0.28, 0.98], "radius": 0.095 },
+    { "name": "paw_l", "parent": "wrist_l", "pos": [0.56, 0.08, 1.17], "radius": 0.115 },
+
+    { "name": "hip_l", "parent": "root", "pos": [0.34, 1.12, -0.25], "radius": 0.285 },
+    { "name": "knee_l", "parent": "hip_l", "pos": [0.55, 0.72, 0.18], "radius": 0.17 },
+    { "name": "ankle_l", "parent": "knee_l", "pos": [0.55, 0.32, -0.25], "radius": 0.105 },
+    { "name": "foot_l", "parent": "ankle_l", "pos": [0.57, 0.08, 0.04], "radius": 0.115 },
+
+    { "name": "wing_root_l", "parent": "chest", "pos": [0.28, 1.76, 0.72], "radius": 0.12 },
+    { "name": "wing_elbow_l", "parent": "wing_root_l", "pos": [1.12, 2.3, 0.32], "radius": 0.075 },
+    { "name": "wing_wrist_l", "parent": "wing_elbow_l", "pos": [1.95, 2.72, 0.72], "radius": 0.065 },
+    { "name": "finger1a_l", "parent": "wing_wrist_l", "pos": [2.8, 2.84, 0.42], "radius": 0.035 },
+    { "name": "finger1b_l", "parent": "finger1a_l", "pos": [3.75, 2.7, -0.2], "radius": 0.012 },
+    { "name": "finger2a_l", "parent": "wing_wrist_l", "pos": [2.5, 2.55, 0.0], "radius": 0.033 },
+    { "name": "finger2b_l", "parent": "finger2a_l", "pos": [2.95, 2.25, -0.95], "radius": 0.011 },
+    { "name": "finger3a_l", "parent": "wing_wrist_l", "pos": [1.87, 2.34, -0.05], "radius": 0.032 },
+    { "name": "finger3b_l", "parent": "finger3a_l", "pos": [1.75, 1.8, -1.15], "radius": 0.01 }
+  ],
+
+  "materials": {
+    "scales": {
+      "color": [0.085, 0.17, 0.12],
+      "roughness": 0.55,
+      "layers": [
+        { "pattern": "fbm", "scale": 0.7, "seed": 2, "color": [0.16, 0.25, 0.13], "range": [0.35, 0.75] },
+        { "pattern": "fbm", "scale": 0.25, "seed": 6, "color": [0.045, 0.08, 0.075], "range": [0.55, 0.8] },
+        { "pattern": "scales", "scale": 0.062, "stretch": [1, 1, 1.45], "seed": 7, "vary": 0.2,
+          "color": [0.2, 0.33, 0.19], "strength": 0.55, "height": 0.014 },
+        { "pattern": "cells", "scale": 0.062, "stretch": [1, 1, 1.45], "seed": 7, "invert": true,
+          "color": [0.02, 0.035, 0.03], "range": [0.3, 0.9], "strength": 0.75 },
+        { "pattern": "flat", "color": [0.62, 0.48, 0.26], "roughness": 0.65, "mask": { "up": [-0.25, -0.65] } },
+        { "pattern": "ridged", "scale": 0.1, "stretch": [4, 1, 0.55], "seed": 9, "color": [0.33, 0.22, 0.11],
+          "range": [0.55, 0.8], "invert": true, "height": 0.012, "mask": { "up": [-0.35, -0.7] } },
+        { "pattern": "flat", "color": [0.03, 0.055, 0.05], "strength": 0.6, "mask": { "up": [0.55, 0.95], "noise_scale": 0.3 } }
+      ]
+    },
+    "membrane": {
+      "color": [0.36, 0.12, 0.085],
+      "roughness": 0.6,
+      "layers": [
+        { "pattern": "fbm", "scale": 0.45, "seed": 3, "color": [0.55, 0.22, 0.1], "range": [0.4, 0.75] },
+        { "pattern": "ridged", "scale": 0.34, "seed": 5, "color": [0.17, 0.045, 0.04], "range": [0.62, 0.86], "height": 0.012 },
+        { "pattern": "cells", "scale": 0.035, "seed": 8, "vary": 0.1, "height": 0.0025 }
+      ]
+    },
+    "horn": {
+      "color": [0.52, 0.44, 0.31],
+      "roughness": 0.45,
+      "layers": [
+        { "pattern": "ridged", "scale": 0.05, "stretch": [3, 0.6, 3], "seed": 4, "color": [0.2, 0.15, 0.1], "range": [0.45, 0.8], "height": 0.004 }
+      ]
+    },
+    "tooth": { "gradient": [[0.55, 0.47, 0.33], [0.93, 0.9, 0.8]], "roughness": 0.35 },
+    "eye": { "gradient": [[1.0, 0.6, 0.05], [1.0, 0.75, 0.1]], "roughness": 0.15, "emissive": [0.5, 0.28, 0.02] },
+    "pupil": { "gradient": [[0.01, 0.008, 0.005], [0.02, 0.015, 0.01]], "roughness": 0.1 }
+  },
+
+  "parts": [
+    {
+      "name": "body",
+      "material": "scales",
+      "triangles": 11500,
+      "bind": ["root", "spine1", "chest", "neck1", "neck2", "neck3", "head", "jaw",
+               "tail1", "tail2", "tail3", "tail4", "shoulder_l", "elbow_l", "wrist_l", "hip_l", "knee_l", "ankle_l"],
+      "shape": {
+        "type": "body",
+        "cell": 0.019,
+        "blend": 0.11,
+        "bones": ["spine1", "chest", "neck1", "neck2", "neck3", "head", "snout", "jaw", "jaw_tip",
+                  "tail1", "tail2", "tail3", "tail4", "tail5",
+                  "shoulder_l", "elbow_l", "wrist_l", "paw_l", "hip_l", "knee_l", "ankle_l", "foot_l",
+                  "shoulder_r", "elbow_r", "wrist_r", "paw_r", "hip_r", "knee_r", "ankle_r", "foot_r"],
+        "nodes": [
+          { "shape": "ellipsoid", "at": [0, 1.36, 0.78], "radii": [0.42, 0.44, 0.52], "smooth": 0.15 },
+          { "shape": "ellipsoid", "at": [0.3, 0.98, -0.16], "radii": [0.19, 0.33, 0.27], "rotate": [-30, 0, 0], "smooth": 0.1 },
+          { "shape": "ellipsoid", "at": [-0.3, 0.98, -0.16], "radii": [0.19, 0.33, 0.27], "rotate": [-30, 0, 0], "smooth": 0.1 },
+          { "shape": "ellipsoid", "at": [0.33, 1.1, 0.86], "radii": [0.15, 0.28, 0.2], "rotate": [20, 0, 0], "smooth": 0.1 },
+          { "shape": "ellipsoid", "at": [-0.33, 1.1, 0.86], "radii": [0.15, 0.28, 0.2], "rotate": [20, 0, 0], "smooth": 0.1 },
+          { "shape": "capsule", "a": [0.18, 1.62, 0.82], "b": [0.29, 1.77, 0.72], "radius": 0.19, "radius_end": 0.12, "smooth": 0.1 },
+          { "shape": "capsule", "a": [-0.18, 1.62, 0.82], "b": [-0.29, 1.77, 0.72], "radius": 0.19, "radius_end": 0.12, "smooth": 0.1 },
+
+          { "shape": "ellipsoid", "at": [0, 2.68, 2.17], "radii": [0.19, 0.16, 0.25], "smooth": 0.08 },
+          { "shape": "capsule", "a": [0, 2.62, 2.3], "b": [0, 2.57, 2.7], "radius": 0.115, "radius_end": 0.078, "smooth": 0.06 },
+          { "shape": "capsule", "a": [0.11, 2.78, 2.14], "b": [0.085, 2.69, 2.46], "radius": 0.052, "radius_end": 0.032, "smooth": 0.04 },
+          { "shape": "capsule", "a": [-0.11, 2.78, 2.14], "b": [-0.085, 2.69, 2.46], "radius": 0.052, "radius_end": 0.032, "smooth": 0.04 },
+          { "shape": "capsule", "a": [0.13, 2.55, 2.06], "b": [0.09, 2.53, 2.34], "radius": 0.075, "radius_end": 0.04, "smooth": 0.05 },
+          { "shape": "capsule", "a": [-0.13, 2.55, 2.06], "b": [-0.09, 2.53, 2.34], "radius": 0.075, "radius_end": 0.04, "smooth": 0.05 },
+          { "shape": "sphere", "at": [0.05, 2.63, 2.73], "radius": 0.035, "smooth": 0.03 },
+          { "shape": "sphere", "at": [-0.05, 2.63, 2.73], "radius": 0.035, "smooth": 0.03 },
+          { "shape": "box", "at": [0, 2.46, 2.66], "half": [0.22, 0.021, 0.36], "rotate": [13, 0, 0], "op": "subtract", "smooth": 0.012 },
+          { "shape": "sphere", "at": [0.165, 2.69, 2.31], "radius": 0.055, "op": "subtract", "smooth": 0.02 },
+          { "shape": "sphere", "at": [-0.165, 2.69, 2.31], "radius": 0.055, "op": "subtract", "smooth": 0.02 }
+        ]
+      }
+    },
+    {
+      "name": "wing_arm",
+      "material": "scales",
+      "mirror": true,
+      "triangles": 1300,
+      "bind": ["wing_root_l", "wing_elbow_l", "wing_wrist_l", "finger1a_l", "finger2a_l", "finger3a_l"],
+      "shape": {
+        "type": "body",
+        "cell": 0.012,
+        "blend": 0.05,
+        "bones": ["wing_elbow_l", "wing_wrist_l", "finger1a_l", "finger1b_l", "finger2a_l", "finger2b_l",
+                  "finger3a_l", "finger3b_l"],
+        "nodes": [
+          { "shape": "capsule", "a": [0.16, 1.66, 0.78], "b": [0.34, 1.8, 0.69], "radius": 0.14, "radius_end": 0.11, "smooth": 0.06 },
+          { "shape": "sphere", "at": [1.95, 2.73, 0.73], "radius": 0.085, "smooth": 0.04 }
+        ]
+      }
+    },
+    {
+      "name": "wing_membrane",
+      "material": "membrane",
+      "mirror": true,
+      "shape": {
+        "type": "membrane",
+        "thickness": 0.012,
+        "sag": 0.1,
+        "scallop": 0.22,
+        "rows": 14,
+        "columns": 8,
+        "ribs": [
+          ["wing_wrist_l", "finger1a_l", "finger1b_l"],
+          ["wing_wrist_l", "finger2a_l", "finger2b_l"],
+          ["wing_wrist_l", "finger3a_l", "finger3b_l"],
+          ["wing_wrist_l", "wing_elbow_l", [0.34, 1.5, -0.45]]
+        ]
+      }
+    },
+    {
+      "name": "wing_shoulder",
+      "material": "membrane",
+      "mirror": true,
+      "shape": {
+        "type": "membrane",
+        "thickness": 0.012,
+        "sag": 0.03,
+        "scallop": 0.1,
+        "rows": 8,
+        "columns": 4,
+        "ribs": [
+          ["wing_elbow_l", "wing_root_l"],
+          ["wing_elbow_l", [0.34, 1.5, -0.45]]
+        ]
+      }
+    },
+    {
+      "name": "wing_claw",
+      "material": "horn",
+      "mirror": true,
+      "rigid": "wing_wrist_l",
+      "shape": { "type": "loft", "path": [[1.96, 2.76, 0.75], [2.0, 2.93, 0.92], [2.06, 2.9, 1.07]],
+                 "radius": [[0, 0.045], [1, 0.003]], "segments": 7, "rings": 6 }
+    },
+    {
+      "name": "spines",
+      "material": "horn",
+      "shape": {
+        "type": "scatter",
+        "element": "cone",
+        "sides": 5,
+        "flatten": 0.35,
+        "paths": [
+          ["root", "spine1", "chest", "neck1", "neck2", "neck3"],
+          ["root", "tail1", "tail2", "tail3", "tail4", "tail5"]
+        ],
+        "count": 38,
+        "direction": [0, 1, -0.45],
+        "on_surface": true,
+        "jitter": 0.06,
+        "length": 0.19,
+        "width": 0.12,
+        "scale": [1.05, 0.7],
+        "seed": 4
+      }
+    },
+    {
+      "name": "horns",
+      "material": "horn",
+      "mirror": true,
+      "rigid": "head",
+      "shapes": [
+        { "type": "loft", "path": [[0.11, 2.77, 2.11], [0.21, 2.96, 1.86], [0.27, 3.02, 1.56], [0.29, 3.13, 1.32]],
+          "radius": [[0, 0.068], [0.5, 0.042], [1, 0.003]], "segments": 9, "rings": 12 },
+        { "type": "loft", "path": [[0.15, 2.65, 2.05], [0.29, 2.7, 1.85], [0.38, 2.74, 1.66]],
+          "radius": [[0, 0.04], [1, 0.002]], "segments": 6, "rings": 6 },
+        { "type": "loft", "path": [[0.09, 2.45, 2.18], [0.19, 2.34, 2.04], [0.24, 2.28, 1.9]],
+          "radius": [[0, 0.028], [1, 0.002]], "segments": 5, "rings": 4 }
+      ]
+    },
+    {
+      "name": "eyes",
+      "material": "eye",
+      "mirror": true,
+      "rigid": "head",
+      "shapes": [
+        { "type": "sdf", "cell": 0.011, "triangles": 90, "nodes": [ { "shape": "sphere", "at": [0.136, 2.688, 2.31], "radius": 0.043 } ] },
+        { "type": "sdf", "cell": 0.006, "triangles": 40, "material": "pupil",
+          "nodes": [ { "shape": "ellipsoid", "at": [0.178, 2.69, 2.318], "radii": [0.007, 0.03, 0.01] } ] }
+      ]
+    },
+    {
+      "name": "upper_teeth",
+      "material": "tooth",
+      "mirror": true,
+      "rigid": "head",
+      "shape": { "type": "scatter", "element": "cone", "sides": 4,
+                 "path": [[0.092, 2.525, 2.36], [0.062, 2.5, 2.68]], "count": 7, "direction": [0, -1, 0.15],
+                 "length": 0.062, "width": 0.028, "scale": [1.0, 1.15], "jitter": 0.12, "seed": 2 }
+    },
+    {
+      "name": "lower_teeth",
+      "material": "tooth",
+      "mirror": true,
+      "rigid": "jaw",
+      "shape": { "type": "scatter", "element": "cone", "sides": 4,
+                 "path": [[0.066, 2.385, 2.38], [0.04, 2.34, 2.6]], "count": 5, "direction": [0, 1, 0.1],
+                 "length": 0.045, "width": 0.022, "jitter": 0.12, "seed": 6 }
+    },
+    {
+      "name": "claws",
+      "material": "horn",
+      "mirror": true,
+      "shape": { "type": "scatter", "element": "cone", "sides": 6,
+                 "paths": [ [[0.47, 0.075, 1.25], [0.67, 0.075, 1.25]], [[0.47, 0.075, 0.12], [0.68, 0.075, 0.12]] ],
+                 "count": 8, "direction": [0, -0.3, 1], "length": 0.21, "width": 0.085, "jitter": 0.05 }
+    }
+  ],
+
+  "clips": [
+    {
+      "name": "flap",
+      "duration": 1.4,
+      "tracks": [
+        { "joint": "wing_root_l", "wave": [ { "axis": [0, 0, 1], "degrees": 36, "bias": -6 },
+                                            { "axis": [1, 0, 0], "degrees": 7, "phase": 0.25 } ] },
+        { "joint": "wing_elbow_l", "wave": { "axis": [0, 0, 1], "degrees": 17, "phase": -0.12 } },
+        { "joint": "wing_wrist_l", "wave": [ { "axis": [0, 0, 1], "degrees": 19, "phase": -0.22 },
+                                             { "axis": [0, 1, 0], "degrees": 9, "phase": 0.15 } ] },
+        { "joint": "finger1a_l", "wave": { "axis": [0, 0, 1], "degrees": 10, "phase": -0.32 } },
+        { "joint": "finger2a_l", "wave": { "axis": [0, 0, 1], "degrees": 9, "phase": -0.34 } },
+        { "joint": "finger3a_l", "wave": { "axis": [0, 0, 1], "degrees": 8, "phase": -0.36 } },
+        { "joint": "neck1", "wave": { "axis": [1, 0, 0], "degrees": 5, "phase": 0.5 } },
+        { "joint": "head", "wave": { "axis": [1, 0, 0], "degrees": 6, "phase": 0.1 } },
+        { "joint": "jaw", "wave": { "axis": [1, 0, 0], "degrees": 6, "bias": 4, "phase": 0.3 } },
+        { "joint": "tail1", "wave": { "axis": [1, 0, 0], "degrees": 6, "phase": 0.0 } },
+        { "joint": "tail2", "wave": { "axis": [1, 0, 0], "degrees": 7, "phase": -0.14 } },
+        { "joint": "tail3", "wave": { "axis": [1, 0, 0], "degrees": 8, "phase": -0.28 } },
+        { "joint": "tail4", "wave": { "axis": [1, 0, 0], "degrees": 9, "phase": -0.42 } },
+        { "joint": "root", "move": { "axis": [0, 1, 0], "metres": 0.09, "phase": 0.5 } }
+      ]
+    }
+  ],
+  "bake": { "size": 2048, "ao_rays": 20 },
+  "lods": [0.5, 0.22]
+}

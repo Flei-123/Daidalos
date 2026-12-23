@@ -106,6 +106,26 @@ add_executable(hello_daidalos examples/hello_daidalos.cpp)
 target_link_libraries(hello_daidalos PRIVATE daidalos)
 target_compile_options(hello_daidalos PRIVATE ${DAI_FLAGS})
 
+# ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
+add_library(daidalos_model STATIC
+  src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
+  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/export.cpp src/modelling/material.cpp
+  src/modelling/mesh.cpp src/modelling/noise.cpp src/modelling/part.cpp src/modelling/path.cpp
+  src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
+  src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
+  src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
+  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/unwrap.cpp
+  src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_inflate.cpp
+  thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
+  thirdparty/xatlas/xatlas.cpp)
+target_include_directories(daidalos_model PUBLIC include
+  PRIVATE src thirdparty/meshoptimizer thirdparty/xatlas)
+# xatlas single threaded: its scheduler would make the output depend on timing.
+target_compile_definitions(daidalos_model PRIVATE XA_MULTITHREADED=0)
+target_compile_options(daidalos_model PRIVATE ${DAI_FLAGS})
+find_package(Threads REQUIRED)
+target_link_libraries(daidalos_model PUBLIC Threads::Threads)
+
 # ---- renderer, assets, editor, examples (need Vulkan headers) -------------------
 find_package(Vulkan QUIET)
 find_package(X11 QUIET)
@@ -127,8 +147,8 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     ${DAI_RHI_SOURCES}
     src/dai_terrain_lod.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
-    src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp
-    src/dai_gltf.cpp src/dai_gltf_geom.cpp src/dai_fracture.cpp src/dai_gltf_write.cpp
+    src/dai_meshgen.cpp
+    src/dai_gltf.cpp src/dai_fracture.cpp
     src/dai_particles.cpp src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp
     src/dai_ui.cpp src/dai_update.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
     src/dai_thumb.cpp ${DAI_HUD_SOURCES})
@@ -138,7 +158,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   add_library(daidalos_vk STATIC ${DAI_VK_SOURCES})
   target_include_directories(daidalos_vk PUBLIC include PRIVATE src)
   target_compile_options(daidalos_vk PRIVATE ${DAI_FLAGS})
-  target_link_libraries(daidalos_vk PUBLIC daidalos Vulkan::Vulkan)
+  target_link_libraries(daidalos_vk PUBLIC daidalos daidalos_model Vulkan::Vulkan)
   if(X11_FOUND)
     target_link_libraries(daidalos_vk PUBLIC X11::X11)
   endif()

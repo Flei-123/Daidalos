@@ -1,6 +1,7 @@
 {
  "skip": [
-  "projects/"
+  "projects/",
+  "thirdparty/"
  ],
  "catalogs": [
   "src/dai_tr.cpp"
@@ -8,7 +9,8 @@
  "words": [
   "lang",
   "listen",
-  "attribute"
+  "attribute",
+  "multithreaded"
  ],
  "lines": []
 }

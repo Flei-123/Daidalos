@@ -1,0 +1,68 @@
+#include "skeleton.hpp"
+
+namespace daimodel {
+
+namespace {
+
+const size_t kMaxJoints = 255;   /* dai_vertex stores joint indices in a byte */
+
+bool has_suffix(const std::string &name, const char *suffix) {
+    return name.size() > 2 && name.compare(name.size() - 2, 2, suffix) == 0;
+}
+
+bool read_joint(const Json &j, Skeleton &out, std::string *err) {
+    Joint joint;
+    joint.name = text(j, "name");
+    if (joint.name.empty()) return fail(err, "skeleton: a joint has no name");
+    if (out.find(joint.name) >= 0) return fail(err, "skeleton: duplicate joint " + joint.name);
+    const std::string parent = text(j, "parent");
+    if (!parent.empty()) {
+        joint.parent = out.find(parent);
+        if (joint.parent < 0) return fail(err, "skeleton: parent " + parent + " must come before " + joint.name);
+    }
+    joint.pos = vector3(j, "pos", v3(0, 0, 0));
+    joint.radius = number(j, "radius", 0.1);
+    out.joints.push_back(joint);
+    return true;
+}
+
+void add_mirrored(Skeleton &out) {
+    const size_t count = out.joints.size();
+    for (size_t i = 0; i < count; ++i) {
+        const Joint left = out.joints[i];
+        if (!has_suffix(left.name, "_l") || out.find(mirrored_name(left.name)) >= 0) continue;
+        Joint right = left;
+        right.name = mirrored_name(left.name);
+        right.pos.x = -left.pos.x;
+        if (left.parent >= 0) {
+            const int twin = out.find(mirrored_name(out.joints[left.parent].name));
+            right.parent = twin >= 0 ? twin : left.parent;
+        }
+        out.joints.push_back(right);
+    }
+}
+
+} // namespace
+
+int Skeleton::find(const std::string &name) const {
+    for (size_t i = 0; i < joints.size(); ++i)
+        if (joints[i].name == name) return static_cast<int>(i);
+    return -1;
+}
+
+std::string mirrored_name(const std::string &name) {
+    if (has_suffix(name, "_l")) return name.substr(0, name.size() - 1) + "r";
+    if (has_suffix(name, "_r")) return name.substr(0, name.size() - 1) + "l";
+    return name;
+}
+
+bool read_skeleton(const Json &list, Skeleton &out, std::string *err) {
+    if (list.type != Json::ARRAY) return fail(err, "skeleton must be an array of joints");
+    for (size_t i = 0; i < list.size(); ++i)
+        if (!read_joint(*list.at(i), out, err)) return false;
+    add_mirrored(out);
+    if (out.joints.size() > kMaxJoints) return fail(err, "skeleton: more than 255 joints");
+    return true;
+}
+
+} // namespace daimodel

@@ -1,0 +1,142 @@
+// Model -> glTF: skeleton, skinned meshes, textures and clips. Levels of
+// detail go to sibling files (<name>.lod1.glb, ...).
+#include "asset.hpp"
+
+#include "dai_gltf_scene.hpp"
+#include "dai_png.hpp"
+
+#include <memory>
+
+namespace daimodel {
+
+namespace {
+
+/* Vertex and index storage that outlives the scene being written. */
+struct Buffers {
+    std::vector<std::unique_ptr<std::vector<dai_vertex>>> vertices;
+};
+
+std::vector<dai_vertex> to_vertices(const TriMesh &m) {
+    std::vector<dai_vertex> out(m.pos.size());
+    for (size_t i = 0; i < m.pos.size(); ++i) {
+        dai_vertex &v = out[i];
+        v = dai_vertex{};
+        v.position = dai_vec3{ float(m.pos[i].x), float(m.pos[i].y), float(m.pos[i].z) };
+        v.normal = dai_vec3{ float(m.nrm[i].x), float(m.nrm[i].y), float(m.nrm[i].z) };
+        if (!m.uv.empty()) { v.u = m.uv[i][0]; v.v = m.uv[i][1]; }
+        if (!m.skin.empty())
+            for (int k = 0; k < 4; ++k) { v.joints[k] = m.skin[i].joint[k]; v.weights[k] = m.skin[i].weight[k]; }
+    }
+    return out;
+}
+
+int add_image(daigltf::Scene &scene, const std::vector<uint8_t> &rgba, int size) {
+    if (rgba.empty()) return -1;
+    scene.images.push_back(daiimg::encode_png_rgb(rgba.data(), size, size));
+    return static_cast<int>(scene.images.size()) - 1;
+}
+
+int add_material(daigltf::Scene &scene, const Surface &s) {
+    daigltf::Material m;
+    m.name = s.name;
+    m.roughness = static_cast<float>(s.roughness);
+    m.metallic = static_cast<float>(s.metallic);
+    m.emissive[0] = float(s.emissive.x);
+    m.emissive[1] = float(s.emissive.y);
+    m.emissive[2] = float(s.emissive.z);
+    m.base_image = add_image(scene, s.maps.base, s.maps.size);
+    m.orm_image = add_image(scene, s.maps.orm, s.maps.size);
+    m.normal_image = add_image(scene, s.maps.normal, s.maps.size);
+    scene.materials.push_back(m);
+    return static_cast<int>(scene.materials.size()) - 1;
+}
+
+/* Joint nodes come first, so a joint's index is its node index. */
+void add_skeleton(daigltf::Scene &scene, const Skeleton &sk) {
+    daigltf::Skin skin;
+    for (size_t i = 0; i < sk.joints.size(); ++i) {
+        const Joint &j = sk.joints[i];
+        const V3 local = j.parent >= 0 ? sub(j.pos, sk.joints[j.parent].pos) : j.pos;
+        daigltf::Node node;
+        node.name = j.name;
+        node.parent = j.parent;
+        node.translation[0] = float(local.x);
+        node.translation[1] = float(local.y);
+        node.translation[2] = float(local.z);
+        scene.nodes.push_back(node);
+        skin.joints.push_back(static_cast<int>(i));
+        const float inverse[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
+                                    float(-j.pos.x), float(-j.pos.y), float(-j.pos.z), 1 };
+        skin.inverse_bind.insert(skin.inverse_bind.end(), inverse, inverse + 16);
+    }
+    scene.skins.push_back(skin);
+}
+
+void add_surfaces(daigltf::Scene &scene, const Model &model, const std::vector<Surface> &surfaces,
+                  Buffers &buffers) {
+    daigltf::Mesh mesh;
+    mesh.name = model.name;
+    for (size_t i = 0; i < surfaces.size(); ++i) {
+        const Surface &s = surfaces[i];
+        buffers.vertices.emplace_back(new std::vector<dai_vertex>(to_vertices(s.mesh)));
+        daigltf::Primitive p;
+        p.vertices = buffers.vertices.back()->data();
+        p.vertex_count = static_cast<uint32_t>(s.mesh.pos.size());
+        p.indices = s.mesh.idx.data();
+        p.index_count = static_cast<uint32_t>(s.mesh.idx.size());
+        p.material = add_material(scene, model.surfaces[i]);
+        p.uv = !s.mesh.uv.empty();
+        p.skinned = !s.mesh.skin.empty() && !model.skeleton.empty();
+        mesh.primitives.push_back(p);
+    }
+    daigltf::Node node;
+    node.name = model.name;
+    node.mesh = static_cast<int>(scene.meshes.size());
+    node.skin = model.skeleton.empty() ? -1 : 0;
+    scene.meshes.push_back(mesh);
+    scene.nodes.push_back(node);
+}
+
+void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips) {
+    for (const Clip &clip : clips) {
+        daigltf::Animation a;
+        a.name = clip.name;
+        for (const Track &t : clip.tracks) {
+            daigltf::Channel c;
+            c.node = t.joint;
+            c.path = t.rotation ? 1 : 0;
+            c.times = t.times;
+            c.values = t.values;
+            a.channels.push_back(c);
+        }
+        scene.animations.push_back(a);
+    }
+}
+
+bool write_one(const Model &model, const std::vector<Surface> &surfaces, const std::string &path,
+               std::string *err) {
+    daigltf::Scene scene;
+    Buffers buffers;
+    if (!model.skeleton.empty()) add_skeleton(scene, model.skeleton);
+    add_surfaces(scene, model, surfaces, buffers);
+    add_clips(scene, model.clips);
+    return daigltf::write_glb(path.c_str(), scene, err);
+}
+
+std::string lod_path(const std::string &path, size_t level) {
+    const size_t dot = path.rfind(".glb");
+    const std::string stem = dot == std::string::npos ? path : path.substr(0, dot);
+    return stem + ".lod" + std::to_string(level) + ".glb";
+}
+
+} // namespace
+
+bool export_model(const Model &model, const std::string &path, std::string *err) {
+    if (model.surfaces.empty()) return fail(err, "the model has no surfaces");
+    if (!write_one(model, model.surfaces, path, err)) return false;
+    for (size_t i = 0; i < model.lods.size(); ++i)
+        if (!write_one(model, model.lods[i], lod_path(path, i + 1), err)) return false;
+    return true;
+}
+
+} // namespace daimodel

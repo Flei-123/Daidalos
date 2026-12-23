@@ -1,0 +1,96 @@
+{
+  "name": "conifer",
+  "materials": {
+    "bark": {
+      "color": [0.27, 0.18, 0.12],
+      "roughness": 0.95,
+      "layers": [
+        { "pattern": "cells", "scale": 0.045, "stretch": [1, 3.5, 1], "seed": 4, "vary": 0.25,
+          "color": [0.36, 0.26, 0.18], "height": 0.012 },
+        { "pattern": "cells", "scale": 0.045, "stretch": [1, 3.5, 1], "seed": 4, "invert": true,
+          "color": [0.09, 0.06, 0.04], "range": [0.55, 1.0] },
+        { "pattern": "fbm", "scale": 0.3, "seed": 12, "color": [0.2, 0.25, 0.11], "range": [0.6, 0.8], "strength": 0.6 }
+      ]
+    },
+    "needle": { "gradient": [[0.035, 0.085, 0.045], [0.08, 0.17, 0.065], [0.19, 0.3, 0.1]], "roughness": 0.85 },
+    "needle_new": { "gradient": [[0.07, 0.16, 0.06], [0.22, 0.34, 0.11]], "roughness": 0.85 }
+  },
+  "parts": [
+    {
+      "name": "trunk",
+      "material": "bark",
+      "displace": [ { "pattern": "ridged", "scale": 0.09, "amount": 0.018, "seed": 6 } ],
+      "triangles": 1800,
+      "shape": {
+        "type": "loft",
+        "path": [ [0, -0.05, 0], [0.04, 1.5, 0.01], [-0.02, 3.2, -0.02], [0.01, 4.9, 0], [0, 6.35, 0] ],
+        "radius": [ [0, 0.27], [0.07, 0.17], [0.45, 0.11], [0.85, 0.045], [1, 0.008] ],
+        "segments": 24,
+        "rings": 72
+      }
+    },
+    {
+      "name": "branch",
+      "spiral": { "count": 66, "height": [0.95, 5.65], "scale": [1.08, 0.24], "pitch": [20, -30],
+                  "radius": [0.07, 0.03], "jitter": 0.55, "seed": 17 },
+      "shapes": [
+        {
+          "type": "loft",
+          "material": "bark",
+          "path": [ [0, 0, 0], [0, -0.04, 0.5], [0, -0.14, 1.05], [0, -0.09, 1.55] ],
+          "radius": [ [0, 0.035], [1, 0.006] ],
+          "segments": 4,
+          "rings": 4
+        },
+        {
+          "type": "scatter",
+          "material": "needle",
+          "element": "needle",
+          "paths": [
+            [ [0, -0.01, 0.22], [0, -0.04, 0.6], [0, -0.14, 1.05], [0, -0.09, 1.55] ],
+            [ [0, -0.03, 0.42], [0.22, -0.09, 0.7], [0.45, -0.17, 0.98] ],
+            [ [0, -0.03, 0.42], [-0.22, -0.09, 0.7], [-0.45, -0.17, 0.98] ],
+            [ [0, -0.1, 0.85], [0.18, -0.15, 1.1], [0.34, -0.2, 1.33] ],
+            [ [0, -0.1, 0.85], [-0.18, -0.15, 1.1], [-0.34, -0.2, 1.33] ]
+          ],
+          "count": 92,
+          "length": 0.21,
+          "width": 0.075,
+          "angle": [62, 45],
+          "droop": 0.25,
+          "scale": [1.0, 0.8],
+          "jitter": 0.35,
+          "seed": 3
+        },
+        {
+          "type": "scatter",
+          "material": "needle_new",
+          "element": "needle",
+          "path": [ [0, -0.11, 1.3], [0, -0.09, 1.65] ],
+          "count": 9,
+          "length": 0.16,
+          "width": 0.055,
+          "angle": 35,
+          "seed": 5
+        }
+      ]
+    },
+    {
+      "name": "crown",
+      "material": "needle_new",
+      "shape": {
+        "type": "scatter",
+        "element": "needle",
+        "path": [ [0, 5.45, 0], [0, 6.55, 0] ],
+        "count": 70,
+        "length": 0.22,
+        "width": 0.06,
+        "angle": [75, 20],
+        "scale": [1.2, 0.5],
+        "seed": 23
+      }
+    }
+  ],
+  "bake": { "size": 1024, "ao_rays": 16 },
+  "lods": [0.45, 0.2]
+}

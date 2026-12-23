@@ -1,0 +1,41 @@
+#include "asset.hpp"
+
+#include "json_write.hpp"
+
+namespace daimodel {
+
+namespace {
+
+size_t triangles_of(const std::vector<Surface> &surfaces) {
+    size_t n = 0;
+    for (const Surface &s : surfaces) n += s.mesh.triangle_count();
+    return n;
+}
+
+template <class T, class Fn> std::string array_of(const std::vector<T> &items, Fn &&fn) {
+    std::string out = "[";
+    for (size_t i = 0; i < items.size(); ++i) out += (i ? "," : "") + fn(items[i]);
+    return out + "]";
+}
+
+} // namespace
+
+std::string report_json(const Model &model) {
+    std::string out = "{\"name\":" + json_string(model.name);
+    out += ",\"triangles\":" + std::to_string(triangles_of(model.surfaces));
+    out += ",\"draw_calls\":" + std::to_string(model.surfaces.size());
+    out += ",\"joints\":" + std::to_string(model.skeleton.joints.size());
+    out += ",\"clips\":" + array_of(model.clips, [](const Clip &c) {
+        return "{\"name\":" + json_string(c.name) + ",\"duration\":" + json_number(c.duration) + "}";
+    });
+    out += ",\"lods\":" + array_of(model.lods, [](const std::vector<Surface> &level) {
+        return std::to_string(triangles_of(level));
+    });
+    out += ",\"parts\":" + array_of(model.parts, [](const PartReport &p) {
+        return "{\"name\":" + json_string(p.name) + ",\"high_triangles\":" + std::to_string(p.high_triangles) +
+               ",\"check\":" + to_json(p.check) + "}";
+    });
+    return out + "}";
+}
+
+} // namespace daimodel

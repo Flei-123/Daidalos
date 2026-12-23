@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# The modelling core as its own archive: recipe -> mesh -> textures -> glTF.
+# No renderer, no editor. Called by build.sh; CXX and FLAGS come from there.
+#
+#   tools/build_model_lib.sh      -> build/libdaidalos_model.a
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CXX=${CXX:-g++}
+FLAGS=${FLAGS:--std=c++17 -O3 -fno-rtti -fno-exceptions -pthread -Wall -Wno-unused-parameter}
+ARCH=${ARCH:-}
+# xatlas single threaded: its task scheduler would make chart order, and with it
+# the output bytes, depend on timing.
+THIRD="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -D XA_MULTITHREADED=0"
+OUT=build/model
+rm -rf "$OUT" build/libdaidalos_model.a
+mkdir -p "$OUT"
+
+. tools/parallel.sh
+
+for f in src/modelling/*.cpp src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp \
+         src/dai_image.cpp src/dai_inflate.cpp; do
+    # shellcheck disable=SC2086
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"
+done
+for f in thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do
+    # shellcheck disable=SC2086
+    J $CXX $FLAGS $ARCH -w $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"
+done
+Jwait
+ar rcs build/libdaidalos_model.a "$OUT"/*.o

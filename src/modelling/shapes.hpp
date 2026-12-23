@@ -1,0 +1,39 @@
+// The shape registry: one builder per "type" a recipe can name. A new kind of
+// geometry is a new builder and one line in shapes.cpp.
+#ifndef DAI_MODELLING_SHAPES_HPP
+#define DAI_MODELLING_SHAPES_HPP
+
+#include "path.hpp"
+
+#include <string>
+
+namespace daimodel {
+
+class Bvh;
+
+struct ShapeContext {
+    const Skeleton &skeleton;
+    /* The surface of the parts built before this one, or null: lets scattered
+     * elements sit on a body without the recipe knowing where its skin is. */
+    const Bvh      *surface = nullptr;
+};
+
+using ShapeBuilder = bool (*)(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+
+bool build_shape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+
+bool build_blockout(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_loft(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_lathe(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_sdf(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_body(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_membrane(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+
+/* Turns a polygon shape into triangles after running spec["modifiers"]
+ * through the blockout modifier stack. */
+bool finish_solid(const Json &spec, daiblock::Solid solid, TriMesh &out, std::string *err);
+
+} // namespace daimodel
+
+#endif
