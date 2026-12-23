@@ -1,5 +1,7 @@
 #include "model_stage.hpp"
 
+#include "dai_effects.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -41,6 +43,19 @@ bool ModelStage::open(const std::string &glb, uint32_t width, uint32_t height, s
     floor_ = std::min(0.0f, lo.y);
     joints_ = info.joints;
     light();
+    return true;
+}
+
+bool ModelStage::set_effects(const std::string &text, std::string *error) {
+    dai_effects effects = {};
+    int quality = DAI_QUALITY_MEDIUM;
+    char message[256] = { 0 };
+    if (!dai_effects_parse(text.c_str(), &effects, &quality, message, sizeof(message))) {
+        *error = message;
+        return false;
+    }
+    dai_render_quality(renderer_, quality);
+    dai_render_effects(renderer_, &effects);
     return true;
 }
 

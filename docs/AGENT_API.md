@@ -30,6 +30,35 @@ Writes the game as one executable (runtime plus project archive).
 - `out*` (string): file to write
 - `runtime` (string): runtime template (default: next to this program)
 
+## model.build
+
+Builds a model recipe into a textured, rigged .glb and reports the mesh check.
+
+- `recipe*` (string): recipe JSON file (docs/MODELLING.md)
+- `out*` (string): .glb to write, LODs included
+
+## model.check
+
+Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.
+
+- `model*` (string): .glb file
+
+## model.render
+
+Photographs a .glb from several sides, or frames of one animation clip, into one PNG.
+
+- `model*` (string): .glb file
+- `out*` (string): PNG file to write
+- `views` (array): [[yaw,pitch],...] in degrees (default: four sides and above)
+- `clip` (string): animation clip to film instead
+- `frames` (integer): pictures of the clip (default 4)
+- `focus` (array): [x,y,z] to look at a detail
+- `radius` (number): size of the detail in metres
+- `width` (integer): pixels per picture (default 640)
+- `height` (integer): pixels per picture (default 480)
+- `columns` (integer): pictures per row (default 3)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
 ## perf
 
 Steps and renders N ticks and reports time, draw calls, triangles, memory.

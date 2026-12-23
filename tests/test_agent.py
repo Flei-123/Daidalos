@@ -241,6 +241,12 @@ def models(dai, out_dir):
               "model.render draws the model: %dx%d, %d colours" % (width, height, colours))
         dai.ok("model.render", model=glb, out=sheet, width=96, height=72, clip="flap", frames=2)
         dai.error("E_NOT_FOUND", "model.render", model=glb, out=sheet, clip="walk")
+        plain = dai.ok("model.render", model=glb, out=sheet, width=96, height=72)
+        before = open(sheet, "rb").read()
+        dai.ok("model.render", model=glb, out=sheet, width=96, height=72, effects="quality=high")
+        check(plain["triangles"] == built["triangles"] and open(sheet, "rb").read() != before,
+              "effects change the picture of a model")
+        dai.error("E_BAD_PARAM", "model.render", model=glb, out=sheet, effects="quality=lots")
     else:
         check(False, "model.render -> %s" % drawn.get("error"))
     with open(recipe, "w") as f:
@@ -249,6 +255,9 @@ def models(dai, out_dir):
 
 
 def command_line_and_mcp(project, out_dir):
+    recipe, glb = os.path.join(out_dir, "mcp.json"), os.path.join(out_dir, "mcp.glb")
+    with open(recipe, "w") as f:
+        json.dump(FLAPPER, f)
     one = subprocess.run([DAI, "scene.inspect", "project=" + project, "name=Play"],
                          capture_output=True, text=True, timeout=120)
     data = json.loads(one.stdout)
@@ -258,7 +267,14 @@ def command_line_and_mcp(project, out_dir):
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
                 {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
                     "name": "render_shot",
-                    "arguments": {"project": project, "out": shot, "width": 160, "height": 90}}}]
+                    "arguments": {"project": project, "out": shot, "width": 160, "height": 90}}},
+                {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {
+                    "name": "model_build", "arguments": {"recipe": recipe, "out": glb}}},
+                {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {
+                    "name": "model_check", "arguments": {"model": glb}}},
+                {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {
+                    "name": "model_render",
+                    "arguments": {"model": glb, "out": shot, "width": 96, "height": 72}}}]
     mcp = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dai_mcp.py")],
                          input="".join(json.dumps(r) + "\n" for r in requests),
                          capture_output=True, text=True, timeout=180, env=dict(os.environ, DAI_BIN=DAI))
@@ -267,6 +283,8 @@ def command_line_and_mcp(project, out_dir):
     check("scene_add" in names and "render_sheet" in names, "MCP lists the registry's commands")
     kinds = [c["type"] for c in answers[3]["result"]["content"]]
     check(kinds == ["text", "image"], "MCP returns the picture itself: %s" % kinds)
+    for call, name in ((4, "model.build"), (5, "model.check"), (6, "model.render")):
+        check(not answers[call]["result"].get("isError"), "%s over MCP: %s" % (name, answers[call]["result"]))
 
 
 def main():

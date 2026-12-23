@@ -27,6 +27,8 @@ public:
     ~ModelStage();
 
     bool open(const std::string &glb, uint32_t width, uint32_t height, std::string *error);
+    // "quality=high occlusion=gtao", see docs/RENDERING.md.
+    bool set_effects(const std::string &text, std::string *error);
     // Frames a detail instead of the whole model.
     void focus(dai_vec3 centre, float radius);
     // Renders one picture and reads it back as RGBA.

@@ -2,6 +2,7 @@
 #include "../contact_sheet.hpp"
 #include "../model_stage.hpp"
 #include "../registry.hpp"
+#include "../session.hpp"
 #include "../text_file.hpp"
 
 #include "dai_modelling.h"
@@ -101,6 +102,8 @@ Result model_render(const Args &args) {
     ModelStage stage;
     std::string error;
     if (!stage.open(args.str("model"), width, height, &error)) return Result::fail(code::RENDER, error);
+    if (!stage.set_effects(args.str("effects"), &error))
+        return Result::fail(code::BAD_PARAM, error + " (names: docs/RENDERING.md)");
     if (args.has("focus")) {
         dai_vec3 centre{};
         const float radius = (float)args.num("radius", 0);
@@ -135,7 +138,8 @@ void register_model_commands() {
                     { "radius", NUMBER, false, "size of the detail in metres" },
                     { "width", INTEGER, false, "pixels per picture (default 640)" },
                     { "height", INTEGER, false, "pixels per picture (default 480)" },
-                    { "columns", INTEGER, false, "pictures per row (default 3)" } },
+                    { "columns", INTEGER, false, "pictures per row (default 3)" },
+                    effects_param() },
                   model_render, true });
 }
 
