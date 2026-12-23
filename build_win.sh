@@ -25,7 +25,23 @@ TALOS=${TALOS:-$PWD/../talos}
 TALOS_WIN_LIB=${TALOS_WIN_LIB:-$TALOS/build-win/libtalos.a}
 OUT=build-win
 
-FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -Wall -Wno-unused-function -DUNICODE -D_UNICODE -DDAI_NO_AUDIO"
+FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -Wall -Wno-unused-function -DUNICODE -D_UNICODE"
+# Audio: the windows build used to hardcode -DDAI_NO_AUDIO, so every shipped
+# game logged "built without audio" and ran silent while the linker was
+# already pulling in ole32/winmm/avrt/ksuser for a backend that was never
+# compiled in. Aulos has a mingw library (build-win/libaulos.a); when it
+# is there, build WITH sound. Only when it is missing does the stub come back.
+AULOS=${AULOS:-$PWD/../aulos}
+AUDIO_FLAGS_WIN="-DDAI_NO_AUDIO"
+AUDIO_LIB_WIN=""
+if [ -f "$AULOS/build-win/libaulos.a" ] && [ -f "$AULOS/include/aulos.h" ]; then
+    AUDIO_FLAGS_WIN="-I$AULOS/include"
+    AUDIO_LIB_WIN="$AULOS/build-win/libaulos.a"
+    echo "-- audio backend: aulos ($AUDIO_LIB_WIN)"
+else
+    FLAGS="$FLAGS -DDAI_NO_AUDIO"
+    echo "-- audio backend: SKIPPED (no $AULOS/build-win/libaulos.a) - the game will be silent"
+fi
 ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
 
 
@@ -58,14 +74,13 @@ VKINC=/tmp/dai_vkinc
 mkdir -p "$VKINC" && cp -r /usr/include/vulkan "$VKINC/" 2>/dev/null || true
 mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2>/dev/null || true
 
-# Audio is left out on purpose (-DDAI_NO_AUDIO): it needs Aulos, a separate
-# project, and is not what this build is proving. physics_null is in, because
-# dai_engine falls back to it and the linker wants the symbol either way.
+# physics_null is always in: dai_engine falls back to it and the linker wants
+# the symbol either way. dai_audio.cpp is compiled separately below.
 echo "-- engine"
 CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_editor \
       dai_editor_ui dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_dock dai_project dai_update \
-      dai_audio physics_null"
+      physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
 CORE="$CORE dai_script"
@@ -91,6 +106,10 @@ for f in $CORE; do
     $CXX $FLAGS $ARCH $TALOS_DEFS -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     OBJS="$OBJS $OUT/$f.o"
 done
+# dai_audio.cpp is the one file that needs the Aulos headers (or the stub
+# define), so it is compiled here instead of in the CORE loop.
+$CXX $FLAGS $ARCH $AUDIO_FLAGS_WIN -Iinclude -Isrc -c src/dai_audio.cpp -o "$OUT/dai_audio.o"
+OBJS="$OBJS $OUT/dai_audio.o"
 # dai_native.cpp calls dai_native_header_text(), which only exists in the
 # generated file. build.sh generates it; the windows build dropped it in a
 # merge and failed to link. Generate and compile it here too.

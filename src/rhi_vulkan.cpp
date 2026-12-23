@@ -489,8 +489,14 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     vkCreateFence(r->dev, &fci, nullptr, &r->fence);
 
     // ---- targets
+    // SAMPLED as well as TRANSFER_SRC: the post chain (rhi_vulkan_post.cpp)
+    // binds color_rt as a texture in set_color. Creating it without SAMPLED
+    // makes that descriptor invalid - llvmpipe shrugged, Intel returned an
+    // undefined (flat grey) image, which is what the first postfx build
+    // showed on screen with only the vignette and scanlines visible on top.
     if (!make_image(r, r->width, r->height, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT,
-                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                    VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->color_rt, &r->color_rt_mem, &r->color_rt_view))
         { dai_render_destroy(r); return fail("colour target could not be created"); }
     if (r->samples != VK_SAMPLE_COUNT_1_BIT &&
@@ -1169,7 +1175,8 @@ dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height) {
 
     auto rebuild = [&](uint32_t w, uint32_t h) -> bool {
         if (!make_image(r, w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT,
-                        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                        VK_IMAGE_USAGE_SAMPLED_BIT,
                         VK_IMAGE_ASPECT_COLOR_BIT, &r->color_rt, &r->color_rt_mem, &r->color_rt_view))
             return false;
         if (r->samples != VK_SAMPLE_COUNT_1_BIT &&
