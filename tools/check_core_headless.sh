@@ -16,7 +16,7 @@ if grep -rnE '#include "dai_(editor|editor_ui|dock|show|show_ui)\.h"' \
 fi
 
 CORE="build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_game.a"
-for archive in $CORE; do
+for archive in $CORE build/libdaidalos_model.a; do
     [ -f "$archive" ] || { report "$archive is missing - run ./build.sh"; continue; }
     found=$(nm -C "$archive" | grep -E '\bdai_(editor|dock|show)(_[a-z0-9_]+)?\b' | head -5 || true)
     [ -z "$found" ] || { report "editor symbols in $archive:"; echo "$found" | sed 's/^/      /'; }

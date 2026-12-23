@@ -1,0 +1,145 @@
+// model.* - 3D models made from a recipe, without Blender. See docs/MODELLING.md.
+#include "../contact_sheet.hpp"
+#include "../model_stage.hpp"
+#include "../registry.hpp"
+#include "../text_file.hpp"
+
+#include "dai_modelling.h"
+
+namespace daiagent {
+namespace {
+
+const int DEFAULT_WIDTH = 640, DEFAULT_HEIGHT = 480;
+const int MIN_EDGE = 16, MAX_EDGE = 4096;
+const int MAX_PICTURES = 64;
+const StageShot DEFAULT_VIEWS[] = { { 30, 12, -1, 0 }, { 100, 5, -1, 0 }, { 200, 18, -1, 0 },
+                                    { 320, 8, -1, 0 }, { 45, 55, -1, 0 } };
+const StageShot DEFAULT_CLIP_VIEW = { 15, 10, -1, 0 };
+
+Result report_result(dai_result status, char *report, const char *error) {
+    if (status != DAI_OK) return Result::fail(code::BAD_PARAM, error);
+    Result result = Result::success(Json::raw(report));
+    dai_modelling_free(report);
+    return result;
+}
+
+Result model_build(const Args &args) {
+    std::string recipe;
+    if (!read_text(args.str("recipe"), &recipe))
+        return Result::fail(code::IO, "cannot read " + args.str("recipe"));
+    char error[512] = { 0 };
+    char *report = nullptr;
+    const dai_result status = dai_modelling_build(recipe.c_str(), recipe.size(), args.str("out").c_str(),
+                                                  &report, error, sizeof(error));
+    return report_result(status, report, error);
+}
+
+Result model_check(const Args &args) {
+    char error[512] = { 0 };
+    char *report = nullptr;
+    const dai_result status = dai_modelling_check_file(args.str("model").c_str(), &report, error, sizeof(error));
+    return report_result(status, report, error);
+}
+
+Result requested_views(const Args &args, std::vector<StageShot> &views) {
+    const daijson::Value *list = args.raw("views");
+    if (!list) {
+        views.assign(std::begin(DEFAULT_VIEWS), std::end(DEFAULT_VIEWS));
+        return Result();
+    }
+    for (const daijson::Value *v : list->items) {
+        if (v->size() != 2) return Result::fail(code::BAD_PARAM, "every view is [yaw, pitch] in degrees");
+        views.push_back({ (float)v->at(0)->num(), (float)v->at(1)->num(), -1, 0 });
+    }
+    if (views.empty() || views.size() > MAX_PICTURES)
+        return Result::fail(code::BAD_PARAM, "between 1 and 64 views");
+    return Result();
+}
+
+// A clip is filmed from one view at evenly spaced moments of one loop.
+Result clip_shots(const Args &args, const dai_model *model, std::vector<StageShot> &shots) {
+    const std::string name = args.str("clip");
+    const int frames = args.integer("frames", 4);
+    if (frames < 1 || frames > MAX_PICTURES) return Result::fail(code::BAD_PARAM, "frames must be 1..64");
+    for (uint32_t i = 0; i < dai_model_animation_count(model); ++i) {
+        const dai_animation_info info = dai_model_animation_at(model, i);
+        if (name != info.name) continue;
+        const StageShot view = args.has("views") ? shots.front() : DEFAULT_CLIP_VIEW;
+        shots.clear();
+        for (int f = 0; f < frames; ++f)
+            shots.push_back({ view.yaw, view.pitch, (int)i, info.duration * f / frames });
+        return Result();
+    }
+    return Result::fail(code::NOT_FOUND, "the model has no clip named '" + name + "'");
+}
+
+Result film(ModelStage &stage, const std::vector<StageShot> &shots, const Args &args) {
+    ContactSheet sheet(stage.width(), stage.height(), shots.size(), args.integer("columns", 3));
+    std::vector<uint8_t> tile;
+    for (size_t i = 0; i < shots.size(); ++i) {
+        if (!stage.draw(shots[i], tile)) return Result::fail(code::RENDER, "cannot read the picture back");
+        sheet.place(i, tile);
+    }
+    if (!sheet.write(args.str("out"))) return Result::fail(code::IO, "cannot write " + args.str("out"));
+    const dai_model_info info = dai_model_get_info(stage.model());
+    Json clips = Json::array();
+    for (uint32_t i = 0; i < dai_model_animation_count(stage.model()); ++i)
+        clips.push(dai_model_animation_at(stage.model(), i).name);
+    Json out = Json::object();
+    out.set("image", args.str("out")).set("pictures", (int)shots.size()).set("columns", sheet.columns)
+       .set("triangles", info.triangles).set("joints", info.joints).set("clips", clips);
+    return Result::success(out);
+}
+
+Result model_render(const Args &args) {
+    const int width = args.integer("width", DEFAULT_WIDTH), height = args.integer("height", DEFAULT_HEIGHT);
+    if (width < MIN_EDGE || height < MIN_EDGE || width > MAX_EDGE || height > MAX_EDGE)
+        return Result::fail(code::BAD_PARAM, "width/height must be 16..4096");
+    std::vector<StageShot> shots;
+    Result result = requested_views(args, shots);
+    if (!result.ok) return result;
+    ModelStage stage;
+    std::string error;
+    if (!stage.open(args.str("model"), width, height, &error)) return Result::fail(code::RENDER, error);
+    if (args.has("focus")) {
+        dai_vec3 centre{};
+        const float radius = (float)args.num("radius", 0);
+        if (!args.vec3("focus", &centre) || radius <= 0)
+            return Result::fail(code::BAD_PARAM, "focus is [x,y,z] and needs a radius > 0");
+        stage.focus(centre, radius);
+    }
+    if (args.has("clip")) {
+        result = clip_shots(args, stage.model(), shots);
+        if (!result.ok) return result;
+    }
+    return film(stage, shots, args);
+}
+
+void register_model_commands() {
+    add_command({ "model.build",
+                  "Builds a model recipe into a textured, rigged .glb and reports the mesh check.",
+                  { { "recipe", STRING, true, "recipe JSON file (docs/MODELLING.md)" },
+                    { "out", STRING, true, ".glb to write; LODs go to <name>.lodN.glb" } },
+                  model_build, true });
+    add_command({ "model.check",
+                  "Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.",
+                  { { "model", STRING, true, ".glb file" } }, model_check });
+    add_command({ "model.render",
+                  "Photographs a .glb from several sides, or frames of one animation clip, into one PNG.",
+                  { { "model", STRING, true, ".glb file" },
+                    { "out", STRING, true, "PNG file to write" },
+                    { "views", ARRAY, false, "[[yaw,pitch],...] in degrees (default: four sides and above)" },
+                    { "clip", STRING, false, "animation clip to film instead" },
+                    { "frames", INTEGER, false, "pictures of the clip (default 4)" },
+                    { "focus", ARRAY, false, "[x,y,z] to look at a detail" },
+                    { "radius", NUMBER, false, "size of the detail in metres" },
+                    { "width", INTEGER, false, "pixels per picture (default 640)" },
+                    { "height", INTEGER, false, "pixels per picture (default 480)" },
+                    { "columns", INTEGER, false, "pictures per row (default 3)" } },
+                  model_render, true });
+}
+
+DAI_COMMAND_MODULE(register_model_commands)
+
+}  // namespace
+}  // namespace daiagent

@@ -1,13 +1,9 @@
 // render.* - pictures of the running game, without any editor panel.
+#include "../contact_sheet.hpp"
 #include "../scene_file.hpp"
 #include "../sim_input.hpp"
 
 #include <cmath>
-#include <cstring>
-
-namespace daiimg {   // src/dai_image.cpp
-bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);
-}
 
 namespace daiagent {
 namespace {
@@ -99,18 +95,6 @@ std::vector<int> sample_ticks(const Args &args) {
     return ticks;
 }
 
-struct Sheet {
-    uint32_t tile_w, tile_h, columns, rows;
-    std::vector<uint8_t> pixels;
-
-    void place(size_t index, const std::vector<uint8_t> &tile) {
-        const size_t x = (index % columns) * tile_w, y = (index / columns) * tile_h;
-        for (uint32_t row = 0; row < tile_h; ++row)
-            std::memcpy(&pixels[((y + row) * tile_w * columns + x) * 4],
-                        &tile[(size_t)row * tile_w * 4], (size_t)tile_w * 4);
-    }
-};
-
 Result render_sheet(const Args &args) {
     const std::vector<int> ticks = sample_ticks(args);
     if (ticks.empty() || ticks.size() > MAX_TILES)
@@ -124,12 +108,8 @@ Result render_sheet(const Args &args) {
     result = plan.parse(args);
     if (!result.ok) return result;
     dai_renderer *r = daigame::renderer();
-    Sheet sheet{ dai_render_width(r), dai_render_height(r), 0, 0, {} };
-    sheet.columns = (uint32_t)std::fmax(1, args.integer("columns", 4));
-    if (sheet.columns > ticks.size()) sheet.columns = (uint32_t)ticks.size();
-    sheet.rows = (uint32_t)((ticks.size() + sheet.columns - 1) / sheet.columns);
-    sheet.pixels.assign((size_t)sheet.tile_w * sheet.columns * sheet.tile_h * sheet.rows * 4, 0);
-    std::vector<uint8_t> tile((size_t)sheet.tile_w * sheet.tile_h * 4);
+    ContactSheet sheet(dai_render_width(r), dai_render_height(r), ticks.size(), args.integer("columns", 4));
+    std::vector<uint8_t> tile(sheet.tile_bytes());
     int done = 0;
     for (size_t i = 0; i < ticks.size(); ++i) {
         plan.run(done, ticks[i]);
@@ -142,9 +122,7 @@ Result render_sheet(const Args &args) {
     }
     plan.finish();
     const std::string out_path = args.str("out");
-    if (!daiimg::write_png_rgb(out_path.c_str(), sheet.pixels.data(), sheet.tile_w * sheet.columns,
-                               sheet.tile_h * sheet.rows))
-        return Result::fail(code::IO, "cannot write " + out_path);
+    if (!sheet.write(out_path)) return Result::fail(code::IO, "cannot write " + out_path);
     Json order = Json::array();
     for (int t : ticks) order.push(t);
     Json out = Json::object();

@@ -211,6 +211,43 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
+FLAPPER = {
+    "name": "flapper",
+    "materials": {"skin": {"color": [0.2, 0.5, 0.2]}},
+    "skeleton": [{"name": "root", "pos": [0, 0.6, 0], "radius": 0.3},
+                 {"name": "arm_l", "parent": "root", "pos": [0.8, 0.8, 0], "radius": 0.1}],
+    "parts": [{"name": "body", "material": "skin", "shape": {"type": "body", "cell": 0.05}}],
+    "clips": [{"name": "flap", "duration": 1.0,
+               "tracks": [{"joint": "arm_l", "wave": {"axis": [0, 0, 1], "degrees": 30, "period": 1}}]}],
+    "bake": {"size": 64, "ao_rays": 0},
+}
+
+
+def models(dai, out_dir):
+    recipe = os.path.join(out_dir, "flapper.json")
+    with open(recipe, "w") as f:
+        json.dump(FLAPPER, f)
+    glb = os.path.join(out_dir, "flapper.glb")
+    built = dai.ok("model.build", recipe=recipe, out=glb)
+    check(built.get("joints") == 3 and built.get("triangles", 0) > 0, "model.build reports: %s" % built)
+    checked = dai.ok("model.check", model=glb)
+    check('"clean": false' not in json.dumps(checked), "the built model is clean: %s" % checked)
+    sheet = os.path.join(out_dir, "flapper.png")
+    drawn = dai.raw("model.render", model=glb, out=sheet, width=96, height=72,
+                    views=[[30, 12], [200, 18]], columns=2)
+    if drawn["ok"]:
+        width, height, colours = png_pixels(sheet)
+        check((width, height) == (192, 72) and colours > 4,
+              "model.render draws the model: %dx%d, %d colours" % (width, height, colours))
+        dai.ok("model.render", model=glb, out=sheet, width=96, height=72, clip="flap", frames=2)
+        dai.error("E_NOT_FOUND", "model.render", model=glb, out=sheet, clip="walk")
+    else:
+        check(False, "model.render -> %s" % drawn.get("error"))
+    with open(recipe, "w") as f:
+        f.write("{}")
+    dai.error("E_BAD_PARAM", "model.build", recipe=recipe, out=glb)
+
+
 def command_line_and_mcp(project, out_dir):
     one = subprocess.run([DAI, "scene.inspect", "project=" + project, "name=Play"],
                          capture_output=True, text=True, timeout=120)
@@ -245,6 +282,7 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
+        models(dai, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

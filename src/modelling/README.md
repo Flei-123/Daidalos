@@ -5,7 +5,8 @@ No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
 
 Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
 Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
-Tests: `tests/test_modelling.cpp`. Pictures: `tools/model_shot.cpp`.
+Tests: `tests/test_modelling.cpp`. Agent commands:
+`src/agent/commands/cmd_model.cpp`, pictures: `src/agent/model_stage.cpp`.
 
 Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 `assemble.cpp` (skin, unwrap, bake, LODs) -> `export.cpp`.

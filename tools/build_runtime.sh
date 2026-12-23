@@ -88,7 +88,7 @@ build_linux() {
 
     # The agent tool. Objects, not an archive: command modules register
     # themselves from a static initialiser, which an archive would drop.
-    g++ -pthread build/agent/*.o build/libdaidalos_game.a $SCRIPT_LIB $VKLIBS -ldl -o build/dai
+    g++ -pthread build/agent/*.o build/libdaidalos_game.a $SCRIPT_LIB build/libdaidalos_model.a $VKLIBS -ldl -o build/dai
     echo "   ok: build/dai"
 
     # The packer. No renderer, no physics: it reads directories and writes an
