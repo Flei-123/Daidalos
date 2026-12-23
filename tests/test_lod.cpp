@@ -6,6 +6,8 @@
 //   [2] the drawn level follows the projected size, and the bias moves it
 //   [3] destroying the handle frees every level
 //   [4] a mesh larger than the unit cube is not culled while it is on screen
+//   [5] shadow maps are reused while no caster moves, and redrawn when one does
+//   [6] a caster far towards the sun is not culled out of the shadow maps
 
 #include "daidalos.h"
 #include "dai_render.h"
@@ -93,6 +95,47 @@ static void check_large_mesh_bounds(dai_renderer *r) {
     CHECK(dai_render_last_visible(r) == 1, "large mesh culled while on screen");
 }
 
+// Looking down at a floor with the sun overhead: a block high above the camera
+// is far outside the light's box, yet its shadow lands in the middle.
+static void check_high_caster(dai_renderer *r) {
+    dai_render_instance inst[2] = { dai_render_instance_default(), dai_render_instance_default() };
+    inst[0].mesh = DAI_MESH_PLANE;
+    inst[0].scale = { 20, 1, 20 };
+    inst[1].position = { 0, 400, 0 };
+    inst[1].scale = { 4, 4, 4 };
+    dai_render_sun(r, { 0, 1, 0.001f }, { 1, 1, 1 }, 3.0f);
+    dai_render_camera(r, { 0, 12, 0.01f }, { 0, 0, 0 }, { 0, 0, -1 }, 60.0f, 0.1f, 100.0f);
+    std::vector<uint8_t> px((size_t)160 * 90 * 4);
+    auto centre = [&](uint32_t count) {
+        dai_render_frame(r, inst, count);
+        dai_render_readback(r, px.data(), px.size());
+        return (int)px[((size_t)45 * 160 + 80) * 4];
+    };
+    int lit = centre(1), shaded = centre(2);
+    CHECK(shaded < lit - 30, "no shadow from the high caster: %d, lit %d", shaded, lit);
+}
+
+static void check_shadow_cache() {
+    dai_render_desc desc = {};
+    desc.width = 160; desc.height = 90; desc.msaa = 1; desc.shadow_size = 256;
+    char err[256] = {0};
+    dai_renderer *r = dai_render_create(&desc, err, sizeof(err));
+    CHECK(r, "renderer: %s", err);
+    if (!r) return;
+    dai_render_instance inst = dai_render_instance_default();
+    auto draws = [&]() {
+        dai_render_frame(r, &inst, 1);
+        return dai_render_last_draws(r);    // counts the redrawn cascades too
+    };
+    uint32_t first = draws(), still = draws();
+    inst.position.x += 0.5f;
+    uint32_t moved = draws();
+    CHECK(still < first, "shadow maps redrawn although nothing moved: %u, %u", first, still);
+    CHECK(moved == first, "a moved caster kept the old shadow: %u, expected %u", moved, first);
+    check_high_caster(r);
+    dai_render_destroy(r);
+}
+
 int main() {
     char err[256] = {0};
     dai_render_desc desc = {};
@@ -105,6 +148,7 @@ int main() {
     check_selection(r);
     check_large_mesh_bounds(r);
     dai_render_destroy(r);
+    check_shadow_cache();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

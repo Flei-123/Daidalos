@@ -74,6 +74,15 @@ bool Frustum::holds_sphere(const dai_vec3 &at, float radius) const {
     return true;
 }
 
+bool Frustum::holds_caster(const dai_vec3 &at, float radius) const {
+    const int near_plane = 4;
+    for (int i = 0; i < 6; ++i) {
+        const float *p = planes[i];
+        if (i != near_plane && p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
+    }
+    return true;
+}
+
 bool mat_invert(const Mat4 &in, Mat4 *out) {
     const float *m = in.m; float inv[16];
     inv[0]  =  m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];

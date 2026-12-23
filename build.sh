@@ -352,6 +352,11 @@ if [ "$VK_OK" = "1" ]; then
     fi
 fi
 Jwait
+echo "-- leak test: the renderer never reads mapped GPU memory"
+if grep -nE "\(const [A-Za-z0-9_]+ ?\*\)[^;]*mapped" src/rhi_vulkan*.cpp; then
+    echo "   !! mapped memory is often uncached, read the CPU copy (lines above)"; exit 1
+fi
+Jwait
 echo "-- leak test: tone mapping only in shaders/tonemap.frag"
 if grep -lE "aces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag | grep -v "^shaders/tonemap.frag"; then
     echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1

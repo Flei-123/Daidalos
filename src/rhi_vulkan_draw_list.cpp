@@ -35,10 +35,18 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
     return visible;
 }
 
+// FNV-1a. Hashed while writing, from the CPU copy: the instance buffer is
+// uncached on many GPUs and reading it back costs more than the frame.
+void hash_instance(const dai_render_instance &v, uint64_t *hash) {
+    const uint8_t *bytes = reinterpret_cast<const uint8_t *>(&v);
+    for (size_t i = 0; i < sizeof(v); ++i) { *hash ^= bytes[i]; *hash *= 1099511628211ULL; }
+}
+
 // Writes the instances named by `order` behind `*written`, sorted by
 // (material, mesh) so every pair is exactly one draw call.
 void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
-                   std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written) {
+                   std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
+                   uint64_t *hash = nullptr) {
     auto material_of = [&](uint32_t i) { return inst[i].material < r->materials.size() ? inst[i].material : 0u; };
     auto key = [&](uint32_t i) { return ((uint64_t)material_of(i) << 20) | drawn[i]; };
     std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return key(a) < key(b); });
@@ -52,33 +60,56 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
         if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material)
             ranges->back().count++;
         else ranges->push_back({ v.mesh, v.material, *written, 1 });
+        if (hash) hash_instance(v, hash);
         dst[(*written)++] = v;
     }
 }
 
 } // namespace
 
+namespace {
+
+// Each cascade draws only what can reach its box: the near one covers a few
+// metres and would otherwise transform the whole forest.
+void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
+                    const std::vector<uint32_t> &casters, const ShadowSetup &shadow, DrawList *out,
+                    uint32_t *written) {
+    std::vector<uint32_t> inside;
+    inside.reserve(casters.size());
+    for (uint32_t c = 0; c < r->cascades; ++c) {
+        const Frustum box(shadow.lightvp[c]);
+        inside.clear();
+        for (uint32_t i : casters)
+            if (box.holds_caster(inst[i].position, vk_instance_radius(r, inst[i]))) inside.push_back(i);
+        out->caster_hash[c] = 1469598103934665603ULL;
+        append_sorted(r, inst, drawn, inside, &out->shadow[c], written, &out->caster_hash[c]);
+    }
+}
+
+} // namespace
+
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
-                        const Mat4 *mirror, DrawList *out) {
-    // The stream holds the shadow section (ALL casters), the colour section
-    // (visible only) and the mirrored one - worst case the input thrice.
-    if (!ensure_instances(r, count ? count * (mirror ? 3 : 2) : 1)) return false;
+                        const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out) {
+    // The stream holds one section per shadow cascade, the colour section and
+    // the mirrored one - worst case every instance in each of them.
+    const uint32_t sections = r->cascades + (mirror ? 2 : 1);
+    if (!ensure_instances(r, count ? count * sections : 1)) return false;
 
     std::vector<uint32_t> drawn(count);
     for (uint32_t i = 0; i < count; ++i) drawn[i] = vk_select_lod(r, inst[i]);
 
     // A caster outside the camera frustum still throws a shadow INTO it, so
-    // the shadow section is built from all instances; culling it made shadows
-    // pop at the frame edge.
+    // casters are tested against the cascades, never against the camera:
+    // culling them by the view made shadows pop at the frame edge.
     std::vector<uint32_t> casters;
     casters.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
         if (!(inst[i].flags & DAI_RI_NO_SHADOW)) casters.push_back(i);
+    out->casters = (uint32_t)casters.size();
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
-    append_sorted(r, inst, drawn, casters, &out->shadow, &written);
-    out->casters = written;
+    if (r->shadows) append_casters(r, inst, drawn, casters, shadow, out, &written);
     append_sorted(r, inst, drawn, visible, &out->color, &written);
     if (!mirror) return true;
     const Frustum frustum(*mirror);

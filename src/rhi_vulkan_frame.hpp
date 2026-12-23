@@ -8,23 +8,24 @@
 // the instance buffer.
 struct DrawRange { uint32_t mesh, material, first, count; };
 
-struct DrawList {
-    std::vector<DrawRange> shadow;   // ALL casters, at the front of the buffer
-    std::vector<DrawRange> color;    // what the camera sees, after them
-    std::vector<DrawRange> mirror;   // what the water mirrors, after those
-    uint32_t casters = 0;
-};
-
 struct ShadowSetup {
     float splits[DAI_SHADOW_CASCADES + 1];
     Mat4  lightvp[DAI_SHADOW_CASCADES];
+};
+
+struct DrawList {
+    std::vector<DrawRange> shadow[DAI_SHADOW_CASCADES];   // what casts into each cascade
+    std::vector<DrawRange> color;    // what the camera sees
+    std::vector<DrawRange> mirror;   // what the water mirrors
+    uint32_t casters = 0;            // instances that cast at all
+    uint64_t caster_hash[DAI_SHADOW_CASCADES] = {};       // tells the cache whether any moved
 };
 
 // src/rhi_vulkan_draw_list.cpp: cull, pick levels of detail, sort into the
 // instance buffer.
 // `mirror` is the reflected camera, null when nothing is mirrored.
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
-                        const Mat4 *mirror, DrawList *out);
+                        const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out);
 
 // src/rhi_vulkan_shadow.cpp
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out);

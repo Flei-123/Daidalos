@@ -283,10 +283,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     bool mirrored = vk_reflection_camera(r, aspect, &mirror);
     const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
 
-    DrawList draws;
-    if (!vk_build_draw_list(r, inst, count, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
+    DrawList draws;
+    if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, vk_camera_viewproj(r, aspect), mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
     write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 

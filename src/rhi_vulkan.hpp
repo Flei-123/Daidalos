@@ -27,6 +27,9 @@ struct Frustum {
     float planes[6][4];
     explicit Frustum(const Mat4 &viewproj);
     bool holds_sphere(const dai_vec3 &at, float radius) const;
+    // For a light's box: open towards the light, because depth clamping lets a
+    // caster in front of the near plane still write the map.
+    bool holds_caster(const dai_vec3 &at, float radius) const;
 };
 
 // ---------------------------------------------------------------- gpu data
@@ -173,8 +176,7 @@ struct dai_renderer {
     VkSampler shadow_sampler = VK_NULL_HANDLE;
     uint32_t cascades = DAI_SHADOW_CASCADES;
     Mat4 last_lightvp[DAI_SHADOW_CASCADES] = {};   // for skipping unchanged cascades
-    uint32_t last_casters = 0;
-    uint64_t last_caster_hash = 0;
+    uint64_t last_caster_hash[DAI_SHADOW_CASCADES] = {};
     bool shadow_valid = false;   // false until the first full shadow render
 
     GpuBuffer vbo, ibo, inst, ubo, readback;

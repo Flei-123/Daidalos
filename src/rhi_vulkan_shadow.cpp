@@ -54,17 +54,6 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     return mat_mul(mat_ortho(-radius, radius, -radius, radius, 0.05f, radius * 6.0f), view);
 }
 
-// A cascade may only be reused if NOTHING that casts into it moved. Hashing the
-// caster instances is ~10 us for a thousand of them and is the difference
-// between a fast shadow and a wrong one.
-uint64_t hash_casters(const dai_renderer *r, uint32_t casters) {
-    uint64_t h = 1469598103934665603ULL;
-    const uint8_t *bytes = (const uint8_t *)r->inst.mapped;
-    size_t n = (size_t)casters * sizeof(dai_render_instance);
-    for (size_t i = 0; i < n; ++i) { h ^= bytes[i]; h *= 1099511628211ULL; }
-    return h;
-}
-
 void draw_casters(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_shadow);
     uint32_t dyn0 = 0;
@@ -81,7 +70,7 @@ void draw_casters(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
     VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
-    for (const DrawRange &g : draws.shadow) {
+    for (const DrawRange &g : draws.shadow[cascade]) {
         const MeshEntry &me = r->meshes[g.mesh];
         vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
     }
@@ -99,7 +88,7 @@ void record_cascade(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
     vkCmdBeginRendering(r->cmd, &ri);
     if (r->shadows) {
         vk_set_full_viewport(r->cmd, ss, ss);
-        if (draws.casters) draw_casters(r, draws, cascade);
+        if (!draws.shadow[cascade].empty()) draw_casters(r, draws, cascade);
         vk_terrain_draw(r, TerrainView::Shadow, (int)cascade, 0);
     }
     vkCmdEndRendering(r->cmd);
@@ -126,24 +115,23 @@ uint32_t vk_shadow_record(dai_renderer *r, const DrawList &draws, const ShadowSe
                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                r->cascades);
-    // Cascade caching: the distant cascades cover tens of metres and their
-    // light matrix is texel snapped, so it only changes when the camera has
-    // actually moved far enough. In a fixed camera shot this is ALL of the
-    // shadow cost.
-    uint64_t hash = hash_casters(r, draws.casters) ^ vk_terrain_signature(r);
-    bool casters_same = r->shadow_valid && draws.casters == r->last_casters && hash == r->last_caster_hash;
+    // Cascade caching: a cascade may only be reused if NOTHING that casts into
+    // it moved. The distant cascades cover tens of metres and their light
+    // matrix is texel snapped, so it only changes when the camera has actually
+    // moved far enough. In a fixed camera shot this is ALL of the shadow cost.
+    const uint64_t ground = vk_terrain_signature(r);
     uint32_t drawn = 0;
     for (uint32_t c = 0; c < r->cascades; ++c) {
-        bool same = casters_same;
+        uint64_t hash = draws.caster_hash[c] ^ ground;
+        bool same = r->shadow_valid && hash == r->last_caster_hash[c];
         for (int i = 0; i < 16 && same; ++i)
             same = fabsf(setup.lightvp[c].m[i] - r->last_lightvp[c].m[i]) <= 1e-6f;
         r->last_lightvp[c] = setup.lightvp[c];
+        r->last_caster_hash[c] = hash;
         if (same) continue;
         ++drawn;
         record_cascade(r, draws, c);
     }
-    r->last_casters = draws.casters;
-    r->last_caster_hash = hash;
     r->shadow_valid = true;
     vk_barrier(r->cmd, r->shadow_img, VK_IMAGE_ASPECT_DEPTH_BIT,
                VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
