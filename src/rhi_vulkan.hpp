@@ -235,7 +235,8 @@ struct dai_renderer {
 
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
     VkDescriptorPool mat_pool = VK_NULL_HANDLE;
-    VkSampler tex_sampler = VK_NULL_HANDLE;
+    VkSampler tex_sampler = VK_NULL_HANDLE;     // pictures: anisotropic
+    VkSampler data_sampler = VK_NULL_HANDLE;    // measured values such as heights: never anisotropic
     bool block_compression = false;     // the GPU reads BC5 and BC7
     bool compress_textures = true;
 

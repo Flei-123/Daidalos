@@ -139,7 +139,7 @@ void write_set(dai_renderer *r, dai_terrain *t) {
     VkWriteDescriptorSet w[8]{};
     for (uint32_t i = 0; i < 7; ++i) {
         uint32_t id = tex[i] < r->textures.size() ? tex[i] : 0;
-        info[i] = { r->tex_sampler, r->textures[id].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        info[i] = { i == 0 ? r->data_sampler : r->tex_sampler, r->textures[id].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         w[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         w[i].dstSet = t->set; w[i].dstBinding = i; w[i].descriptorCount = 1;
         w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;

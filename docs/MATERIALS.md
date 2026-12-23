@@ -85,8 +85,8 @@ One extra sample, three when projected.
 **`anti_tile 1`** shifts the maps from patch to patch, so a large floor shows no
 repeat. For soil, rock, rust; it breaks bricks and tiles apart. Twice the samples.
 
-**Anisotropic filtering** (8x, where the GPU has it) is always on: a road seen at a
-flat angle stays sharp.
+**Anisotropic filtering** (8x) is always on where a GPU has it: a road seen at a flat
+angle stays sharp. Software rasterizers go without, lavapipe can hang in it.
 
 World projection hangs a picture upright and unmirrored on every wall.
 

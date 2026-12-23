@@ -141,7 +141,7 @@ void write_set(dai_renderer *r, dai_water *w, const TerrainFootprint *t) {
     };
     dai_texture map = r->water_desc.normal_map ? r->water_desc.normal_map : w->ripples;
     VkDescriptorImageInfo info[4] = { texture(map, r->tex_sampler), texture(0, w->clamp),
-                                      texture(t ? t->height : 0, r->tex_sampler),
+                                      texture(t ? t->height : 0, r->data_sampler),
                                       texture(t ? t->weights : 0, r->tex_sampler) };
     if (vk_reflection_view(r)) info[1].imageView = vk_reflection_view(r);
     VkDescriptorBufferInfo bi{ w->ubo.buf, 0, sizeof(WaterUBO) };

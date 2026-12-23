@@ -114,7 +114,10 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkPhysicalDeviceFeatures has{};
     vkGetPhysicalDeviceFeatures(r->phys, &has);
     f2.features.textureCompressionBC = has.textureCompressionBC;
-    f2.features.samplerAnisotropy = has.samplerAnisotropy;
+    // Software rasterizers walk the stretched footprint texel by texel; lavapipe
+    // can stay in that loop for good and the frame never ends.
+    const bool anisotropy = has.samplerAnisotropy && props.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU;
+    f2.features.samplerAnisotropy = anisotropy;
     r->block_compression = has.textureCompressionBC == VK_TRUE;
     uint32_t dext_n = 0;
     vkEnumerateDeviceExtensionProperties(r->phys, nullptr, &dext_n, nullptr);
@@ -278,10 +281,15 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     tsi.maxLod = VK_LOD_CLAMP_NONE;
     // Without it a floor or a road seen at a flat angle turns to mush a few
     // metres away: one mip level has to serve a long, thin footprint.
-    tsi.anisotropyEnable = has.samplerAnisotropy;
+    tsi.anisotropyEnable = anisotropy;
     tsi.maxAnisotropy = std::min(MAX_ANISOTROPY, props.limits.maxSamplerAnisotropy);
     if (vkCreateSampler(r->dev, &tsi, nullptr, &r->tex_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("texture sampler failed"); }
+    // Heights are read in the vertex stage, which has no footprint to stretch:
+    // there an anisotropic sampler may return a wrong height and tear the terrain.
+    tsi.anisotropyEnable = VK_FALSE;
+    if (vkCreateSampler(r->dev, &tsi, nullptr, &r->data_sampler) != VK_SUCCESS)
+        { dai_render_destroy(r); return fail("data sampler failed"); }
 
     // ---- pipelines
     VkDescriptorSetLayout sets[2] = { r->dsl, r->mat_dsl };
@@ -342,6 +350,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_free_buffer(r, &r->lights);
         if (r->shadow_sampler) vkDestroySampler(r->dev, r->shadow_sampler, nullptr);
         if (r->tex_sampler) vkDestroySampler(r->dev, r->tex_sampler, nullptr);
+        if (r->data_sampler) vkDestroySampler(r->dev, r->data_sampler, nullptr);
         if (r->mat_pool) vkDestroyDescriptorPool(r->dev, r->mat_pool, nullptr);
         if (r->mat_dsl) vkDestroyDescriptorSetLayout(r->dev, r->mat_dsl, nullptr);
         for (TextureEntry &t : r->textures) {
