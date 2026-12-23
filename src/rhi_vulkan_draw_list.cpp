@@ -6,27 +6,6 @@
 
 namespace {
 
-struct Frustum {
-    float planes[6][4];
-
-    // Six planes straight out of the view projection (Gribb/Hartmann).
-    explicit Frustum(const Mat4 &vp) {
-        for (int p = 0; p < 6; ++p) {
-            float sign = (p & 1) ? -1.0f : 1.0f;
-            for (int c = 0; c < 4; ++c) planes[p][c] = vp.m[c * 4 + 3] + sign * vp.m[c * 4 + p / 2];
-            float len = sqrtf(planes[p][0] * planes[p][0] + planes[p][1] * planes[p][1] +
-                              planes[p][2] * planes[p][2]);
-            if (len > 1e-8f) for (int c = 0; c < 4; ++c) planes[p][c] /= len;
-        }
-    }
-
-    bool holds_sphere(const dai_vec3 &at, float radius) const {
-        for (const auto &p : planes)
-            if (p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
-        return true;
-    }
-};
-
 bool ensure_instances(dai_renderer *r, uint32_t count) {
     if (count <= r->inst_capacity) return true;
     uint32_t cap = r->inst_capacity ? r->inst_capacity : 256;
@@ -48,7 +27,8 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
     std::vector<uint32_t> visible;
     visible.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
-        if (!r->culling || frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
+        // a second view looks elsewhere, so it needs the whole list
+        if (!r->culling || r->view2_active || frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             visible.push_back(i);
     r->last_visible = (uint32_t)visible.size();
     r->last_culled = count - r->last_visible;

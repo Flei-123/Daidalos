@@ -9,8 +9,9 @@
 namespace gorge {
 
 const float kWaterLevel = 0.0f;
-const float kHalfWidth = 128.0f;          // terrain spans x in [-128, 128]
-const float kNearZ = 40.0f, kFarZ = -344.0f;
+const uint32_t kLandSamples = 513;        // 1 m apart
+const float kHalfWidth = 256.0f;          // terrain spans x in [-256, 256]
+const float kNearZ = 40.0f, kFarZ = -472.0f;
 
 inline float hash01(int x, int z) {
     uint32_t h = (uint32_t)x * 374761393u + (uint32_t)z * 668265263u;
@@ -47,7 +48,10 @@ inline float height(float x, float z) {
     float half = lake_half_width(z);
     float n = fbm(x * 0.045f, z * 0.045f);
     float bank = -6.0f + 8.5f * smooth(half - 9.0f, half + 5.0f, d) + 2.0f * (n - 0.5f);
-    float wall = smooth(half + 9.0f, half + 34.0f, d + 14.0f * (n - 0.5f)) * (34.0f + 30.0f * fbm(x * 0.02f, z * 0.02f));
+    float tall = 34.0f + 30.0f * fbm(x * 0.02f, z * 0.02f);
+    // the far end closes, so the view runs into rock and not off the map
+    float wall = tall * std::fmax(smooth(half + 9.0f, half + 34.0f, d + 14.0f * (n - 0.5f)),
+                                  smooth(-385.0f, -440.0f, z + 30.0f * (n - 0.5f)));
     float ledges = 3.0f * smooth(0.35f, 0.65f, value_noise(x * 0.11f, z * 0.11f)) * smooth(2.0f, 8.0f, wall);
     return bank + wall + ledges;
 }

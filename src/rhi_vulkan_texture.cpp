@@ -5,7 +5,7 @@
 // samplers; the scalar parameters ride in push constants, so switching
 // material costs one descriptor bind and no buffer traffic.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_terrain.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -133,60 +133,10 @@ static bool build_material_set(dai_renderer *r, MaterialEntry &m) {
     return true;
 }
 
-extern "C" {
-
-// Points every material that samples `tex` back at the default texture and
-// rebuilds its descriptor set. Without this, destroying a texture leaves a
-// dangling image view in a set the next frame will bind - which is a
-// validation error at best and a GPU fault at worst.
-static void unbind_texture(dai_renderer *r, dai_texture tex) {
-    for (size_t i = 0; i < r->materials.size(); ++i) {
-        MaterialEntry &m = r->materials[i];
-        bool hit = false;
-        if (m.base_tex == tex)     { m.base_tex = 0; hit = true; }
-        if (m.orm_tex == tex)      { m.orm_tex = 0; hit = true; }
-        if (m.normal_tex == tex)   { m.normal_tex = 0; hit = true; }
-        if (m.emissive_tex == tex) { m.emissive_tex = 0; hit = true; }
-        if (hit) {
-            m.p.extra[1] = (m.base_tex || m.orm_tex || m.normal_tex || m.emissive_tex) ? 1.0f : 0.0f;
-            m.p.extra[2] = m.normal_tex ? 1.0f : 0.0f;
-            build_material_set(r, m);
-        }
-    }
-}
-
-void dai_render_texture_destroy(dai_renderer *r, dai_texture tex) {
-    if (!r || !tex || tex >= r->textures.size()) return;   // 0 is the default
-    TextureEntry &t = r->textures[tex];
-    if (!t.image) return;
-    // A frame in flight may still be sampling it. This is not a hot path -
-    // it runs when a model is unloaded, not per frame.
-    vkDeviceWaitIdle(r->dev);
-    unbind_texture(r, tex);
-    if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
-    if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
-    if (t.mem) vkFreeMemory(r->dev, t.mem, nullptr);
-    t = TextureEntry{};
-    r->free_textures.push_back(tex);
-}
-
-void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
-    if (!r || !mat || mat >= r->materials.size()) return;  // 0 is the default
-    MaterialEntry &m = r->materials[mat];
-    if (!m.set) return;
-    m.base_tex = m.orm_tex = m.normal_tex = m.emissive_tex = 0;
-    m.name[0] = 0;
-    // The descriptor set is kept and rewritten on reuse: allocating from the
-    // pool is the part that is capped, freeing it back is not worth the
-    // bookkeeping when the slot is about to be handed out again.
-    r->free_materials.push_back(mat);
-}
-
-dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint32_t w, uint32_t h, int srgb) {
-    if (!r || !rgba || !w || !h) return 0;
+dai_texture vk_texture_upload(dai_renderer *r, const void *pixels, uint32_t w, uint32_t h,
+                              VkFormat fmt, uint32_t bytes_per_pixel, uint32_t mips) {
     TextureEntry t{};
-    t.width = w; t.height = h; t.mips = mip_levels(w, h);
-    VkFormat fmt = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
+    t.width = w; t.height = h; t.mips = mips;
 
     VkImageCreateInfo ii{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
     ii.imageType = VK_IMAGE_TYPE_2D; ii.format = fmt;
@@ -205,11 +155,11 @@ dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint
     vkBindImageMemory(r->dev, t.image, t.mem, 0);
 
     GpuBuffer staging{};
-    VkDeviceSize bytes = (VkDeviceSize)w * h * 4;
+    VkDeviceSize bytes = (VkDeviceSize)w * h * bytes_per_pixel;
     if (!vk_make_buffer(r, bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
                         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                         &staging, true)) return 0;
-    std::memcpy(staging.mapped, rgba, (size_t)bytes);
+    std::memcpy(staging.mapped, pixels, (size_t)bytes);
 
     VkCommandBuffer cb;
     one_shot_begin(r, &cb);
@@ -241,7 +191,8 @@ dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint
     }
     tex_barrier(cb, t.image, t.mips - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                 VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+                VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     one_shot_end(r, cb);
     vk_free_buffer(r, &staging);
 
@@ -258,6 +209,62 @@ dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint
     }
     r->textures.push_back(t);
     return (dai_texture)(r->textures.size() - 1);
+}
+
+extern "C" {
+
+// Points every material that samples `tex` back at the default texture and
+// rebuilds its descriptor set. Without this, destroying a texture leaves a
+// dangling image view in a set the next frame will bind - which is a
+// validation error at best and a GPU fault at worst.
+static void unbind_texture(dai_renderer *r, dai_texture tex) {
+    for (size_t i = 0; i < r->materials.size(); ++i) {
+        MaterialEntry &m = r->materials[i];
+        bool hit = false;
+        if (m.base_tex == tex)     { m.base_tex = 0; hit = true; }
+        if (m.orm_tex == tex)      { m.orm_tex = 0; hit = true; }
+        if (m.normal_tex == tex)   { m.normal_tex = 0; hit = true; }
+        if (m.emissive_tex == tex) { m.emissive_tex = 0; hit = true; }
+        if (hit) {
+            m.p.extra[1] = (m.base_tex || m.orm_tex || m.normal_tex || m.emissive_tex) ? 1.0f : 0.0f;
+            m.p.extra[2] = m.normal_tex ? 1.0f : 0.0f;
+            build_material_set(r, m);
+        }
+    }
+}
+
+void dai_render_texture_destroy(dai_renderer *r, dai_texture tex) {
+    if (!r || !tex || tex >= r->textures.size()) return;   // 0 is the default
+    TextureEntry &t = r->textures[tex];
+    if (!t.image) return;
+    // A frame in flight may still be sampling it. This is not a hot path -
+    // it runs when a model is unloaded, not per frame.
+    vkDeviceWaitIdle(r->dev);
+    unbind_texture(r, tex);
+    vk_terrain_forget_texture(r, tex);
+    if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
+    if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
+    if (t.mem) vkFreeMemory(r->dev, t.mem, nullptr);
+    t = TextureEntry{};
+    r->free_textures.push_back(tex);
+}
+
+void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
+    if (!r || !mat || mat >= r->materials.size()) return;  // 0 is the default
+    MaterialEntry &m = r->materials[mat];
+    if (!m.set) return;
+    m.base_tex = m.orm_tex = m.normal_tex = m.emissive_tex = 0;
+    m.name[0] = 0;
+    // The descriptor set is kept and rewritten on reuse: allocating from the
+    // pool is the part that is capped, freeing it back is not worth the
+    // bookkeeping when the slot is about to be handed out again.
+    r->free_materials.push_back(mat);
+}
+
+dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint32_t w, uint32_t h, int srgb) {
+    if (!r || !rgba || !w || !h) return 0;
+    VkFormat fmt = srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
+    return vk_texture_upload(r, rgba, w, h, fmt, 4, mip_levels(w, h));
 }
 
 dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, size_t len,

@@ -57,6 +57,23 @@ Mat4 mat_ortho(float l, float rr, float b, float t, float zn, float zf) {
     return r;
 }
 
+// Six planes straight out of the view projection (Gribb/Hartmann).
+Frustum::Frustum(const Mat4 &vp) {
+    for (int p = 0; p < 6; ++p) {
+        float sign = (p & 1) ? -1.0f : 1.0f;
+        for (int c = 0; c < 4; ++c) planes[p][c] = vp.m[c * 4 + 3] + sign * vp.m[c * 4 + p / 2];
+        float len = sqrtf(planes[p][0] * planes[p][0] + planes[p][1] * planes[p][1] +
+                          planes[p][2] * planes[p][2]);
+        if (len > 1e-8f) for (int c = 0; c < 4; ++c) planes[p][c] /= len;
+    }
+}
+
+bool Frustum::holds_sphere(const dai_vec3 &at, float radius) const {
+    for (const auto &p : planes)
+        if (p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
+    return true;
+}
+
 bool mat_invert(const Mat4 &in, Mat4 *out) {
     const float *m = in.m; float inv[16];
     inv[0]  =  m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];

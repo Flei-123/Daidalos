@@ -300,6 +300,14 @@ const char *dai_backend_name(dai_world *w) { return (w && w->phys) ? w->phys->na
 
 // ---- bodies ---------------------------------------------------------------
 
+dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *t) {
+    if (!w) return DAI_ERR_INVALID_ARG;
+    if (t && (!t->heights || t->samples < 2 || !(t->spacing > 0.0f))) return DAI_ERR_INVALID_ARG;
+    if (w->phys->set_terrain(t)) return DAI_OK;
+    set_err(w, "terrain collision is not supported by this physics backend");
+    return DAI_ERR_STATE;
+}
+
 dai_body dai_body_create(dai_world *w, const dai_body_desc *desc_in) {
     if (!w || !desc_in) return DAI_INVALID_BODY;
 

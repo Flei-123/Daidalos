@@ -1,6 +1,7 @@
 // Cascaded sun shadows: fitting the cascades and recording their depth passes.
 
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_terrain.hpp"
 
 #include <algorithm>
 
@@ -96,9 +97,10 @@ void record_cascade(dai_renderer *r, const DrawList &draws, uint32_t cascade) {
     ri.renderArea = { { 0, 0 }, { ss, ss } };
     ri.layerCount = 1; ri.pDepthAttachment = &da;
     vkCmdBeginRendering(r->cmd, &ri);
-    if (r->shadows && draws.casters) {
+    if (r->shadows) {
         vk_set_full_viewport(r->cmd, ss, ss);
-        draw_casters(r, draws, cascade);
+        if (draws.casters) draw_casters(r, draws, cascade);
+        vk_terrain_draw(r, TerrainView::Shadow, (int)cascade, 0);
     }
     vkCmdEndRendering(r->cmd);
 }
@@ -128,7 +130,7 @@ uint32_t vk_shadow_record(dai_renderer *r, const DrawList &draws, const ShadowSe
     // light matrix is texel snapped, so it only changes when the camera has
     // actually moved far enough. In a fixed camera shot this is ALL of the
     // shadow cost.
-    uint64_t hash = hash_casters(r, draws.casters);
+    uint64_t hash = hash_casters(r, draws.casters) ^ vk_terrain_signature(r);
     bool casters_same = r->shadow_valid && draws.casters == r->last_casters && hash == r->last_caster_hash;
     uint32_t drawn = 0;
     for (uint32_t c = 0; c < r->cascades; ++c) {

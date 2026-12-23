@@ -121,6 +121,7 @@ public:
     ~TalosBackend() override {
         for (uint32_t i = 0; i < (uint32_t)joints.size(); ++i) if (joints[i].alive) destroy_joint(i);
         for (uint32_t i = 0; i < (uint32_t)slots.size(); ++i) if (slots[i].alive) destroy_body(i);
+        set_terrain(nullptr);
         if (world && anchor != TAL_INVALID_BODY_ID) tal_body_destroy(world, anchor);
         if (world) tal_world_destroy(world);
     }
@@ -252,6 +253,27 @@ public:
         return true;
     }
 
+    bool set_terrain(const dai_terrain_shape *t) override {
+        if (!world) return false;
+        if (ground.id != TAL_INVALID_BODY_ID) tal_body_destroy(world, ground.id);
+        ground = Slot{};
+        ground.id = TAL_INVALID_BODY_ID;
+        if (!t) return true;
+        tal_shape *shape = tal_shape_heightfield(t->heights, t->samples, tal_vec3{ 0, 0, 0 },
+                                                 tal_vec3{ t->spacing, 1.0f, t->spacing });
+        if (!shape) return false;
+        tal_body_settings bs{};
+        tal_body_settings_init(&bs, shape, T(t->origin), TAL_MOTION_STATIC, 0u);
+        bs.friction    = t->friction > 0.0f ? t->friction : 0.6f;
+        bs.restitution = t->restitution;
+        bs.user_data   = (uint64_t)UINT32_MAX;      // belongs to no slot
+        ground.id = tal_body_create(world, &bs, 0);
+        tal_shape_release(shape);
+        ground.mu_static = ground.mu_kinetic = bs.friction;
+        ground.restitution = bs.restitution;
+        return ground.id != TAL_INVALID_BODY_ID;
+    }
+
     void destroy_body(uint32_t slot) override {
         if (!world || slot >= slots.size() || !slots[slot].alive) return;
         forget(slots[slot].id);
@@ -294,13 +316,16 @@ public:
                 if (ev[i].type == TAL_CONTACT_REMOVED) continue;   // Jolt reports added/persisted
                 uint32_t sa = slot_of(ev[i].body1);
                 uint32_t sb = slot_of(ev[i].body2);
-                if (sa == UINT32_MAX || sb == UINT32_MAX) continue;
+                // the terrain has no slot but its contacts are real ones
+                bool ga = ev[i].body1 == ground.id, gb = ev[i].body2 == ground.id;
+                if ((sa == UINT32_MAX && !ga) || (sb == UINT32_MAX && !gb)) continue;
                 ContactEvent e;
                 e.slot_a = sa;
                 e.slot_b = sb;
                 e.point  = D(ev[i].position);
                 e.normal = D(ev[i].normal);
-                e.impulse = impact_impulse(slots[sa], slots[sb], e.point, e.normal);
+                e.impulse = impact_impulse(ga ? ground : slots[sa], gb ? ground : slots[sb],
+                                           e.point, e.normal);
                 contacts.push_back(e);
             }
             // The order Talos reports in is its own; downstream must not be
@@ -625,6 +650,7 @@ private:
     tal_world *world = nullptr;
     tal_body_id anchor = TAL_INVALID_BODY_ID;   // static sensor, see init()
     std::vector<Slot> slots;
+    Slot ground;              // the terrain's stand in; set_terrain owns its body
     std::vector<JointSlot> joints;
     std::vector<uint32_t> by_id;
     std::vector<ContactEvent> contacts;

@@ -55,7 +55,9 @@ uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
         view_half = sqrtf(dx * dx + dy * dy + dz * dz) * tanf(r->fov * 3.14159265f / 360.0f);
     }
     float screen = vk_instance_radius(r, in) / fmaxf(view_half, 1e-4f);
-    for (uint32_t i = 0; i < e.lod_count && screen < e.lod_screen[i] * r->lod_bias; ++i)
+    // low quality drops to coarser levels twice as early
+    float bias = r->lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f);
+    for (uint32_t i = 0; i < e.lod_count && screen < e.lod_screen[i] * bias; ++i)
         mesh = e.lod_mesh[i];
     return mesh;
 }
@@ -87,6 +89,10 @@ dai_mesh dai_render_mesh_create_lods(dai_renderer *r, const dai_mesh_lod_level *
 
 void dai_render_lod_bias(dai_renderer *r, float bias) {
     if (r && bias > 0.0f) r->lod_bias = bias;
+}
+
+void dai_render_quality(dai_renderer *r, int quality) {
+    if (r && quality >= DAI_QUALITY_LOW && quality <= DAI_QUALITY_HIGH) r->quality = quality;
 }
 
 uint32_t dai_render_last_triangles(dai_renderer *r) { return r ? r->last_triangles : 0; }

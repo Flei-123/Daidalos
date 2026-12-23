@@ -22,6 +22,13 @@ Mat4 mat_perspective(float fov_deg, float aspect, float zn, float zf);
 Mat4 mat_ortho(float l, float r, float b, float t, float zn, float zf);
 bool mat_invert(const Mat4 &in, Mat4 *out);
 
+// The six planes of a view projection, for sphere and box culling.
+struct Frustum {
+    float planes[6][4];
+    explicit Frustum(const Mat4 &viewproj);
+    bool holds_sphere(const dai_vec3 &at, float radius) const;
+};
+
 // ---------------------------------------------------------------- gpu data
 
 // Must match the uniform block in the shaders, std140. Every member is a
@@ -41,6 +48,7 @@ struct FrameUBO {
     float cam_pos[4];       // xyz, w = shadows enabled
     float cam_right[4];     // billboard basis
     float cam_up[4];
+    float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -120,6 +128,8 @@ struct Image {
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
 };
+
+struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -205,6 +215,8 @@ struct dai_renderer {
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
     float    lod_bias = 1.0f;
+    int      quality = DAI_QUALITY_MEDIUM;
+    dai_terrain *terrain = nullptr;
     uint32_t last_triangles = 0;
 
     GpuBuffer joints;                 // storage buffer of mat4, all characters
@@ -287,6 +299,10 @@ struct dai_renderer {
 };
 
 bool vk_init_default_material(dai_renderer *r);
+// Staging upload of one 2D texture; with mips > 1 the chain is blitted down.
+// The handle lives in the same table as the host's textures.
+dai_texture vk_texture_upload(dai_renderer *r, const void *pixels, uint32_t w, uint32_t h,
+                              VkFormat fmt, uint32_t bytes_per_pixel, uint32_t mips);
 
 // ---- frame sized targets (src/rhi_vulkan_targets.cpp) ----------------------
 bool vk_targets_create(dai_renderer *r);

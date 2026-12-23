@@ -55,6 +55,8 @@ public:
     virtual bool create_body(uint32_t slot, const dai_body_desc &desc,
                              const std::vector<dai_compound_part> &parts) = 0;
     virtual void destroy_body(uint32_t slot) = 0;
+    // Static heightfield ground, null removes it. false = not supported.
+    virtual bool set_terrain(const dai_terrain_shape *terrain) = 0;
 
     virtual void add_impulse(uint32_t slot, dai_vec3 impulse) = 0;
     virtual void set_velocity(uint32_t slot, dai_vec3 linear, dai_vec3 angular) = 0;

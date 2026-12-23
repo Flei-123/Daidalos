@@ -67,29 +67,14 @@ Geometry conifer(int sides) {
     return g;
 }
 
-Geometry land(float step) {
-    Geometry g;
-    int nx = (int)(2 * kHalfWidth / step), nz = (int)((kNearZ - kFarZ) / step);
-    for (int j = 0; j <= nz; ++j)
-        for (int i = 0; i <= nx; ++i) {
-            float x = -kHalfWidth + i * step, z = kNearZ - j * step;
-            dai_vertex v = {};
-            v.position = { x, height(x, z), z };
-            v.normal = normalized({ height(x - 1, z) - height(x + 1, z), 2.0f,
-                                    height(x, z - 1) - height(x, z + 1) });
-            g.verts.push_back(v);
-        }
-    for (int j = 0; j < nz; ++j)
-        for (int i = 0; i < nx; ++i) {
-            uint32_t a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-            for (uint32_t k : { a, b, c, b, d, c }) g.idx.push_back(k);
-        }
-    return g;
-}
-
-dai_mesh upload(dai_renderer *r, const Geometry &g) {
-    return dai_render_mesh_create(r, g.verts.data(), (uint32_t)g.verts.size(),
-                                  g.idx.data(), (uint32_t)g.idx.size());
+dai_mesh upload(dai_renderer *r, const std::vector<Geometry> &levels, const std::vector<float> &screens) {
+    std::vector<dai_mesh_lod_level> out;
+    for (size_t i = 0; i < levels.size(); ++i) {
+        const Geometry &g = levels[i];
+        out.push_back({ g.verts.data(), (uint32_t)g.verts.size(), g.idx.data(), (uint32_t)g.idx.size(),
+                        i ? screens[i - 1] : 0.0f });
+    }
+    return dai_render_mesh_create_lods(r, out.data(), (uint32_t)out.size());
 }
 
 } // namespace gorge

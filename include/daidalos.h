@@ -187,6 +187,26 @@ typedef enum dai_freeze {
     DAI_FREEZE_UPRIGHT = DAI_FREEZE_ROT_X | DAI_FREEZE_ROT_Z
 } dai_freeze;
 
+/* ---- terrain ----------------------------------------------------------- */
+
+/* Static level ground from a square heightmap: the collision twin of
+ * dai_render_terrain (same layout, same quad diagonal). It is level data, not
+ * a body: it is not written to saves, and it must be set before stepping,
+ * because a rollback does not rewind it. Contacts with it report
+ * DAI_INVALID_BODY for the terrain side. NULL removes it.
+ *
+ * Returns DAI_ERR_STATE when the physics backend cannot collide (the null
+ * backend) or the shape is refused. */
+typedef struct dai_terrain_shape {
+    const float *heights;   /* samples * samples, relative to origin.y        */
+    uint32_t     samples;   /* per side, >= 2                                 */
+    float        spacing;   /* metres between samples                         */
+    dai_vec3     origin;    /* world position of sample (0,0)                 */
+    float        friction;  /* 0 -> 0.6                                       */
+    float        restitution;
+} dai_terrain_shape;
+DAI_API dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *terrain);
+
 /* ---- joints ------------------------------------------------------------ */
 
 /* Bearings and pistons, i.e. the two things a construction game is made of.

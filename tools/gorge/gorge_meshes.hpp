@@ -1,4 +1,4 @@
-// Procedural rock, tree and terrain meshes for the gorge test scene.
+// Procedural rock and tree meshes for the gorge test scene.
 #ifndef DAI_GORGE_MESHES_HPP
 #define DAI_GORGE_MESHES_HPP
 
@@ -17,10 +17,9 @@ struct Geometry {
 Geometry rock(int detail);
 // A conifer about 2 units tall with its base at y = -1. `sides` per cone.
 Geometry conifer(int sides);
-// The height function sampled every `step` metres.
-Geometry land(float step);
-
-dai_mesh upload(dai_renderer *r, const Geometry &g);
+// One mesh with levels of detail, finest first; `screens[i]` is the switch
+// point of level i + 1 (see dai_mesh_lod_level::screen_size).
+dai_mesh upload(dai_renderer *r, const std::vector<Geometry> &levels, const std::vector<float> &screens);
 
 } // namespace gorge
 

@@ -12,4 +12,6 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cam_pos;         // xyz, w = shadows enabled (2 = shadow debug)
     vec4 cam_right;
     vec4 cam_up;
+    vec4 quality;         // x = shadow filter radius, y = water ray march steps,
+                          // z = 1 when a planar reflection was rendered
 } F;

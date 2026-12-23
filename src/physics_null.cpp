@@ -59,6 +59,7 @@ public:
         return true;
     }
     void destroy_body(uint32_t slot) override { if (slot < slots.size()) slots[slot].alive = false; }
+    bool set_terrain(const dai_terrain_shape *t) override { return !t; }   // no collisions at all
 
     void add_impulse(uint32_t slot, dai_vec3 i) override {
         if (slot >= slots.size() || !slots[slot].dynamic) return;

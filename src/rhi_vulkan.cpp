@@ -5,7 +5,7 @@
 // testable without a display - here through Mesa lavapipe, on a real GPU the
 // exact same code path.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_terrain.hpp"
 #include "dai_meshgen.hpp"
 
 #include <cstdio>
@@ -346,6 +346,7 @@ void dai_render_destroy(dai_renderer *r) {
         if (r->pipe_particle) vkDestroyPipeline(r->dev, r->pipe_particle, nullptr);
         if (r->pipe_ui) vkDestroyPipeline(r->dev, r->pipe_ui, nullptr);
         if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
+        vk_terrain_destroy(r);
         vk_free_buffer(r, &r->lines);
         vk_free_buffer(r, &r->ui_verts);
         vk_free_buffer(r, &r->particles);

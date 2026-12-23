@@ -212,6 +212,55 @@ DAI_API dai_result        dai_render_material_update(dai_renderer *r, dai_materi
  * the next material that lands in this slot. Material 0 is the default. */
 DAI_API void              dai_render_material_destroy(dai_renderer *r, dai_material mat);
 
+/* ---- quality ------------------------------------------------------------ */
+
+/* One switch for the costs that matter on integrated graphics:
+ *
+ *            sun shadows  water reflections           terrain/mesh detail
+ *   LOW      3x3 filter   sky only                    switches down earlier
+ *   MEDIUM   5x5 filter   sky + terrain silhouette    as authored (default)
+ *   HIGH     5x5 filter   planar: the scene mirrored  terrain detail 1.5x as far
+ */
+typedef enum dai_quality {
+    DAI_QUALITY_LOW = 0,
+    DAI_QUALITY_MEDIUM,
+    DAI_QUALITY_HIGH
+} dai_quality;
+DAI_API void dai_render_quality(dai_renderer *r, int quality);
+
+/* ---- terrain ------------------------------------------------------------ */
+
+#define DAI_TERRAIN_LAYERS 4
+
+typedef struct dai_terrain_layer {
+    dai_vec3    color;       /* linear albedo, multiplies the texture          */
+    dai_texture texture;     /* 0 -> built in noise detail only                */
+    float       tile;        /* metres per texture repeat, 0 -> 4              */
+    float       roughness;   /* 0 -> 0.95                                      */
+} dai_terrain_layer;
+
+/* A square heightmap, drawn with distance levels of detail that morph into
+ * each other, so there are no cracks and no popping. Sample (0,0) is at
+ * `origin`, x grows with the column and z with the row. The quad diagonal
+ * matches dai_world_set_terrain's collision shape exactly.
+ *
+ * `weights` blends the four layers per sample (RGBA = layer 0..3). NULL picks
+ * them from the shape: 0 flat ground, 1 steep rock, 2 the shore band just
+ * above `shore_height`, 3 patches on flat ground. */
+typedef struct dai_terrain_desc {
+    const float      *heights;      /* samples * samples, relative to origin.y */
+    uint32_t          samples;      /* 2..4097 per side                        */
+    float             spacing;      /* metres between samples                  */
+    dai_vec3          origin;
+    const uint8_t    *weights;      /* samples * samples * 4, or NULL          */
+    dai_terrain_layer layers[DAI_TERRAIN_LAYERS];
+    float             shore_height; /* world Y, only for automatic weights     */
+    float             lod_distance; /* metres drawn at full detail, 0 -> auto  */
+} dai_terrain_desc;
+
+/* Replaces the terrain (NULL removes it). The data is copied. */
+DAI_API dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *desc);
+
 /* ---- what to draw ------------------------------------------------------ */
 
 typedef struct dai_render_instance {

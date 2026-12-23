@@ -32,9 +32,10 @@ int main(int argc, char **argv) {
         }
         if (i > 0) total += dai_render_last_ms(r);   // the first frame fills the shadow cache
     }
-    std::printf("device %s\n%ux%u msaa4: %.2f ms/frame over %d frames, %u draws, %u instances visible\n",
+    std::printf("device %s\n%ux%u msaa4: %.2f ms/frame over %d frames, %u draws, %u triangles, %u instances visible\n",
                 dai_render_device_name(r), desc.width, desc.height, total / (frames > 0 ? frames : 1),
-                frames, dai_render_last_draws(r), dai_render_last_visible(r));
+                frames, dai_render_last_draws(r), dai_render_last_triangles(r),
+                dai_render_last_visible(r));
     bool ok = dai_render_write_png(r, argv[1]) == DAI_OK;
     dai_render_destroy(r);
     return ok ? 0 : 1;

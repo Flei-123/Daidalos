@@ -11,6 +11,7 @@
 // it testable.
 
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_terrain.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -53,7 +54,8 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.sun_color[3] = 1.0f / (float)r->shadow_size;
     u.sky_color[3] = r->ambient;
     u.ground_color[3] = r->fog_density;
-    u.cam_pos[3] = (r->shadows && casters) ? 1.0f : 0.0f;
+    u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
+    u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
 }
@@ -168,6 +170,7 @@ void record_scene(dai_renderer *r, const DrawList &draws) {
             vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_sky);
             vkCmdDraw(r->cmd, 3, 1, 0, 0);
         }
+        vk_terrain_draw(r, TerrainView::Camera, -1, dyn);
         draw_meshes(r, draws);
         draw_particles(r);
     }
@@ -196,6 +199,7 @@ void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t cascades_
     r->last_draws = (uint32_t)draws.color.size() + cascades_drawn;
     r->last_triangles = 0;
     for (const DrawRange &g : draws.color) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
+    vk_terrain_statistics(r, &r->last_draws, &r->last_triangles);
 }
 
 } // namespace
@@ -244,7 +248,9 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     ShadowSetup shadow{};
-    vk_shadow_fit(r, view_aspect(r, r->world_clip), &shadow);
+    float aspect = view_aspect(r, r->world_clip);
+    vk_shadow_fit(r, aspect, &shadow);
+    if (!vk_terrain_prepare(r, vk_camera_viewproj(r, aspect), nullptr)) return DAI_ERR_OUT_OF_MEMORY;
     write_uniforms(r, shadow, draws.casters);
 
     vkResetFences(r->dev, 1, &r->fence);

@@ -5,3 +5,6 @@ GLSL shared by several stages, pulled in with
 their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 
 - `frame.glsl` - per frame uniforms, mirrors `FrameUBO` in `src/rhi_vulkan.hpp`
+- `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
+- `sky.glsl` - the procedural sky colour (sky pass and reflections)
+- `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`
