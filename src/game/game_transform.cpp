@@ -1,0 +1,102 @@
+// Where an object really is: the body while simulated, the document otherwise.
+#include "game_state.hpp"
+
+namespace daigame {
+
+dai_vec3 rotate(dai_quat q, dai_vec3 v) {
+    float x = q.x, y = q.y, z = q.z, w = q.w;
+    dai_vec3 u{ x, y, z };
+    float uv = u.x * v.x + u.y * v.y + u.z * v.z;
+    float uu = x * x + y * y + z * z;
+    dai_vec3 c{ u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x };
+    return dai_vec3{ 2.0f * uv * u.x + (w * w - uu) * v.x + 2.0f * w * c.x,
+                     2.0f * uv * u.y + (w * w - uu) * v.y + 2.0f * w * c.y,
+                     2.0f * uv * u.z + (w * w - uu) * v.z + 2.0f * w * c.z };
+}
+
+// "Where is this really", the runtime's copy of dai_editor_live_transform's
+// play branch: the body is the truth for anything simulated, the document for
+// anything that is not (a camera, a marker, a pure graphics node).
+int live_transform(dai_node n, dai_vec3 *pos, dai_quat *rot) {
+    dai_node_desc rec{};
+    if (!state().doc || dai_doc_get(state().doc, n, &rec) != DAI_OK) return 0;
+    dai_vec3 wp{}, ws{ 1, 1, 1 };
+    dai_quat wr{ 0, 0, 0, 1 };
+    dai_doc_world_transform(state().doc, n, &wp, &wr, &ws);
+
+    dai_entity ent = state().sync ? dai_doc_sync_entity(state().sync, n) : 0;
+    dai_body b = (ent && state().scene) ? dai_scene_body(state().scene, ent) : 0;
+    dai_transform t{};
+    if (!b || dai_body_get(state().world, b, &t) != DAI_OK) {
+        if (pos) *pos = wp;
+        if (rot) *rot = wr;
+        return 1;
+    }
+    if (rot) *rot = t.rotation;
+    if (pos) {
+        *pos = t.position;
+        // A collider centre offset puts the BODY somewhere the object is not.
+        // Undone with the body's rotation, not the document's - the same fix
+        // the editor needed.
+        if (rec.collider_center.x || rec.collider_center.y || rec.collider_center.z) {
+            dai_vec3 off = rotate(t.rotation, dai_vec3{ rec.collider_center.x * ws.x,
+                                                      rec.collider_center.y * ws.y,
+                                                      rec.collider_center.z * ws.z });
+            pos->x -= off.x; pos->y -= off.y; pos->z -= off.z;
+        }
+    }
+    return 1;
+}
+
+void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
+    if (!state().doc || (!pos && !rot)) return;
+    dai_entity ent = state().sync ? dai_doc_sync_entity(state().sync, n) : 0;
+    dai_body b = (ent && state().scene) ? dai_scene_body(state().scene, ent) : 0;
+    if (!b) {
+        // Nothing simulates it: the document is where it lives. This is how a
+        // script moves a camera.
+        dai_node_desc rec{};
+        if (dai_doc_get(state().doc, n, &rec) != DAI_OK) return;
+        dai_doc_begin(state().doc, "script");
+        if (pos) rec.position = *pos;
+        if (rot) rec.rotation = *rot;
+        dai_doc_set(state().doc, n, &rec);
+        dai_doc_commit(state().doc);
+        return;
+    }
+    // A node with children is a pivot: writing only its body would leave the
+    // children standing where they were, because their own revision never
+    // moved. The document is the only place the hierarchy is resolved from,
+    // so a parent goes there as well.
+    dai_node kids[1];
+    if (dai_doc_children(state().doc, n, kids, 1) > 0) {
+        dai_node_desc rec{};
+        if (dai_doc_get(state().doc, n, &rec) == DAI_OK) {
+            dai_doc_begin(state().doc, "script");
+            if (pos) rec.position = *pos;
+            if (rot) rec.rotation = *rot;
+            dai_doc_set(state().doc, n, &rec);
+            dai_doc_commit(state().doc);
+        }
+    }
+    dai_transform t{};
+    if (dai_body_get(state().world, b, &t) != DAI_OK) return;
+    if (rot) t.rotation = *rot;
+    if (pos) {
+        dai_node_desc rec{};
+        dai_vec3 wp{}, ws{ 1, 1, 1 };
+        dai_quat wrq{ 0, 0, 0, 1 };
+        dai_doc_world_transform(state().doc, n, &wp, &wrq, &ws);
+        t.position = *pos;
+        if (dai_doc_get(state().doc, n, &rec) == DAI_OK &&
+            (rec.collider_center.x || rec.collider_center.y || rec.collider_center.z)) {
+            dai_vec3 off = rotate(t.rotation, dai_vec3{ rec.collider_center.x * ws.x,
+                                                      rec.collider_center.y * ws.y,
+                                                      rec.collider_center.z * ws.z });
+            t.position.x += off.x; t.position.y += off.y; t.position.z += off.z;
+        }
+    }
+    dai_body_set_transform(state().world, b, t.position, t.rotation);
+}
+
+}  // namespace daigame

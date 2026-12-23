@@ -39,7 +39,7 @@ message(STATUS "Talos: ${HAVE_TALOS}  Aulos: ${HAVE_AULOS}")
 
 add_library(daidalos STATIC
   src/dai_engine.cpp src/physics_null.cpp src/dai_audio.cpp
-  src/dai_scene.cpp src/dai_input.cpp src/dai_editor.cpp src/dai_dock.cpp src/dai_project.cpp
+  src/dai_scene.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp
   src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp)
 target_include_directories(daidalos PUBLIC include PRIVATE src)
 target_compile_options(daidalos PRIVATE ${DAI_FLAGS})
@@ -64,6 +64,15 @@ else()
   target_compile_definitions(daidalos PRIVATE DAI_NO_AUDIO)
 endif()
 
+# ---- editor: optional, on top of the core; nothing below may reference it ------
+add_library(daidalos_editor STATIC
+  src/dai_editor.cpp src/dai_dock.cpp
+  src/dai_show.cpp src/dai_show_sample.cpp src/dai_show_assign.cpp src/dai_show_plan.cpp
+  src/dai_show_check.cpp src/dai_show_export.cpp)
+target_include_directories(daidalos_editor PUBLIC include PRIVATE src)
+target_compile_options(daidalos_editor PRIVATE ${DAI_FLAGS})
+target_link_libraries(daidalos_editor PUBLIC daidalos)
+
 # ---- tests that need no renderer ----------------------------------------------
 enable_testing()
 function(dai_test name)
@@ -86,6 +95,9 @@ dai_test(test_image    tests/test_image.cpp src/dai_inflate.cpp)
 dai_test(test_font     tests/test_font.cpp src/dai_font.cpp)
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
+foreach(t test_editor test_editor_live test_play test_cam)
+  target_link_libraries(${t} PRIVATE daidalos_editor)
+endforeach()
 if(HAVE_TALOS)
   dai_test(test_talos tests/test_talos.cpp)
 endif()
@@ -107,13 +119,15 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     DEPENDS tools/embed_shaders.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     COMMENT "embedding shaders")
+  file(GLOB DAI_HUD_SOURCES src/hud/*.cpp)
   set(DAI_VK_SOURCES
     src/rhi_vulkan.cpp src/rhi_vulkan_frame.cpp src/rhi_vulkan_texture.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp
     src/dai_gltf.cpp src/dai_gltf_geom.cpp src/dai_fracture.cpp src/dai_gltf_write.cpp
     src/dai_particles.cpp src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp
-    src/dai_ui.cpp src/dai_update.cpp src/dai_editor_ui.cpp)
+    src/dai_ui.cpp src/dai_update.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
+    src/dai_thumb.cpp src/rhi_vulkan_post.cpp ${DAI_HUD_SOURCES})
   if(X11_FOUND)
     list(APPEND DAI_VK_SOURCES src/rhi_vulkan_window.cpp)
   endif()
@@ -124,6 +138,9 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   if(X11_FOUND)
     target_link_libraries(daidalos_vk PUBLIC X11::X11)
   endif()
+
+  target_sources(daidalos_editor PRIVATE src/dai_editor_ui.cpp src/dai_show_ui.cpp)
+  target_link_libraries(daidalos_editor PUBLIC daidalos_vk)
 
   if(EXISTS "${MNEMOSYNE_DIR}/include/mnemosyne.h")
     message(STATUS "Assets: Mnemosyne at ${MNEMOSYNE_DIR}")
@@ -147,6 +164,26 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     target_link_libraries(window_demo PRIVATE daidalos_vk)
     target_compile_options(window_demo PRIVATE ${DAI_FLAGS})
   endif()
+  # ---- game session, shipped runtime and agent tool (no editor code) ----------
+  if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
+    file(GLOB DAI_GAME_SOURCES src/game/*.cpp)
+    add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
+      src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp)
+    target_include_directories(daidalos_game PUBLIC include src/game PRIVATE src extern/quickjs)
+    target_compile_definitions(daidalos_game PUBLIC DAI_WITH_SCRIPT)
+    target_compile_options(daidalos_game PRIVATE ${DAI_FLAGS})
+    target_link_libraries(daidalos_game PUBLIC daidalos_vk
+      "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a" ${CMAKE_DL_LIBS})
+    add_executable(daidalos_runtime examples/runtime_main.cpp)
+    target_compile_options(daidalos_runtime PRIVATE ${DAI_FLAGS})
+    target_link_libraries(daidalos_runtime PRIVATE daidalos_game)
+    file(GLOB DAI_AGENT_SOURCES src/agent/*.cpp src/agent/commands/*.cpp)
+    add_executable(dai ${DAI_AGENT_SOURCES})
+    target_include_directories(dai PRIVATE src src/agent)
+    target_compile_options(dai PRIVATE ${DAI_FLAGS})
+    target_link_libraries(dai PRIVATE daidalos_game)
+  endif()
+
   add_executable(daifracture tools/daifracture.cpp src/dai_fracture.cpp src/dai_gltf_geom.cpp src/dai_gltf_write.cpp src/dai_json.cpp)
   target_include_directories(daifracture PRIVATE include src)
   target_compile_options(daifracture PRIVATE ${DAI_FLAGS})

@@ -133,10 +133,15 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_tex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
 Jwait
 
+# THREE layers. The core is what a game and an agent link; the editor is a
+# separate archive on top that nothing below it may know about
+# (tools/check_core_headless.sh). Removed first: `ar` keeps old members.
+rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
 ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} \
-       build/dai_audio.o build/dai_scene.o build/dai_input.o build/dai_editor.o \
+       build/dai_audio.o build/dai_scene.o build/dai_input.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
-       build/dai_material.o \
+       build/dai_material.o
+ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
        build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o
 
@@ -150,8 +155,10 @@ if command -v glslangValidator >/dev/null 2>&1; then
     # through the same loop as everything else so that a broken post shader
     # stops the build here rather than at the first frame that switches the
     # chain on - which could be weeks later.
-    for s in mesh.vert mesh.frag shadow.vert sky.vert sky.frag particle.vert particle.frag ui.vert ui.frag \
-             post.vert post_bright.frag post_blur.frag post_comp.frag; do
+    # Every shader in the folder: a hand kept list once left lines.* out, which
+    # only a fresh checkout noticed (the renderer then finds no SPIR-V).
+    for s in shaders/*.vert shaders/*.frag; do
+        s=${s#shaders/}
         if ! glslangValidator -V "shaders/$s" -o "shaders/$s.spv.new" >/tmp/glsl_$s.log 2>&1; then
             echo "   !! shader $s failed to compile:"; sed -n '1,12p' /tmp/glsl_$s.log; exit 1
         fi
@@ -239,6 +246,13 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_thumb.cpp         -o build/dai_thumb.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_icons.cpp         -o build/dai_icons.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_ui.cpp            -o build/dai_ui.o
+    # The in-game HUD: engine side, the editor only calls it.
+    HUD_OBJS=""
+    for f in src/hud/*.cpp; do
+        o="build/$(basename "$f" .cpp).o"
+        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
+        HUD_OBJS="$HUD_OBJS $o"
+    done
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_update.cpp       -o build/dai_update.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor_ui.cpp     -o build/dai_editor_ui.o
     # The drone show panels. With the editor UI rather than with the pipeline,
@@ -264,10 +278,11 @@ Jwait
     ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
            build/rhi_vulkan_post.o \
            build/dai_shaders_embed.o \
-           $WINDOW_OBJ build/dai_dock.o build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
-           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o \
-           build/dai_editor_ui.o build/dai_show_ui.o build/dai_native.o build/dai_native_header.o build/dai_tr.o \
+           $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
+           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o $HUD_OBJS \
+           build/dai_native.o build/dai_native_header.o build/dai_tr.o \
            build/dai_strings.o
+    ar rs build/libdaidalos_editor.a build/dai_editor_ui.o build/dai_show_ui.o
     VK_OK=1
 else
 Jwait
@@ -300,6 +315,9 @@ fi
 
 LIBS="build/libdaidalos.a $AUDIO_LIB ${TALOS_LIB:-} -lpthread -lm"
 VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a $AUDIO_LIB ${TALOS_LIB:-} -lvulkan ${X11_LIB:-} -lpthread -lm"
+# Only editor tests and editor programs link these two.
+ELIBS="build/libdaidalos_editor.a $LIBS"
+EVKLIBS="build/libdaidalos_editor.a $VKLIBS"
 
 # --- backend leak tests -------------------------------------------------
 # Same idea as the physics one, for the renderer: the RHI must be swappable for
@@ -358,17 +376,17 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
-J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $LIBS -o build/test_editor
+J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
 # really". Run here rather than merely built: three of the four are measurements
 # (penetration depth, drag distance, roll distance) that a change to the physics
 # settings or the sync layer can move without breaking anything that compiles.
-J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_live.cpp $LIBS -o build/test_editor_live
+J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_live.cpp $ELIBS -o build/test_editor_live
 Jwait
 ./build/test_editor_live
 J $CXX $FLAGS $ARCH -Iinclude tests/test_doc.cpp $LIBS -o build/test_doc
-J $CXX $FLAGS $ARCH -Iinclude tests/test_play.cpp $LIBS -o build/test_play
-J $CXX $FLAGS $ARCH -Iinclude tests/test_cam.cpp $LIBS -o build/test_cam
+J $CXX $FLAGS $ARCH -Iinclude tests/test_play.cpp $ELIBS -o build/test_play
+J $CXX $FLAGS $ARCH -Iinclude tests/test_cam.cpp $ELIBS -o build/test_cam
 if [ -n "${TALOS_LIB:-}" ]; then
     # The second real backend, held to the same claims as the first.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_talos.cpp $LIBS -o build/test_talos
@@ -402,7 +420,7 @@ fi
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_droneshow.cpp \
     tests/droneshow_cases_sample.cpp tests/droneshow_cases_assign.cpp \
     tests/droneshow_cases_plan.cpp tests/droneshow_cases_io.cpp tests/droneshow_cases_edit.cpp \
-    $LIBS -o build/test_droneshow
+    $ELIBS -o build/test_droneshow
 Jwait
 ./build/test_droneshow
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp src/dai_font.cpp -o build/test_font
@@ -439,8 +457,8 @@ Jwait
 # The HUD, measured through the draw list: no GPU, no window, real coordinates.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_font.cpp \
     src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp src/dai_strings.cpp \
-    src/dai_editor_ui.cpp src/dai_dock.cpp src/dai_show_ui.cpp \
-    src/dai_inflate.cpp src/dai_jpeg.cpp $LIBS -o build/test_hud
+    src/dai_editor_ui.cpp src/dai_dock.cpp src/dai_show_ui.cpp src/hud/*.cpp \
+    src/dai_inflate.cpp src/dai_jpeg.cpp $ELIBS -o build/test_hud
     # Looks at the pixels: text that covers ~100%% of its own box is boxes, not
     # glyphs, which is how a broken font binding hid for so long.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_ui_text.cpp $VKLIBS -o build/test_ui_text
@@ -455,7 +473,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_fo
     J $CXX $FLAGS $ARCH -Iinclude tests/test_skinning.cpp $VKLIBS -o build/test_skinning
     J $CXX $FLAGS $ARCH -Iinclude tests/test_ui.cpp $VKLIBS -o build/test_ui
     # The world clipped into the scene window, and picking in the same pixels.
-    J $CXX $FLAGS $ARCH -Iinclude tests/test_viewport.cpp $VKLIBS -o build/test_viewport
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_viewport.cpp $EVKLIBS -o build/test_viewport
     # Exit 77 = "no Vulkan device here" (headers present, no driver). That is a
     # skip, not a failure - CI runners without lavapipe hit exactly this.
     Jwait
@@ -481,10 +499,10 @@ Jwait
         -o build/test_project
 Jwait
     ./build/test_project
-    J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_ui.cpp $VKLIBS -o build/test_editor_ui
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_ui.cpp $EVKLIBS -o build/test_editor_ui
     # Which files the scene can place, and which it can paint with. No window,
     # no renderer - it links the editor UI for two functions and asks them.
-    J $CXX $FLAGS $ARCH -Iinclude tests/test_assetkind.cpp $VKLIBS -o build/test_assetkind
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_assetkind.cpp $EVKLIBS -o build/test_assetkind
 Jwait
     ./build/test_assetkind
     [ -n "${X11_LIB:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window.cpp $VKLIBS -o build/test_window
@@ -501,13 +519,13 @@ fi
 Jwait
 echo "-- diagnostics"
 if [ "$VK_OK" = "1" ]; then
-    J $CXX $FLAGS $ARCH -Iinclude tools/gizmo_shot.cpp $VKLIBS -o build/gizmo_shot
+    J $CXX $FLAGS $ARCH -Iinclude tools/gizmo_shot.cpp $EVKLIBS -o build/gizmo_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/daifracture.cpp src/dai_fracture.cpp src/dai_gltf_geom.cpp \
         src/dai_gltf_write.cpp src/dai_json.cpp -o build/daifracture
-    J $CXX $FLAGS $ARCH -Iinclude tools/editor_shot.cpp $VKLIBS -o build/editor_shot
+    J $CXX $FLAGS $ARCH -Iinclude tools/editor_shot.cpp $EVKLIBS -o build/editor_shot
     # The game-mode editor, photographed by the same tool and under the name
     # the review knows it by. The working shots go to build/editor_shots, the
     # one picture the drone show set is compared against goes next to it in
@@ -522,7 +540,7 @@ if [ "$VK_OK" = "1" ]; then
     # review. It opens a real droneshow project, so the pictures also carry the
     # claim that the project type works. No display needed - the renderer draws
     # into an image and writes the PNG.
-    J $CXX $FLAGS $ARCH -Iinclude tools/droneshow_shot.cpp $VKLIBS -o build/droneshow_shot
+    J $CXX $FLAGS $ARCH -Iinclude tools/droneshow_shot.cpp $EVKLIBS -o build/droneshow_shot
     Jwait
     mkdir -p .gauntlet-shots
     # All three window sizes, from one command: the plain names are the
@@ -549,6 +567,7 @@ if [ "$VK_OK" = "1" ]; then
             EXTRA="$ASSETS_LIB"
             EXTRA_I="-I$MNEMOSYNE/include"
         fi
+        [ "$ex" = "editor_demo" ] && EXTRA="build/libdaidalos_editor.a $EXTRA"
         # The editor runs the behaviours at play: link the script runtime in.
         if [ "$ex" = "editor_demo" ] && [ -n "$SCRIPT_LIB" ]; then
             EXTRA="$EXTRA $SCRIPT_LIB"
@@ -562,6 +581,9 @@ Jwait
 if [ "$VK_OK" = "1" ]; then
     echo "-- runtime"
     tools/build_runtime.sh linux 2>&1 | sed 's/^/   /'
+Jwait
+    echo "-- gate: the core carries no editor code"
+    tools/check_core_headless.sh
 fi
 echo "-- ok"
 Jwait

@@ -23,13 +23,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WHICH=${1:-both}
-JOLT_LIB=${JOLT_LIB:-/root/projects/jolt-build}
-JOLT_LIB_WIN=${JOLT_LIB_WIN:-/root/projects/jolt-build-win}
-TALOS=${TALOS:-/root/projects/talos}
-AULOS=${AULOS:-/root/projects/aulos}
+TALOS=${TALOS:-$PWD/../talos}
+AULOS=${AULOS:-$PWD/../aulos}
 
-# The engine's own flags. These MUST match build.sh: Jolt's headers change
-# structure layout on its defines, so a mismatch links fine and then crashes.
+# The engine's own flags; keep them in step with build.sh.
 FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wall -Wno-unused-parameter"
 ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
 
@@ -53,28 +50,46 @@ build_linux() {
 
     # The archive layer and the exporter, compiled here rather than taken from
     # build.sh - they are new files and build.sh does not know about them yet.
-    g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_vfs.cpp    -o build/dai_vfs.o
-    g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_export.cpp -o build/dai_export.o
 
-    SCRIPT_OBJ=""
+    # The game session (src/game/) plus the archive layer and the script
+    # runtime: what the shipped game and the agent tool share. No editor code.
+    SCRIPT_LIB=""
     SCRIPT_DEF=""
     SCRIPT_INC=""
     if [ -f extern/quickjs/libquickjs.a ]; then
-        g++ $FLAGS $ARCH -Iinclude -Isrc -Iextern/quickjs -c src/dai_script.cpp -o build/dai_script.o
-        SCRIPT_OBJ="build/dai_script.o extern/quickjs/libquickjs.a"
+        SCRIPT_LIB="extern/quickjs/libquickjs.a"
         SCRIPT_DEF="-DDAI_WITH_SCRIPT"
         SCRIPT_INC="-Iextern/quickjs"
     else
-        echo "   scripting: skipped (extern/quickjs/libquickjs.a missing)"
+        echo "-- linux runtime: skipped (extern/quickjs/libquickjs.a missing - a game needs scripts)"
+        return 1
     fi
 
-    VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
-            $AUDIO_LIB $TALOS_LIB -L$JOLT_LIB -lJolt -lvulkan $X11_LIB -lpthread -lm"
+    INCLUDES="-Iinclude -Isrc -Isrc/game $SCRIPT_INC"
+    mkdir -p build/game build/agent
+    rm -f build/libdaidalos_game.a build/game/*.o build/agent/*.o
+    # Globs: a new command module (src/agent/commands/*.cpp) needs no line here.
+    . tools/parallel.sh
+    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp; do
+        J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -c "$f" -o "build/game/$(basename "$f" .cpp).o"
+    done
+    for f in src/agent/*.cpp src/agent/commands/*.cpp; do
+        J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -Isrc/agent -c "$f" -o "build/agent/$(basename "$f" .cpp).o"
+    done
+    Jwait
+    ar rcs build/libdaidalos_game.a build/game/*.o
 
-    g++ $FLAGS $ARCH $SCRIPT_DEF -Iinclude -Isrc $SCRIPT_INC \
-        examples/runtime_main.cpp build/dai_vfs.o $SCRIPT_OBJ $VKLIBS \
-        -o build/daidalos_runtime
+    VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
+            $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm"
+
+    g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES examples/runtime_main.cpp \
+        build/libdaidalos_game.a $SCRIPT_LIB $VKLIBS -o build/daidalos_runtime
     echo "   ok: build/daidalos_runtime"
+
+    # The agent tool. Objects, not an archive: command modules register
+    # themselves from a static initialiser, which an archive would drop.
+    g++ -pthread build/agent/*.o build/libdaidalos_game.a $SCRIPT_LIB $VKLIBS -ldl -o build/dai
+    echo "   ok: build/dai"
 
     # The packer. No renderer, no physics: it reads directories and writes an
     # archive, so it links four files and nothing else.
@@ -137,9 +152,6 @@ build_windows() {
         x86_64-w64-mingw32-dlltool -d thirdparty/win/vulkan-1.def -l "$OUT/libvulkan-1.a" -D vulkan-1.dll
     fi
 
-    $CXX $WFLAGS -Iinclude -Isrc -I"$VKINC" -c src/dai_vfs.cpp    -o "$OUT/dai_vfs.o"
-    $CXX $WFLAGS -Iinclude -Isrc -I"$VKINC" -c src/dai_export.cpp -o "$OUT/dai_export.o"
-
     SCRIPT_OBJ=""
     SCRIPT_DEF=""
     SCRIPT_INC=""
@@ -158,15 +170,22 @@ build_windows() {
     [ -f "$TALOS/build-win/libtalos.a" ] && TALOS_LINK="$TALOS/build-win/libtalos.a"
 
     LIBS="$OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/libdaidalos_vk.a \
-          ${TALOS_LINK:-} ${WAUDIO_LIB:-} -L$JOLT_LIB_WIN -lJolt -L$OUT -lvulkan-1 -lwinhttp -lgdi32 \
+          ${TALOS_LINK:-} ${WAUDIO_LIB:-} -L$OUT -lvulkan-1 -lwinhttp -lgdi32 \
           -luser32 -lshell32 -lcomdlg32 $SCRIPT_OBJ -lole32 -lwinmm -lavrt -lksuser \
           -static -static-libgcc -static-libstdc++ -lpthread"
 
     # -mwindows is the whole Windows finish: SUBSYSTEM:WINDOWS, so a double
     # clicked game does not flash a black console box behind its window. The
     # log file next to the exe (see runtime_main.cpp) is what replaces stdout.
-    $CXX $WFLAGS $SCRIPT_DEF -Iinclude -Isrc $SCRIPT_INC -I"$VKINC" \
-        examples/runtime_main.cpp "$OUT/dai_vfs.o" $LIBS -mwindows \
+    INCLUDES="-Iinclude -Isrc -Isrc/game $SCRIPT_INC -I$VKINC"
+    mkdir -p "$OUT/game"
+    rm -f "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
+    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp; do
+        $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -c "$f" -o "$OUT/game/$(basename "$f" .cpp).o"
+    done
+    x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
+    $CXX $WFLAGS $SCRIPT_DEF $INCLUDES \
+        examples/runtime_main.cpp "$OUT/libdaidalos_game.a" $LIBS -mwindows \
         -o "$OUT/daidalos_runtime.exe"
     echo "   ok: $OUT/daidalos_runtime.exe"
 

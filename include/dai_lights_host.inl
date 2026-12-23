@@ -5,43 +5,46 @@
  * which is also what keeps a lamp editable WHILE the game plays, because
  * nothing is cached anywhere in between.
  *
- * This file exists because there were two hosts and only one of them did it:
- * examples/editor_demo.cpp lit its scene, tools/modeling_shot.cpp did not, and
- * the room the bridge builds came out lit by ambient alone - a Lamp node whose
- * intensity could be set to anything at all without a single pixel changing.
- * A rule that lives in one host is a rule the other one breaks.
+ * One implementation for every host: a lamp that lights in one and not in the
+ * other is the bug this file exists to prevent. Callers: src/game/ (shipped
+ * game and agent tool) and tools/modeling_shot.cpp.
  *
  *   #include "dai_lights_host.inl"
- *   dai_lights_host_collect(doc, ed, renderer);   // once per frame, before draw
+ *   dai_lights_host_collect(doc, renderer, live, user);  // once per frame
  *
- * `ed` may be null: without an editor the document's own transforms are used,
- * with one the LIVE transform is, so a lamp being dragged lights from where it
- * is now and not from where it will be when the drag ends.
+ * `live` may be null: then the document's own transforms are used. It returns
+ * non zero when it knows better (a simulated body, a lamp being dragged).
+ * `candidates` may be null (scan the whole document); a host with a large
+ * static scene passes the nodes it already knows to carry a light.
  */
 #ifndef DAI_LIGHTS_HOST_INL
 #define DAI_LIGHTS_HOST_INL
 
 #include "dai_doc.h"
-#include "dai_editor.h"
 #include "dai_render.h"
 #include <vector>
 
-static void dai_lights_host_collect(dai_doc *doc, dai_editor *ed, dai_renderer *r) {
+typedef int (*dai_lights_live_fn)(void *user, dai_node node, dai_vec3 *pos, dai_quat *rot);
+
+static void dai_lights_host_collect(dai_doc *doc, dai_renderer *r, dai_lights_live_fn live,
+                                    void *user, const std::vector<dai_node> *candidates = nullptr) {
     if (!doc || !r) return;
     static std::vector<dai_light> lights;
     static std::vector<dai_node> ids;
     lights.clear();
-    uint32_t n = dai_doc_count(doc);
-    ids.resize(n);
-    if (n) dai_doc_nodes(doc, ids.data(), n);
-    for (uint32_t i = 0; i < n; ++i) {
-        dai_node id = ids[i];
+    if (candidates) {
+        ids = *candidates;
+    } else {
+        ids.resize(dai_doc_count(doc));
+        if (!ids.empty()) dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
+    }
+    for (dai_node id : ids) {
         dai_node_desc lr{};
         if (dai_doc_get(doc, id, &lr) != DAI_OK || !lr.light) continue;
         dai_vec3 wp{}, ws{ 1, 1, 1 };
         dai_quat wr{ 0, 0, 0, 1 };
-        if (!ed || !dai_editor_live_transform(ed, id, &wp, &wr, &ws))
-            dai_doc_world_transform(doc, id, &wp, &wr, &ws);
+        dai_doc_world_transform(doc, id, &wp, &wr, &ws);
+        if (live) live(user, id, &wp, &wr);
         dai_vec3 col = (lr.light_color.x || lr.light_color.y || lr.light_color.z)
                      ? lr.light_color : dai_vec3{ 1, 1, 1 };
         float power = lr.light_intensity > 0.0f ? lr.light_intensity : 1.0f;

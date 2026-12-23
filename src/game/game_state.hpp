@@ -1,0 +1,145 @@
+// Internal state shared by the src/game/ translation units.
+#ifndef DAI_GAME_STATE_HPP
+#define DAI_GAME_STATE_HPP
+
+#include "game.hpp"
+
+#include "dai_audio.h"
+#include "dai_doc.h"
+#include "dai_font.h"
+#include "dai_gltf.h"
+#include "dai_scene.h"
+#include "dai_script.h"
+#include "dai_strings.h"
+#include "dai_ui.h"
+#include "dai_vfs.h"
+
+#include <map>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace daigame {
+
+struct GuiCmd {
+    int kind;                       // 0 text, 1 rect, 2 image
+    float x, y, w, h, size;
+    uint32_t color;
+    std::string text;
+};
+
+struct Input {
+    dai_window *window = nullptr;   // null = only the scripted keys exist
+    std::set<uint32_t> held;        // scripted keys that are down
+    double mouse_dx = 0, mouse_dy = 0;
+    int mouse_buttons = 0;
+    int mouse_have = 0, mouse_last_x = 0, mouse_last_y = 0;
+};
+
+struct RunningScript {
+    dai_script *script;
+    std::string path;
+    dai_node node;
+};
+
+struct MaterialCache {
+    std::vector<std::pair<dai_node, dai_material>> painted;
+    std::string assets_dir;
+    uint64_t frame = 0, count_frame = 0;
+    uint32_t nodes = 0, cached_count = 0;
+    bool blockout_dirty = true;
+    bool reported = false;
+};
+
+struct LightCache {
+    std::vector<dai_node> nodes;
+    uint64_t frame = 0;
+};
+
+struct State {
+    Options options;
+    dai_boot_config boot{};
+    dai_world *world = nullptr;
+    dai_scene *scene = nullptr;
+    dai_doc *doc = nullptr;
+    dai_doc_sync *sync = nullptr;
+    dai_node camera = DAI_INVALID_NODE;
+    std::string save_dir;
+
+    dai_renderer *renderer = nullptr;
+    std::unordered_map<std::string, dai_model *> models;
+    std::set<std::string> failed_assets;
+    std::vector<dai_render_instance> instances;
+
+    dai_ui *ui = nullptr;
+    dai_font *font = nullptr;
+    dai_strings *strings = nullptr;
+    std::vector<GuiCmd> gui_cmds;
+    float gui_w = 0, gui_h = 0;
+
+    Input input;
+    std::vector<RunningScript> scripts;
+
+    dai_audio_backend *audio = nullptr;
+    bool audio_reported_ok = false, audio_reported_bad = false;
+
+    dai_postfx fx{};
+    bool fx_on = false;
+    float flash_decay = 0.0f;
+
+    bool sync_changed = true;
+    MaterialCache materials;
+    LightCache lights;
+    PhaseTimes times;
+
+    std::vector<ScriptError> errors;
+    std::vector<Event> events;
+    dai_script *console = nullptr;   // the eval() context
+};
+
+State &state();
+
+// VFS paths are forward slashed and relative.
+std::string dir_of(const std::string &path);
+std::string join_rel(const std::string &base, const std::string &rel);
+std::vector<dai_node> all_nodes(const dai_doc *doc);
+
+bool load_scene(dai_doc *doc, const std::string &vpath, std::string *error);
+void fix_blockout_extents();
+
+uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *user);
+void release_assets();
+
+dai_vec3 rotate(dai_quat q, dai_vec3 v);
+void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
+
+const dai_script_node_host *node_host();
+const dai_script_play_host *play_host();
+const dai_script_gui_host *gui_host();
+const dai_script_audio_host *audio_host();
+const dai_script_fx_host *fx_host();
+void poll_mouse();
+
+void open_audio();
+void close_audio();
+
+void start_scripts();
+void run_scripts(double dt);
+void stop_scripts();
+void record_script_error(const std::string &script, const char *phase,
+                         const std::string &message);
+
+bool open_renderer(std::string *error);
+void close_renderer();
+void apply_materials(bool entities_changed);
+void reset_seam_caches();
+void apply_lights();
+void draw_hud(float width, float height);
+void load_strings(const char *language);
+void advance_postfx(double dt);
+
+}  // namespace daigame
+
+#endif

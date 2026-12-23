@@ -1,0 +1,35 @@
+# src/agent
+
+`build/dai`, the single way an agent drives the engine: one-shot CLI, or JSON
+lines on `dai serve` (used by `tools/dai_mcp.py`). No editor code.
+
+- Entry points: `main.cpp` (command line), `protocol.cpp` (answers; stdout is
+  reserved for them), `registry.hpp` (the command table), `session.cpp` (the
+  running game and its input recording).
+- One command family per file in `commands/`. The API description (`dai api`,
+  `dai help`, `docs/AGENT_API.md`, `api/ACTIONS`, MCP tool schemas) is generated
+  from the registry; after changing a command run
+  `python3 tools/check_actions.py --write`.
+
+## Adding a command
+
+Drop `commands/cmd_<area>.cpp` in place; the build picks it up.
+
+```cpp
+static daiagent::Result run_hello(const daiagent::Args &args) {
+    daiagent::Json out = daiagent::Json::object();
+    out.set("hello", args.str("name"));
+    return daiagent::Result::success(out);
+}
+static void register_hello() {
+    daiagent::add_command({ "hello.say", "Greets someone.",
+        { { "name", daiagent::STRING, true, "who" } }, run_hello, false /* writes */ });
+}
+DAI_COMMAND_MODULE(register_hello)
+```
+
+Scene files are edited through `SceneFile` (`scene_file.hpp`), a running game
+through `ensure_session()` (`session.hpp`) and `daigame::` (`src/game/game.hpp`).
+
+- Tests: `tests/test_agent.py` (builds a game from nothing and exports it),
+  `tools/check_actions.py`.

@@ -39,7 +39,10 @@ fi
 
 # The shared no-German guard of Firn (frozen counts in no-german.baseline.json); it needs no build.
 GUARD_FAIL=0
+GATE_FAIL=0
 if ! bash "${FIRN:-/root/firn}/tools/english/no_german_ci.sh" .; then GUARD_FAIL=1; fi
+# The core and the agent tool carry no editor code; needs the archives of build.sh.
+if ! bash tools/check_core_headless.sh; then GATE_FAIL=1; fi
 
 # Headless: arithmetic, documents, parsing, layout. No Vulkan instance is
 # created, no window is opened.
@@ -190,9 +193,8 @@ for h in $HEADER_ONLY; do
     fi
 done
 
-JOLT_LIB=${JOLT_LIB:-/root/projects/jolt-build}
-TALOS=${TALOS:-/root/projects/talos}
-AULOS=${AULOS:-/root/projects/aulos}
+TALOS=${TALOS:-$PWD/../talos}
+AULOS=${AULOS:-$PWD/../aulos}
 SPLIT_LIBS=""
 [ -f "$AULOS/build/libaulos.a" ] && SPLIT_LIBS="$SPLIT_LIBS $AULOS/build/libaulos.a"
 [ -f "$TALOS/build/libtalos.a" ] && SPLIT_LIBS="$SPLIT_LIBS $TALOS/build/libtalos.a"
@@ -208,8 +210,9 @@ for s in $SPLIT_SUITES; do
     # shellcheck disable=SC2086
     if g++ -std=c++17 -O2 -fno-rtti -ffp-contract=fast -pthread -Wall -Wno-unused-parameter \
            -Iinclude -Itests "tests/$s.cpp" \
+           build/libdaidalos_editor.a \
            build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a $SPLIT_LIBS \
-           -L"$JOLT_LIB" -lJolt -lvulkan $SPLIT_X11 -lpthread -lm -ldl -o "build/$s" \
+           -lvulkan $SPLIT_X11 -lpthread -lm -ldl -o "build/$s" \
            >"build/$s.build.log" 2>&1; then
         echo "-- $s compiled (the GPU-less half of a suite build.sh does not name)"
     else
@@ -366,6 +369,31 @@ if [ -x build/editor_demo ] && command -v python3 >/dev/null 2>&1; then
     fi
 else
     MISSING="$MISSING bridge_check"
+fi
+
+# The agent tool, end to end: a game built from nothing through the CLI and the
+# MCP server, stepped, rendered, replayed and exported. With it the generated
+# API description is compared against the command registry.
+if [ -x build/dai ] && command -v python3 >/dev/null 2>&1; then
+    OUT=$(DAI_SHADER_DIR="$PWD/shaders" timeout 600 python3 tests/test_agent.py 2>&1 &&
+          python3 tools/check_actions.py 2>&1)
+    RC=$?
+    P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ passed' | tail -1 | grep -oE '[0-9]+')
+    F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failed' | tail -1 | grep -oE '[0-9]+')
+    [ -z "${P:-}" ] && P=0
+    [ -z "${F:-}" ] && F=0
+    TOTAL_PASS=$((TOTAL_PASS + P))
+    TOTAL_FAIL=$((TOTAL_FAIL + F))
+    if [ "$RC" = "0" ] && [ "$F" = "0" ] && [ "$P" != "0" ]; then
+        printf '%-20s %3s/%-3s  ok\n' "test_agent" "$P" "$F"
+        [ "$VERBOSE" = "1" ] && printf '%s\n' "$OUT" | sed 's/^/    /'
+    else
+        FAILED="$FAILED test_agent"
+        printf '%-20s %3s/%-3s  rc=%s  FAIL\n' "test_agent" "$P" "$F" "$RC"
+        printf '%s\n' "$OUT" | tail -12 | sed 's/^/    /'
+    fi
+else
+    MISSING="$MISSING test_agent"
 fi
 
 # The modelling round's pictures: a room built through the bridge, in the real
@@ -847,6 +875,7 @@ fi
 rm -f "$SHOT_MARK"
 
 if [ "$GUARD_FAIL" -ne 0 ]; then FAILED="$FAILED no_german_guard"; fi
+if [ "$GATE_FAIL" -ne 0 ]; then FAILED="$FAILED core_headless_gate"; fi
 if [ -f RUN.md ]; then
     if [ -f "$WIN_LOG" ]; then
         # The tail worth quoting: the section headers and the "ok:" lines the

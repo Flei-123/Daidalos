@@ -32,7 +32,10 @@ jobs:
           [ -x build/test_talos ] && ./build/test_talos
           # lavapipe (mesa-vulkan-drivers) renders in software; 77 = no device
           DAI_SHADER_DIR=shaders ./build/test_render_visual /tmp || [ $? = 77 ]
-      - name: Action manifest (api/ACTIONS is generated from tools/dai_mcp.py and lints clean)
+      - name: Agent tool builds, plays and exports a game (CLI and MCP)
+        working-directory: daidalos
+        run: DAI_SHADER_DIR=$PWD/shaders python3 tests/test_agent.py
+      - name: API docs and action manifest match the command registry
         working-directory: daidalos
         run: python3 tools/check_actions.py
       - name: CMake configure + core build

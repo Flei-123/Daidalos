@@ -26,7 +26,6 @@ if [ ! -f build/libdaidalos_vk.a ] || [ ! -f build/libdaidalos.a ]; then
     exit 1
 fi
 
-JOLT_LIB=${JOLT_LIB:-/root/projects/jolt-build}
 TALOS=${TALOS:-/root/projects/talos}
 AULOS=${AULOS:-/root/projects/aulos}
 MNEMOSYNE=${MNEMOSYNE:-/root/projects/mnemosyne}
@@ -44,8 +43,8 @@ X11_LIB=""
 ASSETS_INC=""
 [ -f "$MNEMOSYNE/include/mnemosyne.h" ] && ASSETS_INC="-I$MNEMOSYNE/include"
 
-VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
-        $AUDIO_LIB $TALOS_LIB -L$JOLT_LIB -lJolt -lvulkan $X11_LIB -lpthread -lm -ldl"
+VKLIBS="build/libdaidalos_editor.a build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
+        $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm -ldl"
 
 echo "-- blockout_shot"
 # shellcheck disable=SC2086

@@ -1,0 +1,122 @@
+// .daimat materials and blockout meshes: the same seams the editor uses, fed
+// from the VFS.
+#include "game_state.hpp"
+
+#include "dai_ext.h"
+#include "dai_material.h"
+#include "dai_material_host.inl"
+#include "dai_blockout_host.inl"
+
+namespace daigame {
+namespace {
+
+// Counting living nodes walks the whole node map, so it is not asked every
+// frame.
+const uint64_t COUNT_REFRESH_FRAMES = 30;
+// A rebuild costs ~9 ms; a running game spawns and retires nodes all the time,
+// so rebuilds are spaced instead of following every change.
+const uint64_t REBUILD_SPACING_FRAMES = 120;
+
+int vfs_read(const char *path, void **out, size_t *len, void *) {
+    if (!path || !out || !len) return 0;
+    size_t n = 0;
+    void *bytes = dai_vfs_read(path, &n);
+    if (!bytes) return 0;
+    *out = bytes;
+    *len = n;
+    return 1;
+}
+
+void vfs_release(void *bytes, void *) { if (bytes) dai_vfs_free(bytes); }
+
+dai_ext_host make_host() {
+    State &g = state();
+    MaterialCache &cache = g.materials;
+    if (cache.assets_dir.empty())
+        cache.assets_dir = g.options.project_dir.empty() ? std::string("assets")
+                                                         : g.options.project_dir + "/assets";
+    dai_ext_host h{};
+    h.doc = g.doc;
+    h.sync = g.sync;
+    h.scene = g.scene;
+    h.renderer = g.renderer;
+    h.assets_dir = cache.assets_dir.c_str();
+    if (g.options.project_dir.empty()) {      // exported game: archive, no files
+        h.read = vfs_read;
+        h.release = vfs_release;
+    }
+    return h;
+}
+
+// Resolving a material stat()s the .daimat and its maps, so it happens once per
+// path and the handle is remembered per node.
+void rebuild(const dai_ext_host &h, uint32_t node_count) {
+    State &g = state();
+    MaterialCache &cache = g.materials;
+    cache.nodes = node_count;
+    cache.blockout_dirty = true;
+    cache.painted.clear();
+    std::map<std::string, dai_material> seen;
+    for (dai_node n : all_nodes(g.doc)) {
+        dai_node_desc d{};
+        if (dai_doc_get(g.doc, n, &d) != DAI_OK || !d.materials[0]) continue;
+        std::string first = d.materials;
+        const size_t semi = first.find(';');
+        if (semi != std::string::npos) first = first.substr(0, semi);
+        if (!dai_matfile_is_file(first.c_str())) continue;
+        auto found = seen.find(first);
+        dai_material m = found != seen.end() ? found->second : dai_material_host_for(&h, first);
+        seen[first] = m;
+        if (!m) continue;
+        cache.painted.push_back(std::make_pair(n, m));
+        const dai_entity e = dai_doc_sync_entity(g.sync, n);
+        if (e) dai_scene_set_material(g.scene, e, m);
+    }
+    if (cache.reported) return;
+    cache.reported = true;
+    log("materials: %zu objects painted from %zu distinct materials (%s)",
+        cache.painted.size(), seen.size(),
+        g.options.project_dir.empty() ? "archive" : "folder");
+}
+
+// A respawned entity wears the default material again.
+void reapply() {
+    State &g = state();
+    for (const auto &painted : g.materials.painted) {
+        const dai_entity e = dai_doc_sync_entity(g.sync, painted.first);
+        if (e) dai_scene_set_material(g.scene, e, painted.second);
+    }
+}
+
+}  // namespace
+
+void apply_materials(bool entities_changed) {
+    State &g = state();
+    if (!g.renderer) return;
+    MaterialCache &cache = g.materials;
+    const dai_ext_host h = make_host();
+    if ((cache.count_frame++ % COUNT_REFRESH_FRAMES) == 0 || cache.cached_count == 0)
+        cache.cached_count = dai_doc_count(g.doc);
+    const bool resized = cache.cached_count != cache.nodes &&
+                         (cache.frame % REBUILD_SPACING_FRAMES) == 0;
+    if (cache.painted.empty() || resized) rebuild(h, cache.cached_count);
+    else if (entities_changed) reapply();
+    ++cache.frame;
+    // Blockout meshes depend on the shape, which a game does not change while
+    // it moves things around.
+    if (cache.blockout_dirty) {
+        dai_blockout_host_sync(&h);
+        cache.blockout_dirty = false;
+    }
+}
+
+// The seam caches are keyed by node id and renderer handle, both of which are
+// reused by the next session.
+void reset_seam_caches() {
+    daiblockhost::g_built.clear();
+    g_material_host_cache.clear();
+    g_material_host_textures.clear();
+    g_material_host_renderer = nullptr;
+}
+
+}  // namespace daigame

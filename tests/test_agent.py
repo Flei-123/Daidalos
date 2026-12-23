@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""End to end: an agent builds a playable scene from nothing with build/dai
+only, plays it with scripted input, looks at it, replays it and ships it.
+
+    python3 tests/test_agent.py [path/to/dai]      prints "N passed, M failed"
+"""
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
+RUNTIME = os.path.join(os.path.dirname(DAI), "daidalos_runtime")
+
+PLAYER_JS = """var speed = 4;
+function init() { print("player ready"); }
+function frame() {
+    var v = self.velocity;
+    var x = (input.key("d") ? 1 : 0) - (input.key("a") ? 1 : 0);
+    self.velocity = [x * speed, v[1], 0];
+}
+"""
+
+passed = failed = 0
+
+
+def check(ok, what):
+    global passed, failed
+    if ok:
+        passed += 1
+    else:
+        failed += 1
+        print("  FAIL %s" % what)
+    return ok
+
+
+class Dai:
+    def __init__(self):
+        self.p = subprocess.Popen([DAI, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def raw(self, cmd, **args):
+        self.p.stdin.write(json.dumps({"cmd": cmd, "args": args}) + "\n")
+        self.p.stdin.flush()
+        return json.loads(self.p.stdout.readline())
+
+    def ok(self, cmd, **args):
+        answer = self.raw(cmd, **args)
+        check(answer["ok"], "%s -> %s" % (cmd, answer.get("error")))
+        return answer.get("data", {})
+
+    def error(self, code, cmd, **args):
+        answer = self.raw(cmd, **args)
+        got = (answer.get("error") or {}).get("code")
+        check(got == code, "%s should fail with %s, got %s" % (cmd, code, got))
+
+    def close(self):
+        self.p.stdin.close()
+        check(self.p.wait(timeout=60) == 0, "serve exits cleanly")
+
+
+def png_pixels(path):
+    """Width, height and the number of distinct colours of an 8 bit RGB(A) PNG."""
+    with open(path, "rb") as f:
+        data = f.read()
+    at, idat, width, height, channels = 8, b"", 0, 0, 3
+    while at < len(data):
+        length, kind = struct.unpack(">I4s", data[at:at + 8])
+        body = data[at + 8:at + 8 + length]
+        if kind == b"IHDR":
+            width, height = struct.unpack(">II", body[:8])
+            channels = 4 if body[9] == 6 else 3
+        if kind == b"IDAT":
+            idat += body
+        at += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width * channels + 1
+    colours = set()
+    for y in range(0, height, 4):
+        row = raw[y * stride + 1:(y + 1) * stride]
+        colours.update(row[x:x + channels] for x in range(0, len(row) - channels, channels * 4))
+    return width, height, len(colours)
+
+
+def build_scene(dai, project):
+    dai.ok("project.create", path=project)
+    dai.ok("scene.add", project=project, name="Floor", size=[20, 1, 20], position=[0, -0.5, 0],
+           motion="static", color=[0.4, 0.5, 0.4])
+    dai.ok("scene.add", project=project, name="Player", size=[1, 1, 1], position=[0, 0.5, 0],
+           motion="dynamic", color=[0.9, 0.3, 0.2])
+    dai.ok("scene.add", project=project, name="Ball", kind="sphere", size=[1, 1, 1],
+           position=[-3, 4, 0], motion="dynamic", props={"rigidbody.restitution": 0.5})
+    dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[0, 6, 12],
+           look_at=[0, 0, 0])
+    dai.ok("scene.add", project=project, name="Sun", kind="light", light="sun",
+           look_at=[3, 8, 5], intensity=1.2)
+    dai.ok("script.write", project=project, path="player.js", source=PLAYER_JS, attach="Player")
+    nodes = dai.ok("scene.inspect", project=project)["nodes"]
+    check(len(nodes) == 5, "five nodes in the scene, got %d" % len(nodes))
+
+
+def player_x(dai):
+    return dai.ok("state.query", nodes=["Player"])["nodes"][0]["pos"]
+
+
+def play(dai, project, shots):
+    dai.ok("sim.start", project=project, seed=7)
+    dai.ok("sim.step", ticks=60)
+    start = player_x(dai)
+    check(abs(start[0]) < 0.05 and 0.3 < start[1] < 0.7, "player rests on the floor: %s" % start)
+    dai.ok("sim.step", ticks=60, hold=["d"])
+    moved = player_x(dai)
+    check(moved[0] > 2.0, "holding d moved the player right: %s" % moved)
+    value = dai.ok("script.eval", code="scene.find('Player').position.x")["value"]
+    check(abs(value - moved[0]) < 0.01, "script.eval sees the same position: %s" % value)
+    events = dai.ok("state.events", kind="contact")
+    check(any("Ball" in (e["a"], e["b"]) for e in events["events"]), "the ball hit something")
+    check(dai.ok("state.errors")["errors"] == [], "no script errors")
+
+    shot = os.path.join(shots, "shot.png")
+    dai.ok("render.shot", out=shot, width=320, height=180)
+    w, h, colours = png_pixels(shot)
+    check((w, h) == (320, 180) and colours > 8, "shot is a picture: %dx%d, %d colours" % (w, h, colours))
+    replay = os.path.join(shots, "run.replay")
+    saved = dai.ok("replay.save", out=replay)
+    again = dai.ok("replay.run", file=replay, project=project)
+    check(again.get("checksum") == saved.get("checksum"), "replay reproduces the run")
+
+    sheet = os.path.join(shots, "sheet.png")
+    dai.ok("sim.start", project=project)
+    dai.ok("render.sheet", out=sheet, ticks=[0, 20, 40], columns=3, width=160, height=90,
+           camera="fit", hold=["a"])
+    w, h, colours = png_pixels(sheet)
+    check((w, h) == (480, 90) and colours > 8, "sheet has three tiles: %dx%d" % (w, h))
+    perf = dai.ok("perf", ticks=10)
+    check(perf["triangles"] > 0 and perf["draw_calls"] > 0 and perf["memory_mb"] > 1,
+          "perf reports numbers: %s" % perf)
+
+
+def failures(dai, project):
+    dai.error("E_UNKNOWN_COMMAND", "scene.explode")
+    dai.error("E_BAD_PARAM", "sim.step", ticks="many")
+    dai.error("E_NOT_FOUND", "scene.set", project=project, node="Nobody", position=[0, 0, 0])
+    dai.error("E_BAD_PARAM", "scene.set", project=project, node="Player", props={"no.such": 1})
+    dai.error("E_PROJECT", "sim.start", project="/nonexistent")
+    dai.ok("script.write", project=project, path="broken.js", attach="Ball",
+           source="function frame() {\n    missing();\n}\n")
+    errors = dai.ok("sim.step", project=project, ticks=2)["errors"]
+    check(len(errors) == 1 and errors[0].get("line") == 2 and errors[0].get("file") == "broken.js",
+          "script error names file and line, once: %s" % errors)
+    dai.ok("scene.set", project=project, node="Ball", script="")
+
+
+def project_checks(dai, project):
+    os.makedirs(os.path.join(project, "checks"))
+    steps = [{"cmd": "sim.step", "args": {"ticks": 30, "hold": ["d"]}},
+             {"cmd": "state.query", "args": {"nodes": ["Player"]},
+              "expect": {"nodes.0.pos.0": {"gt": 1.0}}}]
+    with open(os.path.join(project, "checks", "walk.json"), "w") as f:
+        json.dump({"steps": steps}, f)
+    check(dai.ok("check", project=project) == {"passed": 1, "failed": 0}, "project check passes")
+    steps[1]["expect"] = {"nodes.0.pos.0": {"gt": 100}}
+    with open(os.path.join(project, "checks", "walk.json"), "w") as f:
+        json.dump({"steps": steps}, f)
+    dai.error("E_CHECK_FAILED", "check", project=project)
+
+
+def ship(dai, project, out_dir):
+    game = os.path.join(out_dir, "game")
+    check(dai.ok("export", project=project, out=game).get("bytes", 0) > 100000, "export wrote a binary")
+    run = subprocess.run([game, "--headless", "30", "--save-dir", os.path.join(out_dir, "saves")],
+                         capture_output=True, text=True, timeout=120, cwd=out_dir)
+    check(run.returncode == 0 and "scripts: 1 running" in run.stdout
+          and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
+
+
+def command_line_and_mcp(project, out_dir):
+    one = subprocess.run([DAI, "scene.inspect", "project=" + project, "name=Play"],
+                         capture_output=True, text=True, timeout=120)
+    data = json.loads(one.stdout)
+    check(one.returncode == 0 and data["data"]["nodes"][0]["name"] == "Player", "one-shot CLI call")
+    shot = os.path.join(out_dir, "mcp.png")
+    requests = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+                {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+                    "name": "render_shot",
+                    "arguments": {"project": project, "out": shot, "width": 160, "height": 90}}}]
+    mcp = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dai_mcp.py")],
+                         input="".join(json.dumps(r) + "\n" for r in requests),
+                         capture_output=True, text=True, timeout=180, env=dict(os.environ, DAI_BIN=DAI))
+    answers = {a["id"]: a for a in map(json.loads, mcp.stdout.splitlines())}
+    names = [t["name"] for t in answers[2]["result"]["tools"]]
+    check("scene_add" in names and "render_sheet" in names, "MCP lists the registry's commands")
+    kinds = [c["type"] for c in answers[3]["result"]["content"]]
+    check(kinds == ["text", "image"], "MCP returns the picture itself: %s" % kinds)
+
+
+def main():
+    if not os.path.exists(DAI):
+        print("test_agent: %s is missing -- run ./build.sh\n0 passed, 1 failed" % DAI)
+        return 1
+    with tempfile.TemporaryDirectory(prefix="dai-agent-") as tmp:
+        project = os.path.join(tmp, "Tiny")
+        dai = Dai()
+        build_scene(dai, project)
+        play(dai, project, tmp)
+        failures(dai, project)
+        project_checks(dai, project)
+        ship(dai, project, tmp)
+        command_line_and_mcp(project, tmp)
+        dai.close()
+    print("%d passed, %d failed" % (passed, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

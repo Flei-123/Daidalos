@@ -84,6 +84,17 @@ written here. No stb, no zlib, no libpng, no GLM, no tinygltf, no VMA.
 
 ---
 
+## For AI agents: the engine without a GUI
+
+`build/dai` creates a project, edits scenes, runs scripts, steps the game
+deterministically, renders pictures and exports it, as a CLI or through MCP
+(`tools/dai_mcp.py`). See [docs/MCP_SERVER.md](docs/MCP_SERVER.md) and the
+generated [docs/AGENT_API.md](docs/AGENT_API.md).
+
+`libdaidalos.a`, `libdaidalos_vk.a` and `libdaidalos_game.a` contain no editor
+code; the editor is the separate `libdaidalos_editor.a`, and
+`tools/check_core_headless.sh` fails when the core references it again.
+
 ## WebAssembly
 
 The simulation core builds for the web and produces **the same numbers**:

@@ -77,9 +77,8 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 # physics_null is always in: dai_engine falls back to it and the linker wants
 # the symbol either way. dai_audio.cpp is compiled separately below.
 echo "-- engine"
-CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_editor \
-      dai_editor_ui dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
-      dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_dock dai_project dai_update \
+CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_inflate dai_json dai_gltf dai_gltf_geom \
+      dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update \
       physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
@@ -116,8 +115,27 @@ OBJS="$OBJS $OUT/dai_audio.o"
 python3 tools/embed_native.py include/dai_native.h "$OUT/dai_native_header.cpp"
 $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$OUT/dai_native_header.cpp" -o "$OUT/dai_native_header.o"
 OBJS="$OBJS $OUT/dai_native_header.o"
+rm -f "$OUT/libdaidalos.a"
 x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos.a" $OBJS $EXTRA_OBJS
 echo "   ok: $OUT/libdaidalos.a"
+
+HUD_OBJS=""
+for f in src/hud/*.cpp; do
+    o="$OUT/$(basename "$f" .cpp).o"
+    $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
+    HUD_OBJS="$HUD_OBJS $o"
+done
+x86_64-w64-mingw32-ar rs "$OUT/libdaidalos.a" $HUD_OBJS
+
+echo "-- editor"
+EDITOR_OBJS=""
+for f in dai_editor dai_dock dai_editor_ui; do
+    $CXX $FLAGS $ARCH $TALOS_DEFS -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
+    EDITOR_OBJS="$EDITOR_OBJS $OUT/$f.o"
+done
+rm -f "$OUT/libdaidalos_editor.a"
+x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_editor.a" $EDITOR_OBJS
+echo "   ok: $OUT/libdaidalos_editor.a"
 
 echo "-- renderer (vulkan, win32 surface)"
 VKOBJS=""
@@ -164,7 +182,7 @@ fi
 # The second $OUT/libdaidalos.a is not a typo: mingw's ld resolves an archive
 # once, at the position it is written, and the assets layer calls back into the
 # engine after the engine has already gone past.
-LIBS="$OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/libdaidalos_vk.a $ASSETS $OUT/libdaidalos.a \
+LIBS="$OUT/libdaidalos_editor.a $OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/libdaidalos_vk.a $ASSETS $OUT/libdaidalos.a \
       ${TALOS_LINK:-} ${AUDIO_LIB_WIN:-} -L$OUT -lvulkan-1 -lwinhttp -lgdi32 -luser32 -lshell32 -lcomdlg32 \
       "$QJS_WIN" -lole32 -lwinmm -lavrt -lksuser -static -static-libgcc -static-libstdc++ -lpthread"
 

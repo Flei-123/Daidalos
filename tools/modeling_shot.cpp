@@ -187,6 +187,11 @@ static void modeling_select(dai_node n);
 #include "dai_bridge_host.inl"      // module 4: the local JSON socket
 #include "dai_lights_host.inl"      // the Light component, as editor_demo lights it
 
+static int editor_light_transform(void *user, dai_node node, dai_vec3 *pos, dai_quat *rot) {
+    dai_vec3 scale{};
+    return dai_editor_live_transform((dai_editor *)user, node, pos, rot, &scale);
+}
+
 static void modeling_select(dai_node n) {
     if (g_ed) dai_editor_select(g_ed, n, 0);
 }
@@ -293,7 +298,7 @@ static int modeling_editor_png(const char *path) {
     // include/dai_lights_host.inl, because this host used to skip the step and
     // a room lit only by ambient made every material look like the same grey
     // mud whatever its maps said.
-    dai_lights_host_collect(g_doc, g_ed, g_renderer);
+    dai_lights_host_collect(g_doc, g_renderer, editor_light_transform, g_ed);
 
     float vrx = 0, vry = 0, vrw = W, vrh = H;
     dai_editor_ui_viewport_rect(g_panels, &vrx, &vry, &vrw, &vrh);

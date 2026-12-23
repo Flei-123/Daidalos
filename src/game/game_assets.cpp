@@ -1,0 +1,104 @@
+// Models come out of the VFS, not the editor's asset layer: a shipped game has
+// no folders to mount and nothing in it ever changes.
+#include "game_state.hpp"
+
+namespace daigame {
+namespace {
+
+// glTF buffers and images that live beside the .gltf. The bytes have to stay
+// alive until the import returns, which is what the little holder is for.
+std::vector<void *> g_sidecar_hold;
+int sidecar_read(const char *uri, const void **out_bytes, size_t *out_size, void *user) {
+    const std::string *base = (const std::string *)user;
+    std::string p = join_rel(*base, uri ? uri : "");
+    size_t n = 0;
+    void *b = dai_vfs_read(p.c_str(), &n);
+    if (!b) return 0;
+    g_sidecar_hold.push_back(b);
+    *out_bytes = b;
+    *out_size = n;
+    return 1;
+}
+
+std::string strip_selector(const std::string &path, std::string *node_name) {
+    size_t h = path.find('#');
+    if (h == std::string::npos) { if (node_name) node_name->clear(); return path; }
+    if (node_name) *node_name = path.substr(h + 1);
+    return path.substr(0, h);
+}
+
+dai_model *asset_model(const std::string &file) {
+    auto it = state().models.find(file);
+    if (it != state().models.end()) return it->second;
+    if (!state().renderer) return nullptr;
+    if (state().failed_assets.count(file)) return nullptr;
+
+    size_t n = 0;
+    void *bytes = dai_vfs_read(file.c_str(), &n);
+    if (!bytes) {
+        log("asset '%s': %s", file.c_str(), dai_vfs_last_error());
+        state().failed_assets.insert(file);
+        return nullptr;
+    }
+    char err[256] = { 0 };
+    std::string base = dir_of(file);
+    g_sidecar_hold.clear();
+    dai_model *m = dai_gltf_load_memory(state().renderer, bytes, n, sidecar_read, &base, err, sizeof(err));
+    for (size_t i = 0; i < g_sidecar_hold.size(); ++i) dai_vfs_free(g_sidecar_hold[i]);
+    g_sidecar_hold.clear();
+    dai_vfs_free(bytes);
+    if (!m) {
+        log("asset '%s': %s", file.c_str(), err);
+        state().failed_assets.insert(file);
+        return nullptr;
+    }
+    log("asset '%s': %u pieces", file.c_str(), dai_model_node_count(m));
+    state().models[file] = m;
+    return m;
+}
+
+}  // namespace
+
+// Matches dai_asset_resolve_fn. Same contract as dai_assets_resolve: fill up
+// to `max`, return how many the asset HAS, 0 means "fall back to the shape".
+uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *) {
+    if (!path || !*path) return 0;
+    std::string sel;
+    std::string file = strip_selector(path, &sel);
+    dai_model *m = asset_model(file);
+    if (!m) return 0;
+
+    auto write = [&](const dai_model_node *nd, uint32_t at) {
+        if (!out || at >= max) return;
+        out[at].mesh = nd->mesh;
+        out[at].material = nd->material;
+        out[at].position = nd->position;
+        out[at].rotation = nd->rotation;
+        out[at].scale = nd->scale;
+    };
+    if (!sel.empty()) {
+        const dai_model_node *nd = dai_model_find(m, sel.c_str());
+        if (!nd) return 0;                 // a typo must not draw the wrong object
+        write(nd, 0);
+        return 1;
+    }
+    uint32_t count = dai_model_node_count(m);
+    for (uint32_t i = 0; i < count; ++i) {
+        const dai_model_node *nd = dai_model_node_at(m, i);
+        if (nd) write(nd, i);
+    }
+    return count;
+}
+
+void release_assets() {
+    State &g = state();
+    for (auto &entry : g.models) {
+        if (!entry.second) continue;
+        if (g.renderer) dai_model_release(g.renderer, entry.second);
+        else dai_model_free(entry.second);
+    }
+    g.models.clear();
+    g.failed_assets.clear();
+}
+
+}  // namespace daigame
