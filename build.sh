@@ -174,6 +174,9 @@ Jwait
     echo "-- renderer: vulkan 1.3"
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan.cpp       -o build/rhi_vulkan.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_frame.cpp -o build/rhi_vulkan_frame.o
+    for f in math resources mesh state targets pipeline pipelines draw_list shadow output; do
+        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "src/rhi_vulkan_$f.cpp" -o "build/rhi_vulkan_$f.o"
+    done
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_texture.cpp -o build/rhi_vulkan_texture.o
     # The post processing chain: its own translation unit for the same reason
     # the frame recorder has one - see the header comment in the file.
@@ -278,6 +281,7 @@ Jwait
 Jwait
     ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
            build/rhi_vulkan_post.o build/rhi_vulkan_lod.o \
+           build/rhi_vulkan_{math,resources,mesh,state,targets,pipeline,pipelines,draw_list,shadow,output}.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
            build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o $HUD_OBJS \
@@ -332,6 +336,11 @@ Jwait
 echo "-- leak test: no Vulkan outside src/rhi_vulkan*"
 if grep -l "vulkan/vulkan.h\|VkDevice\|vkCmd" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/rhi_vulkan"; then
     echo "   !! a Vulkan type escaped the backend (files listed above)"; exit 1
+fi
+Jwait
+echo "-- leak test: tone mapping only in shaders/tonemap.frag"
+if grep -lE "aces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag | grep -v "^shaders/tonemap.frag"; then
+    echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1
 fi
 Jwait
 echo "-- leak test: engine + scene link without a renderer"
@@ -445,6 +454,7 @@ if [ "$VK_OK" = "1" ]; then
     # it needs a device, and this block only runs when there is one.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_postfx.cpp $VKLIBS -o build/test_postfx
     J $CXX $FLAGS $ARCH -Iinclude tests/test_lod.cpp $VKLIBS -o build/test_lod
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys

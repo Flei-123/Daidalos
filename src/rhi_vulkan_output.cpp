@@ -1,0 +1,199 @@
+// The output pass: the HDR scene becomes the displayed picture here and only
+// here - exposure, ACES and gamma (shaders/tonemap.frag). The overlays are
+// drawn afterwards, so their colours reach the screen exactly as given.
+
+#include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_pipeline.hpp"
+
+#include <cstdlib>
+
+namespace {
+
+struct TonemapPush {
+    float exposure;
+    float passthrough;   // 1 = show the HDR values as they are (shadow debug)
+};
+
+bool init_descriptors(dai_renderer *r) {
+    VkSamplerCreateInfo si{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
+    si.magFilter = si.minFilter = VK_FILTER_NEAREST;
+    si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(r->dev, &si, nullptr, &r->output_sampler) != VK_SUCCESS) return false;
+    VkDescriptorSetLayoutBinding lb{ 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+    dlc.bindingCount = 1; dlc.pBindings = &lb;
+    if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->output_dsl) != VK_SUCCESS) return false;
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1 };
+    VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    dpc.maxSets = 1; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
+    if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->output_pool) != VK_SUCCESS) return false;
+    VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    dsa.descriptorPool = r->output_pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &r->output_dsl;
+    return vkAllocateDescriptorSets(r->dev, &dsa, &r->output_set) == VK_SUCCESS;
+}
+
+bool init_pipeline(dai_renderer *r) {
+    VkPushConstantRange pcr{ VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(TonemapPush) };
+    VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+    plci.setLayoutCount = 1; plci.pSetLayouts = &r->output_dsl;
+    plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
+    if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->output_layout) != VK_SUCCESS) return false;
+    PipelineSpec s;
+    s.vert = "post.vert.spv"; s.frag = "tonemap.frag.spv";
+    s.layout = r->output_layout;
+    s.depth_test = s.depth_write = false;
+    s.color = DAI_DISPLAY_FORMAT;
+    s.samples = r->samples;
+    return vk_build_pipeline(r, s, &r->pipe_tonemap);
+}
+
+void begin_output_pass(dai_renderer *r) {
+    bool msaa = r->samples != VK_SAMPLE_COUNT_1_BIT;
+    vk_barrier(r->cmd, r->hdr.image, VK_IMAGE_ASPECT_COLOR_BIT,
+               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    for (VkImage img : { r->color_rt.image, r->color_ms.image })
+        if (img)
+            vk_barrier(r->cmd, img, VK_IMAGE_ASPECT_COLOR_BIT,
+                       VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                       VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0,
+                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    vk_barrier(r->cmd, r->depth.image, VK_IMAGE_ASPECT_DEPTH_BIT,
+               VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+               VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
+               VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+
+    VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    ca.imageView = msaa ? r->color_ms.view : r->color_rt.view;
+    ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    ca.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    ca.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+    ca.clearValue.color = { { r->clear[0], r->clear[1], r->clear[2], 1.0f } };
+    if (msaa) {
+        ca.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
+        ca.resolveImageView = r->color_rt.view;
+        ca.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    }
+    VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    da.imageView = r->depth.view; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    da.loadOp = r->lines_count ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    da.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+
+    VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
+    ri.renderArea = { { 0, 0 }, { r->width, r->height } };
+    ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &ca;
+    ri.pDepthAttachment = &da;
+    vkCmdBeginRendering(r->cmd, &ri);
+}
+
+// Only the world rectangles are tone mapped; the rest keeps the clear colour.
+void draw_tonemap(dai_renderer *r) {
+    TonemapPush push{ r->exposure, (r->shadows && std::getenv("DAI_DEBUG_SHADOW")) ? 1.0f : 0.0f };
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_tonemap);
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->output_layout, 0, 1,
+                            &r->output_set, 0, nullptr);
+    vkCmdPushConstants(r->cmd, r->output_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+    for (int view = 0; view < vk_view_count(r); ++view)
+        if (vk_set_view_rect(r, view)) vkCmdDraw(r->cmd, 3, 1, 0, 0);
+}
+
+// Editor grid and debug geometry: depth tested against the scene, view 0 only.
+void draw_lines(dai_renderer *r) {
+    if (!r->lines_count || !vk_set_view_rect(r, 0)) return;
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_lines);
+    uint32_t dyn0 = 0;
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &dyn0);
+    MaterialPush pc{};
+    std::memcpy(pc.base_color, r->lines_color, sizeof(pc.base_color));
+    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                       0, sizeof(MaterialPush), &pc);
+    VkDeviceSize loff = 0;
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->lines.buf, &loff);
+    vkCmdDraw(r->cmd, r->lines_count, 1, 0, 0);
+}
+
+// Screen space, no depth, one batch per texture, over the full frame: a panel
+// may cover the scene, the scene may not cover a panel.
+void draw_ui(dai_renderer *r) {
+    if (!r->ui_vertex_count) return;
+    vk_set_full_viewport(r->cmd, r->width, r->height);
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_ui);
+    MaterialPush pc{};
+    pc.base_color[0] = (float)r->width;
+    pc.base_color[1] = (float)r->height;
+    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                       0, sizeof(MaterialPush), &pc);
+    VkDeviceSize uoff = 0;
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->ui_verts.buf, &uoff);
+    uint32_t first = 0;
+    for (size_t i = 0; i < r->ui_batch_counts.size(); ++i) {
+        // The UI names a TEXTURE, not a material: a font atlas belongs to no
+        // material, and looking one up by material drew text as white boxes.
+        VkDescriptorSet set = vk_texture_set(r, r->ui_batch_textures[i]);
+        if (set != VK_NULL_HANDLE) {
+            vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
+            vkCmdDraw(r->cmd, r->ui_batch_counts[i], 1, first, 0);
+        }
+        first += r->ui_batch_counts[i];
+    }
+}
+
+} // namespace
+
+VkFormat vk_pick_hdr_format(VkPhysicalDevice phys) {
+    // 32 bits per pixel, so HDR costs no more bandwidth than LDR did - which is
+    // what integrated graphics is short of. Rendering to it is optional in the
+    // spec, hence the fallback.
+    const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+                                      VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+    VkFormatProperties p;
+    vkGetPhysicalDeviceFormatProperties(phys, VK_FORMAT_B10G11R11_UFLOAT_PACK32, &p);
+    return (p.optimalTilingFeatures & need) == need ? VK_FORMAT_B10G11R11_UFLOAT_PACK32
+                                                    : VK_FORMAT_R16G16B16A16_SFLOAT;
+}
+
+void vk_display_to_scene(const float display[3], float exposure, float scene[3]) {
+    // Exact inverse of shaders/tonemap.frag: undo gamma, solve the ACES fit
+    // (a quadratic in x), undo exposure.
+    const float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
+    for (int i = 0; i < 3; ++i) {
+        float y = powf(fminf(fmaxf(display[i], 0.0f), 1.0f), 2.2f);
+        float qa = y * c - a, qb = y * d - b, qc = y * e;
+        float x = (-qb - sqrtf(fmaxf(qb * qb - 4.0f * qa * qc, 0.0f))) / (2.0f * qa);
+        scene[i] = fmaxf(x, 0.0f) / exposure;
+    }
+}
+
+void vk_output_bind_targets(dai_renderer *r) {
+    VkDescriptorImageInfo info{ r->output_sampler, r->hdr.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    w.dstSet = r->output_set; w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w.pImageInfo = &info;
+    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+}
+
+bool vk_output_init(dai_renderer *r) {
+    if (!init_descriptors(r) || !init_pipeline(r)) return false;
+    vk_output_bind_targets(r);
+    return true;
+}
+
+void vk_output_record(dai_renderer *r) {
+    begin_output_pass(r);
+    draw_tonemap(r);
+    draw_lines(r);
+    draw_ui(r);
+    vkCmdEndRendering(r->cmd);
+}
+
+void vk_output_destroy(dai_renderer *r) {
+    if (r->pipe_tonemap) vkDestroyPipeline(r->dev, r->pipe_tonemap, nullptr);
+    if (r->output_layout) vkDestroyPipelineLayout(r->dev, r->output_layout, nullptr);
+    if (r->output_pool) vkDestroyDescriptorPool(r->dev, r->output_pool, nullptr);
+    if (r->output_dsl) vkDestroyDescriptorSetLayout(r->dev, r->output_dsl, nullptr);
+    if (r->output_sampler) vkDestroySampler(r->dev, r->output_sampler, nullptr);
+}

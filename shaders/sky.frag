@@ -1,24 +1,12 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 // Procedural sky. The view ray is reconstructed from the inverse view
 // projection, so looking up actually shows the zenith - a screen space
 // gradient would not.
 
 layout(location = 0) in vec2 vNdc;
 
-layout(set = 0, binding = 0) uniform Frame {
-    mat4 viewproj;
-    mat4 invviewproj;
-    mat4 lightviewproj[3];
-    vec4 cascade_split;
-    vec4 sun_dir;
-    vec4 sun_color;
-    vec4 sky_color;
-    vec4 ground_color;
-    vec4 fog_color;
-    vec4 cam_pos;
-    vec4 cam_right;
-    vec4 cam_up;
-} F;
+#include "include/frame.glsl"
 
 layout(location = 0) out vec4 outColor;
 
@@ -40,8 +28,5 @@ void main() {
     float sd = max(dot(dir, normalize(F.sun_dir.xyz)), 0.0);
     c += F.sun_color.rgb * (pow(sd, 900.0) * 6.0 + pow(sd, 24.0) * 0.25) * F.sun_dir.w;
 
-    c *= F.fog_color.w;
-    const float A = 2.51, B = 0.03, C = 2.43, D = 0.59, E = 0.14;
-    c = clamp((c * (A * c + B)) / (c * (C * c + D) + E), 0.0, 1.0);
-    outColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+    outColor = vec4(c, 1.0);
 }

@@ -39,7 +39,5 @@ void main() {
     }
 
     float a = clamp(vAlpha, 0.0, 1.0) * falloff;
-    vec3 c = tint * a;
-    c = c / (1.0 + c);                        // keep it inside the tonemapped range
-    outColor = vec4(pow(c, vec3(1.0 / 2.2)), vBlend == 1u ? 0.0 : a);
+    outColor = vec4(tint * a, vBlend == 1u ? 0.0 : a);
 }

@@ -123,6 +123,16 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   set(DAI_VK_SOURCES
     src/rhi_vulkan.cpp src/rhi_vulkan_frame.cpp src/rhi_vulkan_texture.cpp
     src/rhi_vulkan_post.cpp src/rhi_vulkan_lod.cpp
+    src/rhi_vulkan_math.cpp
+    src/rhi_vulkan_resources.cpp
+    src/rhi_vulkan_mesh.cpp
+    src/rhi_vulkan_state.cpp
+    src/rhi_vulkan_targets.cpp
+    src/rhi_vulkan_pipeline.cpp
+    src/rhi_vulkan_pipelines.cpp
+    src/rhi_vulkan_draw_list.cpp
+    src/rhi_vulkan_shadow.cpp
+    src/rhi_vulkan_output.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp src/dai_image.cpp src/dai_inflate.cpp src/dai_json.cpp
     src/dai_gltf.cpp src/dai_gltf_geom.cpp src/dai_fracture.cpp src/dai_gltf_write.cpp

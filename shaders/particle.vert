@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 // Camera facing billboards, six vertices per instance, no geometry buffer.
 // The quad corners come from gl_VertexIndex and the camera basis from the
 // frame uniforms, so a particle costs 40 bytes and no CPU transform work.
@@ -11,20 +12,7 @@ layout(location = 4) in float iRot;
 layout(location = 5) in uint  iBlend;
 layout(location = 6) in uint  iFrame;
 
-layout(set = 0, binding = 0) uniform Frame {
-    mat4 viewproj;
-    mat4 invviewproj;
-    mat4 lightviewproj[3];
-    vec4 cascade_split;
-    vec4 sun_dir;
-    vec4 sun_color;
-    vec4 sky_color;
-    vec4 ground_color;
-    vec4 fog_color;
-    vec4 cam_pos;
-    vec4 cam_right;
-    vec4 cam_up;
-} F;
+#include "include/frame.glsl"
 
 layout(location = 0) out vec2 vUV;
 layout(location = 1) out vec3 vColor;

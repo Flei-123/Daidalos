@@ -85,6 +85,7 @@ test_ui_headless
 test_viewport_headless
 test_postfx
 test_lod
+test_hdr
 "
 # ...and the ones build.sh cannot build. That script is frozen and names every
 # translation unit it compiles one by one, so a feature whose implementation is

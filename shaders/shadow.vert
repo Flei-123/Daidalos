@@ -1,4 +1,5 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 // Depth only pass from the sun's point of view. Same vertex layout as
 // mesh.vert so both pipelines share one vertex and instance buffer.
 
@@ -18,20 +19,7 @@ layout(location = 11) in vec4  inWeights;
 layout(location = 12) in uvec2 iSkin;      // x = first joint matrix, y = joint count
 layout(location = 13) in vec4  iUV;        // unused here, the layout is shared
 
-layout(set = 0, binding = 0) uniform Frame {
-    mat4 viewproj;
-    mat4 invviewproj;
-    mat4 lightviewproj[3];
-    vec4 cascade_split;
-    vec4 sun_dir;
-    vec4 sun_color;
-    vec4 sky_color;
-    vec4 ground_color;
-    vec4 fog_color;
-    vec4 cam_pos;
-    vec4 cam_right;
-    vec4 cam_up;
-} F;
+#include "include/frame.glsl"
 
 layout(push_constant) uniform Mat {
     vec4 base_color;

@@ -1,6 +1,5 @@
-// Shared internals of the Vulkan backend. Split in two translation units:
-//   rhi_vulkan.cpp        device, targets, pipelines, meshes, state
-//   rhi_vulkan_frame.cpp  the frame itself (shadow pass, sky, meshes, resolve)
+// Shared internals of the Vulkan backend. One translation unit per job, see
+// src/README.md.
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
@@ -14,6 +13,7 @@
 
 struct Mat4 { float m[16]; };   // column major, same as GLSL
 
+void v_norm(float a[3]);
 Mat4 mat_identity();
 Mat4 mat_mul(const Mat4 &a, const Mat4 &b);
 Mat4 mat_look_at(const float eye[3], const float ctr[3], const float up[3]);
@@ -37,7 +37,7 @@ struct FrameUBO {
     float sun_color[4];     // rgb, w = shadow texel size
     float sky_color[4];     // rgb, w = ambient intensity
     float ground_color[4];  // rgb, w = fog density
-    float fog_color[4];     // rgb, w = exposure
+    float fog_color[4];     // rgb, w = unused
     float cam_pos[4];       // xyz, w = shadows enabled
     float cam_right[4];     // billboard basis
     float cam_up[4];
@@ -112,6 +112,15 @@ struct GpuBuffer {
     VkDeviceSize size = 0;
 };
 
+// What the finished frame is stored in; the HDR format is picked per device.
+#define DAI_DISPLAY_FORMAT VK_FORMAT_R8G8B8A8_UNORM
+
+struct Image {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory mem = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+};
+
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_4_BIT;
@@ -127,11 +136,18 @@ struct dai_renderer {
     VkCommandBuffer cmd = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
 
-    // colour targets: ms is the multisampled attachment, resolve is what gets
-    // read back. With msaa == 1 only resolve exists and is drawn into directly.
-    VkImage color_ms = VK_NULL_HANDLE, color_rt = VK_NULL_HANDLE, depth = VK_NULL_HANDLE;
-    VkDeviceMemory color_ms_mem = VK_NULL_HANDLE, color_rt_mem = VK_NULL_HANDLE, depth_mem = VK_NULL_HANDLE;
-    VkImageView color_ms_view = VK_NULL_HANDLE, color_rt_view = VK_NULL_HANDLE, depth_view = VK_NULL_HANDLE;
+    // The scene goes into hdr (hdr_ms resolves into it), the output pass tone
+    // maps it into color_rt (through color_ms) and draws the overlays there.
+    // With msaa == 1 the _ms images stay empty.
+    Image hdr, hdr_ms, color_rt, color_ms, depth;
+    VkFormat hdr_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+
+    VkDescriptorSetLayout output_dsl = VK_NULL_HANDLE;
+    VkDescriptorPool output_pool = VK_NULL_HANDLE;
+    VkDescriptorSet output_set = VK_NULL_HANDLE;
+    VkPipelineLayout output_layout = VK_NULL_HANDLE;
+    VkPipeline pipe_tonemap = VK_NULL_HANDLE;
+    VkSampler output_sampler = VK_NULL_HANDLE;
 
     // one array image, one layer per cascade: a layer view to render into and
     // an array view to sample from
@@ -271,6 +287,23 @@ struct dai_renderer {
 };
 
 bool vk_init_default_material(dai_renderer *r);
+
+// ---- frame sized targets (src/rhi_vulkan_targets.cpp) ----------------------
+bool vk_targets_create(dai_renderer *r);
+void vk_targets_destroy(dai_renderer *r);
+bool vk_init_world_pipelines(dai_renderer *r);
+
+// ---- output pass: tone mapping, lines, UI (src/rhi_vulkan_output.cpp) ------
+VkFormat vk_pick_hdr_format(VkPhysicalDevice phys);
+bool vk_output_init(dai_renderer *r);
+void vk_output_bind_targets(dai_renderer *r);   // after every target rebuild
+void vk_output_record(dai_renderer *r);
+void vk_output_destroy(dai_renderer *r);
+// The first view's camera, for culling and for the frame's uniforms.
+Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
+// The scene value that tone maps to `display`: the clear colour is specified as
+// it should appear, but it is written into the HDR target.
+void vk_display_to_scene(const float display[3], float exposure, float scene[3]);
 
 // ---- bounds and levels of detail (src/rhi_vulkan_lod.cpp) ------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);

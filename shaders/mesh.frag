@@ -1,7 +1,8 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 // Daidalos surface shader: glTF 2.0 metallic-roughness, one model for
 // everything. Four maps (base colour, ORM, normal, emissive), Cook-Torrance
-// GGX specular, hemisphere ambient, shadow map, fog, ACES.
+// GGX specular, hemisphere ambient, shadow map, fog. Output is linear HDR.
 //
 // No node graph on purpose. A material is DATA - which is what makes the
 // Blender -> engine round trip boring instead of a baking session.
@@ -13,20 +14,7 @@ layout(location = 3) in vec2 vMat;            // instance roughness, instance em
 layout(location = 4) flat in uint vFlags;
 layout(location = 5) in vec2 vUV;
 
-layout(set = 0, binding = 0) uniform Frame {
-    mat4 viewproj;
-    mat4 invviewproj;
-    mat4 lightviewproj[3];
-    vec4 cascade_split;
-    vec4 sun_dir;
-    vec4 sun_color;
-    vec4 sky_color;
-    vec4 ground_color;
-    vec4 fog_color;
-    vec4 cam_pos;
-    vec4 cam_right;
-    vec4 cam_up;
-} F;
+#include "include/frame.glsl"
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 
 struct Light {
@@ -55,11 +43,6 @@ layout(location = 0) out vec4 outColor;
 
 const uint FLAG_CHECKER = 2u;
 const float PI = 3.14159265;
-
-vec3 tonemap_aces(vec3 x) {
-    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
-    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-}
 
 // Cascade selection by view depth, then a 3x3 PCF tap. The cascade index is
 // chosen from the distance to the camera rather than from the depth buffer, so
@@ -335,6 +318,5 @@ void main() {
     // occluded. A uniformly white frame means the shadow map never got written.
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(sh), 1.0); return; }
 
-    color *= F.fog_color.w;
-    outColor = vec4(pow(tonemap_aces(color), vec3(1.0 / 2.2)), 1.0);
+    outColor = vec4(color, 1.0);
 }

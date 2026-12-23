@@ -12,7 +12,7 @@
 // readback buffer is the same frame, bit for bit, that reached it before this
 // file existed. tests/test_postfx.cpp [1] holds that claim.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_pipeline.hpp"
 
 #include <cstring>
 
@@ -147,94 +147,23 @@ bool vk_post_init(dai_renderer *r) {
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->post_layout) != VK_SUCCESS) return false;
 
-    bool ok = true;
-    VkShaderModule vs = load_module(r, "post.vert.spv", &ok);
-    VkShaderModule fs_bright = load_module(r, "post_bright.frag.spv", &ok);
-    VkShaderModule fs_blur = load_module(r, "post_blur.frag.spv", &ok);
-    VkShaderModule fs_comp = load_module(r, "post_comp.frag.spv", &ok);
-    if (!ok) {
-        // A renderer without post processing is still a working renderer, so a
-        // missing post shader must not take the whole device down with it -
-        // unlike the mesh shader, which has nothing to fall back to. The chain
-        // simply never becomes ready and every frame stays as it was.
-        for (VkShaderModule m : { vs, fs_bright, fs_blur, fs_comp })
-            if (m) vkDestroyShaderModule(r->dev, m, nullptr);
-        return false;
-    }
-
-    auto stage = [](VkShaderStageFlagBits s, VkShaderModule m) {
-        VkPipelineShaderStageCreateInfo i{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
-        i.stage = s; i.module = m; i.pName = "main";
-        return i;
-    };
-
-    // No vertex input at all - post.vert builds its triangle from
-    // gl_VertexIndex, exactly as sky.vert does.
-    VkPipelineVertexInputStateCreateInfo vi{ VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
-    VkPipelineInputAssemblyStateCreateInfo ia{ VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
-    ia.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    VkDynamicState dyn[2] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
-    VkPipelineDynamicStateCreateInfo dys{ VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
-    dys.dynamicStateCount = 2; dys.pDynamicStates = dyn;
-    // Dynamic viewport and scissor are what lets ONE blur pipeline run at the
-    // bloom's size and the composite at the frame's size without a second
-    // pipeline object per resolution.
-    VkPipelineViewportStateCreateInfo vps{ VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
-    vps.viewportCount = 1; vps.scissorCount = 1;
-    VkPipelineRasterizationStateCreateInfo rs{ VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO };
-    rs.polygonMode = VK_POLYGON_MODE_FILL;
-    // NONE: the fullscreen triangle's winding is whatever gl_VertexIndex makes
-    // it, and a culled post pass is an invisible black screen.
-    rs.cullMode = VK_CULL_MODE_NONE;
-    rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
-    rs.lineWidth = 1.0f;
-    // Always 1 sample. The post chain runs on the RESOLVED image - color_rt,
-    // not color_ms - so it never sees MSAA, and a pipeline declaring the
-    // renderer's sample count would not match the attachment it draws into.
-    VkPipelineMultisampleStateCreateInfo ms{ VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
-    ms.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
-    VkPipelineDepthStencilStateCreateInfo ds{ VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
-    ds.depthTestEnable = VK_FALSE; ds.depthWriteEnable = VK_FALSE;
-    // No blending: every post pass REPLACES its target. The bloom is added
-    // inside the composite shader, where it can be weighted, rather than by
-    // the blend unit, which cannot.
-    VkPipelineColorBlendAttachmentState cba{}; cba.colorWriteMask = 0xf;
-    VkPipelineColorBlendStateCreateInfo cb{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-    cb.attachmentCount = 1; cb.pAttachments = &cba;
-
-    VkFormat fmt = VK_FORMAT_R8G8B8A8_UNORM;
-    VkPipelineRenderingCreateInfo prc{ VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
-    prc.colorAttachmentCount = 1; prc.pColorAttachmentFormats = &fmt;
-    // Explicitly UNDEFINED: dynamic rendering matches a pipeline against the
-    // attachments it is used with, and claiming a depth format the pass does
-    // not attach is a validation error.
-    prc.depthAttachmentFormat = VK_FORMAT_UNDEFINED;
-
-    VkGraphicsPipelineCreateInfo gp{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };
-    gp.pNext = &prc;
-    gp.stageCount = 2;
-    gp.pVertexInputState = &vi; gp.pInputAssemblyState = &ia; gp.pViewportState = &vps;
-    gp.pRasterizationState = &rs; gp.pMultisampleState = &ms; gp.pDepthStencilState = &ds;
-    gp.pColorBlendState = &cb; gp.pDynamicState = &dys; gp.layout = r->post_layout;
-
-    VkPipelineShaderStageCreateInfo st_bright[2] = { stage(VK_SHADER_STAGE_VERTEX_BIT, vs),
-                                                     stage(VK_SHADER_STAGE_FRAGMENT_BIT, fs_bright) };
-    VkPipelineShaderStageCreateInfo st_blur[2] = { stage(VK_SHADER_STAGE_VERTEX_BIT, vs),
-                                                   stage(VK_SHADER_STAGE_FRAGMENT_BIT, fs_blur) };
-    VkPipelineShaderStageCreateInfo st_comp[2] = { stage(VK_SHADER_STAGE_VERTEX_BIT, vs),
-                                                   stage(VK_SHADER_STAGE_FRAGMENT_BIT, fs_comp) };
-    VkGraphicsPipelineCreateInfo gb = gp; gb.pStages = st_bright;
-    VkGraphicsPipelineCreateInfo gl = gp; gl.pStages = st_blur;
-    VkGraphicsPipelineCreateInfo gc = gp; gc.pStages = st_comp;
-
-    VkResult a = vkCreateGraphicsPipelines(r->dev, VK_NULL_HANDLE, 1, &gb, nullptr, &r->pipe_post_bright);
-    VkResult b = vkCreateGraphicsPipelines(r->dev, VK_NULL_HANDLE, 1, &gl, nullptr, &r->pipe_post_blur);
-    VkResult c = vkCreateGraphicsPipelines(r->dev, VK_NULL_HANDLE, 1, &gc, nullptr, &r->pipe_post_comp);
-
-    for (VkShaderModule m : { vs, fs_bright, fs_blur, fs_comp })
-        vkDestroyShaderModule(r->dev, m, nullptr);
-
-    return a == VK_SUCCESS && b == VK_SUCCESS && c == VK_SUCCESS;
+    // A renderer without post processing is still a working renderer, so a
+    // missing post shader only leaves the chain unready.
+    // No depth attachment, and always 1 sample: the chain runs on the RESOLVED
+    // image. Every pass REPLACES its target; the bloom is added inside the
+    // composite shader, where it can be weighted.
+    PipelineSpec s;
+    s.vert = "post.vert.spv";
+    s.layout = r->post_layout;
+    s.depth_test = s.depth_write = false;
+    s.depth = VK_FORMAT_UNDEFINED;
+    s.color = DAI_DISPLAY_FORMAT;
+    s.frag = "post_bright.frag.spv";
+    if (!vk_build_pipeline(r, s, &r->pipe_post_bright)) return false;
+    s.frag = "post_blur.frag.spv";
+    if (!vk_build_pipeline(r, s, &r->pipe_post_blur)) return false;
+    s.frag = "post_comp.frag.spv";
+    return vk_build_pipeline(r, s, &r->pipe_post_comp);
 }
 
 bool vk_post_make_targets(dai_renderer *r) {
@@ -249,16 +178,16 @@ bool vk_post_make_targets(dai_renderer *r) {
 
     // post_rt needs TRANSFER_SRC as well as COLOR_ATTACHMENT, because when the
     // chain is on this is the image the readback copies out of.
-    if (!make_image(r, r->width, r->height, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT,
+    if (!make_image(r, r->width, r->height, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                     VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->post_rt, &r->post_rt_mem, &r->post_rt_view))
         return false;
-    if (!make_image(r, r->bloom_w, r->bloom_h, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT,
+    if (!make_image(r, r->bloom_w, r->bloom_h, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->bloom_a, &r->bloom_a_mem, &r->bloom_a_view))
         return false;
-    if (!make_image(r, r->bloom_w, r->bloom_h, VK_FORMAT_R8G8B8A8_UNORM, VK_SAMPLE_COUNT_1_BIT,
+    if (!make_image(r, r->bloom_w, r->bloom_h, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->bloom_b, &r->bloom_b_mem, &r->bloom_b_view))
         return false;
@@ -267,7 +196,7 @@ bool vk_post_make_targets(dai_renderer *r) {
     // every resize too, so its set has to be rewritten with the rest or the
     // composite samples an image that was freed - the resize bug this function
     // exists for.
-    write_set(r, r->set_color, r->color_rt_view);
+    write_set(r, r->set_color, r->color_rt.view);
     write_set(r, r->set_bloom_a, r->bloom_a_view);
     write_set(r, r->set_bloom_b, r->bloom_b_view);
     return true;
@@ -310,7 +239,7 @@ VkImage vk_post_record(dai_renderer *r) {
     // frame goes on being read back out of color_rt, and not a single command
     // from this file enters the buffer.
     r->post_used = false;
-    if (!fx.enabled || !r->post_ready) return r->color_rt;
+    if (!fx.enabled || !r->post_ready) return r->color_rt.image;
     r->post_used = true;
 
     // Bloom is skipped when it would contribute nothing. Three passes over a
@@ -321,7 +250,7 @@ VkImage vk_post_record(dai_renderer *r) {
     // The scene has just been written as a colour attachment; every path below
     // SAMPLES it, so it has to change layout once, here, rather than once per
     // pass.
-    vk_barrier(r->cmd, r->color_rt, VK_IMAGE_ASPECT_COLOR_BIT,
+    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -445,7 +374,7 @@ VkImage vk_present_image(dai_renderer *r) {
     // post_used is set by the frame that ran, not derived from postfx.enabled
     // here: a host may switch the chain off AFTER a frame was drawn with it
     // on, and the picture waiting to be presented is still the processed one.
-    return (r->post_used && r->post_rt) ? r->post_rt : r->color_rt;
+    return (r->post_used && r->post_rt) ? r->post_rt : r->color_rt.image;
 }
 
 extern "C" void dai_render_postfx(dai_renderer *r, const dai_postfx *fx) {
