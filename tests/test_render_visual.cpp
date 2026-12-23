@@ -682,11 +682,13 @@ int main(int argc, char **argv) {
         };
         dai_texture tex = dai_render_texture_create(r, px4, 2, 2, 0);
 
-        // colour changes along the middle scanline, counted only where the
-        // plane actually is - a proxy for "how many times does the texture
-        // repeat across the quad"
+        // colour changes along a scanline, counted only where the plane
+        // actually is - a proxy for "how many times does the texture repeat
+        // across the quad". Not the middle one: there two rows of texels meet,
+        // red and blue are equally strong and rounding picks the hue. This one
+        // runs through the middle of a texel at 1x4.
         auto stripes = [](const Frame &f) {
-            uint32_t y = f.h / 2, n = 0;
+            uint32_t y = f.h / 2 + f.h / 18, n = 0;
             char prev = f.hue(f.w / 4, y);
             for (uint32_t x = f.w / 4; x < f.w * 3 / 4; ++x) {
                 char h = f.hue(x, y);
