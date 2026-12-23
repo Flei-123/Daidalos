@@ -6,10 +6,6 @@
 //   dai_editor_ui *p              p->inspect_text holds the whole file
 //   const std::string &path       which material this is
 //
-// Read the lines this module added to the format here (the maps, `triplanar`,
-// its tiling and its blend) into whatever this module keeps them in, so the
-// panel seam can draw them and the save seam can write them back.
-//
 // It runs ONCE per selection, not per frame - the panel re-reads a material
 // only when a different one is selected or after a save.
 //

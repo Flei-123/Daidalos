@@ -171,9 +171,10 @@ DAI_API void        dai_render_texture_destroy(dai_renderer *r, dai_texture t);
  *   orm_tex          linear R = ambient occlusion, G = roughness, B = metallic
  *   normal_tex       linear tangent space normal map
  *   emissive_tex     sRGB   glow
+ *   detail_tex       linear close-up normal and brightness, see below
  *
- * That is exactly what Blender's Principled BSDF exports through glTF, so the
- * round trip needs no shader graph and no baking - see docs/MATERIALS.md.
+ * The first four are exactly what Blender's Principled BSDF exports through
+ * glTF, so the round trip needs no shader graph and no baking - see docs/MATERIALS.md.
  * Scalars multiply their map, so a material can be pure numbers, pure
  * textures, or both. */
 typedef struct dai_material_desc {
@@ -210,13 +211,26 @@ typedef struct dai_material_desc {
      * reaches the surface as a dull reflection, stronger the smoother it is.
      * 0 (default) = off, 1 = full. Metallic for a mirror, dielectric for glass. */
     float       mirror;
+    /* A second, finer map on top, for a surface seen from close by: R and G
+     * lean the normal, B brightens or darkens, 0.5 changes nothing. A .daitex
+     * with "detail": true bakes one. It repeats `detail_repeat` times within
+     * one repeat of the other maps. */
+    dai_texture detail_tex;
+    float       detail_repeat;   /* 0 -> 8                                      */
+    float       detail_strength; /* 0 = off, default 1                          */
 } dai_material_desc;
+
+#define DAI_DETAIL_REPEAT 8.0f
 
 typedef enum dai_material_flags {
     /* Project the maps in WORLD space instead of sampling a UV set. Costs
      * three samples per map instead of one - see docs/MATERIALS.md. */
     DAI_MAT_TRIPLANAR = 1 << 0,
-    DAI_MAT_CHECKER   = 1 << 1   /* procedural checker, needs no texture at all */
+    DAI_MAT_CHECKER   = 1 << 1,  /* procedural checker, needs no texture at all */
+    /* Shifts the maps from patch to patch so a large floor or wall shows no
+     * repeat. For irregular surfaces (soil, rock, rust); it breaks bricks and
+     * tiles. Costs twice the samples. */
+    DAI_MAT_ANTI_TILE = 1 << 2
 } dai_material_flags;
 
 DAI_API dai_material_desc dai_material_desc_default(void);

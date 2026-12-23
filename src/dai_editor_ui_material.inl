@@ -30,7 +30,7 @@
 // parsed out of it when it is drawn and written straight back into it when it
 // changes, so there is no second copy to keep in step with the four numbers
 // above, nothing to invalidate when the file is edited in the script tab, and
-// the Save seam below reads the same text rather than a mirror of it.
+// Save writes that same text back.
 
 // The value of one `key value` line of the material text, empty when the file
 // does not have that line. The rest of the line, not one token: a path may
@@ -98,6 +98,24 @@ auto mat_float_text = [](float v) -> std::string {
     return b;
 };
 
+// One number of the file as a row. The standard value leaves no line behind.
+auto mat_number_row = [&](const char *label, const char *key, float standard, float step, float lo, float hi) {
+    float v = mat_line_float(key, standard);
+    if (!dai_ui_num_field(ui, label, &v, step, lo, hi, key)) return;
+    if (v < lo) v = lo;
+    mat_set_line(key, v == standard ? std::string() : mat_float_text(v));
+    changed = 1;
+};
+
+auto mat_switch_row = [&](const char *label, const char *key) -> bool {
+    int on = mat_line_float(key, 0.0f) != 0.0f;
+    if (dai_ui_checkbox(ui, label, &on)) {
+        mat_set_line(key, on ? std::string("1") : std::string());
+        changed = 1;
+    }
+    return on != 0;
+};
+
 // ---- the maps ---------------------------------------------------------
 //
 // Paths, relative to the project's Assets folder, exactly like every other
@@ -111,6 +129,7 @@ dai_ui_label(ui, "Maps");
         { "orm_map",        "ORM",        "linear: R occlusion, G roughness, B metallic" },
         { "normal_map",     "Normal",     "linear tangent space normal map" },
         { "emissive_map",   "Emissive",   "sRGB glow, multiplied by the emissive value above" },
+        { "detail_map",     "Detail",     "linear close-up grain: R and G lean, B brightness" },
     };
     for (const auto &slot : SLOTS) {
         char buf[160];      // DAI_MATFILE_PATH, which this file cannot include
@@ -121,40 +140,28 @@ dai_ui_label(ui, "Maps");
         }
         dai_ui_help(ui, slot.tip);
     }
-    if (!mat_line_value("normal_map").empty()) {
-        float strength = mat_line_float("normal_strength", 1.0f);
-        if (dai_ui_num_field(ui, "Normal Strength", &strength, 0.02f, 0.0f, 4.0f, "matnrmstr")) {
-            mat_set_line("normal_strength", strength == 1.0f ? std::string() : mat_float_text(strength));
-            changed = 1;
-        }
+    if (!mat_line_value("normal_map").empty())
+        mat_number_row("Normal Strength", "normal_strength", 1.0f, 0.02f, 0.0f, 4.0f);
+    if (!mat_line_value("detail_map").empty()) {
+        mat_number_row("Detail Repeat", "detail_repeat", 8.0f, 0.1f, 1.0f, 256.0f);
+        dai_ui_help(ui, "how often it repeats within one repeat of the other maps");
+        mat_number_row("Detail Strength", "detail_strength", 1.0f, 0.02f, 0.0f, 4.0f);
     }
+    mat_switch_row("Hide the repeat", "anti_tile");
+    dai_ui_help(ui, "for soil, rock, rust - not for bricks or tiles; costs twice the samples");
 }
 
 // ---- the world projection ---------------------------------------------
 dai_ui_advance(ui, 0, 4.0f);
 dai_ui_label(ui, "Projection");
 {
-    int tri = mat_line_float("triplanar", 0.0f) != 0.0f;
-    if (dai_ui_checkbox(ui, "Triplanar (project in world space)", &tri)) {
-        mat_set_line("triplanar", tri ? std::string("1") : std::string());
-        changed = 1;
-    }
-    if (tri) {
+    if (mat_switch_row("Triplanar (project in world space)", "triplanar")) {
         // METRES per repeat, not a repeat count. A projected texture has no UV
         // set to repeat against, and "2 m" stays true when the wall gets
         // longer - which is the whole reason a blockout wall can wear this.
-        float metres = mat_line_float("triplanar_scale", 1.0f);
-        if (dai_ui_num_field(ui, "Tiling (m)", &metres, 0.05f, 0.05f, 64.0f, "mattriscale")) {
-            if (metres < 0.05f) metres = 0.05f;
-            mat_set_line("triplanar_scale", metres == 1.0f ? std::string() : mat_float_text(metres));
-            changed = 1;
-        }
+        mat_number_row("Tiling (m)", "triplanar_scale", 1.0f, 0.05f, 0.05f, 64.0f);
         dai_ui_help(ui, "edge length of one repeat, in metres of world space");
-        float blend = mat_line_float("triplanar_blend", 4.0f);
-        if (dai_ui_num_field(ui, "Blend", &blend, 0.1f, 1.0f, 16.0f, "mattriblend")) {
-            mat_set_line("triplanar_blend", blend == 4.0f ? std::string() : mat_float_text(blend));
-            changed = 1;
-        }
+        mat_number_row("Blend", "triplanar_blend", 4.0f, 0.1f, 1.0f, 16.0f);
         dai_ui_help(ui, "1 = wide wash across a corner, 16 = a hard edge");
         // Said where it is read, not in a document nobody opens: this is the
         // one material switch in the editor that triples a cost.

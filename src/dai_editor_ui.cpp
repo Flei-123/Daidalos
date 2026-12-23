@@ -602,7 +602,7 @@ static const char *icon_for_asset(const std::string &path) {
     if (e == "cpp" || e == "cc" || e == "cxx" || e == "h" || e == "hpp") return DAI_ICON_C_SCRIPT;
     if (e == "glb" || e == "gltf" || e == "obj")      return DAI_ICON_MODEL;
     if (e == "wav" || e == "ogg" || e == "mp3" || e == "flac") return DAI_ICON_AUDIO;
-    if (e == "png" || e == "jpg" || e == "jpeg" || e == "tga" || e == "svg") return DAI_ICON_IMAGE;
+    if (dai_editor_ui_is_texture(path.c_str()) || e == "svg") return DAI_ICON_IMAGE;
     if (e == "daidalos" || e == "prefab")             return DAI_ICON_C_PREFAB;
     if (e == "daimat")                                return DAI_ICON_MATERIAL;
     if (e == "daistr")                                return DAI_ICON_C_TEXT;
@@ -626,7 +626,7 @@ static uint32_t icon_color_for_asset(const std::string &path, uint32_t fallback)
     if (e == "daistr")                                return rgba(0x9C, 0xD6, 0x8C, 255);  // strings green
     if (e == "ttf" || e == "otf" || e == "ttc")       return rgba(0xD8, 0xC2, 0x7A, 255);  // font sand
     if (e == "daidalos" || e == "prefab")             return rgba(0x6C, 0xB2, 0xF0, 255);  // prefab blue
-    if (e == "png" || e == "jpg" || e == "jpeg" || e == "tga" || e == "svg")
+    if (dai_editor_ui_is_texture(path.c_str()) || e == "svg")
                                                       return rgba(0x6F, 0xCB, 0x9F, 255);  // texture green
     if (e == "glb" || e == "gltf" || e == "obj")      return rgba(0xE0, 0x93, 0x6C, 255);  // model amber
     if (e == "wav" || e == "ogg" || e == "mp3" || e == "flac")
@@ -726,7 +726,8 @@ extern "C" int dai_editor_ui_is_texture(const char *path) {
     for (const char *c = dot + 1; *c && n < sizeof(e) - 1; ++c, ++n)
         e[n] = (*c >= 'A' && *c <= 'Z') ? (char)(*c - 'A' + 'a') : *c;
     return std::strcmp(e, "png") == 0 || std::strcmp(e, "jpg") == 0 ||
-           std::strcmp(e, "jpeg") == 0 || std::strcmp(e, "tga") == 0;
+           std::strcmp(e, "jpeg") == 0 || std::strcmp(e, "tga") == 0 ||
+           std::strcmp(e, "ktx2") == 0;
 }
 
 static bool script_name_ok(const std::string &s) {
@@ -2029,7 +2030,7 @@ static void asset_inspector_body(dai_editor_ui *p) {
                          : is_scene_asset(path) ? "Scene"
                          : is_scene_file(path) ? "Prefab"
                          : is_behaviour_file(path) ? "Behaviour"
-                         : (ext == "png" || ext == "jpg" || ext == "jpeg") ? "Texture"
+                         : dai_editor_ui_is_texture(path.c_str()) ? "Texture"
                          : (ext == "glb" || ext == "gltf") ? "Model"
                          : "File";
         dai_ui_text(ui, hx + 38.0f, hy + 19.0f, kind, st->text_dim);
@@ -2112,19 +2113,15 @@ static void asset_inspector_body(dai_editor_ui *p) {
             dai_ui_rect_outline(p->ui, sx, sy, sw, 22.0f, 1.0f, st->panel_border);
         }
         if (dai_ui_button_fit(p->ui, p->inspect_dirty ? "Save material *" : "Save material")) {
-            char head[512];
-            std::snprintf(head, sizeof(head),
-                          "daidalos-material 1\ncolor %g %g %g\nroughness %g\n"
-                          "metallic %g\nemissive %g\n",
-                          (double)p->inspect_mat.color[0], (double)p->inspect_mat.color[1],
-                          (double)p->inspect_mat.color[2], (double)p->inspect_mat.roughness,
-                          (double)p->inspect_mat.metallic, (double)p->inspect_mat.emissive);
-            // A std::string rather than the fixed buffer it was, because the
-            // seam below appends to it: a Save that writes six lines back over
-            // a file that had ten is not a save, it is a deletion.
-            std::string text = head;
-            #include "dai_editor_ui_material_save.inl"
-            if (p->file_write && p->file_write(path.c_str(), text.c_str(), p->file_user)) {
+            // Into the file's own text, line by line: whatever this panel does
+            // not know - a newer key, a comment - is still there afterwards.
+            const dai_matfile_view &m = p->inspect_mat;
+            mat_set_line("color", mat_float_text(m.color[0]) + " " + mat_float_text(m.color[1]) + " " +
+                                  mat_float_text(m.color[2]));
+            mat_set_line("roughness", mat_float_text(m.roughness));
+            mat_set_line("metallic", mat_float_text(m.metallic));
+            mat_set_line("emissive", mat_float_text(m.emissive));
+            if (p->file_write && p->file_write(path.c_str(), p->inspect_text.data(), p->file_user)) {
                 p->inspect_dirty = 0;
                 p->inspect_loaded.clear();          // re-read it next frame
                 p->want_material_apply = 1;         // every object wearing it

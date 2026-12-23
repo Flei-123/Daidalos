@@ -88,6 +88,11 @@ struct TextureEntry {
 
 // Push constant block, must match the shaders. 96 bytes: still inside the
 // 128 byte guarantee, so no uniform buffer traffic per material switch.
+/* The bindings of set 1, see shaders/mesh.frag. */
+enum MaterialMap { MAP_BASE_COLOR, MAP_ORM, MAP_NORMAL, MAP_EMISSIVE, MAP_DETAIL, MATERIAL_MAPS };
+
+const float MAX_ANISOTROPY = 8.0f;     // past 8 taps the picture hardly changes
+
 struct MaterialPush {
     float base_color[4];   // rgb + alpha cutoff
     float emissive[4];     // rgb + flags as float
@@ -95,11 +100,12 @@ struct MaterialPush {
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, unused
+    float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, unused
 };
 
 struct MaterialEntry {
     MaterialPush p{};
-    uint32_t base_tex = 0, orm_tex = 0, normal_tex = 0, emissive_tex = 0;
+    dai_texture tex[MATERIAL_MAPS] = {};      // in the order of the bindings
     VkDescriptorSet set = VK_NULL_HANDLE;
     char name[48] = {0};
 };
@@ -421,6 +427,7 @@ void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
 /* A descriptor set bound to one texture, for draws that name a texture instead
  * of a material - the UI. Built on first use and cached on the entry. */
 VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex);
+void vk_material_forget_texture(dai_renderer *r, dai_texture tex);   // back to the default
 
 // ---- post processing (src/rhi_vulkan_post.cpp) ----------------------------
 

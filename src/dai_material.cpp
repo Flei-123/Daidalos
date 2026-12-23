@@ -66,11 +66,97 @@ const MapSlot MAP_SLOTS[] = {
     { "orm_map", &dai_matfile::orm_map },
     { "normal_map", &dai_matfile::normal_map },
     { "emissive_map", &dai_matfile::emissive_map },
+    { "detail_map", &dai_matfile::detail_map },
 };
 
-const MapSlot *map_slot(const std::string &key) {
-    for (const MapSlot &s : MAP_SLOTS) if (key == s.key) return &s;
-    return nullptr;
+// A number with its limits, or a switch. Clamped on the way in, not at every
+// use: a negative roughness reaching the renderer is a NaN three functions
+// later.
+struct Field {
+    const char *key;
+    float dai_matfile::*number;
+    float lo, hi;
+    int dai_matfile::*on;
+};
+
+const float NO_LIMIT = 1e30f;
+
+const Field SURFACE_FIELDS[] = {
+    { "roughness", &dai_matfile::roughness, 0.02f, 1.0f, nullptr },
+    { "metallic", &dai_matfile::metallic, 0.0f, 1.0f, nullptr },
+    { "emissive", &dai_matfile::emissive, 0.0f, NO_LIMIT, nullptr },
+};
+
+// How the maps are read; written below them.
+const Field MAP_FIELDS[] = {
+    { "normal_strength", &dai_matfile::normal_strength, 0.0f, 4.0f, nullptr },
+    { "triplanar", nullptr, 0.0f, 0.0f, &dai_matfile::triplanar },
+    { "triplanar_scale", &dai_matfile::triplanar_scale, -NO_LIMIT, NO_LIMIT, nullptr },
+    // below 1 the three projections wash into mud
+    { "triplanar_blend", &dai_matfile::triplanar_blend, 1.0f, 16.0f, nullptr },
+    { "mirror", &dai_matfile::mirror, 0.0f, 1.0f, nullptr },
+    { "detail_repeat", &dai_matfile::detail_repeat, -NO_LIMIT, 256.0f, nullptr },
+    { "detail_strength", &dai_matfile::detail_strength, 0.0f, 4.0f, nullptr },
+    { "anti_tile", nullptr, 0.0f, 0.0f, &dai_matfile::anti_tile },
+};
+
+float clamped(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+void read_field(const Field &f, const char *text, dai_matfile *m) {
+    if (!f.on) {
+        parse_floats(text, &(m->*(f.number)), 1);
+        m->*(f.number) = clamped(m->*(f.number), f.lo, f.hi);
+        return;
+    }
+    float v = 1.0f;                            // the key alone means on
+    parse_floats(text, &v, 1);
+    m->*(f.on) = v != 0.0f;
+}
+
+// A key nobody knows is from a newer editor. Skipped, not refused: a file that
+// will not open is worse than a field that is not understood.
+void read_line(const std::string &key, const char *rest, dai_matfile *m) {
+    if (key == "color") {
+        parse_floats(rest, &m->color.x, 3);
+        for (float *v : { &m->color.x, &m->color.y, &m->color.z }) *v = clamped(*v, 0.0f, 1.0f);
+        return;
+    }
+    for (const MapSlot &slot : MAP_SLOTS)
+        if (key == slot.key) std::snprintf(m->*(slot.path), DAI_MATFILE_PATH, "%s", rest_of_line(rest).c_str());
+    for (const Field &f : SURFACE_FIELDS) if (key == f.key) read_field(f, rest, m);
+    for (const Field &f : MAP_FIELDS) if (key == f.key) read_field(f, rest, m);
+}
+
+template <size_t N>
+void write_fields(const Field (&fields)[N], const dai_matfile &m, const dai_matfile *standard, std::string *text) {
+    for (const Field &f : fields) {
+        const float value = f.on ? (float)(m.*(f.on) != 0) : m.*(f.number);
+        if (standard && value == (f.on ? (float)(standard->*(f.on)) : standard->*(f.number))) continue;
+        *text += std::string(f.key) + " " + fstr(value) + "\n";
+    }
+}
+
+// With `standard` only what differs from it, which keeps the files short and an
+// existing project's diff empty; without it every key.
+std::string file_text(const dai_matfile &m, const dai_matfile *standard) {
+    std::string text = std::string(MAGIC) + " " + std::to_string(FORMAT_VERSION) + "\n";
+    const dai_vec3 c = m.color;
+    if (!standard || c.x != standard->color.x || c.y != standard->color.y || c.z != standard->color.z)
+        text += "color " + fstr(c.x) + " " + fstr(c.y) + " " + fstr(c.z) + "\n";
+    write_fields(SURFACE_FIELDS, m, standard, &text);
+    for (const MapSlot &slot : MAP_SLOTS)
+        if (!standard || (m.*(slot.path))[0]) text += std::string(slot.key) + " " + m.*(slot.path) + "\n";
+    write_fields(MAP_FIELDS, m, standard, &text);
+    return text;
+}
+
+size_t copy_out(const std::string &text, char *buf, size_t buf_size) {
+    if (buf && buf_size) {
+        const size_t n = text.size() < buf_size - 1 ? text.size() : buf_size - 1;
+        std::memcpy(buf, text.data(), n);
+        buf[n] = 0;
+    }
+    return text.size();
 }
 
 } // namespace
@@ -79,12 +165,11 @@ dai_matfile dai_matfile_default(void) {
     dai_matfile m{};
     m.color = dai_vec3{ 0.8f, 0.8f, 0.8f };
     m.roughness = 0.5f;
-    m.metallic = 0.0f;
-    m.emissive = 0.0f;
     m.normal_strength = 1.0f;
-    m.triplanar = 0;
     m.triplanar_scale = 1.0f;   /* one repeat per metre */
     m.triplanar_blend = 4.0f;
+    m.detail_repeat = 8.0f;
+    m.detail_strength = 1.0f;
     return m;
 }
 
@@ -104,112 +189,32 @@ dai_result dai_matfile_from_text(dai_matfile *out, const char *text, size_t len)
         if (!*p || *p == '\r' || *p == '#') continue;
         std::string key;
         const char *after = token(p, key);
-
-        if (!seen_header) {
-            // The header is not decoration: it is what stops a .txt that
-            // happens to be in the folder from loading as a material and
-            // silently painting something grey.
-            if (key != MAGIC) return DAI_ERR_FILE;
-            seen_header = true;
-            continue;
-        }
-        if      (key == "color")     parse_floats(after, &out->color.x, 3);
-        else if (key == "roughness") parse_floats(after, &out->roughness, 1);
-        else if (key == "metallic")  parse_floats(after, &out->metallic, 1);
-        else if (key == "emissive")  parse_floats(after, &out->emissive, 1);
-        else if (const MapSlot *slot = map_slot(key))
-            std::snprintf(out->*(slot->path), DAI_MATFILE_PATH, "%s", rest_of_line(after).c_str());
-        else if (key == "normal_strength") parse_floats(after, &out->normal_strength, 1);
-        else if (key == "triplanar") {
-            float v = 1.0f;                    // "triplanar" alone means on
-            parse_floats(after, &v, 1);
-            out->triplanar = v != 0.0f;
-        }
-        else if (key == "triplanar_scale") parse_floats(after, &out->triplanar_scale, 1);
-        else if (key == "triplanar_blend") parse_floats(after, &out->triplanar_blend, 1);
-        else if (key == "mirror")    parse_floats(after, &out->mirror, 1);
-        // Anything else is from a newer editor. Skipped, not refused: a file
-        // that will not open is worse than a field that is not understood.
+        if (seen_header) { read_line(key, after, out); continue; }
+        // The header is not decoration: it is what stops a .txt that happens
+        // to be in the folder from loading as a material and silently painting
+        // something grey.
+        if (key != MAGIC) return DAI_ERR_FILE;
+        seen_header = true;
     }
     if (!seen_header) return DAI_ERR_FILE;
-
-    // Clamped on the way in, not at every use. A negative roughness reaching
-    // the renderer is a NaN three functions later.
-    if (out->roughness < 0.02f) out->roughness = 0.02f;
-    if (out->roughness > 1.0f)  out->roughness = 1.0f;
-    if (out->metallic < 0.0f)   out->metallic = 0.0f;
-    if (out->metallic > 1.0f)   out->metallic = 1.0f;
-    if (out->emissive < 0.0f)   out->emissive = 0.0f;
-    if (out->mirror < 0.0f)     out->mirror = 0.0f;
-    if (out->mirror > 1.0f)     out->mirror = 1.0f;
-    if (out->normal_strength < 0.0f) out->normal_strength = 0.0f;
-    if (out->normal_strength > 4.0f) out->normal_strength = 4.0f;
-    // A tiling of zero metres is not a wish, it is a division by zero three
-    // functions later; a blend below 1 washes the three projections into mud.
-    if (out->triplanar_scale <= 0.0f) out->triplanar_scale = 1.0f;
-    if (out->triplanar_blend < 1.0f)  out->triplanar_blend = 1.0f;
-    if (out->triplanar_blend > 16.0f) out->triplanar_blend = 16.0f;
-    for (float *v : { &out->color.x, &out->color.y, &out->color.z })
-        *v = *v < 0.0f ? 0.0f : (*v > 1.0f ? 1.0f : *v);
+    // A repeat of nothing is not a wish, it is a division by zero later on.
+    const dai_matfile standard = dai_matfile_default();
+    if (out->triplanar_scale <= 0.0f) out->triplanar_scale = standard.triplanar_scale;
+    if (out->detail_repeat <= 0.0f) out->detail_repeat = standard.detail_repeat;
     return DAI_OK;
 }
 
 size_t dai_matfile_to_text(const dai_matfile *m, char *buf, size_t buf_size) {
     if (!m) return 0;
-    const dai_matfile d = dai_matfile_default();
-    std::string t;
-    char line[160];
-    std::snprintf(line, sizeof(line), "%s %d\n", MAGIC, FORMAT_VERSION);
-    t += line;
-    if (m->color.x != d.color.x || m->color.y != d.color.y || m->color.z != d.color.z) {
-        std::snprintf(line, sizeof(line), "color %s %s %s\n",
-                      fstr(m->color.x).c_str(), fstr(m->color.y).c_str(),
-                      fstr(m->color.z).c_str());
-        t += line;
-    }
-    if (m->roughness != d.roughness) {
-        std::snprintf(line, sizeof(line), "roughness %s\n", fstr(m->roughness).c_str());
-        t += line;
-    }
-    if (m->metallic != d.metallic) {
-        std::snprintf(line, sizeof(line), "metallic %s\n", fstr(m->metallic).c_str());
-        t += line;
-    }
-    if (m->emissive != d.emissive) {
-        std::snprintf(line, sizeof(line), "emissive %s\n", fstr(m->emissive).c_str());
-        t += line;
-    }
-    // The maps and the projection, and only when they say something. A
-    // material that has none of them writes exactly the file it wrote before
-    // this round, which is what keeps an existing project's diff empty.
-    for (const MapSlot &slot : MAP_SLOTS)
-        if ((m->*(slot.path))[0]) t += std::string(slot.key) + " " + m->*(slot.path) + "\n";
-    if (m->normal_strength != d.normal_strength) {
-        std::snprintf(line, sizeof(line), "normal_strength %s\n", fstr(m->normal_strength).c_str());
-        t += line;
-    }
-    if (m->triplanar != d.triplanar) {
-        std::snprintf(line, sizeof(line), "triplanar %d\n", m->triplanar ? 1 : 0);
-        t += line;
-    }
-    if (m->triplanar_scale != d.triplanar_scale) {
-        std::snprintf(line, sizeof(line), "triplanar_scale %s\n", fstr(m->triplanar_scale).c_str());
-        t += line;
-    }
-    if (m->triplanar_blend != d.triplanar_blend) {
-        std::snprintf(line, sizeof(line), "triplanar_blend %s\n", fstr(m->triplanar_blend).c_str());
-        t += line;
-    }
-    if (m->mirror != d.mirror) {
-        std::snprintf(line, sizeof(line), "mirror %s\n", fstr(m->mirror).c_str());
-        t += line;
-    }
-    if (buf && buf_size) {
-        size_t n = t.size() < buf_size - 1 ? t.size() : buf_size - 1;
-        std::memcpy(buf, t.data(), n);
-        buf[n] = 0;
-    }
-    return t.size();
+    const dai_matfile standard = dai_matfile_default();
+    return copy_out(file_text(*m, &standard), buf, buf_size);
+}
+
+// For CREATING a material: a new file that is one header line long is
+// technically correct and completely unhelpful - you open it to change the
+// colour and there is no colour line to change.
+size_t dai_matfile_to_text_full(const dai_matfile *m, char *buf, size_t buf_size) {
+    return m ? copy_out(file_text(*m, nullptr), buf, buf_size) : 0;
 }
 
 dai_result dai_matfile_load(dai_matfile *out, const char *path, char *err, size_t err_size) {
@@ -231,56 +236,14 @@ dai_result dai_matfile_load(dai_matfile *out, const char *path, char *err, size_
     return r;
 }
 
-// Every field, whether it differs from the default or not. Used when CREATING
-// a material: a new file that is one header line long is technically correct
-// and completely unhelpful - you open it to change the colour and there is no
-// colour line to change. Saving an EDITED material still writes the short form.
-size_t dai_matfile_to_text_full(const dai_matfile *m, char *buf, size_t buf_size) {
-    if (!m) return 0;
-    std::string t;
-    char line[160];
-    std::snprintf(line, sizeof(line), "%s %d\n", MAGIC, FORMAT_VERSION);
-    t += line;
-    std::snprintf(line, sizeof(line), "color %s %s %s\n",
-                  fstr(m->color.x).c_str(), fstr(m->color.y).c_str(),
-                  fstr(m->color.z).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "roughness %s\n", fstr(m->roughness).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "metallic %s\n", fstr(m->metallic).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "emissive %s\n", fstr(m->emissive).c_str());
-    t += line;
-    // The map slots are written EMPTY rather than left out: a new material is
-    // opened to be filled in, and a key that is not in the file is a key the
-    // author has to know the name of.
-    for (const MapSlot &slot : MAP_SLOTS) t += std::string(slot.key) + " " + m->*(slot.path) + "\n";
-    std::snprintf(line, sizeof(line), "normal_strength %s\n", fstr(m->normal_strength).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "triplanar %d\n", m->triplanar ? 1 : 0);
-    t += line;
-    std::snprintf(line, sizeof(line), "triplanar_scale %s\n", fstr(m->triplanar_scale).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "triplanar_blend %s\n", fstr(m->triplanar_blend).c_str());
-    t += line;
-    std::snprintf(line, sizeof(line), "mirror %s\n", fstr(m->mirror).c_str());
-    t += line;
-    if (buf && buf_size) {
-        size_t n = t.size() < buf_size - 1 ? t.size() : buf_size - 1;
-        std::memcpy(buf, t.data(), n);
-        buf[n] = 0;
-    }
-    return t.size();
-}
-
 dai_result dai_matfile_save(const dai_matfile *m, const char *path) {
     if (!m || !path || !*path) return DAI_ERR_INVALID_ARG;
-    std::string text(dai_matfile_to_text(m, nullptr, 0) + 1, '\0');
-    const size_t need = dai_matfile_to_text(m, &text[0], text.size());
+    const dai_matfile standard = dai_matfile_default();
+    const std::string text = file_text(*m, &standard);
     FILE *f = std::fopen(path, "wb");
     if (!f) return DAI_ERR_FILE;
-    size_t wrote = std::fwrite(text.data(), 1, need, f);
-    int ok = std::fclose(f) == 0 && wrote == need;
+    size_t wrote = std::fwrite(text.data(), 1, text.size(), f);
+    int ok = std::fclose(f) == 0 && wrote == text.size();
     return ok ? DAI_OK : DAI_ERR_FILE;
 }
 

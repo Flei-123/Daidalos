@@ -11,6 +11,7 @@
 #include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -113,6 +114,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkPhysicalDeviceFeatures has{};
     vkGetPhysicalDeviceFeatures(r->phys, &has);
     f2.features.textureCompressionBC = has.textureCompressionBC;
+    f2.features.samplerAnisotropy = has.samplerAnisotropy;
     r->block_compression = has.textureCompressionBC == VK_TRUE;
     uint32_t dext_n = 0;
     vkEnumerateDeviceExtensionProperties(r->phys, nullptr, &dext_n, nullptr);
@@ -247,36 +249,37 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     vkUpdateDescriptorSets(r->dev, 4, wr, 0, nullptr);
     vk_spot_shadow_unbind(r);
 
-    // ---- material descriptors: 4 samplers per material, parameters go in
+    // ---- material descriptors: the maps, one sampler each, parameters go in
     //      push constants so switching material is one bind and no upload
-    VkDescriptorSetLayoutBinding mb[4]{};
-    for (int i = 0; i < 4; ++i) {
+    VkDescriptorSetLayoutBinding mb[MATERIAL_MAPS]{};
+    for (uint32_t i = 0; i < MATERIAL_MAPS; ++i) {
         mb[i].binding = (uint32_t)i;
         mb[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         mb[i].descriptorCount = 1;
         mb[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     }
     VkDescriptorSetLayoutCreateInfo mlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    mlc.bindingCount = 4; mlc.pBindings = mb;
+    mlc.bindingCount = MATERIAL_MAPS; mlc.pBindings = mb;
     if (vkCreateDescriptorSetLayout(r->dev, &mlc, nullptr, &r->mat_dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("material descriptor layout failed"); }
     // Materials and the UI's per texture sets share this pool, so it has room
     // for both. A font atlas needs a set and belongs to no material.
     const uint32_t max_sets = DAI_MAX_MATERIALS + DAI_MAX_UI_TEXTURES;
-    VkDescriptorPoolSize mps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 * max_sets };
+    VkDescriptorPoolSize mps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MATERIAL_MAPS * max_sets };
     VkDescriptorPoolCreateInfo mpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     mpc.maxSets = max_sets; mpc.poolSizeCount = 1; mpc.pPoolSizes = &mps;
     if (vkCreateDescriptorPool(r->dev, &mpc, nullptr, &r->mat_pool) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("material descriptor pool failed"); }
 
-    VkPhysicalDeviceFeatures feats{};
-    vkGetPhysicalDeviceFeatures(r->phys, &feats);
     VkSamplerCreateInfo tsi{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     tsi.magFilter = tsi.minFilter = VK_FILTER_LINEAR;
     tsi.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
     tsi.addressModeU = tsi.addressModeV = tsi.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
     tsi.maxLod = VK_LOD_CLAMP_NONE;
-    tsi.anisotropyEnable = VK_FALSE;      // requested feature is optional, keep it simple
+    // Without it a floor or a road seen at a flat angle turns to mush a few
+    // metres away: one mip level has to serve a long, thin footprint.
+    tsi.anisotropyEnable = has.samplerAnisotropy;
+    tsi.maxAnisotropy = std::min(MAX_ANISOTROPY, props.limits.maxSamplerAnisotropy);
     if (vkCreateSampler(r->dev, &tsi, nullptr, &r->tex_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("texture sampler failed"); }
 

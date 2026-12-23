@@ -37,6 +37,10 @@
  *     triplanar_scale 2
  *     triplanar_blend 4
  *     mirror 0
+ *     detail_map Textures/grit_detail.png
+ *     detail_repeat 8
+ *     detail_strength 1
+ *     anti_tile 1
  *
  * The maps are paths relative to the project's Assets folder, exactly like
  * every other asset reference in the document - never a handle, so the file
@@ -78,6 +82,14 @@ typedef struct dai_matfile {
     float    triplanar_scale;  /* METRES per repeat, not a repeat count       */
     float    triplanar_blend;  /* 1 wide wash .. 16 hard edge, default 4      */
     float    mirror;           /* 0..1 dull reflection for glass and mirrors  */
+
+    /* Close-up grain: a "detail" .daitex, repeated within one repeat of the
+     * maps above. And a break in the repeat for soil, rock and other irregular
+     * surfaces, at twice the samples. */
+    char     detail_map[DAI_MATFILE_PATH];       /* linear lean x, y, brightness */
+    float    detail_repeat;                      /* default 8                */
+    float    detail_strength;                    /* 0 = off, default 1       */
+    int      anti_tile;                          /* 0 = plain repeat         */
 } dai_matfile;
 
 DAI_API dai_matfile dai_matfile_default(void);

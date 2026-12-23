@@ -39,6 +39,7 @@ layout(push_constant) uniform Mat {
     vec4 extra;
     vec4 uv;           // tiling xy, offset zw
     vec4 tri;          // triplanar on, 1/metres, blend sharpness, unused
+    vec4 detail;       // read by the fragment stage
 } M;
 
 layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;

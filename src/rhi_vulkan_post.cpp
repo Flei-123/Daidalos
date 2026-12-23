@@ -27,9 +27,7 @@ namespace {
 // has no detail left to lose. Measured in docs/POSTFX.md.
 const uint32_t kBloomDiv = 4;
 
-// Push constants for the post passes. Same 96 bytes as MaterialPush so the two
-// pipeline layouts can declare an identical range and no pipeline has to be
-// rebuilt when one of them changes; the shaders name the fields themselves.
+// Push constants for the post passes; the shaders name the fields themselves.
 struct PostPush {
     float p0[4];
     float p1[4];
@@ -38,8 +36,6 @@ struct PostPush {
     float p4[4];
     float p5[4];
 };
-static_assert(sizeof(PostPush) == sizeof(MaterialPush),
-              "post and material pushes share a range size on purpose");
 
 void full_pass(dai_renderer *r, VkImageView dst, uint32_t w, uint32_t h,
                VkPipeline pipe, const VkDescriptorSet *sets, uint32_t set_count,

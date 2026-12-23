@@ -100,17 +100,17 @@ static void check_uv_mapped(dai_renderer *r, const NormalTextures &maps) {
 static void check_projected(dai_renderer *r, const NormalTextures &maps) {
     Surface box = { DAI_MESH_BOX, dai_material_desc_default(), {} };
     box.material.flags = DAI_MAT_TRIPLANAR;
-    // front face: u = +x, v = +y, so green leans down
+    // front face: u = +x, v = -y as for a picture on the wall, so green leans up
     check_leans(r, "projected front red", box, maps, maps.red, kRight, kLeft);
-    check_leans(r, "projected front green", box, maps, maps.green, kBelow, kAbove);
-    // right face: u = -z, v = +y
+    check_leans(r, "projected front green", box, maps, maps.green, kAbove, kBelow);
+    // right face: u = -z, v = -y
     dai_render_camera(r, { 10, 0, 0 }, { 0, 0, 0 }, { 0, 1, 0 }, 30.0f, 0.1f, 100.0f);
     check_leans(r, "projected side red", box, maps, maps.red, { 0.8f, 0, -0.6f }, { 0.8f, 0, 0.6f });
-    check_leans(r, "projected side green", box, maps, maps.green, { 0.8f, -0.6f, 0 }, { 0.8f, 0.6f, 0 });
-    // top face: u = +x, v = -z, so green leans to +z
+    check_leans(r, "projected side green", box, maps, maps.green, { 0.8f, 0.6f, 0 }, { 0.8f, -0.6f, 0 });
+    // top face: u = +x, v = +z, so green leans to -z
     dai_render_camera(r, { 0, 10, 0 }, { 0, 0, 0 }, { 0, 0, -1 }, 30.0f, 0.1f, 100.0f);
     check_leans(r, "projected top red", box, maps, maps.red, { 0.6f, 0.8f, 0 }, { -0.6f, 0.8f, 0 });
-    check_leans(r, "projected top green", box, maps, maps.green, { 0, 0.8f, 0.6f }, { 0, 0.8f, -0.6f });
+    check_leans(r, "projected top green", box, maps, maps.green, { 0, 0.8f, -0.6f }, { 0, 0.8f, 0.6f });
 }
 
 static void check_water_mirror(dai_renderer *r, const NormalTextures &maps) {

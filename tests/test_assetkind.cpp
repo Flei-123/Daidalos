@@ -132,6 +132,18 @@ int main() {
         CHECK(back.normal_strength == 0.75f, "normal_strength came back as %g",
               (double)back.normal_strength);
 
+        // The detail map and the hidden repeat, there and back.
+        const char *close_up = "daidalos-material 1\ndetail_map textures/grit_detail.png\n"
+                               "detail_repeat 12\ndetail_strength 0.5\nanti_tile 1\n";
+        dai_matfile near_m{};
+        dai_matfile_from_text(&near_m, close_up, std::strlen(close_up));
+        CHECK(std::strcmp(near_m.detail_map, "textures/grit_detail.png") == 0 && near_m.detail_repeat == 12.0f &&
+              near_m.detail_strength == 0.5f && near_m.anti_tile == 1, "the detail keys were not read");
+        dai_matfile_to_text(&near_m, short_buf, sizeof(short_buf));
+        CHECK(std::strcmp(short_buf, close_up) == 0, "the detail keys were not written back:\n%s", short_buf);
+        CHECK(d.detail_repeat == 8.0f && d.detail_strength == 1.0f && d.anti_tile == 0 && d.detail_map[0] == 0,
+              "a fresh material has a detail map or hides its repeat");
+
         // A path with a space in it is one path, not two tokens.
         const char *spaced = "daidalos-material 1\nbase_color_map textures/old wall.png\n";
         dai_matfile sp{};
@@ -160,7 +172,8 @@ int main() {
         char full[2048];
         dai_matfile_to_text_full(&d, full, sizeof(full));
         CHECK(std::strstr(full, "triplanar_scale") && std::strstr(full, "base_color_map") &&
-              std::strstr(full, "normal_strength"),
+              std::strstr(full, "normal_strength") && std::strstr(full, "detail_map") &&
+              std::strstr(full, "anti_tile"),
               "a freshly created material does not offer the map and projection keys:\n%s", full);
 
         // And the four materials this project ships are readable, projected,

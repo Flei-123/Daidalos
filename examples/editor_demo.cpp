@@ -2301,12 +2301,13 @@ static int material_create(const char *rel, void *) {
     dai_matfile m = dai_matfile_default();
     // Written in full: a new material is something you open and change, and
     // the short form has nothing in it to change.
-    char text[1024];
-    size_t need = dai_matfile_to_text_full(&m, text, sizeof(text));
+    std::string text(dai_matfile_to_text_full(&m, nullptr, 0) + 1, '\0');
+    dai_matfile_to_text_full(&m, &text[0], text.size());
+    text.pop_back();                              // the terminator
     FILE *f = std::fopen(path, "wb");
     if (!f) return 0;
-    size_t wrote = std::fwrite(text, 1, need, f);
-    return (std::fclose(f) == 0 && wrote == need) ? 1 : 0;
+    size_t wrote = std::fwrite(text.data(), 1, text.size(), f);
+    return (std::fclose(f) == 0 && wrote == text.size()) ? 1 : 0;
 }
 
 // Every node that points at a .daimat gets that file's numbers. Called when a

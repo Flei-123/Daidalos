@@ -1,0 +1,250 @@
+// Daidalos - Vulkan backend: materials. One descriptor set with a sampler per
+// map; the numbers ride in push constants, so switching material costs one
+// descriptor bind and no buffer traffic.
+
+#include "rhi_vulkan.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+static void write_maps(dai_renderer *r, VkDescriptorSet set, const VkImageView views[MATERIAL_MAPS]) {
+    VkDescriptorImageInfo info[MATERIAL_MAPS]{};
+    VkWriteDescriptorSet w[MATERIAL_MAPS]{};
+    for (uint32_t i = 0; i < MATERIAL_MAPS; ++i) {
+        info[i] = { r->tex_sampler, views[i], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        w[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        w[i].dstSet = set; w[i].dstBinding = i; w[i].descriptorCount = 1;
+        w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        w[i].pImageInfo = &info[i];
+    }
+    vkUpdateDescriptorSets(r->dev, MATERIAL_MAPS, w, 0, nullptr);
+}
+
+// A descriptor set that points at ONE texture, for draws that name a texture
+// rather than a material - which is what the UI does.
+//
+// This used to be faked by scanning the material table for something that
+// happened to use the same texture, falling back to material 0 when nothing
+// did. A font atlas is created directly and belongs to no material, so it
+// always hit that fallback and every glyph was drawn with the default white
+// texture: text came out as rows of solid white boxes, on every platform. It
+// survived because the UI tests count vertices and nobody looked at the
+// screenshots.
+//
+// The set is built once per texture and kept on the entry.
+VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex) {
+    if (!r || tex >= r->textures.size()) tex = 0;
+    TextureEntry &t = r->textures[tex];
+    if (t.ui_set != VK_NULL_HANDLE) return t.ui_set;
+    if (t.view == VK_NULL_HANDLE) return VK_NULL_HANDLE;
+
+    VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    ai.descriptorPool = r->mat_pool;
+    ai.descriptorSetCount = 1;
+    ai.pSetLayouts = &r->mat_dsl;
+    if (vkAllocateDescriptorSets(r->dev, &ai, &t.ui_set) != VK_SUCCESS) {
+        t.ui_set = VK_NULL_HANDLE;
+        return VK_NULL_HANDLE;
+    }
+
+    // The UI samples only the first binding, but all of them must be written or
+    // the set is incomplete and validation objects.
+    VkImageView views[MATERIAL_MAPS];
+    std::fill_n(views, MATERIAL_MAPS, t.view);
+    write_maps(r, t.ui_set, views);
+    return t.ui_set;
+}
+
+static bool build_material_set(dai_renderer *r, MaterialEntry &m) {
+    // Rewrite an existing set rather than allocating a second one. Swapping a
+    // texture used to leak a set per call, and the pool is a fixed size - a
+    // few hundred material edits in an editor would run it dry.
+    if (m.set == VK_NULL_HANDLE) {
+        VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+        ai.descriptorPool = r->mat_pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->mat_dsl;
+        if (vkAllocateDescriptorSets(r->dev, &ai, &m.set) != VK_SUCCESS) return false;
+    }
+
+    VkImageView views[MATERIAL_MAPS];
+    for (uint32_t i = 0; i < MATERIAL_MAPS; ++i)
+        views[i] = r->textures[m.tex[i] < r->textures.size() ? m.tex[i] : 0].view;
+    write_maps(r, m.set, views);
+    return true;
+}
+
+// Which maps there are, for the shader: an empty slot holds the white default.
+static void count_maps(MaterialEntry &m) {
+    const bool any = std::any_of(m.tex, m.tex + MATERIAL_MAPS, [](dai_texture t) { return t != 0; });
+    m.p.extra[1] = any ? 1.0f : 0.0f;
+    m.p.extra[2] = m.tex[MAP_NORMAL] ? 1.0f : 0.0f;
+    if (!m.tex[MAP_DETAIL]) m.p.detail[1] = 0.0f;
+}
+
+static float or_default(float value, float fallback) { return value > 0.0f ? value : fallback; }
+
+// The numbers of a material as the shader wants them. Metres per repeat go in,
+// the RECIPROCAL comes out: a division per pixel per map for a number that
+// changes once per material is a division too many.
+static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
+    const bool anti_tile = (d.flags & DAI_MAT_ANTI_TILE) != 0, projected = (d.flags & DAI_MAT_TRIPLANAR) != 0;
+    m.p = {
+        { d.base_color.x, d.base_color.y, d.base_color.z, d.alpha_cutoff },
+        { d.emissive.x, d.emissive.y, d.emissive.z, (float)d.flags },
+        { d.metallic, or_default(d.roughness, 1.0f), d.normal_strength, d.mirror },
+        { d.occlusion, 0.0f, 0.0f, 0.0f },
+        { or_default(d.uv_scale.x, 1.0f), or_default(d.uv_scale.y, 1.0f), d.uv_offset.x, d.uv_offset.y },
+        { projected ? 1.0f : 0.0f, 1.0f / or_default(d.triplanar_scale, 1.0f),
+          std::clamp(or_default(d.triplanar_blend, 4.0f), 1.0f, 16.0f), 0.0f },
+        { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, 0.0f },
+    };
+    count_maps(m);
+    if (d.name) std::snprintf(m.name, sizeof(m.name), "%s", d.name);
+}
+
+static void fill_maps(dai_texture out[MATERIAL_MAPS], const dai_material_desc &d) {
+    out[MAP_BASE_COLOR] = d.base_color_tex;
+    out[MAP_ORM] = d.orm_tex;
+    out[MAP_NORMAL] = d.normal_tex;
+    out[MAP_EMISSIVE] = d.emissive_tex;
+    out[MAP_DETAIL] = d.detail_tex;
+}
+
+// Without this, destroying a texture leaves a dangling image view in a set the
+// next frame will bind - which is a validation error at best and a GPU fault
+// at worst.
+void vk_material_forget_texture(dai_renderer *r, dai_texture tex) {
+    for (MaterialEntry &m : r->materials) {
+        if (std::find(m.tex, m.tex + MATERIAL_MAPS, tex) == m.tex + MATERIAL_MAPS) continue;
+        std::replace(m.tex, m.tex + MATERIAL_MAPS, tex, (dai_texture)0);
+        count_maps(m);
+        build_material_set(r, m);
+    }
+}
+
+extern "C" {
+
+void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
+    if (!r || !mat || mat >= r->materials.size()) return;  // 0 is the default
+    MaterialEntry &m = r->materials[mat];
+    if (!m.set) return;
+    std::fill_n(m.tex, MATERIAL_MAPS, (dai_texture)0);
+    m.name[0] = 0;
+    // The descriptor set is kept and rewritten on reuse: allocating from the
+    // pool is the part that is capped, freeing it back is not worth the
+    // bookkeeping when the slot is about to be handed out again.
+    r->free_materials.push_back(mat);
+}
+
+uint32_t dai_render_material_count(dai_renderer *r) { return r ? (uint32_t)r->materials.size() : 0; }
+
+dai_material_desc dai_material_desc_default(void) {
+    dai_material_desc d{};
+    d.base_color = { 1, 1, 1 };
+    d.metallic = 0.0f;
+    d.roughness = 1.0f;
+    d.normal_strength = 1.0f;
+    d.occlusion = 1.0f;
+    d.uv_scale = { 1.0f, 1.0f };
+    d.uv_offset = { 0.0f, 0.0f };
+    d.triplanar_scale = 1.0f;      /* one repeat per metre                     */
+    d.triplanar_blend = 4.0f;      /* hides the corner without smearing        */
+    d.detail_repeat = DAI_DETAIL_REPEAT;
+    d.detail_strength = 1.0f;
+    return d;
+}
+
+dai_material dai_render_material_create(dai_renderer *r, const dai_material_desc *desc) {
+    if (!r || !desc) return 0;
+    MaterialEntry m{};
+    fill_maps(m.tex, *desc);
+    fill_push(m, *desc);
+    // A recycled slot already owns a descriptor set; reusing it is what keeps
+    // repeated model loads from exhausting the pool.
+    if (!r->free_materials.empty()) {
+        uint32_t slot = r->free_materials.back();
+        r->free_materials.pop_back();
+        m.set = r->materials[slot].set;
+        r->materials[slot] = m;
+        if (!build_material_set(r, r->materials[slot])) {
+            std::snprintf(r->err, sizeof(r->err), "rebinding a recycled material failed");
+            return 0;
+        }
+        return (dai_material)slot;
+    }
+    if (!build_material_set(r, m)) {
+        std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
+        return 0;
+    }
+    r->materials.push_back(m);
+    return (dai_material)(r->materials.size() - 1);
+}
+
+dai_result dai_render_material_update(dai_renderer *r, dai_material mat,
+                                      const dai_material_desc *desc) {
+    if (!r || !desc) return DAI_ERR_INVALID_ARG;
+    if (mat >= r->materials.size()) return DAI_ERR_NOT_FOUND;
+    MaterialEntry &m = r->materials[mat];
+
+    // Textures unchanged -> the descriptor set stays valid and this is a pure
+    // memory write. That is the fast path, and it is the one an animated
+    // uv_offset takes every single frame.
+    dai_texture maps[MATERIAL_MAPS];
+    fill_maps(maps, *desc);
+    const bool same_maps = std::equal(maps, maps + MATERIAL_MAPS, m.tex);
+    std::copy_n(maps, MATERIAL_MAPS, m.tex);
+    fill_push(m, *desc);
+    if (same_maps) return DAI_OK;
+
+    // The set is rewritten in place, so a frame that is still reading it has to
+    // be done first. Only textures need this - the scalars travel in a push
+    // constant and never touch a descriptor.
+    vkDeviceWaitIdle(r->dev);
+    if (build_material_set(r, m)) return DAI_OK;
+    std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
+    return DAI_ERR_OUT_OF_MEMORY;
+}
+
+void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_t cols, uint32_t rows) {
+    if (!r) return;
+    if (!tex || tex >= r->textures.size()) {
+        r->particle_material = 0;
+        r->particle_atlas[0] = r->particle_atlas[1] = 1.0f;
+        r->particle_atlas[2] = 0.0f;
+        return;
+    }
+    dai_material_desc d = dai_material_desc_default();
+    d.base_color_tex = tex;
+    d.name = "particle_atlas";
+    dai_material m = dai_render_material_create(r, &d);
+    r->particle_material = m;
+    r->particle_atlas[0] = cols ? (float)cols : 1.0f;
+    r->particle_atlas[1] = rows ? (float)rows : 1.0f;
+    r->particle_atlas[2] = 1.0f;
+}
+
+} // extern "C"
+
+// Called once during renderer creation: a 1x1 white texture, a flat normal
+// map, and the default material - so every code path has something valid to
+// bind and "no texture" never becomes a special case in the shader.
+bool vk_init_default_material(dai_renderer *r) {
+    const uint8_t white[4] = { 255, 255, 255, 255 };
+    const uint8_t flat[4]  = { 128, 128, 255, 255 };
+    // note: the first texture legitimately gets handle 0, so success is
+    // checked through the registry, not through the returned handle
+    dai_render_texture_create(r, white, 1, 1, 0);                       // 0: white
+    dai_render_texture_create(r, flat, 1, 1, 0);                        // 1: flat normal
+    if (r->textures.size() < 2) return false;
+    dai_material_desc d = dai_material_desc_default();
+    d.name = "default";
+    MaterialEntry m{};
+    // build material 0 by hand so it gets index 0 even if creation order changes
+    m.p.base_color[0] = m.p.base_color[1] = m.p.base_color[2] = 1.0f;
+    m.p.scalars[1] = 1.0f; m.p.scalars[2] = 1.0f; m.p.scalars[3] = 0.0f;
+    m.p.extra[0] = 1.0f;
+    std::snprintf(m.name, sizeof(m.name), "default");
+    if (!build_material_set(r, m)) return false;
+    r->materials.push_back(m);
+    return true;
+}

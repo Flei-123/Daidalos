@@ -59,7 +59,7 @@ struct dai_material_host_entry {
     dai_material mat = 0;        // the handle every node with this path wears
     dai_matfile  file{};
     long         stamp = 0;      // of the .daimat itself
-    long         map_stamp = 0;  // of its three maps together
+    long         map_stamp = 0;  // of its maps together
 };
 
 // One cache for the whole process. The seam is called once per frame by one
@@ -117,7 +117,7 @@ static dai_texture dai_material_host_texture(const dai_ext_host *h,
     return t.tex;
 }
 
-struct dai_material_host_maps { dai_texture base, orm, normal, emissive; };
+struct dai_material_host_maps { dai_texture base, orm, normal, emissive, detail; };
 
 static dai_material_host_maps dai_material_host_load_maps(const dai_ext_host *h, const dai_matfile &m,
                                                           long *stamp) {
@@ -126,6 +126,7 @@ static dai_material_host_maps dai_material_host_load_maps(const dai_ext_host *h,
     maps.orm = dai_material_host_texture(h, m.orm_map, DAI_TEXTURE_DATA_MAP, stamp);
     maps.normal = dai_material_host_texture(h, m.normal_map, DAI_TEXTURE_NORMAL_MAP, stamp);
     maps.emissive = dai_material_host_texture(h, m.emissive_map, DAI_TEXTURE_COLOR_MAP, stamp);
+    maps.detail = dai_material_host_texture(h, m.detail_map, DAI_TEXTURE_DATA_MAP, stamp);
     return maps;
 }
 
@@ -143,7 +144,10 @@ static dai_material_desc dai_material_host_desc(const dai_matfile &m, const char
     d.orm_tex = maps.orm;
     d.normal_tex = maps.normal;
     d.emissive_tex = maps.emissive;
-    d.flags = m.triplanar ? (uint32_t)DAI_MAT_TRIPLANAR : 0u;
+    d.detail_tex = maps.detail;
+    d.detail_repeat = m.detail_repeat;
+    d.detail_strength = m.detail_strength;
+    d.flags = (m.triplanar ? (uint32_t)DAI_MAT_TRIPLANAR : 0u) | (m.anti_tile ? (uint32_t)DAI_MAT_ANTI_TILE : 0u);
     d.triplanar_scale = m.triplanar_scale;
     d.triplanar_blend = m.triplanar_blend;
     d.mirror = m.mirror;
