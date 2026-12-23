@@ -117,13 +117,14 @@ TriMesh level_of(const TriMesh &full, size_t target) {
 
 void build_lods(const std::vector<double> &ratios, Model &out) {
     for (double ratio : ratios) {
-        std::vector<Surface> level;
+        Level level;
+        level.ratio = ratio;
         for (const Surface &full : out.surfaces) {
             Surface s;
             s.name = full.name;
             const size_t target = std::max<size_t>(4, std::llround(full.mesh.triangle_count() * ratio));
             s.mesh = level_of(full.mesh, target);
-            level.push_back(std::move(s));
+            level.surfaces.push_back(std::move(s));
         }
         out.lods.push_back(std::move(level));
     }

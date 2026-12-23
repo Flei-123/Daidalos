@@ -1,5 +1,5 @@
-// Model -> glTF: skeleton, skinned meshes, textures and clips. Levels of
-// detail go to sibling files (<name>.lod1.glb, ...).
+// Model -> glTF: skeleton, skinned meshes with their levels of detail,
+// textures and clips, all in one file.
 #include "asset.hpp"
 
 #include "dai_gltf_scene.hpp"
@@ -72,8 +72,9 @@ void add_skeleton(daigltf::Scene &scene, const Skeleton &sk) {
     scene.skins.push_back(skin);
 }
 
-void add_surfaces(daigltf::Scene &scene, const Model &model, const std::vector<Surface> &surfaces,
-                  Buffers &buffers) {
+/* Adds one level as a mesh with a node of its own and returns the node. */
+int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surface> &surfaces,
+              const std::vector<int> &materials, Buffers &buffers) {
     daigltf::Mesh mesh;
     mesh.name = model.name;
     for (size_t i = 0; i < surfaces.size(); ++i) {
@@ -84,7 +85,7 @@ void add_surfaces(daigltf::Scene &scene, const Model &model, const std::vector<S
         p.vertex_count = static_cast<uint32_t>(s.mesh.pos.size());
         p.indices = s.mesh.idx.data();
         p.index_count = static_cast<uint32_t>(s.mesh.idx.size());
-        p.material = add_material(scene, model.surfaces[i]);
+        p.material = materials[i];
         p.uv = !s.mesh.uv.empty();
         p.skinned = !s.mesh.skin.empty() && !model.skeleton.empty();
         mesh.primitives.push_back(p);
@@ -95,6 +96,22 @@ void add_surfaces(daigltf::Scene &scene, const Model &model, const std::vector<S
     node.skin = model.skeleton.empty() ? -1 : 0;
     scene.meshes.push_back(mesh);
     scene.nodes.push_back(node);
+    return static_cast<int>(scene.nodes.size()) - 1;
+}
+
+/* A level with a fraction of the triangles takes over at about that fraction
+ * of the view height; a little later, so that the switch is not seen. */
+const double kScreenPerRatio = 0.8;
+
+void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
+    std::vector<int> materials;
+    for (const Surface &s : model.surfaces) materials.push_back(add_material(scene, s));
+    const int full = add_level(scene, model, model.surfaces, materials, buffers);
+    for (const Level &level : model.lods) {
+        const int node = add_level(scene, model, level.surfaces, materials, buffers);
+        scene.nodes[full].lods.push_back(node);
+        scene.nodes[full].lod_screen.push_back(static_cast<float>(level.ratio * kScreenPerRatio));
+    }
 }
 
 void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips) {
@@ -113,30 +130,16 @@ void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips) {
     }
 }
 
-bool write_one(const Model &model, const std::vector<Surface> &surfaces, const std::string &path,
-               std::string *err) {
-    daigltf::Scene scene;
-    Buffers buffers;
-    if (!model.skeleton.empty()) add_skeleton(scene, model.skeleton);
-    add_surfaces(scene, model, surfaces, buffers);
-    add_clips(scene, model.clips);
-    return daigltf::write_glb(path.c_str(), scene, err);
-}
-
-std::string lod_path(const std::string &path, size_t level) {
-    const size_t dot = path.rfind(".glb");
-    const std::string stem = dot == std::string::npos ? path : path.substr(0, dot);
-    return stem + ".lod" + std::to_string(level) + ".glb";
-}
-
 } // namespace
 
 bool export_model(const Model &model, const std::string &path, std::string *err) {
     if (model.surfaces.empty()) return fail(err, "the model has no surfaces");
-    if (!write_one(model, model.surfaces, path, err)) return false;
-    for (size_t i = 0; i < model.lods.size(); ++i)
-        if (!write_one(model, model.lods[i], lod_path(path, i + 1), err)) return false;
-    return true;
+    daigltf::Scene scene;
+    Buffers buffers;
+    if (!model.skeleton.empty()) add_skeleton(scene, model.skeleton);
+    add_surfaces(scene, model, buffers);
+    add_clips(scene, model.clips);
+    return daigltf::write_glb(path.c_str(), scene, err);
 }
 
 } // namespace daimodel

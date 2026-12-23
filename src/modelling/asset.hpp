@@ -41,6 +41,12 @@ struct Surface {
     V3          emissive = v3(0, 0, 0);
 };
 
+/* The model again with fewer triangles; textures come from the full one. */
+struct Level {
+    double               ratio = 1;   /* of the full triangle count */
+    std::vector<Surface> surfaces;    /* same order as Model::surfaces */
+};
+
 struct PartReport {
     std::string name;
     size_t      high_triangles = 0;
@@ -52,7 +58,7 @@ struct Model {
     Skeleton                          skeleton;
     std::vector<Clip>                 clips;
     std::vector<Surface>              surfaces;
-    std::vector<std::vector<Surface>> lods;    /* per level: the reduced meshes, textures shared */
+    std::vector<Level>                lods;    /* finest first */
     std::vector<PartReport>           parts;
 };
 

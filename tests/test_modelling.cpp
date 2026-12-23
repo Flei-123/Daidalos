@@ -8,6 +8,7 @@
 #include "modelling/shapes.hpp"
 #include "modelling/simplify.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -226,6 +227,10 @@ std::vector<uint8_t> file_bytes(const std::string &path) {
     return out;
 }
 
+bool contains(const std::vector<uint8_t> &bytes, const std::string &text) {
+    return std::search(bytes.begin(), bytes.end(), text.begin(), text.end()) != bytes.end();
+}
+
 void test_same_recipe_same_bytes() {
     const std::string recipe = small_creature();
     const std::string paths[2] = { "build/modelling_a.glb", "build/modelling_b.glb" };
@@ -239,15 +244,18 @@ void test_same_recipe_same_bytes() {
     }
     const std::vector<uint8_t> a = file_bytes(paths[0]), b = file_bytes(paths[1]);
     CHECK(!a.empty() && a == b, "two builds differ (%zu / %zu bytes)", a.size(), b.size());
-    CHECK(!file_bytes("build/modelling_a.lod1.glb").empty(), "the LOD file is missing");
+    CHECK(contains(a, "\"MSFT_lod\":{\"ids\":["), "the file carries no levels of detail");
+    CHECK(file_bytes("build/modelling_a.lod1.glb").empty(), "levels of detail went to a file of their own");
 
     char *report = nullptr;
     CHECK(dai_modelling_check_file(paths[0].c_str(), &report, err, sizeof(err)) == DAI_OK, "%s", err);
     CHECK(report && std::string(report).find("\"open_edges\":0") != std::string::npos, "the file check failed");
+    const std::string text = report ? report : "";
+    size_t meshes = 0;
+    for (size_t at = text.find("\"check\":"); at != std::string::npos; at = text.find("\"check\":", at + 1)) ++meshes;
+    CHECK(meshes == 2, "the check saw %zu meshes, levels of detail are not meshes of their own", meshes);
     dai_modelling_free(report);
-    for (const char *name : { "build/modelling_a.glb", "build/modelling_b.glb", "build/modelling_a.lod1.glb",
-                              "build/modelling_b.lod1.glb" })
-        std::remove(name);
+    for (const std::string &path : paths) std::remove(path.c_str());
 }
 
 void test_bad_recipes_are_refused() {
@@ -256,6 +264,7 @@ void test_bad_recipes_are_refused() {
         R"({"parts":[{"shape":{"type":"blob"}}]})",
         R"({"parts":[{"material":"nope","shape":{"type":"box"}}]})",
         R"({"materials":{"m":{"emissive":[1,1,1]}},"parts":[{"material":"m","shape":{"type":"box"}}]})",
+        R"({"parts":[{"shape":{"type":"box"}}],"lods":[0.2,0.5]})",
         "not json",
     };
     for (const char *recipe : bad) {

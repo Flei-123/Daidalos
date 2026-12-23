@@ -1,4 +1,4 @@
-#include "dai_gltf_common.hpp"
+#include "dai_gltf_mesh.hpp"
 
 // ---------------------------------------------------------------- model
 
@@ -51,6 +51,53 @@ struct dai_model {
     std::vector<M4> world;                  // scratch, one per raw node
     dai_model_info info{};
 };
+
+namespace {
+
+struct Prim {
+    dai_mesh     mesh;
+    dai_material material;
+    uint32_t     tris, verts;
+    float        lo[3], hi[3];   // local AABB, for real bounds
+};
+
+void measure(const Geometry &g, Prim &out) {
+    for (int k = 0; k < 3; ++k) { out.lo[k] = 1e30f; out.hi[k] = -1e30f; }
+    for (const dai_vertex &v : g.vertices) {
+        const float q[3] = { v.position.x, v.position.y, v.position.z };
+        for (int k = 0; k < 3; ++k) { out.lo[k] = fminf(out.lo[k], q[k]); out.hi[k] = fmaxf(out.hi[k], q[k]); }
+    }
+    out.tris = (uint32_t)(g.indices.size() / 3);
+    out.verts = (uint32_t)g.vertices.size();
+}
+
+// Primitive `slot` of a mesh, together with the same primitive of its coarser
+// versions.
+bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable::Level> &coarser, size_t slot,
+                    const Value &prim, Prim &out) {
+    Geometry geometry[DAI_MAX_LOD_LEVELS];
+    dai_mesh_lod_level levels[DAI_MAX_LOD_LEVELS] = {};
+    uint32_t count = 0;
+    auto add = [&](const Value &source, float screen_size) {
+        Geometry &g = geometry[count];
+        if (!read_geometry(ld, &source, g)) return false;
+        levels[count++] = { g.vertices.data(), (uint32_t)g.vertices.size(), g.indices.data(),
+                            (uint32_t)g.indices.size(), screen_size };
+        return true;
+    };
+    if (!add(prim, 0.0f)) return false;
+    for (const LodTable::Level &level : coarser) {
+        const Value *list = meshes.at((size_t)level.mesh)->get("primitives");
+        const Value *source = list ? list->at(slot) : nullptr;
+        if (!has_triangles(source)) break;
+        if (!add(*source, level.screen_size)) return false;
+    }
+    measure(geometry[0], out);
+    out.mesh = dai_render_mesh_create_lods(ld.r, levels, count);
+    return true;
+}
+
+} // namespace
 
 extern "C" {
 
@@ -222,88 +269,20 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     }
 
     // ---- meshes: one renderer mesh per primitive
-    struct Prim { dai_mesh mesh; dai_material material; uint32_t tris; uint32_t verts;
-                  float lo[3]; float hi[3]; };   // local AABB, for real bounds
+    const LodTable lods(*ld.root);
     std::vector<std::vector<Prim>> mesh_prims;
     uint32_t total_tris = 0, total_verts = 0;
     if (const Value *meshes = ld.root->get("meshes")) {
         for (size_t i = 0; i < meshes->size(); ++i) {
-            const Value *mesh = meshes->at(i);
             std::vector<Prim> prims;
-            const Value *plist = mesh->get("primitives");
+            const Value *plist = lods.is_level_mesh(i) ? nullptr : meshes->at(i)->get("primitives");
             for (size_t p = 0; plist && p < plist->size(); ++p) {
-                const Value *prim = plist->at(p);
-                if (prim->int_at("mode", 4) != 4) continue;          // triangles only
-                const Value *attrs = prim->get("attributes");
-                if (!attrs) continue;
-                int a_pos = attrs->int_at("POSITION", -1);
-                int a_nrm = attrs->int_at("NORMAL", -1);
-                int a_uv  = attrs->int_at("TEXCOORD_0", -1);
-                int a_jnt = attrs->int_at("JOINTS_0", -1);
-                int a_wgt = attrs->int_at("WEIGHTS_0", -1);
-                if (a_pos < 0) continue;
-
-                std::vector<float> pos, nrm, uv, jnt, wgt;
-                size_t vcount = 0;
-                if (!ld.read_accessor_float(a_pos, 3, pos, &vcount)) return nullptr;
-                if (a_nrm >= 0) ld.read_accessor_float(a_nrm, 3, nrm, nullptr);
-                if (a_uv  >= 0) ld.read_accessor_float(a_uv,  2, uv,  nullptr);
-                // joints arrive as unsigned bytes or shorts, weights as floats or
-                // normalised integers; read_accessor_float handles both
-                if (a_jnt >= 0) ld.read_accessor_float(a_jnt, 4, jnt, nullptr);
-                if (a_wgt >= 0) ld.read_accessor_float(a_wgt, 4, wgt, nullptr);
-
-                std::vector<uint32_t> idx;
-                int a_idx = prim->int_at("indices", -1);
-                if (a_idx >= 0) { if (!ld.read_indices(a_idx, idx)) return nullptr; }
-                else { idx.resize(vcount); for (size_t k = 0; k < vcount; ++k) idx[k] = (uint32_t)k; }
-
-                std::vector<dai_vertex> verts(vcount);
-                for (size_t v = 0; v < vcount; ++v) {
-                    verts[v].position = { pos[v*3], pos[v*3+1], pos[v*3+2] };
-                    verts[v].normal = nrm.size() ? dai_vec3{ nrm[v*3], nrm[v*3+1], nrm[v*3+2] } : dai_vec3{ 0, 1, 0 };
-                    verts[v].cap = 0.0f;
-                    verts[v].u = uv.size() ? uv[v*2] : 0.0f;
-                    verts[v].v = uv.size() ? uv[v*2+1] : 0.0f;
-                    if (jnt.size() >= (v + 1) * 4 && wgt.size() >= (v + 1) * 4) {
-                        float sum = 0.0f;
-                        for (int k = 0; k < 4; ++k) {
-                            int idx = (int)(jnt[v*4 + (size_t)k] + 0.5f);
-                            verts[v].joints[k] = (uint8_t)(idx < 0 ? 0 : (idx > 255 ? 255 : idx));
-                            verts[v].weights[k] = wgt[v*4 + (size_t)k];
-                            sum += verts[v].weights[k];
-                        }
-                        // exporters are not always exact; the shader divides by the
-                        // sum anyway, but normalising here keeps the data honest
-                        if (sum > 1e-6f) for (int k = 0; k < 4; ++k) verts[v].weights[k] /= sum;
-                    }
-                }
-                // no normals in the file: flat shade from the triangles
-                if (nrm.empty()) {
-                    for (size_t t = 0; t + 2 < idx.size(); t += 3) {
-                        dai_vertex &A = verts[idx[t]], &B = verts[idx[t+1]], &C = verts[idx[t+2]];
-                        float e1[3] = { B.position.x-A.position.x, B.position.y-A.position.y, B.position.z-A.position.z };
-                        float e2[3] = { C.position.x-A.position.x, C.position.y-A.position.y, C.position.z-A.position.z };
-                        float n[3] = { e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0] };
-                        float len = sqrtf(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
-                        if (len > 1e-12f) { n[0]/=len; n[1]/=len; n[2]/=len; }
-                        A.normal = B.normal = C.normal = { n[0], n[1], n[2] };
-                    }
-                }
-
+                if (!has_triangles(plist->at(p))) continue;
                 Prim pr{};
-                pr.lo[0] = pr.lo[1] = pr.lo[2] = 1e30f;
-                pr.hi[0] = pr.hi[1] = pr.hi[2] = -1e30f;
-                for (size_t v = 0; v < vcount; ++v) {
-                    const float *q = &pos[v * 3];
-                    for (int k = 0; k < 3; ++k) { if (q[k] < pr.lo[k]) pr.lo[k] = q[k]; if (q[k] > pr.hi[k]) pr.hi[k] = q[k]; }
-                }
-                pr.mesh = dai_render_mesh_create(r, verts.data(), (uint32_t)verts.size(), idx.data(), (uint32_t)idx.size());
+                if (!load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), pr)) return nullptr;
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
-                int mat = prim->int_at("material", -1);
+                int mat = plist->at(p)->int_at("material", -1);
                 pr.material = (mat >= 0 && (size_t)mat < materials.size()) ? materials[(size_t)mat] : 0;
-                pr.tris = (uint32_t)(idx.size() / 3);
-                pr.verts = (uint32_t)vcount;
                 total_tris += pr.tris;
                 total_verts += pr.verts;
                 prims.push_back(pr);
@@ -401,6 +380,8 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
 
     const Value *nodes = ld.root->get("nodes");
     std::vector<char> visited(nodes ? nodes->size() : 0, 0);
+    // coarser levels are drawn through the mesh they belong to
+    for (size_t i = 0; i < visited.size(); ++i) visited[i] = lods.is_level_node(i);
 
     struct Walker {
         Loader &ld; const Value *nodes; dai_model *model;

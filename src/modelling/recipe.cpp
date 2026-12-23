@@ -29,6 +29,8 @@ bool read_recipe(const Json &root, Recipe &out, std::string *err) {
     for (size_t i = 0; lods && i < lods->size(); ++i) {
         const double ratio = lods->at(i)->num();
         if (ratio <= 0 || ratio >= 1) return fail(err, "lods are triangle ratios between 0 and 1");
+        if (i > 0 && ratio >= out.lod_ratios.back()) return fail(err, "lods must get smaller from level to level");
+        if (i + 1 >= DAI_MAX_LOD_LEVELS) return fail(err, "too many lods, the renderer holds three");
         out.lod_ratios.push_back(ratio);
     }
     return true;

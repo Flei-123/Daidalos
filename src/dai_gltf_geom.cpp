@@ -9,7 +9,7 @@
 // External .bin sidecars are refused on purpose: resolving them is the asset
 // layer's job, and it has the mount table. A tool gets one self contained file.
 
-#include "dai_gltf_common.hpp"
+#include "dai_gltf_mesh.hpp"
 
 #include <cstdlib>
 
@@ -79,53 +79,30 @@ uint32_t dai_gltf_read_geometry(const void *data, size_t size, dai_mesh_data *ou
     }
 
     uint32_t found = 0;
+    const LodTable lods(*ld.root);
     const Value *meshes = ld.root->get("meshes");
     for (size_t i = 0; meshes && i < meshes->size(); ++i) {
-        const Value *mesh = meshes->at(i);
-        const Value *plist = mesh->get("primitives");
-        const char *mesh_name = mesh->str_at("name", "");
+        if (lods.is_level_mesh(i)) continue;
+        const Value *plist = meshes->at(i)->get("primitives");
         for (size_t p = 0; plist && p < plist->size(); ++p) {
-            const Value *prim = plist->at(p);
-            if (prim->int_at("mode", 4) != 4) continue;      // triangles only
-            const Value *attrs = prim->get("attributes");
-            if (!attrs) continue;
-            int a_pos = attrs->int_at("POSITION", -1);
-            if (a_pos < 0) continue;
+            if (!has_triangles(plist->at(p))) continue;
             uint32_t slot = found++;
             if (!out || slot >= max) continue;               // counting pass
 
-            int a_nrm = attrs->int_at("NORMAL", -1);
-            int a_uv  = attrs->int_at("TEXCOORD_0", -1);
-            std::vector<float> pos, nrm, uv;
-            size_t vcount = 0;
-            if (!ld.read_accessor_float(a_pos, 3, pos, &vcount)) return fail("bad POSITION accessor");
-            if (a_nrm >= 0) ld.read_accessor_float(a_nrm, 3, nrm, nullptr);
-            if (a_uv  >= 0) ld.read_accessor_float(a_uv,  2, uv,  nullptr);
-
-            std::vector<uint32_t> idx;
-            int a_idx = prim->int_at("indices", -1);
-            if (a_idx >= 0) { if (!ld.read_indices(a_idx, idx)) return fail("bad index accessor"); }
-            else { idx.resize(vcount); for (size_t k = 0; k < vcount; ++k) idx[k] = (uint32_t)k; }
-
+            Geometry g;
+            if (!read_geometry(ld, plist->at(p), g)) return 0;
+            const size_t vertex_bytes = g.vertices.size() * sizeof(dai_vertex);
+            const size_t index_bytes = g.indices.size() * sizeof(uint32_t);
             dai_mesh_data &m = out[slot];
             m = dai_mesh_data{};
-            m.vertex_count = (uint32_t)vcount;
-            m.index_count = (uint32_t)idx.size();
-            m.vertices = (dai_vertex *)std::malloc(vcount * sizeof(dai_vertex));
-            m.indices = (uint32_t *)std::malloc(idx.size() * sizeof(uint32_t));
+            m.vertex_count = (uint32_t)g.vertices.size();
+            m.index_count = (uint32_t)g.indices.size();
+            m.vertices = (dai_vertex *)std::malloc(vertex_bytes);
+            m.indices = (uint32_t *)std::malloc(index_bytes);
             if (!m.vertices || !m.indices) return fail("out of memory");
-            for (size_t v = 0; v < vcount; ++v) {
-                dai_vertex &d = m.vertices[v];
-                d.position = { pos[v*3], pos[v*3+1], pos[v*3+2] };
-                d.normal = nrm.size() >= (v+1)*3 ? dai_vec3{ nrm[v*3], nrm[v*3+1], nrm[v*3+2] }
-                                                 : dai_vec3{ 0, 1, 0 };
-                d.cap = 0.0f;
-                d.u = uv.size() >= (v+1)*2 ? uv[v*2] : 0.0f;
-                d.v = uv.size() >= (v+1)*2 ? uv[v*2+1] : 0.0f;
-                for (int k = 0; k < 4; ++k) { d.joints[k] = 0; d.weights[k] = 0.0f; }
-            }
-            std::memcpy(m.indices, idx.data(), idx.size() * sizeof(uint32_t));
-            std::snprintf(m.name, sizeof(m.name), "%s", mesh_name);
+            std::memcpy(m.vertices, g.vertices.data(), vertex_bytes);
+            std::memcpy(m.indices, g.indices.data(), index_bytes);
+            std::snprintf(m.name, sizeof(m.name), "%s", meshes->at(i)->str_at("name", ""));
         }
     }
     return found;

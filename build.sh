@@ -478,7 +478,7 @@ if [ "$VK_OK" = "1" ]; then
     # the frame counter and nothing else. Run here rather than merely built -
     # it needs a device, and this block only runs when there is one.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_postfx.cpp $VKLIBS -o build/test_postfx
-    J $CXX $FLAGS $ARCH -Iinclude tests/test_lod.cpp $VKLIBS -o build/test_lod
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_lod.cpp $VKLIBS -o build/test_lod
     J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
     J $CXX $FLAGS $ARCH -Iinclude tests/test_effects.cpp $VKLIBS -o build/test_effects
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map

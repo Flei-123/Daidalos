@@ -41,6 +41,10 @@ struct Node {
     int         parent = -1;
     int         mesh = -1, skin = -1;
     float       translation[3] = { 0, 0, 0 };
+    /* Coarser versions of this node, finest first (MSFT_lod). Each is drawn
+     * once the model covers less of the view height than its lod_screen. */
+    std::vector<int>   lods;           /* node indices */
+    std::vector<float> lod_screen;
 };
 
 struct Skin {

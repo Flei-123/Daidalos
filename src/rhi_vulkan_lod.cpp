@@ -1,7 +1,7 @@
 // Mesh bounds and level of detail selection.
 //
 // Both answer the same question - how big is this instance - so they live
-// together and culling and LOD cannot disagree about it.
+// together.
 
 #include "rhi_vulkan.hpp"
 
@@ -35,13 +35,16 @@ void vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count) {
     for (int a = 0; a < 3; ++a) e->extent[a] = ext[a];
 }
 
-float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
+static float mesh_radius(const dai_renderer *r, const dai_render_instance &in) {
     const MeshEntry &e = r->meshes[in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX];
     float x = fabsf(in.scale.x) * e.extent[0];
     float y = fabsf(in.scale.y) * e.extent[1] + fabsf(in.param);
     float z = fabsf(in.scale.z) * e.extent[2];
-    float radius = sqrtf(x * x + y * y + z * z);
-    return in.joint_count ? radius * kSkinnedRadiusScale : radius;
+    return sqrtf(x * x + y * y + z * z);
+}
+
+float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
+    return mesh_radius(r, in) * (in.joint_count ? kSkinnedRadiusScale : 1.0f);
 }
 
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
@@ -54,7 +57,9 @@ uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
         float dx = in.position.x - r->eye[0], dy = in.position.y - r->eye[1], dz = in.position.z - r->eye[2];
         view_half = sqrtf(dx * dx + dy * dy + dz * dz) * tanf(r->fov * 3.14159265f / 360.0f);
     }
-    float screen = vk_instance_radius(r, in) / fmaxf(view_half, 1e-4f);
+    // the rest pose, not the culling radius: that one would keep a skinned
+    // mesh at full detail four times too far
+    float screen = mesh_radius(r, in) / fmaxf(view_half, 1e-4f);
     // low quality drops to coarser levels twice as early
     float bias = r->lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f);
     for (uint32_t i = 0; i < e.lod_count && screen < e.lod_screen[i] * bias; ++i)

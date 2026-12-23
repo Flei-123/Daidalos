@@ -86,7 +86,9 @@ phase }`. Tracks on `*_l` joints are mirrored to `*_r`.
 
 ## Output
 Parts with procedural materials share one atlas (one draw call), each gradient
-material is one more. LODs go to `<name>.lod1.glb`, ... (same textures).
+material is one more. LODs are in the
+same file (glTF extension `MSFT_lod`, same materials) and the engine switches
+between them by itself: up to three, each ratio smaller than the one before.
 
 ## Limits
 - The maps have no alpha: foliage is geometry, not cards.

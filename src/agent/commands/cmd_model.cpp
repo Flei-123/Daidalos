@@ -119,7 +119,7 @@ void register_model_commands() {
     add_command({ "model.build",
                   "Builds a model recipe into a textured, rigged .glb and reports the mesh check.",
                   { { "recipe", STRING, true, "recipe JSON file (docs/MODELLING.md)" },
-                    { "out", STRING, true, ".glb to write; LODs go to <name>.lodN.glb" } },
+                    { "out", STRING, true, ".glb to write, LODs included" } },
                   model_build, true });
     add_command({ "model.check",
                   "Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.",

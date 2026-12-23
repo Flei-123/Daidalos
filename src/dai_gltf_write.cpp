@@ -146,8 +146,25 @@ std::string material_json(const daigltf::Material &m) {
     return out + "}";
 }
 
-std::string node_list(const daigltf::Scene &s, std::string *roots) {
+/* MSFT_screencoverage has one entry per level including the node itself: the
+ * size at which that level hands over. The last one is never left. */
+std::string lod_json(const daigltf::Node &n) {
+    if (n.lods.empty()) return "";
+    std::string ids, coverage;
+    for (size_t i = 0; i < n.lods.size(); ++i) {
+        add_item(ids, std::to_string(n.lods[i]));
+        add_item(coverage, fnum(n.lod_screen[i]));
+    }
+    add_item(coverage, "0");
+    return ",\"extensions\":{\"MSFT_lod\":{\"ids\":[" + ids + "]}},\"extras\":{\"MSFT_screencoverage\":[" +
+           coverage + "]}";
+}
+
+std::string node_list(const daigltf::Scene &s, std::string *roots, bool *has_lods) {
     std::string out;
+    std::vector<char> is_level(s.nodes.size(), 0);
+    for (const daigltf::Node &n : s.nodes)
+        for (int level : n.lods) { is_level[(size_t)level] = 1; *has_lods = true; }
     for (size_t i = 0; i < s.nodes.size(); ++i) {
         const daigltf::Node &n = s.nodes[i];
         std::string node = "{\"name\":" + quoted(n.name);
@@ -159,8 +176,8 @@ std::string node_list(const daigltf::Scene &s, std::string *roots) {
         for (size_t c = 0; c < s.nodes.size(); ++c)
             if (s.nodes[c].parent == (int)i) add_item(children, std::to_string(c));
         if (!children.empty()) node += ",\"children\":[" + children + "]";
-        add_item(out, node + "}");
-        if (n.parent < 0) add_item(*roots, std::to_string(i));
+        add_item(out, node + lod_json(n) + "}");
+        if (n.parent < 0 && !is_level[i]) add_item(*roots, std::to_string(i));
     }
     return out;
 }
@@ -203,7 +220,8 @@ std::string section(const char *name, const std::string &items) {
 std::string scene_json(Blob &blob, const daigltf::Scene &s) {
     std::string roots, materials, textures, images;
     const std::string meshes = mesh_list(blob, s);
-    const std::string nodes = node_list(s, &roots);
+    bool has_lods = false;
+    const std::string nodes = node_list(s, &roots, &has_lods);
     const std::string skins = skin_list(blob, s);
     const std::string animations = animation_list(blob, s);
     for (const daigltf::Material &m : s.materials) add_item(materials, material_json(m));
@@ -213,7 +231,8 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
         add_item(textures, "{\"source\":" + std::to_string(i) + "}");
     }
     pad_to_4(blob.bin, 0);
-    return "{\"asset\":{\"version\":\"2.0\",\"generator\":\"daidalos\"},\"scene\":0,"
+    return "{\"asset\":{\"version\":\"2.0\",\"generator\":\"daidalos\"}," +
+           std::string(has_lods ? "\"extensionsUsed\":[\"MSFT_lod\"]," : "") + "\"scene\":0,"
            "\"scenes\":[{\"nodes\":[" + roots + "]}]" +
            section("nodes", nodes) + section("meshes", meshes) + section("materials", materials) +
            section("textures", textures) + section("images", images) + section("skins", skins) +

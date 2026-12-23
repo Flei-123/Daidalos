@@ -28,8 +28,8 @@ std::string report_json(const Model &model) {
     out += ",\"clips\":" + array_of(model.clips, [](const Clip &c) {
         return "{\"name\":" + json_string(c.name) + ",\"duration\":" + json_number(c.duration) + "}";
     });
-    out += ",\"lods\":" + array_of(model.lods, [](const std::vector<Surface> &level) {
-        return std::to_string(triangles_of(level));
+    out += ",\"lods\":" + array_of(model.lods, [](const Level &level) {
+        return std::to_string(triangles_of(level.surfaces));
     });
     out += ",\"parts\":" + array_of(model.parts, [](const PartReport &p) {
         return "{\"name\":" + json_string(p.name) + ",\"high_triangles\":" + std::to_string(p.high_triangles) +

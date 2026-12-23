@@ -8,9 +8,12 @@
 //   [4] a mesh larger than the unit cube is not culled while it is on screen
 //   [5] shadow maps are reused while no caster moves, and redrawn when one does
 //   [6] a caster far towards the sun is not culled out of the shadow maps
+//   [7] levels inside a .glb arrive as levels, not as extra meshes
 
 #include "daidalos.h"
 #include "dai_render.h"
+
+#include "dai_gltf_scene.hpp"
 
 #include <cstdio>
 #include <vector>
@@ -50,9 +53,11 @@ static dai_mesh_lod_level level_of(const Grid &g, float screen) {
     return { g.verts.data(), (uint32_t)g.verts.size(), g.idx.data(), (uint32_t)g.idx.size(), screen };
 }
 
-static uint32_t triangles_at(dai_renderer *r, dai_mesh mesh, float distance) {
+static uint32_t triangles_at(dai_renderer *r, dai_mesh mesh, float distance, bool skinned = false) {
+    const float rest[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
     dai_render_instance inst = dai_render_instance_default();
     inst.mesh = mesh;
+    if (skinned) { dai_render_joints(r, rest, 1); inst.joint_count = 1; }
     dai_render_camera(r, { 0, 0, distance }, { 0, 0, 0 }, { 0, 1, 0 }, 60.0f, 0.1f, 500.0f);
     dai_render_frame(r, &inst, 1);
     return dai_render_last_triangles(r);
@@ -93,6 +98,39 @@ static void check_large_mesh_bounds(dai_renderer *r) {
     dai_render_camera(r, { 0, 0, 10 }, { 0, 0, 0 }, { 0, 1, 0 }, 60.0f, 0.1f, 500.0f);
     dai_render_frame(r, &inst, 1);
     CHECK(dai_render_last_visible(r) == 1, "large mesh culled while on screen");
+}
+
+static void check_levels_from_file(dai_renderer *r) {
+    const char *path = "build/test_lod_levels.glb";
+    const uint32_t sizes[3] = { 16, 8, 2 };
+    Grid grids[3];
+    daigltf::Scene scene;
+    for (int i = 0; i < 3; ++i) {
+        grids[i] = make_grid(sizes[i], 1.0f);
+        daigltf::Primitive p;
+        p.vertices = grids[i].verts.data(); p.vertex_count = (uint32_t)grids[i].verts.size();
+        p.indices = grids[i].idx.data();    p.index_count = (uint32_t)grids[i].idx.size();
+        scene.meshes.push_back({ "grid", { p } });
+        daigltf::Node node;
+        node.name = "grid"; node.mesh = i;
+        scene.nodes.push_back(node);
+    }
+    scene.nodes[0].lods = { 1, 2 };
+    scene.nodes[0].lod_screen = { 0.5f, 0.1f };
+    std::string error;
+    CHECK(daigltf::write_glb(path, scene, &error), "write: %s", error.c_str());
+    char err[256] = {0};
+    dai_model *model = dai_gltf_load(r, path, err, sizeof(err));
+    std::remove(path);
+    CHECK(model, "load: %s", err);
+    if (!model) return;
+    CHECK(dai_model_node_count(model) == 1, "%u pieces are drawn, expected 1", dai_model_node_count(model));
+    CHECK(dai_model_get_info(model).triangles == 512, "%u triangles reported", dai_model_get_info(model).triangles);
+    const dai_mesh mesh = dai_model_node_at(model, 0)->mesh;
+    const uint32_t near = triangles_at(r, mesh, 3), mid = triangles_at(r, mesh, 10), far = triangles_at(r, mesh, 60);
+    CHECK(near == 512 && mid == 128 && far == 8, "levels drawn: %u, %u, %u triangles", near, mid, far);
+    CHECK(triangles_at(r, mesh, 10, true) == mid, "a skinned mesh switches at another distance than a rigid one");
+    dai_model_release(r, model);
 }
 
 // Looking down at a floor with the sun overhead: a block high above the camera
@@ -147,6 +185,7 @@ int main() {
     }
     check_selection(r);
     check_large_mesh_bounds(r);
+    check_levels_from_file(r);
     dai_render_destroy(r);
     check_shadow_cache();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);

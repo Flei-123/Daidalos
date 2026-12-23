@@ -15,8 +15,7 @@
 extern "C" {
 #endif
 
-/* Builds the recipe and writes `out_glb` (plus <name>.lodN.glb for each LOD
- * the recipe asks for). `report` (optional) receives a JSON summary with a
+/* Builds the recipe and writes `out_glb`, levels of detail included. `report` (optional) receives a JSON summary with a
  * mesh check per part; release it with dai_modelling_free. */
 DAI_API dai_result dai_modelling_build(const char *recipe, size_t recipe_len, const char *out_glb,
                                        char **report, char *err, size_t err_len);
