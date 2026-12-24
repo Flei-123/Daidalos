@@ -2,7 +2,7 @@
   "name": "coupe",
   "materials": {
     "paint": {
-      "color": [0.02, 0.1, 0.27], "roughness": 0.22, "metallic": 0.0,
+      "color": [0.03, 0.135, 0.34], "roughness": 0.19, "metallic": 0.4,
       "layers": [
         { "color": [0.012, 0.012, 0.013], "roughness": 0.85, "mask": { "up": [-0.55, -0.8] } },
         { "color": [0.012, 0.012, 0.013], "roughness": 0.9,

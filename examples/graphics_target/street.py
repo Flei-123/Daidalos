@@ -140,5 +140,5 @@ def build_day(s, engine):
 
 def build_night(s, engine):
     build(s, engine, night=True)
-    s.surroundings("sky_picture=library/polyhaven/potsdamer_platz/potsdamer_platz.hdr sky_brightness=0.1 "
-                   "exposure=1.0 fog=0.006 fog_color=0.012,0.013,0.018 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6")
+    s.surroundings("sky_picture=library/polyhaven/potsdamer_platz/potsdamer_platz.hdr sky_brightness=0.13 "
+                   "exposure=1.35 fog=0.006 fog_color=0.012,0.013,0.018 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6")
