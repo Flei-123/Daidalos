@@ -135,7 +135,8 @@ Hall: moving camera, 150 frames. Scenes: `examples/graphics_target`, fixed
 camera, 100 frames. Median of three runs, `before` and after in turns; `before`
 is a6e6483: 4x multisampling at every level, one frame at a time, a copy of
 every picture for the CPU. After: the RTX 3060 at 28bd2a5; the commit of the
-iGPU runs was not noted, they were made on the branch shortly before.
+iGPU runs was not noted, they were made on the branch shortly before. Both
+scenes were sparse then; furnished they cost more: `examples/graphics_target/README.md`.
 
 | Ryzen 7 5825U (Radeon iGPU) | low | medium | high | ultra |
 |---|---|---|---|---|

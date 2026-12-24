@@ -22,6 +22,10 @@ living room and a street corner, by day and on a wet night. They are built with 
 - `DAI_BIN` names another build of `dai`, `DAI_SHADER_DIR` its shaders.
   `render.py --help` for quality, effects, size and a single scene or camera.
 
+Cost at 1280x720 `high`, RTX 3060, GPU median, scenes before they were furnished
+(a6e6483) -> now: interior 0.84 -> 0.92 ms, street_night 1.30 -> 1.64 ms. Draw
+calls 189 -> 60 and 349 -> 219, textures 31 -> 97 MB and 80 -> 187 MB.
+
 When comparing, name commit, quality, size and frame time (`dai perf`) with every
 picture. The target and earlier results are kept outside the repository.
 Test: `tests/agent_light.py` covers the baking commands these scenes use.
