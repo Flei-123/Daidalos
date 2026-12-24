@@ -50,7 +50,9 @@ std::string command_line(const std::string &ffmpeg, const std::string &out, cons
     std::string line = quoted(ffmpeg) + input;
     if (!wav.empty()) line += " -i " + quoted(wav) + " -c:a aac -b:a 192k";
     // the matrix, the range and their tags have to agree or players shift the colours
-    line += " -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -preset medium -crf 17"
+    line += " -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
+            // newer ffmpeg takes these from the pictures, not from the output options below
+            "setparams=color_primaries=bt709:color_trc=bt709 -c:v libx264 -preset medium -crf 17"
             " -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv";
     // no dates or program versions in the file: the same film gives the same bytes
     line += " -map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart";

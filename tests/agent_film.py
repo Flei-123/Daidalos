@@ -153,9 +153,10 @@ def video_checks(dai, check, project, out):
     video = os.path.join(out, "film.mp4")
     dai.ok("film.render", project=project, film="test.film", out=video)
     check(os.path.getsize(video) > 2000, "an mp4 was written")
-    probe = os.popen("ffprobe -v error -show_entries stream=codec_name,pix_fmt,color_space -of csv=p=0 %s"
-                     % video).read()
-    check("h264" in probe and "yuv420p" in probe and "bt709" in probe, "h264 yuv420p BT.709: %s" % probe)
+    probe = os.popen("ffprobe -v error -select_streams v -show_entries "
+                     "stream=codec_name,pix_fmt,color_space,color_primaries,color_transfer -of compact %s" % video).read()
+    wanted = ("h264", "yuv420p", "color_space=bt709", "color_primaries=bt709", "color_transfer=bt709")
+    check(all(part in probe for part in wanted), "h264 yuv420p, tagged BT.709: %s" % probe)
 
 
 def sheet_and_check(dai, check, project, out, png_samples):
