@@ -82,13 +82,15 @@ bool add_music(const Music &music, const std::string &project, Mix *mix, std::st
     }
     const size_t total = mix->stereo.size() / 2;
     for (size_t at = sample_of(music.at); at < total; at += BLOCK) {
+        const double seconds = at / (double)MIX_RATE;
+        const uint32_t frames = (uint32_t)std::min<size_t>(BLOCK, total - at);
+        add_block(mixer.get(), mix->stereo, at, frames,
+                  fade_level(music, seconds - music.at, total / (double)MIX_RATE - seconds));
+        // asked after mixing: a voice only counts once the mixer has started it
         if (!dai_audio_voices(mixer.get())) {
-            mix->music_end = std::max(mix->music_end, at / (double)MIX_RATE);
+            mix->music_end = std::max(mix->music_end, (at + frames) / (double)MIX_RATE);
             return true;
         }
-        const double seconds = at / (double)MIX_RATE;
-        add_block(mixer.get(), mix->stereo, at, (uint32_t)std::min<size_t>(BLOCK, total - at),
-                  fade_level(music, seconds - music.at, total / (double)MIX_RATE - seconds));
     }
     return true;
 }

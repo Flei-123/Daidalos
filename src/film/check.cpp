@@ -13,6 +13,7 @@ namespace daifilm {
 namespace {
 
 const float BLACK_MEAN = 0.025f;        // mean brightness, 0..1
+const float SILENT_SAMPLE = 0.005f;     // -46 dB of full scale
 const float BURNT_PART = 0.2f;          // part of the pixels at full white
 const float SPIKE = 0.1f;               // a block's brightness up and down again
 const float SPIKE_PART = 0.05f;         // of the blocks
@@ -165,6 +166,12 @@ bool judge_sound(const Film &film, const std::string &project, Report &report, s
     Mix mix;
     if (!mix_film(film, project, bank_path(film, project), &mix, error)) return false;
     char text[120];
+    const bool named = !film.music.empty() || !film.sounds.empty();
+    const auto audible = [](float sample) { return std::fabs(sample) > SILENT_SAMPLE; };
+    if (named && std::none_of(mix.stereo.begin(), mix.stereo.end(), audible)) {
+        report.add("sound", film.shots.front().name, 0, "the film names music or sounds, but its sound track is silent");
+        return true;
+    }
     if (film.music.empty()) return true;
     if (mix.music_end >= 0 && mix.music_end < film.duration() - 0.5) {
         std::snprintf(text, sizeof(text), "the music ends at %.2f s, the pictures at %.2f s", mix.music_end,

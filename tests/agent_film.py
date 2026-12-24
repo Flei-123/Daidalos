@@ -7,6 +7,8 @@ Also writes its pictures and video when run on its own:
 import filecmp
 import os
 import shutil
+import struct
+import wave
 
 SCENE = "scenes/main.daidalos"
 
@@ -82,6 +84,16 @@ shot retagged 0.1 0.2
   cam.target 0,0,0
   Floor.transform.rotation 0,30,0
   Floor.node.tag ground
+"""
+
+MUSIC = """
+size 64x36
+fps 10
+scene scenes/main.daidalos
+music music/tone.wav
+shot listen 0 0.5
+  cam.eye 0,2,7
+  cam.target 0,1,0
 """
 
 OFF_BEAT = DARK.replace("bright 0 0.5", "bright 0 0.6").replace("black 0.5 1", "black 0.6 1")
@@ -184,6 +196,27 @@ def rebuild_checks(dai, check, project, out):
     check(filecmp.cmp(plain, retagged, shallow=False), "a changed word keeps the pose of the same picture")
 
 
+def write_tone(path, level):
+    """One second of a constant sample, enough to tell sound from silence."""
+    with wave.open(path, "wb") as tone:
+        tone.setnchannels(1)
+        tone.setsampwidth(2)
+        tone.setframerate(48000)
+        tone.writeframes(struct.pack("<h", level) * 48000)
+
+
+def music_checks(dai, check, project, out):
+    os.makedirs(os.path.join(project, "music"), exist_ok=True)
+    write_tone(os.path.join(project, "music", "tone.wav"), 12000)
+    write_tone(os.path.join(project, "music", "silence.wav"), 0)
+    write(project, "music.film", MUSIC)
+    made = dai.ok("film.render", project=project, film="music.film", out=os.path.join(out, "music"))
+    check(made.get("sound_peak", 0) > 0.1, "music from its first sample is heard: %s" % made)
+    write(project, "silent.film", MUSIC.replace("tone.wav", "silence.wav"))
+    found = dai.ok("film.check", project=project, film="silent.film").get("findings", [])
+    check(any(f["kind"] == "sound" and "silent" in f["message"] for f in found), "a silent track is told: %s" % found)
+
+
 def camera_checks(dai, check, project, out, png_samples):
     near, far = os.path.join(out, "wide.png"), os.path.join(out, "narrow.png")
     dai.ok("scene.set", project=project, node="Camera", props={"camera.fov": 70})
@@ -209,6 +242,7 @@ def film_checks(dai, check, tmp, png_samples):
     error_checks(dai, check, project)
     aim_checks(dai, check, project, out)
     rebuild_checks(dai, check, project, out)
+    music_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
 
 

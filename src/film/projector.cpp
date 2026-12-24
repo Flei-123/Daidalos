@@ -133,7 +133,8 @@ bool Projector::picture(int index, Picture *out, std::string *error) {
 }
 
 bool Projector::still(const Shot &shot, double time, const std::string &label, Picture *out, std::string *error) {
-    std::vector<TextLine> text;
+    // with the film's own text: a sheet or a check has to see what the film shows
+    std::vector<TextLine> text = subtitles(time);
     if (!label.empty()) text.push_back({ label, 0.085f, 0.07f, { 1.0f, 0.85f, 0.2f }, 1.0f });
     const Exposure exposure{ 1, 0.0, shot.start, shot.end - 1e-4 };
     return expose(shot, time, exposure, text, out, error);
