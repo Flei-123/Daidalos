@@ -80,8 +80,10 @@ the quality level:
 | `bloom` | - | on | on | on |
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
+| `vignette`, `grain`, `aberration` | - | - | - | - |
 
-The last row is a look, so no level switches it on. Four ways to ask, all with
+The last two rows are a look, so no level switches them on (the last one is the
+post chain, `docs/POSTFX.md`). Four ways to ask, all with
 the same names:
 
 | from | how |

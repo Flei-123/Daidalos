@@ -43,6 +43,9 @@ const Field kFields[] = {
     { "focus_range", nullptr, nullptr, &dai_effects::focus_range },
     { "blur_size", nullptr, nullptr, &dai_effects::blur_size },
     { "night_vision", nullptr, nullptr, &dai_effects::night_vision },
+    { "vignette", nullptr, nullptr, &dai_effects::vignette },
+    { "grain", nullptr, nullptr, &dai_effects::grain },
+    { "aberration", nullptr, nullptr, &dai_effects::aberration },
 };
 const uint32_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 

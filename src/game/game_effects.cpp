@@ -62,6 +62,7 @@ void apply_effects() {
     if (!wanted.add(text, &error)) { log("%s", error.c_str()); return; }
     dai_render_quality(g.renderer, wanted.quality);
     dai_render_effects(g.renderer, &wanted.effects);
+    g.effects.resolved = wanted.effects;
 }
 
 }  // namespace daigame

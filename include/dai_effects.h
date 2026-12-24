@@ -72,6 +72,12 @@ typedef struct dai_effects {
     float focus_range;         /* metres until fully blurred, 0 -> 12          */
     float blur_size;           /* blur radius in 1/1000 of the height, 0 -> 6  */
 
+    /* The look laid over the finished picture (dai_postfx). Like depth of field
+     * it is a choice, not a level: 0 is off. */
+    float vignette;            /* 0..1, how dark the corners go                */
+    float grain;               /* 0..1, film grain amplitude                   */
+    float aberration;          /* 0..0.01, colour fringes towards the corners  */
+
     float night_vision;        /* 0..1, dark parts lose colour and turn blue   */
 } dai_effects;
 

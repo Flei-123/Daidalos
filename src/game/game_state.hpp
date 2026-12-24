@@ -38,6 +38,7 @@ struct EffectLayers {
     std::map<std::string, std::string> script;      // fx.set(), by field
     std::string host;
     std::string applied;        // what the renderer was last told
+    dai_effects resolved{};     // the text above, parsed: the look for the post chain
 };
 
 struct Input {
@@ -232,6 +233,7 @@ void release_baked_light();
 void apply_reflections();
 void release_reflections();
 void draw_hud(float width, float height);
+void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void load_strings(const char *language);
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);

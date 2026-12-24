@@ -21,6 +21,20 @@ dai_render_frame(r, instances, count);
 `dai_render_postfx(r, NULL)` switches it off again. The struct is copied and
 stays in effect until it is changed.
 
+## From a scene, a film or the command line
+
+Vignette, grain and colour fringe are render effects too, so they go wherever
+effects go (`docs/RENDERING.md`): the camera's `camera.effects` text, `fx.set`,
+a film's `effects` line or `fx.<name>` track, and `effects=` on `render.shot`.
+
+```
+effects quality=high vignette=0.35 grain=0.02 aberration=0.003
+```
+
+A running game merges them with what a script asked for (`hud` flash,
+scanlines) and seeds the grain from the tick, so a replay grains alike.
+`bloom` is its own effect with `bloom_strength`.
+
 Bloom, contact occlusion, reflections, depth of field, edge smoothing and night vision
 are not part of this chain: they need the depth buffer and linear light. See
 "Render effects" in `docs/RENDERING.md`.

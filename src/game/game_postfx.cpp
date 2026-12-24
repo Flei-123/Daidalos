@@ -39,6 +39,22 @@ const dai_script_fx_host g_fx_host = { fx_set, fx_flash, fx_off, set_script_effe
 
 const dai_script_fx_host *fx_host() { return &g_fx_host; }
 
+// A look named by the effects (scene, film, command line) wins over fx.*; the
+// flash and the scanlines only exist there.
+void apply_postfx() {
+    State &g = state();
+    dai_postfx fx = g.fx_on ? g.fx : dai_postfx{};
+    const dai_effects &look = g.effects.resolved;
+    if (look.vignette > 0.0f) fx.vignette = look.vignette;
+    if (look.grain > 0.0f) fx.grain = look.grain;
+    if (look.aberration > 0.0f) fx.aberration = look.aberration;
+    const bool wanted = g.fx_on || (look.enabled && (look.vignette > 0.0f || look.grain > 0.0f || look.aberration > 0.0f));
+    fx.enabled = wanted ? 1 : 0;
+    // grain is seeded per tick, so a picture at a time is always the same one
+    fx.frame_index = g.fx.frame_index + (uint32_t)dai_current_tick(g.world);
+    dai_render_postfx(g.renderer, wanted ? &fx : nullptr);
+}
+
 // Once per behaviour frame, not per rendered picture, so that looking at a
 // frame changes nothing. The grain is seeded from the counter, never the clock.
 void advance_postfx(double dt) {

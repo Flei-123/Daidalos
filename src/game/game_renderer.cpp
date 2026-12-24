@@ -93,7 +93,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     if (with_hud)
         draw_hud((float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer));
     apply_effects();
-    if (g.fx_on) dai_render_postfx(g.renderer, &g.fx);
+    apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
     draw_particles(shaken);
     const auto draw = still ? dai_render_still : dai_render_frame;
