@@ -142,6 +142,102 @@ void dai_audio_move(dai_audio_backend *b, uint32_t instance, dai_vec3 position, 
 #endif
 }
 
+void dai_audio_stop(dai_audio_backend *b, uint32_t instance, float fade_seconds) {
+    if (!b || instance == 0) return;
+#ifndef DAI_NO_AUDIO
+    aul_stop(b->sys, instance, fade_seconds);
+#else
+    (void)fade_seconds;
+#endif
+}
+
+void dai_audio_stop_all(dai_audio_backend *b) {
+    if (!b) return;
+#ifndef DAI_NO_AUDIO
+    aul_music_stop(b->sys, 0.0f);
+    aul_stop_all(b->sys, 0.0f);
+#endif
+}
+
+int dai_audio_health_get(dai_audio_backend *b, dai_audio_health *out) {
+    if (out) *out = dai_audio_health{};
+    if (!b || !out) return 0;
+#ifndef DAI_NO_AUDIO
+    aul_health h = {};
+    aul_get_health(b->sys, &h);
+    out->device_open = h.device_open;
+    out->device_running = h.device_running;
+    out->sample_rate = h.sample_rate;
+    out->callbacks = h.callbacks;
+    out->dropouts = h.dropouts;
+    out->non_finite_blocks = h.non_finite_blocks;
+    out->restarts = h.restarts;
+    out->stream_underruns = h.stream_underruns;
+#endif
+    return 1;
+}
+
+int dai_audio_device_restart(dai_audio_backend *b) {
+    if (!b) return 0;
+#ifndef DAI_NO_AUDIO
+    return aul_restart_device(b->sys) == AUL_OK ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+int dai_audio_music_exists(dai_audio_backend *b, const char *name) {
+#ifndef DAI_NO_AUDIO
+    return b && name ? aul_music_exists(b->sys, name) : 0;
+#else
+    (void)b; (void)name; return 0;
+#endif
+}
+
+int dai_audio_music_start(dai_audio_backend *b, const char *name, float intensity) {
+#ifndef DAI_NO_AUDIO
+    return b && name && aul_music_start(b->sys, name, intensity) == AUL_OK ? 1 : 0;
+#else
+    (void)b; (void)name; (void)intensity; return 0;
+#endif
+}
+
+void dai_audio_music_intensity(dai_audio_backend *b, float intensity) {
+#ifndef DAI_NO_AUDIO
+    if (b) aul_music_set_intensity(b->sys, intensity);
+#else
+    (void)b; (void)intensity;
+#endif
+}
+
+int dai_audio_music_stinger(dai_audio_backend *b, const char *name) {
+#ifndef DAI_NO_AUDIO
+    return b && name ? aul_music_stinger(b->sys, name) : 0;
+#else
+    (void)b; (void)name; return 0;
+#endif
+}
+
+void dai_audio_music_stop(dai_audio_backend *b, float fade_seconds) {
+#ifndef DAI_NO_AUDIO
+    if (b) aul_music_stop(b->sys, fade_seconds);
+#else
+    (void)b; (void)fade_seconds;
+#endif
+}
+
+int dai_audio_music_poll(dai_audio_backend *b, dai_audio_music_change *out) {
+    if (!b || !out) return 0;
+#ifndef DAI_NO_AUDIO
+    aul_music_change change = {};
+    if (!aul_music_poll(b->sys, &change)) return 0;
+    *out = dai_audio_music_change{change.bar, change.layers, change.intensity, change.seconds};
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 void dai_audio_bus_set(dai_audio_backend *b, int bus, float gain) {
     if (!b || !dai_bus_valid(bus)) return;
 #ifndef DAI_NO_AUDIO

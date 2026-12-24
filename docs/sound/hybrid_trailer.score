@@ -1,0 +1,48 @@
+title   Hybrid trailer
+tempo   124
+key     Em
+seed    11
+humanize 5 0.05
+master  lufs=-13 reverb=2.6 predelay=28
+
+inst braam = synth:braam vol=-4
+inst sub   = synth:sub_drop vol=-4
+inst bass  = synth:pulse_bass vol=-6 duck=drums:6
+inst riser = synth:riser vol=-8
+inst vc    = cellos
+inst vln   = violins
+inst horns = horns
+inst tbn   = trombones
+inst drums = kick
+inst metal = crash vol=-3
+inst timp  = timpani
+
+section intro 4 chords="Em Em C B"
+ dyn p<mf
+ braam: e1:4 | r:4 | c1:4 | r:4
+ sub:   sub_drop "X---------------" once
+ vc @spic: e2:0.5> e2 b2 e2 g2 e2 b2 e2 | e2> e2 b2 e2 g2 e2 b2 e2 | c2> c2 g2 c2 e2 c2 g2 c2 | b1> b1 f#2 b1 d#2 b1 f#2 b1
+ riser: r:8 | b3:8
+ metal: swell "X-----------------------" end
+
+section drop 8 chords="Em C G D Em C Am B"
+ dyn f<ff
+ braam: e1:4 | r:4 | r:4 | r:4 | e1:4 | r:4 | r:4 | b0:4
+ bass:  arp "1 1 8 1" step=1/8
+ vc @spic: arp "1 5 8 5" step=1/8
+ horns: e3:2 g3:1 a3 | g3:3 e3:1 | d3:2 g3 | f#3:4 | b3:2 g3:1 a3 | c4:3 b3:1 | a3:2 c4 | b3:4
+ vln:   e5:2 g5:1 a5 | g5:3 e5:1 | d5:2 g5 | f#5:4 | b5:2 g5:1 a5 | c6:3 b5:1 | a5:2 c6 | b5:4
+ tbn:   hold voices=3
+ drums: kick "X..x..X.x..x..xx" snare "....X.......X..."
+ metal: crash "X--------------- ................ ................ ................"
+ timp:  timpani "X.....x.x......."
+
+section end 2 chords="Em Em"
+ dyn ff>mp
+ braam: e1:8
+ horns: [e3 g3 b3]:8
+ tbn:   [b2 e3 g3]:8
+ vln:   [b4 e5 g5]:8
+ sub:   sub_drop "X---------------" once
+ drums: kick "X..............." once
+ metal: gong "X---------------" once

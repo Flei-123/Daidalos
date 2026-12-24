@@ -658,6 +658,32 @@ JSValue js_audio_stop(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv
     if (s->has_audio && s->audio.stop && argc >= 1) s->audio.stop(num(ctx, argv[0]), s->audio.user);
     return JS_UNDEFINED;
 }
+/* audio.music(name [, intensity]), audio.intensity(x), audio.stinger(name),
+ * audio.musicStop([fadeSeconds]) */
+JSValue js_audio_music(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (!s->has_audio || !s->audio.music || argc < 1) return JS_NewBool(ctx, 0);
+    const std::string name = str(ctx, argv[0]);
+    const double start = argc > 1 ? num(ctx, argv[1]) : 0.0;
+    return JS_NewBool(ctx, s->audio.music(name.c_str(), start, s->audio.user) != 0);
+}
+JSValue js_audio_intensity(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (s->has_audio && s->audio.intensity && argc >= 1) s->audio.intensity(num(ctx, argv[0]), s->audio.user);
+    return JS_UNDEFINED;
+}
+JSValue js_audio_stinger(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (!s->has_audio || !s->audio.stinger || argc < 1) return JS_NewBool(ctx, 0);
+    const std::string name = str(ctx, argv[0]);
+    return JS_NewBool(ctx, s->audio.stinger(name.c_str(), s->audio.user) != 0);
+}
+JSValue js_audio_music_stop(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (s->has_audio && s->audio.music_stop)
+        s->audio.music_stop(argc >= 1 ? num(ctx, argv[0]) : 1.0, s->audio.user);
+    return JS_UNDEFINED;
+}
 JSValue js_audio_listener(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
     if (!s->has_audio || !s->audio.listener) return JS_UNDEFINED;
@@ -700,6 +726,10 @@ void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host) {
     JS_SetPropertyStr(s->ctx, audio, "play3d", JS_NewCFunction(s->ctx, js_audio_play3d, "play3d", 6));
     JS_SetPropertyStr(s->ctx, audio, "stop", JS_NewCFunction(s->ctx, js_audio_stop, "stop", 1));
     JS_SetPropertyStr(s->ctx, audio, "listener", JS_NewCFunction(s->ctx, js_audio_listener, "listener", 6));
+    JS_SetPropertyStr(s->ctx, audio, "music", JS_NewCFunction(s->ctx, js_audio_music, "music", 2));
+    JS_SetPropertyStr(s->ctx, audio, "intensity", JS_NewCFunction(s->ctx, js_audio_intensity, "intensity", 1));
+    JS_SetPropertyStr(s->ctx, audio, "stinger", JS_NewCFunction(s->ctx, js_audio_stinger, "stinger", 1));
+    JS_SetPropertyStr(s->ctx, audio, "musicStop", JS_NewCFunction(s->ctx, js_audio_music_stop, "musicStop", 1));
     JS_SetPropertyStr(s->ctx, global, "audio", audio);
     JS_FreeValue(s->ctx, global);
 }

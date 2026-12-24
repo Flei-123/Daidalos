@@ -10,7 +10,8 @@ so both behave the same.
   `game_baked_light.cpp` puts the `.light` file of a scene on,
   `game_sky.cpp` loads a photographed sky, `game_reflections.cpp` has the
   reflection probes taken (docs/LIGHTING.md),
-  `game_audio.cpp` sound.
+  `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
+  capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_feel.cpp` shake, hit stop and particles.

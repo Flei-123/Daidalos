@@ -1,0 +1,25 @@
+title   Chase
+tempo   152
+key     Em
+seed    21
+humanize 5 0.06
+master  lufs=-15 reverb=1.6 predelay=15
+loop
+
+inst vc    = cellos
+inst vln   = violins vol=-2
+inst bass  = synth:pulse_bass vol=-8 duck=drums:6
+inst horns = horns
+inst tpt   = trumpets vol=-3
+inst drums = kick
+inst timp  = timpani
+
+section run 8 chords="Em Em C D Em Em C B"
+ dyn mf<f
+ vc @spic:  arp "1 1 5 1 8 1 5 1" step=1/8
+ bass:  arp "1 1 1 8" step=1/8
+ vln @spic: arp "8 5 8 10" step=1/8
+ horns: e3:3 b3:1 | a3:2 g3 | c4:3 g3:1 | a3:4 | e3:3 b3:1 | d4:2 b3 | c4:2 e4 | d#4:4
+ tpt:   r:4 | r:4 | r:4 | [a4 d5]:1> r:1 [a4 d5]:1 r:1 | r:4 | r:4 | r:4 | [b4 d#5]:1> r:1 [b4 d#5]:1 r:1
+ drums: kick "X...x...X...x.x." snare "....X.......X..x"
+ timp:  timpani "X......."

@@ -279,6 +279,10 @@ DAI_API void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host)
  *   audio.play3d("horse_neigh", x, y, z)      -> positioned, same extras after
  *   audio.stop(handle)
  *   audio.listener(x, y, z, fwdX, fwdY, fwdZ) -> where the ears are
+ *   audio.music("chase"[, intensity])         -> set started, layers on bar lines
+ *   audio.intensity(x)                        -> 0..1, how tense it is
+ *   audio.stinger("hit")                      -> one-shot on the next beat/bar
+ *   audio.musicStop([fadeSeconds])
  *
  * Every entry point is optional: a host that binds nothing leaves `audio`
  * undefined, and a host that binds only `play` still answers play3d by
@@ -289,6 +293,12 @@ typedef struct dai_script_audio_host {
     void   (*stop)(double handle, void *user);
     void   (*listener)(const double *pos, const double *fwd, void *user);
     void  *user;
+    /* Adaptive music, all optional. intensity is 0..1, changes land on the
+     * next bar line. */
+    double (*music)(const char *name, double intensity, void *user); /* 0 = unknown */
+    void   (*intensity)(double value, void *user);
+    double (*stinger)(const char *name, void *user);                 /* 0 = unknown */
+    void   (*music_stop)(double fade_seconds, void *user);
 } dai_script_audio_host;
 DAI_API void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host);
 

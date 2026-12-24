@@ -112,8 +112,6 @@ void after_physics(double dt) {
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);
     advance_feel(dt);
-    if (g.audio) dai_audio_update(g.audio);
-    g.times.audio += since_ms(&mark);
 }
 
 }  // namespace
@@ -163,6 +161,7 @@ void finish_load() {
 void unload_run() {
     State &g = state();
     stop_scripts();
+    silence_audio();
     release_blockouts();
     if (g.sync) dai_doc_sync_destroy(g.sync);
     if (g.doc) dai_doc_destroy(g.doc);
@@ -215,6 +214,7 @@ bool start(const Options &options, std::string *error) {
 // There is no play button: after this the behaviours run.
 void begin_play() {
     state().run.playing = true;
+    start_scene_audio();
     start_scripts();
 }
 
@@ -246,8 +246,10 @@ float advance(double dt) {
 void step() {
     State &g = state();
     apply_due_inputs();
-    if (consume_freeze()) return;
     auto mark = std::chrono::high_resolution_clock::now();
+    update_audio(tick_seconds());       // also during a hit stop: music goes on
+    g.times.audio += since_ms(&mark);
+    if (consume_freeze()) return;
     dai_step(g.world);
     g.times.physics += since_ms(&mark);
     after_physics(tick_seconds());
