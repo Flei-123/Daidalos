@@ -41,6 +41,12 @@ struct EffectLayers {
     dai_effects resolved{};     // the text above, parsed: the look for the post chain
 };
 
+// A skinned model's node and the moment of the clip it is shown in.
+struct ScenePose {
+    int clip;
+    float seconds;
+};
+
 struct Input {
     dai_window *window = nullptr;   // null = only the scripted keys exist
     std::set<uint32_t> held;        // scripted keys that are down
@@ -151,6 +157,7 @@ struct State {
     WornLight baked;
     Reflections reflections;
     WornSky sky;
+    std::map<dai_node, ScenePose> poses;    // see staging.hpp
     PhaseTimes times;
 
     Run run;
@@ -234,6 +241,9 @@ void apply_reflections();
 void release_reflections();
 void draw_hud(float width, float height);
 void apply_postfx();    // the scripts' fx.* plus the look of the render effects
+void hide_posed_nodes();
+// Appends the posed models behind the scene's `count` instances; the new count.
+uint32_t add_posed_models(uint32_t count);
 void load_strings(const char *language);
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);

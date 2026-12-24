@@ -88,8 +88,9 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
                       shaken.fov, shaken.near_plane, shaken.far_plane);
     // A model asset draws several parts per entity.
     g.instances.resize(std::max<size_t>(4096, dai_scene_count(g.scene) * 4));
-    const uint32_t n = dai_scene_instances(g.scene, g.instances.data(),
-                                           (uint32_t)g.instances.size(), alpha);
+    hide_posed_nodes();
+    const uint32_t n = add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
+                                                            (uint32_t)g.instances.size(), alpha));
     if (with_hud)
         draw_hud((float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer));
     apply_effects();

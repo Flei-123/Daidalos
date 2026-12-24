@@ -4,6 +4,7 @@
 #include "dai_sky.h"
 #include "dai_weather.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace daigame {
@@ -67,7 +68,8 @@ void apply_lights() {
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());
     dai_render_ambient(g.renderer, env.sky, env.ground, env.ambient);
     dai_render_sky_look(g.renderer, env.sky_brightness, env.sky_turn, light.brightest_sky);
-    dai_render_exposure(g.renderer, env.exposure);
+    // The renderer reads 0 as "keep the last one"; a scene or film that says 0 means black.
+    dai_render_exposure(g.renderer, std::max(env.exposure, 1e-4f));
     dai_render_shadow_extent(g.renderer, env.shadow_extent);
     dai_render_fog(g.renderer, env.fog, env.fog_color);
     dai_render_ground_fog(g.renderer, env.ground_fog, env.ground_fog_height);

@@ -12,6 +12,7 @@ import sys
 import tempfile
 import zlib
 
+from agent_film import film_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
 from agent_light import light_checks
@@ -361,6 +362,7 @@ def main():
         light_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
+        film_checks(dai, check, tmp, png_samples)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

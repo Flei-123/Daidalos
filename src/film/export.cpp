@@ -1,0 +1,91 @@
+#include "export.hpp"
+
+#include "audio_mix.hpp"
+#include "encoder.hpp"
+#include "game.hpp"
+#include "projector.hpp"
+#include "temp_file.hpp"
+#include "wav_file.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+namespace daifilm {
+namespace {
+
+const int PROGRESS_EVERY = 100;     // pictures
+
+double since(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+// The samples of pictures [first, last) out of the whole film's mix.
+std::vector<float> sound_of(const Mix &mix, int fps, int first, int last) {
+    const size_t from = (size_t)((uint64_t)first * MIX_RATE / fps) * 2;
+    const size_t to = std::min(mix.stereo.size(), (size_t)((uint64_t)last * MIX_RATE / fps) * 2);
+    return std::vector<float>(mix.stereo.begin() + std::min(from, to), mix.stereo.begin() + to);
+}
+
+// Writes the WAV ffmpeg reads, or the one that stays beside single pictures.
+bool write_sound(const Mix &mix, const Film &film, int first, int last, const std::string &path, double *peak,
+                 std::string *error) {
+    if (mix.silent()) return true;
+    *peak = daigame::write_wav(path.c_str(), sound_of(mix, film.fps, first, last), MIX_RATE);
+    if (*peak >= 0) return true;
+    *error = "cannot write " + path;
+    return false;
+}
+
+bool encode(const Film &film, Projector &projector, Encoder &encoder, int first, int last, ExportReport *report,
+            std::string *error) {
+    const auto start = std::chrono::steady_clock::now();
+    Picture picture;
+    for (int i = first; i < last; ++i) {
+        if (!projector.picture(i, &picture, error) || !encoder.add(picture, error)) return false;
+        ++report->pictures;
+        if (report->pictures % PROGRESS_EVERY == 0)
+            daigame::log("film: %d of %d pictures, %.0f s", report->pictures, last - first, since(start));
+    }
+    report->picture_ms = since(start) * 1000 / std::max(1, report->pictures);
+    return true;
+}
+
+}  // namespace
+
+std::string bank_path(const Film &film, const std::string &project) {
+    const std::string bank = !film.bank.empty() ? film.bank : std::string(daigame::boot().audio_bank);
+    return bank.empty() ? "" : project + "/" + bank;
+}
+
+bool export_film(const Film &film, const Export &what, ExportReport *report, std::string *error) {
+    const auto start = std::chrono::steady_clock::now();
+    *report = ExportReport{};
+    const int first = std::max(0, film.picture_at(what.from));
+    const int last = what.to < 0 ? film.pictures()
+                                 : std::min(film.pictures(), film.picture_at(what.to));
+    if (first >= last) {
+        *error = "from/to leave no picture of the film";
+        return false;
+    }
+    Stage stage(film);
+    if (!stage.check_names(error)) return false;
+    Mix mix;
+    if (!mix_film(film, what.project, bank_path(film, what.project), &mix, error)) return false;
+    const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;
+    TempFile scratch("film.wav");
+    Encoder encoder;
+    const VideoFormat format{ film.width, film.height, film.fps, (last - first) / (double)film.fps };
+    // the folder has to exist before the sound can be put into it
+    if (!video && !encoder.open(what.out, format, "", error)) return false;
+    const std::string wav = video ? scratch.path() : what.out + "/audio.wav";
+    if (!write_sound(mix, film, first, last, wav, &report->sound_peak, error)) return false;
+    if (video && !encoder.open(what.out, format, mix.silent() ? "" : wav, error)) return false;
+    Projector projector(film, stage);
+    const bool made = encode(film, projector, encoder, first, last, report, error) && encoder.close(error);
+    projector.release();
+    report->seconds = since(start);
+    return made;
+}
+
+}  // namespace daifilm

@@ -187,6 +187,7 @@ void unload_run() {
     g.effects.script.clear();
     g.effects.applied.clear();
     g.effects.resolved = dai_effects{};
+    g.poses.clear();
     g.sync_changed = true;
     if (g.particles) dai_particles_clear(g.particles);
     g.run = Run();

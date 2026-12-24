@@ -1,0 +1,26 @@
+// The eyes of an agent that cannot watch its film: what looks wrong, when and
+// in which shot.
+#ifndef DAI_FILM_CHECK_HPP
+#define DAI_FILM_CHECK_HPP
+
+#include "film.hpp"
+
+#include <string>
+#include <vector>
+
+namespace daifilm {
+
+struct Finding {
+    std::string kind;           // "black", "burnt", "inside", "subject", "flicker", "jerk", "beat", "sound"
+    std::string shot, message;
+    double from = 0, to = 0;    // film seconds
+};
+
+// Looks at every `every`-th picture in the running session's renderer, whose
+// size may be smaller than the film's.
+bool check_film(const Film &film, const std::string &project, int every, std::vector<Finding> *findings,
+                std::string *error);
+
+}  // namespace daifilm
+
+#endif

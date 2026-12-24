@@ -33,9 +33,9 @@ std::string over_text(const char *what, double value, double limit, uint64_t tic
 
 }  // namespace
 
-bool PerfProbe::frame() {
+bool PerfProbe::frame(const daigame::Camera *camera) {
     dai_renderer *r = daigame::renderer();
-    if (!r || !daigame::render_frame(daigame::game_camera(), 1.0f, true)) return false;
+    if (!r || !daigame::render_frame(camera ? *camera : daigame::game_camera(), 1.0f, true)) return false;
     const uint64_t tick = current_tick();
     triangles_.take(scene_triangles(r), tick);
     draw_calls_.take(dai_render_last_draws(r), tick);

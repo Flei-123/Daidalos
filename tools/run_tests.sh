@@ -105,6 +105,7 @@ test_glass
 test_bloom
 test_fog
 test_weather
+test_film
 test_sky
 test_normal_map
 test_texture_memory

@@ -517,6 +517,9 @@ Jwait
 # checks read the pixels back. Run here rather than merely built.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
+# The film file: parser, curves and averaging, without a renderer.
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
+    src/film/{words,time_value,parse,parse_tracks,parse_media,curve,pixels}.cpp -o build/test_film
 Jwait
 ./build/test_thumb
 if [ "$VK_OK" = "1" ]; then

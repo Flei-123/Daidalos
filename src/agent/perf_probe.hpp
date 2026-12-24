@@ -21,7 +21,8 @@ struct Peak {
 class PerfProbe {
 public:
     // Draws one picture of the running game and records what it took.
-    bool frame();
+    // Draws and samples one picture; from the game's own camera unless given one.
+    bool frame(const daigame::Camera *camera = nullptr);
     bool sampled() const { return !times_.empty(); }
     // The limits of <scene>.budget.json next to the scene, if it exists.
     Result load_budget(const SceneRef &ref);

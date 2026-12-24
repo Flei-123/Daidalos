@@ -1,0 +1,200 @@
+#include "check.hpp"
+
+#include "audio_mix.hpp"
+#include "check_view.hpp"
+#include "export.hpp"
+#include "projector.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace daifilm {
+namespace {
+
+const float BLACK_MEAN = 0.025f;        // mean brightness, 0..1
+const float BURNT_PART = 0.2f;          // part of the pixels at full white
+const float SPIKE = 0.1f;               // a block's brightness up and down again
+const float SPIKE_PART = 0.05f;         // of the blocks
+const float JERK_DEGREES = 2.5f;        // change of turning speed between pictures
+const int COLUMNS = 16, ROWS = 9;
+
+struct Look {
+    float mean = 0, burnt = 0;
+    std::vector<float> blocks;
+    dai_vec3 eye{}, direction{};
+};
+
+void measure(const Picture &picture, int width, int height, Look *look) {
+    look->blocks.assign(COLUMNS * ROWS, 0);
+    std::vector<int> counts(COLUMNS * ROWS, 0);
+    size_t white = 0;
+    double sum = 0;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            const uint8_t *p = &picture[((size_t)y * width + x) * 3];
+            const float luma = (0.2126f * p[0] + 0.7152f * p[1] + 0.0722f * p[2]) / 255;
+            sum += luma;
+            white += p[0] >= 250 && p[1] >= 250 && p[2] >= 250;
+            const int block = y * ROWS / height * COLUMNS + x * COLUMNS / width;
+            look->blocks[block] += luma;
+            ++counts[block];
+        }
+    for (size_t i = 0; i < counts.size(); ++i) look->blocks[i] /= (float)std::max(1, counts[i]);
+    look->mean = (float)(sum / ((double)width * height));
+    look->burnt = (float)white / (float)((size_t)width * height);
+}
+
+// Findings that go on picture after picture become one with a span.
+class Report {
+public:
+    Report(std::vector<Finding> *out, double step) : out_(out), step_(step) {}
+    void add(const char *kind, const std::string &shot, double time, const std::string &message) {
+        for (auto it = out_->rbegin(); it != out_->rend(); ++it)
+            if (it->kind == kind && it->shot == shot && it->message == message && time - it->to <= step_ * 1.5) {
+                it->to = time;
+                return;
+            }
+        out_->push_back({ kind, shot, message, time, time });
+    }
+
+private:
+    std::vector<Finding> *out_;
+    double step_;
+};
+
+bool near_pulse(const Lane &lane, double time, double margin) {
+    for (const Pulse &pulse : lane.pulses)
+        for (double t : pulse.times)
+            if (std::fabs(t - time) <= margin) return true;
+    return false;
+}
+
+// b against its neighbours a and c.
+bool flickers(const Look &a, const Look &b, const Look &c) {
+    int spikes = 0;
+    for (size_t i = 0; i < b.blocks.size(); ++i) {
+        const float up = b.blocks[i] - a.blocks[i], down = b.blocks[i] - c.blocks[i];
+        spikes += up * down > 0 && std::min(std::fabs(up), std::fabs(down)) > SPIKE;
+    }
+    return spikes > (int)(b.blocks.size() * SPIKE_PART);
+}
+
+float angle_between(dai_vec3 a, dai_vec3 b) {
+    const float la = std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z), lb = std::sqrt(b.x * b.x + b.y * b.y + b.z * b.z);
+    if (la <= 0 || lb <= 0) return 0;
+    const float c = std::min(1.0f, std::max(-1.0f, (a.x * b.x + a.y * b.y + a.z * b.z) / (la * lb)));
+    return std::acos(c) * 57.29578f;
+}
+
+std::string subject_of(const Shot &shot) {
+    if (!shot.subject.empty()) return shot.subject;
+    for (const Track &track : shot.tracks)
+        if (track.target == "cam.target" && track.keys[0].value.follows_node) return track.keys[0].value.word;
+    return "";
+}
+
+void judge_picture(const Film &film, const Shot &shot, double time, const Look &look, const daigame::Camera &camera,
+                   Report &report) {
+    if (look.mean < BLACK_MEAN) report.add("black", shot.name, time, "the picture is nearly black");
+    if (look.burnt > BURNT_PART) report.add("burnt", shot.name, time, "a fifth of the picture is pure white");
+    const std::string inside = camera_in(camera);
+    if (!inside.empty()) report.add("inside", shot.name, time, "the camera is in or against '" + inside + "'");
+    const std::string subject = subject_of(shot);
+    if (subject.empty()) return;
+    const Framing framing = framing_of(camera, (float)film.width / film.height, subject);
+    if (framing == Framing::OUT) report.add("subject", shot.name, time, "'" + subject + "' is out of the picture");
+    if (framing == Framing::CUT_OFF)
+        report.add("subject", shot.name, time, "'" + subject + "' is cut off at the edge");
+    if (framing == Framing::UNKNOWN)
+        report.add("subject", shot.name, time, "'" + subject + "' is no node with something to see");
+}
+
+// Needs three pictures of one shot in a row.
+void judge_motion(const Film &film, const Shot &shot, const Look &a, const Look &b, const Look &c, double time,
+                  double step, Report &report) {
+    const double local = time - shot.start;
+    if (!near_pulse(shot, local, step * 2) && !near_pulse(film, time, step * 2) && flickers(a, b, c))
+        report.add("flicker", shot.name, time, "brightness jumps for one picture");
+    const bool shaking = std::any_of(shot.tracks.begin(), shot.tracks.end(),
+                                     [](const Track &t) { return t.target == "cam.shake"; });
+    const float before = angle_between(a.direction, b.direction), after = angle_between(b.direction, c.direction);
+    if (!shaking && std::fabs(after - before) > JERK_DEGREES * (float)(step * film.fps))
+        report.add("jerk", shot.name, time, "the camera turns with a jolt");
+}
+
+bool judge_shot(const Film &film, const Shot &shot, int every, Projector &projector, Stage &stage, Report &report,
+                std::string *error) {
+    const int first = film.picture_at(shot.start), last = film.picture_at(shot.end);
+    Look looks[3];
+    int seen = 0;
+    Picture picture;
+    Moment moment;
+    for (int i = first; i < last; i += every) {
+        const double time = i / (double)film.fps;
+        if (!projector.still(shot, time, "", &picture, error) || !stage.show(shot, time, &moment, error)) return false;
+        Look &look = looks[seen % 3];
+        const daigame::Camera &camera = moment.view.camera;
+        measure(picture, (int)dai_render_width(daigame::renderer()), (int)dai_render_height(daigame::renderer()),
+                &look);
+        look.eye = camera.eye;
+        look.direction = { camera.look.x - camera.eye.x, camera.look.y - camera.eye.y, camera.look.z - camera.eye.z };
+        judge_picture(film, shot, time, look, camera, report);
+        ++seen;
+        const double step = every / (double)film.fps;
+        if (seen >= 3)
+            judge_motion(film, shot, looks[(seen - 3) % 3], looks[(seen - 2) % 3], looks[(seen - 1) % 3],
+                         time - step, step, report);
+    }
+    return true;
+}
+
+void judge_cuts(const Film &film, Report &report) {
+    if (film.bpm <= 0) return;
+    const double beat = 60.0 / film.bpm;
+    for (const Shot &shot : film.shots) {
+        const double off = shot.start - std::round(shot.start / beat) * beat;
+        if (std::fabs(off) <= 0.5 / film.fps + 1e-4) continue;
+        char text[80];
+        std::snprintf(text, sizeof(text), "the cut is %.2f s %s the beat", std::fabs(off), off > 0 ? "after" : "before");
+        report.add("beat", shot.name, shot.start, text);
+    }
+}
+
+bool judge_sound(const Film &film, const std::string &project, Report &report, std::string *error) {
+    Mix mix;
+    if (!mix_film(film, project, bank_path(film, project), &mix, error)) return false;
+    char text[120];
+    if (film.music.empty()) return true;
+    if (mix.music_end >= 0 && mix.music_end < film.duration() - 0.5) {
+        std::snprintf(text, sizeof(text), "the music ends at %.2f s, the pictures at %.2f s", mix.music_end,
+                      film.duration());
+        report.add("sound", film.shots.back().name, mix.music_end, text);
+    } else if (mix.music_end < 0 && film.music.back().fade_out <= 0) {
+        report.add("sound", film.shots.back().name, film.duration(),
+                   "the music is longer than the film and cut off hard (music ... fade_out=1)");
+    }
+    return true;
+}
+
+}  // namespace
+
+bool check_film(const Film &film, const std::string &project, int every, std::vector<Finding> *findings,
+                std::string *error) {
+    findings->clear();
+    Stage stage(film);
+    if (!stage.check_names(error)) return false;
+    Report report(findings, every / (double)film.fps);
+    judge_cuts(film, report);
+    if (!judge_sound(film, project, report, error)) return false;
+    Projector projector(film, stage);
+    bool made = true;
+    for (const Shot &shot : film.shots)
+        if (!(made = judge_shot(film, shot, every, projector, stage, report, error))) break;
+    projector.release();
+    std::stable_sort(findings->begin(), findings->end(),
+                     [](const Finding &a, const Finding &b) { return a.from < b.from; });
+    return made;
+}
+
+}  // namespace daifilm

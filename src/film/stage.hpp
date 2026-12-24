@@ -1,0 +1,54 @@
+// Brings the running game to a moment of the film. A shot is a take of its
+// own: its scene is loaded again and simulated from its first tick, so jumping
+// to a moment and playing up to it give the same picture.
+#ifndef DAI_FILM_STAGE_HPP
+#define DAI_FILM_STAGE_HPP
+
+#include "bindings.hpp"
+#include "rig.hpp"
+
+#include <string>
+#include <vector>
+
+namespace daifilm {
+
+struct Moment {
+    View view;
+    std::string effects;            // for daigame::override_effects()
+};
+
+class Stage {
+public:
+    explicit Stage(const Film &film) : film_(film) {}
+
+    // Loads every shot's scene once and resolves every name in the film, so a
+    // typo is found before the first picture and not after ten minutes.
+    bool check_names(std::string *error);
+
+    // `time` is in film seconds; it may lie outside the shot (dissolves).
+    bool show(const Shot &shot, double time, Moment *out, std::string *error);
+
+    // Forget the running take, so the next show() starts over.
+    void reset() { shot_ = nullptr; }
+
+private:
+    bool start_take(const Shot &shot, std::string *error);
+    void apply(double local);
+    std::string effects_text(const Shot &shot, double local, float focus) const;
+    void write_environment(double local);
+    double simulated(double local) const;
+
+    const Film &film_;
+    const Shot *shot_ = nullptr;
+    std::vector<Binding> bindings_;
+    std::string environment_;       // the scene's own text, before any track
+    daigame::Camera scene_camera_;
+    long ticks_ = 0;
+};
+
+// Where a node stands right now, for "@Node".
+bool node_place(const std::string &name, float out[3]);
+
+}  // namespace daifilm
+
+#endif

@@ -2,24 +2,15 @@
 #include "../perf_probe.hpp"
 #include "../scene_file.hpp"
 #include "../sim_input.hpp"
+#include "../view_params.hpp"
+#include "../platform.hpp"
 
 #include <chrono>
-#include <cstdio>
-#include <unistd.h>
 
 namespace daiagent {
 namespace {
 
 const int MAX_PERF_TICKS = 3600;
-
-double resident_mb() {
-    FILE *f = std::fopen("/proc/self/statm", "r");
-    if (!f) return 0;
-    long total = 0, resident = 0;
-    const int read = std::fscanf(f, "%ld %ld", &total, &resident);
-    std::fclose(f);
-    return read == 2 ? (double)resident * (double)sysconf(_SC_PAGESIZE) / (1024.0 * 1024.0) : 0;
-}
 
 Json phase_averages(int ticks) {
     const daigame::PhaseTimes &t = daigame::phase_times();
@@ -41,6 +32,11 @@ Result perf(const Args &args) {
     result = plan.parse(args);
     if (!result.ok) return result;
     const bool render = args.flag("render", true) && daigame::renderer();
+    if (render) {
+        result = size_picture(args, (int)dai_render_width(daigame::renderer()),
+                              (int)dai_render_height(daigame::renderer()));
+        if (!result.ok) return result;
+    }
     PerfProbe probe;
     result = probe.load_budget(session().ref);
     if (!result.ok) return result;
@@ -49,7 +45,12 @@ Result perf(const Args &args) {
     for (int i = 0; i < ticks; ++i) {
         const auto start = std::chrono::high_resolution_clock::now();
         plan.run(i, i + 1);
-        if (render) probe.frame();
+        if (render) {
+            daigame::Camera camera;
+            result = pick_camera(args, &camera);
+            if (!result.ok) return result;
+            probe.frame(&camera);
+        }
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::high_resolution_clock::now() - start).count();
         total += ms;
@@ -72,7 +73,7 @@ Result perf(const Args &args) {
 
 void register_perf_commands() {
     add_command({ "perf", "Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json.",
-                  join_params(join_params(session_params(), {
+                  join_params(join_params(join_params(session_params(), view_params()), {
                       { "ticks", INTEGER, false, "ticks to measure (default 120)" },
                       { "render", BOOLEAN, false, "also draw each tick (default true)" },
                       effects_param() }),

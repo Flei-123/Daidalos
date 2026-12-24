@@ -14,6 +14,9 @@ so both behave the same.
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_feel.cpp` shake, hit stop and particles.
+- `staging.hpp` (`game_staging.cpp`, `game_poses.cpp`, `restart_take` in
+  `game_history.cpp`) is how `src/film/` directs a running game: takes,
+  property writes, clip poses, node sizes.
 - `game_state.hpp` is private to this folder.
 - Behaviour API: `docs/GAME_API.md`; ready made parts in `include/kit/`.
 - Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_light.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor

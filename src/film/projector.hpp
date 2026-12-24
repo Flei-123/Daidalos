@@ -1,0 +1,53 @@
+// Makes the pictures of a film in the running game's renderer: several moments
+// per picture for motion blur and clean edges, fades, dissolves, subtitles.
+#ifndef DAI_FILM_PROJECTOR_HPP
+#define DAI_FILM_PROJECTOR_HPP
+
+#include "captions.hpp"
+#include "film.hpp"
+#include "pixels.hpp"
+#include "stage.hpp"
+
+#include <map>
+#include <string>
+
+namespace daifilm {
+
+class Projector {
+public:
+    Projector(const Film &film, Stage &stage) : film_(film), stage_(stage) {}
+
+    // Picture number `index` as the film shows it.
+    bool picture(int index, Picture *out, std::string *error);
+    // The moment `time` of one shot without fades or subtitles, with a label of
+    // its own; for contact sheets and checks.
+    bool still(const Shot &shot, double time, const std::string &label, Picture *out, std::string *error);
+
+    // Before the renderer goes away.
+    void release() { captions_.release(); }
+
+private:
+    struct Exposure {
+        int samples;
+        double shutter;         // seconds
+        double low, high;       // of the shot: blur does not reach over a cut
+    };
+    bool expose(const Shot &shot, double time, const Exposure &exposure, const std::vector<TextLine> &text,
+                Picture *out, std::string *error);
+    bool take(const Shot &shot, double time, double high, Picture *out, std::string *error);
+    bool outgoing(size_t shot, int index, Picture *out, std::string *error);
+    std::vector<TextLine> subtitles(double time) const;
+
+    const Film &film_;
+    Stage &stage_;
+    Captions captions_;
+    std::map<int, Picture> tail_;      // of the shot that dissolves away
+    size_t tail_of_ = (size_t)-1;
+};
+
+// The shot that is on screen at `time`.
+size_t shot_at(const Film &film, double time);
+
+}  // namespace daifilm
+
+#endif

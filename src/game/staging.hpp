@@ -1,0 +1,44 @@
+// What a director of the running game needs: start a take over, write the
+// properties scene.set knows, pose skinned models and ask how big a node is.
+// Caller: src/film/.
+#ifndef DAI_GAME_STAGING_HPP
+#define DAI_GAME_STAGING_HPP
+
+#include "game.hpp"
+
+#include <string>
+
+namespace daigame {
+
+// Loads `scene` (VFS path, "" = the current one) from its file again, at tick 0
+// with an empty history. The renderer and its models stay.
+bool restart_take(const std::string &scene, std::string *error);
+
+enum class PropertyKind { NONE, NUMBER, VECTOR, WORD };
+
+// Paths as in node.setNum/setVec/setStr, "transform.position/rotation" included.
+PropertyKind read_property(dai_node node, const std::string &path, float out[3], std::string *word);
+// Writes it into the running game; nothing is saved. Call show_changes() after
+// the last one of a moment.
+void write_property(dai_node node, const std::string &path, const float value[3]);
+void write_property_word(dai_node node, const std::string &path, const std::string &word);
+// Turns the node's front (-z, where lamps and cameras look) towards a point.
+void aim_node(dai_node node, const float point[3]);
+void show_changes();
+
+// Poses a node's skinned model at a time of one of its clips until
+// clear_poses(). false: the node has no model with a clip of that name.
+bool set_pose(dai_node node, const std::string &clip, float seconds);
+void clear_poses();
+
+struct NodeBox {
+    dai_vec3 centre{};
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_vec3 half{};
+};
+// The box around what a node shows. false for one that shows nothing.
+bool node_box(dai_node node, NodeBox *out);
+
+}  // namespace daigame
+
+#endif

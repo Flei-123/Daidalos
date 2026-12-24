@@ -1,5 +1,6 @@
 // The run as data: checksum, state text, loading and rewinding.
 #include "game_state.hpp"
+#include "staging.hpp"
 
 #include <cstdio>
 
@@ -29,6 +30,20 @@ bool restart(std::string *error) {
 }
 
 }  // namespace
+
+bool restart_take(const std::string &scene, std::string *error) {
+    State &g = state();
+    if (!scene.empty() && scene.size() >= sizeof(g.boot.scene)) {
+        *error = "scene path too long: " + scene;
+        return false;
+    }
+    if (!scene.empty()) std::snprintf(g.boot.scene, sizeof(g.boot.scene), "%s", scene.c_str());
+    // taken again from the fresh scene, so a take does not depend on the one before
+    release_reflections();
+    release_baked_light();
+    g.timeline = Timeline();
+    return restart(error);
+}
 
 void restart_fresh() {
     std::string error;
