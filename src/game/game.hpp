@@ -6,6 +6,8 @@
 
 #include "daidalos.h"
 #include "dai_doc.h"
+#include "dai_environment.h"
+#include "dai_lights_host.inl"
 #include "dai_render.h"
 #include "dai_scene.h"
 #include "dai_vfs.h"
@@ -84,6 +86,16 @@ Camera framing_camera();    // sees everything, whatever cameras exist
 // Render effects on top of what scene and scripts ask for, as text for
 // dai_effects_parse(); empty takes them back. false = not understood.
 bool override_effects(const std::string &text, std::string *error);
+
+// Everything that lights the scene at this moment. Without an "environment" in
+// the scene: a clear day with a sun; with one, only its own light nodes.
+struct SceneLight {
+    dai_environment environment = dai_environment_default();
+    dai_host_sun sun;
+    std::vector<dai_light> lamps;
+};
+SceneLight scene_light();
+
 // Draws the world, the HUD and the post chain into the renderer's target.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud);
 

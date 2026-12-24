@@ -116,6 +116,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_dock.cpp -o build/dai_dock.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_project.cpp -o build/dai_project.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_material.cpp -o build/dai_material.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_effects.cpp -o build/dai_effects.o
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_environment.cpp -o build/dai_environment.o
 
 # The drone show pipeline. Arithmetic on points and time: no renderer, no
 # window, no physics backend - which is why it sits in the plain archive next
@@ -144,7 +145,7 @@ rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
 ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_input.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
-       build/dai_material.o build/dai_effects.o
+       build/dai_material.o build/dai_effects.o build/dai_environment.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
        build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o build/dai_zip.o
@@ -421,6 +422,7 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_forms.cpp build/libdaidalos_model.a -o build/test_modelling_forms
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
+J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc tests/test_light_bake.cpp build/libdaidalos_model.a -o build/test_light_bake
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_pictures.cpp build/libdaidalos_model.a -o build/test_daitex_pictures
@@ -496,6 +498,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_lod.cpp $VKLIBS -o build/test_lod
     J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
     J $CXX $FLAGS $ARCH -Iinclude tests/test_effects.cpp $VKLIBS -o build/test_effects
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_baked_light.cpp $VKLIBS -o build/test_baked_light
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_texture_memory.cpp $VKLIBS -o build/test_texture_memory
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail

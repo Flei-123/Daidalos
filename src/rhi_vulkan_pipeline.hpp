@@ -5,6 +5,8 @@
 
 #include "rhi_vulkan.hpp"
 
+#include <map>
+
 enum class Blend { Opaque, Premultiplied };
 
 struct PipelineSpec {
@@ -23,18 +25,29 @@ struct PipelineSpec {
     VkCompareOp depth_op = VK_COMPARE_OP_LESS;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment
-    ScenePass pass = ScenePass::Plain;          // Surface adds an attachment with the same blending
+    uint32_t pass = 0;                          // ScenePassBits; the surface adds an attachment
+                                                // with the same blending
     VkFormat depth = VK_FORMAT_D32_SFLOAT;      // UNDEFINED = no depth attachment
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
 };
 
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &spec, VkPipeline *out);
 
-// All variants of a pipeline of the scene pass, and the one that fits the pass
-// being recorded.
+// A pipeline of the scene pass with its variants, each built when a pass first
+// asks for it: most programs only ever see one or two.
 #define DAI_SURFACE_FORMAT VK_FORMAT_R8G8B8A8_UNORM
-bool vk_build_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, ScenePipeline *out);
-void vk_bind_scene_pipeline(dai_renderer *r, const ScenePipeline &pipe);
-void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline *pipe);
+struct ScenePipeline {
+    PipelineSpec spec;
+    std::vector<VkVertexInputBindingDescription> binds;     // what spec points at
+    std::vector<VkVertexInputAttributeDescription> attrs;
+    uint32_t reads = 0;     // the ScenePassBits its shaders know
+    std::map<uint32_t, VkPipeline> variants;
+};
+// Builds the plain variant at once, so a missing shader is noticed. nullptr on
+// failure.
+ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads);
+// Binds the variant for r->scene_pass. false = it could not be built.
+bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe);
+void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe);
 
 #endif

@@ -55,6 +55,7 @@ void main() {
     s.roughness = clamp(dot(w, vec4(T.layer[0].w, T.layer[1].w, T.layer[2].w, T.layer[3].w)), 0.045, 1.0);
     s.occlusion = 1.0;
     s.mirror = 0.0;
+    s.light_map = NO_LIGHT_MAP;
     // bend the normal by the noise slope: relief without a normal map per layer
     vec2 slope = vec2(dFdx(grain), dFdy(grain));
     s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));

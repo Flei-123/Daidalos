@@ -3317,7 +3317,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(script);
                 DAI_MF(camera); DAI_MF(camera_fov); DAI_MF(camera_size); DAI_MF(camera_effects);
                 DAI_MF(light); DAI_MF(light_color); DAI_MF(light_range);
-                DAI_MF(light_intensity); DAI_MF(light_cone);
+                DAI_MF(light_intensity); DAI_MF(light_cone); DAI_MF(light_bake); DAI_MF(environment);
                 DAI_MF(sprite); DAI_MF(sprite_size);
                 DAI_MF(text_on); DAI_MF(text); DAI_MF(text_size); DAI_MF(text_color);
                 DAI_MF(text_anchor); DAI_MF(text_x); DAI_MF(text_y); DAI_MF(text_font);
@@ -3325,7 +3325,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(audio_loop); DAI_MF(audio_autoplay);
                 DAI_MF(mesh); DAI_MF(materials); DAI_MF(asset);
                 DAI_MF(render_extent); DAI_MF(color); DAI_MF(roughness);
-                DAI_MF(emissive); DAI_MF(render_flags);
+                DAI_MF(emissive); DAI_MF(render_flags); DAI_MF(bake);
                 DAI_MF(hidden); DAI_MF(disabled);
                 // The blockout round's fields ride the same diff: a size
                 // dragged on one selected wall lands on every selected wall.

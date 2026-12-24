@@ -4,29 +4,12 @@
 // is in them is decided in rhi_vulkan_texture_load.cpp, what wears them in
 // rhi_vulkan_material.cpp.
 
+#include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include <cstdio>
 #include <cstring>
 
 namespace {
-
-void one_shot_begin(dai_renderer *r, VkCommandBuffer *cb) {
-    VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
-    ai.commandPool = r->pool; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;
-    vkAllocateCommandBuffers(r->dev, &ai, cb);
-    VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(*cb, &bi);
-}
-
-void one_shot_end(dai_renderer *r, VkCommandBuffer cb) {
-    vkEndCommandBuffer(cb);
-    VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
-    si.commandBufferCount = 1; si.pCommandBuffers = &cb;
-    vkQueueSubmit(r->queue, 1, &si, VK_NULL_HANDLE);
-    vkQueueWaitIdle(r->queue);
-    vkFreeCommandBuffers(r->dev, r->pool, 1, &cb);
-}
 
 // layout transition for one mip level of a texture
 void tex_barrier(VkCommandBuffer cb, VkImage img, uint32_t mip, uint32_t count,
@@ -89,8 +72,7 @@ static bool copy_levels(dai_renderer *r, VkImage image, const void *bytes, size_
         regions[i].imageExtent = { levels[i].w, levels[i].h, 1 };
     }
     const uint32_t mips = (uint32_t)levels.size();
-    VkCommandBuffer cb;
-    one_shot_begin(r, &cb);
+    VkCommandBuffer cb = vk_one_shot_begin(r);
     tex_barrier(cb, image, 0, mips, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                 VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     vkCmdCopyBufferToImage(cb, staging.buf, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, mips, regions.data());
@@ -98,7 +80,7 @@ static bool copy_levels(dai_renderer *r, VkImage image, const void *bytes, size_
                 VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                 VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                 VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    one_shot_end(r, cb);
+    vk_one_shot_submit(r, cb);
     vk_free_buffer(r, &staging);
     return true;
 }

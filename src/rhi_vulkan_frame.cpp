@@ -66,6 +66,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
     u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
     u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
+    vk_baked_light_uniforms(r, &u);
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
 }
@@ -147,7 +148,7 @@ VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r) {
 void begin_scene_pass(dai_renderer *r) {
     const dai_scene_effects *e = r->scene_effects;
     const bool has_surface = vk_effects_need_surface(r);
-    if (has_surface) r->scene_pass = ScenePass::Surface;
+    if (has_surface) r->scene_pass |= SCENE_SURFACE;
     for (const Image *img : { &r->hdr, &r->hdr_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
     attach_target(r, r->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
     if (vk_effects_need_depth(r)) attach_target(r, e->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
@@ -174,7 +175,7 @@ void begin_scene_pass(dai_renderer *r) {
 
 void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
     if (ranges.empty()) return;
-    vk_bind_scene_pipeline(r, r->pipe_mesh);
+    if (!vk_bind_scene_pipeline(r, r->pipe_mesh)) return;
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
@@ -197,7 +198,7 @@ void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
 // Transparent, depth tested against the opaque scene, never writing depth.
 void draw_particles(dai_renderer *r) {
     if (!r->particle_count) return;
-    vk_bind_scene_pipeline(r, r->pipe_particle);
+    if (!vk_bind_scene_pipeline(r, r->pipe_particle)) return;
     const MaterialEntry &pm = r->materials[r->particle_material < r->materials.size() ? r->particle_material : 0];
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &pm.set, 0, nullptr);
     MaterialPush pc{};
@@ -213,7 +214,7 @@ void draw_particles(dai_renderer *r) {
 
 void draw_sky(dai_renderer *r) {
     if (!r->sky_enabled) return;
-    vk_bind_scene_pipeline(r, r->pipe_sky);
+    if (!vk_bind_scene_pipeline(r, r->pipe_sky)) return;
     vkCmdDraw(r->cmd, 3, 1, 0, 0);
 }
 
@@ -346,7 +347,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
     vk_spot_shadow_fit(r, camera, &shadow);
-    r->scene_pass = shadow.spots ? ScenePass::SpotShadows : ScenePass::Plain;
+    r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
@@ -379,8 +380,11 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     count_statistics(r, draws, shadow_maps_drawn);
     r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
-    if (!water_ready || !effects_ready) {
-        std::snprintf(r->err, sizeof(r->err), "%s could not be created", water_ready ? "render effects" : "water");
+    const char *missing = !water_ready ? "water" : !effects_ready ? "render effects"
+                        : r->pipeline_missing ? "a pipeline" : nullptr;
+    r->pipeline_missing = false;
+    if (missing) {
+        std::snprintf(r->err, sizeof(r->err), "%s could not be created", missing);
         return DAI_ERR_STATE;
     }
     return DAI_OK;

@@ -1,9 +1,12 @@
 // Lighting shared by every lit surface: cascaded sun shadow, punctual lights,
-// hemisphere ambient and distance fog. Needs include/frame.glsl first.
+// ambient light (baked or a plain hemisphere) and distance fog. Needs
+// include/frame.glsl first.
+
+#include "baked_light.glsl"
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
-layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePass
+layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePassBits
 
 struct Light {
     vec3 position; float range;
@@ -11,7 +14,7 @@ struct Light {
     vec3 direction; float cos_inner;
     float cos_outer; float type;
     float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow
-    float pad0;
+    float baked;          // 1 = its diffuse light is in the light map
 };
 layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
 
@@ -25,6 +28,7 @@ struct Surface {
     float roughness;
     float occlusion;
     float mirror;         // how much of the local light a smooth surface reflects
+    vec3 light_map;       // uv and page, or NO_LIGHT_MAP
 };
 
 // A tent filter over 3x3 (radius 1) or 5x5 texels in 4 or 9 fetches: the
@@ -160,6 +164,20 @@ float V_Smith(float ndv, float ndl, float a) {
 }
 vec3 F_Schlick(vec3 f0, float u) { return f0 + (1.0 - f0) * pow(1.0 - u, 5.0); }
 
+vec3 hemisphere_light(vec3 dir) {
+    return mix(F.ground_color.rgb, F.sky_color.rgb, clamp(dir.y * 0.5 + 0.5, 0.0, 1.0)) * F.sky_color.w;
+}
+
+// Everything that is neither the sun nor a lamp, as irradiance / pi.
+vec3 ambient_light(Surface s) {
+    if (has_light_map(s.light_map)) return map_light(s.light_map, s.normal);
+    vec3 open = hemisphere_light(s.normal);
+    if (!BAKED_LIGHT) return open;
+    float inside;
+    vec3 near = probe_light(s.world, s.normal, inside);
+    return mix(open, near, inside);
+}
+
 // Linear scene light leaving `s` towards the camera. `sun_visibility` returns
 // the shadow term for the debug view.
 vec3 light_surface(Surface s, out float sun_visibility) {
@@ -218,23 +236,22 @@ vec3 light_surface(Surface s, out float sun_visibility) {
         vec3 radiance = lg.color * lg.intensity * atten * ndl_p;
         if (SPOT_SHADOWS && lg.shadow_map > 0.5)
             radiance *= spot_shadow_factor(s.world, N, ndl_p, Ld, dist, int(lg.shadow_map) - 1);
-        color += (diffuse_color / PI + spec_p) * radiance * PI;
+        bool in_map = lg.baked > 0.5 && has_light_map(s.light_map);
+        color += ((in_map ? vec3(0.0) : diffuse_color / PI) + spec_p) * radiance * PI;
     }
 
-    // hemisphere ambient stands in for an environment probe: sky from above,
-    // bounce from below, with a Fresnel weighted specular tint on top
-    float up = N.y * 0.5 + 0.5;
-    vec3 ambient_col = mix(F.ground_color.rgb, F.sky_color.rgb, up) * F.sky_color.w * s.occlusion;
-    vec3 amb_spec = mix(F.ground_color.rgb, F.sky_color.rgb, clamp(reflect(-V, N).y * 0.5 + 0.5, 0.0, 1.0));
-    color += diffuse_color * ambient_col;
-    color += amb_spec * F.sky_color.w * F_Schlick(f0, ndv) * (1.0 - s.roughness) * s.occlusion;
+    // ambient light, with a Fresnel weighted specular tint on top; indoors the
+    // sky must not shine out of a polished floor
+    vec3 ambient = ambient_light(s);
+    vec3 surroundings = BAKED_LIGHT ? ambient : hemisphere_light(reflect(-V, N));
+    color += diffuse_color * ambient * s.occlusion;
+    color += surroundings * F_Schlick(f0, ndv) * (1.0 - s.roughness) * s.occlusion;
 
     // Without an environment map a pane or mirror in a dark room is a black
     // rectangle. Its surroundings are estimated from what is known here: the
     // hemisphere along the reflection and the lamps that reach the surface.
     if (s.mirror > 0.0) {
         float smooth_part = s.mirror * pow(1.0 - s.roughness, 3.0);
-        vec3 surroundings = amb_spec * F.sky_color.w;
         color += (surroundings + local_light * 0.22) * F_Schlick(f0, ndv) * smooth_part * s.occlusion;
         color += s.albedo * (surroundings + local_light * 0.10) * smooth_part * 0.5;
     }

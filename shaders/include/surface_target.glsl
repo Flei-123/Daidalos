@@ -4,7 +4,7 @@
 // water writing alpha 1 marks itself as "not reflecting here".
 // Needs include/lighting.glsl first. Without the attachment writes go nowhere.
 layout(location = 1) out vec4 outSurface;
-layout(constant_id = 1) const bool SURFACE_TARGET = false;  // set per pipeline, see ScenePass
+layout(constant_id = 1) const bool SURFACE_TARGET = false;  // set per pipeline, see ScenePassBits
 
 void write_surface(Surface s) {
     if (!SURFACE_TARGET) return;

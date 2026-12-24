@@ -10,6 +10,7 @@
 #include "rhi_vulkan.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <functional>
 
@@ -49,8 +50,30 @@ VkFormat vk_format(const gputex::TextureData &t) {
     }
 }
 
+float to_linear(uint8_t v, bool srgb) {
+    const float x = v / 255.0f;
+    return !srgb ? x : x <= 0.04045f ? x / 12.92f : std::pow((x + 0.055f) / 1.055f, 2.4f);
+}
+
+// The smallest mip is the average of the picture already.
+void remember_average(const gputex::TextureData &t, TextureEntry *entry) {
+    gputex::TextureData last;
+    const gputex::Level &l = t.levels.back();
+    last.format = t.format;
+    last.add_level(l.w, l.h);
+    std::memcpy(last.level(0), t.level(t.levels.size() - 1), l.size);
+    const std::vector<uint8_t> rgba = gputex::decompress(last);
+    for (int c = 0; c < 4; ++c) {
+        float sum = 0;
+        for (size_t i = c; i < rgba.size(); i += 4) sum += to_linear(rgba[i], t.srgb && c < 3);
+        entry->average[c] = sum * 4.0f / (float)rgba.size();
+    }
+}
+
 dai_texture upload(dai_renderer *r, const gputex::TextureData &t) {
-    return vk_texture_upload(r, vk_format(t), t.bytes.data(), t.bytes.size(), t.levels);
+    const dai_texture made = vk_texture_upload(r, vk_format(t), t.bytes.data(), t.bytes.size(), t.levels);
+    if (made < r->textures.size()) remember_average(t, &r->textures[made]);
+    return made;
 }
 
 struct Pixels {

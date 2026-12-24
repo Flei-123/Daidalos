@@ -12,6 +12,7 @@
 #include "dai_doc.h"
 #include "dai_doc_internal.hpp"
 #include "dai_effects.h"
+#include "dai_environment.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -135,6 +136,13 @@ bool parse_effects(const std::string &text, dai_node_desc *out) {
     return true;
 }
 
+bool parse_environment(const std::string &text, dai_node_desc *out) {
+    dai_environment env{};
+    if (text.size() >= sizeof(out->environment) || !dai_environment_parse(text.c_str(), &env, nullptr, 0)) return false;
+    std::snprintf(out->environment, sizeof(out->environment), "%s", text.c_str());
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -205,6 +213,7 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!v3eq(r.color, def.color))          write_v3(s, "color", r.color);
         if (!feq(r.roughness, def.roughness))   put(s, "  roughness %s\n", fstr(r.roughness).c_str());
         if (!feq(r.emissive, def.emissive))     put(s, "  emissive %s\n", fstr(r.emissive).c_str());
+        if (r.bake != def.bake)                 put(s, "  bake %d\n", r.bake);
         // Optional components. Only written when present, so a scene that has
         // none reads exactly as it did before these existed.
         if (r.camera != def.camera)   put(s, "  camera %d\n", r.camera);
@@ -219,6 +228,8 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!feq(r.light_range, def.light_range))         put(s, "  lrange %s\n", fstr(r.light_range).c_str());
         if (!feq(r.light_intensity, def.light_intensity)) put(s, "  lpower %s\n", fstr(r.light_intensity).c_str());
         if (!feq(r.light_cone, def.light_cone))           put(s, "  lcone %s\n", fstr(r.light_cone).c_str());
+        if (r.light_bake != def.light_bake) put(s, "  lbake %d\n", r.light_bake);
+        if (r.environment[0])         put(s, "  environment %s\n", r.environment);
         if (r.freeze != def.freeze)   put(s, "  freeze %u\n", (unsigned)r.freeze);
         if (r.sprite != def.sprite)   put(s, "  sprite %d\n", r.sprite);
         if (!feq(r.sprite_size.x, def.sprite_size.x) || !feq(r.sprite_size.y, def.sprite_size.y) ||
@@ -450,6 +461,9 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "lrange")  { ok = parse_floats(after, &rec.light_range, 1); }
         else if (key == "lpower")  { ok = parse_floats(after, &rec.light_intensity, 1); }
         else if (key == "lcone")   { ok = parse_floats(after, &rec.light_cone, 1); }
+        else if (key == "lbake")   { ok = parse_i32(after, &rec.light_bake); }
+        else if (key == "environment") { ok = parse_environment(rest_of_line(after), &rec); }
+        else if (key == "bake")    { ok = parse_i32(after, &rec.bake); }
         else if (key == "text")    { ok = parse_i32(after, &rec.text_on); }
         else if (key == "textstr") {
             // Everything after the keyword, spaces included, trailing

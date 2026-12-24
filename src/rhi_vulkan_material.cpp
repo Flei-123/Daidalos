@@ -2,6 +2,7 @@
 // map; the numbers ride in push constants, so switching material costs one
 // descriptor bind and no buffer traffic.
 
+#include "dai_baked_light.h"
 #include "rhi_vulkan.hpp"
 
 #include <algorithm>
@@ -203,6 +204,20 @@ dai_result dai_render_material_update(dai_renderer *r, dai_material mat,
     if (build_material_set(r, m)) return DAI_OK;
     std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
     return DAI_ERR_OUT_OF_MEMORY;
+}
+
+dai_result dai_render_material_surface(dai_renderer *r, dai_material mat, dai_material_surface *out) {
+    if (!r || !out) return DAI_ERR_INVALID_ARG;
+    if (mat >= r->materials.size()) return DAI_ERR_NOT_FOUND;
+    const MaterialEntry &m = r->materials[mat];
+    auto average = [&](MaterialMap map) { return r->textures[m.tex[map] < r->textures.size() ? m.tex[map] : 0].average; };
+    const float *base = average(MAP_BASE_COLOR), *orm = average(MAP_ORM), *glow = average(MAP_EMISSIVE);
+    *out = {
+        { m.p.base_color[0] * base[0], m.p.base_color[1] * base[1], m.p.base_color[2] * base[2] },
+        { m.p.emissive[0] * glow[0], m.p.emissive[1] * glow[1], m.p.emissive[2] * glow[2] },
+        m.p.scalars[0] * orm[2], m.p.scalars[1] * orm[1], base[3], m.p.base_color[3] > 0.0f,
+    };
+    return DAI_OK;
 }
 
 void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_t cols, uint32_t rows) {

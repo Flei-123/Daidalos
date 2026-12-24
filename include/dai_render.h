@@ -346,6 +346,8 @@ typedef struct dai_render_instance {
      * share one material and still scroll out of phase. */
     dai_vec2 uv_scale;
     dai_vec2 uv_offset;
+    uint32_t light_map;    /* 1 + its rectangle in the light map, 0 = none
+                            * (dai_baked_light.h)                             */
 } dai_render_instance;
 
 /* Uploads joint matrices for the NEXT frame. Instances index into this array
@@ -429,6 +431,8 @@ typedef struct dai_light {
     float    inner_deg;    /* spot cone, full brightness inside this angle   */
     float    outer_deg;    /* spot cone, zero outside this angle             */
     uint32_t type;         /* dai_light_type                                 */
+    uint32_t baked;        /* 1 = its diffuse light is in the light map
+                            * already; surfaces without one still get it live */
 } dai_light;
 
 DAI_API dai_light dai_light_point(dai_vec3 position, dai_vec3 color, float intensity, float range);

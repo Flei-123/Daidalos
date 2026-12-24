@@ -69,6 +69,8 @@ struct FrameUBO {
     float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection
     Mat4  spot_viewproj[DAI_MAX_SPOT_SHADOWS];
     float spot_texel[4];    // per spot map: shadow texel size at one metre
+    float probe_origin[4];  // corner of the probe volume; w = 1 when there is one
+    float probe_scale[4];   // metres to texture coordinates; w = spacing
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -80,6 +82,7 @@ struct TextureEntry {
     VkImageView view = VK_NULL_HANDLE;
     uint32_t width = 0, height = 0, mips = 1;
     VkDeviceSize bytes = 0;
+    float average[4] = { 1, 1, 1, 1 };      // linear, of the whole picture
     // The UI draws by TEXTURE, not by material - a font atlas is a texture that
     // no material ever refers to. Without a set of its own it cannot be bound,
     // and the pass falls back to something else entirely.
@@ -119,13 +122,14 @@ struct GpuLight {
     float direction[3]; float cos_inner;
     float cos_outer;   float type;
     float shadow_map;  // 1 + layer in the spot shadow array, 0 = none
-    float pad0;
+    float baked;       // 1 = its diffuse light is in the light map
 };
 
 struct MeshEntry {
     uint32_t first_index = 0;
     uint32_t index_count = 0;
     int32_t  vertex_offset = 0;
+    uint32_t vertex_count = 0;
     // Geometry lives in one big buffer filled by a bump allocator, so freeing
     // a mesh cannot hand memory back - but it CAN hand the range back, and a
     // reload of the same model asks for the same sizes. Capacity is what the
@@ -178,16 +182,18 @@ struct ShadowMaps {
 };
 static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
 
-// What the scene pass of this frame has to do. Pipelines that draw into it exist
-// once per kind: code for an effect that is off costs time on an integrated GPU
-// even when a branch skips it.
-enum class ScenePass {
-    Plain,
-    SpotShadows,     // lamps cast shadows
-    Surface,         // that, and a second attachment (shaders/include/surface_target.glsl)
-    Count
+// What the scene pass of this frame has to do, as a set of bits. Pipelines that
+// draw into it exist once per set in use: code for an effect that is off costs
+// time on an integrated GPU even when a branch skips it. Bit n switches the
+// specialization constant n of the shaders.
+enum ScenePassBits : uint32_t {
+    SCENE_SPOT_SHADOWS = 1 << 0,    // lamps cast shadows
+    SCENE_SURFACE      = 1 << 1,    // a second attachment (shaders/include/surface_target.glsl)
+    SCENE_BAKED_LIGHT  = 1 << 2,    // light map and probes (shaders/include/baked_light.glsl)
 };
-struct ScenePipeline { VkPipeline variant[(int)ScenePass::Count] = {}; };
+const uint32_t SCENE_PASS_BIT_COUNT = 3;
+struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
+struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -244,9 +250,11 @@ struct dai_renderer {
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkDescriptorSet dset = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline pipe_mesh, pipe_sky, pipe_particle;
+    ScenePipeline *pipe_mesh = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
-    ScenePass scene_pass = ScenePass::Plain;
+    uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
+    bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
+    dai_baked_images *baked_light = nullptr;
     GpuBuffer particles;
     uint32_t particle_capacity = 0, particle_count = 0;
 
@@ -400,6 +408,13 @@ bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, Shad
 void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
 // Points the shader's spot map at an image that always exists.
 void vk_spot_shadow_unbind(dai_renderer *r);
+
+// ---- light computed beforehand (src/rhi_vulkan_baked_light.cpp) --------------
+// Points the frame's descriptors at images that always exist. false = no memory.
+bool vk_baked_light_init(dai_renderer *r);
+bool vk_baked_light_active(const dai_renderer *r);
+void vk_baked_light_uniforms(const dai_renderer *r, FrameUBO *u);
+void vk_baked_light_destroy(dai_renderer *r);
 
 // ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);

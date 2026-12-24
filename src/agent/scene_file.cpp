@@ -1,4 +1,5 @@
 #include "scene_file.hpp"
+#include "text_file.hpp"
 
 #include "dai_euler.h"
 
@@ -30,6 +31,7 @@ void add_detail(Json &out, const dai_node_desc &r) {
         out.set("intensity", r.light_intensity).set("range", r.light_range);
     }
     if (r.camera) out.set("fov", r.camera_fov);
+    if (r.environment[0]) out.set("environment", r.environment);
     if (r.camera_effects[0]) out.set("effects", r.camera_effects);
     out.set("body", !r.no_body).set("visible", !r.hidden);
     if (r.disabled) out.set("disabled", true);
@@ -69,6 +71,18 @@ Result SceneFile::open(const Args &args) {
     if (dai_doc_load(doc_, ref_.path().c_str(), err, sizeof(err)) != DAI_OK)
         return Result::fail(code::SCENE, "cannot load " + ref_.path() + ": " + err);
     return Result();
+}
+
+Result SceneFile::create(const Args &args) {
+    Result resolved = resolve_scene(args, &ref_);
+    if (!resolved.ok) return resolved;
+    if (FILE *there = std::fopen(ref_.path().c_str(), "rb")) {
+        std::fclose(there);
+        return Result::fail(code::BAD_PARAM, ref_.path() + " is there already");
+    }
+    if (!make_parent_dirs(ref_.path())) return Result::fail(code::IO, "cannot make the folder of " + ref_.path());
+    doc_ = dai_doc_create();
+    return save();
 }
 
 Result SceneFile::save() {

@@ -93,6 +93,15 @@ typedef enum dai_modifier_type {
     DAI_MOD_TYPE_COUNT
 } dai_modifier_type;
 
+/* What light.bake does with a node (docs/LIGHTING.md). */
+typedef enum dai_bake {
+    DAI_BAKE_AUTO = 0,          /* a map for what stands still and is not too
+                                   finely built, probes for the rest            */
+    DAI_BAKE_MAP,               /* always a light map                           */
+    DAI_BAKE_PROBES,            /* blocks and reflects, is lit by the probes    */
+    DAI_BAKE_OFF                /* no part of it: neither blocks nor reflects   */
+} dai_bake;
+
 /* One node, entirely by value: a snapshot is a memcpy, which is what makes the
  * undo stack generic instead of one command class per property. */
 typedef struct dai_node_desc {
@@ -156,6 +165,11 @@ typedef struct dai_node_desc {
     float    light_range;       /* metres, 0 -> 10                              */
     float    light_intensity;   /* 0 -> 1                                       */
     float    light_cone;        /* spot: half angle in degrees, 0 -> 30         */
+    int      light_bake;        /* 1 = light.bake puts all of its light into the
+                                   map; 0 = only what bounces, so it may still
+                                   be switched or moved while the game runs     */
+    char     environment[256];  /* what dai_environment_parse() reads; the first
+                                   node that has one speaks for the scene       */
     int      sprite;            /* 1 = draw as a flat quad facing +Z (2D), the
                                    texture comes from `asset`                   */
     dai_vec3 sprite_size;       /* world units, 0 -> 1x1                        */
@@ -286,6 +300,7 @@ typedef struct dai_node_desc {
     float    roughness;         /* 0 -> 1 (matte)                               */
     float    emissive;
     uint32_t render_flags;      /* dai_render_flags                             */
+    int      bake;              /* dai_bake: its part in baked light            */
     int      hidden;            /* the RENDERER is off: the object still
                                    exists, still collides, still runs its
                                    scripts. This is Unity's MeshRenderer

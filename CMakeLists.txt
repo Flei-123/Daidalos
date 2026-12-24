@@ -40,6 +40,7 @@ message(STATUS "Talos: ${HAVE_TALOS}  Aulos: ${HAVE_AULOS}")
 add_library(daidalos STATIC
   src/dai_engine.cpp src/physics_null.cpp src/dai_audio.cpp
   src/dai_scene.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp src/dai_effects.cpp
+  src/dai_environment.cpp
   src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp)
 target_include_directories(daidalos PUBLIC include PRIVATE src)
 target_compile_options(daidalos PRIVATE ${DAI_FLAGS})
@@ -120,6 +121,8 @@ target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
 
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
 file(GLOB ASSETLIB_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/assetlib/*.cpp)
+file(GLOB LIGHT_SOURCES CONFIGURE_DEPENDS src/light/*.cpp src/light/bake/*.cpp)
+set_source_files_properties(${LIGHT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 add_library(daidalos_model STATIC
   src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
   src/modelling/check.cpp src/modelling/clips.cpp src/modelling/displace.cpp src/modelling/export.cpp
@@ -131,7 +134,7 @@ add_library(daidalos_model STATIC
   src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
   ${ASSETLIB_SOURCES} src/dai_http.cpp src/dai_zip.cpp src/dai_hdr.cpp src/dai_material.cpp src/dai_json_write.cpp
   src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp
-  src/dai_jpeg.cpp
+  src/dai_jpeg.cpp ${LIGHT_SOURCES}
   thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
   thirdparty/xatlas/xatlas.cpp $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
 target_include_directories(daidalos_model PUBLIC include
@@ -206,7 +209,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   endif()
   # ---- game session, shipped runtime and agent tool (no editor code) ----------
   if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
-    file(GLOB DAI_GAME_SOURCES src/game/*.cpp)
+    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/light/*.cpp)
     add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
       src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp)
     target_include_directories(daidalos_game PUBLIC include src/game PRIVATE src extern/quickjs)

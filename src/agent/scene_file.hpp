@@ -21,6 +21,8 @@ public:
 
     // Resolves project/scene from the arguments and loads it.
     Result open(const Args &args);
+    // An empty scene; one that exists is left alone.
+    Result create(const Args &args);
     // Writes the document and stops a running session, which would be stale.
     Result save();
 

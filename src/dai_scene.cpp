@@ -42,6 +42,8 @@ struct Renderable {
     // drawable pieces of an imported model, empty unless an asset resolved to
     // more than one. Takes priority over both of the above.
     std::vector<dai_render_part> render_parts;
+    // per drawn piece, empty without baked light
+    std::vector<dai_lit_part> lit;
 };
 
 // A pleasant default palette so a scene never comes out uniformly grey.
@@ -249,6 +251,7 @@ dai_result dai_scene_remove(dai_scene *s, dai_entity e) {
     }
     r.alive = false;
     r.parts.clear();
+    r.lit.clear();
     r.name.clear();
     s->free_slots.push_back(e);
     return DAI_OK;
@@ -343,6 +346,86 @@ static inline dai_vec3 instance_color(const Renderable &r, uint32_t material) {
     return (material && r.auto_colored) ? dai_vec3{ 1.0f, 1.0f, 1.0f } : r.color;
 }
 
+} // extern "C"
+
+namespace {
+
+dai_vec3 plus(dai_vec3 a, dai_vec3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
+
+bool near_to(const dai_vec3 &a, const dai_vec3 &b) {
+    const float LIMIT = 1e-3f;          // a millimetre moves no shadow
+    return fabsf(a.x - b.x) < LIMIT && fabsf(a.y - b.y) < LIMIT && fabsf(a.z - b.z) < LIMIT;
+}
+
+// q and -q are the same turn, so it is the length of the dot product that counts.
+bool same_turn(const dai_quat &a, const dai_quat &b) {
+    return fabsf(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w) > 0.99999f;
+}
+
+// The mesh with the light map on, for as long as the object stands where it was
+// lit. Moved, it goes back to its own mesh and the light around it.
+void wear_light(const Renderable &r, uint32_t part, dai_render_instance *o) {
+    if (part >= r.lit.size() || !r.lit[part].light_map) return;
+    const dai_lit_part &l = r.lit[part];
+    if (!near_to(l.position, o->position) || !same_turn(l.rotation, o->rotation)) return;
+    o->mesh = l.mesh;
+    o->light_map = l.light_map;
+}
+
+// What the pieces of one entity have in common.
+dai_render_instance piece(const Renderable &r, dai_vec3 position, dai_quat rotation, uint32_t mesh, uint32_t material) {
+    dai_render_instance o = dai_render_instance_default();
+    o.position = position;
+    o.rotation = rotation;
+    o.mesh = mesh;
+    o.color = instance_color(r, material);
+    o.material = material;
+    o.roughness = r.roughness;
+    o.emissive = r.emissive;
+    o.flags = r.flags;
+    return o;
+}
+
+// Every drawable piece of an entity that stands at `at`: the parts of an imported
+// model, else its single shape, else the pieces of its compound. Returns how many
+// fitted.
+uint32_t write_pieces(const Renderable &r, const dai_vec3 &at, const dai_quat &turned, dai_render_instance *out,
+                      uint32_t max) {
+    uint32_t n = 0;
+    if (!r.render_parts.empty()) {
+        for (const dai_render_part &p : r.render_parts) {
+            if (n >= max) break;
+            const dai_vec3 local = plus(mul(p.position, r.scale), r.offset);
+            // The PART's material, not the entity's: an imported model is a bag
+            // of pieces each with its own.
+            dai_render_instance o = piece(r, plus(at, rotate(turned, local)), qmul(turned, p.rotation), p.mesh, p.material);
+            o.scale = mul(p.scale, r.scale);
+            out[n++] = o;
+        }
+    } else if (r.parts.empty()) {
+        if (!max) return 0;
+        dai_render_instance o = piece(r, plus(at, rotate(turned, r.offset)), turned, r.mesh, r.material);
+        o.scale = r.scale;
+        o.param = r.param;
+        out[n++] = o;
+    } else {
+        for (const dai_compound_part &p : r.parts) {
+            if (n >= max) break;
+            uint32_t mesh; dai_vec3 scale; float param;
+            shape_to_mesh(p.shape, p.half_extent, &mesh, &scale, &param);
+            dai_render_instance o = piece(r, plus(at, rotate(turned, p.offset)), qmul(turned, p.rotation), mesh, r.material);
+            o.scale = mul(scale, r.scale);
+            o.param = param;
+            out[n++] = o;
+        }
+    }
+    return n;
+}
+
+} // namespace
+
+extern "C" {
+
 uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha) {
     if (!s || !out || !max) return 0;
     uint32_t cap = dai_scene_count(s) + 16;
@@ -350,95 +433,40 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
     uint32_t n = dai_get_transforms(s->world, s->scratch.data(), (uint32_t)s->scratch.size(), alpha);
 
     uint32_t w = 0;
+    auto draw = [&](const Renderable &r, const dai_vec3 &at, const dai_quat &turned) {
+        const uint32_t made = write_pieces(r, at, turned, out + w, max - w);
+        for (uint32_t i = 0; i < made && !r.lit.empty(); ++i) wear_light(r, i, &out[w + i]);
+        w += made;
+    };
     // Body-less renderables first: their transform is their own.
     for (size_t i = 1; i < s->ents.size() && w < max; ++i) {
         const Renderable &r = s->ents[i];
-        if (!r.alive || !r.visible || r.body != DAI_INVALID_BODY) continue;
-        dai_render_instance &o = out[w++];
-        o = dai_render_instance_default();
-        o.position = r.tpos;
-        o.rotation = r.trot;
-        o.scale = r.scale;
-        o.color = instance_color(r, r.material);
-        o.mesh = r.mesh;
-        o.param = r.param;
-        o.roughness = r.roughness;
-        o.emissive = r.emissive;
-        o.flags = r.flags;
-        o.material = r.material;
+        if (r.alive && r.visible && r.body == DAI_INVALID_BODY) draw(r, r.tpos, r.trot);
     }
     for (uint32_t i = 0; i < n && w < max; ++i) {
         const dai_transform &t = s->scratch[i];
         auto it = s->by_body.find(t.body);
         if (it == s->by_body.end()) continue;
         const Renderable &r = s->ents[it->second];
-        if (!r.alive || !r.visible) continue;
-
-        if (!r.render_parts.empty()) {
-            // An imported model: every piece carries its own mesh, material and
-            // place inside the model, and the entity's transform puts the whole
-            // thing in the world.
-            for (const dai_render_part &p : r.render_parts) {
-                if (w >= max) break;
-                dai_vec3 local = mul(p.position, r.scale);
-                local = { local.x + r.offset.x, local.y + r.offset.y, local.z + r.offset.z };
-                dai_render_instance &o = out[w++];
-                o = dai_render_instance_default();
-                o.position = { t.position.x + rotate(t.rotation, local).x,
-                               t.position.y + rotate(t.rotation, local).y,
-                               t.position.z + rotate(t.rotation, local).z };
-                o.rotation = qmul(t.rotation, p.rotation);
-                o.scale = mul(p.scale, r.scale);
-                // The PART's material, not the entity's: an imported model is
-                // a bag of pieces each with its own.
-                o.color = instance_color(r, p.material);
-                o.mesh = p.mesh;
-                o.roughness = r.roughness;
-                o.emissive = r.emissive;
-                o.flags = r.flags;
-                o.material = p.material;
-            }
-        } else if (r.parts.empty()) {
-            dai_render_instance &o = out[w++];
-            o = dai_render_instance_default();
-            o.position = t.position;
-            if (!is_zero(r.offset)) {
-                dai_vec3 off = rotate(t.rotation, r.offset);
-                o.position = { t.position.x + off.x, t.position.y + off.y,
-                               t.position.z + off.z };
-            }
-            o.rotation = t.rotation;
-            o.scale = r.scale;
-            o.color = instance_color(r, r.material);
-            o.mesh = r.mesh;
-            o.param = r.param;
-            o.roughness = r.roughness;
-            o.emissive = r.emissive;
-            o.flags = r.flags;
-            o.material = r.material;
-        } else {
-            for (const dai_compound_part &p : r.parts) {
-                if (w >= max) break;
-                uint32_t mesh; dai_vec3 scale; float param;
-                shape_to_mesh(p.shape, p.half_extent, &mesh, &scale, &param);
-                dai_render_instance &o = out[w++];
-                o = dai_render_instance_default();
-                o.position = { t.position.x + rotate(t.rotation, p.offset).x,
-                               t.position.y + rotate(t.rotation, p.offset).y,
-                               t.position.z + rotate(t.rotation, p.offset).z };
-                o.rotation = qmul(t.rotation, p.rotation);
-                o.scale = mul(scale, r.scale);
-                o.color = instance_color(r, r.material);
-                o.mesh = mesh;
-                o.param = param;
-                o.roughness = r.roughness;
-                o.emissive = r.emissive;
-                o.flags = r.flags;
-                o.material = r.material;
-            }
-        }
+        if (r.alive && r.visible) draw(r, t.position, t.rotation);
     }
     return w;
+}
+
+uint32_t dai_scene_entity_instances(dai_scene *s, dai_entity e, dai_render_instance *out, uint32_t max) {
+    if (!s || !out || e == 0 || e >= s->ents.size() || !s->ents[e].alive || !s->ents[e].visible) return 0;
+    const Renderable &r = s->ents[e];
+    if (r.body == DAI_INVALID_BODY) return write_pieces(r, r.tpos, r.trot, out, max);
+    dai_transform t{};
+    if (dai_body_get(s->world, r.body, &t) != DAI_OK) return 0;
+    return write_pieces(r, t.position, t.rotation, out, max);
+}
+
+dai_result dai_scene_set_light(dai_scene *s, dai_entity e, const dai_lit_part *parts, uint32_t count) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    if (count && !parts) return DAI_ERR_INVALID_ARG;
+    s->ents[e].lit.assign(parts, parts + count);
+    return DAI_OK;
 }
 
 // ---------------------------------------------------------------- camera

@@ -29,7 +29,7 @@ struct dai_water {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline pipe;
+    ScenePipeline *pipe = nullptr;
     VkSampler clamp = VK_NULL_HANDLE;    // the mirror must not wrap around
     GpuBuffer ubo;
     dai_texture ripples = 0;
@@ -93,7 +93,8 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
     s.blend = Blend::Premultiplied;   // the shore fades into what is underneath
     s.color = r->hdr_format;
     s.samples = r->samples;
-    return vk_build_scene_pipeline(r, s, &w->pipe);
+    w->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT);
+    return w->pipe != nullptr;
 }
 
 bool create_water(dai_renderer *r) {
@@ -173,7 +174,7 @@ bool vk_water_prepare(dai_renderer *r) {
 void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool sample_reflection) {
     dai_water *w = r->water;
     if (!r->water_on || !w) return;
-    vk_bind_scene_pipeline(r, w->pipe);
+    if (!vk_bind_scene_pipeline(r, w->pipe)) return;
     VkDescriptorSet sets[2] = { r->dset, w->set };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, w->layout, 0, 2, sets, 1, &ubo_offset);
     const float *clip = r->world_clip;

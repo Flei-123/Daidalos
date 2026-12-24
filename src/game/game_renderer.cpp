@@ -7,17 +7,6 @@
 namespace daigame {
 namespace {
 
-// The look of the world. The editor sets these from its panels; a game has
-// none, so these are the engine defaults until scenes can carry them.
-void set_default_look(dai_renderer *r) {
-    dai_render_sun(r, dai_vec3{ 0.42f, 0.80f, 0.42f }, dai_vec3{ 1.0f, 0.95f, 0.86f }, 1.3f);
-    dai_render_ambient(r, dai_vec3{ 0.24f, 0.40f, 0.72f }, dai_vec3{ 0.26f, 0.24f, 0.20f }, 0.38f);
-    dai_render_exposure(r, 0.45f);
-    dai_render_clear_color(r, 0.05f, 0.06f, 0.08f);
-    dai_render_shadow_extent(r, 24.0f);
-    dai_render_sky(r, 1);
-}
-
 // A system font; one that fails to load costs the labels, not the game.
 void load_font(dai_renderer *r) {
     State &g = state();
@@ -57,7 +46,8 @@ bool open_renderer(std::string *error) {
     }
     log("gpu: %s", dai_render_device_name(g.renderer));
     dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
-    set_default_look(g.renderer);
+    dai_render_clear_color(g.renderer, 0.05f, 0.06f, 0.08f);
+    dai_render_sky(g.renderer, 1);
     load_font(g.renderer);
     load_strings(g.boot.language);
     return true;
@@ -65,6 +55,7 @@ bool open_renderer(std::string *error) {
 
 void close_renderer() {
     State &g = state();
+    release_baked_light();
     release_assets();
     if (g.ui) dai_ui_destroy(g.ui);
     if (g.font) dai_font_free(g.font);
@@ -81,6 +72,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud) {
     if (!g.renderer) return false;
     auto mark = std::chrono::high_resolution_clock::now();
     apply_materials(g.sync_changed);
+    apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
     g.sync_changed = false;
     g.times.materials += since_ms(&mark);
     apply_lights();

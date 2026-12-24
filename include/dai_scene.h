@@ -100,6 +100,25 @@ DAI_API dai_result dai_scene_set_parts(dai_scene *s, dai_entity e,
                                        const dai_render_part *parts, uint32_t count);
 DAI_API uint32_t   dai_scene_part_count(const dai_scene *s, dai_entity e);
 
+/* One drawable piece with its light map on (docs/LIGHTING.md). `position` and
+ * `rotation` say where it stood when it was lit: anywhere else the piece goes
+ * back to its own mesh and the light around it. */
+typedef struct dai_lit_part {
+    uint32_t mesh;              /* the same shape, with light-map UVs           */
+    uint32_t light_map;         /* dai_render_instance.light_map, 0 = not lit   */
+    dai_vec3 position;
+    dai_quat rotation;
+} dai_lit_part;
+
+/* The pieces of ONE entity where it stands now, without baked light on them.
+ * 0 for an invisible one. */
+DAI_API uint32_t   dai_scene_entity_instances(dai_scene *s, dai_entity e,
+                                              dai_render_instance *out, uint32_t max);
+/* One entry per piece, in the order of dai_scene_entity_instances(); copied.
+ * count 0 takes the light off again. */
+DAI_API dai_result dai_scene_set_light(dai_scene *s, dai_entity e,
+                                       const dai_lit_part *parts, uint32_t count);
+
 DAI_API uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha);
 
 /* ---- camera helper ----------------------------------------------------- */

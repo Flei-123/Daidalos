@@ -89,7 +89,7 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 echo "-- engine"
 CORE="dai_engine dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_deflate dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update dai_http dai_zip \
-      dai_material dai_effects dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
+      dai_material dai_effects dai_environment dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
 CORE="$CORE dai_script"
@@ -141,6 +141,12 @@ MODEL_INC="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -D XA_MULTITHREADED=0"
 for f in src/modelling/*.cpp thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp; do
     o="$OUT/model_$(basename "$f" .cpp).o"
     $CXX $FLAGS $ARCH -Iinclude -Isrc $MODEL_INC -c "$f" -o "$o"
+    OBJS="$OBJS $o"
+done
+# The light of a scene and what bakes it, without fused multiply-add as well.
+for f in src/light/*.cpp src/light/bake/*.cpp; do
+    o="$OUT/light_$(basename "$f" .cpp).o"
+    $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c "$f" -o "$o"
     OBJS="$OBJS $o"
 done
 rm -f "$OUT/libdaidalos.a"

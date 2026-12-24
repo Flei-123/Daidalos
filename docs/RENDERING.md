@@ -8,6 +8,8 @@ is missing). `shaders/tonemap.frag` is the only place that applies exposure
 it and keep their colours. `build.sh` fails when another shader tone maps.
 Post effects (`docs/POSTFX.md`) run on the finished picture.
 
+Sun, lamps, surroundings and light that is baked: `docs/LIGHTING.md`.
+
 Blending (particles, water) now happens in linear light.
 
 ## Terrain

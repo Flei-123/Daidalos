@@ -1,5 +1,6 @@
 // Mesh storage: one big vertex and index buffer filled by a bump allocator.
 
+#include "dai_baked_light.h"
 #include "rhi_vulkan.hpp"
 #include "dai_meshgen.hpp"
 
@@ -61,6 +62,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
         std::memcpy((dai_vertex *)r->vbo.mapped + e.vertex_offset, verts, (size_t)vcount * sizeof(dai_vertex));
         std::memcpy((uint32_t *)r->ibo.mapped + e.first_index, indices, (size_t)icount * sizeof(uint32_t));
         e.index_count = icount;
+        e.vertex_count = vcount;
         e.alive = true;
         e.lod_count = 0;
         vk_mesh_bounds(&e, verts, vcount);
@@ -78,6 +80,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     e.first_index = r->idx_used;
     e.index_count = icount;
     e.vertex_offset = (int32_t)r->vtx_used;
+    e.vertex_count = vcount;
     e.index_cap = icount;
     e.vertex_cap = vcount;
     e.alive = true;
@@ -110,6 +113,20 @@ void dai_render_mesh_destroy(dai_renderer *r, dai_mesh m) {
     r->free_meshes.push_back(m);
     for (uint32_t i = 0; i < e.lod_count; ++i) dai_render_mesh_destroy(r, e.lod_mesh[i]);
     e.lod_count = 0;
+}
+
+int dai_render_mesh_read(dai_renderer *r, dai_mesh m, uint32_t level, dai_vertex *vertices,
+                         uint32_t *vertex_count, uint32_t *indices, uint32_t *index_count, float *screen_size) {
+    if (!r || m >= r->meshes.size() || !r->meshes[m].alive || level > r->meshes[m].lod_count) return 0;
+    const MeshEntry &e = r->meshes[level ? r->meshes[m].lod_mesh[level - 1] : m];
+    if (vertex_count) *vertex_count = e.vertex_count;
+    if (index_count) *index_count = e.index_count;
+    if (screen_size) *screen_size = level ? r->meshes[m].lod_screen[level - 1] : 0.0f;
+    if (vertices)
+        std::memcpy(vertices, (dai_vertex *)r->vbo.mapped + e.vertex_offset, (size_t)e.vertex_count * sizeof(dai_vertex));
+    if (indices)
+        std::memcpy(indices, (uint32_t *)r->ibo.mapped + e.first_index, (size_t)e.index_count * sizeof(uint32_t));
+    return 1;
 }
 
 uint32_t dai_render_mesh_count(dai_renderer *r) { return r ? (uint32_t)r->meshes.size() : 0; }

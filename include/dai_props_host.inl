@@ -85,6 +85,10 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     // rigidbody.enabled is: the field says "hidden", the property says "on".
     if (!std::strcmp(name, "renderer.enabled"))     return flag(&r.hidden, 1);
 
+    if (!std::strcmp(name, "renderer.bake"))        return ival(&r.bake);
+
+    if (!std::strcmp(name, "environment"))          return text(r.environment, sizeof(r.environment));
+
     if (!std::strcmp(name, "camera.mode"))          return ival(&r.camera);
     if (!std::strcmp(name, "camera.enabled"))       return flag(&r.camera, 0);
     if (!std::strcmp(name, "camera.fov"))           return num(&r.camera_fov);
@@ -98,6 +102,7 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "light.intensity"))      return num(&r.light_intensity);
     if (!std::strcmp(name, "light.cone"))           return num(&r.light_cone);
     if (!std::strcmp(name, "light.color"))          return vec(&r.light_color);
+    if (!std::strcmp(name, "light.bake"))           return flag(&r.light_bake, 0);
 
     if (!std::strcmp(name, "text.enabled"))         return flag(&r.text_on, 0);
     if (!std::strcmp(name, "text.value"))           return text(r.text, sizeof(r.text));

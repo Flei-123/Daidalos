@@ -4,6 +4,7 @@
 
 #include "game.hpp"
 #include "timeline.hpp"
+#include "light/baked_light.hpp"
 #include "dai_particles.h"
 
 #include "dai_audio.h"
@@ -66,8 +67,16 @@ struct MaterialCache {
 };
 
 struct LightCache {
-    std::vector<dai_node> nodes;
+    std::vector<dai_node> nodes;        // those that carry a light
+    dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
     uint64_t frame = 0;
+};
+
+// The .light file next to the scene, see game_baked_light.cpp.
+struct WornLight {
+    std::string path;                   // of the file it was looked for in, read once
+    dailight::BakedLight light;         // without its pictures once they are on the GPU
+    std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
 };
 
 struct Shake {
@@ -126,6 +135,7 @@ struct State {
     bool sync_changed = true;
     MaterialCache materials;
     LightCache lights;
+    WornLight baked;
     PhaseTimes times;
 
     Run run;
@@ -199,6 +209,8 @@ void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
 void apply_lights();
+void apply_baked_light(bool entities_changed);
+void release_baked_light();
 void draw_hud(float width, float height);
 void load_strings(const char *language);
 void advance_postfx(double dt);

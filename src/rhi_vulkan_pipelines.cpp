@@ -9,7 +9,7 @@ namespace {
 
 struct MeshLayout {
     VkVertexInputBindingDescription binds[2];
-    VkVertexInputAttributeDescription attrs[14];
+    VkVertexInputAttributeDescription attrs[15];
     MeshLayout() {
         binds[0] = { 0, sizeof(dai_vertex), VK_VERTEX_INPUT_RATE_VERTEX };
         binds[1] = { 1, sizeof(dai_render_instance), VK_VERTEX_INPUT_RATE_INSTANCE };
@@ -29,10 +29,11 @@ struct MeshLayout {
         // uv_scale and uv_offset are adjacent floats, so one vec4 attribute
         // carries both and the instance stream grows by 16 bytes, not 32.
         attrs[13] = { 13, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_render_instance, uv_scale) };
+        attrs[14] = { 14, 1, VK_FORMAT_R32_UINT, offsetof(dai_render_instance, light_map) };
     }
     void apply(PipelineSpec *s) const {
         s->binds = binds; s->bind_count = 2;
-        s->attrs = attrs; s->attr_count = 14;
+        s->attrs = attrs; s->attr_count = 15;
     }
 };
 
@@ -78,8 +79,9 @@ bool build_world(dai_renderer *r) {
     shadow.color = VK_FORMAT_UNDEFINED;
     shadow.samples = VK_SAMPLE_COUNT_1_BIT;
 
-    return vk_build_scene_pipeline(r, mesh, &r->pipe_mesh) && vk_build_scene_pipeline(r, sky, &r->pipe_sky)
-        && vk_build_pipeline(r, shadow, &r->pipe_shadow);
+    r->pipe_mesh = vk_create_scene_pipeline(r, mesh, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT);
+    r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_SURFACE);
+    return r->pipe_mesh && r->pipe_sky && vk_build_pipeline(r, shadow, &r->pipe_shadow);
 }
 
 // instanced billboards, premultiplied alpha, depth tested but not depth
@@ -104,7 +106,8 @@ bool build_particles(dai_renderer *r) {
     s.blend = Blend::Premultiplied;
     s.color = r->hdr_format;
     s.samples = r->samples;
-    return vk_build_scene_pipeline(r, s, &r->pipe_particle);
+    r->pipe_particle = vk_create_scene_pipeline(r, s, SCENE_SURFACE);
+    return r->pipe_particle != nullptr;
 }
 
 // screen space triangles, no depth at all

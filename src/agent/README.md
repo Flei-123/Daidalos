@@ -10,6 +10,7 @@ lines on `dai serve` (used by `tools/dai_mcp.py`). No editor code.
   measurement and budget (also `perf`), `style_rules.*` the `style.check` rules.
 - Pictures outside a game: `studio.hpp` (renderer and light), `model_stage.hpp`
   (`model.render`), `texture_stage.hpp` (`texture.render`).
+- `light_stage.*` hands the running game to the light baker (`light.*`).
 - One command family per file in `commands/`. The API description (`dai api`,
   `dai help`, `docs/AGENT_API.md`, `api/ACTIONS`, MCP tool schemas) is generated
   from the registry; after changing a command run

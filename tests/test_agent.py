@@ -14,6 +14,7 @@ import zlib
 
 from agent_history import history_checks
 from agent_kit import kit_checks
+from agent_light import light_checks
 from agent_tools import tool_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,8 +67,25 @@ class Dai:
         check(self.p.wait(timeout=60) == 0, "serve exits cleanly")
 
 
-def png_pixels(path):
-    """Width, height and the number of distinct colours of an 8 bit RGB(A) PNG."""
+def paeth(left, up, corner):
+    guess = left + up - corner
+    return min((left, up, corner), key=lambda v: abs(guess - v))
+
+
+def unfiltered(kind, row, above, channels):
+    """One PNG row with its prediction (0 none, 1 sub, 2 up, 3 average, 4 Paeth) undone."""
+    if kind == 0:
+        return row
+    if kind == 2:
+        return bytearray((v + up) & 255 for v, up in zip(row, above))
+    for i, up in enumerate(above):
+        left, corner = (row[i - channels], above[i - channels]) if i >= channels else (0, 0)
+        row[i] = (row[i] + (left if kind == 1 else (left + up) // 2 if kind == 3 else paeth(left, up, corner))) & 255
+    return row
+
+
+def png_samples(path):
+    """Width, height and every fourth pixel both ways of an 8 bit RGB(A) PNG."""
     with open(path, "rb") as f:
         data = f.read()
     at, idat, width, height, channels = 8, b"", 0, 0, 3
@@ -82,11 +100,23 @@ def png_pixels(path):
         at += 12 + length
     raw = zlib.decompress(idat)
     stride = width * channels + 1
-    colours = set()
-    for y in range(0, height, 4):
-        row = raw[y * stride + 1:(y + 1) * stride]
-        colours.update(row[x:x + channels] for x in range(0, len(row) - channels, channels * 4))
-    return width, height, len(colours)
+    pixels, row = [], bytearray(stride - 1)
+    for y in range(height):
+        row = unfiltered(raw[y * stride], bytearray(raw[y * stride + 1:(y + 1) * stride]), row, channels)
+        if y % 4 == 0:
+            pixels += [bytes(row[x:x + channels]) for x in range(0, len(row) - channels, channels * 4)]
+    return width, height, pixels
+
+
+def png_pixels(path):
+    """Width, height and the number of distinct colours."""
+    width, height, pixels = png_samples(path)
+    return width, height, len(set(pixels))
+
+
+def mean_colour(path):
+    pixels = png_samples(path)[2]
+    return [sum(p[i] for p in pixels) / len(pixels) for i in range(3)]
 
 
 def build_scene(dai, project):
@@ -370,6 +400,7 @@ def main():
         asset_library(dai, tmp)
         history_checks(dai, check, tmp)
         kit_checks(dai, check, tmp)
+        light_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()

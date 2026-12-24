@@ -1,0 +1,146 @@
+// Puts the light of a scene on (src/light/README.md): the pictures go to the
+// renderer, and every piece that stands where it was lit wears a copy of its
+// mesh with light-map UVs.
+#include "game_state.hpp"
+
+#include "dai_baked_light.h"
+
+#include <cmath>
+
+namespace daigame {
+namespace {
+
+using dailight::BakedLight;
+using dailight::ChartedMesh;
+using dailight::LitPart;
+
+const uint32_t MAX_PIECES = 256;
+
+bool read_file(const std::string &path, BakedLight *out) {
+    if (!dai_vfs_exists(path.c_str())) return false;
+    size_t size = 0;
+    void *bytes = dai_vfs_read(path.c_str(), &size);
+    std::string error = bytes ? "" : dai_vfs_last_error();
+    const bool ok = bytes && dailight::read_light(static_cast<const uint8_t *>(bytes), size, out, &error);
+    if (bytes) dai_vfs_free(bytes);
+    if (!ok) log("baked light '%s': %s", path.c_str(), error.c_str());
+    return ok;
+}
+
+void upload(const BakedLight &light) {
+    std::vector<dai_light_rect> rects(light.parts.size());
+    for (size_t i = 0; i < rects.size(); ++i) {
+        const LitPart &p = light.parts[i];
+        rects[i] = dai_light_rect{ { p.uv_scale[0], p.uv_scale[1] }, { p.uv_offset[0], p.uv_offset[1] },
+                                   (float)p.page, {} };
+    }
+    dai_baked_light b{};
+    b.page_size = light.page_size;
+    b.pages = light.pages;
+    b.irradiance = light.irradiance.data();
+    b.direction = light.direction.data();
+    b.rects = rects.data();
+    b.rect_count = (uint32_t)rects.size();
+    for (int i = 0; i < 3; ++i) b.probe_count[i] = light.probes.count[i];
+    b.probe_origin = light.probes.origin;
+    b.probe_spacing = light.probes.spacing;
+    b.probes = light.probes.values.data();
+    if (dai_render_baked_light(state().renderer, &b) != DAI_OK)
+        log("baked light: %s", dai_render_last_error(state().renderer));
+}
+
+// `source` with the second UV set; 0 when it is not the mesh that was baked.
+dai_mesh charted_copy(const ChartedMesh &charts, dai_mesh source) {
+    dai_renderer *r = state().renderer;
+    std::vector<std::vector<dai_vertex>> vertices(charts.levels.size());
+    std::vector<dai_mesh_lod_level> levels(charts.levels.size());
+    for (uint32_t i = 0; i < levels.size(); ++i) {
+        const ChartedMesh::Level &from = charts.levels[i];
+        uint32_t vcount = 0, icount = 0;
+        if (!dai_render_mesh_read(r, source, i, nullptr, &vcount, nullptr, &icount, &levels[i].screen_size)) return 0;
+        std::vector<dai_vertex> plain(vcount);
+        dai_render_mesh_read(r, source, i, plain.data(), &vcount, nullptr, nullptr, nullptr);
+        vertices[i].reserve(from.source.size());
+        for (size_t v = 0; v < from.source.size(); ++v) {
+            if (from.source[v] >= vcount) return 0;
+            vertices[i].push_back(plain[from.source[v]]);
+            dai_vertex_set_light_uv(&vertices[i].back(), from.uv[v * 2], from.uv[v * 2 + 1]);
+        }
+        levels[i].vertices = vertices[i].data();
+        levels[i].vertex_count = (uint32_t)vertices[i].size();
+        levels[i].indices = from.idx.data();
+        levels[i].index_count = (uint32_t)from.idx.size();
+    }
+    return levels.empty() ? 0 : dai_render_mesh_create_lods(r, levels.data(), (uint32_t)levels.size());
+}
+
+bool same_size(const dai_vec3 &a, const dai_vec3 &b) {
+    const float LIMIT = 1e-3f;
+    return std::fabs(a.x - b.x) < LIMIT && std::fabs(a.y - b.y) < LIMIT && std::fabs(a.z - b.z) < LIMIT;
+}
+
+// The lit version of one piece; an empty one when the scene has changed there.
+// Where it stands is checked by the scene, frame by frame.
+dai_lit_part dress(const LitPart &part, uint32_t index, const dai_render_instance &piece) {
+    WornLight &baked = state().baked;
+    if (!same_size(part.scale, piece.scale)) return dai_lit_part{};
+    if (part.source_triangles != dai_render_mesh_tris(state().renderer, piece.mesh)) return dai_lit_part{};
+    dai_mesh &mesh = baked.meshes[part.mesh];
+    if (!mesh) mesh = charted_copy(baked.light.meshes[part.mesh], piece.mesh);
+    if (!mesh) return dai_lit_part{};
+    return dai_lit_part{ mesh, index + 1, part.position, part.rotation };
+}
+
+// Hands every node its lit pieces. Returns how many no longer fit.
+size_t wear() {
+    State &g = state();
+    const std::vector<LitPart> &parts = g.baked.light.parts;
+    std::vector<dai_render_instance> pieces(MAX_PIECES);
+    size_t strangers = 0;
+    for (size_t first = 0, next; first < parts.size(); first = next) {
+        for (next = first; next < parts.size() && parts[next].node == parts[first].node;) ++next;
+        const dai_entity e = dai_doc_sync_entity(g.sync, parts[first].node);
+        const uint32_t count = e ? dai_scene_entity_instances(g.scene, e, pieces.data(), MAX_PIECES) : 0;
+        std::vector<dai_lit_part> lit(count);
+        for (size_t i = first; i < next; ++i) {
+            if (parts[i].part < count) lit[parts[i].part] = dress(parts[i], (uint32_t)i, pieces[parts[i].part]);
+            if (parts[i].part >= count || !lit[parts[i].part].light_map) ++strangers;
+        }
+        if (count) dai_scene_set_light(g.scene, e, lit.data(), count);
+    }
+    return strangers;
+}
+
+}  // namespace
+
+void apply_baked_light(bool entities_changed) {
+    State &g = state();
+    WornLight &baked = g.baked;
+    const std::string path = dailight::light_path(g.boot.scene);
+    const bool first = baked.path != path;
+    if (first) {
+        release_baked_light();
+        baked.path = path;
+        if (!read_file(path, &baked.light)) return;
+        upload(baked.light);
+        baked.light.irradiance = std::vector<uint32_t>();
+        baked.light.direction = std::vector<uint8_t>();
+        baked.meshes.assign(baked.light.meshes.size(), 0);
+    }
+    if (!baked.light.key || (!first && !entities_changed)) return;
+    const size_t strangers = wear();
+    if (first)
+        log("baked light: %zu pieces, %zu changed since", baked.light.parts.size(), strangers);
+}
+
+void release_baked_light() {
+    State &g = state();
+    if (g.renderer) {
+        for (dai_mesh mesh : g.baked.meshes)
+            if (mesh) dai_render_mesh_destroy(g.renderer, mesh);
+        dai_render_baked_light(g.renderer, nullptr);
+    }
+    g.baked = WornLight();
+}
+
+}  // namespace daigame

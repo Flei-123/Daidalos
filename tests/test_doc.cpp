@@ -428,6 +428,10 @@ int main() {
     std::snprintf(rec.script, sizeof(rec.script), "spin.js");
     const char *const effects = "quality=high occlusion=gtao depth_of_field=on focus_distance=4.5";
     std::snprintf(rec.camera_effects, sizeof(rec.camera_effects), "%s", effects);
+    const char *const surroundings = "sky=0.1,0.2,0.3 ambient=0.5 exposure=1.25";
+    std::snprintf(rec.environment, sizeof(rec.environment), "%s", surroundings);
+    rec.light_bake = 1;
+    rec.bake = DAI_BAKE_PROBES;
     dai_doc_set(d, spaced, &rec);
 
     size_t need = dai_doc_to_text(d, nullptr, 0);
@@ -446,6 +450,8 @@ int main() {
     CHECK(dai_doc_get(d2, spaced, &back) == DAI_OK, "node id changed across the round trip");
     CHECK(std::strcmp(back.name, "Name With Spaces") == 0, "name with spaces broke: '%s'", back.name);
     CHECK(std::strcmp(back.camera_effects, effects) == 0, "camera effects broke: '%s'", back.camera_effects);
+    CHECK(std::strcmp(back.environment, surroundings) == 0, "environment broke: '%s'", back.environment);
+    CHECK(back.light_bake == 1 && back.bake == DAI_BAKE_PROBES, "the light baking switches were lost");
     {
         std::string broken = text;
         broken.replace(broken.find("occlusion=gtao"), 14, "occlusion=lots");

@@ -22,6 +22,7 @@ layout(location = 10) in uvec4 inJoints;
 layout(location = 11) in vec4  inWeights;
 layout(location = 12) in uvec2 iSkin;      // x = first joint matrix, y = joint count
 layout(location = 13) in vec4  iUV;        // xy = tiling override (0,0 = use material), zw = offset
+layout(location = 14) in uint  iLightMap;  // 1 + its rectangle, 0 = none
 
 #include "include/frame.glsl"
 
@@ -31,6 +32,7 @@ layout(location = 2) out vec3 vWorld;
 layout(location = 3) out vec2 vMat;          // roughness, emissive
 layout(location = 4) flat out uint vFlags;
 layout(location = 5) out vec2 vUV;
+layout(location = 6) out vec3 vLightMap;     // uv and page, page -1 = none
 
 layout(push_constant) uniform Mat {
     vec4 base_color;
@@ -43,6 +45,9 @@ layout(push_constant) uniform Mat {
 } M;
 
 layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
+
+struct LightRect { vec2 scale, offset; vec4 page; };
+layout(std430, set = 0, binding = 8) readonly buffer LightRects { LightRect rect[]; } gLightRects;
 
 // Linear blend skinning. Four influences, weights normalised by the exporter.
 // A vertex with no weights leaves the matrix at identity, so skinned and rigid
@@ -81,6 +86,12 @@ void main() {
     // hundred conveyor belts while each belt scrolls at its own phase.
     vec2 tiling = (iUV.x != 0.0 || iUV.y != 0.0) ? iUV.xy : M.uv.xy;
     vUV     = inUV * tiling + M.uv.zw + iUV.zw;
+
+    vLightMap = vec3(0.0, 0.0, -1.0);
+    if (iLightMap != 0u) {      // such a mesh never bends, its weights are the second UV set
+        LightRect at = gLightRects.rect[iLightMap - 1u];
+        vLightMap = vec3(inWeights.xy * at.scale + at.offset, at.page.x);
+    }
 
     gl_Position = F.viewproj * vec4(world, 1.0);
 }

@@ -3,6 +3,7 @@
 #include "scene_file.hpp"
 
 #include "dai_effects.h"
+#include "dai_environment.h"
 
 namespace {
 dai_doc *g_prop_doc = nullptr;   // what the table below reads and writes
@@ -19,12 +20,19 @@ Result wrong_type(const std::string &path, const char *expected) {
 }
 
 // The scene file refuses to load with a text the renderer does not understand.
-Result check_effects(const std::string &text) {
-    dai_effects effects{};
+Result check_text(const std::string &path, const std::string &text) {
     char error[256] = { 0 };
-    if (text.find('\n') == std::string::npos &&
-        dai_effects_parse(text.c_str(), &effects, nullptr, error, sizeof(error))) return Result();
-    return Result::fail(code::BAD_PARAM, error[0] ? error : "camera.effects is a single line");
+    int understood = text.find('\n') == std::string::npos;
+    if (understood && path == "camera.effects") {
+        dai_effects effects{};
+        understood = dai_effects_parse(text.c_str(), &effects, nullptr, error, sizeof(error));
+    } else if (understood && path == "environment") {
+        dai_environment env{};
+        understood = text.size() < sizeof(dai_node_desc::environment) &&
+                     dai_environment_parse(text.c_str(), &env, error, sizeof(error));
+    }
+    if (understood) return Result();
+    return Result::fail(code::BAD_PARAM, error[0] ? error : path + " is a single, shorter line");
 }
 
 Result set_vector(dai_node node, const std::string &path, const daijson::Value *value) {
@@ -52,8 +60,8 @@ Result set_property(dai_doc *doc, dai_node node, const std::string &path,
     case P_VEC: return set_vector(node, path, value);
     case P_STR:
         if (value->type != daijson::Value::STRING) return wrong_type(path, "a string");
-        if (path == "camera.effects") {
-            Result understood = check_effects(value->string());
+        if (path == "camera.effects" || path == "environment") {
+            Result understood = check_text(path, value->string());
             if (!understood.ok) return understood;
         }
         comp_set_str(node, path.c_str(), value->string());

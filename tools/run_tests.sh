@@ -66,6 +66,7 @@ test_euler
 test_modelling
 test_modelling_forms
 test_modelling_motion
+test_light_bake
 test_fracture
 test_update
 test_ui_window
@@ -96,6 +97,7 @@ test_postfx
 test_lod
 test_hdr
 test_effects
+test_baked_light
 test_normal_map
 test_texture_memory
 test_surface_detail

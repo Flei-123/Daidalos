@@ -186,6 +186,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     defNum(Light, "intensity", "light.intensity");
     defNum(Light, "cone", "light.cone");
     defVec(Light, "color", "light.color");
+    defBool(Light, "bake", "light.bake");
     defBool(Light, "enabled", "light.enabled");
     Light.prototype.toString = function () { return "Light(" + this.__n + ")"; };
 

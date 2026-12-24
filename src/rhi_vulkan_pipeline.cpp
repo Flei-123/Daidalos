@@ -52,7 +52,7 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
     ds.depthCompareOp = s.depth_op;
 
     bool has_color = s.color != VK_FORMAT_UNDEFINED;
-    const uint32_t color_count = !has_color ? 0 : s.pass == ScenePass::Surface ? 2 : 1;
+    const uint32_t color_count = !has_color ? 0 : (s.pass & SCENE_SURFACE) ? 2 : 1;
     const VkFormat formats[2] = { s.color, DAI_SURFACE_FORMAT };
     const VkPipelineColorBlendAttachmentState blend[2] = { blend_of(s.blend), blend_of(s.blend) };
     VkPipelineColorBlendStateCreateInfo cb{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
@@ -78,11 +78,13 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
     if (ok) {
         VkPipelineShaderStageCreateInfo stages[2] = { stage_of(VK_SHADER_STAGE_VERTEX_BIT, vs),
                                                       stage_of(VK_SHADER_STAGE_FRAGMENT_BIT, fs) };
-        // SPOT_SHADOWS and SURFACE_TARGET of the lit fragment shaders
-        const VkBool32 enabled[2] = { s.pass >= ScenePass::SpotShadows, s.pass == ScenePass::Surface };
-        const VkSpecializationMapEntry entries[2] = { { 0, 0, sizeof(VkBool32) },
-                                                      { 1, sizeof(VkBool32), sizeof(VkBool32) } };
-        const VkSpecializationInfo constants{ 2, entries, sizeof(enabled), enabled };
+        VkBool32 enabled[SCENE_PASS_BIT_COUNT];
+        VkSpecializationMapEntry entries[SCENE_PASS_BIT_COUNT];
+        for (uint32_t i = 0; i < SCENE_PASS_BIT_COUNT; ++i) {
+            enabled[i] = (s.pass >> i) & 1;
+            entries[i] = { i, i * (uint32_t)sizeof(VkBool32), sizeof(VkBool32) };
+        }
+        const VkSpecializationInfo constants{ SCENE_PASS_BIT_COUNT, entries, sizeof(enabled), enabled };
         stages[1].pSpecializationInfo = &constants;
         ok = create(r, s, stages, s.frag ? 2 : 1, out) == VK_SUCCESS;
     }
@@ -91,22 +93,38 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
     return ok;
 }
 
-bool vk_build_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, ScenePipeline *out) {
-    PipelineSpec variant = spec;
-    for (int i = 0; i < (int)ScenePass::Count; ++i) {
-        variant.pass = (ScenePass)i;
-        if (!vk_build_pipeline(r, variant, &out->variant[i])) return false;
-    }
+static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t pass) {
+    const auto found = pipe->variants.find(pass);
+    if (found != pipe->variants.end()) return found->second;
+    PipelineSpec spec = pipe->spec;
+    spec.pass = pass;
+    VkPipeline made = VK_NULL_HANDLE;
+    if (!vk_build_pipeline(r, spec, &made)) return VK_NULL_HANDLE;
+    return pipe->variants[pass] = made;
+}
+
+ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads) {
+    ScenePipeline *pipe = new ScenePipeline();
+    pipe->spec = spec;
+    pipe->reads = reads;
+    if (spec.bind_count) pipe->binds.assign(spec.binds, spec.binds + spec.bind_count);
+    if (spec.attr_count) pipe->attrs.assign(spec.attrs, spec.attrs + spec.attr_count);
+    pipe->spec.binds = pipe->binds.data();
+    pipe->spec.attrs = pipe->attrs.data();
+    if (!scene_variant(r, pipe, 0)) vk_destroy_scene_pipeline(r, &pipe);
+    return pipe;
+}
+
+bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe) {
+    const VkPipeline made = scene_variant(r, pipe, r->scene_pass & pipe->reads);
+    if (!made) { r->pipeline_missing = true; return false; }
+    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
     return true;
 }
 
-void vk_bind_scene_pipeline(dai_renderer *r, const ScenePipeline &pipe) {
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe.variant[(int)r->scene_pass]);
-}
-
-void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline *pipe) {
-    for (VkPipeline &p : pipe->variant) {
-        if (p) vkDestroyPipeline(r->dev, p, nullptr);
-        p = VK_NULL_HANDLE;
-    }
+void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe) {
+    if (!*pipe) return;
+    for (const auto &variant : (*pipe)->variants) vkDestroyPipeline(r->dev, variant.second, nullptr);
+    delete *pipe;
+    *pipe = nullptr;
 }

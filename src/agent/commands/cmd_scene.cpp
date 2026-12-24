@@ -119,6 +119,12 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
     return Result();
 }
 
+Result scene_create(const Args &args) {
+    SceneFile file;
+    Result result = file.create(args);
+    return result.ok ? Result::success(Json::object().set("scene", file.ref().scene)) : result;
+}
+
 Result scene_add(const Args &args) {
     SceneFile file;
     Result result = file.open(args);
@@ -235,6 +241,10 @@ void register_scene_commands() {
                            { "name", STRING, false, "new name" } }),
                        field_params()),
                   scene_set, true });
+    add_command({ "scene.create", "Adds an empty scene to a project.",
+                  { { "project", STRING, false, "project directory (default: DAI_PROJECT)" },
+                    { "scene", STRING, true, "file to write, relative to the project: scenes/<name>.daidalos" } },
+                  scene_create, true });
     add_command({ "scene.remove", "Removes a node (and its children) and saves the scene.",
                   join(target_params(), { { "node", ANY, true, "node name or id" } }),
                   scene_remove, true });

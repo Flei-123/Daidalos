@@ -91,7 +91,8 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
         g.cos_inner = cosf(l.inner_deg * 3.14159265f / 180.0f);
         g.cos_outer = cosf(l.outer_deg * 3.14159265f / 180.0f);
         g.type = (float)l.type;
-        g.shadow_map = g.pad0 = 0.0f;
+        g.shadow_map = 0.0f;
+        g.baked = l.baked ? 1.0f : 0.0f;
     }
     r->light_count = count;
     r->light_list.assign(lights, lights + count);

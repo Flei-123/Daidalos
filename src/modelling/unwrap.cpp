@@ -31,9 +31,8 @@ TriMesh remapped(const TriMesh &m, const xatlas::Mesh &am, double scale) {
     return out;
 }
 
-} // namespace
-
-bool unwrap(TriMesh &m, int resolution, std::string *err) {
+/* xatlas copies what it is given, so the arrays only live for the call. */
+bool add_mesh(xatlas::Atlas *atlas, const TriMesh &m, std::string *err) {
     std::vector<float> pos, nrm;
     for (size_t i = 0; i < m.pos.size(); ++i) {
         pos.insert(pos.end(), { float(m.pos[i].x), float(m.pos[i].y), float(m.pos[i].z) });
@@ -50,27 +49,68 @@ bool unwrap(TriMesh &m, int resolution, std::string *err) {
     decl.indexCount = static_cast<uint32_t>(m.idx.size());
     decl.indexData = m.idx.data();
     decl.indexFormat = xatlas::IndexFormat::UInt32;
-
-    xatlas::Atlas *atlas = xatlas::Create();
     const xatlas::AddMeshError code = xatlas::AddMesh(atlas, decl);
-    if (code != xatlas::AddMeshError::Success) {
-        if (err) *err = std::string("unwrap: ") + xatlas::StringForEnum(code);
-        xatlas::Destroy(atlas);
-        return false;
-    }
+    if (code != xatlas::AddMeshError::Success && err) *err = std::string("unwrap: ") + xatlas::StringForEnum(code);
+    return code == xatlas::AddMeshError::Success;
+}
+
+/* Charts of every mesh added so far, side by side in one square-ish atlas. */
+bool generate(xatlas::Atlas *atlas, double texels_per_unit, uint32_t padding, std::string *err) {
     xatlas::ChartOptions charts;
     charts.maxCost = 3.0f;       /* fewer, larger charts: less padding waste */
     xatlas::PackOptions pack;
-    pack.padding = kPadding;
-    const double area = surface_area(m);
-    pack.texelsPerUnit = static_cast<float>(resolution * std::sqrt(kFill / (area > 0 ? area : 1)));
+    pack.padding = padding;
+    pack.texelsPerUnit = static_cast<float>(texels_per_unit);
     xatlas::Generate(atlas, charts, pack);
-    const bool ok = atlas->meshCount == 1 && atlas->width && atlas->height &&
-                    atlas->meshes[0].indexCount == m.idx.size();
-    if (ok) m = remapped(m, atlas->meshes[0], 1.0 / std::max(atlas->width, atlas->height));
-    else if (err) *err = "unwrap: xatlas produced no atlas";
-    xatlas::Destroy(atlas);
+    const bool ok = atlas->width && atlas->height;
+    if (!ok && err) *err = "unwrap: xatlas produced no atlas";
     return ok;
+}
+
+struct AtlasOwner {
+    xatlas::Atlas *atlas = xatlas::Create();
+    ~AtlasOwner() { xatlas::Destroy(atlas); }
+};
+
+} // namespace
+
+bool unwrap(TriMesh &m, int resolution, std::string *err) {
+    AtlasOwner own;
+    const double area = surface_area(m);
+    if (!add_mesh(own.atlas, m, err) ||
+        !generate(own.atlas, resolution * std::sqrt(kFill / (area > 0 ? area : 1)), kPadding, err)) return false;
+    const xatlas::Mesh &made = own.atlas->meshes[0];
+    if (made.indexCount != m.idx.size()) {
+        if (err) *err = "unwrap: xatlas lost triangles";
+        return false;
+    }
+    m = remapped(m, made, 1.0 / std::max(own.atlas->width, own.atlas->height));
+    return true;
+}
+
+bool unwrap_levels(const std::vector<TriMesh> &levels, double texels_per_unit, uint32_t padding,
+                   LevelCharts *out, std::string *err) {
+    AtlasOwner own;
+    for (const TriMesh &m : levels)
+        if (!add_mesh(own.atlas, m, err)) return false;
+    if (!generate(own.atlas, texels_per_unit, padding, err)) return false;
+    out->width = own.atlas->width;
+    out->height = own.atlas->height;
+    out->levels.assign(levels.size(), {});
+    for (size_t l = 0; l < levels.size(); ++l) {
+        const xatlas::Mesh &made = own.atlas->meshes[l];
+        if (made.indexCount != levels[l].idx.size()) {
+            if (err) *err = "unwrap: xatlas lost triangles";
+            return false;
+        }
+        ChartedLevel &level = out->levels[l];
+        for (uint32_t i = 0; i < made.vertexCount; ++i) {
+            level.source.push_back(made.vertexArray[i].xref);
+            level.texel.push_back(Uv{ { made.vertexArray[i].uv[0], made.vertexArray[i].uv[1] } });
+        }
+        level.idx.assign(made.indexArray, made.indexArray + made.indexCount);
+    }
+    return true;
 }
 
 } // namespace daimodel

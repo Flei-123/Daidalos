@@ -48,7 +48,7 @@ struct dai_terrain {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline pipe;
+    ScenePipeline *pipe = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
     GpuBuffer ubo, grid_vbo, grid_ibo, instances;
     uint32_t grid_indices = 0, instance_capacity = 0;
@@ -123,7 +123,8 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
     s.samples = r->samples;
-    if (!vk_build_scene_pipeline(r, s, &t->pipe)) return false;
+    t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT);
+    if (!t->pipe) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;
     s.depth_clamp = true;
@@ -270,7 +271,7 @@ void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_
     dai_terrain *t = r->terrain;
     if (!t || !t->count[(int)view]) return;
     if (shadow_view >= 0) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->pipe_shadow);
-    else vk_bind_scene_pipeline(r, t->pipe);
+    else if (!vk_bind_scene_pipeline(r, t->pipe)) return;
     VkDescriptorSet sets[2] = { r->dset, t->set };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->layout, 0, 2, sets, 1, &ubo_offset);
     TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)shadow_view }, { daiterrain::kMorphStart, 0, 0, 0 } };

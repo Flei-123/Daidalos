@@ -160,8 +160,19 @@ bool Bvh::ray(V3 origin, V3 dir, double max_t, Hit *hit) const {
 }
 
 bool Bvh::occluded(V3 origin, V3 dir, double max_t) const {
-    Hit h;
-    return ray(origin, dir, max_t, &h);
+    const V3 inv = v3(1.0 / dir.x, 1.0 / dir.y, 1.0 / dir.z);
+    bool found = false;
+    traverse([&](const Node &n) {
+        if (found || !hit_box(n.lo, n.hi, origin, inv, max_t)) return false;
+        for (uint32_t i = 0; i < n.count && !found; ++i) {
+            const uint32_t t = order_[n.first + i];
+            Hit h;
+            found = hit_triangle(origin, dir, mesh_.pos[mesh_.idx[t * 3]], mesh_.pos[mesh_.idx[t * 3 + 1]],
+                                 mesh_.pos[mesh_.idx[t * 3 + 2]], max_t, &h);
+        }
+        return !found;
+    });
+    return found;
 }
 
 bool Bvh::closest(V3 p, double max_distance, Hit *hit) const {

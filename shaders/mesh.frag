@@ -13,6 +13,7 @@ layout(location = 2) in vec3 vWorld;
 layout(location = 3) in vec2 vMat;            // instance roughness, instance emissive
 layout(location = 4) flat in uint vFlags;
 layout(location = 5) in vec2 vUV;
+layout(location = 6) in vec3 vLightMap;       // uv and page, or NO_LIGHT_MAP
 
 #include "include/frame.glsl"
 #include "include/lighting.glsl"
@@ -88,6 +89,7 @@ void main() {
     s.roughness = roughness;
     s.occlusion = occlusion;
     s.mirror = M.scalars.w;
+    s.light_map = vLightMap;
     write_surface(s);
     float sh;
     vec3 color = light_surface(s, sh);

@@ -25,3 +25,6 @@ __pycache__/
 
 # Pictures left behind by the former editor-bridge MCP server
 .dai-mcp-shots/
+
+# built by examples/graphics_target/build.py
+examples/graphics_target/project/

@@ -67,6 +67,29 @@ Writes the game as one executable (runtime plus project archive).
 - `out*` (string): file to write
 - `runtime` (string): runtime template (default: next to this program)
 
+## light.bake
+
+Computes light maps and light probes of a scene into <scene>.light.
+
+- `project` (string): project directory (default: the running session or DAI_PROJECT)
+- `scene` (string): scene inside the project (default: the startup scene)
+- `density` (number): light-map texels per metre (default: as last time, else 10)
+- `samples` (integer): rays per texel for the last bounce (default: as last time, else 256)
+- `bounces` (integer): how often light is thrown back (default: as last time, else 4)
+- `probe_spacing` (number): metres between light probes (default: as last time, else 0 = by the size of the scene)
+- `force` (boolean): bake even when nothing changed
+
+## light.status
+
+Whether the baked light still fits the scene: fresh, stale or missing.
+
+- `project` (string): project directory (default: the running session or DAI_PROJECT)
+- `scene` (string): scene inside the project (default: the startup scene)
+- `density` (number): light-map texels per metre (default: as last time, else 10)
+- `samples` (integer): rays per texel for the last bounce (default: as last time, else 256)
+- `bounces` (integer): how often light is thrown back (default: as last time, else 4)
+- `probe_spacing` (number): metres between light probes (default: as last time, else 0 = by the size of the scene)
+
 ## model.build
 
 Builds a model recipe into a textured, rigged .glb and reports the mesh check.
@@ -203,6 +226,13 @@ Adds a node and saves the scene. Returns its id.
 - `script` (string): behaviour(s) under assets/, e.g. player.js{speed=4};b.js
 - `parent` (any): parent node, name or id
 - `props` (object): {component.path: value}, e.g. rigidbody.friction
+
+## scene.create
+
+Adds an empty scene to a project.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `scene*` (string): file to write, relative to the project: scenes/<name>.daidalos
 
 ## scene.inspect
 
