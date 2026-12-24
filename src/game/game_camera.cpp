@@ -67,7 +67,28 @@ Camera game_camera() {
     live_transform(g.camera, &cam.eye, &q);
     const dai_vec3 d = rotate(q, dai_vec3{ 0, 0, -1 });
     cam.look = dai_vec3{ cam.eye.x + d.x, cam.eye.y + d.y, cam.eye.z + d.z };
+    dai_node_desc node{};
+    if (dai_doc_get(g.doc, g.camera, &node) != DAI_OK) return cam;
+    // zero in the document means "not said"
+    if (node.camera_fov > 0) cam.fov = node.camera_fov;
+    if (node.camera_near > 0) cam.near_plane = node.camera_near;
+    if (node.camera_far > 0) cam.far_plane = node.camera_far;
     return cam;
+}
+
+dai_vec3 camera_up(const Camera &camera) {
+    const dai_vec3 up{ 0, 1, 0 };
+    if (camera.roll == 0.0f) return up;
+    dai_vec3 f{ camera.look.x - camera.eye.x, camera.look.y - camera.eye.y, camera.look.z - camera.eye.z };
+    const float length = std::sqrt(f.x * f.x + f.y * f.y + f.z * f.z);
+    if (length <= 0) return up;
+    f = dai_vec3{ f.x / length, f.y / length, f.z / length };
+    // Rodrigues rotation of the world up around the view direction
+    const float a = camera.roll * 3.14159265f / 180.0f, c = std::cos(a), s = std::sin(a);
+    const float dot = f.y;
+    const dai_vec3 cross{ f.y * up.z - f.z * up.y, f.z * up.x - f.x * up.z, f.x * up.y - f.y * up.x };
+    return dai_vec3{ up.x * c + cross.x * s + f.x * dot * (1 - c), up.y * c + cross.y * s + f.y * dot * (1 - c),
+                     up.z * c + cross.z * s + f.z * dot * (1 - c) };
 }
 
 }  // namespace daigame

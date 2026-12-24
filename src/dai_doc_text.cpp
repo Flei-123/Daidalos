@@ -231,6 +231,8 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (r.camera != def.camera)   put(s, "  camera %d\n", r.camera);
         if (!feq(r.camera_fov, def.camera_fov))   put(s, "  camfov %s\n", fstr(r.camera_fov).c_str());
         if (!feq(r.camera_size, def.camera_size)) put(s, "  camsize %s\n", fstr(r.camera_size).c_str());
+        if (!feq(r.camera_near, def.camera_near)) put(s, "  camnear %s\n", fstr(r.camera_near).c_str());
+        if (!feq(r.camera_far, def.camera_far))   put(s, "  camfar %s\n", fstr(r.camera_far).c_str());
         if (r.camera_effects[0])      put(s, "  camfx %s\n", r.camera_effects);
         if (r.light != def.light)     put(s, "  light %d\n", r.light);
         if (!feq(r.light_color.x, def.light_color.x) || !feq(r.light_color.y, def.light_color.y) ||
@@ -480,6 +482,8 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "camfov")  { ok = parse_floats(after, &rec.camera_fov, 1); }
         else if (key == "camfx")   { ok = parse_effects(rest_of_line(after), &rec); }
         else if (key == "camsize") { ok = parse_floats(after, &rec.camera_size, 1); }
+        else if (key == "camnear") { ok = parse_floats(after, &rec.camera_near, 1); }
+        else if (key == "camfar")  { ok = parse_floats(after, &rec.camera_far, 1); }
         else if (key == "light")   { ok = parse_i32(after, &rec.light); }
         else if (key == "lcolor")  { ok = parse_floats(after, &rec.light_color.x, 3); }
         else if (key == "lrange")  { ok = parse_floats(after, &rec.light_range, 1); }

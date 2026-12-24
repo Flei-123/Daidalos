@@ -81,11 +81,11 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     g.times.lights += since_ms(&mark);
     // Shake moves the picture only, never a node: the simulation does not see it.
     const dai_vec3 jolt = shake_offset();
-    const Camera shaken{ { camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z },
-                         { camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z },
-                         camera.fov };
-    dai_render_camera(g.renderer, shaken.eye, shaken.look, dai_vec3{ 0, 1, 0 },
-                      shaken.fov, 0.1f, 500.0f);
+    Camera shaken = camera;
+    shaken.eye = dai_vec3{ camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z };
+    shaken.look = dai_vec3{ camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z };
+    dai_render_camera(g.renderer, shaken.eye, shaken.look, camera_up(shaken),
+                      shaken.fov, shaken.near_plane, shaken.far_plane);
     // A model asset draws several parts per entity.
     g.instances.resize(std::max<size_t>(4096, dai_scene_count(g.scene) * 4));
     const uint32_t n = dai_scene_instances(g.scene, g.instances.data(),

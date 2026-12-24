@@ -40,8 +40,13 @@ struct Options {
 struct Camera {
     dai_vec3 eye{};
     dai_vec3 look{};
-    float fov = 60.0f;
+    float fov = 60.0f;              // vertical, degrees
+    float roll = 0.0f;              // degrees, clockwise on screen is negative
+    float near_plane = 0.1f, far_plane = 500.0f;
 };
+
+// The up vector a camera's roll asks for.
+dai_vec3 camera_up(const Camera &camera);
 
 // What a behaviour did that a test or an agent wants to see afterwards.
 struct ScriptError {

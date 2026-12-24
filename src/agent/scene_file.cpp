@@ -31,6 +31,8 @@ void add_detail(Json &out, const dai_node_desc &r) {
         out.set("intensity", r.light_intensity).set("range", r.light_range);
     }
     if (r.camera) out.set("fov", r.camera_fov);
+    if (r.camera_near > 0) out.set("near", r.camera_near);
+    if (r.camera_far > 0) out.set("far", r.camera_far);
     if (r.environment[0]) out.set("environment", r.environment);
     if (r.camera_effects[0]) out.set("effects", r.camera_effects);
     out.set("body", !r.no_body).set("visible", !r.hidden);

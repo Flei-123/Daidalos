@@ -102,6 +102,8 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "camera.enabled"))       return flag(&r.camera, 0);
     if (!std::strcmp(name, "camera.fov"))           return num(&r.camera_fov);
     if (!std::strcmp(name, "camera.size"))          return num(&r.camera_size);
+    if (!std::strcmp(name, "camera.near"))          return num(&r.camera_near);
+    if (!std::strcmp(name, "camera.far"))           return num(&r.camera_far);
 
     if (!std::strcmp(name, "camera.effects"))       return text(r.camera_effects, sizeof(r.camera_effects));
 
