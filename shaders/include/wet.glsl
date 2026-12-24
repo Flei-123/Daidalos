@@ -20,15 +20,15 @@ float smooth_noise(vec2 p) {
 // Slope of the rings that drops draw into standing water. One drop per cell and
 // second, each second somewhere else.
 vec2 drop_rings(vec2 at, float seconds) {
-    const float CELL = 0.24;
+    const float CELL = 0.17;
     vec2 cell = floor(at / CELL);
     float start = cell_noise(cell + 7.0), life = fract(seconds + start);
     float which = floor(seconds + start);
     if (cell_noise(cell + which * 0.37) > F.weather.y * 0.9) return vec2(0.0);
     vec2 middle = (cell + 0.3 + 0.4 * vec2(cell_noise(cell + which), cell_noise(cell - which))) * CELL;
     vec2 away = at - middle;
-    float r = length(away), front = life * 0.11;
-    float ring = sin((r - front) * 190.0) * smoothstep(0.022, 0.0, abs(r - front)) * (1.0 - life);
+    float r = length(away), front = life * 0.06;
+    float ring = sin((r - front) * 380.0) * smoothstep(0.012, 0.0, abs(r - front)) * (1.0 - life) * (1.0 - life);
     return away / max(r, 1e-3) * ring * 0.35;
 }
 
