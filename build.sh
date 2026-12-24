@@ -370,6 +370,18 @@ if grep -nE "\(const [A-Za-z0-9_]+ ?\*\)[^;]*mapped" src/rhi_vulkan*.cpp; then
     echo "   !! mapped memory is often uncached, read the CPU copy (lines above)"; exit 1
 fi
 Jwait
+echo "-- leak test: mapped GPU memory is written in one place per kind, never read"
+# Every host buffer goes through these; a mapping anywhere else would neither be
+# doubled for the two frames in flight nor have a CPU copy to read.
+if grep -nE "vkMapMemory|memcpy\([^,]*, *[^,]*mapped" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(resources|targets)\.cpp"; then
+    echo "   !! map in vk_make_buffer, read back in dai_render_readback only (lines above)"; exit 1
+fi
+Jwait
+echo "-- leak test: the host waits for the GPU only where the frames are counted"
+if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(frames|present|image)\.cpp"; then
+    echo "   !! submit through vk_frame_submit, wait with vk_frames_wait (lines above)"; exit 1
+fi
+Jwait
 echo "-- leak test: tone mapping only in shaders/tonemap.frag"
 if grep -lE "\baces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag shaders/include/*.glsl | grep -v "^shaders/tonemap.frag"; then
     echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1

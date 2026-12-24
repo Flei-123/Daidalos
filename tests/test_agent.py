@@ -170,6 +170,7 @@ def play(dai, project, shots):
     perf = dai.ok("perf", ticks=10)
     check(perf["triangles"] > 0 and perf["draw_calls"] > 0 and perf["memory_mb"] > 1,
           "perf reports numbers: %s" % perf)
+    check(perf["gpu_ms"] < 0 or perf["gpu_pass_ms"].get("scene", 0) > 0, "perf names the passes: %s" % perf)
 
 
 def render_effects(dai, project, shots):

@@ -24,7 +24,7 @@ deleted. It describes the copy of 2026-10-03; newer changes are not covered.
 | `post_ao.frag` | `occlusion.frag`, `noise_blur.frag` |
 | `post_main.frag` | `surface_effects.frag` (occlusion, reflections), `lens.frag` (depth of field, Purkinje), `tonemap.frag`, `bloom_down.frag`, `bloom_up.frag`, `post_comp.frag` (vignette, grain, aberration) |
 | `post_bright.frag`, `post_blur.frag` | the engine's files of the same name |
-| `post_fxaa.frag` | `antialias.frag` |
+| `post_aa.frag` | `fxaa.frag`, `temporal.frag` |
 | `mesh.frag`, `shadow.vert`, `sky.frag`, `particle.frag` | the engine's; see "Not taken over" |
 
 The mode bits in `cam_pos.w` and `grid.w` and the spot matrix rebuilt in

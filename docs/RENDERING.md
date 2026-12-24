@@ -76,6 +76,7 @@ the quality level:
 | `reflections` (floors) | - | - | - | on |
 | `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
 | `antialias` | - | FXAA | TAA | TAA |
+| multisampling | 4x | 4x | TAA instead | TAA instead |
 | `bloom` | - | on | on | on |
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
@@ -98,8 +99,9 @@ A frame, in order:
 1. shadow maps: sun cascades, then the spots nearest the camera
    (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light or
    something in its cone moved)
-2. the scene in linear light, with floor reflections also normal and
-   reflectance (`shaders/include/surface_target.glsl`)
+2. the depth of all solid meshes, then the scene in linear light, so each pixel
+   is lit once; with floor reflections also normal and reflectance
+   (`shaders/include/surface_target.glsl`)
 3. occlusion and light shafts at half size, blurred; composite of both and
    reflections; lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
 4. the glow of bright light, six halved pictures laid over each other -
@@ -118,10 +120,14 @@ What to expect:
   The lake keeps its own planar mirror and is left out.
 - A spot shadow map covers cones up to 160 degrees. Parts of the lamp itself
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
-- TAA averages up to 16 frames while the camera rests. There are no motion
-  vectors: a moving camera gets plain FXAA, never a smear, and so does the
-  place a figure has just left or entered. With editor lines or
-  a second view it stays FXAA too.
+- TAA shifts the camera by part of a pixel per frame and averages, also while it
+  moves: the last picture is fetched from where each surface was. It replaces
+  multisampling. Objects have no motion vectors: their old colours are cut back
+  to what is around them now, and dropped where a figure has left. With editor
+  lines or a second view the frame falls back to multisampling and FXAA.
+- One frame out of TAA is only FXAA. For a photo call `dai_render_still`, which
+  draws as many as it takes (`render.shot` and `render.sheet` do). A camera that
+  jumps more than a metre starts a new average by itself.
 - Depth of field blurs behind the focus, not in front of it.
 
 Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026,
@@ -143,7 +149,8 @@ Scenes: `examples/graphics_target`, fixed camera, mean of the runs.
 `tests/test_effects.cpp` holds each of these, and that the picture without
 effects is still the one from before they existed.
 
-`build/hall_shot` (`tools/hall`) renders the test view and prints GPU time.
+`build/hall_shot` (`tools/hall`) renders the test view and prints GPU time, also
+per pass (`dai_render_gpu_pass`; `dai perf` answers with `gpu_pass_ms`).
 `scene_shot.exe` (`tools/scene_shot`) does it for any project's scene on Windows.
 
 ### What they cost

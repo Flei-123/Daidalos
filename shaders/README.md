@@ -13,7 +13,7 @@ Shared code is in `include/`.
 | `tonemap.frag` | the only exposure, tone curve and gamma |
 | `occlusion.frag`, `light_shafts.frag`, `noise_blur.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |
 | `bloom_*.frag` | the glow of bright light, mixed in by `tonemap.frag` |
-| `antialias.frag` | edge smoothing after it |
+| `fxaa.frag`, `temporal.frag` | edge smoothing after it: within one picture, over many frames |
 | `reflection_filter.frag` | reflection probes, blurred by roughness |
 | `lines.*`, `ui.*` | overlays, untouched by tone mapping |
 | `post.vert`, `post_comp.frag` | every full screen pass; the look on the finished picture |

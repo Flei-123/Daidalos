@@ -77,7 +77,7 @@ Next to the scene, e.g. `scenes/main.budget.json` for `scenes/main.daidalos`. An
 { "triangles": 200000, "draw_calls": 300, "texture_mb": 128, "gpu_ms": 8 }
 ```
 
-`perf` answers with `budget.over` and `budget.skipped`; `gpu_ms` is skipped on a
+`perf` answers with `gpu_pass_ms` (time per render pass), `budget.over` and `budget.skipped`; `gpu_ms` is skipped on a
 software renderer, where it only measures how busy the machine is. As a test
 that turns red (`checks/budget.json`, run with `check`):
 

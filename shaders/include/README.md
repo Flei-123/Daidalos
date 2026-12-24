@@ -6,6 +6,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 
 - `frame.glsl` - per frame uniforms, mirrors `FrameUBO` in `src/rhi_vulkan.hpp`
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
+- `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
 - `pyramid.glsl` - reading the levels of the bloom
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look

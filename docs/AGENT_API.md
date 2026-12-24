@@ -121,7 +121,7 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 
 ## perf
 
-Steps and renders N ticks: time, draw calls, triangles, memory; judges <scene>.budget.json.
+Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project

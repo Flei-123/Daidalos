@@ -71,7 +71,7 @@ Result perf(const Args &args) {
 }
 
 void register_perf_commands() {
-    add_command({ "perf", "Steps and renders N ticks: time, draw calls, triangles, memory; judges <scene>.budget.json.",
+    add_command({ "perf", "Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json.",
                   join_params(join_params(session_params(), {
                       { "ticks", INTEGER, false, "ticks to measure (default 120)" },
                       { "render", BOOLEAN, false, "also draw each tick (default true)" },

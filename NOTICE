@@ -27,7 +27,11 @@ ORIGIN OF THE RENDER EFFECTS
 ----------------------------
 The render effects (include/dai_effects.h, src/rhi_vulkan_effects.cpp,
 src/rhi_vulkan_antialias.cpp, src/rhi_vulkan_spot_shadow.cpp and the shaders
-occlusion, noise_blur, surface_effects, lens and antialias, and the mirror
-term in shaders/include/lighting.glsl) are modelled on the render layer of the
-game HOTEL by Patric, licensed GPL-3.0-or-later. They were rewritten for this
-renderer.
+occlusion, noise_blur, surface_effects, lens, fxaa and temporal) are modelled on
+the render layer of the game HOTEL by Patric, licensed GPL-3.0-or-later. So are
+the two frames in flight (src/rhi_vulkan_frames.cpp), the GPU time per pass
+(src/rhi_vulkan_timing.cpp), the CPU copy of the geometry
+(src/rhi_vulkan_mesh.cpp), the depth pass before lighting
+(src/rhi_vulkan_pipelines.cpp) and the way lamps and projections that add nothing
+are skipped (shaders/include/lighting.glsl, surface_maps.glsl). They were
+rewritten for this renderer.
