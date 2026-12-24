@@ -82,6 +82,7 @@ Jwait
 echo "-- engine core (no Talos include path - this is the leak test)"
 J $CXX $FLAGS $ARCH $ENGINE_DEFS -Iinclude -Isrc -c src/dai_engine.cpp -o build/dai_engine.o
 J $CXX $FLAGS $ARCH -Iinclude -c src/dai_surface.cpp -o build/dai_surface.o
+J $CXX $FLAGS $ARCH $ENGINE_DEFS -Iinclude -Isrc -c src/dai_constraints.cpp -o build/dai_constraints.o
 
 Jwait
 echo "-- physics backend: null"
@@ -97,7 +98,8 @@ if [ -f "$TALOS/TalC/talos.h" ] && [ -f "$TALOS/build/libtalos.a" ]; then
 Jwait
     echo "-- physics backend: talos ($TALOS)"
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos.cpp -o build/physics_talos.o
-    TALOS_OBJ=build/physics_talos.o
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos_vehicle.cpp -o build/physics_talos_vehicle.o
+    TALOS_OBJ="build/physics_talos.o build/physics_talos_vehicle.o"
     TALOS_LIB="$TALOS/build/libtalos.a"
 else
 Jwait
@@ -111,6 +113,7 @@ J $CXX $FLAGS $ARCH $AUDIO_FLAGS -Iinclude -Isrc -c src/dai_audio.cpp -o build/d
 Jwait
 echo "-- scene layer"
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_scene.cpp -o build/dai_scene.o
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_scene_instances.cpp -o build/dai_scene_instances.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_input.cpp -o build/dai_input.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor.cpp -o build/dai_editor.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_dock.cpp -o build/dai_dock.o
@@ -134,6 +137,7 @@ echo "-- scene document (editor truth: stable ids, generic undo)"
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc.cpp -o build/dai_doc.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_text.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync_vehicle.cpp -o build/dai_doc_sync_vehicle.o
 Jwait
 
 # The texture baker goes into two archives, so its objects come first.
@@ -143,9 +147,9 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_texture_objs.sh
 # separate archive on top that nothing below it may know about
 # (tools/check_core_headless.sh). Removed first: `ar` keeps old members.
 rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
-ar rcs build/libdaidalos.a build/dai_engine.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
-       build/dai_audio.o build/dai_scene.o build/dai_input.o \
-       build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
+ar rcs build/libdaidalos.a build/dai_engine.o build/dai_constraints.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
+       build/dai_audio.o build/dai_scene.o build/dai_scene_instances.o build/dai_input.o \
+       build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_doc_sync_vehicle.o build/dai_project.o \
        build/dai_material.o build/dai_effects.o build/dai_environment.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
@@ -338,8 +342,8 @@ EVKLIBS="build/libdaidalos_editor.a $VKLIBS"
 # Same idea as the physics one, for the renderer: the RHI must be swappable for
 # D3D12/Metal/an emitter into someone else's engine by replacing rhi_*.cpp.
 Jwait
-echo "-- leak test: no talos.h outside src/physics_talos.cpp"
-if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos.cpp"; then
+echo "-- leak test: no talos.h outside src/physics_talos*"
+if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then
     echo "   !! a Talos type escaped the backend (files listed above)"; exit 1
 fi
 Jwait
@@ -410,6 +414,7 @@ Jwait
 echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
 J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
+J $CXX $FLAGS $ARCH -Iinclude tests/test_vehicle.cpp $LIBS -o build/test_vehicle
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge

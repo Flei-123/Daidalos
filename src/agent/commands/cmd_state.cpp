@@ -16,6 +16,23 @@ bool wanted(const Args &args, const dai_node_desc &r) {
     return false;
 }
 
+// What a driver would want to know: how fast, which gear, what the tyres do.
+Json vehicle_report(dai_vehicle vehicle) {
+    Json out = Json::object();
+    dai_vehicle_state state{};
+    if (dai_vehicle_get_state(daigame::world(), vehicle, &state) != DAI_OK) return out;
+    Json wheels = Json::array();
+    for (uint32_t i = 0; i < state.wheel_count; ++i) {
+        dai_wheel_state wheel{};
+        if (dai_vehicle_get_wheel(daigame::world(), vehicle, i, &wheel) != DAI_OK) continue;
+        Json item = Json::object();
+        item.set("contact", wheel.contact != 0).set("sliding", wheel.sliding != 0).set("load", wheel.load);
+        wheels.push(item);
+    }
+    out.set("speed", state.speed).set("rpm", state.engine_rpm).set("gear", state.gear).set("wheels", wheels);
+    return out;
+}
+
 Json live_node(dai_node node, const dai_node_desc &r, bool detail) {
     Json item = Json::object();
     item.set("id", (unsigned)node).set("name", r.name);
@@ -23,6 +40,12 @@ Json live_node(dai_node node, const dai_node_desc &r, bool detail) {
     dai_quat rot{ 0, 0, 0, 1 };
     daigame::live_transform(node, &pos, &rot);
     item.set("pos", Json::vec3(pos));
+    if (r.vehicle) {
+        const dai_vehicle vehicle = dai_doc_sync_vehicle(daigame::doc_sync(), node);
+        item.set("vehicle", vehicle != DAI_INVALID_VEHICLE
+                     ? vehicle_report(vehicle)
+                     : Json::object().set("error", "not built: needs a dynamic rigidbody and wheel children"));
+    }
     if (!detail) return item;
     Json q = Json::array();
     q.push(rot.x).push(rot.y).push(rot.z).push(rot.w);
@@ -85,7 +108,8 @@ Result state_errors(const Args &args) {
 }
 
 void register_state_commands() {
-    add_command({ "state.query", "Positions in the running game, with a state checksum.",
+    add_command({ "state.query", "Positions in the running game, with a state checksum. "
+                                 "Vehicle nodes also report speed, rpm, gear and each wheel.",
                   join_params(session_params(), {
                       { "nodes", ARRAY, false, "node names (default: moving and scripted nodes)" },
                       { "detail", BOOLEAN, false, "rotation and velocity too" } }),

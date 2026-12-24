@@ -28,4 +28,18 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_targets.cpp`, `_resources.cpp` | render targets, buffers, barriers |
 | `rhi_vulkan_pipeline.cpp`, `_pipelines.cpp` | the shared pipeline builder and its users |
 
-Rendering behaviour: `docs/RENDERING.md`. Tests: `tools/run_tests.sh`.
+## Simulation and scene
+
+| file | job |
+|---|---|
+| `dai_engine.cpp` | the world, ticks, rollback, save files (no physics library types) |
+| `dai_constraints.cpp` | joints and vehicles: lifetime, pedals, replay |
+| `dai_world.hpp` | what those two share |
+| `dai_surface.cpp` | the named surfaces |
+| `physics_talos.cpp`, `physics_talos_vehicle.cpp` | the only places Talos types appear |
+| `physics_null.cpp` | gravity only, the leak test of the boundary |
+| `dai_scene.cpp`, `_instances.cpp` | entities; what gets drawn each frame |
+| `dai_doc_sync.cpp`, `_vehicle.cpp` | keep the running world in step with the document |
+
+Rendering behaviour: `docs/RENDERING.md`. Tests: `tools/run_tests.sh`
+(physics: `tests/test_surfaces.cpp`, `tests/test_vehicle.cpp`).

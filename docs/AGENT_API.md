@@ -353,7 +353,7 @@ Rebuilds a saved run and goes on from there, also after a code change.
 
 ## state.query
 
-Positions in the running game, with a state checksum.
+Positions in the running game, with a state checksum. Vehicle nodes also report speed, rpm, gear and each wheel.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project

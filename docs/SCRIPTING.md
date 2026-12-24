@@ -253,6 +253,47 @@ in the scene file and in `scene.set` of the agent CLI.
 
 A preset also carries the grip it gives the tyres of a vehicle.
 
+## Vehicles
+
+A vehicle is a dynamic rigidbody with `vehicle` set (the chassis) and up to
+eight direct children with `wheel` set. It drives along its **-Z** axis, the
+way a camera looks. A wheel node is placed where the wheel rests, needs no
+rigidbody, and moves, steers and rolls with the vehicle in play. Make it a
+cylinder of the wheel's size with `rotation [0,0,90]` and radius and width come
+from the node.
+
+| property | scene key | meaning (0 = default) |
+|---|---|---|
+| `vehicle.enabled` | `vehicle` | this node is a chassis |
+| `vehicle.engineTorque` | `enginetorque` | Nm, default 500 |
+| `vehicle.brakeTorque` | `braketorque` | Nm per wheel, default 2000 |
+| `vehicle.suspensionTravel` | `springtravel` | metres, default 0.3 |
+| `vehicle.suspensionFrequency` | `springfrequency` | Hz, default 1.6 |
+| `vehicle.suspensionDamping` | `springdamping` | 1 = critical, default 0.6 |
+| `vehicle.antiRoll` | `antiroll` | N/m across each axle, default none |
+| `wheel.enabled` | `wheel` | this child is a wheel |
+| `wheel.radius`, `wheel.width` | `wheelradius`, `wheelwidth` | default from the node's size |
+| `wheel.steer` | `wheelsteer` | degrees at full steering |
+| `wheel.driven` | `wheeldriven` | the engine turns it |
+| `wheel.handbrake` | `wheelhandbrake` | the handbrake holds it |
+
+```js
+// drive.js on the chassis: W/S, A/D, space
+function frame() {
+    var back = input.key("s"), rolling = self.vehicle.speed > 0.5;
+    self.vehicle.drive((input.key("w") ? 1 : 0) - (back && !rolling ? 1 : 0),
+                       (input.key("d") ? 1 : 0) - (input.key("a") ? 1 : 0),
+                       back && rolling ? 1 : 0,
+                       input.key("space") ? 1 : 0);
+}
+```
+
+`drive(throttle, steer, brake, handbrake)` holds the pedals until the next
+call; steer 1 is right, throttle -1 reverses once the car stands.
+`self.vehicle.speed` (m/s), `.rpm` and `.gear` read the running car. An agent
+drives with `script.eval` or with keys held in `sim.step`; `state.query` reports
+speed, gear and every wheel's contact, sliding and load.
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over

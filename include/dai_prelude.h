@@ -170,6 +170,39 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     defBool(Rigidbody, "enabled", "rigidbody.enabled");
     Rigidbody.prototype.toString = function () { return "Rigidbody(" + this.__n + ")"; };
 
+    // ---- Vehicle and wheels ---------------------------------------------
+    // Pedals are held until the next drive(). steer: -1 left .. 1 right.
+    function Vehicle(n) { this.__n = n; }
+    Vehicle.prototype.drive = function (throttle, steer, brake, handbrake) {
+        body.drive(this.__n, throttle || 0, steer || 0, brake || 0, handbrake || 0);
+        return this;
+    };
+    ["speed", "rpm", "gear"].forEach(function (name, i) {
+        Object.defineProperty(Vehicle.prototype, name, {
+            get: function () {
+                var state = body.vehicleState(this.__n);
+                return state ? state[i] : 0;
+            }
+        });
+    });
+    defNum(Vehicle, "engineTorque", "vehicle.engineTorque");
+    defNum(Vehicle, "brakeTorque", "vehicle.brakeTorque");
+    defNum(Vehicle, "suspensionTravel", "vehicle.suspensionTravel");
+    defNum(Vehicle, "suspensionFrequency", "vehicle.suspensionFrequency");
+    defNum(Vehicle, "suspensionDamping", "vehicle.suspensionDamping");
+    defNum(Vehicle, "antiRoll", "vehicle.antiRoll");
+    defBool(Vehicle, "enabled", "vehicle.enabled");
+    Vehicle.prototype.toString = function () { return "Vehicle(" + this.__n + ")"; };
+
+    function Wheel(n) { this.__n = n; }
+    defNum(Wheel, "radius", "wheel.radius");
+    defNum(Wheel, "width", "wheel.width");
+    defNum(Wheel, "steer", "wheel.steer");
+    defBool(Wheel, "driven", "wheel.driven");
+    defBool(Wheel, "handbrake", "wheel.handbrake");
+    defBool(Wheel, "enabled", "wheel.enabled");
+    Wheel.prototype.toString = function () { return "Wheel(" + this.__n + ")"; };
+
     // ---- Camera ----------------------------------------------------------
     function Camera(n) { this.__n = n; }
     defNum(Camera, "mode", "camera.mode");          // 0 none, 1 perspective, 2 ortho
@@ -225,6 +258,12 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     });
     Object.defineProperty(Node.prototype, "rigidbody", {
         get: function () { return new Rigidbody(this.__n); }
+    });
+    Object.defineProperty(Node.prototype, "vehicle", {
+        get: function () { return new Vehicle(this.__n); }
+    });
+    Object.defineProperty(Node.prototype, "wheel", {
+        get: function () { return new Wheel(this.__n); }
     });
     Object.defineProperty(Node.prototype, "camera", {
         get: function () { return new Camera(this.__n); }

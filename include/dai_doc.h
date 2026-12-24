@@ -380,6 +380,26 @@ typedef struct dai_node_desc {
     float    door_height;       /* metres, 0 -> 2.0                           */
 
     uint32_t user_data;
+
+    /* ---- Vehicle: on the chassis, which needs a dynamic rigidbody. Its
+     * direct children with `wheel` set are the wheels. 0 = default, see
+     * dai_vehicle_desc. */
+    int      vehicle;
+    float    engine_torque;
+    float    brake_torque;
+    float    suspension_travel;
+    float    suspension_frequency;
+    float    suspension_damping;
+    float    anti_roll;
+
+    /* ---- Wheel: placed where it rests. It has no rigidbody of its own; in
+     * play it moves, steers and rolls with the vehicle. */
+    int      wheel;
+    float    wheel_radius;      /* 0 -> from the node's size */
+    float    wheel_width;       /* 0 -> from the node's size */
+    float    wheel_steer;       /* degrees, 0 = not steered  */
+    int      wheel_driven;
+    int      wheel_handbrake;
 } dai_node_desc;
 
 /* What `blockout` holds. The numbers are the file format, so they never move -
@@ -537,6 +557,8 @@ DAI_API void dai_doc_sync_reset(dai_doc_sync *s);
 DAI_API dai_entity dai_doc_sync_entity(const dai_doc_sync *s, dai_node n);
 DAI_API dai_node   dai_doc_sync_node(const dai_doc_sync *s, dai_entity e);
 DAI_API dai_node   dai_doc_sync_node_of_body(const dai_doc_sync *s, dai_body b);
+/* The vehicle built for a node, DAI_INVALID_VEHICLE when there is none. */
+DAI_API dai_vehicle dai_doc_sync_vehicle(const dai_doc_sync *s, dai_node n);
 DAI_API dai_scene *dai_doc_sync_scene(const dai_doc_sync *s);
 DAI_API dai_doc   *dai_doc_sync_doc(const dai_doc_sync *s);
 

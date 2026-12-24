@@ -25,6 +25,7 @@ int live_transform(dai_node n, dai_vec3 *pos, dai_quat *rot) {
     dai_doc_world_transform(state().doc, n, &wp, &wr, &ws);
 
     dai_entity ent = state().sync ? dai_doc_sync_entity(state().sync, n) : 0;
+    if (ent && state().scene && dai_scene_wheel_pose(state().scene, ent, pos, rot)) return 1;
     dai_body b = (ent && state().scene) ? dai_scene_body(state().scene, ent) : 0;
     dai_transform t{};
     if (!b || dai_body_get(state().world, b, &t) != DAI_OK) {

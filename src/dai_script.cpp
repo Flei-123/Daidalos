@@ -532,6 +532,25 @@ JSValue js_body_set_vel(JSContext *ctx, JSValueConst, int argc, JSValueConst *ar
     return JS_UNDEFINED;
 }
 
+JSValue js_body_drive(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    if (!s->has_play || !s->play.drive || argc < 1) return JS_FALSE;
+    double pedals[4] = { 0, 0, 0, 0 };
+    for (int i = 0; i < 4 && i + 1 < argc; ++i) pedals[i] = arg_num(ctx, argv[i + 1]);
+    return JS_NewBool(ctx, s->play.drive(arg_num(ctx, argv[0]), pedals, s->play.user));
+}
+
+JSValue js_body_vehicle_state(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    double state[3] = { 0, 0, 0 };
+    if (!s->has_play || !s->play.vehicle_state || argc < 1 ||
+        !s->play.vehicle_state(arg_num(ctx, argv[0]), state, s->play.user))
+        return JS_NULL;
+    JSValue arr = JS_NewArray(ctx);
+    for (int i = 0; i < 3; ++i) JS_SetPropertyUint32(ctx, arr, (uint32_t)i, JS_NewFloat64(ctx, state[i]));
+    return arr;
+}
+
 JSValue js_body_impulse(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
     if (s->has_play && s->play.impulse && argc >= 4) {
@@ -805,6 +824,8 @@ void dai_script_bind_play(dai_script *s, const dai_script_play_host *host) {
     JS_SetPropertyStr(s->ctx, body, "setVel", JS_NewCFunction(s->ctx, js_body_set_vel, "setVel", 4));
     JS_SetPropertyStr(s->ctx, body, "impulse", JS_NewCFunction(s->ctx, js_body_impulse, "impulse", 4));
     JS_SetPropertyStr(s->ctx, body, "grounded", JS_NewCFunction(s->ctx, js_body_grounded, "grounded", 1));
+    JS_SetPropertyStr(s->ctx, body, "drive", JS_NewCFunction(s->ctx, js_body_drive, "drive", 5));
+    JS_SetPropertyStr(s->ctx, body, "vehicleState", JS_NewCFunction(s->ctx, js_body_vehicle_state, "vehicleState", 1));
     JS_SetPropertyStr(s->ctx, global, "body", body);
     JS_FreeValue(s->ctx, global);
 }

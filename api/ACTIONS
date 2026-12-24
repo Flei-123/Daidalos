@@ -282,7 +282,7 @@ action daidalos.state_load write "Rebuilds a saved run and goes on from there, a
   arg verify bool optional "fail when the checksum differs from the saved one"
   returns text string "The command's JSON answer"
 
-action daidalos.state_query read "Positions in the running game, with a state checksum."
+action daidalos.state_query read "Positions in the running game, with a state checksum. Vehicle nodes also report speed, rpm, gear and each wheel."
   arg project string optional "project directory (default: the running one, DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
   arg seed int optional "random seed of a newly started run (default 1)"

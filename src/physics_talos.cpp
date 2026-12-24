@@ -24,6 +24,7 @@
 
 #include "dai_physics.hpp"
 
+#include "physics_talos_vehicle.hpp"
 #include "talos.h"
 
 #include <algorithm>
@@ -103,6 +104,9 @@ struct JointSlot {
     bool            alive = false;
     int             type = 0;
     tal_constraint *c = nullptr;
+    tal_vehicle    *vehicle = nullptr;    // set instead of `c` for a vehicle
+    tal_body_id     chassis = TAL_INVALID_BODY_ID;
+    bool            stepped = false;      // before that a wheel has no pose to report
     uint32_t        slot_a = UINT32_MAX, slot_b = UINT32_MAX;
     // Reference frame captured at creation, so "current angle" and "current
     // position" mean the same thing they do in the Jolt backend: zero at the
@@ -308,6 +312,8 @@ public:
             tal_body_add_torque(world, slot.id, T(slot.torque));
         }
 
+        for (JointSlot &j : joints)
+            if (j.alive && j.vehicle) j.stepped = true;
         tal_world_step(world, dt, 1);
 
         uint32_t ne = tal_world_get_num_contact_events(world);
@@ -458,9 +464,41 @@ public:
 
     void destroy_joint(uint32_t slot) override {
         if (!world || slot >= joints.size() || !joints[slot].alive) return;
-        tal_constraint_destroy(world, joints[slot].c);
-        joints[slot].c = nullptr;
-        joints[slot].alive = false;
+        if (joints[slot].vehicle) tal_vehicle_destroy(world, joints[slot].vehicle);
+        else tal_constraint_destroy(world, joints[slot].c);
+        joints[slot] = JointSlot{};
+    }
+
+    // ------------------------------------------------------------- vehicles
+    bool create_vehicle(uint32_t slot, const dai_vehicle_desc &desc, uint32_t chassis_slot) override {
+        if (!world || !live(chassis_slot)) return false;
+        if (slot >= joints.size()) joints.resize(slot + 64);
+        if (joints[slot].alive) return false;
+        const tal_body_id chassis = slots[chassis_slot].id;
+        tal_vehicle *vehicle = talos_vehicle::create(world, chassis, desc);
+        if (!vehicle) return false;
+        joints[slot].alive = true;
+        joints[slot].vehicle = vehicle;
+        joints[slot].chassis = chassis;
+        joints[slot].slot_a = chassis_slot;
+        return true;
+    }
+    void drive(uint32_t slot, const dai_vehicle_input &input) override {
+        if (const JointSlot *j = vehicle_at(slot)) talos_vehicle::drive(world, j->vehicle, j->chassis, input);
+    }
+    bool get_vehicle(uint32_t slot, dai_vehicle_state &out) const override {
+        const JointSlot *j = vehicle_at(slot);
+        if (j) talos_vehicle::read_state(j->vehicle, out);
+        return j != nullptr;
+    }
+    bool get_wheel(uint32_t slot, uint32_t wheel, dai_wheel_state &out) const override {
+        const JointSlot *j = vehicle_at(slot);
+        return j && j->stepped && talos_vehicle::read_wheel(world, j->vehicle, j->chassis, wheel, out);
+    }
+
+    const JointSlot *vehicle_at(uint32_t slot) const {
+        const bool found = world && slot < joints.size() && joints[slot].alive && joints[slot].vehicle;
+        return found ? &joints[slot] : nullptr;
     }
 
     void set_motor(uint32_t slot, int state, float target) override {

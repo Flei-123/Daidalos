@@ -87,7 +87,8 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 # physics_null is always in: dai_engine falls back to it and the linker wants
 # the symbol either way. dai_audio.cpp is compiled separately below.
 echo "-- engine"
-CORE="dai_engine dai_surface dai_scene dai_input dai_doc dai_doc_text dai_doc_sync dai_meshgen dai_image dai_hdr dai_deflate dai_inflate dai_json dai_gltf dai_gltf_geom \
+CORE="dai_engine dai_constraints dai_surface dai_scene dai_scene_instances dai_input dai_doc dai_doc_text dai_doc_sync dai_doc_sync_vehicle \
+      dai_meshgen dai_image dai_hdr dai_deflate dai_inflate dai_json dai_gltf dai_gltf_geom \
       dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update dai_http dai_zip \
       dai_material dai_effects dai_environment dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
@@ -103,9 +104,10 @@ TALOS_LINK=""
 if [ -f "$TALOS_WIN_LIB" ] && [ -f "$TALOS/TalC/talos.h" ]; then
     echo "-- physics backend: talos ($TALOS_WIN_LIB)"
     $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos.cpp -o "$OUT/physics_talos.o"
+    $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos_vehicle.cpp -o "$OUT/physics_talos_vehicle.o"
     TALOS_DEFS=""
     TALOS_LINK="$TALOS_WIN_LIB"
-    EXTRA_OBJS="$OUT/physics_talos.o"
+    EXTRA_OBJS="$OUT/physics_talos.o $OUT/physics_talos_vehicle.o"
 else
     echo "-- physics backend: talos SKIPPED (no $TALOS_WIN_LIB)"
     EXTRA_OBJS=""

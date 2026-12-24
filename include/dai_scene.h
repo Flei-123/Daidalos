@@ -20,6 +20,7 @@
 #define DAI_SCENE_H
 
 #include "daidalos.h"
+#include "dai_vehicle.h"
 #include "dai_render.h"
 
 #ifdef __cplusplus
@@ -120,6 +121,14 @@ DAI_API dai_result dai_scene_set_light(dai_scene *s, dai_entity e,
                                        const dai_lit_part *parts, uint32_t count);
 
 DAI_API uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha);
+
+/* Draw a body-less entity as a wheel of a vehicle: where the wheel is, steered
+ * and rolling. `mounted` is the entity's rotation relative to the chassis at
+ * rest. DAI_INVALID_VEHICLE releases it. */
+DAI_API dai_result dai_scene_follow_wheel(dai_scene *s, dai_entity e, dai_vehicle vehicle, dai_body chassis,
+                                          uint32_t wheel, dai_quat mounted);
+/* Pose of such a wheel at the current tick. 0 = the entity follows none. */
+DAI_API int dai_scene_wheel_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation);
 
 /* ---- camera helper ----------------------------------------------------- */
 

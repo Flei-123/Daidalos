@@ -5,6 +5,7 @@
 #pragma once
 
 #include "daidalos.h"
+#include "dai_vehicle.h"
 #include "dai_audio.h"
 #include "dai_physics.hpp"
 
@@ -70,7 +71,10 @@ struct BodySlot {
 struct JointSlot {
     bool           alive = false;
     uint32_t       generation = 0;
+    bool           is_vehicle = false;    // then `vehicle` describes it, not `desc`
     dai_joint_desc desc{};
+    dai_vehicle_desc  vehicle{};
+    dai_vehicle_input input{};            // pedals currently held
     uint32_t       slot_a = UINT32_MAX, slot_b = UINT32_MAX;
     dai_tick       created_tick = 0;
     dai_tick       destroyed_tick = UINT64_MAX;
@@ -78,7 +82,8 @@ struct JointSlot {
 
 enum class CmdType : uint8_t {
     Create, Destroy, Impulse, SetVelocity, Gravity,
-    CreateJoint, DestroyJoint, Motor, Surface, Torque
+    CreateJoint, DestroyJoint, Motor, Surface, Torque,
+    CreateVehicle, Drive
 };
 
 struct Command {
@@ -97,12 +102,18 @@ struct BodyTuning {
     dai_vec3    torque{};
 };
 
+struct DriveState {
+    uint32_t          slot = 0;
+    dai_vehicle_input input{};
+};
+
 struct Snapshot {
     bool        valid = false;
     dai_tick    tick  = 0;
     std::string physics;     // opaque backend blob
     Rng         rng;
     std::vector<BodyTuning> tuning;
+    std::vector<DriveState> drive;
 };
 
 struct PendingAudio {

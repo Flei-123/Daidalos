@@ -205,6 +205,8 @@ DAI_API void dai_script_anim_event(dai_script *s, const char *event, const char 
  *
  *   input.key("w") / ("space") / ("left") / ("shift")   -> true while held
  *   body.getVel(id)              -> [x, y, z]
+ *   body.drive(id, throttle, steer, brake, handbrake)
+ *   body.vehicleState(id)        -> [speed, rpm, gear] or null
  *   body.setVel(id, x, y, z)
  *   body.impulse(id, x, y, z)
  *   body.grounded(id)            -> true when something is under it
@@ -228,6 +230,10 @@ typedef struct dai_script_play_host {
      * position would make every script do the same subtraction. */
     void   (*mouse)(double *dx, double *dy, int *buttons, void *user);
     void  *user;
+    /* Vehicles. pedals: throttle, steer, brake, handbrake; state: m/s, rpm,
+     * gear. Both answer 0 for a node that has no vehicle. */
+    int    (*drive)(double id, const double *pedals, void *user);
+    int    (*vehicle_state)(double id, double *out, void *user);
 } dai_script_play_host;
 DAI_API void dai_script_bind_play(dai_script *s, const dai_script_play_host *host);
 

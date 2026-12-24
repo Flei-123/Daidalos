@@ -60,6 +60,7 @@ test_play
 test_cam
 test_talos
 test_surfaces
+test_vehicle
 test_font
 test_svg
 test_keys

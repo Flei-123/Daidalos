@@ -1561,6 +1561,8 @@ int dai_editor_node_color(dai_editor *e, dai_node n, dai_vec3 *out) {
     return dai_scene_color(sc, ent, out) == DAI_OK ? 1 : 0;
 }
 
+dai_doc_sync *dai_editor_doc_sync(const dai_editor *e) { return e ? e->sync : nullptr; }
+
 uint32_t dai_editor_resync(dai_editor *e) {
     if (!e || !e->sync) return 0;
     return dai_doc_sync_apply(e->sync);

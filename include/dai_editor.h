@@ -277,6 +277,8 @@ DAI_API void dai_editor_node_label(const dai_editor *e, dai_node n, char *buf, s
  * revision changed) and idempotent, so calling it after an edit and again from
  * dai_editor_advance costs nothing. A frontend that writes to the document
  * itself needs this, or its edits are visible in the gizmo and nowhere else. */
+/* The sync between the edited document and the running world, or NULL. */
+DAI_API dai_doc_sync *dai_editor_doc_sync(const dai_editor *e);
 DAI_API uint32_t dai_editor_resync(dai_editor *e);
 
 DAI_API uint32_t dai_editor_advance(dai_editor *e, double real_seconds, float *out_alpha);

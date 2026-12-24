@@ -1245,8 +1245,11 @@ static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
     if (buttons) *buttons = g_mouse_buttons;
 }
 
+#define DAI_VEHICLE_SYNC dai_editor_doc_sync(g_script_ed)
+#include "dai_vehicle_host.inl"
+
 static dai_script_play_host g_play_host = {
-    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr
+    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state
 };
 
 // The node is part of it now: a button click has to reach the script ON

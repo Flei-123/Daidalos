@@ -17,6 +17,7 @@ from agent_kit import kit_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
 from agent_tools import tool_checks
+from agent_vehicle import vehicle_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
@@ -358,6 +359,7 @@ def main():
         kit_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
+        vehicle_checks(dai, check, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

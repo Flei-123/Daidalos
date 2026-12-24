@@ -34,7 +34,7 @@ mkdir -p build/web
 FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -ffp-contract=off -DDAI_NO_AUDIO -Iinclude -Isrc"
 
 OBJS=""
-for src in dai_engine dai_surface physics_null physics_talos dai_audio dai_scene dai_particles dai_input; do
+for src in dai_engine dai_constraints dai_surface physics_null physics_talos physics_talos_vehicle dai_audio dai_scene dai_scene_instances dai_particles dai_input; do
     em++ $FLAGS -I"$TALOS/TalC" -c "src/$src.cpp" -o "build/web/$src.o"
     OBJS="$OBJS build/web/$src.o"
 done

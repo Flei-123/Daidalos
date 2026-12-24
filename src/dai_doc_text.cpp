@@ -13,6 +13,7 @@
 #include "dai_doc_internal.hpp"
 #include "dai_effects.h"
 #include "dai_environment.h"
+#include "dai_vehicle_fields.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -204,6 +205,13 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!feq(r.friction_rolling, def.friction_rolling)) put(s, "  rollingfriction %s\n", fstr(r.friction_rolling).c_str());
         if (r.surface[0])                       put(s, "  surface %s\n", r.surface);
         if (!v3eq(r.torque, def.torque))        write_v3(s, "torque", r.torque);
+        dai_node_desc now = r, plain = def;
+        for (const daivehicle::Field &f : daivehicle::kFields) {
+            if (f.integer && *daivehicle::int_at(now, f) != *daivehicle::int_at(plain, f))
+                put(s, "  %s %d\n", f.key, *daivehicle::int_at(now, f));
+            else if (!f.integer && !feq(*daivehicle::float_at(now, f), *daivehicle::float_at(plain, f)))
+                put(s, "  %s %s\n", f.key, fstr(*daivehicle::float_at(now, f)).c_str());
+        }
         if (!feq(r.restitution, def.restitution)) put(s, "  restitution %s\n", fstr(r.restitution).c_str());
         if (r.no_sleeping != def.no_sleeping)   put(s, "  nosleep %d\n", r.no_sleeping);
         if (r.no_body != def.no_body)           put(s, "  nobody %d\n", r.no_body);
@@ -451,6 +459,10 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
             ok = dai_surface_preset(v.c_str(), &known) != 0;
             if (ok) std::snprintf(rec.surface, sizeof(rec.surface), "%s", v.c_str()); }
         else if (key == "torque")  { ok = parse_floats(after, &rec.torque.x, 3); }
+        else if (const daivehicle::Field *f = daivehicle::find(key.c_str(), &daivehicle::Field::key)) {
+            ok = f->integer ? parse_i32(after, daivehicle::int_at(rec, *f))
+                            : parse_floats(after, daivehicle::float_at(rec, *f), 1);
+        }
         else if (key == "restitution") { ok = parse_floats(after, &rec.restitution, 1); }
         else if (key == "nosleep")     { ok = parse_i32(after, &rec.no_sleeping); }
         else if (key == "nobody")      { ok = parse_i32(after, &rec.no_body); }

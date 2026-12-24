@@ -21,6 +21,7 @@
 #pragma once
 
 #include "daidalos.h"
+#include "dai_vehicle.h"
 #include <string>
 #include <vector>
 
@@ -89,6 +90,11 @@ public:
     // as bodies. slot_b == UINT32_MAX means "anchored to the world".
     virtual bool create_joint(uint32_t slot, const dai_joint_desc &desc,
                               uint32_t slot_a, uint32_t slot_b) = 0;
+    // Vehicles share the joint slots; destroy_joint removes either.
+    virtual bool create_vehicle(uint32_t slot, const dai_vehicle_desc &desc, uint32_t chassis_slot) = 0;
+    virtual void drive(uint32_t slot, const dai_vehicle_input &input) = 0;
+    virtual bool get_vehicle(uint32_t slot, dai_vehicle_state &out) const = 0;
+    virtual bool get_wheel(uint32_t slot, uint32_t wheel, dai_wheel_state &out) const = 0;
     virtual void destroy_joint(uint32_t slot) = 0;
     virtual void set_motor(uint32_t slot, int motor_state, float target) = 0;
     virtual bool get_joint_state(uint32_t slot, float &position, float &speed) const = 0;

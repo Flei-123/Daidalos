@@ -12,7 +12,7 @@
 //   * this file contains NO physics library type. Look for a Talos include
 //     here: there is none, and there must never be one.
 
-#include "dai_internal.hpp"
+#include "dai_world.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -20,96 +20,9 @@
 #include <algorithm>
 
 using namespace dai;
-
-struct dai_world {
-    dai_config cfg{};
-    float      dt   = 1.0f / 60.0f;
-    double     dt_d = 1.0 / 60.0;      // accumulator maths; float would lose a tick
-    dai_tick   tick = 0;
-    Rng        rng;
-
-    IPhysicsBackend *phys = nullptr;
-
-    std::vector<BodySlot> slots;
-    uint32_t              live_bodies = 0;
-
-    std::vector<JointSlot> jslots;
-    uint32_t               live_joints = 0;
-
-    std::vector<Command>       cmds;          // append only, sorted by tick
-    std::vector<dai_body_desc> cmd_descs;
-    std::vector<std::vector<dai_compound_part>> cmd_parts;
-    std::vector<dai_joint_desc> cmd_jdescs;
-
-    struct InputRec { dai_input in{}; bool set = false; dai_tick tick = UINT64_MAX; };
-    std::vector<InputRec> inputs;
-    uint32_t              input_ring = 256;
-
-    std::vector<Snapshot> snaps;
-    uint32_t              snap_ring = 64;
-
-    std::vector<PendingAudio> audio;
-    dai_audio_backend        *audio_be = nullptr;
-
-    std::vector<ContactEvent> contact_scratch;
-
-    double   accumulator = 0.0;
-    uint64_t ticks_sim = 0, ticks_resim = 0;
-    uint32_t rollbacks = 0;
-    double   last_ms = 0.0, sum_ms = 0.0;
-    bool     replaying = false;
-    bool     in_callback = false;
-
-    dai_tick_fn tick_fn  = nullptr;
-    void       *tick_usr = nullptr;
-
-    char err[256] = {0};
-};
+using namespace daiengine;
 
 namespace {
-
-void set_err(dai_world *w, const char *msg) {
-    if (w) std::snprintf(w->err, sizeof(w->err), "%s", msg);
-}
-
-inline dai_body pack(uint32_t slot, uint32_t gen) { return (slot + 1) | (gen << 24); }
-inline uint32_t slot_of(dai_body b) { return (b & 0x00ffffffu) - 1; }
-inline uint32_t gen_of(dai_body b) { return b >> 24; }
-
-JointSlot *resolve_joint(dai_world *w, dai_joint j);
-
-BodySlot *resolve(dai_world *w, dai_body b) {
-    if (b == DAI_INVALID_BODY) return nullptr;
-    uint32_t s = slot_of(b);
-    if (s >= w->slots.size()) return nullptr;
-    BodySlot &sl = w->slots[s];
-    if (!sl.alive || sl.generation != gen_of(b)) return nullptr;
-    return &sl;
-}
-
-JointSlot *resolve_joint(dai_world *w, dai_joint j) {
-    if (j == DAI_INVALID_JOINT) return nullptr;
-    uint32_t s = (j & 0x00ffffffu) - 1;
-    if (s >= w->jslots.size()) return nullptr;
-    JointSlot &sl = w->jslots[s];
-    if (!sl.alive || sl.generation != (j >> 24)) return nullptr;
-    return &sl;
-}
-
-bool spawn_joint(dai_world *w, uint32_t slot) {
-    JointSlot &j = w->jslots[slot];
-    if (!w->phys->create_joint(slot, j.desc, j.slot_a, j.slot_b)) return false;
-    j.alive = true;
-    return true;
-}
-
-void despawn_joint(dai_world *w, uint32_t slot) {
-    JointSlot &j = w->jslots[slot];
-    if (!j.alive) return;
-    w->phys->destroy_joint(slot);
-    j.alive = false;
-    j.generation++;
-}
 
 void refresh_transform(dai_world *w, uint32_t i) {
     BodySlot &s = w->slots[i];
@@ -161,12 +74,6 @@ void despawn(dai_world *w, uint32_t slot) {
 
 // ---- command log ----------------------------------------------------------
 
-void log_cmd(dai_world *w, const Command &c) {
-    if (w->replaying) return;    // replay reads the log, it never writes it
-    if (w->in_callback) return;  // the callback re-issues its own commands on replay
-    w->cmds.push_back(c);
-}
-
 void trim_log(dai_world *w) {
     dai_tick oldest = w->tick > w->snap_ring ? w->tick - w->snap_ring : 0;
     if (w->cmds.empty() || w->cmds.front().tick >= oldest) return;
@@ -211,24 +118,6 @@ void apply_cmds_for_tick(dai_world *w, dai_tick t) {
         case CmdType::Gravity:
             w->phys->set_gravity(c.a);
             break;
-        case CmdType::CreateJoint:
-            if (c.slot < w->jslots.size() && !w->jslots[c.slot].alive && c.desc_index >= 0) {
-                JointSlot &j = w->jslots[c.slot];
-                j.desc   = w->cmd_jdescs[(size_t)c.desc_index];
-                j.slot_a = (uint32_t)c.a.x;
-                j.slot_b = (uint32_t)c.a.y;
-                j.created_tick = t;
-                j.destroyed_tick = UINT64_MAX;
-                if (spawn_joint(w, c.slot)) w->live_joints++;
-            }
-            break;
-        case CmdType::DestroyJoint:
-            if (c.slot < w->jslots.size() && w->jslots[c.slot].alive) {
-                w->jslots[c.slot].destroyed_tick = t;
-                despawn_joint(w, c.slot);
-                w->live_joints--;
-            }
-            break;
         case CmdType::Surface:
             if (c.slot < w->slots.size() && w->slots[c.slot].alive)
                 apply_tuning(w, c.slot, { c.a.x, c.a.y, c.a.z, c.b.x }, w->slots[c.slot].desc.torque);
@@ -237,9 +126,12 @@ void apply_cmds_for_tick(dai_world *w, dai_tick t) {
             if (c.slot < w->slots.size() && w->slots[c.slot].alive)
                 apply_tuning(w, c.slot, surface_of(w->slots[c.slot].desc), c.a);
             break;
+        case CmdType::CreateJoint:
+        case CmdType::CreateVehicle:
+        case CmdType::DestroyJoint:
         case CmdType::Motor:
-            if (c.slot < w->jslots.size() && w->jslots[c.slot].alive)
-                w->phys->set_motor(c.slot, (int)c.a.x, c.a.y);
+        case CmdType::Drive:
+            replay_constraint(w, c);
             break;
         }
     }
@@ -252,6 +144,9 @@ void save_snapshot(dai_world *w) {
     for (uint32_t i = 0; i < w->slots.size(); ++i)
         if (w->slots[i].alive)
             s.tuning.push_back({ i, surface_of(w->slots[i].desc), w->slots[i].desc.torque });
+    s.drive.clear();
+    for (uint32_t i = 0; i < w->jslots.size(); ++i)
+        if (w->jslots[i].alive && w->jslots[i].is_vehicle) s.drive.push_back({ i, w->jslots[i].input });
     s.rng   = w->rng;
     s.tick  = w->tick;
     s.valid = true;
@@ -322,7 +217,7 @@ dai_result dai_create(const dai_config *cfg_in, dai_world **out) {
 
 void dai_destroy(dai_world *w) {
     if (!w) return;
-    for (uint32_t i = 0; i < w->jslots.size(); ++i) if (w->jslots[i].alive) despawn_joint(w, i);
+    for (uint32_t i = 0; i < w->jslots.size(); ++i) if (w->jslots[i].alive) despawn_constraint(w, i);
     for (uint32_t i = 0; i < w->slots.size(); ++i) if (w->slots[i].alive) despawn(w, i);
     if (w->audio_be) dai_audio_close(w->audio_be);
     delete w->phys;
@@ -604,6 +499,7 @@ dai_result dai_body_destroy(dai_world *w, dai_body b) {
     if (!s) return DAI_ERR_NOT_FOUND;
     uint32_t slot = slot_of(b);
     s->destroyed_tick = w->tick;
+    destroy_constraints_of(w, slot);     // logged first, so replay keeps the order
     despawn(w, slot);
     w->live_bodies--;
     Command c; c.tick = w->tick; c.type = CmdType::Destroy; c.slot = slot;
@@ -691,78 +587,6 @@ dai_result dai_body_get(dai_world *w, dai_body b, dai_transform *out) {
     out->user_data = s->desc.user_data;
     return DAI_OK;
 }
-
-// ---- joints ---------------------------------------------------------------
-
-dai_joint dai_joint_create(dai_world *w, const dai_joint_desc *desc_in) {
-    if (!w || !desc_in) return DAI_INVALID_JOINT;
-    BodySlot *ba = resolve(w, desc_in->a);
-    if (!ba) { set_err(w, "joint body a is invalid"); return DAI_INVALID_JOINT; }
-    uint32_t sa = slot_of(desc_in->a);
-    uint32_t sb = UINT32_MAX;
-    if (desc_in->b != DAI_INVALID_BODY) {
-        if (!resolve(w, desc_in->b)) { set_err(w, "joint body b is invalid"); return DAI_INVALID_JOINT; }
-        sb = slot_of(desc_in->b);
-    }
-
-    uint32_t slot = UINT32_MAX;
-    for (uint32_t i = 0; i < w->jslots.size(); ++i)
-        if (!w->jslots[i].alive) { slot = i; break; }
-    if (slot == UINT32_MAX) { set_err(w, "joint limit reached"); return DAI_INVALID_JOINT; }
-
-    JointSlot &j = w->jslots[slot];
-    j.desc   = *desc_in;
-    j.slot_a = sa;
-    j.slot_b = sb;
-    j.created_tick = w->tick;
-    j.destroyed_tick = UINT64_MAX;
-    if (!spawn_joint(w, slot)) { set_err(w, "joint could not be created"); return DAI_INVALID_JOINT; }
-    w->live_joints++;
-
-    if (!w->replaying && !w->in_callback) {
-        Command c; c.tick = w->tick; c.type = CmdType::CreateJoint; c.slot = slot;
-        c.a = dai_vec3{ (float)sa, (float)sb, 0.0f };
-        w->cmd_jdescs.push_back(j.desc);
-        c.desc_index = (int32_t)w->cmd_jdescs.size() - 1;
-        log_cmd(w, c);
-    }
-    return (slot + 1) | (j.generation << 24);
-}
-
-dai_result dai_joint_destroy(dai_world *w, dai_joint jh) {
-    if (!w) return DAI_ERR_INVALID_ARG;
-    JointSlot *j = resolve_joint(w, jh);
-    if (!j) return DAI_ERR_NOT_FOUND;
-    uint32_t slot = (jh & 0x00ffffffu) - 1;
-    j->destroyed_tick = w->tick;
-    despawn_joint(w, slot);
-    w->live_joints--;
-    Command c; c.tick = w->tick; c.type = CmdType::DestroyJoint; c.slot = slot;
-    log_cmd(w, c);
-    return DAI_OK;
-}
-
-dai_result dai_joint_set_motor(dai_world *w, dai_joint jh, int motor_state, float target) {
-    if (!w) return DAI_ERR_INVALID_ARG;
-    if (!resolve_joint(w, jh)) return DAI_ERR_NOT_FOUND;
-    uint32_t slot = (jh & 0x00ffffffu) - 1;
-    w->phys->set_motor(slot, motor_state, target);
-    Command c; c.tick = w->tick; c.type = CmdType::Motor; c.slot = slot;
-    c.a = dai_vec3{ (float)motor_state, target, 0.0f };
-    log_cmd(w, c);
-    return DAI_OK;
-}
-
-dai_result dai_joint_get(dai_world *w, dai_joint jh, dai_joint_state *out) {
-    if (!w || !out) return DAI_ERR_INVALID_ARG;
-    if (!resolve_joint(w, jh)) return DAI_ERR_NOT_FOUND;
-    uint32_t slot = (jh & 0x00ffffffu) - 1;
-    if (!w->phys->get_joint_state(slot, out->position, out->speed)) return DAI_ERR_NOT_FOUND;
-    return DAI_OK;
-}
-
-int      dai_joint_valid(dai_world *w, dai_joint jh) { return (w && resolve_joint(w, jh)) ? 1 : 0; }
-uint32_t dai_joint_count(dai_world *w) { return w ? w->live_joints : 0; }
 
 // ---- queries --------------------------------------------------------------
 
@@ -892,6 +716,9 @@ struct SavedJoint {
     dai_joint_desc desc;
     int      motor_state;     // 0 when the backend does not expose one
     float    motor_target;
+    int      is_vehicle;
+    dai_vehicle_desc  vehicle;
+    dai_vehicle_input input;
 };
 
 // plain functions, not templates: this block lives inside extern "C"
@@ -900,7 +727,7 @@ bool rd_bytes(FILE *f, void *p, size_t n) { return std::fread(p, 1, n, f) == n; 
 
 } // namespace
 
-uint32_t dai_save_version(void) { return 2; }
+uint32_t dai_save_version(void) { return 3; }
 
 dai_result dai_world_save(dai_world *w, const char *path) {
     if (!w || !path) return DAI_ERR_INVALID_ARG;
@@ -946,6 +773,9 @@ dai_result dai_world_save(dai_world *w, const char *path) {
         sj.desc = j.desc;
         sj.motor_state = 0;       // motors are re-issued by the tick callback,
         sj.motor_target = 0.0f;   // which is where gameplay drives them anyway
+        sj.is_vehicle = j.is_vehicle;
+        sj.vehicle = j.vehicle;
+        sj.input = j.input;
         if (!wr_bytes(f, &sj, sizeof(sj))) { std::fclose(f); return DAI_ERR_FILE; }
     }
 
@@ -1002,7 +832,14 @@ dai_result dai_world_load(const dai_config *cfg, const char *path, dai_world **o
         j.generation = sj.generation;
         j.created_tick = 0;
         j.destroyed_tick = UINT64_MAX;
-        if (spawn_joint(w, sj.slot)) w->live_joints++;
+        j.is_vehicle = sj.is_vehicle != 0;
+        j.vehicle = sj.vehicle;
+        j.input = sj.input;
+        // A joint's bodies are stored as the handles it was made from.
+        j.slot_a = slot_of(j.is_vehicle ? sj.vehicle.chassis : sj.desc.a);
+        const dai_body other = j.is_vehicle ? DAI_INVALID_BODY : sj.desc.b;
+        j.slot_b = other == DAI_INVALID_BODY ? UINT32_MAX : slot_of(other);
+        if (spawn_constraint(w, sj.slot) && j.is_vehicle) w->phys->drive(sj.slot, j.input);
     }
 
     std::fclose(f);
@@ -1079,7 +916,7 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
     // 1a. joints created inside the window go first - a constraint must never
     //     outlive a body it references.
     for (uint32_t i = 0; i < w->jslots.size(); ++i)
-        if (w->jslots[i].alive && w->jslots[i].created_tick >= target) { despawn_joint(w, i); w->live_joints--; }
+        if (w->jslots[i].alive && w->jslots[i].created_tick >= target) despawn_constraint(w, i);
 
     // 1b. restore the SET of bodies to what it was at the start of `target`.
     //    Undo destroys first, then undo creates, so a body that was created
@@ -1103,7 +940,7 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
         if (!j.alive && j.destroyed_tick != UINT64_MAX && j.destroyed_tick >= target && j.created_tick < target) {
             j.destroyed_tick = UINT64_MAX;
             j.generation--;
-            if (spawn_joint(w, i)) w->live_joints++;
+            spawn_constraint(w, i);
         }
     }
 
@@ -1114,6 +951,12 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
     }
     for (const BodyTuning &t : s.tuning)
         if (w->slots[t.slot].alive) apply_tuning(w, t.slot, t.surface, t.torque);
+    // The pedals are not part of the backend state either.
+    for (const DriveState &d : s.drive)
+        if (w->jslots[d.slot].alive) {
+            w->jslots[d.slot].input = d.input;
+            w->phys->drive(d.slot, d.input);
+        }
     w->rng  = s.rng;
     w->tick = target;
 

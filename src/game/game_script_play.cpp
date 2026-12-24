@@ -5,6 +5,9 @@
 #include <cstring>
 #include "key_names.hpp"
 
+#define DAI_VEHICLE_SYNC daigame::state().sync
+#include "dai_vehicle_host.inl"
+
 namespace daigame {
 namespace {
 
@@ -63,7 +66,7 @@ static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
 }
 
 static dai_script_play_host g_play_host = {
-    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr
+    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state
 };
 
 }  // namespace

@@ -27,6 +27,7 @@
 #endif
 
 #include "dai_euler.h"
+#include "dai_vehicle_fields.h"
 #include <string>
 
 namespace {
@@ -75,6 +76,8 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "rigidbody.rollingFriction")) return num(&r.friction_rolling);
     if (!std::strcmp(name, "rigidbody.surface"))    return text(r.surface, sizeof(r.surface));
     if (!std::strcmp(name, "rigidbody.torque"))     return vec(&r.torque);
+    if (const daivehicle::Field *f = daivehicle::find(name, &daivehicle::Field::property))
+        return f->integer ? ival(daivehicle::int_at(r, *f)) : num(daivehicle::float_at(r, *f));
     if (!std::strcmp(name, "rigidbody.restitution"))return num(&r.restitution);
     if (!std::strcmp(name, "rigidbody.motion"))     return ival(&r.motion);
     if (!std::strcmp(name, "rigidbody.trigger"))    return flag(&r.trigger, 0);

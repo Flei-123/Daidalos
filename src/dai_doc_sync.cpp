@@ -8,6 +8,7 @@
 
 #include "dai_doc.h"
 #include "dai_doc_internal.hpp"
+#include "dai_doc_sync_internal.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -16,19 +17,9 @@
 #include <vector>
 
 using namespace daidoc;
+using namespace daisync;
 
 namespace {
-
-struct Live {
-    dai_entity    entity = DAI_INVALID_ENTITY;
-    dai_body      body = DAI_INVALID_BODY;
-    uint64_t      rev = 0;
-    dai_node_desc built{};      // the record the body was created from
-    // What the resolver answered when this entity was built. The SAME path can
-    // answer differently later - an asset loads asynchronously, so the first
-    // answer is usually "not yet". Keeping it is what lets apply() notice.
-    std::vector<dai_render_part> res_parts;
-};
 
 // Changing any of these means the rigid body itself is wrong, not just its
 // pose - Jolt shapes are immutable once created, so the body is rebuilt.
@@ -42,6 +33,7 @@ bool needs_rebuild(const dai_node_desc &a, const dai_node_desc &b) {
     return a.disabled != b.disabled ||
            a.shape != b.shape || a.motion != b.motion || a.no_body != b.no_body ||
            a.no_collider != b.no_collider || a.no_rigidbody != b.no_rigidbody ||
+           a.wheel != b.wheel ||
            a.disabled_comps != b.disabled_comps ||
            a.trigger != b.trigger ||
            a.no_sleeping != b.no_sleeping ||
@@ -70,18 +62,6 @@ bool same_placement(const dai_node_desc &a, const dai_node_desc &b) {
 }
 
 } // namespace
-
-struct dai_doc_sync {
-    dai_doc   *doc = nullptr;
-    dai_scene *scene = nullptr;
-    dai_world *world = nullptr;
-    dai_asset_resolve_fn resolve_asset = nullptr;
-    void                *resolve_user = nullptr;
-    std::unordered_map<dai_node, Live>   live;
-    std::unordered_map<dai_entity, dai_node> by_entity;
-    std::unordered_map<dai_body, dai_node>   by_body;
-    bool zero_velocities = false;
-};
 
 namespace {
 
@@ -171,7 +151,7 @@ bool physicsless(const dai_node_desc &r) {
     // whole point of the tick box - while the inspector keeps showing it.
     bool col_off  = r.no_collider  || (r.disabled_comps & DAI_COMP_COLLIDER);
     bool body_off = r.no_rigidbody || (r.disabled_comps & DAI_COMP_RIGIDBODY);
-    return r.disabled || r.no_body || (col_off && body_off);
+    return r.disabled || r.no_body || r.wheel || (col_off && body_off);
 }
 
 bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
@@ -422,6 +402,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
         if (!dai_doc_valid(s->doc, kv.first)) dead.push_back(kv.first);
     for (dai_node n : dead) { forget(s, n); ++changed; }
 
+    if (changed) sync_vehicles(s, s->zero_velocities);
     s->zero_velocities = false;
     return changed;
 }
