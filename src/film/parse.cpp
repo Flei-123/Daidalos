@@ -79,13 +79,17 @@ bool statement_bank(Parsing &p, const Line &line) {
 }
 
 bool statement_mark(Parsing &p, const Line &line) {
-    if (line.words.size() < 2) return p.fail("mark <name> <time> ...");
-    Clock clock = p.clock;
-    for (size_t i = 1; i < line.words.size(); ++i) {
-        double t = 0;
-        if (!p.time(line.words[i], clock, &t)) return false;
-        p.marks[line.words[0]].push_back(t);
-    }
+    if (line.words.empty() || (line.words.size() < 2 && !line.options.count("every"))) return p.fail("mark <name> <times | every=...>");
+    // Marks count from the film's start wherever they are written.
+    Shot *const current = p.shot;
+    p.shot = nullptr;
+    std::vector<double> times;
+    const bool read = p.moments(line, 1, &times);
+    p.shot = current;
+    if (!read) return false;
+    std::vector<double> &mark = p.marks[line.words[0]];
+    mark.insert(mark.end(), times.begin(), times.end());
+    std::sort(mark.begin(), mark.end());
     return true;
 }
 

@@ -30,6 +30,7 @@ scene scenes/studio.daidalos
 music music/cue.mp3 fade_out=1
 effects quality=ultra
 mark drum 2bar 2bar+2beat 3bar
+mark kick every=1bar from=2bar to=6bar    # or a repeating one
 
 shot open 0 2bar fade_in=1
   cam.eye 0,1.6,7 0,1.2,5.5     # first value at the start, last at the end

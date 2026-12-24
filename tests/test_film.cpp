@@ -112,6 +112,15 @@ void test_short_shots() {
     CHECK(film.pictures() == 3 && film.picture_at(0.1) == 1, "one picture each: %d", film.pictures());
 }
 
+void test_marks() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("scene s\ntempo 60 4\nmark hit every=1bar from=1beat to=12\nshot a 0 12\n  pulse cam.fov 1 on hit\n",
+                     &film, &error), "%s", error.c_str());
+    const std::vector<double> &times = film.shots[0].pulses[0].times;
+    CHECK(times.size() == 3 && near(times[0], 1) && near(times[2], 9), "a repeated mark: %zu", times.size());
+}
+
 void test_curves() {
     Track track;
     track.keys = { { 0, { { 0.0f }, "", false } }, { 1, { { 10.0f }, "", false } },
@@ -180,6 +189,7 @@ int main() {
     test_parse();
     test_errors();
     test_short_shots();
+    test_marks();
     test_curves();
     test_pixels();
     std::printf("film: %d passed, %d failed\n", g_pass, g_fail);
