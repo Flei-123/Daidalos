@@ -124,6 +124,22 @@ What to expect:
   a second view it stays FXAA too.
 - Depth of field blurs behind the focus, not in front of it.
 
+Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026,
+engine at 26c20e6 (`old`: 8faab0a, before baked light, probes and weather).
+Hall: moving camera, median of three runs of 150 frames, old and new in turns.
+Scenes: `examples/graphics_target`, fixed camera, mean of the runs.
+
+| | low | medium | high | ultra |
+|---|---|---|---|---|
+| Ryzen 7 5825U, hall, old | 8.3 | 13.3 | 13.9 | 17.3 |
+| Ryzen 7 5825U, hall | 8.8 | 14.3 | 15.2 | 18.8 |
+| Ryzen 7 5825U, interior | 9.5 | 14.8 | 16.0 | 17.6 |
+| Ryzen 7 5825U, street_night | 10.1 | 17.1 | 23.8 | 30.6 |
+| RTX 3060, hall, old | 1.1 | 1.7 | 1.8 | 2.2 |
+| RTX 3060, hall | 1.1 | 1.9 | 2.0 | 2.4 |
+| RTX 3060, interior | 1.7 | 2.4 | 2.5 | 2.5 |
+| RTX 3060, street_night | 2.1 | 2.9 | 4.2 | 4.5 |
+
 `tests/test_effects.cpp` holds each of these, and that the picture without
 effects is still the one from before they existed.
 
