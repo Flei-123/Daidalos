@@ -157,7 +157,13 @@ effects is still the one from before they existed.
 
 `build/hall_shot` (`tools/hall`) renders the test view and prints GPU time, also
 per pass (`dai_render_gpu_pass`; `dai perf` answers with `gpu_pass_ms`).
-`scene_shot.exe` (`tools/scene_shot`) does it for any project's scene on Windows.
+For any project's scene, on Linux and on Windows (`dai.exe` comes from
+`./build_win.sh && tools/build_runtime.sh windows`):
+
+```sh
+dai perf project=p scene=scenes/interior.daidalos ticks=60 width=1280 height=720 eye=[2.25,1.45,1.95] target=[-1.6,0.85,-1.2] fov=62 effects=quality=high
+dai render.shot project=p out=shot.png eye=[2.25,1.45,1.95] target=[-1.6,0.85,-1.2]
+```
 
 ### What each pass costs
 
