@@ -1,0 +1,46 @@
+{
+  "name": "sofa",
+  "materials": {
+    "wool": { "layers": [
+      { "texture": "../textures/boucle.daitex", "tint": [0.36, 0.60, 0.57] },
+      { "color": [0.02, 0.045, 0.05], "strength": 0.6, "mask": { "up": [-0.2, -0.8] } } ] },
+    "wool_piping": { "layers": [ { "texture": "../textures/boucle.daitex", "tint": [0.27, 0.46, 0.45] } ] },
+    "rust": { "layers": [ { "texture": "../textures/linen.daitex", "tint": [0.52, 0.19, 0.085], "relief": 2 } ] },
+    "ochre": { "layers": [ { "texture": "../textures/knit.daitex", "tint": [0.66, 0.42, 0.12] } ] },
+    "natural": { "layers": [
+      { "texture": "../textures/linen.daitex", "tint": [0.70, 0.64, 0.54], "relief": 2 },
+      { "color": [0.13, 0.17, 0.19], "strength": 0.9, "mask": { "lines": { "width": 0.012, "soft": 0.002, "axis": "z", "paths": [
+        [[-0.72, 0.3, 0], [-0.72, 1.0, 0]], [[-0.69, 0.3, 0], [-0.69, 1.0, 0]], [[-0.36, 0.3, 0], [-0.36, 1.0, 0]], [[-0.33, 0.3, 0], [-0.33, 1.0, 0]] ] } } } ] },
+    "blanket": { "layers": [ { "texture": "../textures/knit.daitex", "tint": [0.74, 0.69, 0.60], "tile": 0.24 } ] },
+    "wood": { "layers": [ { "texture": "../textures/oiled_wood.daitex" } ] }
+  },
+  "parts": [
+    { "name": "frame", "material": "wool", "triangles": 700,
+      "shape": { "type": "sdf", "cell": 0.014, "nodes": [
+        { "shape": "box", "at": [0, 0.245, 0], "half": [1.0, 0.075, 0.40], "round": 0.02 } ] } },
+    { "name": "arm", "material": "wool", "mirror": true, "at": [1.0, 0.42, 0], "triangles": 1500,
+      "shape": { "type": "cushion", "size": [0.17, 0.43, 0.86], "cell": 0.02, "fill": 1.06, "fullness": 1.03, "seam": 0.99, "taper": 0.01, "piping": 0.005, "seed": 3 } },
+    { "name": "back", "material": "wool", "at": [0, 0.52, -0.35], "rotate": [-7, 0, 0], "triangles": 1400,
+      "shape": { "type": "cushion", "size": [1.84, 0.62, 0.15], "cell": 0.026, "fill": 1.05, "fullness": 1.02, "seam": 0.99, "taper": 0.01, "piping": 0.005, "seed": 9 } },
+    { "name": "seat_left", "material": "wool", "at": [-0.463, 0.415, 0.085], "triangles": 2000,
+      "shape": { "type": "cushion", "size": [0.915, 0.15, 0.70], "cell": 0.02, "fill": 1.22, "fullness": 1.035, "seam": 0.985, "taper": 0.02, "piping": 0.0055, "seed": 21 } },
+    { "name": "seat_right", "like": "seat_left", "at": [0.463, 0.415, 0.085],
+      "shape": { "type": "cushion", "size": [0.915, 0.15, 0.70], "cell": 0.02, "fill": 1.17, "fullness": 1.04, "seam": 0.985, "taper": 0.02, "piping": 0.0055, "seed": 57 } },
+    { "name": "back_cushion_left", "material": "wool", "at": [-0.462, 0.69, -0.19], "rotate": [-15, 0, 1], "triangles": 1800,
+      "shape": { "type": "cushion", "size": [0.90, 0.43, 0.20], "rim": 0.10, "cell": 0.02, "fill": 0.86, "fullness": 1.05, "seam": 0.98, "taper": 0.05, "piping": 0.0055, "seed": 33 } },
+    { "name": "back_cushion_right", "like": "back_cushion_left", "at": [0.462, 0.685, -0.19], "rotate": [-16, 0, -1.5],
+      "shape": { "type": "cushion", "size": [0.90, 0.43, 0.20], "rim": 0.10, "cell": 0.02, "fill": 0.82, "fullness": 1.05, "seam": 0.98, "taper": 0.05, "piping": 0.0055, "seed": 76 } },
+    { "name": "pillow_rust", "material": "rust", "at": [-0.76, 0.70, -0.03], "rotate": [-24, 22, 8], "triangles": 1500,
+      "shape": { "type": "cushion", "size": [0.48, 0.48, 0.15], "rim": 0.008, "cell": 0.012, "fill": 0.52, "fullness": 1.05, "seam": 0.975, "taper": 0.09, "piping": 0.004, "seed": 5 } },
+    { "name": "pillow_natural", "material": "natural", "at": [-0.53, 0.62, 0.075], "rotate": [-32, 8, -4], "triangles": 1300,
+      "shape": { "type": "cushion", "size": [0.50, 0.32, 0.13], "rim": 0.008, "cell": 0.012, "fill": 0.55, "fullness": 1.06, "seam": 0.975, "taper": 0.09, "seed": 14 } },
+    { "name": "pillow_ochre", "material": "ochre", "at": [0.52, 0.68, -0.01], "rotate": [-26, -14, -7], "triangles": 1500,
+      "shape": { "type": "cushion", "size": [0.46, 0.46, 0.16], "rim": 0.008, "cell": 0.012, "fill": 0.5, "fullness": 1.05, "seam": 0.975, "taper": 0.09, "piping": 0.004, "seed": 8 } },
+    { "name": "blanket", "material": "blanket", "triangles": 3200,
+      "shape": { "type": "drape", "on_surface": true, "from": [0.985, 0.72, 0.14], "turn": 4, "size": [1.05, 0.5], "cell": 0.017, "thickness": 0.012, "steps": 420, "floor": 0.02, "seed": 4 } },
+    { "name": "feet", "material": "wood", "mirror": true, "copies": [ [0, 0, 0], { "at": [0, 0, 0], "scale": [1, 1, -1] } ],
+      "shape": { "type": "loft", "path": [[0.88, 0.185, 0.3], [0.93, 0, 0.35]], "radius": [[0, 0.026], [1, 0.014]], "segments": 14, "rings": 3 } }
+  ],
+  "bake": { "size": 2048, "ao_rays": 24 },
+  "lods": [0.45, 0.16]
+}

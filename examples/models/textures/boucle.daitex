@@ -1,0 +1,27 @@
+{
+  "daitex": 1,
+  "name": "Looped upholstery wool, undyed: tint it",
+  "resolution": 1024,
+  "seed": 41,
+  "tiling_m": 0.3,
+  "relief_m": 0.0022,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 14, "octaves": 3 } },
+    { "id": "loops", "type": "cells", "params": { "cells": 64, "jitter": 0.9 } },
+    { "id": "loops_bent", "type": "warp", "in": "loops", "in_b": "bend", "params": { "strength": 0.03 } },
+    { "id": "round", "type": "levels", "in": "loops_bent.distance", "params": { "in_min": 0.05, "in_max": 0.75, "out_min": 1, "out_max": 0 } },
+    { "id": "pile", "type": "noise", "kind": "perlin", "params": { "cells": 9, "octaves": 4, "gain": 0.6, "seed": 6 } },
+    { "id": "height", "type": "mix", "in": "round", "in_b": "pile", "params": { "factor": 0.3 } },
+    { "id": "yarn", "type": "colorramp", "in": "loops_bent.id", "stops": [
+      { "t": 0.0, "rgb": [ 0.70, 0.70, 0.70 ] },
+      { "t": 0.6, "rgb": [ 0.86, 0.86, 0.85 ] },
+      { "t": 1.0, "rgb": [ 1.00, 0.99, 0.96 ] } ] },
+    { "id": "shade", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.15, "rgb": [ 0.45, 0.45, 0.47 ] },
+      { "t": 0.6, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "yarn", "in_b": "shade", "params": { "factor": 1 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.95, "height": "height" }
+}

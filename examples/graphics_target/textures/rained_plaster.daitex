@@ -1,0 +1,30 @@
+{
+  "daitex": 1,
+  "name": "Painted plaster of a house front, 12 m: rain streaks under windows 2.4 m apart on floors of 3 m",
+  "resolution": 2048,
+  "seed": 88,
+  "tiling_m": 12,
+  "relief_m": 0.012,
+
+  "nodes": [
+    { "id": "photo", "type": "image", "kind": "colour", "file": "../library/polyhaven/painted_plaster_wall/color.jpg", "params": { "repeat": 5 } },
+    { "id": "grain", "type": "image", "kind": "data", "file": "../library/polyhaven/painted_plaster_wall/height.jpg", "params": { "repeat": 5 } },
+    { "id": "gloss", "type": "image", "kind": "data", "file": "../library/polyhaven/painted_plaster_wall/orm.jpg", "params": { "repeat": 5 } },
+
+    { "id": "clouds", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 6, "gain": 0.6 } },
+    { "id": "runs", "type": "noise", "kind": "perlin", "params": { "cells": 60, "cells_y": 3, "octaves": 3, "gain": 0.55, "seed": 2 } },
+    { "id": "bays", "type": "brick", "params": { "rows": 4, "cols": 5, "gap": 0.36, "shift": 0, "bevel": 0.32 } },
+    { "id": "aside", "type": "const", "params": { "value": 0.3 } },
+    { "id": "below_sills", "type": "warp", "in": "bays", "in_b": "aside", "params": { "strength": 0.5 } },
+    { "id": "run_marks", "type": "levels", "in": "runs", "params": { "in_min": 0.40, "in_max": 0.85 } },
+    { "id": "streaks", "type": "mix", "kind": "mul", "in": "run_marks", "in_b": "below_sills", "params": { "factor": 1 } },
+    { "id": "grime", "type": "levels", "in": "clouds", "params": { "in_min": 0.42, "in_max": 0.8, "out_max": 0.5 } },
+    { "id": "dirt", "type": "mix", "kind": "max", "in": "streaks", "in_b": "grime", "params": { "factor": 1 } },
+    { "id": "how_much", "type": "levels", "in": "dirt", "params": { "out_max": 0.62 } },
+
+    { "id": "soot", "type": "const", "rgb": [ 0.36, 0.33, 0.29 ] },
+    { "id": "colour", "type": "mix", "in": "photo", "in_b": "soot", "fac": "how_much" }
+  ],
+
+  "out": { "base_color": "colour", "occlusion": "gloss.r", "roughness": "gloss.g", "height": "grain" }
+}

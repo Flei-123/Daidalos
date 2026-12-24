@@ -1,0 +1,32 @@
+{
+  "name": "houseplant",
+  "materials": {
+    "clay": { "layers": [
+      { "texture": "../textures/stone.daitex", "tint": [1.5, 0.78, 0.5], "relief": 0.25, "tile": 0.5 },
+      { "color": [0.60, 0.50, 0.42], "strength": 0.5, "roughness": 0.95, "mask": { "noise_scale": 0.12, "noise": [0.5, 0.75], "height": [0.2, 0.02] } } ] },
+    "soil": { "color": [0.045, 0.03, 0.02], "roughness": 1 },
+    "bark": { "gradient": [[0.16, 0.12, 0.07], [0.14, 0.17, 0.06]], "roughness": 0.8 },
+    "leaf": { "gradient": [[0.15, 0.24, 0.06], [0.06, 0.19, 0.045], [0.075, 0.23, 0.05], [0.13, 0.29, 0.06]], "roughness": 0.32 }
+  },
+  "parts": [
+    { "name": "pot", "material": "clay",
+      "shape": { "type": "lathe", "segments": 40, "profile": [[0, 0.02], [0.108, 0.02], [0.116, 0.024], [0.152, 0.262], [0.166, 0.264], [0.169, 0.272], [0.172, 0.318], [0.168, 0.324], [0.156, 0.324], [0.151, 0.318], [0.146, 0.27], [0, 0.27]] } },
+    { "name": "saucer", "material": "clay",
+      "shape": { "type": "lathe", "segments": 40, "profile": [[0, 0], [0.13, 0], [0.165, 0.028], [0.168, 0.036], [0.162, 0.037], [0.13, 0.016], [0, 0.014]] } },
+    { "name": "soil", "material": "soil", "triangles": 300,
+      "shape": { "type": "sdf", "cell": 0.012, "nodes": [ { "shape": "ellipsoid", "at": [0, 0.276, 0], "radii": [0.147, 0.03, 0.147] } ] },
+      "displace": [ { "pattern": "fbm", "scale": 0.03, "amount": 0.008, "octaves": 2 } ] },
+    { "name": "stems", "material": "bark",
+      "shapes": [
+        { "type": "loft", "path": [[0.015, 0.25, 0], [0.03, 0.55, 0.01], [0.0, 0.85, 0.03], [0.03, 1.12, 0.02], [0.05, 1.32, 0.01]], "radius": [[0, 0.014], [1, 0.005]], "segments": 8, "rings": 14 },
+        { "type": "loft", "path": [[-0.03, 0.25, 0.02], [-0.07, 0.5, 0.05], [-0.13, 0.75, 0.05], [-0.13, 0.98, 0.07]], "radius": [[0, 0.011], [1, 0.0045]], "segments": 8, "rings": 12 },
+        { "type": "loft", "path": [[0.0, 0.25, -0.03], [0.05, 0.45, -0.08], [0.12, 0.65, -0.1], [0.14, 0.8, -0.13]], "radius": [[0, 0.010], [1, 0.0045]], "segments": 8, "rings": 12 } ] },
+    { "name": "leaves", "material": "leaf",
+      "shapes": [
+        { "type": "scatter", "element": "blade", "path": [[0.015, 0.25, 0], [0.03, 0.55, 0.01], [0.0, 0.85, 0.03], [0.03, 1.12, 0.02], [0.05, 1.32, 0.01]], "span": [0.28, 1], "count": 22, "length": 0.29, "width": 0.135, "scale": [1.1, 0.62], "angle": [72, 30], "bend": 62, "fold": 14, "rows": 6, "jitter": 0.3, "seed": 2 },
+        { "type": "scatter", "element": "blade", "path": [[-0.03, 0.25, 0.02], [-0.07, 0.5, 0.05], [-0.13, 0.75, 0.05], [-0.13, 0.98, 0.07]], "span": [0.3, 1], "count": 14, "length": 0.26, "width": 0.125, "scale": [1.05, 0.65], "angle": [75, 28], "bend": 66, "fold": 14, "rows": 6, "jitter": 0.3, "seed": 7 },
+        { "type": "scatter", "element": "blade", "path": [[0.0, 0.25, -0.03], [0.05, 0.45, -0.08], [0.12, 0.65, -0.1], [0.14, 0.8, -0.13]], "span": [0.35, 1], "count": 11, "length": 0.25, "width": 0.12, "scale": [1.0, 0.7], "angle": [75, 28], "bend": 60, "fold": 14, "rows": 6, "jitter": 0.3, "seed": 11 } ] }
+  ],
+  "bake": { "size": 512, "ao_rays": 24 },
+  "lods": [0.4]
+}

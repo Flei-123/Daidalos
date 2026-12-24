@@ -60,10 +60,7 @@ def photo(name, picture, color=(1, 1, 1), roughness=1.0, metres=None, gloss_map=
     """A photographed surface out of the library, tinted. `metres` is the width
     of one repeat, by default what its source says; `gloss_map=False` keeps the
     given roughness everywhere."""
-    folder = os.path.join(LIBRARY, *picture.split("/"))
-    with open(os.path.join(folder, os.path.basename(picture) + ".daimat")) as f:
-        said = dict(line.split(None, 1) for line in f.read().splitlines()[1:] if " " in line)
-    maps = {key: value for key, value in said.items() if key.endswith("_map") or key.startswith("triplanar")}
+    maps = maps_of(os.path.join(LIBRARY, *picture.split("/"), os.path.basename(picture) + ".daimat"))
     maps["metallic"] = 1 if gloss_map else 0
     if not gloss_map:
         maps.pop("orm_map", None)
@@ -71,3 +68,24 @@ def photo(name, picture, color=(1, 1, 1), roughness=1.0, metres=None, gloss_map=
     if metres:
         maps["triplanar_scale"] = metres
     return material(name, color, roughness, **maps)
+
+
+def aged(engine, name, metres, color=(1, 1, 1)):
+    """A photograph with the marks of years on it: textures/<name>.daitex, baked
+    in the project beside the pictures it reads."""
+    graph = os.path.join(PROJECT, "assets", "textures", name + ".daitex")
+    os.makedirs(os.path.dirname(graph), exist_ok=True)
+    shutil.copy(os.path.join(HERE, "textures", name + ".daitex"), graph)
+    own = os.path.join(PROJECT, "assets", "materials", name + ".daimat")
+    os.makedirs(os.path.dirname(own), exist_ok=True)
+    order(engine, "texture.bake", texture=graph, material=own)
+    maps = maps_of(own)
+    maps.update(metallic=1, triplanar=1, triplanar_scale=metres)
+    return material(name, color, 1.0, **maps)
+
+
+def maps_of(path):
+    """The pictures a .daimat wears, and how they are projected."""
+    with open(path) as f:
+        said = dict(line.split(None, 1) for line in f.read().splitlines()[1:] if " " in line)
+    return {key: value for key, value in said.items() if key.endswith("_map") or key.startswith("triplanar")}

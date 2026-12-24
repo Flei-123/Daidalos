@@ -1,0 +1,29 @@
+{
+  "name": "prints",
+  "materials": {
+    "frame_dark": { "layers": [ { "texture": "../textures/oiled_wood.daitex", "tint": [0.28, 0.26, 0.25], "tile": 0.4 } ] },
+    "frame_oak": { "layers": [ { "texture": "../textures/oak.daitex" } ] },
+    "landscape": { "color": [0.72, 0.68, 0.58], "roughness": 0.85, "layers": [
+      { "color": [0.60, 0.62, 0.58], "mask": { "within": [[-0.55, -0.26, -1], [-0.13, 0.26, 1]], "soft": 0.001 } },
+      { "color": [0.72, 0.42, 0.20], "mask": { "within": [[-0.55, -0.26, -1], [-0.13, 0.26, 1]], "soft": 0.001, "lines": { "axis": "z", "width": 0.13, "soft": 0.002, "paths": [ [[-0.28, 0.12, 0], [-0.279, 0.12, 0]] ] } } },
+      { "color": [0.30, 0.38, 0.38], "mask": { "within": [[-0.55, -0.26, -1], [-0.13, 0.26, 1]], "soft": 0.001, "lines": { "axis": "z", "smooth": true, "width": 0.24, "soft": 0.003, "paths": [ [[-0.6, -0.08, 0], [-0.48, -0.03, 0], [-0.37, -0.11, 0], [-0.24, -0.06, 0], [-0.1, -0.13, 0]] ] } } },
+      { "color": [0.12, 0.19, 0.19], "mask": { "within": [[-0.55, -0.26, -1], [-0.13, 0.26, 1]], "soft": 0.001, "lines": { "axis": "z", "smooth": true, "width": 0.24, "soft": 0.003, "paths": [ [[-0.6, -0.23, 0], [-0.46, -0.17, 0], [-0.33, -0.24, 0], [-0.2, -0.18, 0], [-0.08, -0.21, 0]] ] } } } ] },
+    "botanic": { "color": [0.74, 0.71, 0.63], "roughness": 0.85, "layers": [
+      { "color": [0.12, 0.16, 0.10], "mask": { "lines": { "axis": "z", "smooth": true, "width": 0.0045, "soft": 0.0012, "paths": [ [[0.33, -0.17, 0], [0.345, -0.05, 0], [0.33, 0.06, 0], [0.35, 0.16, 0]] ] } } },
+      { "color": [0.16, 0.23, 0.13], "mask": { "lines": { "axis": "z", "smooth": true, "width": 0.021, "soft": 0.002, "paths": [
+        [[0.341, -0.09, 0], [0.38, -0.055, 0], [0.42, -0.045, 0]], [[0.345, -0.05, 0], [0.31, -0.01, 0], [0.265, 0.0, 0]], [[0.337, 0.01, 0], [0.38, 0.045, 0], [0.42, 0.05, 0]],
+        [[0.331, 0.06, 0], [0.30, 0.10, 0], [0.262, 0.11, 0]], [[0.34, 0.11, 0], [0.375, 0.135, 0], [0.40, 0.135, 0]] ] } } } ] },
+    "glass": { "gradient": [[0.8, 0.82, 0.82], [0.8, 0.82, 0.82]], "roughness": 0.05, "transparency": 0.94 }
+  },
+  "parts": [
+    { "name": "large_frame", "material": "frame_dark", "at": [-0.34, 0, 0.012],
+      "shape": { "type": "box", "size": [0.56, 0.72, 0.024], "csg": [ { "op": "subtract", "at": [0, 0, 0.01], "shape": { "type": "box", "size": [0.528, 0.688, 0.024] } } ], "modifiers": [ { "type": "bevel", "width": 0.0015 } ] } },
+    { "name": "large_print", "material": "landscape", "at": [-0.34, 0, 0.0125], "shape": { "type": "box", "size": [0.528, 0.688, 0.005] } },
+    { "name": "small_frame", "material": "frame_oak", "at": [0.34, 0, 0.012],
+      "shape": { "type": "box", "size": [0.40, 0.52, 0.024], "csg": [ { "op": "subtract", "at": [0, 0, 0.01], "shape": { "type": "box", "size": [0.372, 0.492, 0.024] } } ], "modifiers": [ { "type": "bevel", "width": 0.0015 } ] } },
+    { "name": "small_print", "material": "botanic", "at": [0.34, 0, 0.0125], "shape": { "type": "box", "size": [0.372, 0.492, 0.005] } },
+    { "name": "panes", "material": "glass", "shapes": [
+        { "type": "box", "size": [0.528, 0.688, 0.001], "at": [-0.34, 0, 0.019] }, { "type": "box", "size": [0.372, 0.492, 0.001], "at": [0.34, 0, 0.019] } ] }
+  ],
+  "bake": { "size": 1024, "ao_rays": 16 }
+}

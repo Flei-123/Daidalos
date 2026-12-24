@@ -1,0 +1,25 @@
+{
+  "name": "floor_lamp",
+  "materials": {
+    "brass": { "color": [0.72, 0.52, 0.26], "roughness": 0.26, "metallic": 1 },
+    "iron": { "color": [0.022, 0.022, 0.024], "roughness": 0.45 },
+    "shade": { "gradient": [[0.80, 0.50, 0.26], [0.95, 0.70, 0.42], [1.0, 0.78, 0.50], [0.95, 0.70, 0.42], [0.80, 0.50, 0.26]], "along": "y", "roughness": 0.95, "emissive": [1.05, 0.74, 0.42] },
+    "hem": { "gradient": [[0.35, 0.24, 0.13], [0.35, 0.24, 0.13]], "roughness": 0.95, "emissive": [0.16, 0.10, 0.05] }
+  },
+  "parts": [
+    { "name": "foot", "material": "iron",
+      "shape": { "type": "lathe", "segments": 44, "profile": [[0, 0], [0.142, 0], [0.145, 0.004], [0.143, 0.018], [0.13, 0.023], [0.02, 0.028], [0.016, 0.04], [0, 0.04]] } },
+    { "name": "stem", "material": "brass",
+      "shape": { "type": "lathe", "segments": 18, "profile": [[0, 0.035], [0.012, 0.035], [0.011, 0.05], [0.011, 0.86], [0.014, 0.865], [0.014, 0.885], [0.010, 0.89], [0.010, 1.44], [0.019, 1.45], [0.019, 1.52], [0, 1.52]] } },
+    { "name": "spider", "material": "brass", "shape": { "type": "loft", "path": [[0, 1.50, 0], [0, 1.495, 0.10], [0, 1.475, 0.196]], "radius": 0.0025, "segments": 6, "rings": 6 }, "spiral": { "count": 3, "angle_step": 120 } },
+    { "name": "shade", "material": "shade",
+      "shape": { "type": "lathe", "segments": 64, "closed": true, "profile": [[0.205, 1.46], [0.165, 1.735], [0.1635, 1.735], [0.2035, 1.46]] } },
+    { "name": "hems", "material": "hem",
+      "shapes": [
+        { "type": "lathe", "segments": 64, "closed": true, "profile": [[0.2065, 1.459], [0.2045, 1.471], [0.2020, 1.471], [0.2035, 1.459]] },
+        { "type": "lathe", "segments": 64, "closed": true, "profile": [[0.1680, 1.725], [0.1660, 1.737], [0.1635, 1.737], [0.1655, 1.725]] } ] },
+    { "name": "cord", "material": "iron", "shape": { "type": "loft", "path": [[-0.14, 0.006, 0], [-0.25, 0.005, -0.06], [-0.33, 0.005, -0.16], [-0.40, 0.006, -0.30]], "radius": 0.0032, "segments": 6, "rings": 16 } }
+  ],
+  "bake": { "size": 256, "ao_rays": 16 },
+  "lods": [0.4]
+}

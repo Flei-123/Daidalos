@@ -5,12 +5,16 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+# Read when dai_mcp is loaded: baking the light of a street takes longer than its usual five minutes.
+os.environ.setdefault("DAI_MCP_TIMEOUT", "1800")
 from dai_mcp import Engine  # noqa: E402
 
 PROJECT = os.path.join(HERE, "project")
 BOX, CYLINDER = 1, 2
 BEVEL, SUBDIVIDE = 1, 2
 SUBTRACT = 2
+# Lit by the light probes: copies stay one draw call, a light map each would split them.
+MANY = {"renderer.bake": 2}
 
 
 class Failed(Exception):
@@ -66,8 +70,10 @@ class Stage:
             cutter = dict(shape_props(BOX, opening), **{"renderer.enabled": 0, "rigidbody.enabled": 0})
             self.add(name + "Opening", cutter, size=opening, position=offset, parent=wall)
 
-    def model(self, name, asset, at, turn=0):
-        self.add(name, {"node.asset": asset}, size=[1, 1, 1], position=at, rotation=[0, turn, 0], motion="static")
+    def model(self, name, asset, at, turn=0, scale=1, props=None):
+        """One model of assets.model(). Many of a kind want `props=MANY`."""
+        self.add(name, dict({"node.asset": asset}, **(props or {})), size=[scale] * 3, position=at,
+                 rotation=[0, turn, 0], motion="static")
 
     def lamp(self, name, kind, at, color, intensity, reach, props=None, **args):
         wanted = dict({"light.color": color}, **(props or {}))
