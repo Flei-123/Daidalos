@@ -9,7 +9,7 @@ Shared code is in `include/`.
 | `mesh.*`, `shadow.vert` | instanced meshes and their shadow depth |
 | `terrain.*` | heightmap terrain (also its shadow depth) |
 | `water.*` | the lake |
-| `sky.*`, `particle.*` | sky and particles |
+| `sky.*`, `particle.*`, `rain.*` | sky, particles, falling rain |
 | `tonemap.frag` | the only exposure, tone curve and gamma |
 | `occlusion.frag`, `light_shafts.frag`, `noise_blur.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |
 | `bloom_*.frag` | the glow of bright light, mixed in by `tonemap.frag` |

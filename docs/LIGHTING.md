@@ -37,6 +37,20 @@ faces -Z); `sky_turn` turns it against the clock seen from above, in degrees,
 a sun in the picture lights the scene from where it stands. A sun node of the
 scene replaces that one.
 
+## Fog, rain, wet ground
+
+    environment: "fog=0.006 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6"
+
+`fog` thickens with distance. `ground_fog` is a layer: its density per metre at
+y = 0, a third of it `ground_fog_height` metres above. From high quality on (or
+with the effect `light_shafts=on`) the sun and the lamps light both, with the
+shadows of what stands in the way.
+
+`wet` (0..1) darkens what is porous, lays a smooth film over it and lets puddles
+stand on level ground; `rain` (0..1) lets drops fall and draws rings into the
+puddles. Both reach only what has nothing above it. Puddles show a reflection box
+if there is one, and at ultra also what the camera sees. In C: `dai_weather.h`.
+
 ## Baked light
 
     dai light.bake   project=P [scene=scenes/room.daidalos]

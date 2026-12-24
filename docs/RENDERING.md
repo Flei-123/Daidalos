@@ -77,6 +77,7 @@ the quality level:
 | `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
 | `antialias` | - | FXAA | TAA | TAA |
 | `bloom` | - | on | on | on |
+| `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
 
 The last row is a look, so no level switches it on. Four ways to ask, all with
@@ -99,8 +100,8 @@ A frame, in order:
    something in its cone moved)
 2. the scene in linear light, with floor reflections also normal and
    reflectance (`shaders/include/surface_target.glsl`)
-3. occlusion at half size, blurred; composite of occlusion and reflections;
-   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
+3. occlusion and light shafts at half size, blurred; composite of both and
+   reflections; lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
 4. the glow of bright light, six halved pictures laid over each other -
    `rhi_vulkan_bloom.cpp`
 5. tone mapping, which mixes in 4.5 % of that glow, then edge smoothing -

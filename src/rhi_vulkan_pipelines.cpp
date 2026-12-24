@@ -83,7 +83,8 @@ bool build_world(dai_renderer *r) {
     glass.blend = Blend::Premultiplied;
     glass.depth_write = false;
 
-    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES;
+    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
+                         SCENE_WET;
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_SURFACE);

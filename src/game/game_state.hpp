@@ -185,6 +185,7 @@ const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
+double tick_seconds();                  // length of one tick
 void sample_window();                   // window keys and mouse become inputs
 void apply_due_inputs();
 

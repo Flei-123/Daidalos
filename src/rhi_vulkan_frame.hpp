@@ -8,12 +8,13 @@
 // the instance buffer.
 struct DrawRange { uint32_t mesh, material, first, count; };
 
-// Views are numbered as in shaders/include/frame.glsl: cascades, then spots.
+// Views are numbered as in shaders/include/frame.glsl: cascades, spots, rain.
 struct ShadowSetup {
     float splits[DAI_SHADOW_CASCADES + 1];
     Mat4  viewproj[DAI_SHADOW_VIEWS];
     float spot_texel[DAI_MAX_SPOT_SHADOWS];     // texel size at one metre
     uint32_t spots;                             // how many spot views are used
+    bool rain;                                  // the view from above is used
 };
 
 struct DrawList {
@@ -37,6 +38,9 @@ void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out);
 // src/rhi_vulkan_spot_shadow.cpp: picks the lights and tells the shader which
 // map belongs to which.
 void vk_spot_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out);
+
+// src/rhi_vulkan_weather.cpp: looks down on the scene when it is wet.
+void vk_rain_cover_fit(dai_renderer *r, ShadowSetup *out);
 
 // src/rhi_vulkan_shadow_maps.cpp: records every layer that changed and returns
 // how many those were. Layer i shows shadow view `first_view + i`.

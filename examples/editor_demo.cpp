@@ -2252,6 +2252,7 @@ static const char *DAIDALOS_DTS =
 "        spot_shadows?: Switch;\n"
 "        antialias?: \"auto\" | \"off\" | \"fxaa\" | \"taa\";\n"
 "        bloom?: Switch; bloom_strength?: number;\n"
+"        light_shafts?: Switch; shaft_strength?: number;\n"
 "        depth_of_field?: Switch;\n"
 "        focus_distance?: number; focus_range?: number; blur_size?: number;\n"
 "        night_vision?: number;\n"

@@ -65,6 +65,8 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.ground_color[3] = r->fog_density;
     u.ground_fog[0] = r->ground_fog;
     u.ground_fog[1] = 1.0f / r->ground_fog_height;
+    if (shadow.rain) u.rain_viewproj = shadow.viewproj[DAI_RAIN_VIEW];
+    u.weather[0] = r->wetness; u.weather[1] = r->rain; u.weather[2] = r->rain_seconds;
     u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
     u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
     u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
@@ -256,6 +258,7 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         bind_view(r, dyn);
         draw_meshes(r, r->pipe_glass, draws.glass);
         draw_particles(r);
+        vk_rain_draw(r);
     }
     vkCmdEndRendering(r->cmd);
 }
@@ -264,6 +267,7 @@ uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetu
     uint32_t drawn = vk_shadow_maps_record(r, &r->sun_maps, 0, r->cascades, draws, shadow);
     if (shadow.spots)
         drawn += vk_shadow_maps_record(r, &r->spot_maps, DAI_SHADOW_CASCADES, shadow.spots, draws, shadow);
+    if (shadow.rain) drawn += vk_shadow_maps_record(r, &r->rain_cover, DAI_RAIN_VIEW, 1, draws, shadow);
     return drawn;
 }
 
@@ -356,8 +360,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
     vk_spot_shadow_fit(r, camera, &shadow);
+    vk_rain_cover_fit(r, &shadow);
     r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
-                  | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0);
+                  | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
+                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;

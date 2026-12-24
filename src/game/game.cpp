@@ -116,14 +116,14 @@ void after_physics(double dt) {
     g.times.audio += since_ms(&mark);
 }
 
+}  // namespace
+
+State &state() { return g_state; }
+
 double tick_seconds() {
     const int hz = state().boot.tick_hz;
     return 1.0 / (hz > 0 ? hz : 60);
 }
-
-}  // namespace
-
-State &state() { return g_state; }
 
 void set_log_sink(LogSink sink, void *user) {
     g_sink = sink;

@@ -27,6 +27,8 @@ const Field kFields[] = {
     { "fog_color", &dai_environment::fog_color, nullptr },
     { "ground_fog", nullptr, &dai_environment::ground_fog },
     { "ground_fog_height", nullptr, &dai_environment::ground_fog_height },
+    { "wet", nullptr, &dai_environment::wet },
+    { "rain", nullptr, &dai_environment::rain },
     { "sky_turn", nullptr, &dai_environment::sky_turn },
     { "sky_brightness", nullptr, &dai_environment::sky_brightness },
 };

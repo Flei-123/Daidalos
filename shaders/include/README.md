@@ -8,5 +8,6 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
 - `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
 - `pyramid.glsl` - reading the levels of the bloom
+- `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
 - `sky.glsl` - the procedural sky colour (sky pass and reflections)
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`

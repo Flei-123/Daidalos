@@ -19,6 +19,7 @@ layout(set = 1, binding = 6) uniform sampler2D uLayer3;
 
 layout(location = 0) out vec4 outColor;
 #include "include/surface_target.glsl"
+#include "include/wet.glsl"
 
 vec3 terrain_normal(vec2 p) {
     float hx = terrain_height(p + vec2(1.0, 0.0)) - terrain_height(p - vec2(1.0, 0.0));
@@ -60,6 +61,7 @@ void main() {
     vec2 slope = vec2(dFdx(grain), dFdy(grain));
     s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));
 
+    make_wet(s, N);
     write_surface(s);
 
     float sh;

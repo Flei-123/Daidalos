@@ -36,6 +36,7 @@ layout(push_constant) uniform Mat {
 
 layout(location = 0) out vec4 outColor;
 #include "include/surface_target.glsl"
+#include "include/wet.glsl"
 
 const uint FLAG_CHECKER = 2u;
 #include "include/surface_maps.glsl"
@@ -90,6 +91,7 @@ void main() {
     s.occlusion = occlusion;
     s.light_map = vLightMap;
     s.transparency = M.scalars.w;
+    make_wet(s, gN);
     write_surface(s);
     float sh;
     vec3 color = light_surface(s, sh);

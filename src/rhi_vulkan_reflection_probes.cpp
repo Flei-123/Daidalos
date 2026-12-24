@@ -114,19 +114,20 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size)
 }
 
 // What the host has set for its own picture and gets back afterwards. A probe
-// sees the scene without overlays, particles and effects; the lamps keep their
+// sees the scene without overlays, particles, falling rain and effects; the lamps keep their
 // shadows, or they would shine through walls in the mirror only.
 class HeldView {
 public:
     explicit HeldView(dai_renderer *r)
         : r_(r), width_(r->width), height_(r->height), effects_(r->effects), postfx_(r->postfx),
           particles_(r->particle_count), lines_(r->lines_count), ui_(r->ui_vertex_count),
-          view2_(r->view2_active), ortho_(r->ortho_size), fov_(r->fov), znear_(r->znear), zfar_(r->zfar) {
+          rain_(r->rain), view2_(r->view2_active), ortho_(r->ortho_size), fov_(r->fov), znear_(r->znear), zfar_(r->zfar) {
         std::copy(r->eye, r->eye + 3, eye_);
         std::copy(r->target, r->target + 3, target_);
         std::copy(r->up, r->up + 3, up_);
         std::copy(r->world_clip, r->world_clip + 4, clip_);
         r->particle_count = r->lines_count = r->ui_vertex_count = 0;
+        r->rain = 0;
         r->view2_active = 0;
         r->ortho_size = 0;
         std::fill(r->world_clip, r->world_clip + 4, 0.0f);
@@ -143,6 +144,7 @@ public:
 
     ~HeldView() {
         r_->particle_count = particles_; r_->lines_count = lines_; r_->ui_vertex_count = ui_;
+        r_->rain = rain_;
         r_->view2_active = view2_;
         r_->ortho_size = ortho_; r_->fov = fov_; r_->znear = znear_; r_->zfar = zfar_;
         std::copy(eye_, eye_ + 3, r_->eye);
@@ -163,6 +165,7 @@ private:
     dai_effects effects_;
     dai_postfx postfx_;
     uint32_t particles_, lines_, ui_;
+    float rain_;
     int view2_;
     float ortho_, fov_, znear_, zfar_;
     float eye_[3], target_[3], up_[3], clip_[4];

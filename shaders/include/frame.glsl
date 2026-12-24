@@ -21,9 +21,13 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 reflections;         // x = reflection probes, y = their roughest level, z = 1 while one is taken
     vec4 sky_picture;         // x = brightness (0 = painted), y = turn in rounds, z = the sun is brighter, 0 = none
     vec4 ground_fog;          // x = density at y = 0, y = 1 / metres in which it falls to a third
+    mat4 rain_viewproj;       // straight down
+    vec4 weather;             // x = wetness, y = rain, z = seconds
 } F;
 
-// Every depth only pass has a number: the sun's cascades first, then the spots.
+// Every depth only pass has a number: the sun's cascades first, then the spots,
+// then what is open to the rain.
 mat4 shadow_view_matrix(int view) {
+    if (view == 7) return F.rain_viewproj;
     return view < 3 ? F.lightviewproj[view] : F.spot_viewproj[view - 3];
 }

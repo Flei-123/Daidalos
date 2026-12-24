@@ -97,7 +97,8 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
                     uint32_t *written) {
     std::vector<uint32_t> inside;
     inside.reserve(casters.size());
-    for (uint32_t v = 0; v < DAI_SHADOW_CASCADES + shadow.spots; ++v) {
+    for (uint32_t v = 0; v < DAI_SHADOW_VIEWS; ++v) {
+        if (v == DAI_RAIN_VIEW ? !shadow.rain : v >= DAI_SHADOW_CASCADES + shadow.spots) continue;
         const bool sun = v < DAI_SHADOW_CASCADES;
         if (sun && v >= r->cascades) continue;
         const Frustum view(shadow.viewproj[v]);
@@ -119,7 +120,7 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
                         const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out) {
     // The stream holds one section per shadow view, the colour section and
     // the mirrored one - worst case every instance in each of them.
-    const uint32_t sections = r->cascades + shadow.spots + (mirror ? 2 : 1);
+    const uint32_t sections = r->cascades + shadow.spots + (shadow.rain ? 1 : 0) + (mirror ? 2 : 1);
     if (!ensure_instances(r, count ? count * sections : 1)) return false;
 
     std::vector<uint32_t> drawn(count);

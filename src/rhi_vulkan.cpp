@@ -186,7 +186,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("instance buffer failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[12]{};
+    VkDescriptorSetLayoutBinding lb[13]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -194,7 +194,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[2].binding = 2; lb[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; lb[2].descriptorCount = 1;
     lb[2].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     lb[3].binding = 3; lb[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; lb[3].descriptorCount = 1;
-    lb[3].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    lb[3].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[4] = lb[1];
     lb[4].binding = 4;      // spot shadow maps
     // 5..8: light map, its directions, probes, its rectangles (rhi_vulkan_baked_light.cpp)
@@ -208,12 +208,15 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[10].binding = 10;
     lb[11] = lb[1];
     lb[11].binding = 11;    // the photographed sky
+    lb[12] = lb[1];
+    lb[12].binding = 12;    // what is open to the rain
+    lb[12].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 12; dlc.pBindings = lb;
+    dlc.bindingCount = 13; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     VkDescriptorPoolSize ps[3] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 },
-                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 9 },
+                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 10 },
                                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = 1; dpc.poolSizeCount = 3; dpc.pPoolSizes = ps;
@@ -316,7 +319,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->layout);
 
-    if (!vk_init_world_pipelines(r) || !vk_output_init(r))
+    if (!vk_init_world_pipelines(r) || !vk_weather_init(r) || !vk_output_init(r))
         { dai_render_destroy(r); return fail("pipelines failed (SPIR-V missing? set DAI_SHADER_DIR)"); }
 
     // ---- built in meshes, in the order of the DAI_MESH_* enum
@@ -352,6 +355,7 @@ void dai_render_destroy(dai_renderer *r) {
         if (r->pipe_ui) vkDestroyPipeline(r->dev, r->pipe_ui, nullptr);
         if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
         vk_water_destroy(r);
+        vk_weather_destroy(r);
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);
         vk_sky_destroy(r);

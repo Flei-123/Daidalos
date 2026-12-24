@@ -49,8 +49,10 @@ struct Frustum {
 // uniform slots: view 0, view 1, the water's mirrored camera
 #define DAI_UBO_SLOTS 3
 #define DAI_MAX_SPOT_SHADOWS 4
-// every depth only pass of a frame: the sun's cascades, then the spot lights
-#define DAI_SHADOW_VIEWS (DAI_SHADOW_CASCADES + DAI_MAX_SPOT_SHADOWS)
+// every depth only pass of a frame: the sun's cascades, the spot lights, and the
+// one that finds what is open to the rain
+#define DAI_RAIN_VIEW (DAI_SHADOW_CASCADES + DAI_MAX_SPOT_SHADOWS)
+#define DAI_SHADOW_VIEWS (DAI_RAIN_VIEW + 1)
 #define DAI_UBO_REFLECTION 2
 
 struct FrameUBO {
@@ -74,6 +76,8 @@ struct FrameUBO {
     float reflections[4];   // x = reflection probes, y = their roughest level, z = 1 while one is taken
     float sky_picture[4];   // x = brightness (0 = painted sky), y = turn in rounds, z = the sun is brighter, 0 = none
     float ground_fog[4];    // x = density at y = 0, y = 1 / metres in which it falls to a third
+    Mat4  rain_viewproj;    // straight down
+    float weather[4];       // x = wetness, y = rain, z = seconds
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -200,8 +204,9 @@ enum ScenePassBits : uint32_t {
     SCENE_SURFACE      = 1 << 1,    // a second attachment (shaders/include/surface_target.glsl)
     SCENE_BAKED_LIGHT  = 1 << 2,    // light map and probes (shaders/include/baked_light.glsl)
     SCENE_REFLECTION_PROBES = 1 << 3,   // shaders/include/reflection_probes.glsl
+    SCENE_WET          = 1 << 4,    // shaders/include/wet.glsl
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 4;
+const uint32_t SCENE_PASS_BIT_COUNT = 5;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
@@ -238,6 +243,7 @@ struct dai_renderer {
 
     ShadowMaps sun_maps;        // one layer per cascade
     ShadowMaps spot_maps;       // created with the first spot that casts
+    ShadowMaps rain_cover;      // one layer, created with the first rain
     VkSampler shadow_sampler = VK_NULL_HANDLE;
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
@@ -262,7 +268,8 @@ struct dai_renderer {
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkDescriptorSet dset = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline *pipe_mesh = nullptr, *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr;
+    ScenePipeline *pipe_mesh = nullptr, *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr,
+                  *pipe_rain = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
@@ -332,6 +339,7 @@ struct dai_renderer {
     float fog_color[3] = { 0.55f, 0.63f, 0.74f };
     float fog_density = 0.0022f;
     float ground_fog = 0.0f, ground_fog_height = 1.0f;
+    float wetness = 0.0f, rain = 0.0f, rain_seconds = 0.0f;
     float exposure = 0.55f;
     float clear[3] = { 0.07f, 0.08f, 0.10f };
     // The rectangle the WORLD pass draws into (pixels). 0 size = the whole
@@ -415,6 +423,10 @@ bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, Shad
 void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
 // Points the shader's spot map at an image that always exists.
 void vk_spot_shadow_unbind(dai_renderer *r);
+// src/rhi_vulkan_weather.cpp
+bool vk_weather_init(dai_renderer *r);
+void vk_weather_destroy(dai_renderer *r);
+void vk_rain_draw(dai_renderer *r);         // into the scene pass, last
 
 // ---- light computed beforehand (src/rhi_vulkan_baked_light.cpp) --------------
 // Points the frame's descriptors at images that always exist. false = no memory.
