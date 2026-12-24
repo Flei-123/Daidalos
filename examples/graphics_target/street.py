@@ -14,6 +14,7 @@ CAMERAS = {
 }
 STREET_LAMP = [1.0, 0.66, 0.34]
 HEADLIGHT, NEON = [1.0, 0.93, 0.8], [1.0, 0.12, 0.38]
+NEON_ON_WALL = [1.0, 0.34, 0.46]            # paler than the tube: gilt letters must not turn red
 LAMPS = (4.9, -9.4)
 TREES = ((-6.5, 20), (-13.4, 140))
 
@@ -21,7 +22,6 @@ TREES = ((-6.5, 20), (-13.4, 140))
 def materials(engine):
     return {
         "road": aged(engine, "worn_road", 8, [0.95, 0.95, 0.97]),
-        "side_road": photo("side_road", "polyhaven/asphalt_02", [0.8, 0.8, 0.82]),
         "patch": photo("patch", "polyhaven/clean_asphalt", [0.52, 0.52, 0.54]),
         "tar": m("tar", [0.012, 0.012, 0.013], 0.35),
         "paving": photo("paving", "polyhaven/concrete_pavement_02", [0.86, 0.85, 0.82], metres=1.8),
@@ -44,7 +44,7 @@ def materials(engine):
 
 def ground(s, m):
     s.box("Road", [44, 0.2, 8], [0, -0.1, 4], m["road"])
-    s.box("SideRoad", [6, 0.2, 22], [9.5, -0.1, -11], m["side_road"])
+    s.box("SideRoad", [6, 0.2, 22], [9.5, -0.1, -11], m["road"])
     for name, wide, x in (("Paving", 28.3, -7.85), ("PavingFar", 9, 17.0)):
         s.box(name, [wide, KERB, 21.94], [x, KERB / 2, -11.09], m["paving"])
         for i in range(int(wide)):
@@ -115,7 +115,7 @@ def night_lights(s):
     for dx in (-1.8, 1.8):
         s.rod("Neon", 0.022, 0.38, [dx, y, z], segments=10, **tube)
     for x in (-1.6, -0.8, 0, 0.8, 1.6):
-        s.lamp("NeonLight", "point", [x, y + 0.17, z + 0.02], NEON, 0.35, 5, {"light.bake": 1})
+        s.lamp("NeonLight", "point", [x, y + 0.17, z + 0.02], NEON_ON_WALL, 0.3, 5, {"light.bake": 1})
 
 
 def build(s, engine, night):
@@ -140,5 +140,5 @@ def build_day(s, engine):
 
 def build_night(s, engine):
     build(s, engine, night=True)
-    s.surroundings("sky_picture=library/polyhaven/potsdamer_platz/potsdamer_platz.hdr sky_brightness=0.13 "
-                   "exposure=1.35 fog=0.006 fog_color=0.012,0.013,0.018 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6")
+    s.surroundings("sky_picture=library/polyhaven/potsdamer_platz/potsdamer_platz.hdr sky_brightness=0.17 "
+                   "exposure=1.6 fog=0.006 fog_color=0.012,0.013,0.018 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6")

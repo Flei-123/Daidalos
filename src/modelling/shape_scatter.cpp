@@ -32,6 +32,8 @@ struct Settings {
     double scale0 = 1, scale1 = 1, angle0 = 60, angle1 = 60, droop = 0, jitter = 0.15;
     bool   fixed_direction = false;
     V3     direction = v3(0, 1, 0);
+    bool   lying = false;   /* flat on the ground, pointing anywhere */
+    double stray = 0;       /* metres the base may be from the path, level */
 };
 
 bool read_settings(const Json &spec, Settings &s, std::string *err) {
@@ -52,6 +54,8 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     s.fold = number(spec, "fold", s.fold) * kTau / 360;
     s.droop = number(spec, "droop", 0);
     s.jitter = number(spec, "jitter", s.jitter);
+    s.lying = flag(spec, "lying", false);
+    s.stray = number(spec, "stray", 0);
     range(spec, "scale", &s.scale0, &s.scale1);
     range(spec, "angle", &s.angle0, &s.angle1);
     if (spec.get("direction")) {
@@ -140,6 +144,7 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     const V3 tangent = path.tangent(at.u);
     const double size = (s.scale0 + (s.scale1 - s.scale0) * at.u) * (1 + s.jitter * rnd(1));
     e.base = path.position(at.u);
+    if (s.stray > 0) e.base = add(e.base, v3(s.stray * rnd(5), 0, s.stray * rnd(6)));
     e.length = s.length * size;
     e.width = s.width * size;
     e.sides = s.sides;
@@ -153,7 +158,9 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     const V3 a = normalise(cross(tangent, up)), b = cross(a, tangent);
     const double roll = (i * kGolden + 40 * s.jitter * rnd(2)) * kTau / 360;
     const V3 around = add(mul(a, std::cos(roll)), mul(b, std::sin(roll)));
-    if (s.fixed_direction) {
+    if (s.lying) {
+        e.dir = v3(std::cos(roll), 0, std::sin(roll));
+    } else if (s.fixed_direction) {
         e.dir = normalise(add(s.direction, mul(around, s.jitter)));
     } else {
         const double angle = (s.angle0 + (s.angle1 - s.angle0) * at.u + 25 * s.jitter * rnd(3)) * kTau / 360;

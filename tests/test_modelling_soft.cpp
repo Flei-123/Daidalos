@@ -99,6 +99,17 @@ void test_leaves_have_a_blade() {
     CHECK(built(text).triangle_count() > plain, "a blade is no finer than a flat leaf");
 }
 
+void test_fallen_leaves_lie_flat() {
+    std::vector<Piece> made;
+    std::string err;
+    CHECK(pieces(R"([{"material":"m","shape":{"type":"scatter","element":"blade","path":[[0,0,0],[2,0,0]],"count":60,
+        "length":0.08,"width":0.05,"bend":0,"fold":0,"lying":true,"stray":0.3}}])", made, &err), "%s", err.c_str());
+    if (made.size() != 1) return;
+    const Bounds b = bounds_of(made[0].high);
+    CHECK(b.hi.y - b.lo.y < 0.01, "a fallen leaf stands %.3f m high", b.hi.y - b.lo.y);
+    CHECK(b.hi.z - b.lo.z > 0.4, "leaves keep to a line, %.2f m wide", b.hi.z - b.lo.z);
+}
+
 void test_broken_cloth_is_refused() {
     const char *bad[] = {
         R"([{"material":"m","shape":{"type":"cushion","size":[0.5,0,0.5]}}])",
@@ -154,6 +165,7 @@ int main() {
     test_a_curtain_hangs();
     test_a_cloth_falls_over_a_body();
     test_leaves_have_a_blade();
+    test_fallen_leaves_lie_flat();
     test_broken_cloth_is_refused();
     test_glass_is_seen_through();
     test_no_level_loses_a_surface();
