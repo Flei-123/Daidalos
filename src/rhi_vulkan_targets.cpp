@@ -45,6 +45,29 @@ bool fetch_picture(dai_renderer *r, size_t bytes) {
     return true;
 }
 
+bool create_all(dai_renderer *r, uint32_t width, uint32_t height, VkSampleCountFlagBits samples) {
+    vkDeviceWaitIdle(r->dev);
+    // The post chain's images are the frame's size too, and its descriptor sets
+    // point at color_rt's view. Leave them and the first post-fx frame after a
+    // resize samples freed memory.
+    vk_post_free_targets(r);
+    vk_effects_free_targets(r);   // likewise, rebuilt on demand
+    vk_reflection_destroy(r);     // half the frame's size, rebuilt on demand
+    vk_targets_destroy(r);
+    r->width = width;
+    r->height = height;
+    r->samples = samples;
+    r->have_frame = false;        // nothing to read back or show until the next one is drawn
+    if (!vk_targets_create(r)) return false;
+    // If the chain never initialised there is nothing to rebuild and the resize
+    // still succeeds - post_ready stays false and post-fx stays off.
+    if (r->post_ready && !vk_post_make_targets(r)) {
+        r->post_ready = false;
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 // HDR: the scene is drawn here, the output pass samples it.
@@ -84,6 +107,17 @@ void vk_targets_destroy(dai_renderer *r) {
     vk_free_buffer(r, &r->readback);
 }
 
+// Dynamic rendering makes this cheap: there is no render pass and no framebuffer
+// to rebuild, only images.
+dai_result vk_targets_rebuild(dai_renderer *r, uint32_t width, uint32_t height, VkSampleCountFlagBits samples) {
+    const uint32_t old_w = r->width, old_h = r->height;
+    const VkSampleCountFlagBits old_samples = r->samples;
+    if (create_all(r, width, height, samples)) return DAI_OK;
+    // Out of memory at the new size is survivable; a renderer with no
+    // targets at all is not. Go back to what was working.
+    return create_all(r, old_w, old_h, old_samples) ? DAI_ERR_OUT_OF_MEMORY : DAI_ERR_STATE;
+}
+
 extern "C" {
 
 dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height) {
@@ -96,49 +130,7 @@ dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height) {
     // wrong shape - a 16:9 frame smeared across a 21:9 monitor - and soft,
     // because 17 pixel text scaled up 2.4x is a smear of white. Following the
     // window is what makes it sharp and correctly proportioned.
-    //
-    // Dynamic rendering makes this cheap: there is no render pass and no
-    // framebuffer to rebuild, only images.
-    vkDeviceWaitIdle(r->dev);
-
-    // The post chain's images are the frame's size too, and its descriptor
-    // sets point at color_rt's view - which was just destroyed. Leave them and
-    // the first post-fx frame after a resize samples freed memory.
-    vk_post_free_targets(r);
-    vk_effects_free_targets(r);   // likewise, rebuilt on demand
-    vk_reflection_destroy(r);     // half the frame's size, rebuilt on demand
-    vk_targets_destroy(r);
-
-    const uint32_t old_w = r->width, old_h = r->height;
-    r->width = width;
-    r->height = height;
-
-    auto rebuild = [&]() -> bool {
-        vk_targets_destroy(r);
-        if (!vk_targets_create(r)) return false;
-        // Rebuilt at the NEW size and re-pointed at the new color_rt view. If
-        // the chain never initialised there is nothing to rebuild and the
-        // resize still succeeds - post_ready stays false and post-fx stays off.
-        if (r->post_ready && !vk_post_make_targets(r)) {
-            r->post_ready = false;
-            return false;
-        }
-        return true;
-    };
-
-    if (!rebuild()) {
-        // Out of memory at the new size is survivable; a renderer with no
-        // targets at all is not. Go back to what was working.
-        r->width = old_w;
-        r->height = old_h;
-        if (!rebuild()) return DAI_ERR_STATE;
-        return DAI_ERR_OUT_OF_MEMORY;
-    }
-
-    // There is no finished frame at the new size yet, so nothing may be read
-    // back or presented until the next one is drawn.
-    r->have_frame = false;
-    return DAI_OK;
+    return vk_targets_rebuild(r, width, height, r->samples);
 }
 
 dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size) {

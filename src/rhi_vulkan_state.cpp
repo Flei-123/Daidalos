@@ -86,8 +86,8 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
         float len = sqrtf(dx*dx + dy*dy + dz*dz);
         if (len < 1e-6f) { dx = 0; dy = -1; dz = 0; len = 1.0f; }
         g.direction[0] = dx/len; g.direction[1] = dy/len; g.direction[2] = dz/len;
-        g.cos_inner = cosf(l.inner_deg * 3.14159265f / 180.0f);
         g.cos_outer = cosf(l.outer_deg * 3.14159265f / 180.0f);
+        g.cone_scale = 1.0f / fmaxf(cosf(l.inner_deg * 3.14159265f / 180.0f) - g.cos_outer, 1e-4f);
         g.type = (float)l.type;
         g.shadow_map = 0.0f;
         g.baked = l.baked ? 1.0f : 0.0f;

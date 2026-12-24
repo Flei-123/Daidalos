@@ -52,7 +52,7 @@ void Findings::add(const char *kind, PlayStyle style, const std::string &message
         const std::string name = out_dir_ + "/" + std::to_string(++count_) + "-" + kind + "-" + style_name(style);
         if (write_text(name + ".state.json", daigame::save_state())) item.set("state", name + ".state.json");
         const std::string picture = name + ".png";
-        if (daigame::renderer() && daigame::render_frame(daigame::game_camera(), 1.0f, true) &&
+        if (daigame::renderer() && daigame::render_frame(daigame::game_camera(), 1.0f, true, true) &&
             dai_render_write_png(daigame::renderer(), picture.c_str()) == DAI_OK)
             item.set("picture", picture);
     }

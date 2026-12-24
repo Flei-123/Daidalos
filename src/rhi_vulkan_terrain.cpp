@@ -121,8 +121,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.attrs = attrs; s.attr_count = 2;
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
-    s.samples = r->samples;
-    t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_WET);
+    t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_WET | SCENE_HAZE);
     if (!t->pipe) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;

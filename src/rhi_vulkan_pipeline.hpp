@@ -7,7 +7,7 @@
 
 #include <map>
 
-enum class Blend { Opaque, Premultiplied };
+enum class Blend { Opaque, Premultiplied, DepthOnly };     // DepthOnly leaves the colour as it is
 
 struct PipelineSpec {
     const char *vert = nullptr;                 // SPIR-V file name
@@ -25,16 +25,17 @@ struct PipelineSpec {
     VkCompareOp depth_op = VK_COMPARE_OP_LESS;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment
-    uint32_t pass = 0;                          // ScenePassBits; the surface adds an attachment
+    uint32_t pass = 0;                          // ScenePassBits it always has; the surface adds an attachment
                                                 // with the same blending
     VkFormat depth = VK_FORMAT_D32_SFLOAT;      // UNDEFINED = no depth attachment
-    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;      // a ScenePipeline follows the targets instead
 };
 
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &spec, VkPipeline *out);
 
-// A pipeline of the scene pass with its variants, each built when a pass first
-// asks for it: most programs only ever see one or two.
+// A pipeline that draws into the frame's own targets, with its variants: one per
+// sample count and set of ScenePassBits, each built when a pass first asks for
+// it. Most programs only ever see one or two.
 #define DAI_SURFACE_FORMAT VK_FORMAT_R8G8B8A8_UNORM
 struct ScenePipeline {
     PipelineSpec spec;
@@ -46,7 +47,7 @@ struct ScenePipeline {
 // Builds the plain variant at once, so a missing shader is noticed. nullptr on
 // failure.
 ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads);
-// Binds the variant for r->scene_pass. false = it could not be built.
+// Binds the variant for r->scene_pass and r->samples. false = it could not be built.
 bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe);
 void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe);
 

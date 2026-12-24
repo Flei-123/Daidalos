@@ -10,6 +10,7 @@ VkPipelineShaderStageCreateInfo stage_of(VkShaderStageFlagBits s, VkShaderModule
 
 VkPipelineColorBlendAttachmentState blend_of(Blend mode) {
     VkPipelineColorBlendAttachmentState b{};
+    if (mode == Blend::DepthOnly) return b;
     b.colorWriteMask = 0xf;
     if (mode == Blend::Opaque) return b;
     b.blendEnable = VK_TRUE;
@@ -94,13 +95,15 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
 }
 
 static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t pass) {
-    const auto found = pipe->variants.find(pass);
+    const uint32_t key = pass | (uint32_t)r->samples << SCENE_PASS_BIT_COUNT;
+    const auto found = pipe->variants.find(key);
     if (found != pipe->variants.end()) return found->second;
     PipelineSpec spec = pipe->spec;
-    spec.pass = pass;
+    spec.pass |= pass;
+    spec.samples = r->samples;
     VkPipeline made = VK_NULL_HANDLE;
     if (!vk_build_pipeline(r, spec, &made)) return VK_NULL_HANDLE;
-    return pipe->variants[pass] = made;
+    return pipe->variants[key] = made;
 }
 
 ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads) {

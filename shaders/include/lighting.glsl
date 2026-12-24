@@ -10,11 +10,13 @@ layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
 layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePassBits
 layout(constant_id = 3) const bool REFLECTION_PROBES = false;
+layout(constant_id = 5) const bool HAZE = false;
+layout(constant_id = 6) const bool GLASS = false;
 
 struct Light {
     vec3 position; float range;
     vec3 color;    float intensity;
-    vec3 direction; float cos_inner;
+    vec3 direction; float cone_scale;     // 1 / (cosine of the full cone - cos_outer)
     float cos_outer; float type;
     float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow
     float baked;          // 1 = its diffuse light is in the light map
@@ -165,9 +167,12 @@ float V_Smith(float ndv, float ndl, float a) {
     float k = a * 0.5;
     return 0.5 / max(mix(ndv, 1.0, k) * mix(ndl, 1.0, k) * 2.0, 1e-6);
 }
-// Clamped: with the lamp right behind the camera rounding makes `u` larger than
-// 1, and pow() of a negative number is no number at all.
-vec3 F_Schlick(vec3 f0, float u) { return f0 + (1.0 - f0) * pow(clamp(1.0 - u, 0.0, 1.0), 5.0); }
+// Clamped: with the lamp right behind the camera rounding makes `u` larger than 1.
+float fresnel_edge(float u) {
+    float x = clamp(1.0 - u, 0.0, 1.0), x2 = x * x;
+    return x2 * x2 * x;
+}
+vec3 F_Schlick(vec3 f0, float u) { return mix(f0, vec3(1.0), fresnel_edge(u)); }
 
 vec3 hemisphere_light(vec3 dir) {
     return mix(F.ground_color.rgb, F.sky_color.rgb, clamp(dir.y * 0.5 + 0.5, 0.0, 1.0)) * F.sky_color.w;
@@ -195,7 +200,7 @@ vec3 reflected_share(vec3 f0, float roughness, float ndv) {
 // Share of the light behind a surface that comes out on this side: what its two
 // faces reflect does not.
 float passing_light(Surface s) {
-    if (s.transparency <= 0.0) return 0.0;
+    if (!GLASS || s.transparency <= 0.0) return 0.0;
     float ndv = max(dot(s.normal, normalize(F.cam_pos.xyz - s.world)), 1e-4);
     return s.transparency * (1.0 - reflected_share(vec3(0.04), s.roughness, ndv).g);
 }
@@ -219,65 +224,77 @@ void widen_gloss(inout Surface s) {
     s.roughness = sqrt(sqrt(min(a * a + min(2.0 * uneven, 0.18), 1.0)));
 }
 
+// The light of one lamp at `dist` metres in the direction -to_light, without its
+// shadow. Inverse square with a smooth window, so it ends exactly at its range
+// instead of being clipped mid gradient.
+float lamp_falloff(Light lg, vec3 to_light, float dist) {
+    float share = dist / lg.range;
+    share *= share;
+    float window = max(1.0 - share * share, 0.0);
+    if (lg.type > 0.5) window *= clamp((dot(-to_light, lg.direction) - lg.cos_outer) * lg.cone_scale, 0.0, 1.0);
+    return window * window;
+}
+
+// All lamps, before the surface's own colours come in: those are the same for
+// every lamp.
+struct LampLight {
+    vec3 diffuse;
+    vec3 straight, grazing;     // highlights: times f0, and what Fresnel adds at the edge
+};
+
+// One loop over all of them - no clustering yet, which is fine up to a few
+// dozen and honest about where the limit is. The count travels in
+// cascade_split.w. Most lamps are out of reach or behind the surface, so that
+// is decided before anything else is read or computed.
+LampLight lamp_light(Surface s, vec3 V, float ndv, float a) {
+    LampLight sum = LampLight(vec3(0.0), vec3(0.0), vec3(0.0));
+    int light_count = int(F.cascade_split.w + 0.5);
+    for (int li = 0; li < light_count; ++li) {
+        vec3 to_light = gLights.items[li].position - s.world;
+        float dist2 = dot(to_light, to_light), range = gLights.items[li].range, facing = dot(s.normal, to_light);
+        if (dist2 >= range * range || facing <= 0.0) continue;
+        Light lg = gLights.items[li];
+        float dist = sqrt(max(dist2, 1e-8));
+        to_light /= dist;
+        float atten = lamp_falloff(lg, to_light, dist) / max(dist2, 0.01);
+        if (atten <= 0.0001) continue;
+
+        float ndl = facing / dist;
+        vec3 radiance = lg.color * (lg.intensity * atten * ndl);
+        if (SPOT_SHADOWS && lg.shadow_map > 0.5)
+            radiance *= spot_shadow_factor(s.world, s.normal, ndl, to_light, dist, int(lg.shadow_map) - 1);
+        vec3 H = normalize(to_light + V);
+        float gloss = D_GGX(max(dot(s.normal, H), 0.0), a) * V_Smith(ndv, ndl, a);
+        float edge = fresnel_edge(max(dot(V, H), 0.0));
+        if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance;
+        sum.straight += radiance * (gloss * (1.0 - edge));
+        sum.grazing += radiance * (gloss * edge);
+    }
+    return sum;
+}
+
 // Linear scene light leaving `s` towards the camera. `sun_visibility` returns
 // the shadow term for the debug view.
 vec3 light_surface(Surface s, out float sun_visibility) {
     vec3 N = s.normal;
     vec3 V = normalize(F.cam_pos.xyz - s.world);
-    vec3 L = normalize(F.sun_dir.xyz);
-    vec3 H = normalize(L + V);
-
-    float ndl = max(dot(N, L), 0.0);
     float ndv = max(dot(N, V), 1e-4);
-    float ndh = max(dot(N, H), 0.0);
-    float vdh = max(dot(V, H), 0.0);
-
     vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic);
-    vec3 diffuse_color = s.albedo * (1.0 - s.metallic) * (1.0 - s.transparency);
-
-    float sh = shadow_factor(s.world, N, ndl);
-    sun_visibility = sh;
+    vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? 1.0 - s.transparency : 1.0));
     float a = s.roughness * s.roughness;
-    vec3  spec = F_Schlick(f0, vdh) * D_GGX(ndh, a) * V_Smith(ndv, ndl, a);
-    vec3  sun  = F.sun_color.rgb * F.sun_dir.w * ndl * sh;
-    vec3  color = (diffuse_color / PI + spec) * sun * PI;
 
-    // Punctual lights. One loop over all of them - no clustering yet, which is
-    // fine up to a few dozen and honest about where the limit is. The count
-    // travels in cascade_split.w.
-    int light_count = int(F.cascade_split.w + 0.5);
-    for (int li = 0; li < light_count; ++li) {
-        Light lg = gLights.items[li];
-        vec3 to_light = lg.position - s.world;
-        float dist2 = dot(to_light, to_light);
-        float dist = sqrt(max(dist2, 1e-8));
-        if (dist >= lg.range) continue;
-        vec3 Ld = to_light / dist;
-
-        // inverse square with a smooth window, so the light ends exactly at its
-        // range instead of being clipped mid gradient
-        float win = clamp(1.0 - pow(dist / lg.range, 4.0), 0.0, 1.0);
-        float atten = win * win / max(dist2, 0.01);
-
-        if (lg.type > 0.5) {                        // spot cone
-            float cd = dot(normalize(-Ld), normalize(lg.direction));
-            float t = clamp((cd - lg.cos_outer) / max(lg.cos_inner - lg.cos_outer, 1e-4), 0.0, 1.0);
-            atten *= t * t;
-        }
-        if (atten <= 0.0001) continue;
-
-        float ndl_p = max(dot(N, Ld), 0.0);
-        if (ndl_p <= 0.0) continue;
-        vec3 Hp = normalize(Ld + V);
-        float ndh_p = max(dot(N, Hp), 0.0);
-        float vdh_p = max(dot(V, Hp), 0.0);
-        vec3 spec_p = F_Schlick(f0, vdh_p) * D_GGX(ndh_p, a) * V_Smith(ndv, ndl_p, a);
-        vec3 radiance = lg.color * lg.intensity * atten * ndl_p;
-        if (SPOT_SHADOWS && lg.shadow_map > 0.5)
-            radiance *= spot_shadow_factor(s.world, N, ndl_p, Ld, dist, int(lg.shadow_map) - 1);
-        bool in_map = lg.baked > 0.5 && has_light_map(s.light_map);
-        color += ((in_map ? vec3(0.0) : diffuse_color / PI) + spec_p) * radiance * PI;
+    vec3 L = normalize(F.sun_dir.xyz);
+    float ndl = max(dot(N, L), 0.0);
+    vec3 color = vec3(0.0);
+    sun_visibility = 0.0;
+    if (ndl * F.sun_dir.w > 0.0 || F.cam_pos.w > 1.5) {
+        vec3 H = normalize(L + V);
+        sun_visibility = shadow_factor(s.world, N, ndl);
+        vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (D_GGX(max(dot(N, H), 0.0), a) * V_Smith(ndv, ndl, a) * PI);
+        color = (diffuse_color + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
     }
+    LampLight lamps = lamp_light(s, V, ndv, a);
+    color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * PI;
 
     vec3 ambient = ambient_light(s);
     color += diffuse_color * ambient * s.occlusion;
@@ -287,6 +304,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
 
 // `cover` is how much of the pixel the colour stands for, 1 for anything solid.
 vec3 apply_fog(vec3 color, vec3 world, float cover) {
+    if (!HAZE) return color;
     vec3 way = world - F.cam_pos.xyz;
     float metres = max(length(way), 1e-4);
     return mix(F.fog_color.rgb * cover, color, clear_air(way / metres, metres));

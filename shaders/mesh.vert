@@ -34,6 +34,10 @@ layout(location = 4) flat out uint vFlags;
 layout(location = 5) out vec2 vUV;
 layout(location = 6) out vec3 vLightMap;     // uv and page, page -1 = none
 
+// The depth pass and the lighting pass are two pipelines: without this the same
+// vertex may land a rounding error apart, and the surface flickers.
+invariant gl_Position;
+
 layout(push_constant) uniform Mat {
     vec4 base_color;
     vec4 emissive;

@@ -772,6 +772,11 @@ DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
 DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
+/* A finished picture of a scene that stands still, for photos: temporal
+ * antialiasing adds up several frames, this draws as many as it takes. Without
+ * it the same as dai_render_frame. Forgets what was drawn before, so the same
+ * scene always gives the same picture. */
+DAI_API dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
 
 /* Re-creates the render targets at a new size.
  *

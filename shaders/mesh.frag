@@ -98,7 +98,7 @@ void main() {
     vec3 color = light_surface(s, sh);
 
     vec3 emissive = M.emissive.rgb;
-    if (M.extra.y > 0.5)
+    if (M.extra.y > 0.5 && any(greaterThan(emissive, vec3(0.0))))
         emissive *= (tri ? read_map(uEmissive, places) : read_map(uEmissive, place)).rgb;
     color += emissive;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint

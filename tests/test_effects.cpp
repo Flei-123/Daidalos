@@ -7,7 +7,8 @@
 //   [3] occlusion shades corners and leaves open floor alone
 //   [4] reflections show on a smooth floor and not on a rough one
 //   [5] a spot light casts shadows, and a resting one costs nothing
-//   [6] edges are smoothed, overlays are not, and a rest is repeatable
+//   [6] edges are smoothed at rest and in motion, overlays are not, and a still
+//       picture is repeatable
 //   [7] depth of field blurs behind the focus only
 //   [8] night vision greys what is dark
 //   [10] all of it together survives resizing, two views and water
@@ -212,11 +213,42 @@ int changed_pixels(const Picture &a, const Picture &b, int least) {
     return n;
 }
 
+// The far away camera is a cut: nothing from before is left in the pictures.
 Picture rest(dai_renderer *r, const Room &room, int frames) {
-    draw(r, room, 0.5f);     // a move ends every earlier rest
+    draw(r, room, 3.0f);
     Picture px;
     for (int i = 0; i < frames; ++i) px = draw(r, room);
     return px;
+}
+
+double mean_difference(const Picture &a, const Picture &b) {
+    double sum = 0;
+    for (size_t i = 0; i < a.size(); ++i) sum += std::abs((int)a[i] - (int)b[i]);
+    return sum / (double)a.size();
+}
+
+// A camera that walks into its place arrives with a picture nearly as clean as
+// one that has always stood there, not with that of a single frame.
+void check_motion(dai_renderer *r, const Room &room, const Picture &single, const Picture &rested) {
+    const int steps = 24;
+    draw(r, room, 3.0f);
+    Picture arrived;
+    for (int i = steps; i >= 0; --i) arrived = draw(r, room, 0.02f * (float)i);
+    const double moving = mean_difference(arrived, rested), one = mean_difference(single, rested);
+    CHECK(moving < one * 0.8, "in motion the picture is off by %.3f, a single one by %.3f", moving, one);
+}
+
+void check_still(dai_renderer *r, const Room &room, const Picture &single) {
+    draw(r, room, 0.5f);
+    set_view(r, room, 0.0f);
+    Picture stills[2];
+    for (Picture &px : stills) {
+        CHECK(dai_render_still(r, room.parts.data(), (uint32_t)room.parts.size()) == DAI_OK, "still failed");
+        px.resize(single.size());
+        dai_render_readback(r, px.data(), px.size());
+    }
+    CHECK(largest_difference(stills[0], stills[1]) == 0, "a photo depends on what was drawn before");
+    CHECK(largest_difference(stills[0], single) > 3, "a photo is one unfinished frame");
 }
 
 void check_antialias(dai_renderer *r, const Room &room) {
@@ -233,6 +265,8 @@ void check_antialias(dai_renderer *r, const Room &room) {
     const Picture rested = rest(r, room, 24);
     CHECK(largest_difference(rested, first) > 3, "resting changes nothing");
     CHECK(largest_difference(rested, rest(r, room, 24)) == 0, "the same rest gives another picture");
+    check_motion(r, room, first, rested);
+    check_still(r, room, first);
 
     // lines are drawn after smoothing: one pixel wide stays one pixel wide
     const float line[6] = { -3, 1.7f, 0, 3, 1.7f, 0 };

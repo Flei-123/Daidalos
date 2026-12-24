@@ -79,6 +79,7 @@ struct FrameUBO {
     float ground_fog[4];    // x = density at y = 0, y = 1 / metres in which it falls to a third
     Mat4  rain_viewproj;    // straight down
     float weather[4];       // x = wetness, y = rain, z = seconds
+    Mat4  reproject;        // clip space of this frame -> clip space of the last one
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -130,7 +131,7 @@ struct MaterialEntry {
 struct GpuLight {
     float position[3]; float range;
     float color[3];    float intensity;
-    float direction[3]; float cos_inner;
+    float direction[3]; float cone_scale;   // normalised; 1 / (cosine of the full cone - cos_outer)
     float cos_outer;   float type;
     float shadow_map;  // 1 + layer in the spot shadow array, 0 = none
     float baked;       // 1 = its diffuse light is in the light map
@@ -202,8 +203,10 @@ enum ScenePassBits : uint32_t {
     SCENE_BAKED_LIGHT  = 1 << 2,    // light map and probes (shaders/include/baked_light.glsl)
     SCENE_REFLECTION_PROBES = 1 << 3,   // shaders/include/reflection_probes.glsl
     SCENE_WET          = 1 << 4,    // shaders/include/wet.glsl
+    SCENE_HAZE         = 1 << 5,    // shaders/include/fog.glsl
+    SCENE_GLASS        = 1 << 6,    // of a pipeline, not of a pass: it draws what light passes through
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 5;
+const uint32_t SCENE_PASS_BIT_COUNT = 7;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
@@ -211,7 +214,8 @@ struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
-    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_4_BIT;
+    VkSampleCountFlagBits msaa = VK_SAMPLE_COUNT_4_BIT;     // what the host asked for
+    VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_4_BIT;  // what the targets have: one where frames are averaged
     uint32_t shadow_size = 2048;
     bool     shadows = true;
 
@@ -237,7 +241,8 @@ struct dai_renderer {
     // [0] reads what the output pass shows, [1] what is tone mapped off screen
     VkDescriptorSet output_set[FRAMES_IN_FLIGHT][2] = {};
     VkPipelineLayout output_layout = VK_NULL_HANDLE;
-    VkPipeline pipe_tonemap = VK_NULL_HANDLE, pipe_tonemap_offscreen = VK_NULL_HANDLE;
+    ScenePipeline *pipe_tonemap = nullptr;
+    VkPipeline pipe_tonemap_offscreen = VK_NULL_HANDLE;
     VkSampler output_sampler = VK_NULL_HANDLE;
 
     ShadowMaps sun_maps;        // one layer per cascade
@@ -268,8 +273,10 @@ struct dai_renderer {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline *pipe_mesh = nullptr, *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr,
-                  *pipe_rain = nullptr;
+    // Solid meshes go through depth and solid; mesh does both at once, for what
+    // has holes and for the mirrored view.
+    ScenePipeline *pipe_depth = nullptr, *pipe_solid = nullptr, *pipe_mesh = nullptr, *pipe_glass = nullptr,
+                  *pipe_sky = nullptr, *pipe_particle = nullptr, *pipe_rain = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
@@ -283,12 +290,12 @@ struct dai_renderer {
     dai_material particle_material = 0;   // holds the atlas texture
     float particle_atlas[4] = { 1, 1, 0, 0 };  // cols, rows, has_texture, unused
 
-    VkPipeline pipe_ui = VK_NULL_HANDLE;
+    ScenePipeline *pipe_ui = nullptr;
     std::vector<uint8_t> ui_verts;      // DAI_UI_VERTEX_SIZE bytes each
 
     // World-space line list with depth testing (editor grid, debug geometry):
     // an overlay would shine through every object in the scene.
-    VkPipeline pipe_lines = VK_NULL_HANDLE;
+    ScenePipeline *pipe_lines = nullptr;
     std::vector<float> lines;           // xyz
     uint32_t lines_count = 0;
     float lines_color[4] = { 1, 1, 1, 1 };
@@ -398,20 +405,25 @@ dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, 
 
 // ---- frame sized targets (src/rhi_vulkan_targets.cpp) ----------------------
 bool vk_targets_create(dai_renderer *r);
+// Everything of the frame's size anew. On failure the old size is back.
+dai_result vk_targets_rebuild(dai_renderer *r, uint32_t width, uint32_t height, VkSampleCountFlagBits samples);
 void vk_targets_destroy(dai_renderer *r);
 bool vk_init_world_pipelines(dai_renderer *r);
 
 // ---- output pass: tone mapping, lines, UI (src/rhi_vulkan_output.cpp) ------
 VkFormat vk_pick_hdr_format(VkPhysicalDevice phys);
 bool vk_output_init(dai_renderer *r);
-// `source` is the HDR scene, or with `tone_mapped` a finished picture that only
-// has to be shown. It must be in SHADER_READ_ONLY.
-void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped);
+// Linear: the HDR scene, still to be tone mapped. ToneMapped: only to be shown.
+// Averaged: likewise, out of many frames, which costs a little sharpness.
+enum class SourceState { Linear, ToneMapped, Averaged };
+// `lit` must be in SHADER_READ_ONLY.
+void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state);
 // Tone maps `source` into a frame sized, single sampled display image, for
 // passes that need the picture before lines and UI are on it.
 void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target);
 void vk_output_destroy(dai_renderer *r);
 // The first view's camera, for culling and for the frame's uniforms.
+Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.
@@ -440,6 +452,9 @@ bool vk_reflection_probes_init(dai_renderer *r);
 bool vk_reflection_probes_active(const dai_renderer *r);
 void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_reflection_probes_destroy(dai_renderer *r);
+
+// Clear air takes nothing away and shows no shafts of light.
+inline bool vk_has_haze(const dai_renderer *r) { return r->fog_density > 0.0f || r->ground_fog > 0.0f; }
 
 // ---- a photographed sky (src/rhi_vulkan_sky.cpp) ----------------------------
 bool vk_sky_init(dai_renderer *r);

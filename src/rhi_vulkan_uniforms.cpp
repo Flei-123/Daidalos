@@ -67,21 +67,25 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
 
 float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
 
-Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
-    Mat4 proj = r->ortho_size > 0.0f
+Mat4 vk_camera_projection(const dai_renderer *r, float aspect) {
+    return r->ortho_size > 0.0f
         ? mat_ortho(-r->ortho_size * aspect, r->ortho_size * aspect,
                     -r->ortho_size, r->ortho_size, r->znear, r->zfar)
         : mat_perspective(r->fov, aspect, r->znear, r->zfar);
-    return mat_mul(proj, mat_look_at(r->eye, r->target, r->up));
+}
+
+Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
+    return mat_mul(vk_camera_projection(r, aspect), mat_look_at(r->eye, r->target, r->up));
 }
 
 // All views share sun, fog and shadow cascades; each has its own camera.
 void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = aspect_of(r, r->world_clip);
-    Mat4 camera = vk_camera_viewproj(r, aspect);
-    vk_antialias_jitter(r, &camera);
-    set_camera_fields(&u, mat_look_at(r->eye, r->target, r->up), camera, r->eye);
+    const Mat4 view = mat_look_at(r->eye, r->target, r->up);
+    Mat4 proj = vk_camera_projection(r, aspect);
+    u.reproject = vk_antialias_camera(r, view, &proj);
+    set_camera_fields(&u, view, mat_mul(proj, view), r->eye);
     std::memcpy(r->frame->ubo.mapped, &u, sizeof(u));
     if (mirror) {
         FrameUBO m = u;
@@ -92,11 +96,11 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
     if (!r->view2_active) return;
 
     float aspect2 = aspect_of(r, r->view2_clip);
-    Mat4 proj = r->view2_ortho > 0.0f
+    Mat4 proj2 = r->view2_ortho > 0.0f
         ? mat_ortho(-r->view2_ortho * aspect2, r->view2_ortho * aspect2,
                     -r->view2_ortho, r->view2_ortho, r->znear, r->zfar)
         : mat_perspective(r->view2_fov, aspect2, r->znear, r->zfar);
-    Mat4 view = mat_look_at(r->view2_eye, r->view2_target, r->view2_up);
-    set_camera_fields(&u, view, mat_mul(proj, view), r->view2_eye);
+    const Mat4 view2 = mat_look_at(r->view2_eye, r->view2_target, r->view2_up);
+    set_camera_fields(&u, view2, mat_mul(proj2, view2), r->view2_eye);
     std::memcpy((char *)r->frame->ubo.mapped + r->ubo_stride, &u, sizeof(u));
 }

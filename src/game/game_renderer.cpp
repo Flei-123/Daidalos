@@ -69,7 +69,7 @@ void close_renderer() {
     g.renderer = nullptr;
 }
 
-bool render_frame(const Camera &camera, float alpha, bool with_hud) {
+bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
     auto mark = std::chrono::high_resolution_clock::now();
@@ -96,7 +96,8 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud) {
     if (g.fx_on) dai_render_postfx(g.renderer, &g.fx);
     apply_reflections();        // draws the scene as it is set up by now
     draw_particles(shaken);
-    const bool ok = dai_render_frame(g.renderer, g.instances.data(), n) == DAI_OK;
+    const auto draw = still ? dai_render_still : dai_render_frame;
+    const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);
     if (!ok) log("render failed: %s", dai_render_last_error(g.renderer));
     return ok;

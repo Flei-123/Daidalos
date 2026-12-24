@@ -12,8 +12,8 @@
 
 #include "rhi_vulkan.hpp"
 
-enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, PASS_ANTIALIAS, PASS_BLOOM_DOWN, PASS_BLOOM_UP,
-                  PASS_SHAFTS, PASS_SHAFTS_BLUR, PASS_COUNT };
+enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, PASS_FXAA, PASS_TEMPORAL, PASS_BLOOM_DOWN,
+                  PASS_BLOOM_UP, PASS_SHAFTS, PASS_SHAFTS_BLUR, PASS_COUNT };
 
 // Each level is half the one before. Six reach across a third of the picture.
 const uint32_t kBloomLevels = 6;
@@ -44,10 +44,12 @@ struct dai_scene_effects {
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipes[PASS_COUNT] = {};
 
-    Mat4 resting_viewproj{};        // the camera the history belongs to
-    uint32_t resting_frames = 0;    // how many frames it has not moved
+    Mat4 last_view{}, last_proj{};  // the camera the history belongs to
+    float last_eye[3] = {};
+    uint32_t averaged = 0;          // how many frames are in it
     bool history_valid = false;     // written by the frame before this one
     uint32_t newest = 0;            // index of the last written history
+    float shift[2] = {};            // of this frame's camera, in pixels
 };
 
 // Fills r->active. False when something could not be created; the effects
@@ -71,11 +73,18 @@ bool vk_bloom_ensure(dai_renderer *r);
 const Image *vk_bloom_record(dai_renderer *r, const Image &scene);
 
 // ---- src/rhi_vulkan_antialias.cpp ------------------------------------------
-// Pictures averaged while the camera rests. Enough for a clean edge; more only
-// makes a changing light trail.
-const uint32_t kHistoryFrames = 16;
-// Shifts the camera by part of a pixel while it rests.
-void vk_antialias_jitter(dai_renderer *r, Mat4 *viewproj);
+// Whether this frame is averaged with the ones before it. Its samples then come
+// one after the other, and the targets need no multisampling.
+bool vk_antialias_averages(const dai_renderer *r);
+// Shifts the first view's camera by part of a pixel. Returns the way from this
+// frame's clip space to that of the last one.
+Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj);
+// Which of the noise patterns this frame uses: they change only while they are averaged.
+float vk_antialias_noise(const dai_renderer *r);
+// The next picture has nothing to do with the last one.
+void vk_antialias_cut(dai_renderer *r);
+// Whether the last frame can still be improved by another one of the same scene.
+bool vk_antialias_unfinished(const dai_renderer *r);
 // The smoothed, tone mapped picture, or null when edge smoothing is off.
 const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit);
 

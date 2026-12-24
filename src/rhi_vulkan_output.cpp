@@ -13,7 +13,7 @@ namespace {
 struct TonemapPush {
     float exposure;
     float passthrough;   // 1 = show the values as they are: a finished picture, or
-                         // the shadow debug view
+                         // the shadow debug view; 2 = and sharpen them
     float bloom;         // share of the glow in the picture
 };
 
@@ -49,10 +49,9 @@ bool init_pipeline(dai_renderer *r) {
     s.layout = r->output_layout;
     s.depth_test = s.depth_write = false;
     s.color = DAI_DISPLAY_FORMAT;
-    s.samples = r->samples;
-    if (!vk_build_pipeline(r, s, &r->pipe_tonemap)) return false;
+    r->pipe_tonemap = vk_create_scene_pipeline(r, s, 0);
+    if (!r->pipe_tonemap) return false;
     s.depth = VK_FORMAT_UNDEFINED;
-    s.samples = VK_SAMPLE_COUNT_1_BIT;
     return vk_build_pipeline(r, s, &r->pipe_tonemap_offscreen);
 }
 
@@ -107,7 +106,7 @@ void write_sources(dai_renderer *r, VkDescriptorSet set, const LitPicture &lit) 
 
 // Only the world rectangles are tone mapped; the rest keeps the clear colour.
 void draw_scene(dai_renderer *r, const TonemapPush &push) {
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_tonemap);
+    if (!vk_bind_scene_pipeline(r, r->pipe_tonemap)) return;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->output_layout, 0, 1,
                             &r->output_set[r->slot][0], 0, nullptr);
     vkCmdPushConstants(r->cmd, r->output_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
@@ -118,7 +117,7 @@ void draw_scene(dai_renderer *r, const TonemapPush &push) {
 // Editor grid and debug geometry: depth tested against the scene, view 0 only.
 void draw_lines(dai_renderer *r) {
     if (!r->lines_count || !vk_set_view_rect(r, 0)) return;
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_lines);
+    if (!vk_bind_scene_pipeline(r, r->pipe_lines)) return;
     uint32_t dyn0 = 0;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &dyn0);
     MaterialPush pc{};
@@ -135,7 +134,7 @@ void draw_lines(dai_renderer *r) {
 void draw_ui(dai_renderer *r) {
     if (!r->ui_vertex_count) return;
     vk_set_full_viewport(r->cmd, r->width, r->height);
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_ui);
+    if (!vk_bind_scene_pipeline(r, r->pipe_ui)) return;
     MaterialPush pc{};
     pc.base_color[0] = (float)r->width;
     pc.base_color[1] = (float)r->height;
@@ -184,10 +183,10 @@ void vk_display_to_scene(const float display[3], float exposure, float scene[3])
 
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }
 
-void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped) {
+void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state) {
     write_sources(r, r->output_set[r->slot][0], lit);
     TonemapPush push = tonemap_push(r, lit);
-    if (tone_mapped) push.passthrough = 1.0f;
+    if (state != SourceState::Linear) push.passthrough = state == SourceState::Averaged ? 2.0f : 1.0f;
     begin_output_pass(r);
     draw_scene(r, push);
     draw_lines(r);
@@ -211,8 +210,8 @@ void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &t
 }
 
 void vk_output_destroy(dai_renderer *r) {
-    for (VkPipeline p : { r->pipe_tonemap, r->pipe_tonemap_offscreen })
-        if (p) vkDestroyPipeline(r->dev, p, nullptr);
+    vk_destroy_scene_pipeline(r, &r->pipe_tonemap);
+    if (r->pipe_tonemap_offscreen) vkDestroyPipeline(r->dev, r->pipe_tonemap_offscreen, nullptr);
     if (r->output_layout) vkDestroyPipelineLayout(r->dev, r->output_layout, nullptr);
     if (r->output_pool) vkDestroyDescriptorPool(r->dev, r->output_pool, nullptr);
     if (r->output_dsl) vkDestroyDescriptorSetLayout(r->dev, r->output_dsl, nullptr);

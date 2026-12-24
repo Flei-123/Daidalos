@@ -80,7 +80,7 @@ bool TextureStage::draw(std::vector<uint8_t> &rgba) {
     dai_render_camera(renderer_, dai_vec3{ 0, CAMERA_HEIGHT * t, CAMERA_DISTANCE * t },
                       dai_vec3{ 0, BALL_RADIUS * t, 0 }, dai_vec3{ 0, 1, 0 }, FOV, t * 0.05f, t * 30);
     const dai_render_instance list[] = { ball, board, ground };
-    dai_render_frame(renderer_, list, 3);
+    dai_render_still(renderer_, list, 3);
     return read_studio(renderer_, rgba);
 }
 

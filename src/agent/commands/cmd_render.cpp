@@ -60,7 +60,7 @@ Result draw(const Args &args) {
     daigame::Camera camera;
     Result result = pick_camera(args, &camera);
     if (!result.ok) return result;
-    if (!daigame::render_frame(camera, 1.0f, args.flag("hud", true)))
+    if (!daigame::render_frame(camera, 1.0f, args.flag("hud", true), true))
         return Result::fail(code::RENDER, dai_render_last_error(daigame::renderer()));
     return Result();
 }

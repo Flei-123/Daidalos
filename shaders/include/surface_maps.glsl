@@ -35,11 +35,11 @@ float patch_noise(vec2 p) {
 
 vec2 patch_offset(float level) { return fract(sin(vec2(3.0, 7.0) * level) * 43.7); }
 
-MapPlace map_place(vec2 uv) {
+MapPlace map_place(vec2 uv, vec2 dx, vec2 dy) {
     MapPlace m;
     m.a = m.b = uv;
-    m.dx = dFdx(uv);
-    m.dy = dFdy(uv);
+    m.dx = dx;
+    m.dy = dy;
     m.mixing = 0.0;
     if (M.detail.z > 0.5) {
         float level = patch_noise(uv * PATCHES_PER_REPEAT) * PATCH_LEVELS;
@@ -50,22 +50,27 @@ MapPlace map_place(vec2 uv) {
     m.detail = vec3(0.0, 0.0, 1.0);
     if (M.detail.y > 0.0) {
         // Its mips average to no lean and brightness 1: it fades by itself.
-        vec3 d = texture(uDetail, uv * M.detail.x).rgb * 2.0 - 1.0;
+        vec3 d = textureGrad(uDetail, uv * M.detail.x, dx * M.detail.x, dy * M.detail.x).rgb * 2.0 - 1.0;
         m.detail = vec3(d.xy, 1.0 + d.z) * M.detail.y + vec3(0.0, 0.0, 1.0 - M.detail.y);
     }
     return m;
 }
 
-vec4 read_map(sampler2D t, MapPlace m) {
-    if (M.detail.z < 0.5) return texture(t, m.a);
-    return mix(textureGrad(t, m.a, m.dx, m.dy), textureGrad(t, m.b, m.dx, m.dy), m.mixing);
+MapPlace map_place(vec2 uv) { return map_place(uv, dFdx(uv), dFdy(uv)); }
+
+// For places the hardware cannot work out the slope of.
+vec4 read_place(sampler2D t, MapPlace m) {
+    vec4 a = textureGrad(t, m.a, m.dx, m.dy);
+    return m.mixing > 0.0 ? mix(a, textureGrad(t, m.b, m.dx, m.dy), m.mixing) : a;
 }
+
+vec4 read_map(sampler2D t, MapPlace m) { return M.detail.z > 0.5 ? read_place(t, m) : texture(t, m.a); }
 
 // Only x and y are stored: block compression gives them all its precision, and
 // a direction out of the surface has just one z that fits.
-vec3 read_normal(MapPlace m) {
+vec3 read_normal(vec2 texel, MapPlace m) {
     // Without a normal map the slot holds the white default, which leans.
-    vec2 xy = M.extra.z > 0.5 ? read_map(uNormal, m).xy * 2.0 - 1.0 : vec2(0.0);
+    vec2 xy = M.extra.z > 0.5 ? texel * 2.0 - 1.0 : vec2(0.0);
     return vec3(xy * M.scalars.z + m.detail.xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
 }
 
@@ -84,7 +89,7 @@ vec3 uv_normal(vec3 N, vec3 world, MapPlace m) {
     vec3 T = dp2perp * m.dx.x + dp1perp * m.dy.x;
     vec3 B = dp2perp * m.dx.y + dp1perp * m.dy.y;
     float inv = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-12);
-    return normalize(mat3(-T * inv, B * inv, N) * read_normal(m));
+    return normalize(mat3(-T * inv, B * inv, N) * read_normal(read_map(uNormal, m).xy, m));
 }
 
 // ---- world projection (triplanar) ---------------------------------------
@@ -99,31 +104,53 @@ vec3 uv_normal(vec3 N, vec3 world, MapPlace m) {
 // tiling is 2 m on every wall in the scene regardless of how the wall was
 // built, and two walls meeting in a corner continue each other's pattern.
 //
+// Nearly every surface faces one axis, so a projection that adds nothing to the
+// picture is not read. That is a branch per pixel, in which the hardware cannot
+// tell how fast the uv changes: the slopes are taken before it.
+//
 // A picture's top row is v = 0, so v runs down the walls and towards +z on the
 // floor: a sign reads upright and unmirrored from every side. u turns around
 // with the sign of the normal, and the normal's x with it.
 struct TriPlaces {
-    MapPlace x, y, z;
+    MapPlace x, y, z; // only filled where the weight is not zero
     vec3 weight;
     vec3 side;        // the sign of the surface normal, per axis
 };
+
+const float LEAST_SHARE = 1.0 / 512.0;      // less than one step of an 8 bit picture
 
 TriPlaces tri_places(vec3 N, vec3 p) {
     TriPlaces t;
     t.side = vec3(N.x < 0.0 ? -1.0 : 1.0, N.y < 0.0 ? -1.0 : 1.0, N.z < 0.0 ? -1.0 : 1.0);
     t.weight = pow(abs(N), vec3(M.tri.z));
     t.weight /= max(t.weight.x + t.weight.y + t.weight.z, 1e-6);
-    t.x = map_place(vec2(p.z * -t.side.x, -p.y) * M.tri.y + M.uv.zw);
-    t.y = map_place(vec2(p.x *  t.side.y,  p.z) * M.tri.y + M.uv.zw);
-    t.z = map_place(vec2(p.x *  t.side.z, -p.y) * M.tri.y + M.uv.zw);
+    t.weight = max(t.weight - LEAST_SHARE, 0.0);
+    t.weight /= t.weight.x + t.weight.y + t.weight.z;
+    vec3 dx = dFdx(p) * M.tri.y, dy = dFdy(p) * M.tri.y;
+    vec2 turn = vec2(-t.side.x, -1.0);
+    if (t.weight.x > 0.0) t.x = map_place(p.zy * turn * M.tri.y + M.uv.zw, dx.zy * turn, dy.zy * turn);
+    turn = vec2(t.side.y, 1.0);
+    if (t.weight.y > 0.0) t.y = map_place(p.xz * turn * M.tri.y + M.uv.zw, dx.xz * turn, dy.xz * turn);
+    turn = vec2(t.side.z, -1.0);
+    if (t.weight.z > 0.0) t.z = map_place(p.xy * turn * M.tri.y + M.uv.zw, dx.xy * turn, dy.xy * turn);
     return t;
 }
 
 vec4 read_map(sampler2D map, TriPlaces t) {
-    return read_map(map, t.x) * t.weight.x + read_map(map, t.y) * t.weight.y + read_map(map, t.z) * t.weight.z;
+    vec4 sum = vec4(0.0);
+    if (t.weight.x > 0.0) sum += read_place(map, t.x) * t.weight.x;
+    if (t.weight.y > 0.0) sum += read_place(map, t.y) * t.weight.y;
+    if (t.weight.z > 0.0) sum += read_place(map, t.z) * t.weight.z;
+    return sum;
 }
 
-float detail_brightness(TriPlaces t) { return dot(vec3(t.x.detail.z, t.y.detail.z, t.z.detail.z), t.weight); }
+float detail_brightness(TriPlaces t) {
+    float sum = 0.0;
+    if (t.weight.x > 0.0) sum += t.x.detail.z * t.weight.x;
+    if (t.weight.y > 0.0) sum += t.y.detail.z * t.weight.y;
+    if (t.weight.z > 0.0) sum += t.z.detail.z * t.weight.z;
+    return sum;
+}
 
 // Normal maps cannot be blended like colours: each of the three samples is a
 // tangent space normal in a DIFFERENT frame, and averaging them straightens
@@ -131,13 +158,20 @@ float detail_brightness(TriPlaces t) { return dot(vec3(t.x.detail.z, t.y.detail.
 // blended - which is the one part of triplanar that is not simply "sample
 // three times".
 vec3 tri_normal(vec3 N, TriPlaces t) {
-    vec3 nx = read_normal(t.x), ny = read_normal(t.y), nz = read_normal(t.z);
+    vec3 sum = vec3(0.0);
     // into world directions: x follows u, green leans against v
-    nx.x *= -t.side.x; ny.x *= t.side.y; nz.x *= t.side.z;
-    ny.y = -ny.y;
     // whiteout blend: keep the surface normal's own tilt, add the map's
-    nx = vec3(nx.xy + N.zy, abs(nx.z) * N.x);
-    ny = vec3(ny.xy + N.xz, abs(ny.z) * N.y);
-    nz = vec3(nz.xy + N.xy, abs(nz.z) * N.z);
-    return normalize(nx.zyx * t.weight.x + ny.xzy * t.weight.y + nz.xyz * t.weight.z);
+    if (t.weight.x > 0.0) {
+        vec3 n = read_normal(read_place(uNormal, t.x).xy, t.x) * vec3(-t.side.x, 1.0, 1.0);
+        sum += vec3(n.xy + N.zy, abs(n.z) * N.x).zyx * t.weight.x;
+    }
+    if (t.weight.y > 0.0) {
+        vec3 n = read_normal(read_place(uNormal, t.y).xy, t.y) * vec3(t.side.y, -1.0, 1.0);
+        sum += vec3(n.xy + N.xz, abs(n.z) * N.y).xzy * t.weight.y;
+    }
+    if (t.weight.z > 0.0) {
+        vec3 n = read_normal(read_place(uNormal, t.z).xy, t.z) * vec3(t.side.z, 1.0, 1.0);
+        sum += vec3(n.xy + N.xy, abs(n.z) * N.z) * t.weight.z;
+    }
+    return normalize(sum);
 }

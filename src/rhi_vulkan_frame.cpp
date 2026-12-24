@@ -16,6 +16,7 @@
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 
@@ -97,8 +98,17 @@ void begin_scene_pass(dai_renderer *r) {
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
-void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges) {
-    if (ranges.empty()) return;
+// A cut out material finds its holes while it is lit, so its depth cannot be
+// known beforehand.
+enum class Part { All, Solid, CutOut };
+
+bool belongs_to(const dai_renderer *r, const DrawRange &g, Part part) {
+    const bool cut_out = r->materials[g.material].p.base_color[3] > 0.0f;
+    return part == Part::All || cut_out == (part == Part::CutOut);
+}
+
+void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges, Part part = Part::All) {
+    if (std::none_of(ranges.begin(), ranges.end(), [&](const DrawRange &g) { return belongs_to(r, g, part); })) return;
     if (!vk_bind_scene_pipeline(r, pipe)) return;
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
@@ -106,6 +116,7 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     uint32_t bound_material = 0xFFFFFFFFu;
     for (const DrawRange &g : ranges) {
+        if (!belongs_to(r, g, part)) continue;
         if (g.material != bound_material) {
             const MaterialEntry &mat = r->materials[g.material];
             vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
@@ -151,10 +162,10 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
     if (!vk_reflection_begin(r)) return false;
     uint32_t dyn = DAI_UBO_REFLECTION * r->ubo_stride;
     bind_view(r, dyn);
-    draw_sky(r);
     vk_terrain_draw(r, TerrainView::Reflection, -1, dyn);
     bind_view(r, dyn);
     draw_meshes(r, r->pipe_mesh, draws.mirror);
+    draw_sky(r);
     draw_particles(r);
     vk_reflection_end(r);
     return true;
@@ -166,12 +177,18 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
     begin_scene_pass(r);
     for (int view = 0; view < vk_view_count(r); ++view) {
         if (!vk_set_view_rect(r, view)) continue;
+        bind_view(r, (uint32_t)view * r->ubo_stride);
+        draw_meshes(r, r->pipe_depth, draws.color, Part::Solid);
+    }
+    vk_timing_mark(r, "depth");
+    for (int view = 0; view < vk_view_count(r); ++view) {
+        if (!vk_set_view_rect(r, view)) continue;
         uint32_t dyn = (uint32_t)view * r->ubo_stride;
-        bind_view(r, dyn);
-        draw_sky(r);
         vk_terrain_draw(r, TerrainView::Camera, -1, dyn);
         bind_view(r, dyn);
-        draw_meshes(r, r->pipe_mesh, draws.color);
+        draw_meshes(r, r->pipe_solid, draws.color, Part::Solid);
+        draw_meshes(r, r->pipe_mesh, draws.color, Part::CutOut);
+        draw_sky(r);
         vk_water_draw(r, dyn, mirrored && view == 0);
         bind_view(r, dyn);
         draw_meshes(r, r->pipe_glass, draws.glass);
@@ -198,7 +215,9 @@ void record_picture(dai_renderer *r) {
     const Image *smoothed = vk_antialias_record(r, lit);
     if (smoothed) vk_timing_mark(r, "antialias");
     vk_effects_finish(r);
-    vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, smoothed != nullptr);
+    const SourceState state = !smoothed ? SourceState::Linear
+                            : r->scene_effects->averaged ? SourceState::Averaged : SourceState::ToneMapped;
+    vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, state);
     vk_timing_mark(r, "output");
 }
 
@@ -284,7 +303,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_rain_cover_fit(r, &shadow);
     r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
-                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0);
+                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
@@ -318,4 +337,12 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         return DAI_ERR_STATE;
     }
     return DAI_OK;
+}
+
+extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    vk_antialias_cut(r);
+    dai_result result = dai_render_frame(r, inst, count);
+    while (result == DAI_OK && vk_antialias_unfinished(r)) result = dai_render_frame(r, inst, count);
+    return result;
 }

@@ -30,9 +30,9 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         if (desc->height) r->height = desc->height;
         if (desc->shadow_size > 0) r->shadow_size = (uint32_t)desc->shadow_size;
         if (desc->shadow_size < 0) r->shadows = false;
-        if (desc->msaa == 1) r->samples = VK_SAMPLE_COUNT_1_BIT;
-        else if (desc->msaa == 2) r->samples = VK_SAMPLE_COUNT_2_BIT;
-        else if (desc->msaa == 8) r->samples = VK_SAMPLE_COUNT_8_BIT;
+        if (desc->msaa == 1) r->msaa = VK_SAMPLE_COUNT_1_BIT;
+        else if (desc->msaa == 2) r->msaa = VK_SAMPLE_COUNT_2_BIT;
+        else if (desc->msaa == 8) r->msaa = VK_SAMPLE_COUNT_8_BIT;
     }
 
     VkApplicationInfo app{ VK_STRUCTURE_TYPE_APPLICATION_INFO };
@@ -92,8 +92,9 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
 
     // clamp MSAA to what the device can actually do for both attachments
     VkSampleCountFlags sup = props.limits.framebufferColorSampleCounts & props.limits.framebufferDepthSampleCounts;
-    while (r->samples != VK_SAMPLE_COUNT_1_BIT && !(sup & r->samples))
-        r->samples = (VkSampleCountFlagBits)(r->samples >> 1);
+    while (r->msaa != VK_SAMPLE_COUNT_1_BIT && !(sup & r->msaa))
+        r->msaa = (VkSampleCountFlagBits)(r->msaa >> 1);
+    r->samples = r->msaa;
 
     uint32_t qn = 0; vkGetPhysicalDeviceQueueFamilyProperties(r->phys, &qn, nullptr);
     std::vector<VkQueueFamilyProperties> qs(qn);
@@ -279,10 +280,9 @@ void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
-        for (ScenePipeline **p : { &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_particle }) vk_destroy_scene_pipeline(r, p);
+        for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_solid, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
+                                  &r->pipe_particle, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         if (r->pipe_shadow) vkDestroyPipeline(r->dev, r->pipe_shadow, nullptr);
-        if (r->pipe_ui) vkDestroyPipeline(r->dev, r->pipe_ui, nullptr);
-        if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
         vk_water_destroy(r);
         vk_weather_destroy(r);
         vk_baked_light_destroy(r);

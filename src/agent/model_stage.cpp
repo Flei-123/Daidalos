@@ -94,7 +94,7 @@ bool ModelStage::draw(const StageShot &shot, std::vector<uint8_t> &rgba) {
     ground.mesh = DAI_MESH_PLANE;
     ground.roughness = 1;
     list[n++] = ground;
-    dai_render_frame(renderer_, list.data(), n);
+    dai_render_still(renderer_, list.data(), n);
     return read_studio(renderer_, rgba);
 }
 

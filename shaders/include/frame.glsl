@@ -23,6 +23,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 ground_fog;          // x = density at y = 0, y = 1 / metres in which it falls to a third
     mat4 rain_viewproj;       // straight down
     vec4 weather;             // x = wetness, y = rain, z = seconds
+    mat4 reproject;           // clip space of this frame -> clip space of the last one
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the spots,

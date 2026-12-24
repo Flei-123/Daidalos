@@ -46,7 +46,6 @@ bool vk_weather_init(dai_renderer *r) {
     s.depth_write = false;
     s.blend = Blend::Premultiplied;
     s.color = r->hdr_format;
-    s.samples = r->samples;
     r->pipe_rain = vk_create_scene_pipeline(r, s, SCENE_SURFACE);
     return r->pipe_rain != nullptr;
 }

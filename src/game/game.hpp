@@ -102,7 +102,8 @@ SceneLight scene_light();
 bool stands_still(const dai_node_desc &node);
 
 // Draws the world, the HUD and the post chain into the renderer's target.
-bool render_frame(const Camera &camera, float alpha, bool draw_hud);
+// `still`: a finished photo instead of the next frame of a film.
+bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
 
 // ---- the running session, valid between start() and stop() -----------------
 dai_world *world();

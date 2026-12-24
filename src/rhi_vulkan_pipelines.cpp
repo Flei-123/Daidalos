@@ -44,15 +44,16 @@ bool build_world(dai_renderer *r) {
     mesh.layout = r->layout;
     mesh.cull = VK_CULL_MODE_BACK_BIT;
     mesh.color = r->hdr_format;
-    mesh.samples = r->samples;
     vl.apply(&mesh);
 
-    // sky: no vertex input, no depth, draws behind everything
+    // sky: no vertex input, at the far end of the depth range, so it is only
+    // computed where nothing stands in front of it
     PipelineSpec sky = mesh;
     sky.vert = "sky.vert.spv"; sky.frag = "sky.frag.spv";
     sky.bind_count = sky.attr_count = 0;
     sky.cull = VK_CULL_MODE_NONE;
-    sky.depth_test = sky.depth_write = false;
+    sky.depth_write = false;
+    sky.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
 
     // shadow: depth only, NOTHING culled, depth clamp so casters behind the
     // light plane survive.
@@ -77,18 +78,30 @@ bool build_world(dai_renderer *r) {
     shadow.cull = VK_CULL_MODE_NONE;
     shadow.depth_clamp = true;
     shadow.color = VK_FORMAT_UNDEFINED;
-    shadow.samples = VK_SAMPLE_COUNT_1_BIT;
+
+    // What stands in front is known before a surface is lit, so every pixel is
+    // lit once however many surfaces lie behind it.
+    PipelineSpec depth = mesh;
+    depth.frag = nullptr;
+    depth.blend = Blend::DepthOnly;
+    PipelineSpec solid = mesh;
+    solid.depth_write = false;
+    solid.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
 
     PipelineSpec glass = mesh;
     glass.blend = Blend::Premultiplied;
     glass.depth_write = false;
+    glass.pass = SCENE_GLASS;
 
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
-                         SCENE_WET;
+                         SCENE_WET | SCENE_HAZE;
+    r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_SURFACE);
+    r->pipe_solid = vk_create_scene_pipeline(r, solid, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_SURFACE);
-    return r->pipe_mesh && r->pipe_glass && r->pipe_sky && vk_build_pipeline(r, shadow, &r->pipe_shadow);
+    return r->pipe_depth && r->pipe_solid && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
+           vk_build_pipeline(r, shadow, &r->pipe_shadow);
 }
 
 // instanced billboards, premultiplied alpha, depth tested but not depth
@@ -112,7 +125,6 @@ bool build_particles(dai_renderer *r) {
     s.depth_write = false;
     s.blend = Blend::Premultiplied;
     s.color = r->hdr_format;
-    s.samples = r->samples;
     r->pipe_particle = vk_create_scene_pipeline(r, s, SCENE_SURFACE);
     return r->pipe_particle != nullptr;
 }
@@ -134,8 +146,8 @@ bool build_ui(dai_renderer *r) {
     s.depth_test = s.depth_write = false;
     s.blend = Blend::Premultiplied;
     s.color = DAI_DISPLAY_FORMAT;
-    s.samples = r->samples;
-    return vk_build_pipeline(r, s, &r->pipe_ui);
+    r->pipe_ui = vk_create_scene_pipeline(r, s, 0);
+    return r->pipe_ui != nullptr;
 }
 
 // line list, depth tested against the scene, no depth write. The vertex is a
@@ -153,8 +165,8 @@ bool build_lines(dai_renderer *r) {
     s.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
     s.blend = Blend::Premultiplied;
     s.color = DAI_DISPLAY_FORMAT;
-    s.samples = r->samples;
-    return vk_build_pipeline(r, s, &r->pipe_lines);
+    r->pipe_lines = vk_create_scene_pipeline(r, s, 0);
+    return r->pipe_lines != nullptr;
 }
 
 } // namespace

@@ -24,7 +24,8 @@ const float FORWARD = 0.55;                 // droplets mostly throw light onwar
 // Share of the light coming along `from` that leaves along `to`; 1 on average.
 float scattered(vec3 from, vec3 to) {
     float g = FORWARD, c = dot(from, to);
-    return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+    float spread = 1.0 + g * g - 2.0 * g * c;
+    return (1.0 - g * g) / (spread * sqrt(spread));
 }
 
 float droplets(vec3 at) {
@@ -53,12 +54,7 @@ vec3 sun_shafts(vec3 dir, float metres, float noise) {
 }
 
 float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
-    float edge = clamp(1.0 - pow(dist / lg.range, 4.0), 0.0, 1.0);
-    float share = edge * edge;
-    if (lg.type > 0.5) {
-        float t = clamp((dot(-to_light, normalize(lg.direction)) - lg.cos_outer) / max(lg.cos_inner - lg.cos_outer, 1e-4), 0.0, 1.0);
-        share *= t * t;
-    }
+    float share = lamp_falloff(lg, to_light, dist);
     if (share > 0.0 && lg.shadow_map > 0.5)
         share *= spot_shadow_factor(at, to_light, 1.0, to_light, dist, int(lg.shadow_map) - 1);
     return share;

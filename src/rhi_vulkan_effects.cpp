@@ -16,12 +16,8 @@ const uint32_t kInputs = 5;
 bool has_lens(const dai_effects &fx) { return fx.depth_of_field == DAI_EFFECT_ON || fx.night_vision > 0.0f; }
 bool has_occlusion(const dai_effects &fx) { return fx.occlusion > DAI_OCCLUSION_OFF; }
 bool has_reflections(const dai_effects &fx) { return fx.reflections == DAI_EFFECT_ON; }
-// Clear air shows none.
-bool has_shafts(const dai_renderer *r) {
-    return r->active.light_shafts == DAI_EFFECT_ON && (r->fog_density > 0.0f || r->ground_fog > 0.0f);
-}
+bool has_shafts(const dai_renderer *r) { return r->active.light_shafts == DAI_EFFECT_ON && vk_has_haze(r); }
 bool multisampled(const dai_renderer *r) { return r->samples != VK_SAMPLE_COUNT_1_BIT; }
-
 
 bool build_descriptors(dai_renderer *r, dai_scene_effects *e) {
     VkDescriptorSetLayoutBinding b[kInputs]{};
@@ -58,7 +54,8 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "noise_blur.frag.spv", VK_FORMAT_R8_UNORM },
         { "surface_effects.frag.spv", r->hdr_format },
         { "lens.frag.spv", r->hdr_format },
-        { "antialias.frag.spv", kHistoryFormat },
+        { "fxaa.frag.spv", kHistoryFormat },
+        { "temporal.frag.spv", kHistoryFormat },
         { "bloom_down.frag.spv", r->hdr_format },
         { "bloom_up.frag.spv", r->hdr_format },
         { "light_shafts.frag.spv", r->hdr_format },
@@ -132,6 +129,13 @@ bool create_effects(dai_renderer *r) {
     return false;
 }
 
+// Trying again every frame would only stall it.
+bool give_up(dai_renderer *r) {
+    r->effects = dai_effects{};
+    r->active = dai_effects_resolve(nullptr, r->quality);
+    return false;
+}
+
 void bind_inputs(dai_renderer *r, const EffectRun &run) {
     VkDescriptorImageInfo info[kInputs];
     VkWriteDescriptorSet write[kInputs]{};
@@ -191,7 +195,7 @@ void record_shafts(dai_renderer *r) {
     trace.divisor = 2;
     trace.inputs[0] = vk_effects_depth(r);
     trace.push.settings[0] = r->active.shaft_strength;
-    trace.push.settings[1] = (float)(e->resting_frames % kHistoryFrames);
+    trace.push.settings[1] = vk_antialias_noise(r);
     vk_effect_run(r, trace);
     EffectRun blur{ PASS_SHAFTS_BLUR, &e->shafts };
     blur.divisor = 2;
@@ -211,7 +215,7 @@ EffectRun surface_run(dai_renderer *r) {
     if (has_reflections(r->active)) {
         run.inputs[3] = e->surface.view;
         run.push.settings[1] = r->active.reflection_strength;
-        run.push.settings[2] = (float)(e->resting_frames % kHistoryFrames);
+        run.push.settings[2] = vk_antialias_noise(r);
     }
     if (has_shafts(r)) {
         run.inputs[4] = e->shafts.view;
@@ -268,14 +272,13 @@ bool vk_effects_need_surface(const dai_renderer *r) { return has_reflections(r->
 
 bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
+    const VkSampleCountFlagBits samples = vk_antialias_averages(r) ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
+    if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
                      r->active.bloom == DAI_EFFECT_ON;
     if (!any) return true;
     if ((r->scene_effects || create_effects(r)) && ensure_targets(r)) return true;
-    // trying again every frame would only stall it
-    r->effects = dai_effects{};
-    r->active = dai_effects_resolve(nullptr, r->quality);
-    return false;
+    return give_up(r);
 }
 
 void vk_effect_run(dai_renderer *r, EffectRun run) {
