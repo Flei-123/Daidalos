@@ -186,10 +186,10 @@ void test_broken_forms_are_refused() {
     }
 }
 
-/* Every recipe in examples/models gives closed parts, before any baking. */
+/* Every recipe below examples/models gives closed parts, before any baking. */
 void test_the_example_models_are_clean() {
     size_t seen = 0;
-    for (const auto &entry : std::filesystem::directory_iterator("examples/models")) {
+    for (const auto &entry : std::filesystem::recursive_directory_iterator("examples/models")) {
         if (entry.path().extension() != ".json") continue;
         ++seen;
         const std::string path = entry.path().string();
@@ -200,7 +200,7 @@ void test_the_example_models_are_clean() {
         std::vector<Piece> made;
         std::string err;
         if (!parse(doc, recipe_text)) continue;
-        CHECK(read_recipe(*doc.root(), "examples/models", recipe, &err) && build_pieces(recipe, made, &err), "%s: %s",
+        CHECK(read_recipe(*doc.root(), entry.path().parent_path().string(), recipe, &err) && build_pieces(recipe, made, &err), "%s: %s",
               path.c_str(), err.c_str());
         for (const Piece &p : made) {
             const CheckReport r = check_mesh(p.low);
@@ -209,7 +209,7 @@ void test_the_example_models_are_clean() {
                   r.nonmanifold_edges, r.flipped_edges);
         }
     }
-    CHECK(seen >= 5, "found only %zu recipes in examples/models", seen);
+    CHECK(seen >= 35, "found only %zu recipes in examples/models", seen);
 }
 
 } // namespace

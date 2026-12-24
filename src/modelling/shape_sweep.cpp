@@ -2,6 +2,7 @@
 // Both make quads, so the blockout modifiers apply to them like to any box.
 #include "bvh.hpp"
 #include "shapes.hpp"
+#include "sweep.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -138,6 +139,16 @@ bool lay_on_surface(const Json &spec, const ShapeContext &ctx, int rings, Path &
 }
 
 } // namespace
+
+TriMesh tube(const std::vector<V3> &points, bool closed, double radius, int segments) {
+    Path path;
+    path.points = points;
+    path.closed = closed;
+    if (closed) path.points.push_back(points.front());
+    path.joints.assign(path.points.size(), -1);
+    const int rings = static_cast<int>(path.points.size()) - 1;
+    return from_solid(skin_rings(loft_rings(path, { { 0, radius, radius } }, rings, segments, 0), closed));
+}
 
 bool build_loft(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Path path;

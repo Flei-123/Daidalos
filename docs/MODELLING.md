@@ -64,7 +64,14 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `sdf` | `cell`, `blend`, `nodes: [{shape, op: union\|subtract\|intersect, smooth, mirror, ...}]`, see below |
 | `body` | like `sdf`, plus a tapered capsule along every bone; `bones` picks joints (the bone ending there), `thickness` scales |
 | `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop`; `fronts`: one entry per panel, `null` or the path its root edge follows (an arm bent at the elbow) |
-| `scatter` | `element: needle\|cone\|leaf`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `span`, `seed` |
+| `scatter` | `element: needle\|cone\|leaf\|blade`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `span`, `seed`; a `blade` is a leaf seen from close up: `rows` pieces along it, `bulge` (where it is widest), `bend` and `fold` in degrees |
+| `cushion` | `size` (the thinnest side is what the filling lifts), `cell`, `fullness` (cloth per metre of size, 1.04), `seam`, `rim`, `fill`, `taper`, `piping` (radius of the welt), `steps`, `seed` |
+| `drape` | `size: [w, l]`, `cell`, `cell_across`, `thickness`, `steps`, `seed`, `floor`, `fullness`, and one of: `folds: {count, depth, jitter}` hangs from y = 0 downwards (a curtain), `on_surface` with `from` and `turn` falls onto the parts built before (a blanket, a table cloth) |
+
+`cushion` and `drape` are not drawn but simulated: threads, weight, filling, what
+lies below. Wrinkles come from cloth that is longer than its place, so ask for
+them with `fullness` and `seam`. The same recipe always falls the same way.
+Examples: `examples/models/room/sofa.json`, `curtain.json`.
 
 **Nodes of `sdf` and `body`.** `mirror: true` adds the twin across x = 0. A
 place is `[x,y,z]`, a joint's name, or `["joint", x,y,z]` for a spot that far
@@ -119,7 +126,12 @@ normal, so there are no seams and no UVs to care about. A graph with an
 `emissive` output gives the model an emissive map.
 
 `{ "gradient": [colour, ...], "roughness", "emissive" }` is not baked: foliage,
-teeth, eyes. The ramp runs from the base of each element to its tip.
+teeth, eyes, glass. The ramp runs from the base of each element to its tip, or
+with `"along": "x"|"y"|"z"` from one side of each part to the other.
+`"transparency": 0..1` makes it glass: it is drawn after everything solid and
+darkens nothing in the baked occlusion. A closed body is enough, only the side
+towards the viewer is drawn. Glass over a room needs a room: cut the body hollow
+(`coupe.json`), or stand a dark or lit box behind the pane (`street/window.json`).
 
 ## Clips
 `{ "name", "duration", "mirror": true, "tracks": [...] }`. A track names a

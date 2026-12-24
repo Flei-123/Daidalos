@@ -13,7 +13,8 @@ const ShapeEntry kShapes[] = {
     { "box", build_blockout },     { "cylinder", build_blockout }, { "stairs", build_blockout },
     { "arch", build_blockout },    { "wedge", build_blockout },    { "loft", build_loft },
     { "lathe", build_lathe },      { "sdf", build_sdf },           { "body", build_body },
-    { "membrane", build_membrane }, { "scatter", build_scatter },
+    { "membrane", build_membrane }, { "scatter", build_scatter },     { "cushion", build_cushion },
+    { "drape", build_drape },
 };
 
 } // namespace

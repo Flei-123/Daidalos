@@ -144,6 +144,8 @@ std::string material_json(const daigltf::Material &m) {
     if (m.emissive_image >= 0) out += ",\"emissiveTexture\":" + texture(m.emissive_image);
     out += ",\"emissiveFactor\":" + floats(m.emissive, 3);
     if (m.double_sided) out += ",\"doubleSided\":true";
+    if (m.transparency > 0)
+        out += ",\"extensions\":{\"KHR_materials_transmission\":{\"transmissionFactor\":" + fnum(m.transparency) + "}}";
     return out + "}";
 }
 
@@ -225,7 +227,14 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
     const std::string nodes = node_list(s, &roots, &has_lods);
     const std::string skins = skin_list(blob, s);
     const std::string animations = animation_list(blob, s);
-    for (const daigltf::Material &m : s.materials) add_item(materials, material_json(m));
+    std::string extensions;
+    if (has_lods) add_item(extensions, "\"MSFT_lod\"");
+    bool has_glass = false;
+    for (const daigltf::Material &m : s.materials) {
+        add_item(materials, material_json(m));
+        has_glass = has_glass || m.transparency > 0;
+    }
+    if (has_glass) add_item(extensions, "\"KHR_materials_transmission\"");
     for (size_t i = 0; i < s.images.size(); ++i) {
         const int v = blob.view(s.images[i].data(), s.images[i].size(), 0);
         add_item(images, "{\"bufferView\":" + std::to_string(v) + ",\"mimeType\":\"image/png\"}");
@@ -233,7 +242,7 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
     }
     pad_to_4(blob.bin, 0);
     return "{\"asset\":{\"version\":\"2.0\",\"generator\":\"daidalos\"}," +
-           std::string(has_lods ? "\"extensionsUsed\":[\"MSFT_lod\"]," : "") + "\"scene\":0,"
+           (extensions.empty() ? std::string() : "\"extensionsUsed\":[" + extensions + "],") + "\"scene\":0,"
            "\"scenes\":[{\"nodes\":[" + roots + "]}]" +
            section("nodes", nodes) + section("meshes", meshes) + section("materials", materials) +
            section("textures", textures) + section("images", images) + section("skins", skins) +

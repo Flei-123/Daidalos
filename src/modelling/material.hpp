@@ -37,6 +37,8 @@ struct Material {
     /* Gradient materials are not baked: their parts keep the generator's UVs
      * (u = shade, v = base to tip) into a small ramp texture. */
     std::vector<V3>    gradient;
+    int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
+    double             transparency = 0;   /* glass: gradient materials only */
 
     bool glows() const;
 };

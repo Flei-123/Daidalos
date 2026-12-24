@@ -41,6 +41,7 @@ struct Surface {
     Maps        maps;             /* empty size = no textures */
     double      roughness = 1, metallic = 1;
     V3          emissive = v3(0, 0, 0);
+    double      transparency = 0;
 };
 
 /* The model again with fewer triangles; textures come from the full one. */

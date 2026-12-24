@@ -32,6 +32,8 @@ bool build_lathe(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::s
 bool build_sdf(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_body(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_membrane(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_cushion(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_drape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 
 /* Turns a polygon shape into triangles after running spec["modifiers"]

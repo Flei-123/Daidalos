@@ -19,8 +19,9 @@ float stored_of(float light) {
     return light <= 0.0031308f ? light * 12.92f : 1.055f * pow_pos(light, 1.0f / 2.4f) - 0.055f;
 }
 
-/* Where the picture lies on the tile, in pixels of the tile. */
-struct Frame { float at, extent; };
+/* Where the picture lies along one axis, in pixels of the tile, before the whole
+ * is laid `repeat` times side by side. */
+struct Frame { float at, extent, tile, repeat; };
 
 /* The source pixels one target pixel covers along an axis, with their shares.
  * A tent at least one pixel wide on both sides: bilinear when it enlarges, an
@@ -28,8 +29,8 @@ struct Frame { float at, extent; };
 struct Reach { int first = 0; std::vector<float> share; };
 
 Reach reach_of(int target, const Frame &frame, int source_size) {
-    const float scale = (float)source_size / frame.extent, radius = std::max(1.0f, scale);
-    const float centre = ((float)target + 0.5f - frame.at) * scale;
+    const float scale = (float)source_size / frame.extent, radius = std::max(1.0f, scale * frame.repeat);
+    const float centre = (std::fmod(((float)target + 0.5f) * frame.repeat, frame.tile) - frame.at) * scale;
     Reach reach;
     if (centre < 0.0f || centre >= (float)source_size) return reach;      /* beside the picture */
     const int from = (int)std::floor(centre - radius), to = (int)std::floor(centre + radius);
@@ -89,8 +90,9 @@ void node_image(const Node &n, const NodeInputs &, const Graph &g, Image &out) {
     const int size = (int)g.resolution;
     out.reset(g.resolution, mask ? 1 : 3);
     const gputex::Picture &picture = *n.picture;      /* parse() refuses an image without one */
-    const Frame across = { param_of(n, "x") * (float)size, param_of(n, "width") * (float)size };
-    const Frame down = { param_of(n, "y") * (float)size, param_of(n, "height") * (float)size };
+    const float tile = (float)size, repeat = std::max(1.0f, std::round(param_of(n, "repeat")));
+    const Frame across = { param_of(n, "x") * tile, param_of(n, "width") * tile, tile, repeat };
+    const Frame down = { param_of(n, "y") * tile, param_of(n, "height") * tile, tile, repeat };
     if (across.extent <= 0.0f || down.extent <= 0.0f) return;
     const std::vector<float> narrow = fit_width(picture, reaches(across, g.resolution, picture.w), as_light);
     const std::vector<Reach> rows = reaches(down, g.resolution, picture.h);

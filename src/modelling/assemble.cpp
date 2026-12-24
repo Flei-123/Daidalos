@@ -101,6 +101,16 @@ Maps ramp(const Material &m) {
     return maps;
 }
 
+/* From the low to the high end of the piece: a lamp shade, a chimney. */
+void ramp_along(int axis, TriMesh &m) {
+    V3 lo, hi;
+    bounds(m, &lo, &hi);
+    auto at = [axis](V3 p) { return axis == 0 ? p.x : axis == 1 ? p.y : p.z; };
+    const double from = at(lo), length = std::max(1e-9, at(hi) - from);
+    m.uv.clear();
+    for (V3 p : m.pos) m.uv.push_back(Uv{ { 0.5f, static_cast<float>((at(p) - from) / length) } });
+}
+
 void gradient_surfaces(const std::vector<Piece> &pieces, Model &out) {
     std::map<std::string, std::pair<const Material *, TriMesh>> groups;
     for (const Piece &p : pieces) {
@@ -108,6 +118,7 @@ void gradient_surfaces(const std::vector<Piece> &pieces, Model &out) {
         auto &group = groups[p.material->name];
         group.first = p.material;
         TriMesh mesh = p.low;
+        if (p.material->ramp_axis >= 0) ramp_along(p.material->ramp_axis, mesh);
         if (mesh.uv.empty()) mesh.uv.assign(mesh.pos.size(), Uv{ { 0.5f, 0.5f } });
         append(group.second, mesh);
     }
@@ -120,6 +131,7 @@ void gradient_surfaces(const std::vector<Piece> &pieces, Model &out) {
         s.roughness = m.roughness;
         s.metallic = m.metallic;
         s.emissive = m.emissive;
+        s.transparency = m.transparency;
         out.surfaces.push_back(std::move(s));
     }
 }
@@ -143,6 +155,8 @@ void build_lods(const std::vector<double> &ratios, Model &out) {
             s.name = full.name;
             const size_t target = std::max<size_t>(4, std::llround(full.mesh.triangle_count() * ratio));
             s.mesh = level_of(full.mesh, target);
+            /* A surface without triangles is drawn as a stand-in cube. */
+            if (!s.mesh.triangle_count()) s.mesh = full.mesh;
             level.surfaces.push_back(std::move(s));
         }
         out.lods.push_back(std::move(level));
@@ -155,7 +169,8 @@ bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std:
     if (!skin_pieces(recipe, pieces, err)) return false;
     check_parts(pieces, out);
     TriMesh everything;
-    for (const Piece &p : pieces) append(everything, p.low);
+    for (const Piece &p : pieces)
+        if (p.material->transparency <= 0) append(everything, p.low);     /* glass darkens nothing behind it */
     const Bvh occluders(everything);
     if (!baked_surface(recipe, pieces, occluders, out, err)) return false;
     gradient_surfaces(pieces, out);
