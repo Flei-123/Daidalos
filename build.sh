@@ -419,6 +419,7 @@ Jwait
 echo "-- modelling core"
 CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_forms.cpp build/libdaidalos_model.a -o build/test_modelling_forms
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_pictures.cpp build/libdaidalos_model.a -o build/test_daitex_pictures

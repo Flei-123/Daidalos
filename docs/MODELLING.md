@@ -49,6 +49,8 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `displace` | `[{ "pattern": "fbm"\|"ridged"\|"cells", "scale", "amount", "octaves", "seed" }]` along normals |
 | `spiral` | instances around Y: `count`, `height`, `radius`, `scale`, `pitch` (each `[first,last]`), `angle_step`, `jitter`, `seed` |
 | `mirror` | adds the twin across x = 0, weights move to the twin joints |
+| `copies` | the part again at other places: `[[x,y,z], { "at", "rotate", "scale" }]` - wheels, table legs; runs after `at`/`rotate` and `spiral` |
+| `like` | name of an earlier part; whatever this part does not say itself comes from there |
 | `triangles` | budget; the detail stays in the normal map |
 | `bind` / `rigid` | joints that may move it (twins included) / one joint it follows |
 
@@ -56,12 +58,31 @@ rotation in the bind pose, so clip rotations are about model axes.
 | type | fields |
 |---|---|
 | `box` `cylinder` `stairs` `arch` `wedge` | `size`, `segments`, `steps`, `thickness`, `csg: [{op, shape, at}]` - the blockout shapes |
-| `loft` | `path` (points and/or joint names), `radius` (number, `[[at,r]]` or `[[at,rx,ry]]`), `rings`, `segments`, `twist` |
-| `lathe` | `profile: [[radius,height]]`, `segments` |
-| `sdf` | `cell`, `blend`, `nodes: [{shape: sphere\|capsule\|ellipsoid\|box, op: union\|subtract\|intersect, smooth, ...}]` |
+| `loft` | `path` (points and/or joint names), `radius` (number, `[[at,r]]` or `[[at,rx,ry]]`), `rings`, `segments`, `twist`; `closed` joins the end to the start (piping, a ring); `on_surface` with `direction` and `lift` lays the path onto the parts built before (trim, belts) |
+| `lathe` | `profile: [[radius,height]]`, `segments`; `closed` joins the profile's end to its start (a tyre) |
+| `sdf` | `cell`, `blend`, `nodes: [{shape, op: union\|subtract\|intersect, smooth, mirror, ...}]`, see below |
 | `body` | like `sdf`, plus a tapered capsule along every bone; `bones` picks joints (the bone ending there), `thickness` scales |
 | `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop` |
 | `scatter` | `element: needle\|cone\|leaf`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `span`, `seed` |
+
+**Nodes of `sdf` and `body`.** `mirror: true` adds the twin across x = 0. A
+place is `[x,y,z]`, a joint's name, or `["joint", x,y,z]` for a spot that far
+from the joint.
+
+| node | fields |
+|---|---|
+| `sphere` `ellipsoid` `box` | `at`, `radius` / `radii` / `half`, `round`, `rotate` |
+| `capsule` `cylinder` | `a`, `b`, `radius`, `radius_end` (capsule), `round` (cylinder) |
+| `muscle` | `a`, `b`, `radius`: thick in the middle, nothing at both ends |
+| `hull` | a body from its cross sections: `stations: [{ "at", "outline": [[a,b], ...] }]`, `axis`, `half`, `inflate` |
+
+A `hull` is the block for cars, boats, bottles, shoes. The outlines stand across
+`axis` (`z`: points are x,y; `x`: z,y; `y`: x,z), all with the same number of
+points, and change smoothly from station to station. A third number 1 makes a
+point a corner. `half` outlines run from the lower to the upper middle and are
+mirrored. Subtract a flat hull to cut an opening of any outline (a window), and
+use the same hull with a negative `inflate` for the glass behind it:
+`examples/models/coupe.json`.
 
 `loft`, `lathe` and the blockout shapes accept `modifiers`: `bevel`,
 `subdivide`, `solidify`, `array`, `mirror` (see `docs/BLOCKOUT.md`).
@@ -75,10 +96,19 @@ says which one and where; there is no other way to draw a pattern.
 |---|---|
 | `texture` | a template's name, or a `.daitex` path relative to the recipe |
 | `tile` | metres one repeat covers (default: the graph's `tiling_m`); the depth scales with it |
-| `along` | axis the texture's top points to, `x` `y` `z` (default `y`) |
+| `along` | axis the texture's top points to, `x` `y` `z` (default `y`), or a list of paths (points, joints) the pattern follows: `[["tail", "hip", "neck", "head"]]`, top towards the end; `_l` paths bring their twin |
 | `relief` | times the depth of the graph |
 | `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer |
-| `strength`, `mask` | how much and where: `mask: { up: [lo,hi], height: [lo,hi], noise_scale, noise }`; `up` is the normal's y, reverse the pair for undersides |
+| `raise` | metres this layer lies higher, negative digs in (a panel gap, a seam); goes to the normal map |
+| `strength`, `mask` | how much and where; all conditions of a mask multiply |
+
+| mask key | |
+|---|---|
+| `up` | `[lo,hi]` of the normal's y; reverse the pair for undersides |
+| `height` | `[lo,hi]` in metres |
+| `noise_scale`, `noise`, `seed` | patches of that size |
+| `within`, `soft` | a box `[[x,y,z],[x,y,z]]` that fades out over `soft` metres |
+| `lines` | near lines: `{ paths, width, soft, smooth, mirror, axis }`. With `axis` they are drawn onto the body from that direction (panel gaps), without it they lie in space (a seam, a vein beside a bone) |
 
 A photographed surface works the same way: `asset.import ... graph=true` writes a
 `.daitex` for it (`docs/ASSET_LIBRARY.md`).
@@ -105,6 +135,5 @@ between them by itself: up to three, each ratio smaller than the one before.
 ## Limits
 - The maps have no alpha: foliage is geometry, not cards.
 - No sculpting, no hand painted textures, no retopology by hand.
-- Textures are projected along the axes: scales point along one axis and do not
-  follow a bent neck.
+- Without `along` paths a texture is projected along the axes and does not follow a bent body.
 - Determinism holds per build (same binary, same machine architecture).

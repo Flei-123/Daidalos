@@ -3,6 +3,8 @@
 // relaxation pass and the simplifier take care of the triangle quality.
 #include "sdf.hpp"
 
+#include "dai_parallel.hpp"
+
 #include <cmath>
 #include <unordered_map>
 
@@ -13,6 +15,7 @@ namespace {
 const int kTets[6][4] = { { 0, 1, 3, 7 }, { 0, 3, 2, 7 }, { 0, 2, 6, 7 },
                           { 0, 6, 4, 7 }, { 0, 4, 5, 7 }, { 0, 5, 1, 7 } };
 const int kBlock = 6;          /* grid points per skip block and axis */
+const int kVertexBlock = 512;  /* vertices handed to a core at a time */
 const int kMaxAxis = 640;      /* bounds memory: 640^3 floats is already 1 GB */
 
 struct Grid {
@@ -130,13 +133,13 @@ void relax(const Field &f, TriMesh &m, double cell, int rounds) {
                 sum[a] = add(sum[a], m.pos[b]); ++count[a];
                 sum[b] = add(sum[b], m.pos[a]); ++count[b];
             }
-        for (size_t i = 0; i < m.pos.size(); ++i) {
-            if (!count[i]) continue;
+        daipar::for_rows((int)m.pos.size(), [&](int i) {
+            if (!count[i]) return;
             V3 p = lerp(m.pos[i], mul(sum[i], 1.0 / count[i]), 0.6);
             const double d = f.eval(p);
             if (std::fabs(d) < cell) p = sub(p, mul(f.gradient(p), d));
             m.pos[i] = p;
-        }
+        }, kVertexBlock);
     }
 }
 
@@ -157,9 +160,10 @@ TriMesh polygonise(const Field &field, double cell) {
     g.n[1] = static_cast<int>(std::ceil((hi.y - lo.y) / g.cell)) + 6;
     g.n[2] = static_cast<int>(std::ceil((hi.z - lo.z) / g.cell)) + 6;
     g.value.assign(static_cast<size_t>(g.n[0]) * g.n[1] * g.n[2], 1.0f);
-    for (int z = 0; z < g.n[2]; z += kBlock)
+    daipar::for_rows((g.n[2] + kBlock - 1) / kBlock, [&](int layer) {
         for (int y = 0; y < g.n[1]; y += kBlock)
-            for (int x = 0; x < g.n[0]; x += kBlock) sample_block(field, g, x, y, z);
+            for (int x = 0; x < g.n[0]; x += kBlock) sample_block(field, g, x, y, layer * kBlock);
+    }, 1);
 
     Mesher mesher{ g, out, {} };
     for (int z = 0; z + 1 < g.n[2]; ++z)
@@ -167,8 +171,8 @@ TriMesh polygonise(const Field &field, double cell) {
             for (int x = 0; x + 1 < g.n[0]; ++x) mesher.cube(x, y, z);
 
     relax(field, out, g.cell, 3);
-    out.nrm.reserve(out.pos.size());
-    for (const V3 &p : out.pos) out.nrm.push_back(field.gradient(p));
+    out.nrm.resize(out.pos.size());
+    daipar::for_rows((int)out.pos.size(), [&](int i) { out.nrm[i] = field.gradient(out.pos[i]); }, kVertexBlock);
     return out;
 }
 

@@ -11,6 +11,7 @@ struct Path {
     std::vector<V3>  points;
     std::vector<int> joints;    /* per point, -1 where it is a plain coordinate */
     bool             smooth = false;
+    bool             closed = false;   /* the last point is the first one again */
 
     double length() const;
     V3     position(double u) const;   /* u in 0..1 along the arc length */
@@ -23,7 +24,11 @@ private:
     void locate(double u, size_t *segment, double *t) const;
 };
 
-/* A list of [x,y,z] and joint names. */
+/* [x,y,z], the name of a joint, or [joint, x,y,z] for a place that far from it.
+ * `joint` becomes -1 for a plain coordinate. */
+bool read_point(const Json *v, const Skeleton &skeleton, V3 *pos, int *joint, std::string *err);
+
+/* A list of such points. */
 bool read_path(const Json *list, const Skeleton &skeleton, Path &out, std::string *err);
 
 /* Keeps the four strongest of `count` joint/weight pairs, normalised. */

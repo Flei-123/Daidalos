@@ -49,12 +49,14 @@ V3 Path::position(double u) const {
     locate(u, &s, &t);
     if (!smooth) return lerp(points[s], points[s + 1], t);
     const size_t last = points.size() - 1;
-    return catmull_rom(points[s ? s - 1 : 0], points[s], points[s + 1], points[std::min(last, s + 2)], t);
+    const size_t before = s ? s - 1 : closed ? last - 1 : 0, after = s + 2 <= last ? s + 2 : closed ? 1 : last;
+    return catmull_rom(points[before], points[s], points[s + 1], points[after], t);
 }
 
 V3 Path::tangent(double u) const {
     const double e = 1e-3;
-    const V3 d = sub(position(std::min(1.0, u + e)), position(std::max(0.0, u - e)));
+    const double next = u + e <= 1 ? u + e : closed ? u + e - 1 : 1, last = u - e >= 0 ? u - e : closed ? u - e + 1 : 0;
+    const V3 d = sub(position(next), position(last));
     return normalise(d);
 }
 
@@ -113,22 +115,29 @@ Weights blend_weights(const Weights &a, const Weights &b, double t) {
     return pick_weights(joint, w, 8);
 }
 
+bool read_point(const Json *v, const Skeleton &skeleton, V3 *pos, int *joint, std::string *err) {
+    *joint = -1;
+    const bool list = v && v->type == Json::ARRAY;
+    if (list && v->size() == 3 && v->at(0)->type == Json::NUMBER) {
+        *pos = vector3(v, *pos);
+        return true;
+    }
+    const Json *name = list && v->size() == 4 ? v->at(0) : v;
+    if (!name || name->type != Json::STRING) return fail(err, "a point is [x,y,z], a joint name or [joint, x,y,z]");
+    *joint = skeleton.find(name->str);
+    if (*joint < 0) return fail(err, "a point names the unknown joint " + name->str);
+    *pos = skeleton.joints[*joint].pos;
+    if (list) *pos = add(*pos, v3(v->at(1)->num(), v->at(2)->num(), v->at(3)->num()));
+    return true;
+}
+
 bool read_path(const Json *list, const Skeleton &skeleton, Path &out, std::string *err) {
     if (!list || list->type != Json::ARRAY || list->size() < 2)
         return fail(err, "a path needs at least two points or joint names");
     for (size_t i = 0; i < list->size(); ++i) {
-        const Json *p = list->at(i);
-        int joint = -1;
         V3 pos = v3(0, 0, 0);
-        if (p->type == Json::STRING) {
-            joint = skeleton.find(p->str);
-            if (joint < 0) return fail(err, "path names the unknown joint " + p->str);
-            pos = skeleton.joints[joint].pos;
-        } else if (p->type == Json::ARRAY && p->size() == 3) {
-            pos = vector3(p, pos);
-        } else {
-            return fail(err, "a path point must be [x,y,z] or a joint name");
-        }
+        int joint;
+        if (!read_point(list->at(i), skeleton, &pos, &joint, err)) return false;
         out.points.push_back(pos);
         out.joints.push_back(joint);
     }

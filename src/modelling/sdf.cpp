@@ -21,6 +21,22 @@ double capsule_distance(V3 p, const SdfNode &n) {
     return (std::sqrt(x2 * a2 * il2) + y * rr) * il2 - n.ra;
 }
 
+/* Flat ends, with an edge rounded by rb. */
+double cylinder_distance(V3 p, const SdfNode &n) {
+    const V3 axis = sub(n.b, n.a), dir = normalise(axis), q = sub(p, n.a);
+    const double along = dot(q, dir), out = length(sub(q, mul(dir, along)));
+    const double dr = out - n.ra + n.rb, da = std::fmax(-along, along - length(axis)) + n.rb;
+    return std::hypot(std::fmax(dr, 0), std::fmax(da, 0)) + std::fmin(std::fmax(dr, da), 0.0) - n.rb;
+}
+
+/* A muscle's belly: thickest in the middle, running out at both ends. */
+double spindle_distance(V3 p, const SdfNode &n) {
+    const V3 axis = sub(n.b, n.a), q = sub(p, n.a);
+    const double l2 = std::fmax(dot(axis, axis), 1e-12);
+    const double t = std::fmax(0.0, std::fmin(1.0, dot(q, axis) / l2)), s = 2 * t - 1;
+    return length(sub(q, mul(axis, t))) - n.ra * std::fmax(0.0, 1 - s * s);
+}
+
 /* Query point in the node's own frame: the inverse of rotate_euler. */
 V3 local(V3 p, const SdfNode &n) {
     const V3 q = sub(p, n.a);
@@ -31,9 +47,13 @@ V3 local(V3 p, const SdfNode &n) {
 }
 
 double node_distance(V3 p, const SdfNode &n) {
+    if (n.twin) p.x = -p.x;
     switch (n.kind) {
     case SdfKind::Sphere: return length(sub(p, n.a)) - n.ra;
     case SdfKind::Capsule: return capsule_distance(p, n);
+    case SdfKind::Cylinder: return cylinder_distance(p, n);
+    case SdfKind::Spindle: return spindle_distance(p, n);
+    case SdfKind::Hull: return n.hull->distance(p);
     case SdfKind::Ellipsoid: {
         const V3 q = local(p, n);
         const double k0 = length(v3(q.x / n.radii.x, q.y / n.radii.y, q.z / n.radii.z));
@@ -67,11 +87,20 @@ double combine(double acc, double d, const SdfNode &n) {
     return acc;
 }
 
+/* A hull costs a walk around its outline: skip it where combine() would only
+ * hand `acc` back. */
+bool out_of_reach(double acc, V3 p, const SdfNode &n) {
+    if (!n.hull || n.op == SdfOp::Intersect) return false;
+    if (n.twin) p.x = -p.x;
+    return n.hull->box_distance(p) > (n.op == SdfOp::Union ? acc : -acc) + n.smooth;
+}
+
 } // namespace
 
 double Field::eval(V3 p) const {
     double acc = 1e9;
-    for (const SdfNode &n : nodes) acc = combine(acc, node_distance(p, n), n);
+    for (const SdfNode &n : nodes)
+        if (!out_of_reach(acc, p, n)) acc = combine(acc, node_distance(p, n), n);
     return offset ? acc - offset(p) : acc;
 }
 
@@ -86,15 +115,29 @@ V3 Field::gradient(V3 p) const {
 
 void Field::bounds(V3 *lo, V3 *hi) const {
     V3 a = v3(1e30, 1e30, 1e30), b = v3(-1e30, -1e30, -1e30);
+    bool twin = false;
     auto grow = [&](V3 c, V3 r) {
+        if (twin) c.x = -c.x;
         a = v3(std::fmin(a.x, c.x - r.x), std::fmin(a.y, c.y - r.y), std::fmin(a.z, c.z - r.z));
         b = v3(std::fmax(b.x, c.x + r.x), std::fmax(b.y, c.y + r.y), std::fmax(b.z, c.z + r.z));
     };
     for (const SdfNode &n : nodes) {
         if (n.op != SdfOp::Union) continue;
         const double pad = n.smooth * 0.5;
+        twin = n.twin;
         switch (n.kind) {
         case SdfKind::Sphere: grow(n.a, v3(n.ra + pad, n.ra + pad, n.ra + pad)); break;
+        case SdfKind::Hull: {
+            V3 lo, hi;
+            n.hull->bounds(&lo, &hi);
+            grow(lerp(lo, hi, 0.5), add(mul(sub(hi, lo), 0.5), v3(pad, pad, pad)));
+            break;
+        }
+        case SdfKind::Cylinder:
+        case SdfKind::Spindle:
+            grow(n.a, v3(n.ra + pad, n.ra + pad, n.ra + pad));
+            grow(n.b, v3(n.ra + pad, n.ra + pad, n.ra + pad));
+            break;
         case SdfKind::Capsule:
             grow(n.a, v3(n.ra + pad, n.ra + pad, n.ra + pad));
             grow(n.b, v3(n.rb + pad, n.rb + pad, n.rb + pad));

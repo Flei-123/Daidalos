@@ -3,24 +3,28 @@
 #ifndef DAI_MODELLING_SDF_HPP
 #define DAI_MODELLING_SDF_HPP
 
+#include "hull.hpp"
 #include "mesh.hpp"
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 namespace daimodel {
 
-enum class SdfKind { Sphere, Ellipsoid, Capsule, Box };
+enum class SdfKind { Sphere, Capsule, Ellipsoid, Box, Cylinder, Spindle, Hull };
 enum class SdfOp { Union, Subtract, Intersect };
 
 struct SdfNode {
     SdfKind kind = SdfKind::Sphere;
     SdfOp   op = SdfOp::Union;
-    V3      a, b;                  /* centre | capsule ends */
+    V3      a, b;                  /* centre | ends */
     V3      radii = v3(1, 1, 1);   /* ellipsoid radii | box half size */
     V3      rotate;                /* euler degrees, ellipsoid and box */
-    double  ra = 1, rb = 1;        /* sphere radius | capsule end radii | box rounding */
+    double  ra = 1, rb = 1;        /* sphere, cylinder, spindle: radius | capsule: end radii | box: rounding */
+    std::shared_ptr<const Hull> hull;
     double  smooth = 0;            /* blend distance in metres */
+    bool    twin = false;          /* the same shape across x = 0 */
 };
 
 struct Field {

@@ -3,44 +3,72 @@
 #include "shapes.hpp"
 
 #include "displace.hpp"
+#include "path.hpp"
 #include "sdf.hpp"
+
+#include <memory>
 
 namespace daimodel {
 
 namespace {
 
-bool read_node(const Json &j, double smooth, SdfNode &n, std::string *err) {
+bool read_place(const Json &j, const char *key, const Skeleton &sk, V3 fallback, V3 *out, std::string *err) {
+    *out = fallback;
+    int joint;
+    return !j.get(key) || read_point(j.get(key), sk, out, &joint, err);
+}
+
+bool read_ends(const Json &j, const Skeleton &sk, SdfNode &n, std::string *err) {
+    return read_place(j, "a", sk, v3(0, 0, 0), &n.a, err) && read_place(j, "b", sk, v3(0, 1, 0), &n.b, err);
+}
+
+bool read_node(const Json &j, double smooth, const Skeleton &sk, SdfNode &n, std::string *err) {
     const std::string type = text(j, "shape", "sphere");
     const std::string op = text(j, "op", "union");
     n.op = op == "subtract" ? SdfOp::Subtract : op == "intersect" ? SdfOp::Intersect : SdfOp::Union;
     n.smooth = number(j, "smooth", smooth);
     if (type == "sphere") {
         n.kind = SdfKind::Sphere;
-        n.a = vector3(j, "at", v3(0, 0, 0));
         n.ra = number(j, "radius", 0.5);
-    } else if (type == "capsule") {
+        return read_place(j, "at", sk, v3(0, 0, 0), &n.a, err);
+    }
+    if (type == "capsule") {
         n.kind = SdfKind::Capsule;
-        n.a = vector3(j, "a", v3(0, 0, 0));
-        n.b = vector3(j, "b", v3(0, 1, 0));
         n.ra = number(j, "radius", 0.2);
         n.rb = number(j, "radius_end", n.ra);
-    } else if (type == "ellipsoid" || type == "box") {
+        return read_ends(j, sk, n, err);
+    }
+    if (type == "cylinder" || type == "muscle") {
+        n.kind = type == "muscle" ? SdfKind::Spindle : SdfKind::Cylinder;
+        n.ra = number(j, "radius", 0.2);
+        n.rb = number(j, "round", 0);
+        return read_ends(j, sk, n, err);
+    }
+    if (type == "ellipsoid" || type == "box") {
         n.kind = type == "box" ? SdfKind::Box : SdfKind::Ellipsoid;
-        n.a = vector3(j, "at", v3(0, 0, 0));
         n.radii = vector3(j, type == "box" ? "half" : "radii", v3(0.5, 0.5, 0.5));
         n.ra = number(j, "round", 0);
         n.rotate = vector3(j, "rotate", v3(0, 0, 0));
-    } else {
-        return fail(err, "unknown sdf shape \"" + type + "\"");
+        return read_place(j, "at", sk, v3(0, 0, 0), &n.a, err);
     }
-    return true;
+    if (type == "hull") {
+        auto hull = std::make_shared<Hull>();
+        if (!Hull::read(j, *hull, err)) return false;
+        n.kind = SdfKind::Hull;
+        n.hull = hull;
+        return true;
+    }
+    return fail(err, "unknown sdf shape \"" + type + "\"");
 }
 
-bool read_nodes(const Json &spec, Field &field, std::string *err) {
+bool read_nodes(const Json &spec, const Skeleton &sk, Field &field, std::string *err) {
     const Json *list = spec.get("nodes");
     for (size_t i = 0; list && i < list->size(); ++i) {
         SdfNode n;
-        if (!read_node(*list->at(i), number(spec, "blend", 0.1), n, err)) return false;
+        if (!read_node(*list->at(i), number(spec, "blend", 0.1), sk, n, err)) return false;
+        field.nodes.push_back(n);
+        if (!flag(*list->at(i), "mirror", false)) continue;
+        n.twin = true;
         field.nodes.push_back(n);
     }
     return true;
@@ -73,7 +101,7 @@ std::vector<bool> selected_joints(const Json &spec, const Skeleton &sk, std::str
 
 bool build_sdf(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Field field;
-    if (!read_nodes(spec, field, err)) return false;
+    if (!read_nodes(spec, ctx.skeleton, field, err)) return false;
     return mesh_field(spec, ctx, field, out, err);
 }
 
@@ -98,7 +126,7 @@ bool build_body(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::st
         n.smooth = blend;
         field.nodes.push_back(n);
     }
-    if (!read_nodes(spec, field, err)) return false;
+    if (!read_nodes(spec, ctx.skeleton, field, err)) return false;
     return mesh_field(spec, ctx, field, out, err);
 }
 

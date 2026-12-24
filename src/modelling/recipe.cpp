@@ -15,7 +15,7 @@ bool read_recipe(const Json &root, const std::string &base_dir, Recipe &out, std
     out.name = text(root, "name", "model");
     if (const Json *sk = root.get("skeleton"))
         if (!read_skeleton(*sk, out.skeleton, err)) return false;
-    if (!read_materials(root.get("materials"), base_dir, out.materials, err)) return false;
+    if (!read_materials(root.get("materials"), base_dir, out.skeleton, out.materials, err)) return false;
     if (!read_clips(root.get("clips"), out.skeleton, out.clips, err)) return false;
     out.parts = root.get("parts");
     if (!out.parts || !out.parts->size()) return fail(err, "the recipe has no parts");

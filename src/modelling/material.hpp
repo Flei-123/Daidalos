@@ -4,6 +4,8 @@
 #ifndef DAI_MODELLING_MATERIAL_HPP
 #define DAI_MODELLING_MATERIAL_HPP
 
+#include "flow.hpp"
+#include "mask.hpp"
 #include "texture.hpp"
 
 #include <map>
@@ -12,22 +14,16 @@
 
 namespace daimodel {
 
-struct Mask {
-    bool     up = false, height = false, noise = false;
-    double   up_lo = 0, up_hi = 1;        /* normal.y range         */
-    double   y_lo = 0, y_hi = 1;          /* object space height    */
-    double   noise_lo = 0, noise_hi = 1, noise_scale = 1;
-    uint32_t seed = 1;
-};
-
 struct Layer {
     std::shared_ptr<const Texture> texture;   /* none = the plain values below */
     Projection projection;
+    Flow       flow;                      /* paths the pattern runs along, or empty */
     double     relief = 1;                /* times the texture's own depth */
     V3         tint = v3(1, 1, 1);        /* times the texture's colour    */
     bool       has_color = false;
     V3         color = v3(1, 1, 1);
     double     roughness = -1, metallic = -1;   /* -1 = leave as it is     */
+    double     raise = 0;                 /* metres; negative digs in      */
     double     strength = 1;
     Mask       mask;
 };
@@ -48,8 +44,8 @@ struct Material {
 Sample evaluate(const Material &m, V3 p, V3 normal, double texel);
 
 /* `base_dir` is where relative .daitex paths start. */
-bool read_materials(const Json *table, const std::string &base_dir, std::map<std::string, Material> &out,
-                    std::string *err);
+bool read_materials(const Json *table, const std::string &base_dir, const Skeleton &skeleton,
+                    std::map<std::string, Material> &out, std::string *err);
 
 } // namespace daimodel
 

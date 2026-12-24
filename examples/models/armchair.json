@@ -1,0 +1,87 @@
+{
+  "name": "armchair",
+  "materials": {
+    "leather": {
+      "layers": [
+        { "texture": "textures/leather.daitex" },
+        { "color": [0.16, 0.07, 0.04], "strength": 0.55, "mask": { "up": [-0.1, -0.7] } },
+        { "strength": 0.7, "color": [0.1, 0.045, 0.025], "raise": -0.004,
+          "mask": { "lines": { "axis": "z", "mirror": true, "width": 0.0015, "soft": 0.004,
+            "paths": [ [[0.12, 0.44, 0], [0.12, 0.9, 0]] ] } } }
+      ]
+    },
+    "cushion_leather": {
+      "layers": [
+        { "texture": "textures/leather.daitex", "tint": [1.08, 1.05, 1.03] },
+        { "color": [0.16, 0.07, 0.04], "strength": 0.5, "mask": { "up": [0.0, -0.6] } }
+      ]
+    },
+    "piping": { "layers": [ { "texture": "textures/leather.daitex", "tint": [0.62, 0.58, 0.55] } ] },
+    "wood": { "layers": [ { "texture": "textures/oiled_wood.daitex" } ] }
+  },
+  "parts": [
+    {
+      "name": "body", "material": "leather", "triangles": 5600,
+      "shape": {
+        "type": "sdf", "cell": 0.009, "blend": 0.012,
+        "nodes": [
+          { "shape": "box", "at": [0, 0.27, 0.0], "half": [0.36, 0.1, 0.36], "round": 0.02 },
+          { "shape": "box", "at": [0.38, 0.385, 0.01], "half": [0.07, 0.215, 0.38], "round": 0.03, "mirror": true, "smooth": 0.008 },
+          { "shape": "cylinder", "a": [0.385, 0.575, -0.34], "b": [0.385, 0.575, 0.39], "radius": 0.088, "round": 0.03, "mirror": true, "smooth": 0.03 },
+          { "shape": "box", "at": [0, 0.56, -0.345], "half": [0.35, 0.33, 0.075], "round": 0.05, "rotate": [-9, 0, 0], "smooth": 0.02 },
+          { "shape": "capsule", "a": [-0.29, 0.85, -0.4], "b": [0.29, 0.85, -0.4], "radius": 0.078, "smooth": 0.03 }
+        ]
+      }
+    },
+    {
+      "name": "back_cushion", "material": "cushion_leather", "triangles": 2400, "at": [0, 0.665, -0.235], "rotate": [-9, 0, 0],
+      "shape": {
+        "type": "sdf", "cell": 0.008, "blend": 0.03,
+        "nodes": [
+          { "shape": "box", "at": [0, 0, 0], "half": [0.285, 0.185, 0.05], "round": 0.03 },
+          { "shape": "ellipsoid", "at": [0, -0.02, 0.02], "radii": [0.27, 0.17, 0.078], "smooth": 0.03 },
+          { "shape": "ellipsoid", "at": [0, 0.03, 0.115], "radii": [0.03, 0.03, 0.035], "op": "subtract", "smooth": 0.045 },
+          { "shape": "ellipsoid", "at": [0.145, 0.03, 0.108], "radii": [0.03, 0.03, 0.035], "op": "subtract", "smooth": 0.045, "mirror": true }
+        ]
+      }
+    },
+    {
+      "name": "seat_cushion", "material": "cushion_leather", "triangles": 2400, "at": [0, 0.435, 0.075],
+      "shape": {
+        "type": "sdf", "cell": 0.008, "blend": 0.03,
+        "nodes": [
+          { "shape": "box", "at": [0, 0, 0], "half": [0.283, 0.068, 0.318], "round": 0.03 },
+          { "shape": "ellipsoid", "at": [0, 0.012, 0.0], "radii": [0.27, 0.088, 0.3], "smooth": 0.03 }
+        ]
+      }
+    },
+    {
+      "name": "seat_piping", "material": "piping",
+      "shape": { "type": "loft", "closed": true, "radius": 0.0055, "segments": 6, "rings": 72, "path": [[0.2742, 0, 0.2792], [0.2652, 0, 0.3002], [0.2442, 0, 0.3092], [-0.2442, 0, 0.3092], [-0.2652, 0, 0.3002], [-0.2742, 0, 0.2792], [-0.2742, 0, -0.2792], [-0.2652, 0, -0.3002], [-0.2442, 0, -0.3092], [0.2442, 0, -0.3092], [0.2652, 0, -0.3002], [0.2742, 0, -0.2792]] },
+      "copies": [ [0, 0.4942, 0.075], [0, 0.3758, 0.075] ]
+    },
+    {
+      "name": "back_piping", "material": "piping",
+      "shape": { "type": "loft", "closed": true, "radius": 0.0055, "segments": 6, "rings": 72, "path": [[0.2762, 0.1462, 0], [0.2672, 0.1672, 0], [0.2462, 0.1762, 0], [-0.2462, 0.1762, 0], [-0.2672, 0.1672, 0], [-0.2762, 0.1462, 0], [-0.2762, -0.1462, 0], [-0.2672, -0.1672, 0], [-0.2462, -0.1762, 0], [0.2462, -0.1762, 0], [0.2672, -0.1672, 0], [0.2762, -0.1462, 0]] },
+      "at": [0, 0.665, -0.235], "rotate": [-9, 0, 0], "copies": [ [0, 0, 0.0412] ]
+    },
+    {
+      "name": "arm_piping", "material": "piping",
+      "shape": { "type": "loft", "closed": true, "radius": 0.0055, "segments": 6, "rings": 64, "path": [[0.319,0.19,0],[0.319,0.24,0],[0.319,0.45,0],[0.307,0.545,0],[0.31,0.61,0],[0.345,0.644,0],[0.385,0.654,0],[0.425,0.644,0],[0.46,0.61,0],[0.463,0.545,0],[0.441,0.45,0],[0.441,0.24,0],[0.441,0.19,0],[0.425,0.18,0],[0.335,0.18,0]] }, "mirror": true, "at": [0, 0, 0.3815]
+    },
+    {
+      "name": "buttons", "material": "piping",
+      "shape": { "type": "lathe", "segments": 14, "profile": [[0, 0.007], [0.007, 0.0055], [0.012, 0.0015], [0.0125, -0.003], [0, -0.004]] },
+      "rotate": [81, 0, 0],
+      "copies": [ [0, 0.7, -0.165], [-0.145, 0.7, -0.17], [0.145, 0.7, -0.17] ]
+    },
+    {
+      "name": "legs", "material": "wood",
+      "shape": { "type": "loft", "path": [[0.3, 0.19, 0.3], [0.325, 0.0, 0.325]], "radius": [[0, 0.03], [1, 0.017]], "segments": 14, "rings": 4 },
+      "mirror": true,
+      "copies": [ [0, 0, 0], { "at": [0, 0, 0], "scale": [1, 1, -1] } ]
+    }
+  ],
+  "bake": { "size": 1024, "ao_rays": 24 },
+  "lods": [0.45, 0.16]
+}

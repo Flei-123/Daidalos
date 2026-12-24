@@ -46,6 +46,23 @@ TriMesh spiral(const TriMesh &source, const Json &spec) {
     return out;
 }
 
+/* The same thing again at other places: wheels, table legs, cushions. */
+bool copies(TriMesh &m, const Json &list, std::string *err) {
+    TriMesh out;
+    for (size_t i = 0; i < list.size(); ++i) {
+        const Json &spec = *list.at(i);
+        const bool place = spec.type == Json::OBJECT;
+        if (!place && spec.size() != 3) return fail(err, "copies are [x,y,z] or { at, rotate, scale }");
+        TriMesh copy = m;
+        transform(copy, place ? vector3(spec, "at", v3(0, 0, 0)) : vector3(&spec, v3(0, 0, 0)),
+                  place ? vector3(spec, "rotate", v3(0, 0, 0)) : v3(0, 0, 0),
+                  place ? vector3(spec, "scale", v3(1, 1, 1)) : v3(1, 1, 1));
+        append(out, copy);
+    }
+    m = out;
+    return true;
+}
+
 /* The twin across x = 0, bound to the twin joints. */
 TriMesh mirrored(const TriMesh &source, const Skeleton &sk) {
     TriMesh out = source;
@@ -88,7 +105,7 @@ const Json *displacement_of(const Json &shape, const Json &part) {
     return layers && layers->size() ? layers : nullptr;
 }
 
-void place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk) {
+bool place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk, std::string *err) {
     if (m.nrm.empty()) compute_normals(m, number(shape, "crease", kCrease));
     const Json *noise = displacement_of(shape, part);
     if (noise && !displaces_in_field(text(shape, "type"))) {
@@ -99,7 +116,10 @@ void place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk) 
         transform(m, vector3(*spec, "at", v3(0, 0, 0)), vector3(*spec, "rotate", v3(0, 0, 0)),
                   vector3(*spec, "scale", v3(1, 1, 1)));
     if (const Json *s = part.get("spiral")) m = spiral(m, *s);
+    const Json *list = part.get("copies");
+    if (list && list->size() && !copies(m, *list, err)) return false;
     if (flag(part, "mirror", false)) append(m, mirrored(m, sk));
+    return true;
 }
 
 bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, const Bvh *surface,
@@ -113,7 +133,7 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
     if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
     if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;
-    place(piece.high, shape, part, recipe.skeleton);
+    if (!place(piece.high, shape, part, recipe.skeleton, err)) return fail(err, piece.part + ": " + *err);
     piece.low = piece.high;
     const int budget = integer(shape, "triangles", integer(part, "triangles", 0));
     if (budget > 0 && piece.high.triangle_count() > static_cast<size_t>(budget)) {
@@ -123,6 +143,24 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     return read_binding(part, recipe.skeleton, piece, err);
 }
 
+/* "like" names an earlier part: what a part does not say itself, it takes from
+ * there. A part's own shape replaces the other's shapes and the other way round. */
+bool inherit(const Json &parts, size_t index, Json &out, std::string *err) {
+    out = *parts.at(index);
+    const std::string like = text(out, "like");
+    if (like.empty()) return true;
+    for (size_t i = 0; i < index; ++i) {
+        if (text(*parts.at(i), "name") != like) continue;
+        Json base;
+        if (!inherit(parts, i, base, err)) return false;
+        const bool shaped = out.get("shape") || out.get("shapes");
+        for (const daijson::Member &m : base.members)
+            if (!out.get(m.key.c_str()) && !(shaped && (m.key == "shape" || m.key == "shapes"))) out.members.push_back(m);
+        return true;
+    }
+    return fail(err, "part " + text(out, "name") + ": no earlier part is named " + like);
+}
+
 bool wants_surface(const Json &shape) { return flag(shape, "on_surface", false); }
 
 } // namespace
@@ -130,7 +168,8 @@ bool wants_surface(const Json &shape) { return flag(shape, "on_surface", false);
 bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *err) {
     TriMesh so_far;                       /* what scattered elements sit on */
     for (size_t i = 0; i < recipe.parts->size(); ++i) {
-        const Json &part = *recipe.parts->at(i);
+        Json part;
+        if (!inherit(*recipe.parts, i, part, err)) return false;
         const Json *list = part.get("shapes");
         const size_t count = list ? list->size() : 1;
         for (size_t s = 0; s < count; ++s) {
