@@ -1,6 +1,6 @@
 /* dai_effects.h - screen space effects and spot light shadows of the renderer.
  *
- * Bloom, contact occlusion, floor reflections, spot light shadows, edge smoothing,
+ * Bloom, light shafts, contact occlusion, floor reflections, spot light shadows, edge smoothing,
  * depth of field and night vision. Everything here works on linear scene light
  * BEFORE the one tone mapping pass; grain, vignette, aberration and
  * scanlines work on the finished picture and live in dai_postfx.
@@ -9,11 +9,11 @@
  * renderer drew before these effects existed. Enabled, every effect left at
  * AUTO follows dai_render_quality(); naming a mode overrides the level.
  *
- *            occlusion  floor reflections  spot shadows  antialias  bloom
- *   LOW      -          -                  -             -          -
- *   MEDIUM   SSAO       -                  2             FXAA       yes
- *   HIGH     GTAO       -                  4             TAA        yes
- *   ULTRA    GTAO       yes                4, finer      TAA        yes
+ *            occlusion  floor reflections  spot shadows  antialias  bloom  light shafts
+ *   LOW      -          -                  -             -          -      -
+ *   MEDIUM   SSAO       -                  2             FXAA       yes    -
+ *   HIGH     GTAO       -                  4             TAA        yes    yes
+ *   ULTRA    GTAO       yes                4, finer      TAA        yes    yes
  *
  * Depth of field and night vision are a look, not a level: AUTO is off.
  */
@@ -62,6 +62,10 @@ typedef struct dai_effects {
 
     int   bloom;               /* dai_effect_switch: glow around bright light  */
     float bloom_strength;      /* 0 -> 1, what a clean lens scatters           */
+
+    int   light_shafts;        /* dai_effect_switch: sun and lamps light the
+                                * fog, which without them is evenly grey       */
+    float shaft_strength;      /* 0 -> 1                                       */
 
     int   depth_of_field;      /* dai_effect_switch: blurs behind the focus    */
     float focus_distance;      /* metres that are sharp, 0 -> 3                */

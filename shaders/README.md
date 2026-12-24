@@ -11,7 +11,7 @@ Shared code is in `include/`.
 | `water.*` | the lake |
 | `sky.*`, `particle.*` | sky and particles |
 | `tonemap.frag` | the only exposure, tone curve and gamma |
-| `occlusion*.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |
+| `occlusion.frag`, `light_shafts.frag`, `noise_blur.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |
 | `bloom_*.frag` | the glow of bright light, mixed in by `tonemap.frag` |
 | `antialias.frag` | edge smoothing after it |
 | `reflection_filter.frag` | reflection probes, blurred by roughness |

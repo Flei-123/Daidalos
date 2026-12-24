@@ -27,7 +27,7 @@ ORIGIN OF THE RENDER EFFECTS
 ----------------------------
 The render effects (include/dai_effects.h, src/rhi_vulkan_effects.cpp,
 src/rhi_vulkan_antialias.cpp, src/rhi_vulkan_spot_shadow.cpp and the shaders
-occlusion, occlusion_blur, surface_effects, lens and antialias, and the mirror
+occlusion, noise_blur, surface_effects, lens and antialias, and the mirror
 term in shaders/include/lighting.glsl) are modelled on the render layer of the
 game HOTEL by Patric, licensed GPL-3.0-or-later. They were rewritten for this
 renderer.

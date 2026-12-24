@@ -25,6 +25,8 @@ const Field kFields[] = {
     { "shadow_extent", nullptr, &dai_environment::shadow_extent },
     { "fog", nullptr, &dai_environment::fog },
     { "fog_color", &dai_environment::fog_color, nullptr },
+    { "ground_fog", nullptr, &dai_environment::ground_fog },
+    { "ground_fog_height", nullptr, &dai_environment::ground_fog_height },
     { "sky_turn", nullptr, &dai_environment::sky_turn },
     { "sky_brightness", nullptr, &dai_environment::sky_brightness },
 };
@@ -73,6 +75,7 @@ dai_environment dai_environment_default(void) {
     env.shadow_extent = 24.0f;
     env.fog = 0.0022f;
     env.fog_color = dai_vec3{ 0.55f, 0.63f, 0.74f };
+    env.ground_fog_height = 1.0f;
     env.sky_brightness = 1.0f;
     return env;
 }

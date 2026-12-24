@@ -101,6 +101,7 @@ test_baked_light
 test_reflection_probes
 test_glass
 test_bloom
+test_fog
 test_sky
 test_normal_map
 test_texture_memory

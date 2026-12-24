@@ -6,5 +6,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 
 - `frame.glsl` - per frame uniforms, mirrors `FrameUBO` in `src/rhi_vulkan.hpp`
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
+- `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
+- `pyramid.glsl` - reading the levels of the bloom
 - `sky.glsl` - the procedural sky colour (sky pass and reflections)
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`

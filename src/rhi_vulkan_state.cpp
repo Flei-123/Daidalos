@@ -179,6 +179,12 @@ void dai_render_fog(dai_renderer *r, float density, dai_vec3 color) {
     r->fog_color[0]=color.x; r->fog_color[1]=color.y; r->fog_color[2]=color.z;
 }
 
+void dai_render_ground_fog(dai_renderer *r, float density, float height) {
+    if (!r) return;
+    r->ground_fog = std::max(density, 0.0f);
+    r->ground_fog_height = std::max(height, 0.05f);
+}
+
 void dai_render_shadow_extent(dai_renderer *r, float radius) { if (r && radius > 0.1f) r->shadow_radius = radius; }
 void dai_render_exposure(dai_renderer *r, float e) { if (r && e > 0.0f) r->exposure = e; }
 

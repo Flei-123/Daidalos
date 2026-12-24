@@ -73,6 +73,7 @@ struct FrameUBO {
     float probe_scale[4];   // metres to texture coordinates; w = spacing
     float reflections[4];   // x = reflection probes, y = their roughest level, z = 1 while one is taken
     float sky_picture[4];   // x = brightness (0 = painted sky), y = turn in rounds, z = the sun is brighter, 0 = none
+    float ground_fog[4];    // x = density at y = 0, y = 1 / metres in which it falls to a third
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -330,6 +331,7 @@ struct dai_renderer {
     float ambient = 0.30f;
     float fog_color[3] = { 0.55f, 0.63f, 0.74f };
     float fog_density = 0.0022f;
+    float ground_fog = 0.0f, ground_fog_height = 1.0f;
     float exposure = 0.55f;
     float clear[3] = { 0.07f, 0.08f, 0.10f };
     // The rectangle the WORLD pass draws into (pixels). 0 size = the whole

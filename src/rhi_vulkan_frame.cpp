@@ -63,6 +63,8 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.sun_color[3] = 1.0f / (float)r->shadow_size;
     u.sky_color[3] = r->ambient;
     u.ground_color[3] = r->fog_density;
+    u.ground_fog[0] = r->ground_fog;
+    u.ground_fog[1] = 1.0f / r->ground_fog_height;
     u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
     u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
     u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;

@@ -474,6 +474,9 @@ DAI_API void dai_render_clear_color(dai_renderer *r, float rr, float gg, float b
 DAI_API void dai_render_sky(dai_renderer *r, int enabled);
 /* density 0 disables distance fog. */
 DAI_API void dai_render_fog(dai_renderer *r, float density, dai_vec3 color);
+/* A layer of the same colour on the ground: `density` per metre at y = 0, a
+ * third of it `height` metres above. density 0 (the default) removes it. */
+DAI_API void dai_render_ground_fog(dai_renderer *r, float density, float height);
 /* Radius of the world the shadow map covers, centred on the camera target. */
 DAI_API void dai_render_shadow_extent(dai_renderer *r, float radius);
 DAI_API void dai_render_exposure(dai_renderer *r, float exposure);

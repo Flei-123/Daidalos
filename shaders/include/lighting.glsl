@@ -4,6 +4,7 @@
 
 #include "baked_light.glsl"
 #include "reflection_probes.glsl"
+#include "fog.glsl"
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
@@ -274,8 +275,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
 
 // `cover` is how much of the pixel the colour stands for, 1 for anything solid.
 vec3 apply_fog(vec3 color, vec3 world, float cover) {
-    float density = F.ground_color.w;
-    if (density <= 0.0) return color;
-    float d = length(F.cam_pos.xyz - world) * density;
-    return mix(color, F.fog_color.rgb * cover, clamp(1.0 - exp(-d * d), 0.0, 1.0));
+    vec3 way = world - F.cam_pos.xyz;
+    float metres = max(length(way), 1e-4);
+    return mix(F.fog_color.rgb * cover, color, clear_air(way / metres, metres));
 }

@@ -13,7 +13,7 @@
 #include "rhi_vulkan.hpp"
 
 enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, PASS_ANTIALIAS, PASS_BLOOM_DOWN, PASS_BLOOM_UP,
-                  PASS_COUNT };
+                  PASS_SHAFTS, PASS_SHAFTS_BLUR, PASS_COUNT };
 
 // Each level is half the one before. Six reach across a third of the picture.
 const uint32_t kBloomLevels = 6;
@@ -32,6 +32,7 @@ struct dai_scene_effects {
     Image depth;                    // resolved; unused without multisampling
     Image surface, surface_ms;      // normal and reflectance of the scene pass
     Image occlusion_raw, occlusion; // half size
+    Image shafts_raw, shafts;       // half size
     Image scene;                    // the HDR image the passes swap with r->hdr
     Image picture;                  // tone mapped, before edge smoothing
     Image bloom_down[kBloomLevels], bloom_up[kBloomLevels - 1];
@@ -78,13 +79,13 @@ void vk_antialias_jitter(dai_renderer *r, Mat4 *viewproj);
 // The smoothed, tone mapped picture, or null when edge smoothing is off.
 const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit);
 
-// Runs one pass over every world view. `inputs` become bindings 0..3; missing
+// Runs one pass over every world view. `inputs` become bindings 0..4; missing
 // ones are filled with the default texture. `divisor` is 2 for half size. A pass
 // that runs more than once in a frame needs a `slot` for each run.
 struct EffectRun {
     EffectPass pass;
     const Image *target;
-    VkImageView inputs[4] = {};
+    VkImageView inputs[5] = {};
     EffectPush push{};
     uint32_t divisor = 1;
     uint32_t slot = pass;

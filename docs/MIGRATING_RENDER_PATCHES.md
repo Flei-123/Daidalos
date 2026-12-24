@@ -21,7 +21,7 @@ deleted. It describes the copy of 2026-10-03; newer changes are not covered.
 
 | shader | replaced by |
 |---|---|
-| `post_ao.frag` | `occlusion.frag`, `occlusion_blur.frag` |
+| `post_ao.frag` | `occlusion.frag`, `noise_blur.frag` |
 | `post_main.frag` | `surface_effects.frag` (occlusion, reflections), `lens.frag` (depth of field, Purkinje), `tonemap.frag`, `bloom_down.frag`, `bloom_up.frag`, `post_comp.frag` (vignette, grain, aberration) |
 | `post_bright.frag`, `post_blur.frag` | the engine's files of the same name |
 | `post_fxaa.frag` | `antialias.frag` |

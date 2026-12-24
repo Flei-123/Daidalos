@@ -128,7 +128,7 @@ void main() {
     vec3 N = normal_at(pixel, at);
     vec2 origin = vec2(pixel) + 0.5;
     if (dot(N, view_direction(origin, P.view)) < 0.0) N = -N;
-    // a 4x4 pattern, exactly what occlusion_blur.frag averages away
+    // a 4x4 pattern, exactly what noise_blur.frag averages away
     float noise = interleaved_noise(mod(floor(gl_FragCoord.xy), 4.0));
     // lifted off the surface, or depth precision shades distant flat walls
     vec3 lifted = at + N * length(F.cam_pos.xyz - at) * 0.001;

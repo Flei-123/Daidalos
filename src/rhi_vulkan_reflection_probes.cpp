@@ -136,6 +136,7 @@ public:
         r->effects.occlusion = DAI_OCCLUSION_OFF;
         r->effects.antialias = DAI_ANTIALIAS_OFF;
         r->effects.bloom = DAI_EFFECT_OFF;
+        r->effects.light_shafts = DAI_EFFECT_OFF;
         r->effects.reflections = DAI_EFFECT_OFF;
         r->effects.spot_shadows = effects_.spot_shadows;
     }
