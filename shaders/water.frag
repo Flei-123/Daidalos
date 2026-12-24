@@ -100,7 +100,7 @@ void main() {
     float shadow = shadow_factor(vWorld, vec3(0.0, 1.0, 0.0), max(normalize(F.sun_dir.xyz).y, 0.0));
     vec3 body = mix(W.shallow.rgb, W.deep.rgb, deepness) * (sun * shadow + F.sky_color.rgb * F.sky_color.w);
 
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    float fresnel = F_Schlick(vec3(0.02), max(dot(N, V), 0.0)).x;
     vec3 mirrored = reflection(V, N);
     // the sun's path on the water goes dark inside a shadow
     mirrored = mix(mirrored, min(mirrored, F.fog_color.rgb), 1.0 - shadow);

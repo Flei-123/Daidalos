@@ -8,11 +8,13 @@
 //   [3] low quality leaves the picture alone
 //   [4] the two halves of a split screen do not light each other
 //   [5] it survives a resize
+//   [6] pixels that hold no number do not spread
 
 #include "dai_render.h"
 
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -79,17 +81,23 @@ dai_material lamp(dai_renderer *r, float brightness) {
 }
 
 // A ball of 11 pixels radius in the middle.
-Picture draw(dai_renderer *r, dai_material material) {
+dai_render_instance ball_of(dai_material material) {
     dai_render_instance ball = dai_render_instance_default();
     ball.mesh = DAI_MESH_SPHERE;
     ball.scale = { 0.45f, 0.45f, 0.45f };
     ball.material = material;
-    CHECK(dai_render_frame(r, &ball, 1) == DAI_OK, "frame: %s", dai_render_last_error(r));
+    return ball;
+}
+
+Picture draw(dai_renderer *r, const std::vector<dai_render_instance> &balls) {
+    CHECK(dai_render_frame(r, balls.data(), (uint32_t)balls.size()) == DAI_OK, "frame: %s", dai_render_last_error(r));
     Picture p{ dai_render_width(r), dai_render_height(r), {} };
     p.px.resize((size_t)p.width * p.height * 4);
     dai_render_readback(r, p.px.data(), p.px.size());
     return p;
 }
+
+Picture draw(dai_renderer *r, dai_material material) { return draw(r, { ball_of(material) }); }
 
 void test_halo(dai_renderer *r, dai_material bright) {
     std::printf("[1] a halo\n");
@@ -145,6 +153,17 @@ void test_resize(dai_renderer *r, dai_material bright) {
     CHECK(p.beside(22) > 20 && p.at(4, 4) < p.beside(22), "after a resize: %.1f, corner %.1f", p.beside(22), p.at(4, 4));
 }
 
+// A model without normals or a script's 0/0 costs its own pixels, not the screen.
+void test_broken_pixels(dai_renderer *r, dai_material bright) {
+    std::printf("[6] pixels that are no number\n");
+    effects(r, GLOW);
+    dai_render_instance broken = ball_of(lamp(r, std::numeric_limits<float>::quiet_NaN()));
+    broken.position.x = 1.5f;
+    const Picture p = draw(r, { ball_of(bright), broken });
+    CHECK(p.beside(0) > 240 && p.beside(-20) > 20, "the lamp beside it went dark: %.1f, its glow %.1f", p.beside(0),
+          p.beside(-20));
+}
+
 } // namespace
 
 int main() {
@@ -156,6 +175,7 @@ int main() {
     test_levels(r, bright);
     test_split(r, bright);
     test_resize(r, bright);
+    test_broken_pixels(r, bright);
     dai_render_destroy(r);
     std::printf("bloom: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

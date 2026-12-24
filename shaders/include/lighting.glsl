@@ -165,7 +165,9 @@ float V_Smith(float ndv, float ndl, float a) {
     float k = a * 0.5;
     return 0.5 / max(mix(ndv, 1.0, k) * mix(ndl, 1.0, k) * 2.0, 1e-6);
 }
-vec3 F_Schlick(vec3 f0, float u) { return f0 + (1.0 - f0) * pow(1.0 - u, 5.0); }
+// Clamped: with the lamp right behind the camera rounding makes `u` larger than
+// 1, and pow() of a negative number is no number at all.
+vec3 F_Schlick(vec3 f0, float u) { return f0 + (1.0 - f0) * pow(clamp(1.0 - u, 0.0, 1.0), 5.0); }
 
 vec3 hemisphere_light(vec3 dir) {
     return mix(F.ground_color.rgb, F.sky_color.rgb, clamp(dir.y * 0.5 + 0.5, 0.0, 1.0)) * F.sky_color.w;
@@ -205,6 +207,16 @@ vec3 surroundings(Surface s, vec3 dir, vec3 ambient) {
     if (!REFLECTION_PROBES) return plain;
     vec4 seen = probe_reflection(s.world, dir, s.roughness);
     return mix(plain, seen.rgb / max(seen.a, 1e-3), seen.a);
+}
+
+// Bumps smaller than a pixel would glitter: a mirror so uneven is a rough one.
+// How much the normal turns from pixel to pixel is added to the roughness
+// (Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing").
+void widen_gloss(inout Surface s) {
+    vec3 across = dFdx(s.normal), down = dFdy(s.normal);
+    float uneven = 0.25 * (dot(across, across) + dot(down, down));
+    float a = s.roughness * s.roughness;
+    s.roughness = sqrt(sqrt(min(a * a + min(2.0 * uneven, 0.18), 1.0)));
 }
 
 // Linear scene light leaving `s` towards the camera. `sun_visibility` returns

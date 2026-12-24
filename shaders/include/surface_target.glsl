@@ -17,6 +17,6 @@ void write_surface(Surface s) {
     float f0 = mix(0.04, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), s.metallic);
     float facing = max(dot(s.normal, V), 0.0);
     float gloss = 1.0 - smoothstep(MIRROR_LIKE, BLURRED, s.roughness);
-    float reflectance = (f0 + (1.0 - f0) * pow(1.0 - facing, 5.0)) * gloss;
+    float reflectance = F_Schlick(vec3(f0), facing).x * gloss;
     outSurface = vec4(s.normal * 0.5 + 0.5, 1.0 - reflectance);
 }

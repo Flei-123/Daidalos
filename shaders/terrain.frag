@@ -62,6 +62,7 @@ void main() {
     s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));
 
     make_wet(s, N);
+    widen_gloss(s);
     write_surface(s);
 
     float sh;

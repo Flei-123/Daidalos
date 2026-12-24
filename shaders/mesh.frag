@@ -92,6 +92,7 @@ void main() {
     s.light_map = vLightMap;
     s.transparency = M.scalars.w;
     make_wet(s, gN);
+    widen_gloss(s);
     write_surface(s);
     float sh;
     vec3 color = light_surface(s, sh);
