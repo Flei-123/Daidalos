@@ -5,11 +5,10 @@
 //   3. the scene (sky, meshes, particles) into the HDR target
 //   4. optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp)
 //   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
-//   6. optional post chain, then copy to the readback buffer
+//   6. optional post chain
 //
-// Everything is submitted and waited on inside this call: the renderer is a
-// screenshot machine first and a real time loop second, which is what makes
-// it testable.
+// The call returns once the GPU has the work, not when it is done
+// (rhi_vulkan_frames.hpp). Reading the picture back waits for it.
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
@@ -19,89 +18,8 @@
 
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 
 namespace {
-
-float view_aspect(const dai_renderer *r, const float *clip) {
-    // The aspect belongs to the rectangle the world is drawn into, not to the
-    // frame - a scene window that is 800x600 on a 3440x1440 desktop is not a
-    // 21:9 camera.
-    float w = clip[2] > 0.0f ? clip[2] : (float)r->width;
-    float h = clip[3] > 0.0f ? clip[3] : (float)r->height;
-    return w / h;
-}
-
-void set_camera_fields(FrameUBO *u, const Mat4 &view, const Mat4 &viewproj, const float *eye) {
-    u->viewproj = viewproj;
-    if (!mat_invert(viewproj, &u->invviewproj)) u->invviewproj = mat_identity();
-    for (int i = 0; i < 3; ++i) u->cam_pos[i] = eye[i];
-    // billboard basis: the view matrix rows are the camera axes in world space
-    u->cam_right[0] = view.m[0]; u->cam_right[1] = view.m[4]; u->cam_right[2] = view.m[8];
-    u->cam_up[0] = view.m[1];    u->cam_up[1] = view.m[5];    u->cam_up[2] = view.m[9];
-}
-
-FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32_t casters) {
-    FrameUBO u{};
-    for (uint32_t c = 0; c < DAI_SHADOW_CASCADES; ++c) {
-        u.lightviewproj[c] = shadow.viewproj[c < r->cascades ? c : r->cascades - 1];
-        u.cascade_split[c] = shadow.splits[c + 1 <= r->cascades ? c + 1 : r->cascades];
-    }
-    for (uint32_t i = 0; i < shadow.spots; ++i) {
-        u.spot_viewproj[i] = shadow.viewproj[DAI_SHADOW_CASCADES + i];
-        u.spot_texel[i] = shadow.spot_texel[i];
-    }
-    u.cascade_split[3] = (float)r->light_count;      // w carries the light count
-    for (int i = 0; i < 3; ++i) {
-        u.sun_dir[i] = r->sun_dir[i];
-        u.sun_color[i] = r->sun_color[i];
-        u.sky_color[i] = r->sky_color[i];
-        u.ground_color[i] = r->ground_color[i];
-        u.fog_color[i] = r->fog_color[i];
-    }
-    u.sun_dir[3] = r->sun_intensity;
-    u.sun_color[3] = 1.0f / (float)r->shadow_size;
-    u.sky_color[3] = r->ambient;
-    u.ground_color[3] = r->fog_density;
-    u.ground_fog[0] = r->ground_fog;
-    u.ground_fog[1] = 1.0f / r->ground_fog_height;
-    if (shadow.rain) u.rain_viewproj = shadow.viewproj[DAI_RAIN_VIEW];
-    u.weather[0] = r->wetness; u.weather[1] = r->rain; u.weather[2] = r->rain_seconds;
-    u.cam_pos[3] = (r->shadows && (casters || r->terrain)) ? 1.0f : 0.0f;
-    u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
-    u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
-    vk_baked_light_uniforms(r, &u);
-    vk_reflection_probes_uniforms(r, &u);
-    vk_sky_uniforms(r, &u);
-    if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
-    return u;
-}
-
-// All views share sun, fog and shadow cascades; each has its own camera.
-void write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
-    FrameUBO u = scene_uniforms(r, shadow, casters);
-    float aspect = view_aspect(r, r->world_clip);
-    Mat4 camera = vk_camera_viewproj(r, aspect);
-    vk_antialias_jitter(r, &camera);
-    set_camera_fields(&u, mat_look_at(r->eye, r->target, r->up), camera, r->eye);
-    std::memcpy(r->ubo.mapped, &u, sizeof(u));
-    if (mirror) {
-        FrameUBO m = u;
-        set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye);
-        if (!mat_invert(mirror->ray_viewproj, &m.invviewproj)) m.invviewproj = mat_identity();
-        std::memcpy((char *)r->ubo.mapped + DAI_UBO_REFLECTION * r->ubo_stride, &m, sizeof(m));
-    }
-    if (!r->view2_active) return;
-
-    float aspect2 = view_aspect(r, r->view2_clip);
-    Mat4 proj = r->view2_ortho > 0.0f
-        ? mat_ortho(-r->view2_ortho * aspect2, r->view2_ortho * aspect2,
-                    -r->view2_ortho, r->view2_ortho, r->znear, r->zfar)
-        : mat_perspective(r->view2_fov, aspect2, r->znear, r->zfar);
-    Mat4 view = mat_look_at(r->view2_eye, r->view2_target, r->view2_up);
-    set_camera_fields(&u, view, mat_mul(proj, view), r->view2_eye);
-    std::memcpy((char *)r->ubo.mapped + r->ubo_stride, &u, sizeof(u));
-}
 
 void attach_target(dai_renderer *r, const Image &image, VkImageAspectFlags aspect) {
     if (!image.image) return;
@@ -183,7 +101,7 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
     if (ranges.empty()) return;
     if (!vk_bind_scene_pipeline(r, pipe)) return;
     VkDeviceSize off[2] = { 0, 0 };
-    VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
+    VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     uint32_t bound_material = 0xFFFFFFFFu;
@@ -214,7 +132,7 @@ void draw_particles(dai_renderer *r) {
     vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(MaterialPush), &pc);
     VkDeviceSize poff = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->particles.buf, &poff);
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->particles.buf, &poff);
     vkCmdDraw(r->cmd, 6, r->particle_count, 0, 0);
 }
 
@@ -225,7 +143,7 @@ void draw_sky(dai_renderer *r) {
 }
 
 void bind_view(dai_renderer *r, uint32_t ubo_offset) {
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &ubo_offset);
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &ubo_offset);
 }
 
 // Everything the water mirrors. false = the mirrored targets are unavailable.
@@ -275,28 +193,37 @@ uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetu
 void record_picture(dai_renderer *r) {
     const Image *scene = vk_effects_record(r);
     const Image *glow = vk_bloom_record(r, *scene);
+    if (glow) vk_timing_mark(r, "bloom");
     const LitPicture lit{ scene->view, glow ? glow->view : VK_NULL_HANDLE };
     const Image *smoothed = vk_antialias_record(r, lit);
+    if (smoothed) vk_timing_mark(r, "antialias");
     vk_effects_finish(r);
     vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, smoothed != nullptr);
+    vk_timing_mark(r, "output");
 }
 
-void record_readback(dai_renderer *r) {
-    // Post processing goes HERE: after the UI, before the frame leaves the
-    // GPU. It returns the image the readback must now come from - post_rt when
-    // the chain ran, color_rt when it did not. With dai_postfx.enabled == 0
-    // this records nothing at all.
-    VkImage src = vk_post_record(r);
-    // vk_post_record already left post_rt in TRANSFER_SRC.
-    if (src == r->color_rt.image)
-        vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
-                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                   VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-    VkBufferImageCopy region{};
-    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { r->width, r->height, 1 };
-    vkCmdCopyImageToBuffer(r->cmd, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r->readback.buf, 1, &region);
+// The look, if there is one, comes after the UI. Whatever image the frame ends
+// in waits to be copied or shown: vk_present_image().
+void record_finish(dai_renderer *r) {
+    if (vk_post_record(r) != r->color_rt.image) {
+        vk_timing_mark(r, "post");
+        return;
+    }
+    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
+               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+}
+
+// What the host has set since the last frame, into the slot of this one.
+bool upload_host_state(dai_renderer *r) {
+    FrameSlot &f = *r->frame;
+    const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    return vk_frame_upload(r, &f.joints, storage, r->joints.data(), r->joints.size() * sizeof(float)) &&
+           vk_frame_upload(r, &f.lights, storage, r->lights.data(), r->light_count * sizeof(GpuLight)) &&
+           vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
+           vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
+           vk_frame_upload(r, &f.ui_verts, verts, r->ui_verts.data(), (size_t)r->ui_vertex_count * DAI_UI_VERTEX_SIZE);
 }
 
 void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_maps_drawn) {
@@ -308,14 +235,6 @@ void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_ma
 }
 
 } // namespace
-
-Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
-    Mat4 proj = r->ortho_size > 0.0f
-        ? mat_ortho(-r->ortho_size * aspect, r->ortho_size * aspect,
-                    -r->ortho_size, r->ortho_size, r->znear, r->zfar)
-        : mat_perspective(r->fov, aspect, r->znear, r->zfar);
-    return mat_mul(proj, mat_look_at(r->eye, r->target, r->up));
-}
 
 void vk_set_full_viewport(VkCommandBuffer cb, uint32_t w, uint32_t h) {
     VkViewport vp{ 0, 0, (float)w, (float)h, 0.0f, 1.0f };
@@ -350,7 +269,9 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (count && !inst) return DAI_ERR_INVALID_ARG;
     auto t0 = std::chrono::high_resolution_clock::now();
 
-    float aspect = view_aspect(r, r->world_clip);
+    vk_frame_next(r);
+
+    const float aspect = vk_view_aspect(r);
     Reflection mirror{};
     bool mirrored = vk_reflection_camera(r, aspect, &mirror);
     const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
@@ -366,33 +287,26 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
-    if (!vk_terrain_prepare(r, camera, mirror_vp)) return DAI_ERR_OUT_OF_MEMORY;
-    write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
+    if (!vk_terrain_prepare(r, camera, mirror_vp) || !upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
+    vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
-    vkResetFences(r->dev, 1, &r->fence);
-    vkResetCommandBuffer(r->cmd, 0);
-    VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(r->cmd, &bi);
-    vk_timing_begin(r);
+    vk_frame_begin(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
-    if (mirrored) mirrored = record_mirror(r, draws);
+    vk_timing_mark(r, "shadows");
+    if (mirrored) {
+        mirrored = record_mirror(r, draws);
+        vk_timing_mark(r, "mirror");
+    }
     // after the mirrored targets exist, so the surface can be pointed at them
     bool water_ready = vk_water_prepare(r);
     record_scene(r, draws, mirrored);
+    vk_timing_mark(r, "scene");
     record_picture(r);
-    record_readback(r);
-    vk_timing_end(r);
-    vkEndCommandBuffer(r->cmd);
-
-    VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
-    si.commandBufferCount = 1; si.pCommandBuffers = &r->cmd;
-    if (vkQueueSubmit(r->queue, 1, &si, r->fence) != VK_SUCCESS) return DAI_ERR_STATE;
-    vkWaitForFences(r->dev, 1, &r->fence, VK_TRUE, UINT64_MAX);
+    record_finish(r);
+    if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
-    vk_timing_collect(r);
     count_statistics(r, draws, shadow_maps_drawn);
     r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame

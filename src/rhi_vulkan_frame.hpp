@@ -26,6 +26,12 @@ struct DrawList {
     uint64_t caster_hash[DAI_SHADOW_VIEWS] = {};       // tells the cache whether any moved
 };
 
+// src/rhi_vulkan_uniforms.cpp. The aspect of the rectangle the first view is
+// drawn into.
+float vk_view_aspect(const dai_renderer *r);
+struct Reflection;
+void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror);
+
 // src/rhi_vulkan_draw_list.cpp: cull, pick levels of detail, sort into the
 // instance buffer.
 // `mirror` is the reflected camera, null when nothing is mirrored.

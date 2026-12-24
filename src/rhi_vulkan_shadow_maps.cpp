@@ -35,7 +35,7 @@ bool make_memory(dai_renderer *r, ShadowMaps *maps) {
 void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32_t view) {
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_shadow);
     uint32_t dyn0 = 0;
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &dyn0);
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &dyn0);
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
                             &r->materials[0].set, 0, nullptr);
     // which view this pass writes travels in the push constant slot the
@@ -45,7 +45,7 @@ void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32
     vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(MaterialPush), &pc);
     VkDeviceSize off[2] = { 0, 0 };
-    VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
+    VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     for (const DrawRange &g : casters) {

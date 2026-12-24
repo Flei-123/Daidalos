@@ -144,12 +144,6 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     pci.queueFamilyIndex = r->qfam;
     if (vkCreateCommandPool(r->dev, &pci, nullptr, &r->pool) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("vkCreateCommandPool failed"); }
-    VkCommandBufferAllocateInfo cbi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
-    cbi.commandPool = r->pool; cbi.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; cbi.commandBufferCount = 1;
-    vkAllocateCommandBuffers(r->dev, &cbi, &r->cmd);
-    VkFenceCreateInfo fci{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-    vkCreateFence(r->dev, &fci, nullptr, &r->fence);
-
     vk_timing_init(r, qs[r->qfam].timestampValidBits, props.limits.timestampPeriod);
 
     // ---- targets
@@ -167,23 +161,6 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     sci.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
     if (vkCreateSampler(r->dev, &sci, nullptr, &r->shadow_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("shadow sampler failed"); }
-
-    // ---- buffers
-    VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    // Two view slots in one buffer: Scene and Game can share a frame. The
-    // descriptor is DYNAMIC, so each view's draws bind their slot by offset -
-    // the shader never changes.
-    VkPhysicalDeviceProperties pd{};
-    vkGetPhysicalDeviceProperties(r->phys, &pd);
-    VkDeviceSize ualign = pd.limits.minUniformBufferOffsetAlignment;
-    if (ualign < 16) ualign = 16;
-    r->ubo_stride = (uint32_t)((sizeof(FrameUBO) + ualign - 1) / ualign * ualign);
-    if (!vk_make_buffer(r, (VkDeviceSize)r->ubo_stride * DAI_UBO_SLOTS, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host, &r->ubo, true))
-        { dai_render_destroy(r); return fail("uniform buffer failed"); }
-    r->inst_capacity = 1024;
-    if (!vk_make_buffer(r, (VkDeviceSize)r->inst_capacity * sizeof(dai_render_instance),
-                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, host, &r->inst, true))
-        { dai_render_destroy(r); return fail("instance buffer failed"); }
 
     // ---- descriptors
     VkDescriptorSetLayoutBinding lb[13]{};
@@ -215,56 +192,8 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     dlc.bindingCount = 13; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
-    VkDescriptorPoolSize ps[3] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 },
-                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 10 },
-                                   { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 } };
-    VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = 1; dpc.poolSizeCount = 3; dpc.pPoolSizes = ps;
-    if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->dpool) != VK_SUCCESS)
-        { dai_render_destroy(r); return fail("descriptor pool failed"); }
-    VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = r->dpool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &r->dsl;
-    if (vkAllocateDescriptorSets(r->dev, &dsa, &r->dset) != VK_SUCCESS)
-        { dai_render_destroy(r); return fail("descriptor set failed"); }
-
-    // joint matrices: one storage buffer for every skinned character in the
-    // frame. 1024 joints is ~64 KB and covers a crowd of typical rigs.
-    r->joint_capacity = 1024;
-    if (!vk_make_buffer(r, (VkDeviceSize)r->joint_capacity * 64, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        host, &r->joints, true))
-        { dai_render_destroy(r); return fail("joint buffer failed"); }
-    {   // identity so an unskinned draw through a skinned pipeline is harmless
-        float *m = (float *)r->joints.mapped;
-        for (uint32_t i = 0; i < r->joint_capacity; ++i) {
-            std::memset(m + i * 16, 0, 64);
-            m[i*16 + 0] = m[i*16 + 5] = m[i*16 + 10] = m[i*16 + 15] = 1.0f;
-        }
-    }
-
-    r->light_capacity = DAI_MAX_LIGHTS;
-    if (!vk_make_buffer(r, (VkDeviceSize)r->light_capacity * sizeof(GpuLight),
-                        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, host, &r->lights, true))
-        { dai_render_destroy(r); return fail("light buffer failed"); }
-    std::memset(r->lights.mapped, 0, (size_t)r->light_capacity * sizeof(GpuLight));
-
-    VkDescriptorBufferInfo dbi{ r->ubo.buf, 0, sizeof(FrameUBO) };
-    VkDescriptorBufferInfo jbi{ r->joints.buf, 0, VK_WHOLE_SIZE };
-    VkDescriptorBufferInfo lbi{ r->lights.buf, 0, VK_WHOLE_SIZE };
-    VkDescriptorImageInfo dii{ r->shadow_sampler, r->sun_maps.array, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
-    VkWriteDescriptorSet wr[4]{};
-    wr[0] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    wr[0].dstSet = r->dset; wr[0].dstBinding = 0; wr[0].descriptorCount = 1;
-    wr[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; wr[0].pBufferInfo = &dbi;
-    wr[1] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    wr[1].dstSet = r->dset; wr[1].dstBinding = 1; wr[1].descriptorCount = 1;
-    wr[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; wr[1].pImageInfo = &dii;
-    wr[2] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    wr[2].dstSet = r->dset; wr[2].dstBinding = 2; wr[2].descriptorCount = 1;
-    wr[2].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; wr[2].pBufferInfo = &jbi;
-    wr[3] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    wr[3].dstSet = r->dset; wr[3].dstBinding = 3; wr[3].descriptorCount = 1;
-    wr[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER; wr[3].pBufferInfo = &lbi;
-    vkUpdateDescriptorSets(r->dev, 4, wr, 0, nullptr);
+    if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }
+    vk_sun_shadow_bind(r);
     vk_spot_shadow_unbind(r);
     if (!vk_baked_light_init(r)) { dai_render_destroy(r); return fail("baked light images failed"); }
     if (!vk_sky_init(r)) { dai_render_destroy(r); return fail("sky image failed"); }
@@ -360,16 +289,10 @@ void dai_render_destroy(dai_renderer *r) {
         vk_reflection_probes_destroy(r);
         vk_sky_destroy(r);
         vk_terrain_destroy(r);
-        vk_free_buffer(r, &r->lines);
-        vk_free_buffer(r, &r->ui_verts);
-        vk_free_buffer(r, &r->particles);
         if (r->layout) vkDestroyPipelineLayout(r->dev, r->layout, nullptr);
-        if (r->dpool) vkDestroyDescriptorPool(r->dev, r->dpool, nullptr);
+        vk_frames_destroy(r);
         if (r->dsl) vkDestroyDescriptorSetLayout(r->dev, r->dsl, nullptr);
         vk_free_buffer(r, &r->vbo); vk_free_buffer(r, &r->ibo);
-        vk_free_buffer(r, &r->inst); vk_free_buffer(r, &r->ubo);
-        vk_free_buffer(r, &r->joints);
-        vk_free_buffer(r, &r->lights);
         if (r->shadow_sampler) vkDestroySampler(r->dev, r->shadow_sampler, nullptr);
         if (r->tex_sampler) vkDestroySampler(r->dev, r->tex_sampler, nullptr);
         if (r->data_sampler) vkDestroySampler(r->dev, r->data_sampler, nullptr);
@@ -387,8 +310,6 @@ void dai_render_destroy(dai_renderer *r) {
         vk_targets_destroy(r);
         vk_shadow_maps_destroy(r, &r->sun_maps);
         vk_shadow_maps_destroy(r, &r->spot_maps);
-        vk_timing_destroy(r);
-        if (r->fence) vkDestroyFence(r->dev, r->fence, nullptr);
         if (r->pool) vkDestroyCommandPool(r->dev, r->pool, nullptr);
         vkDestroyDevice(r->dev, nullptr);
     }
@@ -401,7 +322,6 @@ const char *dai_render_last_error(dai_renderer *r) { return r ? r->err : "no ren
 uint32_t dai_render_width(dai_renderer *r) { return r ? r->width : 0; }
 uint32_t dai_render_height(dai_renderer *r) { return r ? r->height : 0; }
 double dai_render_last_ms(dai_renderer *r) { return r ? r->last_ms : 0.0; }
-double dai_render_last_gpu_ms(dai_renderer *r) { return r ? r->last_gpu_ms : -1.0; }
 uint32_t dai_render_last_draws(dai_renderer *r) { return r ? r->last_draws : 0; }
 
 } // extern "C"

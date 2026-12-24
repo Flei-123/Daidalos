@@ -69,7 +69,7 @@ bool make_probes(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b)
 bool make_rects(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
     const size_t size = l.rect_count * sizeof(dai_light_rect);
     if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &b->rects, true))
+                        HOST_MEMORY, &b->rects, true))
         return false;
     std::memcpy(b->rects.mapped, l.rects, size);
     return true;
@@ -109,7 +109,7 @@ void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
     VkWriteDescriptorSet w[4]{};
     for (VkWriteDescriptorSet &one : w) {
         one = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        one.dstSet = r->dset; one.descriptorCount = 1;
+        one.descriptorCount = 1;
         one.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     }
     w[0].dstBinding = BIND_LIGHT_MAP; w[0].pImageInfo = &images[0];
@@ -117,7 +117,7 @@ void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
     w[2].dstBinding = BIND_PROBES; w[2].pImageInfo = &images[2]; w[2].descriptorCount = 3;
     w[3].dstBinding = BIND_LIGHT_RECTS; w[3].pBufferInfo = &rects;
     w[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    vkUpdateDescriptorSets(r->dev, 4, w, 0, nullptr);
+    vk_frame_sets_write(r, w, 4);
 }
 
 void release(dai_renderer *r, dai_baked_images *b) {
@@ -151,7 +151,6 @@ bool replace(dai_renderer *r, const dai_baked_light *light) {
     }
     b->active = light != nullptr;
     place_probes(l, light && light->probes, b);
-    vkDeviceWaitIdle(r->dev);
     write_descriptors(r, *b);
     release(r, r->baked_light);
     r->baked_light = b;

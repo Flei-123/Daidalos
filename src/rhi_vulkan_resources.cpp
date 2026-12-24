@@ -33,11 +33,18 @@ bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage
     return true;
 }
 
+bool vk_make_mapped_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
+                           VkMemoryPropertyFlags preferred, GpuBuffer *out) {
+    if (vk_make_buffer(r, size, usage, HOST_MEMORY | preferred, out, true)) return true;
+    vk_free_buffer(r, out);
+    return vk_make_buffer(r, size, usage, HOST_MEMORY, out, true);
+}
+
 void vk_free_buffer(dai_renderer *r, GpuBuffer *b) {
     if (!b->buf) return;
     if (b->mapped) { vkUnmapMemory(r->dev, b->mem); b->mapped = nullptr; }
     vkDestroyBuffer(r->dev, b->buf, nullptr);
-    vkFreeMemory(r->dev, b->mem, nullptr);
+    if (b->mem) vkFreeMemory(r->dev, b->mem, nullptr);
     b->buf = VK_NULL_HANDLE; b->mem = VK_NULL_HANDLE; b->size = 0;
 }
 

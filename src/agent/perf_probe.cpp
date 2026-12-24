@@ -40,7 +40,7 @@ bool PerfProbe::frame() {
     triangles_.take(scene_triangles(r), tick);
     draw_calls_.take(dai_render_last_draws(r), tick);
     texture_mb_.take((double)dai_render_texture_bytes(r) / (1024.0 * 1024.0), tick);
-    gpu_ms_.push_back(dai_render_last_gpu_ms(r));
+    times_.take(r);
     return true;
 }
 
@@ -68,13 +68,6 @@ Result PerfProbe::load_budget(const SceneRef &ref) {
     return Result();
 }
 
-double PerfProbe::gpu_median() const {
-    if (gpu_ms_.empty()) return 0;
-    std::vector<double> sorted = gpu_ms_;
-    std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
-    return sorted[sorted.size() / 2];
-}
-
 std::vector<std::string> PerfProbe::over() const {
     std::vector<std::string> lines;
     const auto judge = [&](const char *what, const Peak &peak, double limit) {
@@ -83,8 +76,8 @@ std::vector<std::string> PerfProbe::over() const {
     judge("triangles", triangles_, max_triangles_);
     judge("draw_calls", draw_calls_, max_draw_calls_);
     judge("texture_mb", texture_mb_, max_texture_mb_);
-    if (max_gpu_ms_ > 0 && sampled() && !software_renderer(daigame::renderer()) && gpu_median() > max_gpu_ms_)
-        lines.push_back(over_text("gpu_ms", gpu_median(), max_gpu_ms_, current_tick()));
+    if (max_gpu_ms_ > 0 && sampled() && !software_renderer(daigame::renderer()) && times_.gpu() > max_gpu_ms_)
+        lines.push_back(over_text("gpu_ms", times_.gpu(), max_gpu_ms_, current_tick()));
     return lines;
 }
 
@@ -100,8 +93,11 @@ Json PerfProbe::verdict() const {
 }
 
 void PerfProbe::describe(Json &out) const {
+    Json passes = Json::object();
+    for (const FrameTimes::Pass &pass : times_.passes()) passes.set(pass.name, FrameTimes::median(pass.ms));
     out.set("triangles", triangles_.value).set("draw_calls", draw_calls_.value)
-       .set("texture_mb", texture_mb_.value).set("gpu_ms", gpu_median());
+       .set("texture_mb", texture_mb_.value).set("gpu_ms", times_.gpu())
+       .set("gpu_pass_ms", passes);
     if (has_budget_) out.set("budget", verdict());
 }
 

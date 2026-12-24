@@ -87,7 +87,7 @@ void vk_image_transition(VkCommandBuffer cb, VkImage image, VkImageLayout from, 
 bool vk_image_fill(dai_renderer *r, const ImageSpec &s, const Image &image, const void *bytes, size_t size) {
     GpuBuffer staging{};
     if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &staging, true)) {
+                        HOST_MEMORY, &staging, true)) {
         vk_free_buffer(r, &staging);
         return false;
     }

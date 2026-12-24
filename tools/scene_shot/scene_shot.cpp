@@ -6,9 +6,9 @@
 // `dai render.shot` and `dai perf` do this where the agent tool runs. This one
 // also runs on Windows, where the real GPUs are.
 
+#include "frame_times.hpp"
 #include "game.hpp"
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -47,11 +47,6 @@ bool parse(int argc, char **argv, Shot *s) {
     return eye && target;
 }
 
-double median(std::vector<double> v) {
-    std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
-    return v[v.size() / 2];
-}
-
 bool fail(const std::string &why) {
     std::fprintf(stderr, "scene_shot: %s\n", why.c_str());
     return false;
@@ -62,16 +57,15 @@ bool render(const Shot &s) {
     if (!daigame::start(s.game, &error) || !daigame::override_effects(s.effects, &error)) return fail(error);
     daigame::begin_play();
     dai_renderer *r = daigame::renderer();
-    std::vector<double> gpu, all;
+    FrameTimes times;
     for (int i = 0; i <= s.frames; ++i) {
         if (!daigame::render_frame(s.camera, 1.0f, true)) return fail(dai_render_last_error(r));
         if (i == 0) continue;       // creates the effect targets and takes the reflections
-        gpu.push_back(dai_render_last_gpu_ms(r));
-        all.push_back(dai_render_last_ms(r));
+        times.take(r);
     }
-    std::printf("%s %ux%u  gpu %.3f ms  frame %.3f ms  (median of %d)  %s  %s\n", dai_render_device_name(r),
-                dai_render_width(r), dai_render_height(r), median(gpu), median(all), s.frames, s.game.scene.c_str(),
-                s.effects.c_str());
+    std::printf("%s %ux%u  %s  %s  ", dai_render_device_name(r), dai_render_width(r), dai_render_height(r),
+                s.game.scene.c_str(), s.effects.c_str());
+    times.print();
     return !std::strcmp(s.out, "-") || dai_render_write_png(r, s.out) == DAI_OK || fail("cannot write the picture");
 }
 

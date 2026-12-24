@@ -42,15 +42,13 @@ void dai_render_clear_color(dai_renderer *r, float rr, float gg, float bb) {
 void dai_render_sky(dai_renderer *r, int enabled) { if (r) r->sky_enabled = enabled; }
 
 void dai_render_joints(dai_renderer *r, const float *matrices, uint32_t count) {
-    if (!r || !r->joints.mapped) return;
-    if (!matrices || !count) { r->joint_count = 0; return; }
-    if (count > r->joint_capacity) count = r->joint_capacity;   // clamp, never overrun
-    std::memcpy(r->joints.mapped, matrices, (size_t)count * 64);
-    r->joint_count = count;
+    if (!r || !matrices || !count) return;
+    if (count > DAI_MAX_JOINTS) count = DAI_MAX_JOINTS;   // clamp, never overrun
+    r->joints.assign(matrices, matrices + (size_t)count * 16);
     r->joint_hash = vk_hash(matrices, (size_t)count * 64);
 }
 
-uint32_t dai_render_max_joints(dai_renderer *r) { return r ? r->joint_capacity : 0; }
+uint32_t dai_render_max_joints(dai_renderer *r) { return r ? DAI_MAX_JOINTS : 0; }
 
 dai_light dai_light_point(dai_vec3 p, dai_vec3 c, float intensity, float range) {
     dai_light l{};
@@ -73,13 +71,13 @@ dai_light dai_light_spot(dai_vec3 p, dai_vec3 dir, dai_vec3 c, float intensity,
 }
 
 void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count) {
-    if (!r || !r->lights.mapped) return;
+    if (!r) return;
     if (!lights || !count) { r->light_count = 0; return; }
-    if (count > r->light_capacity) count = r->light_capacity;
-    GpuLight *dst = (GpuLight *)r->lights.mapped;
+    if (count > DAI_MAX_LIGHTS) count = DAI_MAX_LIGHTS;
+    r->lights.resize(count);
     for (uint32_t i = 0; i < count; ++i) {
         const dai_light &l = lights[i];
-        GpuLight &g = dst[i];
+        GpuLight &g = r->lights[i];
         g.position[0] = l.position.x; g.position[1] = l.position.y; g.position[2] = l.position.z;
         g.range = l.range > 0.01f ? l.range : 1.0f;
         g.color[0] = l.color.x; g.color[1] = l.color.y; g.color[2] = l.color.z;
@@ -98,7 +96,7 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
     r->light_list.assign(lights, lights + count);
 }
 
-uint32_t dai_render_max_lights(dai_renderer *r) { return r ? r->light_capacity : 0; }
+uint32_t dai_render_max_lights(dai_renderer *r) { return r ? DAI_MAX_LIGHTS : 0; }
 void dai_render_culling(dai_renderer *r, int on) { if (r) r->culling = on ? 1 : 0; }
 uint32_t dai_render_last_culled(dai_renderer *r) { return r ? r->last_culled : 0; }
 uint32_t dai_render_last_visible(dai_renderer *r) { return r ? r->last_visible : 0; }
@@ -111,20 +109,8 @@ void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t vertex_count,
     r->ui_vertex_count = 0;
     if (!vertices || !vertex_count || !batches) return;
 
-    const uint32_t stride = 20;                 // vec2 pos + vec2 uv + rgba8
-    if (vertex_count > r->ui_capacity) {
-        uint32_t cap = r->ui_capacity ? r->ui_capacity : 4096;
-        while (cap < vertex_count) cap *= 2;
-        GpuBuffer nb{};
-        if (!vk_make_buffer(r, (VkDeviceSize)cap * stride, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                            &nb, true)) return;
-        vkDeviceWaitIdle(r->dev);
-        vk_free_buffer(r, &r->ui_verts);
-        r->ui_verts = nb;
-        r->ui_capacity = cap;
-    }
-    std::memcpy(r->ui_verts.mapped, vertices, (size_t)vertex_count * stride);
+    const uint8_t *bytes = static_cast<const uint8_t *>(vertices);
+    r->ui_verts.assign(bytes, bytes + (size_t)vertex_count * DAI_UI_VERTEX_SIZE);
     r->ui_vertex_count = vertex_count;
     for (uint32_t i = 0; i < batches; ++i) {
         r->ui_batch_counts.push_back(counts[i]);
@@ -136,19 +122,7 @@ void dai_render_lines(dai_renderer *r, const float *xyz, uint32_t count,
                       float red, float green, float blue, float alpha) {
     if (!r) return;
     if (!xyz || !count) { r->lines_count = 0; return; }
-    if (count > r->lines_capacity) {
-        uint32_t cap = r->lines_capacity ? r->lines_capacity : 512;
-        while (cap < count) cap *= 2;
-        GpuBuffer nb{};
-        if (!vk_make_buffer(r, (VkDeviceSize)cap * 12, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                            &nb, true)) { r->lines_count = 0; return; }
-        vkDeviceWaitIdle(r->dev);
-        vk_free_buffer(r, &r->lines);
-        r->lines = nb;
-        r->lines_capacity = cap;
-    }
-    std::memcpy(r->lines.mapped, xyz, (size_t)count * 12);
+    r->lines.assign(xyz, xyz + (size_t)count * 3);
     r->lines_count = count;
     r->lines_color[0] = red * alpha; r->lines_color[1] = green * alpha;
     r->lines_color[2] = blue * alpha; r->lines_color[3] = 1.0f;
@@ -157,19 +131,7 @@ void dai_render_lines(dai_renderer *r, const float *xyz, uint32_t count,
 void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count) {
     if (!r) return;
     if (!particles || !count) { r->particle_count = 0; return; }
-    if (count > r->particle_capacity) {
-        uint32_t cap = r->particle_capacity ? r->particle_capacity : 1024;
-        while (cap < count) cap *= 2;
-        GpuBuffer nb{};
-        if (!vk_make_buffer(r, (VkDeviceSize)cap * sizeof(dai_particle), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                            &nb, true)) { r->particle_count = 0; return; }
-        vkDeviceWaitIdle(r->dev);
-        vk_free_buffer(r, &r->particles);
-        r->particles = nb;
-        r->particle_capacity = cap;
-    }
-    std::memcpy(r->particles.mapped, particles, (size_t)count * sizeof(dai_particle));
+    r->particles.assign(particles, particles + count);
     r->particle_count = count;
 }
 

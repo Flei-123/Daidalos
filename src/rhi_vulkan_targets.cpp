@@ -3,6 +3,7 @@
 
 #include "dai_png.hpp"
 #include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_water.hpp"
 
 #include <vector>
@@ -19,6 +20,29 @@ struct TargetSpec {
 bool make_target(dai_renderer *r, const TargetSpec &s, Image *out) {
     return make_image(r, r->width, r->height, s.format, s.samples, s.usage, s.aspect,
                       &out->image, &out->mem, &out->view);
+}
+
+// Copies the finished frame into memory the CPU caches: reading a picture out
+// of uncached memory takes longer than drawing it.
+bool fetch_picture(dai_renderer *r, size_t bytes) {
+    vk_frames_wait(r);
+    if (!r->readback.buf && !vk_make_mapped_buffer(r, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                                   VK_MEMORY_PROPERTY_HOST_CACHED_BIT, &r->readback)) {
+        vk_free_buffer(r, &r->readback);
+        return false;
+    }
+    VkBufferImageCopy region{};
+    region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    region.imageExtent = { r->width, r->height, 1 };
+    OutsideFrame commands(r);
+    vkCmdCopyImageToBuffer(r->cmd, vk_present_image(r), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r->readback.buf, 1, &region);
+    VkMemoryBarrier2 b{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+    b.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+    b.dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT; b.dstAccessMask = VK_ACCESS_2_HOST_READ_BIT;
+    VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+    d.memoryBarrierCount = 1; d.pMemoryBarriers = &b;
+    vkCmdPipelineBarrier2(r->cmd, &d);
+    return true;
 }
 
 } // namespace
@@ -47,11 +71,7 @@ bool vk_targets_create(dai_renderer *r) {
     // with it they get a resolved copy.
     const VkImageUsageFlags depth_usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
                                         | (msaa ? 0 : VK_IMAGE_USAGE_SAMPLED_BIT);
-    if (!make_target(r, { VK_FORMAT_D32_SFLOAT, r->samples, depth_usage, VK_IMAGE_ASPECT_DEPTH_BIT },
-                     &r->depth)) return false;
-    return vk_make_buffer(r, (VkDeviceSize)r->width * r->height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                          &r->readback, false);
+    return make_target(r, { VK_FORMAT_D32_SFLOAT, r->samples, depth_usage, VK_IMAGE_ASPECT_DEPTH_BIT }, &r->depth);
 }
 
 void vk_targets_destroy(dai_renderer *r) {
@@ -78,7 +98,7 @@ dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height) {
     // window is what makes it sharp and correctly proportioned.
     //
     // Dynamic rendering makes this cheap: there is no render pass and no
-    // framebuffer to rebuild, only three images and the readback buffer.
+    // framebuffer to rebuild, only images.
     vkDeviceWaitIdle(r->dev);
 
     // The post chain's images are the frame's size too, and its descriptor
@@ -126,10 +146,8 @@ dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size) {
     if (!r->have_frame) return DAI_ERR_STATE;
     size_t need = (size_t)r->width * r->height * 4;
     if (size < need) return DAI_ERR_INVALID_ARG;
-    void *p = nullptr;
-    if (vkMapMemory(r->dev, r->readback.mem, 0, need, 0, &p) != VK_SUCCESS) return DAI_ERR_STATE;
-    std::memcpy(rgba, p, need);
-    vkUnmapMemory(r->dev, r->readback.mem);
+    if (!fetch_picture(r, need)) return DAI_ERR_OUT_OF_MEMORY;
+    std::memcpy(rgba, r->readback.mapped, need);
     return DAI_OK;
 }
 

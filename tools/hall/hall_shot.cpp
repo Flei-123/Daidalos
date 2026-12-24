@@ -6,6 +6,7 @@
 // effect is off. --walk moves the camera, so no shadow map can be reused.
 
 #include "hall_scene.hpp"
+#include "frame_times.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -37,11 +38,6 @@ bool parse(int argc, char **argv, Options *o) {
     return true;
 }
 
-double median(std::vector<double> v) {
-    std::sort(v.begin(), v.end());
-    return v[v.size() / 2];
-}
-
 bool render(dai_renderer *r, const Options &o) {
     const float kWalkPerFrame = 0.02f;
     hall::Scene scene = hall::build(r);
@@ -50,7 +46,7 @@ bool render(dai_renderer *r, const Options &o) {
         std::fprintf(stderr, "reflections failed: %s\n", dai_render_last_error(r));
         return false;
     }
-    std::vector<double> gpu, all;
+    FrameTimes times;
     for (int i = 0; i <= o.frames; ++i) {
         hall::set_view(r, &scene, o.walk ? kWalkPerFrame * (float)(i % 120) : 0.0f);
         if (dai_render_frame(r, scene.instances.data(), (uint32_t)scene.instances.size()) != DAI_OK) {
@@ -58,10 +54,10 @@ bool render(dai_renderer *r, const Options &o) {
             return false;
         }
         if (i == 0) continue;       // creates the effect targets
-        gpu.push_back(dai_render_last_gpu_ms(r));
-        all.push_back(dai_render_last_ms(r));
+        times.take(r);
     }
-    std::printf("gpu %.3f ms  frame %.3f ms  (median of %d)  %s\n", median(gpu), median(all), o.frames, o.effects);
+    std::printf("%s  ", o.effects);
+    times.print();
     return std::strcmp(o.out, "-") == 0 || dai_render_write_png(r, o.out) == DAI_OK;
 }
 

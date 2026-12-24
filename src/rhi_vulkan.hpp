@@ -3,6 +3,7 @@
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
+#include "rhi_vulkan_frames.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_render.h"
 #include <vulkan/vulkan.h>
@@ -121,6 +122,9 @@ struct MaterialEntry {
 };
 
 #define DAI_MAX_LIGHTS 256
+#define DAI_UI_VERTEX_SIZE 20     // vec2 position, vec2 uv, rgba8
+// 64 KB of matrices: a crowd of typical rigs
+#define DAI_MAX_JOINTS 1024
 
 // std430 layout, matching the shader's Lights buffer
 struct GpuLight {
@@ -151,13 +155,6 @@ struct MeshEntry {
     uint32_t lod_count = 0;
     uint32_t lod_mesh[DAI_MAX_LOD_LEVELS - 1] = {};
     float    lod_screen[DAI_MAX_LOD_LEVELS - 1] = {};
-};
-
-struct GpuBuffer {
-    VkBuffer buf = VK_NULL_HANDLE;
-    VkDeviceMemory mem = VK_NULL_HANDLE;
-    void *mapped = nullptr;
-    VkDeviceSize size = 0;
 };
 
 // What the finished frame is stored in; the HDR format is picked per device.
@@ -224,8 +221,10 @@ struct dai_renderer {
     uint32_t qfam = 0;
     VkQueue queue = VK_NULL_HANDLE;
     VkCommandPool pool = VK_NULL_HANDLE;
-    VkCommandBuffer cmd = VK_NULL_HANDLE;
-    VkFence fence = VK_NULL_HANDLE;
+    FrameSlot slots[FRAMES_IN_FLIGHT];
+    FrameSlot *frame = nullptr;         // the one being prepared, slots[slot]
+    uint32_t slot = 0;
+    VkCommandBuffer cmd = VK_NULL_HANDLE;   // what is recorded into right now
 
     // The scene goes into hdr (hdr_ms resolves into it), the output pass tone
     // maps it into color_rt (through color_ms) and draws the overlays there.
@@ -236,7 +235,7 @@ struct dai_renderer {
     VkDescriptorSetLayout output_dsl = VK_NULL_HANDLE;
     VkDescriptorPool output_pool = VK_NULL_HANDLE;
     // [0] reads what the output pass shows, [1] what is tone mapped off screen
-    VkDescriptorSet output_set[2] = {};
+    VkDescriptorSet output_set[FRAMES_IN_FLIGHT][2] = {};
     VkPipelineLayout output_layout = VK_NULL_HANDLE;
     VkPipeline pipe_tonemap = VK_NULL_HANDLE, pipe_tonemap_offscreen = VK_NULL_HANDLE;
     VkSampler output_sampler = VK_NULL_HANDLE;
@@ -247,8 +246,10 @@ struct dai_renderer {
     VkSampler shadow_sampler = VK_NULL_HANDLE;
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
-    GpuBuffer vbo, ibo, inst, ubo, readback;
-    uint32_t vtx_used = 0, idx_used = 0, inst_capacity = 0;
+    GpuBuffer vbo, ibo, readback;
+    // What vbo and ibo hold: mapped graphics memory is far too slow to read.
+    std::vector<dai_vertex> vertices;
+    std::vector<uint32_t> indices;
 
     std::vector<MeshEntry> meshes;
     std::vector<uint32_t>  free_meshes;      // slots whose range can be reused
@@ -266,7 +267,6 @@ struct dai_renderer {
 
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool dpool = VK_NULL_HANDLE;
-    VkDescriptorSet dset = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     ScenePipeline *pipe_mesh = nullptr, *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr,
                   *pipe_rain = nullptr;
@@ -277,27 +277,27 @@ struct dai_renderer {
     dai_probe_pictures *reflection_probes = nullptr;
     dai_sky_image *sky_image = nullptr;
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
-    GpuBuffer particles;
-    uint32_t particle_capacity = 0, particle_count = 0;
+    std::vector<dai_particle> particles;
+    uint32_t particle_count = 0;
 
     dai_material particle_material = 0;   // holds the atlas texture
     float particle_atlas[4] = { 1, 1, 0, 0 };  // cols, rows, has_texture, unused
 
     VkPipeline pipe_ui = VK_NULL_HANDLE;
-    GpuBuffer ui_verts;
+    std::vector<uint8_t> ui_verts;      // DAI_UI_VERTEX_SIZE bytes each
 
     // World-space line list with depth testing (editor grid, debug geometry):
     // an overlay would shine through every object in the scene.
     VkPipeline pipe_lines = VK_NULL_HANDLE;
-    GpuBuffer lines;
-    uint32_t lines_count = 0, lines_capacity = 0;
+    std::vector<float> lines;           // xyz
+    uint32_t lines_count = 0;
     float lines_color[4] = { 1, 1, 1, 1 };
-    uint32_t ui_capacity = 0, ui_vertex_count = 0;
+    uint32_t ui_vertex_count = 0;
     std::vector<uint32_t> ui_batch_counts, ui_batch_textures;
 
-    GpuBuffer lights;
-    uint32_t light_capacity = 0, light_count = 0;
-    std::vector<dai_light> light_list;   // what `lights` holds, readable
+    std::vector<GpuLight> lights;
+    uint32_t light_count = 0;
+    std::vector<dai_light> light_list;   // the same lights as the host gave them
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
     float    lod_bias = 1.0f;
@@ -312,15 +312,14 @@ struct dai_renderer {
     dai_effects active{};               // this frame's, without AUTO
     dai_scene_effects *scene_effects = nullptr;
 
-    VkQueryPool timestamps = VK_NULL_HANDLE;   // null when the queue has none
     double timestamp_ms = 0.0;                 // milliseconds per tick
     uint64_t timestamp_mask = 0;
     double last_gpu_ms = -1.0;
+    std::vector<GpuPassTime> last_passes;
     uint32_t last_triangles = 0;
 
-    GpuBuffer joints;                 // storage buffer of mat4, all characters
-    uint32_t joint_capacity = 0, joint_count = 0;
-    uint64_t joint_hash = 0;    // of the uploaded pose, for the shadow map cache
+    std::vector<float> joints;  // mat4 each, all characters
+    uint64_t joint_hash = 0;    // of the pose, for the shadow map cache
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };
@@ -421,6 +420,7 @@ void vk_display_to_scene(const float display[3], float exposure, float scene[3])
 // ---- shadow maps (src/rhi_vulkan_shadow_maps.cpp) ---------------------------
 bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, ShadowMaps *out);
 void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
+void vk_sun_shadow_bind(dai_renderer *r);
 // Points the shader's spot map at an image that always exists.
 void vk_spot_shadow_unbind(dai_renderer *r);
 // src/rhi_vulkan_weather.cpp
@@ -448,10 +448,11 @@ void vk_sky_destroy(dai_renderer *r);
 
 // ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);
+void vk_timing_create(dai_renderer *r, GpuTimer *timer);    // no pool where the queue cannot measure
 void vk_timing_begin(dai_renderer *r);
-void vk_timing_end(dai_renderer *r);
-void vk_timing_collect(dai_renderer *r);    // after the fence
-void vk_timing_destroy(dai_renderer *r);
+void vk_timing_mark(dai_renderer *r, const char *pass);   // everything since the last mark was `pass`
+void vk_timing_collect(dai_renderer *r, const GpuTimer &timer);     // after the fence
+void vk_timing_destroy(dai_renderer *r, GpuTimer *timer);
 
 // ---- bounds and levels of detail (src/rhi_vulkan_lod.cpp) ------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
@@ -460,9 +461,14 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
 // The mesh slot to draw for this instance as seen by the first view.
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in);
 
+const VkMemoryPropertyFlags HOST_MEMORY = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
 uint32_t vk_find_mem(VkPhysicalDevice p, uint32_t bits, VkMemoryPropertyFlags want);
 bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
                     VkMemoryPropertyFlags props, GpuBuffer *out, bool map);
+// Mapped memory that is also `preferred`, plain host memory where there is none.
+bool vk_make_mapped_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
+                           VkMemoryPropertyFlags preferred, GpuBuffer *out);
 void vk_free_buffer(dai_renderer *r, GpuBuffer *b);
 void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
                 VkImageLayout from, VkImageLayout to,

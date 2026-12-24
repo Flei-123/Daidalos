@@ -7,6 +7,8 @@
 
 namespace {
 
+enum { BIND_SUN_MAPS = 1, BIND_SPOT_MAPS = 4 };     // set 0, see shaders/include/lighting.glsl
+
 // Things nearer than this to the bulb belong to the lamp itself.
 const float kNear = 0.05f;
 // A single map cannot cover a wider cone; what lies outside stays unshadowed.
@@ -51,20 +53,21 @@ void fit_spot(const dai_renderer *r, const dai_light &l, uint32_t slot, ShadowSe
     out->spot_texel[slot] = 2.0f * tanf(fov * 3.14159265f / 360.0f) / (float)map_size(r);
 }
 
-void write_descriptor(dai_renderer *r, VkImageView view) {
+void write_descriptor(dai_renderer *r, uint32_t binding, VkImageView view) {
     VkDescriptorImageInfo info{ r->shadow_sampler, view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
     VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstSet = r->dset; w.dstBinding = 4; w.descriptorCount = 1;
+    w.dstBinding = binding; w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w.pImageInfo = &info;
-    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+    vk_frame_sets_write(r, &w, 1);
 }
 
 bool ensure_maps(dai_renderer *r) {
     if (r->spot_maps.image && r->spot_maps.size == map_size(r)) return true;
+    vk_frames_wait(r);
     vk_shadow_maps_destroy(r, &r->spot_maps);
     if (vk_shadow_maps_create(r, map_size(r), DAI_MAX_SPOT_SHADOWS, &r->spot_maps)) {
-        write_descriptor(r, r->spot_maps.array);
+        write_descriptor(r, BIND_SPOT_MAPS, r->spot_maps.array);
         return true;
     }
     vk_shadow_maps_destroy(r, &r->spot_maps);
@@ -74,17 +77,17 @@ bool ensure_maps(dai_renderer *r) {
 
 } // namespace
 
-void vk_spot_shadow_unbind(dai_renderer *r) { write_descriptor(r, r->sun_maps.array); }
+void vk_sun_shadow_bind(dai_renderer *r) { write_descriptor(r, BIND_SUN_MAPS, r->sun_maps.array); }
+void vk_spot_shadow_unbind(dai_renderer *r) { write_descriptor(r, BIND_SPOT_MAPS, r->sun_maps.array); }
 
 void vk_spot_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out) {
-    GpuLight *lights = (GpuLight *)r->lights.mapped;
-    for (uint32_t i = 0; i < r->light_count; ++i) lights[i].shadow_map = 0.0f;
+    for (GpuLight &l : r->lights) l.shadow_map = 0.0f;
     out->spots = 0;
     if (!r->shadows || r->active.spot_shadows != DAI_EFFECT_ON) return;
     const std::vector<uint32_t> chosen = candidates(r, camera);
     if (chosen.empty() || !ensure_maps(r)) return;
     for (uint32_t light : chosen) {
         fit_spot(r, r->light_list[light], out->spots, out);
-        lights[light].shadow_map = (float)++out->spots;
+        r->lights[light].shadow_map = (float)++out->spots;
     }
 }

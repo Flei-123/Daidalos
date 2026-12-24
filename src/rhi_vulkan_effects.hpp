@@ -40,7 +40,7 @@ struct dai_scene_effects {
 
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkDescriptorSet sets[kEffectSlots] = {};
+    VkDescriptorSet sets[FRAMES_IN_FLIGHT][kEffectSlots] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipes[PASS_COUNT] = {};
 

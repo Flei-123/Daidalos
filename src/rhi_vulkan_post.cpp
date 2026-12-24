@@ -129,7 +129,7 @@ VkImage vk_post_record(dai_renderer *r) {
     // ---- composite: color_rt -> post_rt ---------------------------
     vk_barrier(r->cmd, r->post_rt, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_COPY_BIT, 0,
+               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, 0,
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 
     PostPush c{};
@@ -162,7 +162,7 @@ VkImage vk_post_record(dai_renderer *r) {
     vk_barrier(r->cmd, r->post_rt, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 
     // color_rt is deliberately LEFT in SHADER_READ_ONLY. The next frame
     // re-acquires it from VK_IMAGE_LAYOUT_UNDEFINED (rhi_vulkan_frame.cpp, the

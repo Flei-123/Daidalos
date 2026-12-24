@@ -63,13 +63,13 @@ void write_descriptors(dai_renderer *r, const dai_probe_pictures &p) {
     VkWriteDescriptorSet w[2]{};
     for (VkWriteDescriptorSet &one : w) {
         one = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        one.dstSet = r->dset; one.descriptorCount = 1;
+        one.descriptorCount = 1;
     }
     w[0].dstBinding = BIND_REFLECTIONS; w[0].pImageInfo = &image;
     w[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w[1].dstBinding = BIND_BOXES; w[1].pBufferInfo = &boxes;
     w[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-    vkUpdateDescriptorSets(r->dev, 2, w, 0, nullptr);
+    vk_frame_sets_write(r, w, 2);
 }
 
 void release(dai_renderer *r, dai_probe_pictures *p) {
@@ -95,13 +95,12 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size)
     p->sampler = vk_smooth_sampler(r);
     if (!p->sampler || !vk_image_create(r, s, &p->pictures) ||
         !vk_make_buffer(r, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &p->boxes, true)) {
+                        HOST_MEMORY, &p->boxes, true)) {
         release(r, p);
         std::snprintf(r->err, sizeof(r->err), "no memory for the reflection probes");
         return false;
     }
     std::memcpy(p->boxes.mapped, boxes.data(), bytes);
-    vkDeviceWaitIdle(r->dev);
     {
         OutsideFrame commands(r);
         vk_image_transition(r->cmd, p->pictures.image, VK_IMAGE_LAYOUT_UNDEFINED,

@@ -1,37 +1,62 @@
-// How long the GPU worked on a frame: two timestamps around the command buffer.
+// How long the GPU worked on a frame, pass by pass: one timestamp at the start
+// and one after every pass. A pass owns everything since the mark before it, so
+// the passes add up to the frame.
 
 #include "rhi_vulkan.hpp"
 
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick) {
-    if (!valid_bits || ns_per_tick <= 0.0f) return;
-    VkQueryPoolCreateInfo qc{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
-    qc.queryType = VK_QUERY_TYPE_TIMESTAMP;
-    qc.queryCount = 2;
-    if (vkCreateQueryPool(r->dev, &qc, nullptr, &r->timestamps) != VK_SUCCESS) return;
-    r->timestamp_ms = (double)ns_per_tick * 1e-6;
+    r->timestamp_ms = valid_bits ? (double)ns_per_tick * 1e-6 : 0.0;
     r->timestamp_mask = valid_bits >= 64 ? ~0ULL : (1ULL << valid_bits) - 1;
 }
 
+void vk_timing_create(dai_renderer *r, GpuTimer *t) {
+    if (r->timestamp_ms <= 0.0) return;
+    VkQueryPoolCreateInfo qc{ VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO };
+    qc.queryType = VK_QUERY_TYPE_TIMESTAMP;
+    qc.queryCount = MAX_GPU_PASSES + 1;
+    if (vkCreateQueryPool(r->dev, &qc, nullptr, &t->pool) != VK_SUCCESS) t->pool = VK_NULL_HANDLE;
+}
+
 void vk_timing_begin(dai_renderer *r) {
-    if (!r->timestamps) return;
-    vkCmdResetQueryPool(r->cmd, r->timestamps, 0, 2);
-    vkCmdWriteTimestamp2(r->cmd, VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, r->timestamps, 0);
+    GpuTimer &t = r->frame->timer;
+    t.count = 0;
+    if (!t.pool) return;
+    vkCmdResetQueryPool(r->cmd, t.pool, 0, MAX_GPU_PASSES + 1);
+    // ALL_COMMANDS: the clock starts when the frame before has left the GPU
+    vkCmdWriteTimestamp2(r->cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, t.pool, 0);
 }
 
-void vk_timing_end(dai_renderer *r) {
-    if (r->timestamps) vkCmdWriteTimestamp2(r->cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, r->timestamps, 1);
+void vk_timing_mark(dai_renderer *r, const char *pass) {
+    GpuTimer &t = r->frame->timer;
+    if (!t.pool || t.count == MAX_GPU_PASSES) return;
+    t.names[t.count++] = pass;
+    vkCmdWriteTimestamp2(r->cmd, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, t.pool, t.count);
 }
 
-void vk_timing_collect(dai_renderer *r) {
-    if (!r->timestamps) return;
-    uint64_t t[2] = {};
-    const VkResult got = vkGetQueryPoolResults(r->dev, r->timestamps, 0, 2, sizeof(t), t, sizeof(t[0]),
-                                               VK_QUERY_RESULT_64_BIT);
+void vk_timing_collect(dai_renderer *r, const GpuTimer &t) {
+    r->last_gpu_ms = -1.0;
+    r->last_passes.clear();
+    if (!t.pool || !t.count) return;
+    uint64_t at[MAX_GPU_PASSES + 1] = {};
+    if (vkGetQueryPoolResults(r->dev, t.pool, 0, t.count + 1, sizeof(at), at, sizeof(at[0]),
+                              VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) return;
     // masked, so a counter that wrapped in between still gives the difference
-    r->last_gpu_ms = got == VK_SUCCESS ? (double)((t[1] - t[0]) & r->timestamp_mask) * r->timestamp_ms : -1.0;
+    const auto since = [&](uint32_t from, uint32_t to) {
+        return (double)((at[to] - at[from]) & r->timestamp_mask) * r->timestamp_ms;
+    };
+    r->last_gpu_ms = since(0, t.count);
+    for (uint32_t i = 0; i < t.count; ++i) r->last_passes.push_back({ t.names[i], since(i, i + 1) });
 }
 
-void vk_timing_destroy(dai_renderer *r) {
-    if (r->timestamps) vkDestroyQueryPool(r->dev, r->timestamps, nullptr);
-    r->timestamps = VK_NULL_HANDLE;
+void vk_timing_destroy(dai_renderer *r, GpuTimer *t) {
+    if (t->pool) vkDestroyQueryPool(r->dev, t->pool, nullptr);
+    *t = GpuTimer{};
+}
+
+extern "C" double dai_render_last_gpu_ms(dai_renderer *r) { return r ? r->last_gpu_ms : -1.0; }
+
+extern "C" const char *dai_render_gpu_pass(dai_renderer *r, uint32_t index, double *ms) {
+    if (!r || index >= r->last_passes.size()) return nullptr;
+    if (ms) *ms = r->last_passes[index].ms;
+    return r->last_passes[index].name;
 }

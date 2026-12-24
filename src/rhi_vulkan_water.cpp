@@ -27,11 +27,11 @@ struct WaterUBO {
 struct dai_water {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkDescriptorSet set[FRAMES_IN_FLIGHT] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     ScenePipeline *pipe = nullptr;
     VkSampler clamp = VK_NULL_HANDLE;    // the mirror must not wrap around
-    GpuBuffer ubo;
+    GpuBuffer ubo[FRAMES_IN_FLIGHT];
     dai_texture ripples = 0;
 };
 
@@ -70,14 +70,15 @@ bool build_descriptors(dai_renderer *r, dai_water *w) {
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     dlc.bindingCount = 5; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &w->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 },
-                                   { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1 } };
+    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 * FRAMES_IN_FLIGHT },
+                                   { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = 1; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
+    dpc.maxSets = FRAMES_IN_FLIGHT; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &w->pool) != VK_SUCCESS) return false;
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = w->pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &w->dsl;
-    return vkAllocateDescriptorSets(r->dev, &dsa, &w->set) == VK_SUCCESS;
+    const std::vector<VkDescriptorSetLayout> layouts(FRAMES_IN_FLIGHT, w->dsl);
+    dsa.descriptorPool = w->pool; dsa.descriptorSetCount = FRAMES_IN_FLIGHT; dsa.pSetLayouts = layouts.data();
+    return vkAllocateDescriptorSets(r->dev, &dsa, w->set) == VK_SUCCESS;
 }
 
 bool build_pipeline(dai_renderer *r, dai_water *w) {
@@ -100,9 +101,9 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
 bool create_water(dai_renderer *r) {
     dai_water *w = new dai_water();
     r->water = w;
-    const VkMemoryPropertyFlags host = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    bool ok = build_descriptors(r, w) && build_pipeline(r, w) &&
-              vk_make_buffer(r, sizeof(WaterUBO), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, host, &w->ubo, true);
+    bool ok = build_descriptors(r, w) && build_pipeline(r, w);
+    for (GpuBuffer &ubo : w->ubo)
+        ok = ok && vk_make_buffer(r, sizeof(WaterUBO), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, HOST_MEMORY, &ubo, true);
     if (ok) w->ripples = build_ripples(r);
     if (ok && w->ripples) return true;
     vk_water_destroy(r);
@@ -133,8 +134,8 @@ WaterUBO water_values(const dai_water_desc &d, const TerrainFootprint *t) {
     return u;
 }
 
-// Rewritten every frame: handles change with a new terrain, map or size, and no
-// frame is in flight while the host is here.
+// Rewritten every frame, each in its own slot: handles change with a new
+// terrain, map or size.
 void write_set(dai_renderer *r, dai_water *w, const TerrainFootprint *t) {
     auto texture = [&](dai_texture id, VkSampler sampler) {
         uint32_t i = id < r->textures.size() && r->textures[id].view ? id : 0;
@@ -145,11 +146,11 @@ void write_set(dai_renderer *r, dai_water *w, const TerrainFootprint *t) {
                                       texture(t ? t->height : 0, r->data_sampler),
                                       texture(t ? t->weights : 0, r->tex_sampler) };
     if (vk_reflection_view(r)) info[1].imageView = vk_reflection_view(r);
-    VkDescriptorBufferInfo bi{ w->ubo.buf, 0, sizeof(WaterUBO) };
+    VkDescriptorBufferInfo bi{ w->ubo[r->slot].buf, 0, sizeof(WaterUBO) };
     VkWriteDescriptorSet wr[5]{};
     for (uint32_t i = 0; i < 5; ++i) {
         wr[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        wr[i].dstSet = w->set; wr[i].dstBinding = i; wr[i].descriptorCount = 1;
+        wr[i].dstSet = w->set[r->slot]; wr[i].dstBinding = i; wr[i].descriptorCount = 1;
         wr[i].descriptorType = i < 4 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
                                      : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         if (i < 4) wr[i].pImageInfo = &info[i];
@@ -166,7 +167,7 @@ bool vk_water_prepare(dai_renderer *r) {
     TerrainFootprint foot{};
     const TerrainFootprint *t = vk_terrain_footprint(r, &foot) ? &foot : nullptr;
     WaterUBO u = water_values(r->water_desc, t);
-    std::memcpy(r->water->ubo.mapped, &u, sizeof(u));
+    std::memcpy(r->water->ubo[r->slot].mapped, &u, sizeof(u));
     write_set(r, r->water, t);
     return true;
 }
@@ -175,7 +176,7 @@ void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool sample_reflection)
     dai_water *w = r->water;
     if (!r->water_on || !w) return;
     if (!vk_bind_scene_pipeline(r, w->pipe)) return;
-    VkDescriptorSet sets[2] = { r->dset, w->set };
+    VkDescriptorSet sets[2] = { r->frame->dset, w->set[r->slot] };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, w->layout, 0, 2, sets, 1, &ubo_offset);
     const float *clip = r->world_clip;
     bool full = clip[2] <= 0.0f || clip[3] <= 0.0f;
@@ -193,7 +194,7 @@ void vk_water_destroy(dai_renderer *r) {
     if (!w) return;
     vkDeviceWaitIdle(r->dev);
     dai_render_texture_destroy(r, w->ripples);
-    vk_free_buffer(r, &w->ubo);
+    for (GpuBuffer &ubo : w->ubo) vk_free_buffer(r, &ubo);
     vk_destroy_scene_pipeline(r, &w->pipe);
     if (w->layout) vkDestroyPipelineLayout(r->dev, w->layout, nullptr);
     if (w->pool) vkDestroyDescriptorPool(r->dev, w->pool, nullptr);

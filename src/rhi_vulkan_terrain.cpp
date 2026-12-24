@@ -46,17 +46,15 @@ struct dai_terrain {
 
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
-    VkDescriptorSet set = VK_NULL_HANDLE;
+    VkDescriptorSet set[FRAMES_IN_FLIGHT] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     ScenePipeline *pipe = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
-    GpuBuffer ubo, grid_vbo, grid_ibo, instances;
-    uint32_t grid_indices = 0, instance_capacity = 0;
+    GpuBuffer ubo[FRAMES_IN_FLIGHT], grid_vbo, grid_ibo;
+    uint32_t grid_indices = 0;
 };
 
 namespace {
-
-const VkMemoryPropertyFlags kHost = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
 bool build_grid_mesh(dai_renderer *r, dai_terrain *t) {
     const uint32_t q = daiterrain::kNodeQuads, side = q + 1;
@@ -72,9 +70,9 @@ bool build_grid_mesh(dai_renderer *r, dai_terrain *t) {
             for (uint32_t i : { a, c, b, b, c, d }) idx.push_back(i);
         }
     t->grid_indices = (uint32_t)idx.size();
-    if (!vk_make_buffer(r, verts.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, kHost,
+    if (!vk_make_buffer(r, verts.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, HOST_MEMORY,
                         &t->grid_vbo, true)) return false;
-    if (!vk_make_buffer(r, idx.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, kHost,
+    if (!vk_make_buffer(r, idx.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, HOST_MEMORY,
                         &t->grid_ibo, true)) return false;
     std::memcpy(t->grid_vbo.mapped, verts.data(), verts.size() * sizeof(float));
     std::memcpy(t->grid_ibo.mapped, idx.data(), idx.size() * sizeof(uint32_t));
@@ -91,14 +89,15 @@ bool build_descriptors(dai_renderer *r, dai_terrain *t) {
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     dlc.bindingCount = 8; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &t->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 7 },
-                                   { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1 } };
+    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 7 * FRAMES_IN_FLIGHT },
+                                   { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = 1; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
+    dpc.maxSets = FRAMES_IN_FLIGHT; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &t->pool) != VK_SUCCESS) return false;
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = t->pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &t->dsl;
-    return vkAllocateDescriptorSets(r->dev, &dsa, &t->set) == VK_SUCCESS;
+    const std::vector<VkDescriptorSetLayout> layouts(FRAMES_IN_FLIGHT, t->dsl);
+    dsa.descriptorPool = t->pool; dsa.descriptorSetCount = FRAMES_IN_FLIGHT; dsa.pSetLayouts = layouts.data();
+    return vkAllocateDescriptorSets(r->dev, &dsa, t->set) == VK_SUCCESS;
 }
 
 bool build_pipelines(dai_renderer *r, dai_terrain *t) {
@@ -133,7 +132,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     return vk_build_pipeline(r, s, &t->pipe_shadow);
 }
 
-void write_set(dai_renderer *r, dai_terrain *t) {
+void write_set(dai_renderer *r, dai_terrain *t, uint32_t slot) {
     uint32_t tex[7] = { t->height_tex, t->weight_tex, t->noise_tex,
                         t->layer_tex[0], t->layer_tex[1], t->layer_tex[2], t->layer_tex[3] };
     VkDescriptorImageInfo info[7];
@@ -142,24 +141,33 @@ void write_set(dai_renderer *r, dai_terrain *t) {
         uint32_t id = tex[i] < r->textures.size() ? tex[i] : 0;
         info[i] = { i == 0 ? r->data_sampler : r->tex_sampler, r->textures[id].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         w[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        w[i].dstSet = t->set; w[i].dstBinding = i; w[i].descriptorCount = 1;
+        w[i].dstSet = t->set[slot]; w[i].dstBinding = i; w[i].descriptorCount = 1;
         w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         w[i].pImageInfo = &info[i];
     }
-    VkDescriptorBufferInfo bi{ t->ubo.buf, 0, sizeof(TerrainUBO) };
+    VkDescriptorBufferInfo bi{ t->ubo[slot].buf, 0, sizeof(TerrainUBO) };
     w[7] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w[7].dstSet = t->set; w[7].dstBinding = 7; w[7].descriptorCount = 1;
+    w[7].dstSet = t->set[slot]; w[7].dstBinding = 7; w[7].descriptorCount = 1;
     w[7].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     w[7].pBufferInfo = &bi;
     vkUpdateDescriptorSets(r->dev, 8, w, 0, nullptr);
 }
 
+void write_sets(dai_renderer *r, dai_terrain *t) {
+    vk_frames_wait(r);
+    for (uint32_t slot = 0; slot < FRAMES_IN_FLIGHT; ++slot) write_set(r, t, slot);
+}
+
+bool make_uniforms(dai_renderer *r, dai_terrain *t) {
+    for (GpuBuffer &ubo : t->ubo)
+        if (!vk_make_buffer(r, sizeof(TerrainUBO), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, HOST_MEMORY, &ubo, true)) return false;
+    return true;
+}
+
 dai_terrain *create_terrain(dai_renderer *r) {
     dai_terrain *t = new dai_terrain();
     r->terrain = t;
-    if (build_grid_mesh(r, t) && build_descriptors(r, t) && build_pipelines(r, t) &&
-        vk_make_buffer(r, sizeof(TerrainUBO), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, kHost, &t->ubo, true))
-        return t;
+    if (build_grid_mesh(r, t) && build_descriptors(r, t) && build_pipelines(r, t) && make_uniforms(r, t)) return t;
     vk_terrain_destroy(r);
     return nullptr;
 }
@@ -217,7 +225,7 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     t->weight_tex = upload_grid(r, VK_FORMAT_R8G8B8A8_UNORM, w.data(), d.samples, 4);
     t->noise_tex = dai_render_texture_create(r, noise.data(), kNoiseSize, kNoiseSize, 0);
     if (!t->height_tex || !t->weight_tex || !t->noise_tex) return false;
-    write_set(r, t);
+    write_sets(r, t);
     t->version++;
     return true;
 }
@@ -227,29 +235,13 @@ float finest_range(const dai_renderer *r, const dai_terrain *t) {
     return fmaxf(t->lod_distance * scale[r->quality], daiterrain::min_range(t->grid.spacing));
 }
 
-bool upload_nodes(dai_renderer *r, dai_terrain *t) {
-    uint32_t n = (uint32_t)t->nodes.size();
-    if (n > t->instance_capacity) {
-        uint32_t cap = t->instance_capacity ? t->instance_capacity : 512;
-        while (cap < n) cap *= 2;
-        vkDeviceWaitIdle(r->dev);
-        vk_free_buffer(r, &t->instances);
-        t->instance_capacity = 0;
-        if (!vk_make_buffer(r, (VkDeviceSize)cap * sizeof(Node), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, kHost,
-                            &t->instances, true)) return false;
-        t->instance_capacity = cap;
-    }
-    if (n) std::memcpy(t->instances.mapped, t->nodes.data(), (size_t)n * sizeof(Node));
-    return true;
-}
-
 } // namespace
 
 bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflection) {
     dai_terrain *t = r->terrain;
     if (!t) return true;
     t->params.range[3] = finest_range(r, t);
-    std::memcpy(t->ubo.mapped, &t->params, sizeof(TerrainUBO));
+    std::memcpy(t->ubo[r->slot].mapped, &t->params, sizeof(TerrainUBO));
 
     Frustum cam(camera), refl(reflection ? *reflection : camera);
     t->nodes.clear();
@@ -264,7 +256,8 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
         t->count[v] = (uint32_t)t->nodes.size() - t->first[v];
     }
     t->shadow_hash = vk_hash(t->nodes.data(), (size_t)t->count[0] * sizeof(Node), kHashSeed ^ t->version);
-    return upload_nodes(r, t);
+    return vk_frame_upload(r, &r->frame->terrain, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, t->nodes.data(),
+                           t->nodes.size() * sizeof(Node));
 }
 
 void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_t ubo_offset) {
@@ -272,12 +265,12 @@ void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_
     if (!t || !t->count[(int)view]) return;
     if (shadow_view >= 0) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->pipe_shadow);
     else if (!vk_bind_scene_pipeline(r, t->pipe)) return;
-    VkDescriptorSet sets[2] = { r->dset, t->set };
+    VkDescriptorSet sets[2] = { r->frame->dset, t->set[r->slot] };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->layout, 0, 2, sets, 1, &ubo_offset);
     TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)shadow_view }, { daiterrain::kMorphStart, 0, 0, 0 } };
     vkCmdPushConstants(r->cmd, t->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
     VkDeviceSize off[2] = { 0, 0 };
-    VkBuffer bufs[2] = { t->grid_vbo.buf, t->instances.buf };
+    VkBuffer bufs[2] = { t->grid_vbo.buf, r->frame->terrain.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, t->grid_ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     vkCmdDrawIndexed(r->cmd, t->grid_indices, t->count[(int)view], 0, 0, t->first[(int)view]);
@@ -298,7 +291,7 @@ void vk_terrain_forget_texture(dai_renderer *r, dai_texture tex) {
     bool hit = false;
     for (uint32_t &l : t->layer_tex)
         if (l == tex) { l = 0; hit = true; }
-    if (hit) write_set(r, t);
+    if (hit) write_sets(r, t);
 }
 
 bool vk_terrain_footprint(const dai_renderer *r, TerrainFootprint *out) {
@@ -322,7 +315,9 @@ void vk_terrain_destroy(dai_renderer *r) {
     r->terrain = nullptr;    // texture destruction must not call back into it
     vkDeviceWaitIdle(r->dev);
     release_textures(r, t);
-    for (GpuBuffer *b : { &t->ubo, &t->grid_vbo, &t->grid_ibo, &t->instances }) vk_free_buffer(r, b);
+    for (GpuBuffer &ubo : t->ubo) vk_free_buffer(r, &ubo);
+    vk_free_buffer(r, &t->grid_vbo);
+    vk_free_buffer(r, &t->grid_ibo);
     vk_destroy_scene_pipeline(r, &t->pipe);
     if (t->pipe_shadow) vkDestroyPipeline(r->dev, t->pipe_shadow, nullptr);
     if (t->layout) vkDestroyPipelineLayout(r->dev, t->layout, nullptr);

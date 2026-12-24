@@ -232,7 +232,7 @@ for src in examples/win_smoke.cpp examples/win_keytest.cpp examples/editor_demo.
     echo "   ok: $OUT/$name.exe"
 done
 # Frame times only mean something on a real GPU, and those are on Windows.
-$CXX $FLAGS $ARCH -Iinclude tools/hall/*.cpp $LIBS -o "$OUT/hall_shot.exe"
+$CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $LIBS -o "$OUT/hall_shot.exe"
 echo "   ok: $OUT/hall_shot.exe"
 $CXX $FLAGS $ARCH -Iinclude tools/terrain_bench/main.cpp $LIBS -o "$OUT/terrain_bench.exe"
 echo "   ok: $OUT/terrain_bench.exe"

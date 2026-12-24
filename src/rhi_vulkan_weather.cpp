@@ -18,10 +18,10 @@ const uint32_t kDropsInDownpour = 9000;
 void write_cover(dai_renderer *r, VkImageView view) {
     const VkDescriptorImageInfo info{ r->shadow_sampler, view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
     VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstSet = r->dset; w.dstBinding = 12; w.descriptorCount = 1;
+    w.dstBinding = 12; w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w.pImageInfo = &info;
-    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+    vk_frame_sets_write(r, &w, 1);
 }
 
 bool ensure_cover(dai_renderer *r) {

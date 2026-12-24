@@ -26,9 +26,9 @@ void release(dai_renderer *r, dai_sky_image *s) {
 void write_descriptor(dai_renderer *r, const dai_sky_image &s) {
     const VkDescriptorImageInfo image{ s.sampler, s.picture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstSet = r->dset; w.dstBinding = BIND_SKY; w.descriptorCount = 1;
+    w.dstBinding = BIND_SKY; w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; w.pImageInfo = &image;
-    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+    vk_frame_sets_write(r, &w, 1);
 }
 
 bool replace(dai_renderer *r, const uint32_t *texels, uint32_t width, uint32_t height, bool shown) {
@@ -44,7 +44,6 @@ bool replace(dai_renderer *r, const uint32_t *texels, uint32_t width, uint32_t h
         std::snprintf(r->err, sizeof(r->err), "no memory for the sky picture");
         return false;
     }
-    vkDeviceWaitIdle(r->dev);
     write_descriptor(r, *s);
     release(r, r->sky_image);
     r->sky_image = s;

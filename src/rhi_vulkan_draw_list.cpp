@@ -6,22 +6,6 @@
 
 namespace {
 
-bool ensure_instances(dai_renderer *r, uint32_t count) {
-    if (count <= r->inst_capacity) return true;
-    uint32_t cap = r->inst_capacity ? r->inst_capacity : 256;
-    while (cap < count) cap *= 2;
-    GpuBuffer nb{};
-    if (!vk_make_buffer(r, (VkDeviceSize)cap * sizeof(dai_render_instance),
-                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                        &nb, true)) return false;
-    vkDeviceWaitIdle(r->dev);
-    vk_free_buffer(r, &r->inst);
-    r->inst = nb;
-    r->inst_capacity = cap;
-    return true;
-}
-
 std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     const Frustum frustum(vk_camera_viewproj(r, (float)r->width / (float)r->height));
     std::vector<uint32_t> visible;
@@ -64,7 +48,7 @@ std::vector<uint32_t> take_glass(const dai_renderer *r, const dai_render_instanc
 void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
             const std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
             uint64_t *hash = nullptr) {
-    dai_render_instance *dst = (dai_render_instance *)r->inst.mapped;
+    dai_render_instance *dst = (dai_render_instance *)r->frame->instances.mapped;
     for (uint32_t i : order) {
         dai_render_instance v = inst[i];
         v.mesh = drawn[i];
@@ -121,7 +105,8 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     // The stream holds one section per shadow view, the colour section and
     // the mirrored one - worst case every instance in each of them.
     const uint32_t sections = r->cascades + shadow.spots + (shadow.rain ? 1 : 0) + (mirror ? 2 : 1);
-    if (!ensure_instances(r, count ? count * sections : 1)) return false;
+    const size_t bytes = (size_t)count * sections * sizeof(dai_render_instance);
+    if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
 
     std::vector<uint32_t> drawn(count);
     for (uint32_t i = 0; i < count; ++i) drawn[i] = vk_select_lod(r, inst[i]);

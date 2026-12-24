@@ -12,7 +12,7 @@
 // The cost is one full screen blit per frame. At 1080p that is well under a
 // millisecond and buys the entire property above.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_present.hpp"
 #include "dai_font.h"
 
 #include <X11/Xlib.h>
@@ -24,27 +24,11 @@
 #include <cstdio>
 #include <cstring>
 
-struct dai_window {
-    dai_renderer *r = nullptr;
+struct dai_window : Presenter {
     Display *dpy = nullptr;
     Window win = 0;
     Atom wm_delete = 0;
     bool open = true;
-
-    // Which part of the offscreen frame this window shows. Zero width or
-    // height means "all of it", which is what every window did before torn
-    // off panels needed a strip of their own.
-    int src_x = 0, src_y = 0, src_w = 0, src_h = 0;
-
-    VkSurfaceKHR surface = VK_NULL_HANDLE;
-    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
-    VkFormat format = VK_FORMAT_B8G8R8A8_UNORM;
-    uint32_t width = 0, height = 0;
-    std::vector<VkImage> images;
-
-    VkCommandBuffer cmd = VK_NULL_HANDLE;
-    VkSemaphore acquired = VK_NULL_HANDLE, blitted = VK_NULL_HANDLE;
-    VkFence fence = VK_NULL_HANDLE;
 
     // input state, filled by dai_window_poll
     bool keys[256] = {};                 // hashed keysym -> down
@@ -144,61 +128,6 @@ void xdnd_take_uri_list(dai_window *w, const char *text, size_t n) {
     }
 }
 
-bool create_swapchain(dai_window *w, char *err, size_t err_len) {
-    dai_renderer *r = w->r;
-    VkSurfaceCapabilitiesKHR caps{};
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r->phys, w->surface, &caps);
-
-    uint32_t fmt_n = 0;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(r->phys, w->surface, &fmt_n, nullptr);
-    std::vector<VkSurfaceFormatKHR> formats(fmt_n);
-    vkGetPhysicalDeviceSurfaceFormatsKHR(r->phys, w->surface, &fmt_n, formats.data());
-    VkSurfaceFormatKHR chosen = formats.empty() ? VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR }
-                                                : formats[0];
-    for (const auto &f : formats)
-        if (f.format == VK_FORMAT_B8G8R8A8_UNORM || f.format == VK_FORMAT_R8G8B8A8_UNORM) { chosen = f; break; }
-
-    VkExtent2D extent = caps.currentExtent;
-    if (extent.width == 0xFFFFFFFFu) { extent.width = w->width; extent.height = w->height; }
-    if (extent.width == 0 || extent.height == 0) return false;      // minimised
-
-    uint32_t count = caps.minImageCount + 1;
-    if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
-
-    VkSwapchainCreateInfoKHR sci{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
-    sci.surface = w->surface;
-    sci.minImageCount = count;
-    sci.imageFormat = chosen.format;
-    sci.imageColorSpace = chosen.colorSpace;
-    sci.imageExtent = extent;
-    sci.imageArrayLayers = 1;
-    sci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    sci.preTransform = caps.currentTransform;
-    sci.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-    sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;       // always supported, vsynced
-    sci.clipped = VK_TRUE;
-    sci.oldSwapchain = w->swapchain;
-
-    VkSwapchainKHR nsc = VK_NULL_HANDLE;
-    VkResult res = vkCreateSwapchainKHR(r->dev, &sci, nullptr, &nsc);
-    if (res != VK_SUCCESS) {
-        if (err && err_len) std::snprintf(err, err_len, "vkCreateSwapchainKHR failed (%d)", (int)res);
-        return false;
-    }
-    if (w->swapchain) vkDestroySwapchainKHR(r->dev, w->swapchain, nullptr);
-    w->swapchain = nsc;
-    w->format = chosen.format;
-    w->width = extent.width;
-    w->height = extent.height;
-
-    uint32_t img_n = 0;
-    vkGetSwapchainImagesKHR(r->dev, w->swapchain, &img_n, nullptr);
-    w->images.resize(img_n);
-    vkGetSwapchainImagesKHR(r->dev, w->swapchain, &img_n, w->images.data());
-    return true;
-}
-
 } // namespace
 
 extern "C" {
@@ -251,39 +180,16 @@ dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, 
 
     VkXlibSurfaceCreateInfoKHR sci{ VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR };
     sci.dpy = w->dpy; sci.window = w->win;
-    if (vkCreateXlibSurfaceKHR(r->instance, &sci, nullptr, &w->surface) != VK_SUCCESS)
+    if (vkCreateXlibSurfaceKHR(r->instance, &sci, nullptr, &w->vk_surface) != VK_SUCCESS)
         { dai_window_close(w); return bail("vkCreateXlibSurfaceKHR failed"); }
 
-    VkBool32 supported = VK_FALSE;
-    vkGetPhysicalDeviceSurfaceSupportKHR(r->phys, r->qfam, w->surface, &supported);
-    if (!supported) { dai_window_close(w); return bail("graphics queue cannot present to this surface"); }
-
-    char serr[128] = {0};
-    if (!create_swapchain(w, serr, sizeof(serr))) { dai_window_close(w); return bail(serr[0] ? serr : "swapchain failed"); }
-
-    VkCommandBufferAllocateInfo cbi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
-    cbi.commandPool = r->pool; cbi.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; cbi.commandBufferCount = 1;
-    vkAllocateCommandBuffers(r->dev, &cbi, &w->cmd);
-    VkSemaphoreCreateInfo si{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-    vkCreateSemaphore(r->dev, &si, nullptr, &w->acquired);
-    vkCreateSemaphore(r->dev, &si, nullptr, &w->blitted);
-    VkFenceCreateInfo fi{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-    vkCreateFence(r->dev, &fi, nullptr, &w->fence);
+    if (const char *failed = vk_presenter_open(w)) { dai_window_close(w); return bail(failed); }
     return w;
 }
 
 void dai_window_close(dai_window *w) {
     if (!w) return;
-    dai_renderer *r = w->r;
-    if (r && r->dev) {
-        vkDeviceWaitIdle(r->dev);
-        if (w->fence) vkDestroyFence(r->dev, w->fence, nullptr);
-        if (w->acquired) vkDestroySemaphore(r->dev, w->acquired, nullptr);
-        if (w->blitted) vkDestroySemaphore(r->dev, w->blitted, nullptr);
-        if (w->cmd) vkFreeCommandBuffers(r->dev, r->pool, 1, &w->cmd);
-        if (w->swapchain) vkDestroySwapchainKHR(r->dev, w->swapchain, nullptr);
-    }
-    if (r && r->instance && w->surface) vkDestroySurfaceKHR(r->instance, w->surface, nullptr);
+    vk_presenter_close(w);
     if (w->dpy) {
         if (w->win) XDestroyWindow(w->dpy, w->win);
         XCloseDisplay(w->dpy);
@@ -475,8 +381,7 @@ int dai_window_poll(dai_window *w) {
             if ((uint32_t)e.xconfigure.width != w->width || (uint32_t)e.xconfigure.height != w->height) {
                 w->width = (uint32_t)e.xconfigure.width;
                 w->height = (uint32_t)e.xconfigure.height;
-                vkDeviceWaitIdle(w->r->dev);
-                create_swapchain(w, nullptr, 0);
+                vk_presenter_rebuild(w);
             }
             break;
         default: break;
@@ -487,78 +392,7 @@ int dai_window_poll(dai_window *w) {
 
 dai_result dai_window_present(dai_window *w) {
     if (!w || !w->open) return DAI_ERR_STATE;
-    dai_renderer *r = w->r;
-    if (!r->have_frame) return DAI_ERR_STATE;
-
-    uint32_t index = 0;
-    VkResult res = vkAcquireNextImageKHR(r->dev, w->swapchain, UINT64_MAX, w->acquired, VK_NULL_HANDLE, &index);
-    if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
-        vkDeviceWaitIdle(r->dev);
-        if (!create_swapchain(w, nullptr, 0)) return DAI_ERR_STATE;
-        res = vkAcquireNextImageKHR(r->dev, w->swapchain, UINT64_MAX, w->acquired, VK_NULL_HANDLE, &index);
-    }
-    if (res != VK_SUCCESS) return DAI_ERR_STATE;
-
-    vkResetFences(r->dev, 1, &w->fence);
-    vkResetCommandBuffer(w->cmd, 0);
-    VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(w->cmd, &bi);
-
-    VkImage dst = w->images[index];
-    vk_barrier(w->cmd, dst, VK_IMAGE_ASPECT_COLOR_BIT,
-               VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-               VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0,
-               VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-
-    // the offscreen target is already in TRANSFER_SRC_OPTIMAL after a frame
-    VkImageBlit blit{};
-    blit.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    // The source rectangle, clamped into the frame that actually exists: a
-    // host that shrank the offscreen target must not hand Vulkan a blit that
-    // reads past it, and a device loss is a bad way to learn that.
-    int sx = w->src_x, sy = w->src_y, sw = w->src_w, sh = w->src_h;
-    if (sw <= 0 || sh <= 0) { sx = 0; sy = 0; sw = (int)r->width; sh = (int)r->height; }
-    if (sx < 0) sx = 0;
-    if (sy < 0) sy = 0;
-    if (sx + sw > (int)r->width)  sw = (int)r->width - sx;
-    if (sy + sh > (int)r->height) sh = (int)r->height - sy;
-    if (sw <= 0 || sh <= 0) { sx = 0; sy = 0; sw = (int)r->width; sh = (int)r->height; }
-    blit.srcOffsets[0] = { sx, sy, 0 };
-    blit.srcOffsets[1] = { sx + sw, sy + sh, 1 };
-    blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    blit.dstOffsets[1] = { (int32_t)w->width, (int32_t)w->height, 1 };
-    // Whatever the last frame ENDED in - post_rt when the post chain ran,
-    // color_rt when it did not. Naming color_rt here would present the
-    // frame without its post processing while the readback returned it with.
-    vkCmdBlitImage(w->cmd, vk_present_image(r), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
-
-    vk_barrier(w->cmd, dst, VK_IMAGE_ASPECT_COLOR_BIT,
-               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-               VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, 0);
-    vkEndCommandBuffer(w->cmd);
-
-    VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
-    VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
-    si.waitSemaphoreCount = 1; si.pWaitSemaphores = &w->acquired; si.pWaitDstStageMask = &wait_stage;
-    si.commandBufferCount = 1; si.pCommandBuffers = &w->cmd;
-    si.signalSemaphoreCount = 1; si.pSignalSemaphores = &w->blitted;
-    if (vkQueueSubmit(r->queue, 1, &si, w->fence) != VK_SUCCESS) return DAI_ERR_STATE;
-
-    VkPresentInfoKHR pi{ VK_STRUCTURE_TYPE_PRESENT_INFO_KHR };
-    pi.waitSemaphoreCount = 1; pi.pWaitSemaphores = &w->blitted;
-    pi.swapchainCount = 1; pi.pSwapchains = &w->swapchain; pi.pImageIndices = &index;
-    res = vkQueuePresentKHR(r->queue, &pi);
-    vkWaitForFences(r->dev, 1, &w->fence, VK_TRUE, UINT64_MAX);
-    if (res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR) {
-        vkDeviceWaitIdle(r->dev);
-        create_swapchain(w, nullptr, 0);
-    } else if (res != VK_SUCCESS) {
-        return DAI_ERR_STATE;
-    }
-    return DAI_OK;
+    return vk_present(w);
 }
 
 void dai_window_source_rect(dai_window *w, int x, int y, int width, int height) {

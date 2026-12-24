@@ -30,15 +30,15 @@ bool build_descriptors(dai_renderer *r, dai_scene_effects *e) {
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     dlc.bindingCount = kInputs; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &e->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kInputs * kEffectSlots };
+    const uint32_t count = FRAMES_IN_FLIGHT * kEffectSlots;
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kInputs * count };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = kEffectSlots; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
+    dpc.maxSets = count; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &e->pool) != VK_SUCCESS) return false;
-    VkDescriptorSetLayout layouts[kEffectSlots];
-    for (VkDescriptorSetLayout &l : layouts) l = e->dsl;
+    const std::vector<VkDescriptorSetLayout> layouts(count, e->dsl);
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = e->pool; dsa.descriptorSetCount = kEffectSlots; dsa.pSetLayouts = layouts;
-    return vkAllocateDescriptorSets(r->dev, &dsa, e->sets) == VK_SUCCESS;
+    dsa.descriptorPool = e->pool; dsa.descriptorSetCount = count; dsa.pSetLayouts = layouts.data();
+    return vkAllocateDescriptorSets(r->dev, &dsa, e->sets[0]) == VK_SUCCESS;
 }
 
 // What an antialiased picture is stored in: with 8 bits an average over many
@@ -142,7 +142,7 @@ void bind_inputs(dai_renderer *r, const EffectRun &run) {
                     run.inputs[i] ? run.inputs[i] : r->textures[0].view,
                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         write[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        write[i].dstSet = r->scene_effects->sets[run.slot]; write[i].dstBinding = i;
+        write[i].dstSet = r->scene_effects->sets[r->slot][run.slot]; write[i].dstBinding = i;
         write[i].descriptorCount = 1;
         write[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         write[i].pImageInfo = &info[i];
@@ -286,7 +286,7 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
         p.area = view_area(r, view, run.divisor, run.push.view);
         if (!p.area.extent.width || !p.area.extent.height) continue;
         const uint32_t offset = (uint32_t)view * r->ubo_stride;
-        const VkDescriptorSet sets[2] = { r->dset, r->scene_effects->sets[run.slot] };
+        const VkDescriptorSet sets[2] = { r->frame->dset, r->scene_effects->sets[r->slot][run.slot] };
         p.target = run.target->view;
         p.pipe = r->scene_effects->pipes[run.pass];
         p.layout = r->scene_effects->layout;
@@ -304,19 +304,26 @@ const Image *vk_effects_record(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     if (has_reflections(r->active)) vk_color_to_sampled(r, e->surface.image);
     depth_layout(r, true);
-    if (has_occlusion(r->active)) record_occlusion(r);
-    if (has_shafts(r)) record_shafts(r);
+    if (has_occlusion(r->active)) {
+        record_occlusion(r);
+        vk_timing_mark(r, "occlusion");
+    }
+    if (has_shafts(r)) {
+        record_shafts(r);
+        vk_timing_mark(r, "shafts");
+    }
 
     const Image *lit = &r->hdr, *spare = &e->scene;
-    auto apply = [&](EffectRun run) {
+    const auto apply = [&](EffectRun run, const char *name) {
         run.target = spare;
         run.inputs[0] = lit->view;
         vk_effect_run(r, run);
         spare = lit;
         lit = run.target;
+        vk_timing_mark(r, name);
     };
-    if (has_occlusion(r->active) || has_reflections(r->active) || has_shafts(r)) apply(surface_run(r));
-    if (has_lens(r->active)) apply(lens_run(r));
+    if (has_occlusion(r->active) || has_reflections(r->active) || has_shafts(r)) apply(surface_run(r), "surface");
+    if (has_lens(r->active)) apply(lens_run(r), "lens");
     return lit;
 }
 

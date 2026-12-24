@@ -599,7 +599,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tools/gorge/gorge_shot.cpp tools/gorge/gorge_scene.cpp \
         tools/gorge/gorge_meshes.cpp $VKLIBS -o build/gorge_shot
     # The hall: what the render effects do and cost, tools/hall/README.md.
-    J $CXX $FLAGS $ARCH -Iinclude tools/hall/*.cpp $VKLIBS -o build/hall_shot
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $VKLIBS -o build/hall_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.

@@ -60,7 +60,7 @@ static bool copy_levels(dai_renderer *r, VkImage image, const void *bytes, size_
                         const std::vector<gputex::Level> &levels) {
     GpuBuffer staging{};
     if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                        HOST_MEMORY,
                         &staging, true)) return false;
     std::memcpy(staging.mapped, bytes, size);
 

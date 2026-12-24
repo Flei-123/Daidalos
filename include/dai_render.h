@@ -793,9 +793,15 @@ DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* z
 DAI_API uint32_t    dai_render_width(dai_renderer *r);
 DAI_API uint32_t    dai_render_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);
-/* Time the GPU spent on the last frame, without the CPU's share and without
- * waiting. -1 when the device cannot measure it. */
+/* Time the GPU spent on a frame, without the CPU's share and without waiting: of
+ * the newest frame it has finished, usually the one before the last. Reading the
+ * picture back makes that the last one. -1 before the first, and when the device
+ * cannot measure it. */
 DAI_API double      dai_render_last_gpu_ms(dai_renderer *r);
+/* The same time pass by pass, in the order they ran: the name of pass `index`
+ * and its milliseconds, NULL past the last one. The passes add up to
+ * dai_render_last_gpu_ms. */
+DAI_API const char *dai_render_gpu_pass(dai_renderer *r, uint32_t index, double *ms);
 DAI_API uint32_t    dai_render_last_draws(dai_renderer *r);
 DAI_API const char *dai_render_last_error(dai_renderer *r);
 

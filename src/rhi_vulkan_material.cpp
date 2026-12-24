@@ -65,7 +65,7 @@ static bool build_material_set(dai_renderer *r, MaterialEntry &m) {
         VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
         ai.descriptorPool = r->mat_pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->mat_dsl;
         if (vkAllocateDescriptorSets(r->dev, &ai, &m.set) != VK_SUCCESS) return false;
-    }
+    } else vk_frames_wait(r);   // one of them may still read the set
 
     VkImageView views[MATERIAL_MAPS];
     for (uint32_t i = 0; i < MATERIAL_MAPS; ++i)
@@ -198,10 +198,6 @@ dai_result dai_render_material_update(dai_renderer *r, dai_material mat,
     fill_push(m, *desc);
     if (same_maps) return DAI_OK;
 
-    // The set is rewritten in place, so a frame that is still reading it has to
-    // be done first. Only textures need this - the scalars travel in a push
-    // constant and never touch a descriptor.
-    vkDeviceWaitIdle(r->dev);
     if (build_material_set(r, m)) return DAI_OK;
     std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
     return DAI_ERR_OUT_OF_MEMORY;

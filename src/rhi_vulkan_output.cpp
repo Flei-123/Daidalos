@@ -28,14 +28,14 @@ bool init_descriptors(dai_renderer *r) {
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     dlc.bindingCount = 2; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->output_dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 };
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 * FRAMES_IN_FLIGHT };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = 2; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
+    dpc.maxSets = 2 * FRAMES_IN_FLIGHT; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->output_pool) != VK_SUCCESS) return false;
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    const VkDescriptorSetLayout layouts[2] = { r->output_dsl, r->output_dsl };
-    dsa.descriptorPool = r->output_pool; dsa.descriptorSetCount = 2; dsa.pSetLayouts = layouts;
-    return vkAllocateDescriptorSets(r->dev, &dsa, r->output_set) == VK_SUCCESS;
+    const std::vector<VkDescriptorSetLayout> layouts(dpc.maxSets, r->output_dsl);
+    dsa.descriptorPool = r->output_pool; dsa.descriptorSetCount = dpc.maxSets; dsa.pSetLayouts = layouts.data();
+    return vkAllocateDescriptorSets(r->dev, &dsa, r->output_set[0]) == VK_SUCCESS;
 }
 
 bool init_pipeline(dai_renderer *r) {
@@ -109,7 +109,7 @@ void write_sources(dai_renderer *r, VkDescriptorSet set, const LitPicture &lit) 
 void draw_scene(dai_renderer *r, const TonemapPush &push) {
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_tonemap);
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->output_layout, 0, 1,
-                            &r->output_set[0], 0, nullptr);
+                            &r->output_set[r->slot][0], 0, nullptr);
     vkCmdPushConstants(r->cmd, r->output_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
     for (int view = 0; view < vk_view_count(r); ++view)
         if (vk_set_view_rect(r, view)) vkCmdDraw(r->cmd, 3, 1, 0, 0);
@@ -120,13 +120,13 @@ void draw_lines(dai_renderer *r) {
     if (!r->lines_count || !vk_set_view_rect(r, 0)) return;
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_lines);
     uint32_t dyn0 = 0;
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->dset, 1, &dyn0);
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &dyn0);
     MaterialPush pc{};
     std::memcpy(pc.base_color, r->lines_color, sizeof(pc.base_color));
     vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(MaterialPush), &pc);
     VkDeviceSize loff = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->lines.buf, &loff);
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->lines.buf, &loff);
     vkCmdDraw(r->cmd, r->lines_count, 1, 0, 0);
 }
 
@@ -142,7 +142,7 @@ void draw_ui(dai_renderer *r) {
     vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                        0, sizeof(MaterialPush), &pc);
     VkDeviceSize uoff = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->ui_verts.buf, &uoff);
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->ui_verts.buf, &uoff);
     uint32_t first = 0;
     for (size_t i = 0; i < r->ui_batch_counts.size(); ++i) {
         // The UI names a TEXTURE, not a material: a font atlas belongs to no
@@ -185,7 +185,7 @@ void vk_display_to_scene(const float display[3], float exposure, float scene[3])
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }
 
 void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped) {
-    write_sources(r, r->output_set[0], lit);
+    write_sources(r, r->output_set[r->slot][0], lit);
     TonemapPush push = tonemap_push(r, lit);
     if (tone_mapped) push.passthrough = 1.0f;
     begin_output_pass(r);
@@ -196,14 +196,14 @@ void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped) 
 }
 
 void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target) {
-    write_sources(r, r->output_set[1], lit);
+    write_sources(r, r->output_set[r->slot][1], lit);
     const TonemapPush push = tonemap_push(r, lit);
     FullscreenPass p;
     p.target = target.view;
     p.area = { { 0, 0 }, { r->width, r->height } };
     p.pipe = r->pipe_tonemap_offscreen;
     p.layout = r->output_layout;
-    p.sets = &r->output_set[1]; p.set_count = 1;
+    p.sets = &r->output_set[r->slot][1]; p.set_count = 1;
     p.push = &push; p.push_size = sizeof(push);
     vk_color_to_target(r, target.image);
     vk_fullscreen_pass(r, p);
