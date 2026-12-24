@@ -67,6 +67,49 @@ Writes the game as one executable (runtime plus project archive).
 - `out*` (string): file to write
 - `runtime` (string): runtime template (default: next to this program)
 
+## film.check
+
+Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jolts, cuts off the beat and sound of the wrong length.
+
+- `project` (string): project folder
+- `film*` (string): film file, relative to the project
+- `effects` (string): render effects on top of the film's
+- `every` (integer): look at every n-th picture (1)
+
+## film.info
+
+Shots and length of a film file, without rendering.
+
+- `project` (string): project folder
+- `film*` (string): film file, relative to the project
+- `effects` (string): render effects on top of the film's
+
+## film.render
+
+The film as a video with sound (one run for all of it).
+
+- `project` (string): project folder
+- `film*` (string): film file, relative to the project
+- `effects` (string): render effects on top of the film's
+- `out*` (string): video.mp4, or a folder for PNG pictures and audio.wav
+- `shot` (string): only this shot
+- `from` (number): only from this second
+- `to` (number): only up to this second
+- `samples` (integer): moments averaged per picture: motion blur, clean edges
+- `shutter` (number): 0..1, part of a picture's time the shutter is open
+- `width` (integer): instead of the film's size
+- `height` (integer): instead of the film's size
+
+## film.sheet
+
+First, middle and last picture of every shot in one image.
+
+- `project` (string): project folder
+- `film*` (string): film file, relative to the project
+- `effects` (string): render effects on top of the film's
+- `out*` (string): PNG file to write
+- `tile` (integer): width of one picture (384)
+
 ## light.bake
 
 Computes light maps and light probes of a scene into <scene>.light.
@@ -127,6 +170,12 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `camera` (string): game (default), fit (frames everything) or a node name
+- `eye` (array): [x,y,z] camera position override
+- `target` (array): [x,y,z] look-at override
+- `fov` (number): vertical field of view in degrees
+- `width` (integer): pixels
+- `height` (integer): pixels
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
@@ -160,7 +209,7 @@ Name, start scene and size of a project.
 
 ## render.sheet
 
-Several moments of one run in a single contact sheet.
+Several moments of one run in a single contact sheet (480x270 per picture).
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
@@ -171,8 +220,8 @@ Several moments of one run in a single contact sheet.
 - `eye` (array): [x,y,z] camera position override
 - `target` (array): [x,y,z] look-at override
 - `fov` (number): vertical field of view in degrees
-- `width` (integer): pixels (shot 960, sheet tile 480)
-- `height` (integer): pixels (shot 540, sheet tile 270)
+- `width` (integer): pixels
+- `height` (integer): pixels
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (array): ascending tick offsets, e.g. [0,30,90]
@@ -185,7 +234,7 @@ Several moments of one run in a single contact sheet.
 
 ## render.shot
 
-One clean picture, optionally after stepping.
+One clean picture (960x540 unless sized), optionally after stepping.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
@@ -196,8 +245,8 @@ One clean picture, optionally after stepping.
 - `eye` (array): [x,y,z] camera position override
 - `target` (array): [x,y,z] look-at override
 - `fov` (number): vertical field of view in degrees
-- `width` (integer): pixels (shot 960, sheet tile 480)
-- `height` (integer): pixels (shot 540, sheet tile 270)
+- `width` (integer): pixels
+- `height` (integer): pixels
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (integer): ticks to step before the picture

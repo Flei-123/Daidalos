@@ -105,6 +105,9 @@ bank (or `bank <file>`).
 - **Cuts on the beat**: give `tempo`, time shots in `bar`/`beat`. Cut on motion.
 - **Structure**: hook (first 2 s show something worth staying for), build (shorter
   shots, more light, pulses on the drums), peak, release (hold, fade out).
+- **Exposure**: 0.45 is normal daylight, not 1. A washed out sheet means lower
+  `env.exposure` and `fog`; white text needs a darker background.
+- **Close-ups**: leave `subject=` out when the frame is meant to cut the subject.
 - **Text**: at most one line at a time, on screen at least 1.5 s.
 
 ## Templates
