@@ -160,6 +160,10 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     Rigidbody.prototype.setVelocity = function (x, y, z) { body.setVel(this.__n, x, y, z); return this; };
     defNum(Rigidbody, "density", "rigidbody.density");
     defNum(Rigidbody, "friction", "rigidbody.friction");
+    defNum(Rigidbody, "kineticFriction", "rigidbody.kineticFriction");
+    defNum(Rigidbody, "rollingFriction", "rigidbody.rollingFriction");
+    defStr(Rigidbody, "surface", "rigidbody.surface");
+    defVec(Rigidbody, "torque", "rigidbody.torque");
     defNum(Rigidbody, "restitution", "rigidbody.restitution");
     defNum(Rigidbody, "motion", "rigidbody.motion");
     defBool(Rigidbody, "trigger", "rigidbody.trigger");

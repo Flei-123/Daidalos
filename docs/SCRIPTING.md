@@ -238,6 +238,21 @@ expected, so `body.setVel(self, 4, 0, 0)` and `node.setPos(self, ...)` are
 unchanged. That is what `valueOf()` is for, and it is the reason the model
 could be added at all rather than replacing what was there.
 
+## Friction, surfaces and torque
+
+A rigidbody carries how it meets the ground. The same names work in scripts,
+in the scene file and in `scene.set` of the agent CLI.
+
+| property | scene key | meaning |
+|---|---|---|
+| `friction` | `friction` | sticking friction, what a resting body holds with |
+| `kineticFriction` | `kineticfriction` | friction while sliding, 0 = same as `friction` |
+| `rollingFriction` | `rollingfriction` | resistance of a rolling body, 0.01 to 0.1 |
+| `surface` | `surface` | `asphalt`, `gravel`, `grass`, `wet` or `ice`; replaces the three above |
+| `torque` | `torque` | turning force in Nm, applied every step until changed |
+
+A preset also carries the grip it gives the tyres of a vehicle.
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over

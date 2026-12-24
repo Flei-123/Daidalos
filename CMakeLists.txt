@@ -38,7 +38,7 @@ endif()
 message(STATUS "Talos: ${HAVE_TALOS}  Aulos: ${HAVE_AULOS}")
 
 add_library(daidalos STATIC
-  src/dai_engine.cpp src/physics_null.cpp src/dai_audio.cpp
+  src/dai_engine.cpp src/dai_surface.cpp src/physics_null.cpp src/dai_audio.cpp
   src/dai_scene.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp src/dai_effects.cpp
   src/dai_environment.cpp
   src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp)

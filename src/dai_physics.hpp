@@ -70,7 +70,9 @@ public:
     // move it to where it actually was.
     virtual void set_transform(uint32_t slot, dai_vec3 pos, dai_quat rot) = 0;
     virtual void get_velocity(uint32_t slot, dai_vec3 &lin, dai_vec3 &ang) const = 0;
-    virtual bool is_sliding(uint32_t slot) const = 0;
+    // Friction and the lasting torque of a body; both can change while it runs.
+    virtual void set_surface(uint32_t slot, const dai_surface &surface) = 0;
+    virtual void set_torque(uint32_t slot, dai_vec3 torque) = 0;
 
     // Queries. Trivially portable, which is exactly why they belong here.
     virtual bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, RayHit &out) const = 0;

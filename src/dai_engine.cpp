@@ -118,6 +118,28 @@ void refresh_transform(dai_world *w, uint32_t i) {
     w->phys->get_transform(i, s.cur_pos, s.cur_rot);
 }
 
+dai_surface surface_of(const dai_body_desc &d) {
+    return { d.friction_static, d.friction_kinetic, d.friction_rolling, d.tire_grip };
+}
+
+dai_surface with_defaults(dai_surface s) {
+    if (s.friction_static == 0.0f)  s.friction_static = 0.6f;
+    if (s.friction_kinetic == 0.0f) s.friction_kinetic = s.friction_static;
+    if (s.tire_grip == 0.0f)        s.tire_grip = 1.0f;
+    return s;
+}
+
+void apply_tuning(dai_world *w, uint32_t slot, const dai_surface &surface, dai_vec3 torque) {
+    dai_body_desc &d = w->slots[slot].desc;
+    d.friction_static = surface.friction_static;
+    d.friction_kinetic = surface.friction_kinetic;
+    d.friction_rolling = surface.friction_rolling;
+    d.tire_grip = surface.tire_grip;
+    d.torque = torque;
+    w->phys->set_surface(slot, surface);
+    w->phys->set_torque(slot, torque);
+}
+
 bool spawn(dai_world *w, uint32_t slot) {
     BodySlot &s = w->slots[slot];
     if (!w->phys->create_body(slot, s.desc, s.parts)) return false;
@@ -207,6 +229,14 @@ void apply_cmds_for_tick(dai_world *w, dai_tick t) {
                 w->live_joints--;
             }
             break;
+        case CmdType::Surface:
+            if (c.slot < w->slots.size() && w->slots[c.slot].alive)
+                apply_tuning(w, c.slot, { c.a.x, c.a.y, c.a.z, c.b.x }, w->slots[c.slot].desc.torque);
+            break;
+        case CmdType::Torque:
+            if (c.slot < w->slots.size() && w->slots[c.slot].alive)
+                apply_tuning(w, c.slot, surface_of(w->slots[c.slot].desc), c.a);
+            break;
         case CmdType::Motor:
             if (c.slot < w->jslots.size() && w->jslots[c.slot].alive)
                 w->phys->set_motor(c.slot, (int)c.a.x, c.a.y);
@@ -218,6 +248,10 @@ void apply_cmds_for_tick(dai_world *w, dai_tick t) {
 void save_snapshot(dai_world *w) {
     Snapshot &s = w->snaps[w->tick % w->snap_ring];
     w->phys->save_state(s.physics);
+    s.tuning.clear();
+    for (uint32_t i = 0; i < w->slots.size(); ++i)
+        if (w->slots[i].alive)
+            s.tuning.push_back({ i, surface_of(w->slots[i].desc), w->slots[i].desc.torque });
     s.rng   = w->rng;
     s.tick  = w->tick;
     s.valid = true;
@@ -303,7 +337,16 @@ const char *dai_backend_name(dai_world *w) { return (w && w->phys) ? w->phys->na
 dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *t) {
     if (!w) return DAI_ERR_INVALID_ARG;
     if (t && (!t->heights || t->samples < 2 || !(t->spacing > 0.0f))) return DAI_ERR_INVALID_ARG;
-    if (w->phys->set_terrain(t)) return DAI_OK;
+    dai_terrain_shape full{};
+    if (t) {
+        const dai_surface surface = with_defaults({ t->friction, t->friction_kinetic,
+                                                    t->friction_rolling, t->tire_grip });
+        full = *t;
+        full.friction = surface.friction_static;
+        full.friction_kinetic = surface.friction_kinetic;
+        full.tire_grip = surface.tire_grip;
+    }
+    if (w->phys->set_terrain(t ? &full : nullptr)) return DAI_OK;
     set_err(w, "terrain collision is not supported by this physics backend");
     return DAI_ERR_STATE;
 }
@@ -328,8 +371,10 @@ dai_body dai_body_create(dai_world *w, const dai_body_desc *desc_in) {
 
     dai_body_desc d = *desc_in;
     if (d.density == 0.0f)          d.density = 1000.0f;
-    if (d.friction_static == 0.0f)  d.friction_static = 0.6f;
-    if (d.friction_kinetic == 0.0f) d.friction_kinetic = d.friction_static;
+    const dai_surface surface = with_defaults(surface_of(d));
+    d.friction_static = surface.friction_static;
+    d.friction_kinetic = surface.friction_kinetic;
+    d.tire_grip = surface.tire_grip;
     if (d.rotation.x == 0 && d.rotation.y == 0 && d.rotation.z == 0 && d.rotation.w == 0)
         d.rotation.w = 1.0f;
 
@@ -474,6 +519,8 @@ dai_body dai_body_merge(dai_world *w, const dai_body *bodies, uint32_t count, ui
     d.density = first.density;
     d.friction_static = first.friction_static;
     d.friction_kinetic = first.friction_kinetic;
+    d.friction_rolling = first.friction_rolling;
+    d.tire_grip = first.tire_grip;
     d.restitution = first.restitution;
     d.linear_damping = first.linear_damping;
     d.angular_damping = first.angular_damping;
@@ -591,6 +638,37 @@ dai_result dai_body_set_velocity(dai_world *w, dai_body b, dai_vec3 lin, dai_vec
     if (!resolve(w, b)) return DAI_ERR_NOT_FOUND;
     w->phys->set_velocity(slot_of(b), lin, ang);
     Command c; c.tick = w->tick; c.type = CmdType::SetVelocity; c.slot = slot_of(b); c.a = lin; c.b = ang;
+    log_cmd(w, c);
+    return DAI_OK;
+}
+
+dai_result dai_body_set_surface(dai_world *w, dai_body b, const dai_surface *surface) {
+    if (!w || !surface) return DAI_ERR_INVALID_ARG;
+    BodySlot *s = resolve(w, b);
+    if (!s) return DAI_ERR_NOT_FOUND;
+    const dai_surface full = with_defaults(*surface);
+    apply_tuning(w, slot_of(b), full, s->desc.torque);
+    Command c; c.tick = w->tick; c.type = CmdType::Surface; c.slot = slot_of(b);
+    c.a = { full.friction_static, full.friction_kinetic, full.friction_rolling };
+    c.b = { full.tire_grip, 0.0f, 0.0f };
+    log_cmd(w, c);
+    return DAI_OK;
+}
+
+dai_result dai_body_get_surface(dai_world *w, dai_body b, dai_surface *out) {
+    if (!w || !out) return DAI_ERR_INVALID_ARG;
+    BodySlot *s = resolve(w, b);
+    if (!s) return DAI_ERR_NOT_FOUND;
+    *out = surface_of(s->desc);
+    return DAI_OK;
+}
+
+dai_result dai_body_set_torque(dai_world *w, dai_body b, dai_vec3 torque) {
+    if (!w) return DAI_ERR_INVALID_ARG;
+    BodySlot *s = resolve(w, b);
+    if (!s) return DAI_ERR_NOT_FOUND;
+    apply_tuning(w, slot_of(b), surface_of(s->desc), torque);
+    Command c; c.tick = w->tick; c.type = CmdType::Torque; c.slot = slot_of(b); c.a = torque;
     log_cmd(w, c);
     return DAI_OK;
 }
@@ -822,7 +900,7 @@ bool rd_bytes(FILE *f, void *p, size_t n) { return std::fread(p, 1, n, f) == n; 
 
 } // namespace
 
-uint32_t dai_save_version(void) { return 1; }
+uint32_t dai_save_version(void) { return 2; }
 
 dai_result dai_world_save(dai_world *w, const char *path) {
     if (!w || !path) return DAI_ERR_INVALID_ARG;
@@ -968,7 +1046,6 @@ uint64_t dai_checksum(dai_world *w) {
         h.f32(q.x); h.f32(q.y); h.f32(q.z); h.f32(q.w);
         h.f32(lv.x); h.f32(lv.y); h.f32(lv.z);
         h.f32(av.x); h.f32(av.y); h.f32(av.z);
-        uint8_t sl = w->phys->is_sliding(i) ? 1 : 0; h.val(sl);
     }
     for (uint32_t i = 0; i < w->jslots.size(); ++i) {
         if (!w->jslots[i].alive) continue;
@@ -1035,6 +1112,8 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
         set_err(w, "backend restore_state failed (body set mismatch)");
         return DAI_ERR_STATE;
     }
+    for (const BodyTuning &t : s.tuning)
+        if (w->slots[t.slot].alive) apply_tuning(w, t.slot, t.surface, t.torque);
     w->rng  = s.rng;
     w->tick = target;
 

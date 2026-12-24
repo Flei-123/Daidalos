@@ -48,8 +48,25 @@ bool needs_rebuild(const dai_node_desc &a, const dai_node_desc &b) {
            a.freeze != b.freeze ||
            std::memcmp(&a.half_extent, &b.half_extent, sizeof(dai_vec3)) != 0 ||
            std::memcmp(&a.scale, &b.scale, sizeof(dai_vec3)) != 0 ||
-           a.density != b.density || a.friction != b.friction ||
-           a.restitution != b.restitution;
+           a.density != b.density || a.restitution != b.restitution;
+}
+
+dai_surface surface_of_record(const dai_node_desc &r) {
+    dai_surface preset{};
+    if (r.surface[0] && dai_surface_preset(r.surface, &preset)) return preset;
+    return { r.friction, r.friction_kinetic, r.friction_rolling, 0.0f };
+}
+
+bool tuning_differs(const dai_node_desc &a, const dai_node_desc &b) {
+    return a.friction != b.friction || a.friction_kinetic != b.friction_kinetic ||
+           a.friction_rolling != b.friction_rolling || std::strcmp(a.surface, b.surface) != 0 ||
+           std::memcmp(&a.torque, &b.torque, sizeof(dai_vec3)) != 0;
+}
+
+bool same_placement(const dai_node_desc &a, const dai_node_desc &b) {
+    return std::memcmp(&a.position, &b.position, sizeof(dai_vec3)) == 0 &&
+           std::memcmp(&a.rotation, &b.rotation, sizeof(dai_quat)) == 0 &&
+           std::memcmp(&a.collider_center, &b.collider_center, sizeof(dai_vec3)) == 0;
 }
 
 } // namespace
@@ -184,7 +201,12 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     }
     if (nonzero3(r.render_extent)) d.render_scale = render_scale_of(r, ws);
     d.body.density = r.density;
-    d.body.friction_static = r.friction;
+    const dai_surface surface = surface_of_record(r);
+    d.body.friction_static = surface.friction_static;
+    d.body.friction_kinetic = surface.friction_kinetic;
+    d.body.friction_rolling = surface.friction_rolling;
+    d.body.tire_grip = surface.tire_grip;
+    d.body.torque = r.torque;
     d.body.restitution = r.restitution;
     d.body.no_sleeping = r.no_sleeping;
     d.body.frozen = r.freeze;
@@ -326,7 +348,12 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
         }
         Live &l = it->second;
         if (l.rev == rev && !parent_moved) continue; // untouched: leave physics alone
-        moved.insert(n);
+        // Friction and torque reach a running body without putting it back to
+        // where the document has it.
+        const bool retune = tuning_differs(l.built, r);
+        const bool keep_place = retune && !parent_moved && !s->zero_velocities && l.rev != 0 &&
+                                same_placement(l.built, r);
+        if (!keep_place) moved.insert(n);
 
         // The path did not change, but the answer might have: the file has
         // finished loading, or a different resolver is in place. Anything that
@@ -361,7 +388,12 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
                                                   r.collider_center.z * ws.z });
                 wp = { wp.x + off.x, wp.y + off.y, wp.z + off.z };
             }
-            dai_scene_set_transform(s->scene, l.entity, wp, wr);
+            if (!keep_place) dai_scene_set_transform(s->scene, l.entity, wp, wr);
+            if (retune && l.body != DAI_INVALID_BODY) {
+                const dai_surface surface = surface_of_record(r);
+                dai_body_set_surface(s->world, l.body, &surface);
+                dai_body_set_torque(s->world, l.body, r.torque);
+            }
             if (s->zero_velocities && l.body != DAI_INVALID_BODY)
                 dai_body_set_velocity(s->world, l.body, dai_vec3{ 0,0,0 }, dai_vec3{ 0,0,0 });
             // A zero colour means "no colour was chosen": the object wears

@@ -200,6 +200,10 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!v3eq(r.render_extent, def.render_extent)) write_v3(s, "rextent", r.render_extent);
         if (!feq(r.density, def.density))       put(s, "  density %s\n", fstr(r.density).c_str());
         if (!feq(r.friction, def.friction))     put(s, "  friction %s\n", fstr(r.friction).c_str());
+        if (!feq(r.friction_kinetic, def.friction_kinetic)) put(s, "  kineticfriction %s\n", fstr(r.friction_kinetic).c_str());
+        if (!feq(r.friction_rolling, def.friction_rolling)) put(s, "  rollingfriction %s\n", fstr(r.friction_rolling).c_str());
+        if (r.surface[0])                       put(s, "  surface %s\n", r.surface);
+        if (!v3eq(r.torque, def.torque))        write_v3(s, "torque", r.torque);
         if (!feq(r.restitution, def.restitution)) put(s, "  restitution %s\n", fstr(r.restitution).c_str());
         if (r.no_sleeping != def.no_sleeping)   put(s, "  nosleep %d\n", r.no_sleeping);
         if (r.no_body != def.no_body)           put(s, "  nobody %d\n", r.no_body);
@@ -440,6 +444,13 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "rextent") { ok = parse_floats(after, &rec.render_extent.x, 3); }
         else if (key == "density")     { ok = parse_floats(after, &rec.density, 1); }
         else if (key == "friction")    { ok = parse_floats(after, &rec.friction, 1); }
+        else if (key == "kineticfriction") { ok = parse_floats(after, &rec.friction_kinetic, 1); }
+        else if (key == "rollingfriction") { ok = parse_floats(after, &rec.friction_rolling, 1); }
+        else if (key == "surface") { std::string v = rest_of_line(after);
+            dai_surface known{};
+            ok = dai_surface_preset(v.c_str(), &known) != 0;
+            if (ok) std::snprintf(rec.surface, sizeof(rec.surface), "%s", v.c_str()); }
+        else if (key == "torque")  { ok = parse_floats(after, &rec.torque.x, 3); }
         else if (key == "restitution") { ok = parse_floats(after, &rec.restitution, 1); }
         else if (key == "nosleep")     { ok = parse_i32(after, &rec.no_sleeping); }
         else if (key == "nobody")      { ok = parse_i32(after, &rec.no_body); }

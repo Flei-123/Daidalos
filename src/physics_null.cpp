@@ -117,7 +117,8 @@ public:
         if (slot >= slots.size() || !slots[slot].alive) { l = {}; a = {}; return; }
         l = slots[slot].vel; a = slots[slot].ang;
     }
-    bool is_sliding(uint32_t) const override { return false; }
+    void set_surface(uint32_t, const dai_surface &) override {}
+    void set_torque(uint32_t, dai_vec3) override {}
 
     bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, RayHit &out) const override {
         // Only the implicit floor. Enough to keep gameplay code compiling and

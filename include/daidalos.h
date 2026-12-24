@@ -138,6 +138,22 @@ typedef struct dai_compound_part {
     dai_quat rotation;
 } dai_compound_part;
 
+/* How a surface rubs. A 0 field takes its default: static 0.6, kinetic the
+ * static value, rolling none, tyre grip 1. A contact combines two bodies with
+ * the geometric mean for static and kinetic friction and takes the larger
+ * rolling friction. Tyre grip scales what a vehicle wheel can transmit here. */
+typedef struct dai_surface {
+    float friction_static;
+    float friction_kinetic;
+    float friction_rolling;
+    float tire_grip;
+} dai_surface;
+
+/* Named surfaces: "asphalt", "gravel", "grass", "wet", "ice". 1 = known. */
+DAI_API int         dai_surface_preset(const char *name, dai_surface *out);
+DAI_API uint32_t    dai_surface_count(void);
+DAI_API const char *dai_surface_name(uint32_t index);
+
 typedef struct dai_body_desc {
     int        shape;            /* dai_shape                                */
     int        motion;           /* dai_motion                               */
@@ -168,6 +184,9 @@ typedef struct dai_body_desc {
     /* only for DAI_SHAPE_COMPOUND */
     const dai_compound_part *parts;
     uint32_t                 part_count;
+    float      friction_rolling; /* 0 -> none, see dai_surface               */
+    float      tire_grip;        /* 0 -> 1, see dai_surface                  */
+    dai_vec3   torque;           /* N*m, world space, applied every tick     */
 } dai_body_desc;
 
 /* What dai_body_desc::frozen can hold. A frozen axis is one the SOLVER may
@@ -204,6 +223,9 @@ typedef struct dai_terrain_shape {
     dai_vec3     origin;    /* world position of sample (0,0)                 */
     float        friction;  /* 0 -> 0.6                                       */
     float        restitution;
+    float        friction_kinetic; /* the remaining dai_surface fields        */
+    float        friction_rolling;
+    float        tire_grip;
 } dai_terrain_shape;
 DAI_API dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *terrain);
 
@@ -307,6 +329,10 @@ DAI_API dai_body   dai_body_create(dai_world *w, const dai_body_desc *desc);
 DAI_API dai_result dai_body_destroy(dai_world *w, dai_body b);
 DAI_API dai_result dai_body_add_impulse(dai_world *w, dai_body b, dai_vec3 impulse);
 DAI_API dai_result dai_body_set_velocity(dai_world *w, dai_body b, dai_vec3 linear, dai_vec3 angular);
+DAI_API dai_result dai_body_set_surface(dai_world *w, dai_body b, const dai_surface *surface);
+DAI_API dai_result dai_body_get_surface(dai_world *w, dai_body b, dai_surface *out);
+/* A lasting torque (N*m, world space); set zero to stop it. */
+DAI_API dai_result dai_body_set_torque(dai_world *w, dai_body b, dai_vec3 torque);
 /* Teleport. Not tick stamped: call it from the tick callback if it has to
  * survive a rollback, exactly like every other gameplay mutation. */
 DAI_API dai_result dai_body_set_transform(dai_world *w, dai_body b, dai_vec3 position, dai_quat rotation);

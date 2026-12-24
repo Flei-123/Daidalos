@@ -4,7 +4,7 @@
 //
 // Talos speaks a C API (TalC/talos.h), so this is a thinner layer than the Jolt
 // one - no layer interfaces, no job system, no ref counted shape settings. What
-// it is NOT is a copy of the Jolt backend with the names changed; three things
+// it is NOT is a copy of the Jolt backend with the names changed; two things
 // genuinely work differently and are handled here rather than pretended away:
 //
 //  1. Body ids. Jolt lets us create a body WITH a chosen id, so the engine's
@@ -21,12 +21,6 @@
 //     formula is applied afterwards - which measures the same instant Jolt's
 //     listener does, rather than a post solve number that reads near zero for
 //     every impact.
-//
-//  3. Stiction. The Jolt backend swaps the friction coefficient inside the
-//     contact callback. Talos has no such hook, so the coefficient is written
-//     onto the body itself when it starts or stops sliding. The effect is the
-//     same one tick later, which is what "static friction until it breaks
-//     loose" means anyway.
 
 #include "dai_physics.hpp"
 
@@ -38,6 +32,11 @@
 #include <cstring>
 #include <thread>
 #include <vector>
+
+#define TAL_STRINGIZE_(x) #x
+#define TAL_STRINGIZE(x) TAL_STRINGIZE_(x)
+#define TAL_HEADER_VERSION \
+    TAL_STRINGIZE(TAL_VERSION_MAJOR) "." TAL_STRINGIZE(TAL_VERSION_MINOR) "." TAL_STRINGIZE(TAL_VERSION_PATCH)
 
 namespace dai {
 namespace {
@@ -92,8 +91,7 @@ inline dai_vec3 q_rot(const dai_quat &q, const dai_vec3 &v) {
 struct Slot {
     bool        alive = false;
     tal_body_id id = TAL_INVALID_BODY_ID;
-    float       mu_static = 0.6f, mu_kinetic = 0.6f;
-    bool        sliding = false;
+    dai_vec3    torque{};          // lasting torque, added before every step
     bool        dynamic = false;
     // Pre step state, for the contact impulse. See note 2 at the top.
     dai_vec3 prev_pos{}, prev_lin{}, prev_ang{};
@@ -131,7 +129,7 @@ public:
     bool init(const dai_config &cfg, char *err, size_t err_len) override {
         if (!tal_init(TAL_VERSION)) {
             std::snprintf(err, err_len, "talos version mismatch: header %s, library %s",
-                          "0.3.0", tal_get_version_string() ? tal_get_version_string() : "?");
+                          TAL_HEADER_VERSION, tal_get_version_string() ? tal_get_version_string() : "?");
             return false;
         }
         tal_world_settings ws{};
@@ -204,7 +202,6 @@ public:
         bs.rotation         = TQ(d.rotation);
         bs.linear_velocity  = T(d.linear_velocity);
         bs.angular_velocity = T(d.angular_velocity);
-        bs.friction         = d.friction_static;
         bs.restitution      = d.restitution;
         bs.linear_damping   = d.linear_damping;
         bs.angular_damping  = d.angular_damping;
@@ -236,9 +233,8 @@ public:
 
         Slot &s = slots[slot];
         s.alive = true; s.id = id;
-        s.mu_static = d.friction_static;
-        s.mu_kinetic = d.friction_kinetic > 0.0f ? d.friction_kinetic : d.friction_static;
-        s.sliding = false;
+        apply_surface(id, { d.friction_static, d.friction_kinetic, d.friction_rolling, d.tire_grip });
+        s.torque = d.torque;
         s.dynamic = (mt == TAL_MOTION_DYNAMIC);
         s.restitution = d.restitution;
         s.inv_mass = 0.0f;
@@ -264,14 +260,14 @@ public:
         if (!shape) return false;
         tal_body_settings bs{};
         tal_body_settings_init(&bs, shape, T(t->origin), TAL_MOTION_STATIC, 0u);
-        bs.friction    = t->friction > 0.0f ? t->friction : 0.6f;
         bs.restitution = t->restitution;
         bs.user_data   = (uint64_t)UINT32_MAX;      // belongs to no slot
         ground.id = tal_body_create(world, &bs, 0);
         tal_shape_release(shape);
-        ground.mu_static = ground.mu_kinetic = bs.friction;
         ground.restitution = bs.restitution;
-        return ground.id != TAL_INVALID_BODY_ID;
+        if (ground.id == TAL_INVALID_BODY_ID) return false;
+        apply_surface(ground.id, { t->friction, t->friction_kinetic, t->friction_rolling, t->tire_grip });
+        return true;
     }
 
     void destroy_body(uint32_t slot) override {
@@ -306,6 +302,12 @@ public:
             s.prev_ang = D(tal_body_get_angular_velocity(world, s.id));
         }
 
+        for (const Slot &slot : slots) {
+            if (!slot.alive || !slot.dynamic || zero(slot.torque)) continue;
+            tal_body_activate(world, slot.id);       // Talos forces do not wake a sleeper
+            tal_body_add_torque(world, slot.id, T(slot.torque));
+        }
+
         tal_world_step(world, dt, 1);
 
         uint32_t ne = tal_world_get_num_contact_events(world);
@@ -335,18 +337,6 @@ public:
                 return a.slot_b < b.slot_b;
             });
         }
-
-        // Stiction: same hysteresis thresholds as the Jolt backend, written
-        // onto the body because there is no contact hook to write it into.
-        for (Slot &s : slots) {
-            if (!s.alive || !s.dynamic || s.mu_static == s.mu_kinetic) continue;
-            float v = length(D(tal_body_get_linear_velocity(world, s.id)));
-            bool now = s.sliding ? (v > 0.05f) : (v > 0.20f);
-            if (now != s.sliding) {
-                s.sliding = now;
-                tal_body_set_friction(world, s.id, now ? s.mu_kinetic : s.mu_static);
-            }
-        }
     }
 
     void get_transform(uint32_t slot, dai_vec3 &p, dai_quat &r) const override {
@@ -365,8 +355,11 @@ public:
         l = D(tal_body_get_linear_velocity(world, slots[slot].id));
         a = D(tal_body_get_angular_velocity(world, slots[slot].id));
     }
-    bool is_sliding(uint32_t slot) const override {
-        return live(slot) && slots[slot].sliding;
+    void set_surface(uint32_t slot, const dai_surface &surface) override {
+        if (live(slot)) apply_surface(slots[slot].id, surface);
+    }
+    void set_torque(uint32_t slot, dai_vec3 torque) override {
+        if (live(slot)) slots[slot].torque = torque;
     }
 
     bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, RayHit &out) const override {
@@ -546,6 +539,15 @@ public:
     }
 
 private:
+    static bool zero(const dai_vec3 &v) { return v.x == 0.0f && v.y == 0.0f && v.z == 0.0f; }
+
+    void apply_surface(tal_body_id id, const dai_surface &surface) {
+        tal_body_set_friction(world, id, surface.friction_static);
+        tal_body_set_kinetic_friction(world, id, surface.friction_kinetic);
+        tal_body_set_rolling_friction(world, id, surface.friction_rolling);
+        tal_body_set_tire_grip(world, id, surface.tire_grip);
+    }
+
     bool live(uint32_t slot) const {
         return world && slot < slots.size() && slots[slot].alive;
     }

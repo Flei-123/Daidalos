@@ -125,7 +125,12 @@ typedef struct dai_node_desc {
                                    collider exists, the collision does not.    */
     dai_vec3 collider_center;   /* offset of the shape from the transform       */
     float    density;           /* 0 -> engine default                          */
-    float    friction;          /* 0 -> engine default                          */
+    float    friction;          /* static; 0 -> engine default                  */
+    float    friction_kinetic;  /* 0 -> same as static                          */
+    float    friction_rolling;  /* 0 -> none                                    */
+    char     surface[16];       /* "" or a dai_surface_preset name, which then
+                                   decides all friction values and tyre grip   */
+    dai_vec3 torque;            /* lasting torque, N*m in world space           */
     float    restitution;
     int      no_sleeping;
     /* Unity's Constraints, as a dai_freeze mask. A frozen axis is one the

@@ -59,6 +59,7 @@ test_doc
 test_play
 test_cam
 test_talos
+test_surfaces
 test_font
 test_svg
 test_keys

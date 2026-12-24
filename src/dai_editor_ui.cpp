@@ -2180,6 +2180,8 @@ static void asset_inspector_body(dai_editor_ui *p) {
         p->open_asset(nullptr, path.c_str(), p->open_asset_user);
 }
 
+#include "dai_editor_ui_surface.inl"
+
 static void inspector_body(dai_editor_ui *p) {
     close_field_tx_on_release(p);
     dai_doc *d = dai_editor_doc(p->ed);
@@ -2670,9 +2672,7 @@ static void inspector_body(dai_editor_ui *p) {
             dai_ui_num_field(p->ui, "Density", &r.density, 10.0f, 0.0f, 100000.0f, "density");
             dai_ui_help(p->ui, "kg/m3. Mass = density x collider volume. 0 = water (1000). "
                                "Wood 600, concrete 2400, steel 7850.");
-            dai_ui_num_field(p->ui, "Friction", &r.friction, 0.005f, 0.0f, 10.0f, "friction");
-            dai_ui_help(p->ui, "Coefficient mu, not a percentage. 0 = ice, 0.3 = wet road, "
-                               "0.6 = wood, 1.0 = rubber. Combined with the other body's mu.");
+            draw_surface_fields(p, r);
             dai_ui_num_field(p->ui, "Bounce", &r.restitution, 0.005f, 0.0f, 1.0f, "bounce");
             dai_ui_help(p->ui, "Restitution 0..1. 0 = stays put, 0.8 = basketball, "
                                "1 = keeps all its energy.");
@@ -3275,7 +3275,8 @@ static void inspector_body(dai_editor_ui *p) {
     // a negative roughness or a zero scale would reach the renderer as garbage.
     if (r.roughness < 0.02f) r.roughness = 0.02f;
     if (r.roughness > 1.0f) r.roughness = 1.0f;
-    if (r.friction < 0.0f) r.friction = 0.0f;
+    for (float *v : { &r.friction, &r.friction_kinetic, &r.friction_rolling })
+        if (*v < 0.0f) *v = 0.0f;
     if (r.restitution < 0.0f) r.restitution = 0.0f;
     if (r.emissive < 0.0f) r.emissive = 0.0f;
     for (float *v : { &r.scale.x, &r.scale.y, &r.scale.z })
@@ -3312,6 +3313,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(position); DAI_MF(rotation); DAI_MF(scale);
                 DAI_MF(shape); DAI_MF(motion); DAI_MF(half_extent); DAI_MF(trigger);
                 DAI_MF(collider_center); DAI_MF(density); DAI_MF(friction);
+                DAI_MF(friction_kinetic); DAI_MF(friction_rolling); DAI_MF(surface); DAI_MF(torque);
                 DAI_MF(restitution); DAI_MF(no_sleeping); DAI_MF(freeze);
                 DAI_MF(no_body); DAI_MF(no_collider); DAI_MF(no_rigidbody);
                 DAI_MF(script);
@@ -4740,8 +4742,11 @@ static std::string comp_to_text(int id, const dai_node_desc &r) {
                           (double)r.position.x, (double)r.position.y, (double)r.position.z,
                           (double)r.rotation.x, (double)r.rotation.y, (double)r.rotation.z, (double)r.rotation.w,
                           (double)r.scale.x, (double)r.scale.y, (double)r.scale.z); break;
-    case 1: std::snprintf(b, sizeof(b), "comp:1 motion=%d density=%g friction=%g restitution=%g",
-                          r.motion, (double)r.density, (double)r.friction, (double)r.restitution); break;
+    case 1: std::snprintf(b, sizeof(b), "comp:1 motion=%d density=%g friction=%g restitution=%g "
+                          "kinetic=%g rolling=%g tx=%g ty=%g tz=%g surface=%s",
+                          r.motion, (double)r.density, (double)r.friction, (double)r.restitution,
+                          (double)r.friction_kinetic, (double)r.friction_rolling,
+                          (double)r.torque.x, (double)r.torque.y, (double)r.torque.z, r.surface); break;
     case 2: std::snprintf(b, sizeof(b), "comp:2 shape=%d hx=%g hy=%g hz=%g cx=%g cy=%g cz=%g trigger=%d",
                           r.shape, (double)r.half_extent.x, (double)r.half_extent.y, (double)r.half_extent.z,
                           (double)r.collider_center.x, (double)r.collider_center.y, (double)r.collider_center.z,
@@ -4797,6 +4802,11 @@ static int comp_from_text(const char *t, int want_id, dai_node_desc *r) {
         r->density = kv_f(t,"density=",r->density);
         r->friction = kv_f(t,"friction=",r->friction);
         r->restitution = kv_f(t,"restitution=",r->restitution);
+        r->friction_kinetic = kv_f(t,"kinetic=",r->friction_kinetic);
+        r->friction_rolling = kv_f(t,"rolling=",r->friction_rolling);
+        r->torque = { kv_f(t,"tx=",r->torque.x), kv_f(t,"ty=",r->torque.y), kv_f(t,"tz=",r->torque.z) };
+        if (const char *name = std::strstr(t, "surface="))   // last key on the line
+            std::snprintf(r->surface, sizeof(r->surface), "%s", name + std::strlen("surface="));
         break;
     case 2:
         r->shape = kv_i(t,"shape=",r->shape);

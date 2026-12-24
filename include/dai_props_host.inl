@@ -71,6 +71,10 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
 
     if (!std::strcmp(name, "rigidbody.density"))    return num(&r.density);
     if (!std::strcmp(name, "rigidbody.friction"))   return num(&r.friction);
+    if (!std::strcmp(name, "rigidbody.kineticFriction")) return num(&r.friction_kinetic);
+    if (!std::strcmp(name, "rigidbody.rollingFriction")) return num(&r.friction_rolling);
+    if (!std::strcmp(name, "rigidbody.surface"))    return text(r.surface, sizeof(r.surface));
+    if (!std::strcmp(name, "rigidbody.torque"))     return vec(&r.torque);
     if (!std::strcmp(name, "rigidbody.restitution"))return num(&r.restitution);
     if (!std::strcmp(name, "rigidbody.motion"))     return ival(&r.motion);
     if (!std::strcmp(name, "rigidbody.trigger"))    return flag(&r.trigger, 0);

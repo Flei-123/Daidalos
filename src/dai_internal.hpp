@@ -78,7 +78,7 @@ struct JointSlot {
 
 enum class CmdType : uint8_t {
     Create, Destroy, Impulse, SetVelocity, Gravity,
-    CreateJoint, DestroyJoint, Motor
+    CreateJoint, DestroyJoint, Motor, Surface, Torque
 };
 
 struct Command {
@@ -89,11 +89,20 @@ struct Command {
     int32_t   desc_index = -1;
 };
 
+// What can change on a body without recreating it. The backend state does not
+// hold it, so every snapshot does.
+struct BodyTuning {
+    uint32_t    slot = 0;
+    dai_surface surface{};
+    dai_vec3    torque{};
+};
+
 struct Snapshot {
     bool        valid = false;
     dai_tick    tick  = 0;
     std::string physics;     // opaque backend blob
     Rng         rng;
+    std::vector<BodyTuning> tuning;
 };
 
 struct PendingAudio {

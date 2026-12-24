@@ -35,6 +35,15 @@ Result check_text(const std::string &path, const std::string &text) {
     return Result::fail(code::BAD_PARAM, error[0] ? error : path + " is a single, shorter line");
 }
 
+// The scene file refuses to load with a surface nobody knows.
+Result check_surface(const std::string &name) {
+    dai_surface known{};
+    if (name.empty() || dai_surface_preset(name.c_str(), &known)) return Result();
+    std::string names;
+    for (uint32_t i = 0; i < dai_surface_count(); ++i) names += std::string(i ? ", " : "") + dai_surface_name(i);
+    return Result::fail(code::BAD_PARAM, "unknown surface '" + name + "' (" + names + ")");
+}
+
 Result set_vector(dai_node node, const std::string &path, const daijson::Value *value) {
     if (value->type != daijson::Value::ARRAY || value->size() != 3) return wrong_type(path, "[x,y,z]");
     const double xyz[3] = { value->at(0)->num(), value->at(1)->num(), value->at(2)->num() };
@@ -60,8 +69,9 @@ Result set_property(dai_doc *doc, dai_node node, const std::string &path,
     case P_VEC: return set_vector(node, path, value);
     case P_STR:
         if (value->type != daijson::Value::STRING) return wrong_type(path, "a string");
-        if (path == "camera.effects" || path == "environment") {
-            Result understood = check_text(path, value->string());
+        if (path == "camera.effects" || path == "environment" || path == "rigidbody.surface") {
+            Result understood = path == "rigidbody.surface" ? check_surface(value->string())
+                                                            : check_text(path, value->string());
             if (!understood.ok) return understood;
         }
         comp_set_str(node, path.c_str(), value->string());

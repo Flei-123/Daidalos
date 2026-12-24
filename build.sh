@@ -81,6 +81,7 @@ fi
 Jwait
 echo "-- engine core (no Talos include path - this is the leak test)"
 J $CXX $FLAGS $ARCH $ENGINE_DEFS -Iinclude -Isrc -c src/dai_engine.cpp -o build/dai_engine.o
+J $CXX $FLAGS $ARCH -Iinclude -c src/dai_surface.cpp -o build/dai_surface.o
 
 Jwait
 echo "-- physics backend: null"
@@ -142,7 +143,7 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_texture_objs.sh
 # separate archive on top that nothing below it may know about
 # (tools/check_core_headless.sh). Removed first: `ar` keeps old members.
 rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
-ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} \
+ar rcs build/libdaidalos.a build/dai_engine.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_input.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_project.o \
        build/dai_material.o build/dai_effects.o build/dai_environment.o
@@ -408,6 +409,7 @@ fi
 Jwait
 echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
+J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge

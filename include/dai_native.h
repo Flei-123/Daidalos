@@ -346,11 +346,13 @@ public:
           density(a, e, "rigidbody.density"),
           friction(a, e, "rigidbody.friction"),
           restitution(a, e, "rigidbody.restitution"),
+          kineticFriction(a, e, "rigidbody.kineticFriction"),
+          rollingFriction(a, e, "rigidbody.rollingFriction"),
           trigger(a, e, "rigidbody.trigger"),
           enabled(a, e, "rigidbody.enabled"),
           api(a), ent(e) {}
     Vec3Prop velocity;
-    NumProp  density, friction, restitution;
+    NumProp  density, friction, restitution, kineticFriction, rollingFriction;
     BoolProp trigger, enabled;
     void impulse(const Vec3 &v) { api->add_impulse(api, ent, v); }
     /* Standing on something. Not a raycast: a body that is neither rising nor
