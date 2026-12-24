@@ -2895,11 +2895,11 @@ static void inspector_body(dai_editor_ui *p) {
             }
         }
         if (p->fold_light && r.light) {
-            static const char *const LT[] = { "Point", "Spot", "Directional" };
+            static const char *const LT[] = { "Point", "Spot", "Directional", "Area" };
             int lt = r.light - 1;
             if (lt < 0) lt = 0;
-            if (lt > 2) lt = 2;
-            if (dai_ui_option(p->ui, "Type", &lt, LT, 3)) r.light = lt + 1;
+            if (lt > 3) lt = 3;
+            if (dai_ui_option(p->ui, "Type", &lt, LT, 4)) r.light = lt + 1;
             // A light with no colour chosen is white, and the picker has to
             // show white rather than black - 0,0,0 means "unset" everywhere
             // in this document, and a swatch that says black about a white
@@ -2913,6 +2913,12 @@ static void inspector_body(dai_editor_ui *p) {
             dai_ui_num_field(p->ui, "Intensity", &r.light_intensity, 0.01f, 0.0f, 100.0f, "lpower");
             if (r.light != 3) dai_ui_num_field(p->ui, "Range", &r.light_range, 0.05f, 0.01f, 1000.0f, "lrange");
             if (r.light == 2) dai_ui_num_field(p->ui, "Cone", &r.light_cone, 0.5f, 1.0f, 89.0f, "lcone");
+            if (r.light == 4) {
+                dai_ui_num_field(p->ui, "Width", &r.light_width, 0.01f, 0.01f, 100.0f, "lwidth");
+                dai_ui_num_field(p->ui, "Height", &r.light_height, 0.01f, 0.01f, 100.0f, "lheight");
+                int reflected = r.light_unmirrored ? 0 : 1;
+                if (dai_ui_checkbox(p->ui, "Reflected", &reflected)) r.light_unmirrored = reflected ? 0 : 1;
+            }
         }
     }
 
@@ -3320,6 +3326,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(camera); DAI_MF(camera_fov); DAI_MF(camera_size); DAI_MF(camera_effects);
                 DAI_MF(light); DAI_MF(light_color); DAI_MF(light_range);
                 DAI_MF(light_intensity); DAI_MF(light_cone); DAI_MF(light_bake); DAI_MF(environment);
+                DAI_MF(light_width); DAI_MF(light_height); DAI_MF(light_unmirrored);
                 DAI_MF(reflection_box);
                 DAI_MF(sprite); DAI_MF(sprite_size);
                 DAI_MF(text_on); DAI_MF(text); DAI_MF(text_size); DAI_MF(text_color);
@@ -4753,9 +4760,10 @@ static std::string comp_to_text(int id, const dai_node_desc &r) {
                           r.trigger); break;
     case 3: std::snprintf(b, sizeof(b), "comp:3 camera=%d fov=%g size=%g",
                           r.camera, (double)r.camera_fov, (double)r.camera_size); break;
-    case 4: std::snprintf(b, sizeof(b), "comp:4 light=%d lr=%g lg=%g lb=%g range=%g intensity=%g cone=%g",
+    case 4: std::snprintf(b, sizeof(b), "comp:4 light=%d lr=%g lg=%g lb=%g range=%g intensity=%g cone=%g width=%g height=%g",
                           r.light, (double)r.light_color.x, (double)r.light_color.y, (double)r.light_color.z,
-                          (double)r.light_range, (double)r.light_intensity, (double)r.light_cone); break;
+                          (double)r.light_range, (double)r.light_intensity, (double)r.light_cone,
+                          (double)r.light_width, (double)r.light_height); break;
     case 5: std::snprintf(b, sizeof(b), "comp:5 sx=%g sy=%g sz=%g",
                           (double)r.sprite_size.x, (double)r.sprite_size.y, (double)r.sprite_size.z); break;
     case 6: std::snprintf(b, sizeof(b), "comp:6 event=%s bus=%d vol=%g loop=%d autoplay=%d",
@@ -4826,6 +4834,8 @@ static int comp_from_text(const char *t, int want_id, dai_node_desc *r) {
         r->light_range = kv_f(t,"range=",r->light_range);
         r->light_intensity = kv_f(t,"intensity=",r->light_intensity);
         r->light_cone = kv_f(t,"cone=",r->light_cone);
+        r->light_width = kv_f(t,"width=",r->light_width);
+        r->light_height = kv_f(t,"height=",r->light_height);
         break;
     case 5:
         r->sprite = 1;

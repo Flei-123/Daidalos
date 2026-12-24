@@ -112,6 +112,9 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "light.range"))          return num(&r.light_range);
     if (!std::strcmp(name, "light.intensity"))      return num(&r.light_intensity);
     if (!std::strcmp(name, "light.cone"))           return num(&r.light_cone);
+    if (!std::strcmp(name, "light.width"))          return num(&r.light_width);
+    if (!std::strcmp(name, "light.height"))         return num(&r.light_height);
+    if (!std::strcmp(name, "light.reflected"))      return flag(&r.light_unmirrored, 1);
     if (!std::strcmp(name, "light.color"))          return vec(&r.light_color);
     if (!std::strcmp(name, "light.bake"))           return flag(&r.light_bake, 0);
 

@@ -162,9 +162,13 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     sci.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
     if (vkCreateSampler(r->dev, &sci, nullptr, &r->shadow_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("shadow sampler failed"); }
+    sci.compareEnable = VK_FALSE;
+    sci.magFilter = sci.minFilter = VK_FILTER_NEAREST;
+    if (vkCreateSampler(r->dev, &sci, nullptr, &r->depth_sampler) != VK_SUCCESS)
+        { dai_render_destroy(r); return fail("depth sampler failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[13]{};
+    VkDescriptorSetLayoutBinding lb[15]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -190,7 +194,10 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[12].binding = 12;    // what is open to the rain
     lb[12].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 13; dlc.pBindings = lb;
+    lb[13] = lb[14] = lb[1];
+    lb[13].binding = 13;    // the highlights of area lamps
+    lb[14].binding = 14;    // spot shadow maps, to read
+    dlc.bindingCount = 15; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }
@@ -199,6 +206,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (!vk_baked_light_init(r)) { dai_render_destroy(r); return fail("baked light images failed"); }
     if (!vk_sky_init(r)) { dai_render_destroy(r); return fail("sky image failed"); }
     if (!vk_reflection_probes_init(r)) { dai_render_destroy(r); return fail("reflection probe images failed"); }
+    if (!vk_area_lamps_init(r)) { dai_render_destroy(r); return fail("area lamp table failed"); }
 
     // ---- material descriptors: the maps, one sampler each, parameters go in
     //      push constants so switching material is one bind and no upload
@@ -288,12 +296,14 @@ void dai_render_destroy(dai_renderer *r) {
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);
         vk_sky_destroy(r);
+        vk_area_lamps_destroy(r);
         vk_terrain_destroy(r);
         if (r->layout) vkDestroyPipelineLayout(r->dev, r->layout, nullptr);
         vk_frames_destroy(r);
         if (r->dsl) vkDestroyDescriptorSetLayout(r->dev, r->dsl, nullptr);
         vk_free_buffer(r, &r->vbo); vk_free_buffer(r, &r->ibo);
         if (r->shadow_sampler) vkDestroySampler(r->dev, r->shadow_sampler, nullptr);
+        if (r->depth_sampler) vkDestroySampler(r->dev, r->depth_sampler, nullptr);
         if (r->tex_sampler) vkDestroySampler(r->dev, r->tex_sampler, nullptr);
         if (r->data_sampler) vkDestroySampler(r->dev, r->data_sampler, nullptr);
         if (r->mat_pool) vkDestroyDescriptorPool(r->dev, r->mat_pool, nullptr);

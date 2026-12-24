@@ -1,3 +1,5 @@
+#ifndef NOISE_GLSL
+#define NOISE_GLSL     // both lighting.glsl and screen_effect.glsl bring it in
 // Noise with the least error when 4x4 pixels, or many pictures of it, are averaged
 // (J. Jimenez, "Interleaved Gradient Noise").
 float interleaved_noise(vec2 pixel) {
@@ -6,3 +8,4 @@ float interleaved_noise(vec2 pixel) {
 
 // Moves the pattern so that pictures averaged with each other do not repeat it.
 const float NOISE_PER_PICTURE = 5.588238;
+#endif

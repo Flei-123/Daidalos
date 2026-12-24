@@ -242,6 +242,9 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!feq(r.light_range, def.light_range))         put(s, "  lrange %s\n", fstr(r.light_range).c_str());
         if (!feq(r.light_intensity, def.light_intensity)) put(s, "  lpower %s\n", fstr(r.light_intensity).c_str());
         if (!feq(r.light_cone, def.light_cone))           put(s, "  lcone %s\n", fstr(r.light_cone).c_str());
+        if (!feq(r.light_width, def.light_width))         put(s, "  lwidth %s\n", fstr(r.light_width).c_str());
+        if (!feq(r.light_height, def.light_height))       put(s, "  lheight %s\n", fstr(r.light_height).c_str());
+        if (r.light_unmirrored != def.light_unmirrored)   put(s, "  lunmirrored %d\n", r.light_unmirrored);
         if (r.light_bake != def.light_bake) put(s, "  lbake %d\n", r.light_bake);
         if (r.environment[0])         put(s, "  environment %s\n", r.environment);
         if (!v3eq(r.reflection_box, def.reflection_box)) write_v3(s, "reflbox", r.reflection_box);
@@ -489,6 +492,9 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "lrange")  { ok = parse_floats(after, &rec.light_range, 1); }
         else if (key == "lpower")  { ok = parse_floats(after, &rec.light_intensity, 1); }
         else if (key == "lcone")   { ok = parse_floats(after, &rec.light_cone, 1); }
+        else if (key == "lwidth")  { ok = parse_floats(after, &rec.light_width, 1); }
+        else if (key == "lheight") { ok = parse_floats(after, &rec.light_height, 1); }
+        else if (key == "lunmirrored") { ok = parse_i32(after, &rec.light_unmirrored); }
         else if (key == "lbake")   { ok = parse_i32(after, &rec.light_bake); }
         else if (key == "environment") { ok = parse_environment(rest_of_line(after), &rec); }
         else if (key == "reflbox") { ok = parse_floats(after, &rec.reflection_box.x, 3); }

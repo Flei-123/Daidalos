@@ -414,12 +414,15 @@ DAI_API void dai_render_lines(dai_renderer *r, const float *xyz_pairs, uint32_t 
 
 typedef enum dai_light_type {
     DAI_LIGHT_POINT = 0,
-    DAI_LIGHT_SPOT  = 1
+    DAI_LIGHT_SPOT  = 1,
+    DAI_LIGHT_AREA  = 2     /* a rectangle, bright on the side `direction` leaves */
 } dai_light_type;
 
-/* Punctual lights, on top of the directional sun. No shadows from these yet -
- * a point light shadow is six more depth passes, and a spot is one; both are
- * worth having, neither is worth pretending to have. */
+/* The lamps, on top of the directional sun. Spots and area lamps cast shadows
+ * (dai_effects.h), points do not: that would be six depth passes for one lamp.
+ *
+ * Far away an area lamp gives what a spot of the same intensity gives in its
+ * middle, whatever its size: a larger one is softer, not brighter. */
 typedef struct dai_light {
     dai_vec3 position;
     float    range;        /* metres; intensity reaches zero here            */
@@ -431,11 +434,16 @@ typedef struct dai_light {
     uint32_t type;         /* dai_light_type                                 */
     uint32_t baked;        /* 1 = its diffuse light is in the light map
                             * already; surfaces without one still get it live */
+    dai_vec3 right;        /* area only: the way its width runs               */
+    float    width, height;     /* area only: metres                          */
+    uint32_t unmirrored;   /* area only: 1 = surfaces do not reflect it       */
 } dai_light;
 
 DAI_API dai_light dai_light_point(dai_vec3 position, dai_vec3 color, float intensity, float range);
 DAI_API dai_light dai_light_spot(dai_vec3 position, dai_vec3 direction, dai_vec3 color,
                                  float intensity, float range, float inner_deg, float outer_deg);
+DAI_API dai_light dai_light_area(dai_vec3 position, dai_vec3 direction, dai_vec3 right, float width, float height,
+                                 dai_vec3 color, float intensity, float range);
 
 /* Uploads the lights for the NEXT frame. Count 0 clears them. */
 DAI_API void     dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count);

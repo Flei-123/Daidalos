@@ -382,11 +382,12 @@ public:
     Light(const dai_native_api *a, dai_nentity e)
         : mode(a, e, "light.mode"), range(a, e, "light.range"),
           intensity(a, e, "light.intensity"), cone(a, e, "light.cone"),
-          color(a, e, "light.color"), enabled(a, e, "light.enabled") {}
-    NumProp        mode;    /* 0 none, 1 point, 2 spot, 3 sun */
-    NumProp        range, intensity, cone;
+          width(a, e, "light.width"), height(a, e, "light.height"),
+          color(a, e, "light.color"), enabled(a, e, "light.enabled"), reflected(a, e, "light.reflected") {}
+    NumProp        mode;    /* 0 none, 1 point, 2 spot, 3 sun, 4 area */
+    NumProp        range, intensity, cone, width, height;
     NamedVec3Prop  color;
-    BoolProp       enabled;
+    BoolProp       enabled, reflected;
 };
 
 class Text {

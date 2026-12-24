@@ -218,10 +218,13 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 
     // ---- Light -----------------------------------------------------------
     function Light(n) { this.__n = n; }
-    defNum(Light, "mode", "light.mode");            // 0 none, 1 point, 2 spot, 3 sun
+    defNum(Light, "mode", "light.mode");            // 0 none, 1 point, 2 spot, 3 sun, 4 area
     defNum(Light, "range", "light.range");
     defNum(Light, "intensity", "light.intensity");
     defNum(Light, "cone", "light.cone");
+    defNum(Light, "width", "light.width");
+    defNum(Light, "height", "light.height");
+    defBool(Light, "reflected", "light.reflected");
     defVec(Light, "color", "light.color");
     defBool(Light, "bake", "light.bake");
     defBool(Light, "enabled", "light.enabled");

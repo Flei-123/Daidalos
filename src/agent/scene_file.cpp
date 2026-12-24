@@ -29,6 +29,7 @@ void add_detail(Json &out, const dai_node_desc &r) {
     if (r.color.x || r.color.y || r.color.z) out.set("color", Json::vec3(r.color));
     if (r.light) {
         out.set("intensity", r.light_intensity).set("range", r.light_range);
+        if (r.light_width > 0 || r.light_height > 0) out.set("width", r.light_width).set("height", r.light_height);
     }
     if (r.camera) out.set("fov", r.camera_fov);
     if (r.camera_near > 0) out.set("near", r.camera_near);

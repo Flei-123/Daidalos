@@ -85,6 +85,7 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
     const Mat4 view = mat_look_at(r->eye, r->target, r->up);
     Mat4 proj = vk_camera_projection(r, aspect);
     u.reproject = vk_antialias_camera(r, view, &proj);
+    u.quality[3] = r->scene_effects ? vk_antialias_noise(r) : 0.0f;
     set_camera_fields(&u, view, mat_mul(proj, view), r->eye);
     std::memcpy(r->frame->ubo.mapped, &u, sizeof(u));
     if (mirror) {

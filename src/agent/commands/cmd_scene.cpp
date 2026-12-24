@@ -42,10 +42,13 @@ bool parse_motion(const std::string &name, int *out) {
     return true;
 }
 
+const int LIGHT_AREA = 4;       // dai_node_desc::light
+
 bool parse_light(const std::string &name, int *out) {
     if (name == "point") *out = 1;
     else if (name == "spot") *out = 2;
     else if (name == "sun") *out = 3;
+    else if (name == "area") *out = LIGHT_AREA;
     else return false;
     return true;
 }
@@ -60,6 +63,7 @@ Result apply_fields(const Args &args, const SceneFile &file, dai_node_desc *r) {
     else if (args.has("position")) return Result::fail(code::BAD_PARAM, "position is [x,y,z]");
     if (args.vec3("size", &v)) {
         if (r->reflection_box.x > 0) r->reflection_box = v;
+        else if (r->light == LIGHT_AREA) { r->light_width = v.x; r->light_height = v.y; }
         else r->half_extent = dai_vec3{ v.x * 0.5f, v.y * 0.5f, v.z * 0.5f };
     } else if (args.has("size")) return Result::fail(code::BAD_PARAM, "size is [x,y,z]");
     if (args.vec3("color", &v)) r->color = v;
@@ -115,7 +119,7 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
     if (name == "reflection") r->reflection_box = dai_vec3{ 1, 1, 1 };
     if (name == "light") {
         if (!parse_light(args.str("light", "point"), &r->light))
-            return Result::fail(code::BAD_PARAM, "light is point, spot or sun");
+            return Result::fail(code::BAD_PARAM, "light is point, spot, area or sun");
         r->light_intensity = (float)args.num("intensity", 1.0);
         r->light_range = (float)args.num("range", 10.0);
     }
@@ -207,9 +211,10 @@ std::vector<Param> target_params() {
 
 std::vector<Param> field_params() {
     return { { "position", ARRAY, false, "[x,y,z] metres, Y is up" },
-             { "size", ARRAY, false, "[x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room" },
+             { "size", ARRAY, false, "[x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; "
+                                     "light=area: [width,height,0]" },
              { "rotation", ARRAY, false, "[x,y,z] degrees" },
-             { "look_at", ARRAY, false, "[x,y,z] point a camera or spot faces; for light=sun: where the sun stands" },
+             { "look_at", ARRAY, false, "[x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands" },
              { "motion", STRING, false, "static, dynamic or kinematic" },
              { "color", ARRAY, false, "[r,g,b] 0..1" },
              { "tag", STRING, false, "free text tag; the camera is MainCamera" },
@@ -233,7 +238,7 @@ void register_scene_commands() {
                            { "name", STRING, true, "node name" },
                            { "kind", STRING, false,
                              "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), empty" },
-                           { "light", STRING, false, "kind=light: point (default), spot, sun" },
+                           { "light", STRING, false, "kind=light: point (default), spot, area (a rectangle), sun" },
                            { "intensity", NUMBER, false, "kind=light: brightness" },
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),
                        field_params()),

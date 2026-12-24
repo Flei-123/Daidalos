@@ -312,7 +312,8 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_rain_cover_fit(r, &shadow);
     r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
-                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0);
+                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
+                  | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;

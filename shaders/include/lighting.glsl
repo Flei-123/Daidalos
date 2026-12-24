@@ -3,6 +3,8 @@
 // include/frame.glsl first.
 
 #include "lamps.glsl"
+#include "noise.glsl"
+#include "area_lamps.glsl"
 #include "baked_light.glsl"
 #include "reflection_probes.glsl"
 #include "fog.glsl"
@@ -154,6 +156,8 @@ float spot_shadow_factor(vec3 world, vec3 N, float ndl, vec3 to_light, float dis
     return filtered_shadow(uSpotShadow, p.xy, texel, float(map), p.z, int(F.quality.x));
 }
 
+#include "area_shadow.glsl"
+
 float D_GGX(float ndh, float a) {
     float a2 = a * a;
     float d = ndh * ndh * (a2 - 1.0) + 1.0;
@@ -227,6 +231,24 @@ struct LampLight {
     vec3 straight, grazing;     // highlights: times f0, and what Fresnel adds at the edge
 };
 
+// Share of an area lamp that a point sees: of its light, and of its reflection.
+vec2 area_lamp_visible(Light lg, Surface s) {
+    if (!SPOT_SHADOWS || lg.shadow_map < 0.5) return vec2(1.0);
+    float turn = interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * F.quality.w);
+    return vec2(area_shadow_map(lg, s.world, s.normal, turn));
+}
+
+void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, inout LampLight sum) {
+    if (dot(s.world - lg.position, lg.direction) <= 0.0) return;        // behind it
+    AreaShare share = area_share(lg, s.world, s.normal, V, ndv, s.roughness);
+    if (share.diffuse + share.straight + share.grazing <= 0.0) return;
+    vec2 visible = area_lamp_visible(lg, s);
+    vec3 radiance = lamp_radiance(lg) * lamp_window(lg, dist2);
+    if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance * (share.diffuse * visible.x);
+    sum.straight += radiance * (share.straight * visible.y / PI);       // light_surface() multiplies by it again
+    sum.grazing += radiance * (share.grazing * visible.y / PI);
+}
+
 // One loop over all of them - no clustering yet, which is fine up to a few
 // dozen and honest about where the limit is. The count travels in
 // cascade_split.w. Most lamps are out of reach or behind the surface, so that
@@ -237,7 +259,12 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a) {
     for (int li = 0; li < light_count; ++li) {
         vec3 to_light = gLights.items[li].position - s.world;
         float dist2 = dot(to_light, to_light), range = gLights.items[li].range, facing = dot(s.normal, to_light);
-        if (dist2 >= range * range || facing <= 0.0) continue;
+        if (dist2 >= range * range) continue;
+        if (AREA_LAMPS && gLights.items[li].type == AREA_LAMP) {
+            add_area_lamp(gLights.items[li], dist2, s, V, ndv, sum);
+            continue;
+        }
+        if (facing <= 0.0) continue;
         Light lg = gLights.items[li];
         float dist = sqrt(max(dist2, 1e-8));
         to_light /= dist;

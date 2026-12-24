@@ -167,11 +167,15 @@ typedef struct dai_node_desc {
     float    camera_far;
     char     camera_effects[192];   /* what dai_effects_parse() reads, e.g.
                                    "quality=high occlusion=gtao"; empty = none */
-    int      light;             /* 0 = none, 1 = point, 2 = spot, 3 = sun       */
+    int      light;             /* 0 = none, 1 = point, 2 = spot, 3 = sun,
+                                   4 = area: a rectangle that shines along -Z   */
     dai_vec3 light_color;       /* 0,0,0 -> white                               */
     float    light_range;       /* metres, 0 -> 10                              */
     float    light_intensity;   /* 0 -> 1                                       */
     float    light_cone;        /* spot: half angle in degrees, 0 -> 30         */
+    float    light_width;       /* area: metres along X and Y, 0 -> 1           */
+    float    light_height;
+    int      light_unmirrored;  /* area: 1 = surfaces do not reflect it         */
     int      light_bake;        /* 1 = light.bake puts all of its light into the
                                    map; 0 = only what bounces, so it may still
                                    be switched or moved while the game runs     */

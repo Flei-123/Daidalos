@@ -10,7 +10,7 @@ const size_t kMinUpload = 64 * 1024;
 bool create_pool(dai_renderer *r) {
     // per slot, as counted in the layout of set 0 (rhi_vulkan.cpp)
     const VkDescriptorPoolSize sizes[3] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, FRAMES_IN_FLIGHT },
-                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 10 * FRAMES_IN_FLIGHT },
+                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 12 * FRAMES_IN_FLIGHT },
                                             { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 * FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo ci{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     ci.maxSets = FRAMES_IN_FLIGHT; ci.poolSizeCount = 3; ci.pPoolSizes = sizes;

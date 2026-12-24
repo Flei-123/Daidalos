@@ -69,7 +69,8 @@ struct FrameUBO {
     float cam_pos[4];       // xyz, w = shadows enabled
     float cam_right[4];     // billboard basis
     float cam_up[4];
-    float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection
+    float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection,
+                            // w = which of the noise patterns this picture uses
     Mat4  spot_viewproj[DAI_MAX_SPOT_SHADOWS];
     float spot_texel[4];    // per spot map: shadow texel size at one metre
     float probe_origin[4];  // corner of the probe volume; w = 1 when there is one
@@ -135,6 +136,8 @@ struct GpuLight {
     float cos_outer;   float type;
     float shadow_map;  // 1 + layer in the spot shadow array, 0 = none
     float baked;       // 1 = its diffuse light is in the light map
+    float right[3];    float half_width;    // area lamps only, both axes normalised
+    float up[3];       float half_height;
 };
 
 struct MeshEntry {
@@ -210,12 +213,14 @@ enum ScenePassBits : uint32_t {
     SCENE_MAPS         = 1 << 7,    // the material has any (shaders/include/surface_maps.glsl)
     SCENE_TRIPLANAR    = 1 << 8,
     SCENE_ANTI_TILING  = 1 << 9,
+    SCENE_AREA_LAMPS   = 1 << 10,   // shaders/include/area_lamps.glsl
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 10;
+const uint32_t SCENE_PASS_BIT_COUNT = 11;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
+struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -253,7 +258,8 @@ struct dai_renderer {
     ShadowMaps sun_maps;        // one layer per cascade
     ShadowMaps spot_maps;       // created with the first spot that casts
     ShadowMaps rain_cover;      // one layer, created with the first rain
-    VkSampler shadow_sampler = VK_NULL_HANDLE;
+    VkSampler shadow_sampler = VK_NULL_HANDLE;  // compares
+    VkSampler depth_sampler = VK_NULL_HANDLE;   // reads the same maps
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
     GpuBuffer vbo, ibo, readback;
@@ -288,6 +294,7 @@ struct dai_renderer {
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;
     dai_sky_image *sky_image = nullptr;
+    dai_area_lamps *area_lamps = nullptr;
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     std::vector<dai_particle> particles;
     uint32_t particle_count = 0;
@@ -466,6 +473,12 @@ inline bool vk_has_haze(const dai_renderer *r) { return r->fog_density > 0.0f ||
 bool vk_sky_init(dai_renderer *r);
 void vk_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_sky_destroy(dai_renderer *r);
+
+// ---- lamps with a surface (src/rhi_vulkan_area_lamps.cpp) -------------------
+// The table their highlights are looked up in.
+bool vk_area_lamps_init(dai_renderer *r);
+bool vk_area_lamps_active(const dai_renderer *r);
+void vk_area_lamps_destroy(dai_renderer *r);
 
 // ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);

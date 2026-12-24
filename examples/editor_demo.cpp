@@ -1247,6 +1247,7 @@ static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
 
 #define DAI_VEHICLE_SYNC dai_editor_doc_sync(g_script_ed)
 #include "dai_vehicle_host.inl"
+#include "dai_lights_host.inl"
 
 static dai_script_play_host g_play_host = {
     sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state
@@ -3458,6 +3459,10 @@ static int quit_is_ok(dai_window *win, dai_doc *doc) {
 #endif
 }
 
+static int dragged_lamp(void *editor, dai_node node, dai_vec3 *pos, dai_quat *rot) {
+    return dai_editor_live_transform((const dai_editor *)editor, node, pos, rot, nullptr);
+}
+
 int main(int argc, char **argv) {
     // Unbuffered: a crash must not swallow the last thing the editor said.
     std::setvbuf(stdout, nullptr, _IONBF, 0);
@@ -5117,50 +5122,7 @@ int main(int argc, char **argv) {
         // Light components, straight from the document: the scene layer does
         // not carry them, so the host collects them each frame. Cheap - there
         // are never many lights, and it keeps lights editable while playing.
-        {
-            static std::vector<dai_light> lights;
-            lights.clear();
-            uint32_t ln = dai_doc_count(doc);
-            static std::vector<dai_node> lids;
-            lids.resize(ln);
-            if (ln) dai_doc_nodes(doc, lids.data(), ln);
-            for (dai_node id : lids) {
-                dai_node_desc lr{};
-                if (dai_doc_get(doc, id, &lr) != DAI_OK || !lr.light) continue;
-                dai_vec3 wp{}, ws{ 1, 1, 1 };
-                dai_quat wr2{ 0, 0, 0, 1 };
-                if (!dai_editor_live_transform(ed, id, &wp, &wr2, &ws))
-                    dai_doc_world_transform(doc, id, &wp, &wr2, &ws);
-                dai_vec3 col = (lr.light_color.x || lr.light_color.y || lr.light_color.z)
-                             ? lr.light_color : dai_vec3{ 1, 1, 1 };
-                float power = lr.light_intensity > 0.0f ? lr.light_intensity : 1.0f;
-                float range = lr.light_range > 0.0f ? lr.light_range : 10.0f;
-                if (lr.light == 3) {
-                    // A directional light is the sun, not a point in the list.
-                    dai_vec3 fwd{ 0, 0, -1 };
-                    float x = wr2.x, y = wr2.y, z = wr2.z, w2 = wr2.w;
-                    dai_vec3 d2{ 2*(x*z + w2*y), 2*(y*z - w2*x), 1 - 2*(x*x + y*y) };
-                    (void)fwd;
-                    dai_render_sun(r, dai_vec3{ -d2.x, -d2.y, -d2.z }, col, power);
-                    continue;
-                }
-                dai_light L{};
-                L.position = wp; L.color = col; L.intensity = power; L.range = range;
-                if (lr.light == 2) {
-                    float x = wr2.x, y = wr2.y, z = wr2.z, w2 = wr2.w;
-                    L.direction = { 2*(x*z + w2*y), 2*(y*z - w2*x), 1 - 2*(x*x + y*y) };
-                    L.direction = { -L.direction.x, -L.direction.y, -L.direction.z };
-                    L.type = DAI_LIGHT_SPOT;
-                    float cone = lr.light_cone > 0.0f ? lr.light_cone : 30.0f;
-                    L.inner_deg = cone * 0.7f;
-                    L.outer_deg = cone;
-                } else {
-                    L.type = DAI_LIGHT_POINT;
-                }
-                lights.push_back(L);
-            }
-            dai_render_lights(r, lights.empty() ? nullptr : lights.data(), (uint32_t)lights.size());
-        }
+        dai_lights_host_collect(doc, r, dragged_lamp, ed);
 
         diag_step("scene instances");
         uint32_t n = dai_scene_instances(sc, inst.data(), (uint32_t)inst.size(), alpha);

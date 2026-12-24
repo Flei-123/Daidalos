@@ -94,7 +94,7 @@ bool build_world(dai_renderer *r) {
     glass.pass = SCENE_GLASS;
 
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
-                         SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING;
+                         SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS;
     r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_SURFACE);
     r->pipe_solid = vk_create_scene_pipeline(r, solid, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);

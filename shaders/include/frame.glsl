@@ -13,7 +13,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cam_right;
     vec4 cam_up;
     vec4 quality;         // x = shadow filter radius, y = water ray march steps,
-                          // z = 1 when a planar reflection was rendered
+                          // z = 1 when a planar reflection was rendered, w = which of the noise patterns to use
     mat4 spot_viewproj[4];    // one per spot light shadow map
     vec4 spot_texel;          // per map: shadow texel size at one metre
     vec4 probe_origin;        // corner of the probe volume, w = 1 when there is one

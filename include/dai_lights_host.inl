@@ -38,6 +38,11 @@ static inline dai_vec3 dai_lights_host_facing(dai_quat q) {
     return { -2 * (q.x * q.z + q.w * q.y), -2 * (q.y * q.z - q.w * q.x), 2 * (q.x * q.x + q.y * q.y) - 1 };
 }
 
+/* The way the width of an area lamp runs, its +X. */
+static inline dai_vec3 dai_lights_host_right(dai_quat q) {
+    return { 1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y + q.w * q.z), 2 * (q.x * q.z - q.w * q.y) };
+}
+
 /* What a light node says, with every "0 = default" filled in. */
 static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 position, dai_quat rotation) {
     const dai_vec3 &c = r.light_color;
@@ -48,10 +53,16 @@ static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 p
     L.intensity = r.light_intensity > 0.0f ? r.light_intensity : 1.0f;
     L.range = r.light_range > 0.0f ? r.light_range : 10.0f;
     L.direction = dai_lights_host_facing(rotation);
-    L.type = r.light == 2 ? DAI_LIGHT_SPOT : DAI_LIGHT_POINT;
+    L.type = r.light == 2 ? DAI_LIGHT_SPOT : r.light == 4 ? DAI_LIGHT_AREA : DAI_LIGHT_POINT;
     L.inner_deg = r.light == 2 ? cone * 0.7f : 0.0f;
     L.outer_deg = r.light == 2 ? cone : 0.0f;
     L.baked = r.light_bake != 0;
+    if (L.type == DAI_LIGHT_AREA) {
+        L.right = dai_lights_host_right(rotation);
+        L.width = r.light_width > 0.0f ? r.light_width : 1.0f;
+        L.height = r.light_height > 0.0f ? r.light_height : 1.0f;
+        L.unmirrored = r.light_unmirrored != 0;
+    }
     return L;
 }
 
