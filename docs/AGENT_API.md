@@ -15,6 +15,43 @@ E_SCENE, E_SCRIPT, E_RENDER, E_IO, E_REPLAY_MISMATCH, E_CHECK_FAILED.
 
 This description of every command and parameter, as JSON.
 
+## asset.import
+
+Downloads a photographed surface as a material, or a sky with the light it gives, and lists its licence.
+
+- `source*` (string): name from asset.sources
+- `id*` (string): asset id from asset.search
+- `project` (string): project directory (default: DAI_PROJECT)
+- `resolution` (integer): thousands of pixels: 1, 2 (default), 4 or 8
+- `tile_m` (number): metres one repeat covers (default: what the source says)
+- `relief_m` (number): metres between height 0 and 1 (default: measured from the normal map)
+- `graph` (boolean): also write a .daitex, for model recipes and other graphs
+
+## asset.licences
+
+Every imported asset with author, licence and page; what is missing or has no licence.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+
+## asset.restore
+
+Downloads what assets/library/licences.json lists and is not on disk.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+
+## asset.search
+
+Searches a library on the net, most popular first.
+
+- `source*` (string): name from asset.sources
+- `words*` (string): what it shows, for example: worn asphalt
+- `kind` (string): surface (default) or sky
+- `limit` (integer): answers, 1..100 (default 20)
+
+## asset.sources
+
+Libraries of free surfaces and skies, and the licence each one gives.
+
 ## check
 
 Runs the project's checks (checks/*.json).

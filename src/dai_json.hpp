@@ -55,10 +55,13 @@ public:
 private:
     Value *alloc() { Value *v = new Value(); pool_.push_back(v); return v; }
     Value *parse_value();
+    Value *parse_nested();
     bool skip_ws();
     bool fail(const char *msg);
 
     const char *p_ = nullptr, *end_ = nullptr, *begin_ = nullptr;
+    static const int MAX_DEPTH = 256;
+    int depth_ = 0;
     Value *root_ = nullptr;
     std::string *err_ = nullptr;
     std::vector<Value *> pool_;

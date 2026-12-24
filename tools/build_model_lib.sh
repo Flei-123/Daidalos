@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The modelling core as its own archive: recipe -> mesh -> textures -> glTF.
+# The modelling core as its own archive: recipe -> mesh -> textures -> glTF, and
+# the import of free assets (src/assetlib).
 # No renderer, no editor. Called by build.sh after build_texture_objs.sh; CXX and
 # FLAGS come from there.
 #
@@ -19,7 +20,8 @@ mkdir -p "$OUT"
 
 . tools/parallel.sh
 
-for f in src/modelling/*.cpp src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp \
+for f in src/modelling/*.cpp src/assetlib/*.cpp src/dai_http.cpp src/dai_zip.cpp src/dai_hdr.cpp \
+         src/dai_material.cpp src/dai_json_write.cpp src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp \
          src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp; do
     # shellcheck disable=SC2086
     J $CXX $FLAGS $ARCH -Iinclude -Isrc $THIRD -c "$f" -o "$OUT/$(basename "$f" .cpp).o"

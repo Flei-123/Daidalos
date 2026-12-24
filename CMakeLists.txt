@@ -68,7 +68,7 @@ endif()
 add_library(daidalos_editor STATIC
   src/dai_editor.cpp src/dai_dock.cpp
   src/dai_show.cpp src/dai_show_sample.cpp src/dai_show_assign.cpp src/dai_show_plan.cpp
-  src/dai_show_check.cpp src/dai_show_export.cpp)
+  src/dai_show_check.cpp src/dai_show_export.cpp src/dai_zip.cpp)
 target_include_directories(daidalos_editor PUBLIC include PRIVATE src)
 target_compile_options(daidalos_editor PRIVATE ${DAI_FLAGS})
 target_link_libraries(daidalos_editor PUBLIC daidalos)
@@ -119,6 +119,7 @@ target_include_directories(daidalos_daitex PRIVATE include src)
 target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
 
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
+file(GLOB ASSETLIB_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/assetlib/*.cpp)
 add_library(daidalos_model STATIC
   src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
   src/modelling/check.cpp src/modelling/clips.cpp src/modelling/displace.cpp src/modelling/export.cpp src/modelling/material.cpp
@@ -127,6 +128,7 @@ add_library(daidalos_model STATIC
   src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
   src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
   src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
+  ${ASSETLIB_SOURCES} src/dai_http.cpp src/dai_zip.cpp src/dai_hdr.cpp src/dai_material.cpp src/dai_json_write.cpp
   src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp
   src/dai_jpeg.cpp
   thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
@@ -163,7 +165,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     src/dai_meshgen.cpp
     src/dai_gltf.cpp src/dai_fracture.cpp
     src/dai_particles.cpp src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp
-    src/dai_ui.cpp src/dai_update.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
+    src/dai_ui.cpp src/dai_update.cpp src/dai_http.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
     src/dai_thumb.cpp ${DAI_HUD_SOURCES})
   if(X11_FOUND)
     list(APPEND DAI_VK_SOURCES src/rhi_vulkan_window.cpp)

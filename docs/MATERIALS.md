@@ -97,6 +97,8 @@ or BC7 that brings its mips goes to the GPU as it is; otherwise it is unpacked a
 treated like a PNG. Not read: Basis and zstd supercompression, cube maps, other
 formats - they are refused by name. The slot decides the colour space.
 
+Photographed surfaces with their licence: `docs/ASSET_LIBRARY.md`.
+
 ### The UV transform
 
 Two `dai_vec2` on the material, `uv_scale` and `uv_offset`:

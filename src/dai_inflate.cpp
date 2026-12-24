@@ -14,6 +14,7 @@
 // bytes for themselves is how one of them ends up not doing it. The JPEG
 // decoder itself lives in src/dai_jpeg.cpp.
 
+#include "dai_crc32.hpp"
 #include "dai_file.hpp"
 
 #include <cstdint>
@@ -215,26 +216,6 @@ uint32_t be32_at(const uint8_t *p) {
     return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
 }
 
-// PNG's own CRC, so a chunk can be asked whether it is telling the truth about
-// its own length. It is not paranoia: the file that started all this declares
-// an IDAT 66 bytes shorter than the one it actually contains, and believing
-// the number threw away the end of the picture.
-uint32_t png_crc(const uint8_t *d, size_t n) {
-    static uint32_t table[256];
-    static bool ready = false;
-    if (!ready) {
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            table[i] = c;
-        }
-        ready = true;
-    }
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; ++i) c = table[(c ^ d[i]) & 0xFF] ^ (c >> 8);
-    return c ^ 0xFFFFFFFFu;
-}
-
 // Does a chunk header start here, and does it look like one? A type is four
 // letters; a length past the end of the file is not a length.
 bool looks_like_chunk(const uint8_t *file, size_t size, size_t at) {
@@ -304,7 +285,11 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
             trns.assign(data, data + len);
         } else if (!std::memcmp(type, "IDAT", 4)) {
             uint32_t stored = be32_at(data + len);
-            uint32_t want = png_crc(file + pos + 4, len + 4);
+            // Asks the chunk whether it is telling the truth about its own length.
+            // It is not paranoia: the file that started all this declares an IDAT
+            // 66 bytes shorter than the one it actually contains, and believing
+            // the number threw away the end of the picture.
+            uint32_t want = dai_crc32(file + pos + 4, len + 4);
             uint32_t use = len;
             if (stored != want) {
                 // The chunk is lying about itself. Rather than trust it or
@@ -320,7 +305,7 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
                     const char *t2 = (const char *)file + q + 4;
                     if (std::memcmp(t2, "IEND", 4) && std::memcmp(t2, "IDAT", 4)) continue;
                     uint32_t l2 = be32_at(file + q);
-                    if (png_crc(file + q + 4, l2 + 4) != be32_at(file + q + 8 + l2)) continue;
+                    if (dai_crc32(file + q + 4, l2 + 4) != be32_at(file + q + 8 + l2)) continue;
                     size_t end = q - 4;                     // its own CRC sits here
                     if (end > pos + 8 && end - (pos + 8) <= size) use = (uint32_t)(end - (pos + 8));
                     break;

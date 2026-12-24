@@ -123,7 +123,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_effects.cpp -o build/dai_effects.
 # The panels that drive it are a different file and live with the editor UI.
 Jwait
 echo "-- drone show (sampling, assignment, layering, validation, export)"
-for f in dai_show dai_show_sample dai_show_assign dai_show_plan dai_show_check dai_show_export; do
+for f in dai_show dai_show_sample dai_show_assign dai_show_plan dai_show_check dai_show_export dai_zip; do
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "src/$f.cpp" -o "build/$f.o"
 done
 
@@ -147,7 +147,7 @@ ar rcs build/libdaidalos.a build/dai_engine.o build/physics_null.o ${TALOS_OBJ} 
        build/dai_material.o build/dai_effects.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
-       build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o
+       build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o build/dai_zip.o
 
 Jwait
 echo "-- shaders"
@@ -220,12 +220,14 @@ Jwait
 Jwait
         x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
             -Iinclude -Isrc -I/tmp/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
-        # The updater's Windows half (WinHTTP, the rename trick) is only
+        # The updater's Windows half (the rename trick) and WinHTTP are only
         # compiled on this path, so check it here rather than discover it on
         # the first Windows build.
 Jwait
         x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
             -Iinclude -Isrc -c src/dai_update.cpp -o build/dai_update_win32.o
+        x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
+            -Iinclude -Isrc -c src/dai_http.cpp -o build/dai_http_win32.o
         echo "   ok: build/rhi_vulkan_window_win32.o, build/dai_update_win32.o"
         ;;
     *)
@@ -263,6 +265,7 @@ Jwait
         HUD_OBJS="$HUD_OBJS $o"
     done
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_update.cpp       -o build/dai_update.o
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_http.cpp         -o build/dai_http.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor_ui.cpp     -o build/dai_editor_ui.o
     # The drone show panels. With the editor UI rather than with the pipeline,
     # because this is the one file that knows about both dai_show and dai_ui -
@@ -289,7 +292,7 @@ Jwait
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
-           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o $HUD_OBJS \
+           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \
            build/dai_native.o build/dai_native_header.o build/dai_tr.o \
            build/dai_strings.o
     ar rs build/libdaidalos_editor.a build/dai_editor_ui.o build/dai_show_ui.o
@@ -420,6 +423,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_mode
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_pictures.cpp build/libdaidalos_model.a -o build/test_daitex_pictures
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_gputex.cpp build/libdaidalos_model.a -o build/test_gputex
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_assetlib.cpp build/libdaidalos_model.a -o build/test_assetlib
 J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
 # really". Run here rather than merely built: three of the four are measurements
@@ -519,7 +523,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_fo
     # anywhere, including a machine with no GPU and no display.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_fracture.cpp src/dai_fracture.cpp \
         src/dai_gltf_geom.cpp src/dai_gltf_write.cpp src/dai_json.cpp -o build/test_fracture
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_update.cpp src/dai_update.cpp \
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_update.cpp src/dai_update.cpp src/dai_http.cpp \
         src/dai_json.cpp -o build/test_update
     J $CXX $FLAGS $ARCH -Iinclude tests/test_particles.cpp $VKLIBS -o build/test_particles
     J $CXX $FLAGS $ARCH -Iinclude tests/test_skinning.cpp $VKLIBS -o build/test_skinning

@@ -10,9 +10,8 @@
 // displays, not on something written here last month. The format is a ZIP with
 // a show.json and one trajectory and light program per drone. It is
 // implemented from the format description, NOT ported - Daidalos is MIT, the
-// reference implementation is GPL, and the two do not mix. The ZIP writer and
-// the DEFLATE store path live here rather than in the engine because nothing
-// else in Daidalos writes an archive.
+// reference implementation is GPL, and the two do not mix. The archive
+// itself is src/dai_zip.cpp.
 //
 // CSV and JSON exist because a container only one program can open makes a
 // show unauditable. The JSON one round trips exactly - keyframes in, the same
@@ -20,6 +19,7 @@
 // against the original key for key.
 
 #include "dai_show.h"
+#include "dai_zip.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -94,108 +94,6 @@ int read_whole(const char *path, std::string &out) {
     while ((got = fread(buf, 1, sizeof(buf), f)) > 0) out.append(buf, got);
     fclose(f);
     return 1;
-}
-
-// ---- the smallest ZIP that is a ZIP ---------------------------------------
-//
-// Stored entries only. DEFLATE would save maybe 60% on a text member, and cost
-// a compressor that nothing else in Daidalos needs; method 0 is in the
-// specification, every unzip reads it, and a show that opens everywhere beats
-// a show that is small. The reader below is the mirror image: end of central
-// directory, central directory, member.
-
-uint32_t crc32_of(const uint8_t *data, size_t n) {
-    static uint32_t table[256];
-    static int built = 0;
-    if (!built) {
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
-            table[i] = c;
-        }
-        built = 1;
-    }
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; ++i) c = table[(c ^ data[i]) & 0xFFu] ^ (c >> 8);
-    return c ^ 0xFFFFFFFFu;
-}
-
-void put16(std::string &s, uint32_t v) { s += (char)(v & 0xFF); s += (char)((v >> 8) & 0xFF); }
-void put32(std::string &s, uint32_t v) { put16(s, v & 0xFFFF); put16(s, (v >> 16) & 0xFFFF); }
-uint32_t get16(const std::string &s, size_t o) {
-    return (uint8_t)s[o] | ((uint32_t)(uint8_t)s[o + 1] << 8);
-}
-uint32_t get32(const std::string &s, size_t o) { return get16(s, o) | (get16(s, o + 2) << 16); }
-
-struct ZipMember { std::string name, data; };
-
-// The timestamp is a constant, not the clock: two exports of the same show
-// must be the same bytes, and a date stamp is the classic way to lose that.
-std::string zip_build(const std::vector<ZipMember> &members) {
-    std::string out, central;
-    for (const ZipMember &m : members) {
-        uint32_t crc = crc32_of((const uint8_t *)m.data.data(), m.data.size());
-        uint32_t off = (uint32_t)out.size();
-        out += "PK\3\4";
-        put16(out, 20); put16(out, 0); put16(out, 0);        // version, flags, stored
-        put16(out, 0);  put16(out, 0x21);                    // 1980-01-01, fixed
-        put32(out, crc); put32(out, (uint32_t)m.data.size());
-        put32(out, (uint32_t)m.data.size());
-        put16(out, (uint32_t)m.name.size()); put16(out, 0);
-        out += m.name;
-        out += m.data;
-
-        central += "PK\1\2";
-        put16(central, 20); put16(central, 20); put16(central, 0); put16(central, 0);
-        put16(central, 0);  put16(central, 0x21);
-        put32(central, crc); put32(central, (uint32_t)m.data.size());
-        put32(central, (uint32_t)m.data.size());
-        put16(central, (uint32_t)m.name.size());
-        put16(central, 0); put16(central, 0); put16(central, 0); put16(central, 0);
-        put32(central, 0); put32(central, off);
-        central += m.name;
-    }
-    uint32_t cd_off = (uint32_t)out.size();
-    out += central;
-    out += "PK\5\6";
-    put16(out, 0); put16(out, 0);
-    put16(out, (uint32_t)members.size()); put16(out, (uint32_t)members.size());
-    put32(out, (uint32_t)central.size()); put32(out, cd_off);
-    put16(out, 0);
-    return out;
-}
-
-int zip_read_member(const std::string &zip, const char *want, std::string &out) {
-    if (zip.size() < 22) return 0;
-    size_t eocd = std::string::npos;
-    for (size_t i = zip.size() - 22 + 1; i-- > 0; ) {
-        if (zip.compare(i, 4, "PK\5\6") == 0) { eocd = i; break; }
-        if (zip.size() - i > 65557) break;
-    }
-    if (eocd == std::string::npos) return 0;
-    uint32_t count = get16(zip, eocd + 10);
-    size_t   p     = get32(zip, eocd + 16);
-    for (uint32_t i = 0; i < count; ++i) {
-        if (p + 46 > zip.size() || zip.compare(p, 4, "PK\1\2") != 0) return 0;
-        uint32_t method = get16(zip, p + 10);
-        uint32_t csize  = get32(zip, p + 20);
-        uint32_t nlen   = get16(zip, p + 28);
-        uint32_t elen   = get16(zip, p + 30);
-        uint32_t clen   = get16(zip, p + 32);
-        uint32_t lho    = get32(zip, p + 42);
-        std::string name = zip.substr(p + 46, nlen);
-        if (name == want) {
-            if (method != 0) return 0;            // this writer only stores
-            if (lho + 30 > zip.size()) return 0;
-            uint32_t lnlen = get16(zip, lho + 26), lelen = get16(zip, lho + 28);
-            size_t data = lho + 30 + lnlen + lelen;
-            if (data + csize > zip.size()) return 0;
-            out.assign(zip, data, csize);
-            return 1;
-        }
-        p += 46 + nlen + elen + clen;
-    }
-    return 0;
 }
 
 // ---- just enough JSON to read back what is written above -------------------
@@ -500,9 +398,9 @@ dai_result dai_show_export_skyc(const dai_show_plan *p, const dai_show_settings 
     }
     j += "  ] }\n}\n";
 
-    std::vector<ZipMember> members;
-    members.push_back(ZipMember{ "show.json", j });
-    return write_atomic(path, zip_build(members), err, err_len);
+    std::vector<daizip::Member> members;
+    members.push_back(daizip::Member{ "show.json", j });
+    return write_atomic(path, daizip::build(members), err, err_len);
 }
 
 dai_show_plan *dai_show_import_skyc(const char *path, dai_show_settings *out_settings,
@@ -510,7 +408,11 @@ dai_show_plan *dai_show_import_skyc(const char *path, dai_show_settings *out_set
     std::string zip;
     if (!path || !read_whole(path, zip)) { fail(err, err_len, "cannot read %s", path ? path : "(null)"); return nullptr; }
     std::string text;
-    if (!zip_read_member(zip, "show.json", text)) {
+    std::vector<daizip::Entry> entries;
+    daizip::read((const uint8_t *)zip.data(), zip.size(), &entries, nullptr);
+    for (const daizip::Entry &e : entries)
+        if (e.name == "show.json" && e.data) text.assign((const char *)e.data, e.size);
+    if (text.empty()) {
         fail(err, err_len, "%s holds no readable show.json", path);
         return nullptr;
     }
@@ -741,7 +643,7 @@ dai_result dai_show_export_dsx(const dai_show_plan *p, const dai_show_settings *
     uint32_t n = dai_show_plan_drone_count(p);
     if (!n) { fail(err, err_len, "the plan has no drones"); return DAI_ERR_STATE; }
 
-    std::vector<ZipMember> members;
+    std::vector<daizip::Member> members;
 
     // ---- devices/example dsxp: a fixed block, Daidalos' own profile -------
     std::string dsxp;
@@ -1010,7 +912,7 @@ dai_result dai_show_export_dsx(const dai_show_plan *p, const dai_show_settings *
     mj += "}\n";
     members.push_back({ "show.json", mj });
 
-    std::string zip = zip_build(members);
+    std::string zip = daizip::build(members);
     return write_atomic(path, zip, err, err_len);
 }
 

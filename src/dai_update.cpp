@@ -19,6 +19,7 @@
 // bytes from memory - no server, no network, no flakiness.
 
 #include "dai_update.h"
+#include "dai_http.hpp"
 #include "dai_json.hpp"
 
 #include <cstdio>
@@ -29,7 +30,6 @@
 
 #ifdef _WIN32
 #  include <windows.h>
-#  include <winhttp.h>
 #else
 #  include <unistd.h>
 #endif
@@ -144,147 +144,27 @@ bool name_is_safe(const char *n) {
 dai_update_fetch_fn g_fetch = nullptr;
 void *g_fetch_user = nullptr;
 
-// ---- the built in transport ----------------------------------------------
-
-int http_get_diag(const char *url, void **out_bytes, size_t *out_size,
-                  unsigned timeout_ms, char *diag, size_t diag_len);
-
-#ifdef _WIN32
-// WinHTTP ships with Windows, so a shipped editor needs no extra DLL.
-// timeout_ms of 0 keeps WinHTTP's defaults; the update check passes a short
-// one so an absent server costs the editor a beat, not its startup.
-int http_get_to(const char *url, void **out_bytes, size_t *out_size, unsigned timeout_ms) {
-    return http_get_diag(url, out_bytes, out_size, timeout_ms, nullptr, 0);
-}
-
-// The reason goes into `diag` - "cannot fetch" was the entire diagnosis on a
-// fresh Windows install, and that is not a diagnosis.
-int http_get_diag(const char *url, void **out_bytes, size_t *out_size,
-                  unsigned timeout_ms, char *diag, size_t diag_len) {
-    if (diag && diag_len) diag[0] = 0;
-    auto note = [&](const char *what, unsigned long gle) {
-        if (diag && diag_len) std::snprintf(diag, diag_len, "%s (win32 %lu)", what, gle);
-    };
-    wchar_t wurl[1024];
-    if (!MultiByteToWideChar(CP_UTF8, 0, url, -1, wurl, 1024)) return 0;
-
-    URL_COMPONENTS uc{};
-    wchar_t host[256], path[1024];
-    uc.dwStructSize = sizeof(uc);
-    uc.lpszHostName = host; uc.dwHostNameLength = 256;
-    uc.lpszUrlPath = path;  uc.dwUrlPathLength = 1024;
-    if (!WinHttpCrackUrl(wurl, 0, 0, &uc)) { note("bad url", GetLastError()); return 0; }
-
-    HINTERNET s = WinHttpOpen(L"daidalos", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-                              WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (!s) return 0;
-    // A clean Windows has never spoken TLS to anything, and its root
-    // certificate store only fills up on demand - unless the client asks.
-    // Without this, the editor's very first network call (the update check)
-    // fails with "cannot fetch" on every fresh install.
-    {
-        DWORD opt = WINHTTP_AUTOLOGON_SECURITY_LEVEL_MEDIUM;
-        WinHttpSetOption(s, WINHTTP_OPTION_AUTOLOGON_POLICY, &opt, sizeof(opt));
+int fetch(const char *url, void **bytes, size_t *size, char *err, size_t err_len, unsigned timeout_ms = 60000) {
+    *bytes = nullptr;
+    *size = 0;
+    if (g_fetch) {
+        if (g_fetch(url, bytes, size, g_fetch_user)) return 1;
+        if (err && err_len) std::snprintf(err, err_len, "cannot fetch %s", url);
+        return 0;
     }
-    if (timeout_ms)
-        WinHttpSetTimeouts(s, timeout_ms, timeout_ms, timeout_ms, timeout_ms);
-    int ok = 0;
-    HINTERNET c = WinHttpConnect(s, host, uc.nPort, 0);
-    if (c) {
-        DWORD flags = (uc.nScheme == INTERNET_SCHEME_HTTPS) ? WINHTTP_FLAG_SECURE : 0;
-        HINTERNET r = WinHttpOpenRequest(c, L"GET", path, nullptr, WINHTTP_NO_REFERER,
-                                         WINHTTP_DEFAULT_ACCEPT_TYPES, flags);
-        if (r) {
-            if (!(WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0,
-                                     WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
-                  WinHttpReceiveResponse(r, nullptr))) {
-                note("request failed", GetLastError());   // 12175 = TLS handshake
-            } else {
-                DWORD status = 0, slen = sizeof(status);
-                WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-                                    WINHTTP_HEADER_NAME_BY_INDEX, &status, &slen, WINHTTP_NO_HEADER_INDEX);
-                if (status != 200) note("http status", status);
-                if (status == 200) {
-                    std::vector<uint8_t> body;
-                    DWORD avail = 0;
-                    while (WinHttpQueryDataAvailable(r, &avail) && avail) {
-                        size_t at = body.size();
-                        body.resize(at + avail);
-                        DWORD got = 0;
-                        if (!WinHttpReadData(r, body.data() + at, avail, &got)) break;
-                        body.resize(at + got);
-                    }
-                    void *mem = std::malloc(body.size() ? body.size() : 1);
-                    if (mem) {
-                        std::memcpy(mem, body.data(), body.size());
-                        *out_bytes = mem;
-                        *out_size = body.size();
-                        ok = 1;
-                    }
-                }
-            }
-            WinHttpCloseHandle(r);
-        }
-        WinHttpCloseHandle(c);
-    } else note("connect failed", GetLastError());
-    WinHttpCloseHandle(s);
-    return ok;
-}
-#else
-// On POSIX the shipped path is Windows, and dragging a TLS stack into the
-// engine to update a Linux build nobody ships would be the wrong trade. curl is
-// on every machine that would be running this, and being honest about the
-// dependency beats implementing TLS badly.
-int http_get_to(const char *url, void **out_bytes, size_t *out_size, unsigned timeout_ms) {
-    for (const char *p = url; *p; ++p)
-        if (*p == '\'' || *p == '\n' || *p == '`') return 0;      // no shell games
-    std::string cmd = "curl -fsSL --max-time ";
-    cmd += std::to_string(timeout_ms ? (timeout_ms + 999) / 1000 : 60);
-    cmd += " '";
-    cmd += url;
-    cmd += "'";
-    FILE *f = popen(cmd.c_str(), "r");
-    if (!f) return 0;
     std::vector<uint8_t> body;
-    char chunk[16384];
-    size_t n;
-    while ((n = std::fread(chunk, 1, sizeof(chunk), f)) > 0) body.insert(body.end(), chunk, chunk + n);
-    if (pclose(f) != 0) return 0;
-    void *mem = std::malloc(body.size() ? body.size() : 1);
-    if (!mem) return 0;
-    std::memcpy(mem, body.data(), body.size());
-    *out_bytes = mem;
-    *out_size = body.size();
-    return 1;
-}
-#endif
-
-#ifndef _WIN32
-// POSIX fetch cannot say more than "curl failed" - curl keeps its reasons on
-// stderr, and keeping them out of the log beats a second popen.
-int http_get_diag(const char *url, void **out_bytes, size_t *out_size,
-                  unsigned timeout_ms, char *diag, size_t diag_len) {
-    if (diag && diag_len) diag[0] = 0;
-    return http_get_to(url, out_bytes, out_size, timeout_ms);
-}
-#endif
-
-int fetch(const char *url, void **b, size_t *n, char *err, size_t err_len,
-          unsigned timeout_ms = 0) {
-    *b = nullptr; *n = 0;
-    int ok = g_fetch ? g_fetch(url, b, n, g_fetch_user)
-                     : http_get_diag(url, b, n, timeout_ms, err, err_len);
-    if (!ok && err && err_len) {
-        if (err[0]) {
-            // append the url to the diagnosis already written
-            size_t used = std::strlen(err);
-            if (used + 2 < err_len)
-                std::snprintf(err + used, err_len - used, " - %s", url);
-        } else {
-            std::snprintf(err, err_len, "cannot fetch %s", url);
-        }
+    std::string why;
+    daihttp::Limits limits;
+    limits.timeout_ms = timeout_ms;
+    if (!daihttp::get(url, limits, &body, &why)) {
+        if (err && err_len) std::snprintf(err, err_len, "%s - %s", why.c_str(), url);
+        return 0;
     }
-    return ok;
+    *bytes = std::malloc(body.size() ? body.size() : 1);
+    if (!*bytes) return 0;
+    std::memcpy(*bytes, body.data(), body.size());
+    *size = body.size();
+    return 1;
 }
 
 } // namespace

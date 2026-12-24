@@ -299,6 +299,24 @@ def textures(dai, out_dir):
     check((width, height) == (96, 48) and colours > 100, "texture.render: %dx%d, %d colours" % (width, height, colours))
 
 
+def asset_library(dai, out_dir):
+    """What needs no net: tests/test_assetlib.cpp plays the sources themselves."""
+    project = os.path.join(out_dir, "library")
+    dai.ok("project.create", path=project)
+    sources = dai.ok("asset.sources")["sources"]
+    check(sources and all(s["licence"] and s["licence_url"].startswith("https://") for s in sources),
+          "every source names its licence and where it says so: %s" % sources)
+    dai.error("E_NOT_FOUND", "asset.search", source="nowhere", words="road")
+    dai.error("E_BAD_PARAM", "asset.search", source="ambientcg", words="dusk", kind="sky")
+    dai.error("E_BAD_PARAM", "asset.import", project=project, source="polyhaven", id="road", resolution=3)
+    dai.error("E_IO", "asset.import", project=project, source="polyhaven", id="../road")
+    check(dai.ok("asset.restore", project=project)["restored"] == [], "an empty list restores nothing")
+    os.makedirs(os.path.join(project, "assets", "library", "polyhaven", "stray"))
+    listed = dai.ok("asset.licences", project=project)
+    check(listed["assets"] == [] and listed["unlisted"] == ["assets/library/polyhaven/stray"],
+          "a folder without a licence is reported: %s" % listed)
+
+
 def command_line_and_mcp(project, out_dir):
     recipe, glb = os.path.join(out_dir, "mcp.json"), os.path.join(out_dir, "mcp.glb")
     with open(recipe, "w") as f:
@@ -347,6 +365,7 @@ def main():
         ship(dai, project, tmp)
         models(dai, tmp)
         textures(dai, tmp)
+        asset_library(dai, tmp)
         history_checks(dai, check, tmp)
         kit_checks(dai, check, tmp)
         tool_checks(dai, check, tmp)

@@ -5,11 +5,11 @@
 // because every baked texture map is one of these files. The row filters do most
 // of the work on a render: a panel of one colour becomes a row of zeroes.
 
+#include "dai_crc32.hpp"
 #include "dai_deflate.hpp"
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
 
-#include <array>
 #include <cstdio>
 #include <cstring>
 
@@ -19,23 +19,6 @@ namespace {
 
 const uint8_t SIGNATURE[8] = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
 const size_t MAX_TEXT = 4096;
-
-std::array<uint32_t, 256> make_crc_table() {
-    std::array<uint32_t, 256> table;
-    for (uint32_t n = 0; n < 256; ++n) {
-        uint32_t c = n;
-        for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-        table[n] = c;
-    }
-    return table;
-}
-
-uint32_t crc32_buf(const uint8_t *d, size_t n) {
-    static const std::array<uint32_t, 256> table = make_crc_table();
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; ++i) c = table[(c ^ d[i]) & 0xFF] ^ (c >> 8);
-    return c ^ 0xFFFFFFFFu;
-}
 
 void be32(std::vector<uint8_t> &v, uint32_t x) {
     for (int shift = 24; shift >= 0; shift -= 8) v.push_back((uint8_t)(x >> shift));
@@ -50,7 +33,7 @@ void chunk(std::vector<uint8_t> &out, const char *type, const std::vector<uint8_
     const size_t start = out.size();
     out.insert(out.end(), type, type + 4);
     out.insert(out.end(), data.begin(), data.end());
-    be32(out, crc32_buf(out.data() + start, out.size() - start));
+    be32(out, dai_crc32(out.data() + start, out.size() - start));
 }
 
 uint8_t paeth(uint8_t a, uint8_t b, uint8_t c) {

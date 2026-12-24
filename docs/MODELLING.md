@@ -80,6 +80,9 @@ says which one and where; there is no other way to draw a pattern.
 | `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer |
 | `strength`, `mask` | how much and where: `mask: { up: [lo,hi], height: [lo,hi], noise_scale, noise }`; `up` is the normal's y, reverse the pair for undersides |
 
+A photographed surface works the same way: `asset.import ... graph=true` writes a
+`.daitex` for it (`docs/ASSET_LIBRARY.md`).
+
 Textures are projected along the three axes in the bind pose and blended by the
 normal, so there are no seams and no UVs to care about. A graph with an
 `emissive` output gives the model an emissive map.

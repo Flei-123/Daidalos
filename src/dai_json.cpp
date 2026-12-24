@@ -19,6 +19,15 @@ bool Document::skip_ws() {
 }
 
 Value *Document::parse_value() {
+    /* A file made of a million brackets must not run the stack out. */
+    if (depth_ == MAX_DEPTH) { fail("nested too deeply"); return nullptr; }
+    ++depth_;
+    Value *v = parse_nested();
+    --depth_;
+    return v;
+}
+
+Value *Document::parse_nested() {
     if (!skip_ws()) { fail("unexpected end"); return nullptr; }
     char c = *p_;
 

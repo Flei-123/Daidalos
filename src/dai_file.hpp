@@ -38,6 +38,13 @@ inline bool read(const char *path, std::vector<uint8_t> *out) {
     return whole;
 }
 
+inline bool write(const char *path, const void *data, size_t size) {
+    FILE *f = open(path, "wb");
+    if (!f) return false;
+    const bool written = std::fwrite(data, 1, size, f) == size;
+    return std::fclose(f) == 0 && written;
+}
+
 } // namespace daifile
 
 #endif
