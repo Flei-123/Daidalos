@@ -55,9 +55,12 @@ vec3 sun_shafts(vec3 dir, float metres, float noise) {
 
 float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
     float share = lamp_falloff(lg, to_light, dist);
-    if (share > 0.0 && lg.shadow_map > 0.5)
-        share *= spot_shadow_factor(at, to_light, 1.0, to_light, dist, int(lg.shadow_map) - 1);
-    return share;
+    if (share <= 0.0 || lg.shadow_map < 0.5) return share;
+    // the air has no surface that could shadow itself, and the blur that follows
+    // is wider than any filter here
+    int map = int(lg.shadow_map) - 1;
+    vec3 p;
+    return on_spot_map(at, map, p) ? share * texture(uSpotShadow, vec4(p.xy, float(map), p.z)) : share;
 }
 
 // The samples are spread by the angle seen from the lamp, so most of them fall

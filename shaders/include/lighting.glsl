@@ -142,6 +142,14 @@ float shadow_factor(vec3 world, vec3 N, float ndl) {
     return filtered_shadow(uShadow, p.xy, texel, float(c), p.z - bias, int(F.quality.x));
 }
 
+// Where a point lies on the map of a spot light. false = nowhere, which is lit.
+bool on_spot_map(vec3 at, int map, out vec3 place) {
+    vec4 lp = F.spot_viewproj[map] * vec4(at, 1.0);
+    place = lp.xyz / lp.w;
+    place.xy = place.xy * 0.5 + 0.5;
+    return lp.w > 0.0 && all(greaterThanEqual(place, vec3(0.0))) && all(lessThanEqual(place, vec3(1.0)));
+}
+
 // The shadow of a spot light. The receiver is moved instead of the depth: a
 // length along the normal and towards the light means the same at any distance,
 // which a constant in perspective depth does not.
@@ -149,11 +157,8 @@ float spot_shadow_factor(vec3 world, vec3 N, float ndl, vec3 to_light, float dis
     float texel_world = F.spot_texel[map] * dist;
     float slope = clamp(sqrt(max(0.0, 1.0 - ndl * ndl)) / max(ndl, 0.12), 0.0, 3.0);
     vec3 at = world + N * texel_world * (1.0 + slope) + to_light * texel_world;
-    vec4 lp = F.spot_viewproj[map] * vec4(at, 1.0);
-    if (lp.w <= 0.0) return 1.0;
-    vec3 p = lp.xyz / lp.w;
-    p.xy = p.xy * 0.5 + 0.5;
-    if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
+    vec3 p;
+    if (!on_spot_map(at, map, p)) return 1.0;
     float texel = 1.0 / float(textureSize(uSpotShadow, 0).x);
     return filtered_shadow(uSpotShadow, p.xy, texel, float(map), p.z, int(F.quality.x));
 }

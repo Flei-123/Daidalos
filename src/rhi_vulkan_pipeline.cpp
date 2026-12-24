@@ -118,8 +118,8 @@ ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spe
     return pipe;
 }
 
-bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe) {
-    const VkPipeline made = scene_variant(r, pipe, r->scene_pass & pipe->reads);
+bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe, uint32_t more) {
+    const VkPipeline made = scene_variant(r, pipe, (r->scene_pass | more) & pipe->reads);
     if (!made) { r->pipeline_missing = true; return false; }
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
     return true;

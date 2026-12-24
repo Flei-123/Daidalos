@@ -107,18 +107,27 @@ bool belongs_to(const dai_renderer *r, const DrawRange &g, Part part) {
     return part == Part::All || cut_out == (part == Part::CutOut);
 }
 
+// The code a material needs. Without maps the ways to read them mean nothing.
+uint32_t material_bits(const MaterialPush &p) {
+    if (p.extra[1] < 0.5f) return 0;
+    return SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
+}
+
 void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges, Part part = Part::All) {
     if (std::none_of(ranges.begin(), ranges.end(), [&](const DrawRange &g) { return belongs_to(r, g, part); })) return;
-    if (!vk_bind_scene_pipeline(r, pipe)) return;
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
-    uint32_t bound_material = 0xFFFFFFFFu;
+    const uint32_t NOTHING = 0xFFFFFFFFu;
+    uint32_t bound_material = NOTHING, bound_bits = NOTHING;
     for (const DrawRange &g : ranges) {
         if (!belongs_to(r, g, part)) continue;
         if (g.material != bound_material) {
             const MaterialEntry &mat = r->materials[g.material];
+            const uint32_t bits = material_bits(mat.p) & pipe->reads;
+            if (bits != bound_bits && !vk_bind_scene_pipeline(r, pipe, bits)) continue;
+            bound_bits = bits;
             vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
                                     &mat.set, 0, nullptr);
             vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,

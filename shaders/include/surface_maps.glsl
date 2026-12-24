@@ -2,6 +2,11 @@
 // three world axes, with an optional detail map and a break in the repeat.
 // Needs the samplers uBaseColor .. uDetail and the push constants M.
 
+// Set per pipeline from the material, see ScenePassBits.
+layout(constant_id = 7) const bool MAPS = false;
+layout(constant_id = 8) const bool TRIPLANAR = false;
+layout(constant_id = 9) const bool ANTI_TILING = false;
+
 // ---- one place on the maps ----------------------------------------------
 //
 // With anti-tiling every place is read twice, each time shifted by an offset
@@ -41,7 +46,7 @@ MapPlace map_place(vec2 uv, vec2 dx, vec2 dy) {
     m.dx = dx;
     m.dy = dy;
     m.mixing = 0.0;
-    if (M.detail.z > 0.5) {
+    if (ANTI_TILING) {
         float level = patch_noise(uv * PATCHES_PER_REPEAT) * PATCH_LEVELS;
         m.a = uv + patch_offset(floor(level));
         m.b = uv + patch_offset(floor(level) + 1.0);
@@ -61,10 +66,10 @@ MapPlace map_place(vec2 uv) { return map_place(uv, dFdx(uv), dFdy(uv)); }
 // For places the hardware cannot work out the slope of.
 vec4 read_place(sampler2D t, MapPlace m) {
     vec4 a = textureGrad(t, m.a, m.dx, m.dy);
-    return m.mixing > 0.0 ? mix(a, textureGrad(t, m.b, m.dx, m.dy), m.mixing) : a;
+    return ANTI_TILING && m.mixing > 0.0 ? mix(a, textureGrad(t, m.b, m.dx, m.dy), m.mixing) : a;
 }
 
-vec4 read_map(sampler2D t, MapPlace m) { return M.detail.z > 0.5 ? read_place(t, m) : texture(t, m.a); }
+vec4 read_map(sampler2D t, MapPlace m) { return ANTI_TILING ? read_place(t, m) : texture(t, m.a); }
 
 // Only x and y are stored: block compression gives them all its precision, and
 // a direction out of the surface has just one z that fits.

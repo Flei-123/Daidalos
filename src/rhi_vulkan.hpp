@@ -195,8 +195,10 @@ static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds eit
 
 // What the scene pass of this frame has to do, as a set of bits. Pipelines that
 // draw into it exist once per set in use: code for an effect that is off costs
-// time on an integrated GPU even when a branch skips it. Bit n switches the
-// specialization constant n of the shaders.
+// time on an integrated GPU even when a branch skips it: the registers it needs
+// are taken from every pixel, and fewer of them are lit at once. Bit n switches
+// the specialization constant n of the shaders. The later ones come from what is
+// drawn, not from the pass.
 enum ScenePassBits : uint32_t {
     SCENE_SPOT_SHADOWS = 1 << 0,    // lamps cast shadows
     SCENE_SURFACE      = 1 << 1,    // a second attachment (shaders/include/surface_target.glsl)
@@ -204,9 +206,12 @@ enum ScenePassBits : uint32_t {
     SCENE_REFLECTION_PROBES = 1 << 3,   // shaders/include/reflection_probes.glsl
     SCENE_WET          = 1 << 4,    // shaders/include/wet.glsl
     SCENE_HAZE         = 1 << 5,    // shaders/include/fog.glsl
-    SCENE_GLASS        = 1 << 6,    // of a pipeline, not of a pass: it draws what light passes through
+    SCENE_GLASS        = 1 << 6,    // light passes through
+    SCENE_MAPS         = 1 << 7,    // the material has any (shaders/include/surface_maps.glsl)
+    SCENE_TRIPLANAR    = 1 << 8,
+    SCENE_ANTI_TILING  = 1 << 9,
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 7;
+const uint32_t SCENE_PASS_BIT_COUNT = 10;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp

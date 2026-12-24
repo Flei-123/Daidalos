@@ -28,10 +28,10 @@ layout(push_constant) uniform Mat {
     vec4 base_color;   // rgb, w = alpha cutoff
     vec4 emissive;     // rgb, w = flags
     vec4 scalars;      // metallic, roughness, normal strength, transparency
-    vec4 extra;        // occlusion strength, has_maps, has_normal_map, shadow view
+    vec4 extra;        // occlusion strength, has maps (see MAPS), has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
-    vec4 tri;          // triplanar: on, 1/metres per repeat, blend sharpness
-    vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on
+    vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness
+    vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING)
 } M;
 
 layout(location = 0) out vec4 outColor;
@@ -45,20 +45,19 @@ void main() {
     // The geometric normal decides the projection's blend, so it is needed
     // before the normal map - the map must not steer its own projection.
     vec3 gN = normalize(vNormal);
-    bool tri = M.tri.x > 0.5;
     MapPlace place;
     TriPlaces places;
-    if (M.extra.y > 0.5) {
-        if (tri) places = tri_places(gN, vWorld);
+    if (MAPS) {
+        if (TRIPLANAR) places = tri_places(gN, vWorld);
         else     place = map_place(vUV);
     }
 
     vec4 base = M.base_color;
     base.rgb *= vColor;
-    if (M.extra.y > 0.5)
-        base *= tri ? read_map(uBaseColor, places) : read_map(uBaseColor, place);
+    if (MAPS)
+        base *= TRIPLANAR ? read_map(uBaseColor, places) : read_map(uBaseColor, place);
     if (M.base_color.w > 0.0 && base.a < M.base_color.w) discard;
-    if (M.detail.y > 0.0) base.rgb *= tri ? detail_brightness(places) : place.detail.z;
+    if (MAPS && M.detail.y > 0.0) base.rgb *= TRIPLANAR ? detail_brightness(places) : place.detail.z;
 
     if ((vFlags & FLAG_CHECKER) != 0u) {
         vec2  c = vWorld.xz * 0.25;
@@ -70,8 +69,8 @@ void main() {
     float metallic  = M.scalars.x;
     float roughness = M.scalars.y * clamp(vMat.x, 0.02, 4.0);
     float occlusion = 1.0;
-    if (M.extra.y > 0.5) {
-        vec3 orm = (tri ? read_map(uORM, places) : read_map(uORM, place)).rgb;
+    if (MAPS) {
+        vec3 orm = (TRIPLANAR ? read_map(uORM, places) : read_map(uORM, place)).rgb;
         occlusion = mix(1.0, orm.r, M.extra.x);
         roughness *= orm.g;
         metallic  *= orm.b;
@@ -80,8 +79,8 @@ void main() {
     metallic  = clamp(metallic, 0.0, 1.0);
 
     vec3 N = gN;
-    if (M.extra.z > 0.5 || M.detail.y > 0.0)
-        N = tri ? tri_normal(gN, places) : uv_normal(gN, vWorld, place);
+    if (MAPS && (M.extra.z > 0.5 || M.detail.y > 0.0))
+        N = TRIPLANAR ? tri_normal(gN, places) : uv_normal(gN, vWorld, place);
     Surface s;
     s.world = vWorld;
     s.normal = N;
@@ -98,8 +97,8 @@ void main() {
     vec3 color = light_surface(s, sh);
 
     vec3 emissive = M.emissive.rgb;
-    if (M.extra.y > 0.5 && any(greaterThan(emissive, vec3(0.0))))
-        emissive *= (tri ? read_map(uEmissive, places) : read_map(uEmissive, place)).rgb;
+    if (MAPS && any(greaterThan(emissive, vec3(0.0))))
+        emissive *= (TRIPLANAR ? read_map(uEmissive, places) : read_map(uEmissive, place)).rgb;
     color += emissive;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 

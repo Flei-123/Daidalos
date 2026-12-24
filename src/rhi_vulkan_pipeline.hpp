@@ -47,8 +47,9 @@ struct ScenePipeline {
 // Builds the plain variant at once, so a missing shader is noticed. nullptr on
 // failure.
 ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads);
-// Binds the variant for r->scene_pass and r->samples. false = it could not be built.
-bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe);
+// Binds the variant for r->scene_pass with `more` bits, and r->samples.
+// false = it could not be built.
+bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe, uint32_t more = 0);
 void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe);
 
 #endif
