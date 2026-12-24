@@ -14,6 +14,10 @@ void bind_skin(TriMesh &m, const Skeleton &skeleton, const std::vector<int> &all
 /* Every vertex follows one joint. */
 void bind_rigid(TriMesh &m, int joint);
 
+/* What touches the leader moves exactly as the leader's skin does there, so no
+ * gap opens when a joint bends; further off than `reach` nothing changes. */
+void follow_skin(TriMesh &m, const TriMesh &leader, double reach);
+
 } // namespace daimodel
 
 #endif

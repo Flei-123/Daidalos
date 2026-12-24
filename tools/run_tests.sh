@@ -65,6 +65,7 @@ test_keys
 test_euler
 test_modelling
 test_modelling_forms
+test_modelling_motion
 test_fracture
 test_update
 test_ui_window

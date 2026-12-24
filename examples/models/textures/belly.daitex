@@ -15,9 +15,9 @@
     { "id": "fibre", "type": "noise", "kind": "ridged", "params": { "cells": 40, "cells_y": 8, "octaves": 3 } },
     { "id": "height", "type": "mix", "kind": "mul", "in": "bent.height", "in_b": "fibre", "params": { "factor": 0.2 } },
     { "id": "colour", "type": "colorramp", "in": "height", "stops": [
-      { "t": 0.0, "rgb": [ 0.180, 0.110, 0.060 ] },
-      { "t": 0.35, "rgb": [ 0.440, 0.320, 0.170 ] },
-      { "t": 0.9, "rgb": [ 0.700, 0.570, 0.340 ] } ] },
+      { "t": 0.0, "rgb": [ 0.150, 0.105, 0.065 ] },
+      { "t": 0.35, "rgb": [ 0.370, 0.295, 0.190 ] },
+      { "t": 0.9, "rgb": [ 0.590, 0.505, 0.350 ] } ] },
     { "id": "ao", "type": "ao", "in": "height", "params": { "size": 0.012, "strength": 1.4 } }
   ],
 

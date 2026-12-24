@@ -5,7 +5,8 @@ No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
 
 Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
 Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
-Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`. Agent commands:
+Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`,
+`tests/test_modelling_motion.cpp`. Agent commands:
 `src/agent/commands/cmd_model.cpp`, pictures: `src/agent/model_stage.cpp`.
 
 Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
@@ -13,7 +14,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 
 | File | Job |
 |---|---|
-| `mesh`, `noise`, `bvh`, `path`, `skeleton` | shared building blocks |
+| `mesh`, `curve`, `noise`, `bvh`, `path`, `skeleton` | shared building blocks |
 | `shapes.cpp` | shape registry: a new shape is a builder plus one line here |
 | `shape_blockout.cpp` | the editor's blockout primitives, CSG and modifiers |
 | `shape_field.cpp`, `sdf`, `hull`, `polygonise.cpp` | blended bodies, bodies from cross sections |

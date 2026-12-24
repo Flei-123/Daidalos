@@ -23,7 +23,8 @@ struct Clip {
 
 /* Rotations are in degrees about model axes (bind pose has no joint rotation),
  * translations are offsets from the bind position. A track on a "*_l" joint is
- * mirrored onto its "*_r" twin unless the clip says "mirror": false. */
+ * mirrored onto its "*_r" twin unless the clip says "mirror": false; the twin
+ * runs "twin_phase" of the clip ahead (0.5 = steps). */
 bool read_clips(const Json *list, const Skeleton &skeleton, std::vector<Clip> &out, std::string *err);
 
 } // namespace daimodel

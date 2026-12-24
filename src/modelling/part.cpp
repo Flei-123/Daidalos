@@ -87,6 +87,9 @@ bool bind_single_joint(const Json &part, const Skeleton &sk, TriMesh &m, std::st
 }
 
 bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::string *err) {
+    const Json *leaders = part.get("follow");
+    for (size_t i = 0; leaders && i < leaders->size(); ++i) piece.follow.push_back(leaders->at(i)->string());
+    piece.reach = number(part, "reach", piece.reach);
     const Json *bind = part.get("bind");
     for (size_t i = 0; bind && i < bind->size(); ++i) {
         const std::string name = bind->at(i)->string();

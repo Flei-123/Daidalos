@@ -1,5 +1,6 @@
 #include "hull.hpp"
 
+#include "curve.hpp"
 #include "mask.hpp"
 
 #include <algorithm>
@@ -12,16 +13,6 @@ namespace {
 const double kSliceStep = 0.01;      /* metres between two prepared outlines */
 const size_t kMaxSlices = 600;
 const int    kCurveSteps = 6;        /* line pieces between two outline points */
-
-/* A smooth curve through b and c with its neighbours a and d; the spacing of
- * the four counts, so a short gap next to a long one does not overshoot. */
-double curve(double a, double b, double c, double d, double ta, double tb, double tc, double td, double t) {
-    const double w = tc - tb;
-    if (w <= 0) return b;
-    const double left = tc > ta ? (c - a) / (tc - ta) : 0, right = td > tb ? (d - b) / (td - tb) : 0;
-    const double u = (t - tb) / w, u2 = u * u, u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * b + (u3 - 2 * u2 + u) * w * left + (3 * u2 - 2 * u3) * c + (u3 - u2) * w * right;
-}
 
 /* The outlines as the recipe gives them. */
 struct Stations {

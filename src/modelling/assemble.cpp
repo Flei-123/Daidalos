@@ -17,11 +17,27 @@ namespace {
 
 const int kRampWidth = 16, kRampHeight = 64;
 
-void skin_pieces(const Recipe &recipe, std::vector<Piece> &pieces) {
-    for (Piece &p : pieces) {
-        if (recipe.skeleton.empty()) { p.low.skin.clear(); continue; }
-        if (p.low.skin.empty()) bind_skin(p.low, recipe.skeleton, p.bind);
+bool follow_leaders(const std::vector<Piece> &pieces, size_t index, TriMesh &m, std::string *err) {
+    TriMesh leaders;
+    for (const std::string &name : pieces[index].follow) {
+        const size_t before = leaders.triangle_count();
+        for (size_t i = 0; i < index; ++i)
+            if (pieces[i].part == name) append(leaders, pieces[i].low);
+        if (leaders.triangle_count() == before)
+            return fail(err, pieces[index].part + ": follows " + name + ", which is no earlier part");
     }
+    follow_skin(m, leaders, pieces[index].reach);
+    return true;
+}
+
+bool skin_pieces(const Recipe &recipe, std::vector<Piece> &pieces, std::string *err) {
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        TriMesh &m = pieces[i].low;
+        if (recipe.skeleton.empty()) { m.skin.clear(); continue; }
+        if (m.skin.empty()) bind_skin(m, recipe.skeleton, pieces[i].bind);
+        if (!follow_leaders(pieces, i, m, err)) return false;
+    }
+    return true;
 }
 
 void check_parts(const std::vector<Piece> &pieces, Model &out) {
@@ -136,7 +152,7 @@ void build_lods(const std::vector<double> &ratios, Model &out) {
 } // namespace
 
 bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std::string *err) {
-    skin_pieces(recipe, pieces);
+    if (!skin_pieces(recipe, pieces, err)) return false;
     check_parts(pieces, out);
     TriMesh everything;
     for (const Piece &p : pieces) append(everything, p.low);

@@ -1,5 +1,7 @@
 #include "clips.hpp"
 
+#include "curve.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -49,6 +51,38 @@ std::vector<Wave> read_waves(const Json *j, const char *amount_key) {
     return out;
 }
 
+/* Poses [u, rx, ry, rz] that repeat: at `u` (any number) on a smooth curve
+ * through them, from the last one back to the first. */
+V3 pose_at(const Json &poses, double u) {
+    const int n = static_cast<int>(poses.size());
+    u -= std::floor(u);
+    const auto pose = [&](int i) { return poses.at((i + n) % n); };
+    const auto when = [&](int i) { return pose(i)->at(0)->num() + std::floor(double(i) / n); };
+    int k = n - 1;
+    while (k >= 0 && when(k) > u) --k;       /* -1: before the first, after the last */
+    const auto component = [&](int c) {
+        const auto value = [&](int i) { return pose(i)->at(c)->num(); };
+        return curve(value(k - 1), value(k), value(k + 1), value(k + 2),
+                     when(k - 1), when(k), when(k + 1), when(k + 2), u);
+    };
+    return v3(component(1), component(2), component(3));
+}
+
+bool check_poses(const Json &poses, std::string *err) {
+    double last = -1;
+    for (size_t i = 0; i < poses.size(); ++i) {
+        const Json &p = *poses.at(i);
+        const double at = p.size() == 4 ? p.at(0)->num() : -1;
+        if (at < 0 || at >= 1 || at <= last) return fail(err, "a \"cycle\" is a list of [u, rx, ry, rz], u rising from 0 to below 1");
+        last = at;
+    }
+    return poses.size() >= 2 || fail(err, "a \"cycle\" needs at least two poses");
+}
+
+/* Which half of a pair a track is for: the mirror image across x = 0, and how
+ * far ahead in the cycle it runs. */
+struct Half { double side = 1, ahead = 0; };
+
 void push_key(Track &t, double time, const Quat &q) {
     t.times.push_back(static_cast<float>(time));
     for (double c : q) t.values.push_back(static_cast<float>(c));
@@ -59,8 +93,8 @@ void push_key(Track &t, double time, V3 p) {
     t.values.insert(t.values.end(), { float(p.x), float(p.y), float(p.z) });
 }
 
-/* `side` is +1, or -1 to produce the mirror image across x = 0. */
-Track rotation_track(const Json &spec, int joint, double duration, double side) {
+Track rotation_track(const Json &spec, int joint, double duration, Half half) {
+    const double side = half.side;
     Track t;
     t.joint = joint;
     const Json *keys = spec.get("keys");
@@ -71,19 +105,21 @@ Track rotation_track(const Json &spec, int joint, double duration, double side) 
         push_key(t, k.at(0)->num(), from_euler(deg));
     }
     const std::vector<Wave> waves = read_waves(spec.get("wave"), "degrees");
-    if (keys || waves.empty()) return t;
+    const Json *poses = spec.get("cycle");
+    if (keys || (waves.empty() && !poses)) return t;
     const int n = std::max(2, static_cast<int>(std::ceil(duration * kKeysPerSecond)));
     for (int i = 0; i <= n; ++i) {
         const double u = static_cast<double>(i) / n;
-        Quat q = { 0, 0, 0, 1 };
+        const V3 deg = poses ? pose_at(*poses, u + half.ahead) : v3(0, 0, 0);
+        Quat q = from_euler(v3(deg.x, deg.y * side, deg.z * side));
         for (const Wave &w : waves)
-            q = mul_quat(axis_angle(v3(w.axis.x, w.axis.y * side, w.axis.z * side), w.at(u)), q);
+            q = mul_quat(axis_angle(v3(w.axis.x, w.axis.y * side, w.axis.z * side), w.at(u + half.ahead)), q);
         push_key(t, u * duration, q);
     }
     return t;
 }
 
-Track move_track(const Json &spec, const Skeleton &sk, int joint, double duration, double side) {
+Track move_track(const Json &spec, const Skeleton &sk, int joint, double duration, Half half) {
     Track t;
     t.joint = joint;
     t.rotation = false;
@@ -96,7 +132,7 @@ Track move_track(const Json &spec, const Skeleton &sk, int joint, double duratio
         const double u = static_cast<double>(i) / n;
         V3 p = rest;
         for (const Wave &w : waves)
-            p = add(p, mul(v3(w.axis.x * side, w.axis.y, w.axis.z), w.at(u)));
+            p = add(p, mul(v3(w.axis.x * half.side, w.axis.y, w.axis.z), w.at(u + half.ahead)));
         push_key(t, u * duration, p);
     }
     return t;
@@ -108,10 +144,10 @@ bool has_track_for(const Json &tracks, const std::string &joint) {
     return false;
 }
 
-void add_tracks(const Json &spec, const Skeleton &sk, int joint, double side, Clip &clip) {
-    Track r = rotation_track(spec, joint, clip.duration, side);
+void add_tracks(const Json &spec, const Skeleton &sk, int joint, Half half, Clip &clip) {
+    Track r = rotation_track(spec, joint, clip.duration, half);
     if (!r.times.empty()) clip.tracks.push_back(r);
-    Track m = move_track(spec, sk, joint, clip.duration, side);
+    Track m = move_track(spec, sk, joint, clip.duration, half);
     if (!m.times.empty()) clip.tracks.push_back(m);
 }
 
@@ -121,16 +157,18 @@ bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) 
     if (clip.duration <= 0) return fail(err, "clip " + clip.name + ": duration must be positive");
     const Json *tracks = j.get("tracks");
     if (!tracks || !tracks->size()) return fail(err, "clip " + clip.name + " has no tracks");
+    const Half twin_half{ -1, number(j, "twin_phase", 0) };
     for (size_t i = 0; i < tracks->size(); ++i) {
         const Json &spec = *tracks->at(i);
+        if (spec.get("cycle") && !check_poses(*spec.get("cycle"), err)) return false;
         const std::string name = text(spec, "joint");
         const int joint = sk.find(name);
         if (joint < 0) return fail(err, "clip " + clip.name + ": unknown joint " + name);
-        add_tracks(spec, sk, joint, 1.0, clip);
+        add_tracks(spec, sk, joint, Half(), clip);
         const std::string twin = mirrored_name(name);
         if (!flag(j, "mirror", true) || twin == name || has_track_for(*tracks, twin)) continue;
         const int other = sk.find(twin);
-        if (other >= 0) add_tracks(spec, sk, other, -1.0, clip);
+        if (other >= 0) add_tracks(spec, sk, other, twin_half, clip);
     }
     return true;
 }

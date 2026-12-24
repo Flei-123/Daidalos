@@ -16,6 +16,13 @@ struct Sheet {
     int    nu, ns;   /* subdivisions along the ribs and between them */
 };
 
+/* A panel lies between two ribs. Its root edge is the straight line between
+ * their starts, or follows `front`: an arm that bends at the elbow. */
+struct Panel {
+    const Path &a, &b;
+    const Path *front;
+};
+
 /* The panel's flat normal, pointing up so that "sag" hangs downward. */
 V3 panel_normal(const Path &a, const Path &b) {
     const V3 root = lerp(a.position(0), b.position(0), 0.5);
@@ -30,7 +37,8 @@ void add_vertex(TriMesh &m, V3 p, const Weights &w, double u, double s) {
 }
 
 /* Two layers of the panel, one on each side of the mid surface. */
-void add_layers(TriMesh &m, const Path &a, const Path &b, const Sheet &cfg) {
+void add_layers(TriMesh &m, const Panel &panel, const Sheet &cfg) {
+    const Path &a = panel.a, &b = panel.b;
     const V3 normal = panel_normal(a, b);
     for (int side = 0; side < 2; ++side) {
         const double offset = (side == 0 ? 0.5 : -0.5) * cfg.thickness;
@@ -40,8 +48,15 @@ void add_layers(TriMesh &m, const Path &a, const Path &b, const Sheet &cfg) {
                 /* the scallop pulls the free edge back between the ribs */
                 const double u = static_cast<double>(i) / cfg.nu * (1 - cfg.scallop * std::sin(kPi * s));
                 V3 p = lerp(a.position(u), b.position(u), s);
+                Weights w = blend_weights(a.weights(u), b.weights(u), s);
+                if (panel.front) {
+                    const double left = 1 - static_cast<double>(i) / cfg.nu;
+                    const V3 straight = lerp(a.position(0), b.position(0), s);
+                    p = add(p, mul(sub(panel.front->position(s), straight), left));
+                    w = blend_weights(w, panel.front->weights(s), left);
+                }
                 p = add(p, mul(normal, offset - cfg.sag * std::sin(kPi * s) * u));
-                add_vertex(m, p, blend_weights(a.weights(u), b.weights(u), s), u, s);
+                add_vertex(m, p, w, u, s);
             }
     }
 }
@@ -52,9 +67,9 @@ void quad(TriMesh &m, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
     m.idx.insert(m.idx.end(), { a, b, c, a, c, d });
 }
 
-TriMesh panel(const Path &a, const Path &b, const Sheet &cfg) {
+TriMesh stretch(const Panel &panel, const Sheet &cfg) {
     TriMesh m;
-    add_layers(m, a, b, cfg);
+    add_layers(m, panel, cfg);
     const int row = cfg.ns + 1, layer = row * (cfg.nu + 1);
     auto top = [row](int i, int k) { return static_cast<uint32_t>(i * row + k); };
     auto bot = [&](int i, int k) { return top(i, k) + static_cast<uint32_t>(layer); };
@@ -97,7 +112,14 @@ bool build_membrane(const Json &spec, const ShapeContext &ctx, TriMesh &out, std
     cfg.scallop = number(spec, "scallop", 0.2);
     cfg.nu = std::max(2, integer(spec, "rows", 12));
     cfg.ns = std::max(2, integer(spec, "columns", 6));
-    for (size_t i = 0; i + 1 < paths.size(); ++i) append(out, panel(paths[i], paths[i + 1], cfg));
+    const Json *fronts = spec.get("fronts");
+    for (size_t i = 0; i + 1 < paths.size(); ++i) {
+        Path front;
+        const Json *list = fronts && i < fronts->size() ? fronts->at(i) : nullptr;
+        const bool bent = list && list->type == Json::ARRAY;
+        if (bent && !read_path(list, ctx.skeleton, front, err)) return false;
+        append(out, stretch({ paths[i], paths[i + 1], bent ? &front : nullptr }, cfg));
+    }
     bool skinned = false;
     for (const Path &p : paths)
         for (int j : p.joints) skinned = skinned || j >= 0;

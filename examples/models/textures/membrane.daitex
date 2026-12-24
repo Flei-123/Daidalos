@@ -1,29 +1,26 @@
 {
   "daitex": 1,
-  "name": "Wing membrane",
+  "name": "Wing membrane: thin skin, fine folds along v",
   "resolution": 1024,
   "seed": 31,
-  "tiling_m": 1.4,
-  "relief_m": 0.02,
+  "tiling_m": 1.1,
+  "relief_m": 0.006,
 
   "nodes": [
-    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 5 } },
-    { "id": "vein_field", "type": "cells", "params": { "cells": 6, "cells_y": 3, "jitter": 1 } },
-    { "id": "veins_bent", "type": "warp", "in": "vein_field", "in_b": "bend", "params": { "strength": 0.22 } },
-    { "id": "veins", "type": "levels", "in": "veins_bent.edge", "params": { "in_max": 0.1, "out_min": 1, "out_max": 0, "gamma": 0.8 } },
-    { "id": "fine_field", "type": "cells", "params": { "cells": 18, "cells_y": 10, "jitter": 1, "seed": 3 } },
-    { "id": "fine_bent", "type": "warp", "in": "fine_field", "in_b": "bend", "params": { "strength": 0.12 } },
-    { "id": "fine", "type": "levels", "in": "fine_bent.edge", "params": { "in_max": 0.12, "out_min": 0.5, "out_max": 0 } },
-    { "id": "net", "type": "mix", "kind": "max", "in": "veins", "in_b": "fine", "params": { "factor": 1 } },
-    { "id": "leather", "type": "noise", "kind": "worley", "params": { "cells": 50, "octaves": 2, "seed": 4 } },
-    { "id": "height", "type": "mix", "in": "net", "in_b": "leather", "params": { "factor": 0.2 } },
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 5 } },
+    { "id": "folds", "type": "noise", "kind": "perlin", "params": { "cells": 22, "cells_y": 3, "octaves": 4, "gain": 0.5, "seed": 2 } },
+    { "id": "folds_bent", "type": "warp", "in": "folds", "in_b": "bend", "params": { "strength": 0.08 } },
+    { "id": "leather", "type": "noise", "kind": "worley", "params": { "cells": 70, "octaves": 2, "seed": 4 } },
+    { "id": "height", "type": "mix", "in": "folds_bent", "in_b": "leather", "params": { "factor": 0.22 } },
     { "id": "skin", "type": "colorramp", "in": "bend", "stops": [
-      { "t": 0.3, "rgb": [ 0.300, 0.095, 0.070 ] },
-      { "t": 0.7, "rgb": [ 0.530, 0.215, 0.110 ] } ] },
-    { "id": "blood", "type": "const", "rgb": [ 0.170, 0.045, 0.040 ] },
-    { "id": "vein_mask", "type": "levels", "in": "net", "params": { "out_max": 0.75 } },
-    { "id": "colour", "type": "mix", "in": "skin", "in_b": "blood", "fac": "vein_mask" }
+      { "t": 0.25, "rgb": [ 0.300, 0.085, 0.060 ] },
+      { "t": 0.55, "rgb": [ 0.400, 0.135, 0.080 ] },
+      { "t": 0.8, "rgb": [ 0.500, 0.200, 0.110 ] } ] },
+    { "id": "shade", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.25, "rgb": [ 0.72, 0.66, 0.64 ] },
+      { "t": 0.7, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "skin", "in_b": "shade", "params": { "factor": 1 } }
   ],
 
-  "out": { "base_color": "colour", "roughness": 0.6, "height": "height" }
+  "out": { "base_color": "colour", "roughness": 0.55, "height": "height" }
 }

@@ -1,5 +1,6 @@
 #include "skin.hpp"
 
+#include "bvh.hpp"
 #include "path.hpp"
 
 #include <algorithm>
@@ -117,6 +118,21 @@ void bind_rigid(TriMesh &m, int joint) {
     w.joint[0] = static_cast<uint8_t>(joint);
     w.weight[0] = 1;
     m.skin.assign(m.pos.size(), w);
+}
+
+void follow_skin(TriMesh &m, const TriMesh &leader, double reach) {
+    if (leader.empty() || leader.skin.empty() || m.skin.empty()) return;
+    const Bvh surface(leader);
+    for (size_t i = 0; i < m.pos.size(); ++i) {
+        Hit hit;
+        if (!surface.closest(m.pos[i], reach, &hit)) continue;
+        const uint32_t *corner = &leader.idx[size_t(hit.triangle) * 3];
+        const Weights edge = blend_weights(leader.skin[corner[0]], leader.skin[corner[1]],
+                                           hit.v < 1 ? hit.u / (1 - hit.v) : 0);
+        const Weights there = blend_weights(edge, leader.skin[corner[2]], hit.v);
+        const double fade = std::max(0.0, std::min(1.0, 2 * hit.t / reach - 1));    /* full over the first half */
+        m.skin[i] = blend_weights(there, m.skin[i], fade * fade * (3 - 2 * fade));
+    }
 }
 
 } // namespace daimodel

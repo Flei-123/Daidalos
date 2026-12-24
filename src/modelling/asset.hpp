@@ -30,6 +30,8 @@ struct Piece {
     const Material  *material = nullptr;
     TriMesh          high, low;   /* already skinned if bound rigidly      */
     std::vector<int> bind;        /* joints that may move it, empty = all */
+    std::vector<std::string> follow;   /* earlier parts whose skin it sticks to */
+    double           reach = 0.1;
 };
 
 /* One draw call of the finished model. */

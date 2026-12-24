@@ -53,6 +53,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `like` | name of an earlier part; whatever this part does not say itself comes from there |
 | `triangles` | budget; the detail stays in the normal map |
 | `bind` / `rigid` | joints that may move it (twins included) / one joint it follows |
+| `follow`, `reach` | names of earlier parts: where this one touches them (within `reach` metres, default 0.1) it takes over their skin weights, so no gap opens in motion - a wing's skin on its arm, claws on toes |
 
 ## Shapes
 | type | fields |
@@ -62,7 +63,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `lathe` | `profile: [[radius,height]]`, `segments`; `closed` joins the profile's end to its start (a tyre) |
 | `sdf` | `cell`, `blend`, `nodes: [{shape, op: union\|subtract\|intersect, smooth, mirror, ...}]`, see below |
 | `body` | like `sdf`, plus a tapered capsule along every bone; `bones` picks joints (the bone ending there), `thickness` scales |
-| `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop` |
+| `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop`; `fronts`: one entry per panel, `null` or the path its root edge follows (an arm bent at the elbow) |
 | `scatter` | `element: needle\|cone\|leaf`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `span`, `seed` |
 
 **Nodes of `sdf` and `body`.** `mirror: true` adds the twin across x = 0. A
@@ -122,9 +123,12 @@ teeth, eyes. The ramp runs from the base of each element to its tip.
 
 ## Clips
 `{ "name", "duration", "mirror": true, "tracks": [...] }`. A track names a
-`joint` and has `keys: [[time, rx, ry, rz]]`, or `wave: { axis, degrees,
+`joint` and has `keys: [[time, rx, ry, rz]]`, or `cycle: [[u, rx, ry, rz]]`
+(poses at u = 0..1 of the clip, joined smoothly, the last back to the first), or `wave: { axis, degrees,
 phase, bias, harmonic }` (or a list of waves), and/or `move: { axis, metres,
-phase }`. Tracks on `*_l` joints are mirrored to `*_r`.
+phase }`. Tracks on `*_l` joints are mirrored to `*_r`; with
+`"twin_phase": 0.5` the twin runs half a clip ahead, which makes steps of a
+swing.
 
 ## Output
 Parts with layered materials share one atlas (one draw call), each gradient
