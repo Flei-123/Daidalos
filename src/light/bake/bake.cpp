@@ -15,7 +15,7 @@ namespace dailight {
 namespace {
 
 /* Raise it when the baker changes: stored light is then made anew. */
-const uint32_t BAKER_VERSION = 1;
+const uint32_t BAKER_VERSION = 2;
 const int POINTS_AT_ONCE = 64;
 /* A point that sees this share of back sides lies in or under something. */
 const double BURIED = 0.25;

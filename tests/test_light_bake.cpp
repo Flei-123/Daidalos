@@ -162,6 +162,29 @@ void test_no_dark_rim() {
     CHECK(under > 0.2f, "texels under the box are black: %.3f", under);
 }
 
+/* Half in the shadow of a square lampshade: places that mirror each other over
+ * the diagonal are lit alike, unless too few rays asked for the lamp. */
+void test_even_half_shadow() {
+    BakeScene scene;
+    add_object(&scene, box(v3(1.5, 1.25, 1.5), true), v3(0, 0, 0), 0.0f);
+    add_object(&scene, box(v3(0.15, 0.08, 0.15), false), v3(0, 0.5, 0), 0.0f);
+    BakeLamp lamp;
+    lamp.position = v3(0, 0.3, 0);
+    lamp.color = { 1, 1, 1 };
+    lamp.range = 10;
+    lamp.full = true;
+    scene.lamps.push_back(lamp);
+    const BakedLight l = baked(scene);
+    float apart = 0, all = 0;
+    for (float a = 0.2f; a < 0.5f; a += 0.03f)
+        for (float b = 0.02f; b < 0.2f; b += 0.03f) {
+            const float here = light_at(l, 0, 6, a, b), there = light_at(l, 0, 6, 1 - a - b, b);
+            apart += std::fabs(here - there);
+            all += here + there;
+        }
+    CHECK(all > 1 && apart / all < 0.08f, "the half shadow is blotchy: mirrored places differ by %.3f", apart / all);
+}
+
 void test_same_bytes_everywhere() {
     BakeScene scene;
     add_object(&scene, box(v3(2, 1.5, 2), true), v3(0, 0, 0), 0.5f, 0.2f);
@@ -210,6 +233,7 @@ int main() {
     test_shadow_and_echo();
     test_lamp_kinds();
     test_no_dark_rim();
+    test_even_half_shadow();
     test_same_bytes_everywhere();
     test_file();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

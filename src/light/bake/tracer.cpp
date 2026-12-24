@@ -10,6 +10,8 @@ const double FAR_AWAY = 1e6;
 /* A bare bulb: large enough for a shadow with a soft edge. */
 const double LAMP_RADIUS = 0.06;
 const uint32_t LAMP_SAMPLES = 16, GLOW_SAMPLES = 48;
+/* In half shadow every ray counts, or the soft edge falls apart into blotches. */
+const uint32_t HALF_SHADOW_SAMPLES = 256;
 /* Keeps a texel that touches a neon tube from blowing up. */
 const double CLOSEST = 0.03;
 
@@ -99,12 +101,19 @@ Arriving Tracer::soft_lamp(const BakeLamp &l, const LightPoint &p, uint32_t seed
     Arriving in;
     if (length(sub(l.position, p.position)) > l.range + LAMP_RADIUS) return in;
     const Pattern pattern(seed);
-    for (uint32_t i = 0; i < LAMP_SAMPLES; ++i) {
-        double u, v;
-        pattern.at(i, &u, &v);
-        in.add_all(lamp(l, p, add(l.position, mul(sphere_direction(u, v), LAMP_RADIUS))));
-    }
-    in.scale(1.0f / LAMP_SAMPLES);
+    uint32_t rays = 0, arrived = 0;
+    auto send = [&](uint32_t until) {
+        for (; rays < until; ++rays) {
+            double u, v;
+            pattern.at(rays, &u, &v);
+            const Arriving ray = lamp(l, p, add(l.position, mul(sphere_direction(u, v), LAMP_RADIUS)));
+            arrived += brightness(ray.light) > 0;
+            in.add_all(ray);
+        }
+    };
+    send(LAMP_SAMPLES);
+    if (arrived && arrived < LAMP_SAMPLES) send(HALF_SHADOW_SAMPLES);
+    in.scale(1.0f / rays);
     return in;
 }
 
