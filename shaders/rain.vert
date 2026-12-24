@@ -16,7 +16,8 @@ layout(location = 1) out vec2 vAcross;      // x = -1..1 over the streak, y = 0.
 const vec3 BOX = vec3(16.0, 12.0, 16.0);    // metres
 const vec3 FALL = vec3(0.6, -8.5, 0.25);    // metres per second
 const float EXPOSED = 0.045;                // seconds a drop is seen moving
-const float HALF_WIDTH = 0.0022;
+const float HALF_WIDTH = 0.0014;
+const vec2 IN_FOCUS = vec2(0.8, 3.0);       // metres: nearer drops blur away in a real lens
 
 vec3 scattered_place(uint drop) {
     uvec3 h = uvec3(drop * 1597334673u, drop * 3812015801u, drop * 2798796415u);
@@ -58,7 +59,8 @@ void main() {
     float half_pixel = away * 0.0011, half_width = max(HALF_WIDTH, half_pixel);
     vec3 world = at + across * corner.x * half_width + FALL * EXPOSED * corner.y;
     gl_Position = F.viewproj * vec4(world, 1.0);
-    if (away < 0.6 || open_to_sky(at) < 0.5) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-    vColor = light_at(at) * (HALF_WIDTH / half_width) * (1.0 - smoothstep(0.35, 0.5, away / BOX.x));
+    if (away < IN_FOCUS.x || open_to_sky(at) < 0.5) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+    float seen = smoothstep(IN_FOCUS.x, IN_FOCUS.y, away) * (1.0 - smoothstep(0.35, 0.5, away / BOX.x));
+    vColor = light_at(at) * (HALF_WIDTH / half_width) * seen;
     vAcross = corner;
 }
