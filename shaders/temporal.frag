@@ -18,7 +18,8 @@ layout(set = 1, binding = 2) uniform sampler2D uHistory;
 
 layout(push_constant) uniform Push {
     vec4 view;
-    vec4 settings;   // x = weight of this frame, yz = shift of its camera in pixels
+    vec4 settings;   // x = weight of this frame, yz = shift of its camera in pixels,
+                     // w = 1 when there may be drops or sparks
 } P;
 
 layout(location = 0) out vec4 outColor;     // a = see include/history.glsl
@@ -28,6 +29,8 @@ layout(location = 0) out vec4 outColor;     // a = see include/history.glsl
 const float CLIP_SIGMA = 1.25;      // how far old colours may be off the neighbourhood
 const float SAMPLE_FALLOFF = 2.29;  // a gaussian about as wide as a pixel
 const float GONE = 0.02;            // share by which something was nearer
+const float SPARK_WEIGHT = 0.8;     // of a frame that shows one
+const float DULL = 0.005, GLARING = 0.03;   // how much brighter than anything before
 
 struct Neighbourhood { vec3 now, low, high; };      // YCoCg
 
@@ -77,6 +80,17 @@ vec3 sharp_history(vec2 at) {
     return clamp(sum.rgb / sum.a, 0.0, 1.0);
 }
 
+// Rain and sparks are gone from their place in the next frame, and an average
+// would swallow them. What tells them from an edge that the shifted camera sees
+// a little differently: nothing around here was as bright before.
+float weight_of_now(float now, vec2 from) {
+    if (P.settings.w <= 0.0) return P.settings.x;
+    float known = 0.0;
+    for (int i = 0; i < 4; ++i)
+        known = max(known, to_ycocg(history(from + vec2(i & 1, i >> 1) * 2.0 - 1.0)).x);
+    return max(P.settings.x, SPARK_WEIGHT * smoothstep(DULL, GLARING, now - known));
+}
+
 bool in_view(vec2 pixel) {
     return all(greaterThanEqual(pixel, P.view.xy)) && all(lessThan(pixel, P.view.xy + P.view.zw));
 }
@@ -98,6 +112,7 @@ void main() {
 
     vec3 old = clamp(to_ycocg(sharp_history(from)), n.low, n.high);
     // weighting by brightness keeps a single glaring sample from flickering
-    float w_now = P.settings.x / (1.0 + n.now.x), w_old = (1.0 - P.settings.x) / (1.0 + old.x);
+    float weight = weight_of_now(n.now.x, from);
+    float w_now = weight / (1.0 + n.now.x), w_old = (1.0 - weight) / (1.0 + old.x);
     outColor.rgb = from_ycocg((n.now * w_now + old * w_old) / (w_now + w_old));
 }

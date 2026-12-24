@@ -97,6 +97,7 @@ const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit) {
         run.push.settings[0] = fmaxf(1.0f / (float)(e->averaged + 1), LEAST_WEIGHT);
         run.push.settings[1] = e->shift[0];
         run.push.settings[2] = e->shift[1];
+        run.push.settings[3] = r->rain > 0.0f || r->particle_count ? 1.0f : 0.0f;
     } else {
         run.push.settings[0] = averages ? 1.0f : 0.0f;
     }
