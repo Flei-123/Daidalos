@@ -67,6 +67,7 @@ private:
         dai_material_surface surface{};
         dai_render_material_surface(daigame::renderer(), piece.material, &surface);
         if (surface.cutout && surface.coverage < MOSTLY_HOLES && mode != DAI_BAKE_MAP) return;
+        if (surface.transparency > 0) return;
         BakeObject o;
         if (!find_shape(piece, &o.shape)) return;
         const size_t triangles = out_.shapes[o.shape].levels[0].triangle_count();

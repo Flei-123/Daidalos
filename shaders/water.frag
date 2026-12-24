@@ -66,7 +66,7 @@ vec3 march_reflection(vec3 dir) {
             vec3 p = vWorld + dir * t;
             if (p.y < ground_height(p.xz)) {
                 vec3 hit = vWorld + dir * mix(previous, t, 0.5);
-                return apply_fog(ground_radiance(hit), hit);
+                return apply_fog(ground_radiance(hit), hit, 1.0);
             }
             previous = t;
             t *= 1.33;
@@ -119,7 +119,5 @@ void main() {
     color = mix(color, foam_color * alpha, foam);
 
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(shadow), 1.0); return; }
-    // fog applies to the colour, not to its premultiplied form
-    vec3 fogged = apply_fog(color / max(alpha, 1e-3), vWorld);
-    outColor = vec4(fogged * alpha, alpha);
+    outColor = vec4(apply_fog(color, vWorld, alpha), alpha);
 }

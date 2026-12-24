@@ -30,6 +30,7 @@ struct Surface {
     float roughness;
     float occlusion;
     vec3 light_map;       // uv and page, or NO_LIGHT_MAP
+    float transparency;   // share of the light from behind that is let in
 };
 
 // A tent filter over 3x3 (radius 1) or 5x5 texels in 4 or 9 fetches: the
@@ -188,6 +189,14 @@ vec3 reflected_share(vec3 f0, float roughness, float ndv) {
     return f0 * ab.x + ab.y;
 }
 
+// Share of the light behind a surface that comes out on this side: what its two
+// faces reflect does not.
+float passing_light(Surface s) {
+    if (s.transparency <= 0.0) return 0.0;
+    float ndv = max(dot(s.normal, normalize(F.cam_pos.xyz - s.world)), 1e-4);
+    return s.transparency * (1.0 - reflected_share(vec3(0.04), s.roughness, ndv).g);
+}
+
 // What a surface has to reflect along `dir`. Without a probe that is the
 // ambient light; indoors the sky must not shine out of a polished floor.
 vec3 surroundings(Surface s, vec3 dir, vec3 ambient) {
@@ -211,7 +220,7 @@ vec3 light_surface(Surface s, out float sun_visibility) {
     float vdh = max(dot(V, H), 0.0);
 
     vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic);
-    vec3 diffuse_color = s.albedo * (1.0 - s.metallic);
+    vec3 diffuse_color = s.albedo * (1.0 - s.metallic) * (1.0 - s.transparency);
 
     float sh = shadow_factor(s.world, N, ndl);
     sun_visibility = sh;
@@ -263,9 +272,10 @@ vec3 light_surface(Surface s, out float sun_visibility) {
     return color;
 }
 
-vec3 apply_fog(vec3 color, vec3 world) {
+// `cover` is how much of the pixel the colour stands for, 1 for anything solid.
+vec3 apply_fog(vec3 color, vec3 world, float cover) {
     float density = F.ground_color.w;
     if (density <= 0.0) return color;
     float d = length(F.cam_pos.xyz - world) * density;
-    return mix(color, F.fog_color.rgb, clamp(1.0 - exp(-d * d), 0.0, 1.0));
+    return mix(color, F.fog_color.rgb * cover, clamp(1.0 - exp(-d * d), 0.0, 1.0));
 }

@@ -8,6 +8,7 @@ layout(constant_id = 1) const bool SURFACE_TARGET = false;  // set per pipeline,
 
 void write_surface(Surface s) {
     if (!SURFACE_TARGET) return;
+    if (s.transparency > 0.0) { outSurface = vec4(0.0); return; }
     vec3 V = normalize(F.cam_pos.xyz - s.world);
     float f0 = mix(0.04, dot(s.albedo, vec3(0.2126, 0.7152, 0.0722)), s.metallic);
     float facing = max(dot(s.normal, V), 0.0);

@@ -35,20 +35,40 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
     return visible;
 }
 
-// Writes the instances named by `order` behind `*written`, sorted by
-// (material, mesh) so every pair is exactly one draw call.
-void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
-                   std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
-                   uint64_t *hash = nullptr) {
-    auto material_of = [&](uint32_t i) { return inst[i].material < r->materials.size() ? inst[i].material : 0u; };
-    auto key = [&](uint32_t i) { return ((uint64_t)material_of(i) << 20) | drawn[i]; };
-    std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return key(a) < key(b); });
+uint32_t material_of(const dai_renderer *r, const dai_render_instance &in) {
+    return in.material < r->materials.size() ? in.material : 0u;
+}
 
+bool is_glass(const dai_renderer *r, const dai_render_instance &in) {
+    return r->materials[material_of(r, in)].p.scalars[3] > 0.0f;
+}
+
+// Moves what light gets through out of `order`, the farthest from the camera
+// first.
+std::vector<uint32_t> take_glass(const dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *order) {
+    const auto solid_end = std::stable_partition(order->begin(), order->end(),
+                                                 [&](uint32_t i) { return !is_glass(r, inst[i]); });
+    std::vector<uint32_t> glass(solid_end, order->end());
+    order->erase(solid_end, order->end());
+    auto distance = [&](uint32_t i) {
+        const dai_vec3 &p = inst[i].position;
+        const float x = p.x - r->eye[0], y = p.y - r->eye[1], z = p.z - r->eye[2];
+        return x * x + y * y + z * z;
+    };
+    std::stable_sort(glass.begin(), glass.end(), [&](uint32_t a, uint32_t b) { return distance(a) > distance(b); });
+    return glass;
+}
+
+// Writes the instances named by `order` behind `*written`; neighbours that are
+// the same mesh in the same material become one draw call.
+void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
+            const std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
+            uint64_t *hash = nullptr) {
     dai_render_instance *dst = (dai_render_instance *)r->inst.mapped;
     for (uint32_t i : order) {
         dai_render_instance v = inst[i];
         v.mesh = drawn[i];
-        v.material = material_of(i);
+        v.material = material_of(r, inst[i]);
         if (v.roughness <= 0.0f) v.roughness = 1.0f;
         if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material)
             ranges->back().count++;
@@ -59,6 +79,15 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
         if (hash && v.joint_count) *hash ^= r->joint_hash;
         dst[(*written)++] = v;
     }
+}
+
+// Sorted by (material, mesh), so every pair is exactly one draw call.
+void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
+                   std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
+                   uint64_t *hash = nullptr) {
+    auto key = [&](uint32_t i) { return ((uint64_t)material_of(r, inst[i]) << 20) | drawn[i]; };
+    std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return key(a) < key(b); });
+    append(r, inst, drawn, order, ranges, written, hash);
 }
 
 // Each shadow view draws only what can reach it: the near cascade covers a few
@@ -102,18 +131,21 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     std::vector<uint32_t> casters;
     casters.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
-        if (!(inst[i].flags & DAI_RI_NO_SHADOW)) casters.push_back(i);
+        if (!(inst[i].flags & DAI_RI_NO_SHADOW) && !is_glass(r, inst[i])) casters.push_back(i);
     out->casters = (uint32_t)casters.size();
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
     if (r->shadows) append_casters(r, inst, drawn, casters, shadow, out, &written);
+    const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
     append_sorted(r, inst, drawn, visible, &out->color, &written);
+    append(r, inst, drawn, glass, &out->glass, &written);
     if (!mirror) return true;
     const Frustum frustum(*mirror);
     std::vector<uint32_t> mirrored;
     for (uint32_t i = 0; i < count; ++i)
-        if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i]))) mirrored.push_back(i);
+        if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])) && !is_glass(r, inst[i]))
+            mirrored.push_back(i);
     append_sorted(r, inst, drawn, mirrored, &out->mirror, &written);
     return true;
 }

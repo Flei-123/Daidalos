@@ -79,10 +79,15 @@ bool build_world(dai_renderer *r) {
     shadow.color = VK_FORMAT_UNDEFINED;
     shadow.samples = VK_SAMPLE_COUNT_1_BIT;
 
-    r->pipe_mesh = vk_create_scene_pipeline(r, mesh, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT |
-                                                  SCENE_REFLECTION_PROBES);
+    PipelineSpec glass = mesh;
+    glass.blend = Blend::Premultiplied;
+    glass.depth_write = false;
+
+    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES;
+    r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
+    r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_SURFACE);
-    return r->pipe_mesh && r->pipe_sky && vk_build_pipeline(r, shadow, &r->pipe_shadow);
+    return r->pipe_mesh && r->pipe_glass && r->pipe_sky && vk_build_pipeline(r, shadow, &r->pipe_shadow);
 }
 
 // instanced billboards, premultiplied alpha, depth tested but not depth

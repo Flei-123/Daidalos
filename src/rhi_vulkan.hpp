@@ -100,7 +100,7 @@ const float MAX_ANISOTROPY = 8.0f;     // past 8 taps the picture hardly changes
 struct MaterialPush {
     float base_color[4];   // rgb + alpha cutoff
     float emissive[4];     // rgb + flags as float
-    float scalars[4];      // metallic, roughness, normal strength, unused
+    float scalars[4];      // metallic, roughness, normal strength, transparency
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, unused
@@ -253,7 +253,7 @@ struct dai_renderer {
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkDescriptorSet dset = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline *pipe_mesh = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr;
+    ScenePipeline *pipe_mesh = nullptr, *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something

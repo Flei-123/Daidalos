@@ -174,9 +174,9 @@ void begin_scene_pass(dai_renderer *r) {
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
-void draw_meshes(dai_renderer *r, const std::vector<DrawRange> &ranges) {
+void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges) {
     if (ranges.empty()) return;
-    if (!vk_bind_scene_pipeline(r, r->pipe_mesh)) return;
+    if (!vk_bind_scene_pipeline(r, pipe)) return;
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->inst.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
@@ -231,7 +231,7 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
     draw_sky(r);
     vk_terrain_draw(r, TerrainView::Reflection, -1, dyn);
     bind_view(r, dyn);
-    draw_meshes(r, draws.mirror);
+    draw_meshes(r, r->pipe_mesh, draws.mirror);
     draw_particles(r);
     vk_reflection_end(r);
     return true;
@@ -248,9 +248,10 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_sky(r);
         vk_terrain_draw(r, TerrainView::Camera, -1, dyn);
         bind_view(r, dyn);
-        draw_meshes(r, draws.color);
+        draw_meshes(r, r->pipe_mesh, draws.color);
         vk_water_draw(r, dyn, mirrored && view == 0);
         bind_view(r, dyn);
+        draw_meshes(r, r->pipe_glass, draws.glass);
         draw_particles(r);
     }
     vkCmdEndRendering(r->cmd);
@@ -289,9 +290,10 @@ void record_readback(dai_renderer *r) {
 }
 
 void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_maps_drawn) {
-    r->last_draws = (uint32_t)draws.color.size() + shadow_maps_drawn;
+    r->last_draws = (uint32_t)(draws.color.size() + draws.glass.size()) + shadow_maps_drawn;
     r->last_triangles = 0;
-    for (const DrawRange &g : draws.color) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
+    for (const std::vector<DrawRange> *ranges : { &draws.color, &draws.glass })
+        for (const DrawRange &g : *ranges) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
     vk_terrain_statistics(r, &r->last_draws, &r->last_triangles);
 }
 

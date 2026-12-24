@@ -62,6 +62,7 @@ extern "C" {
 typedef struct dai_matfile {
     dai_vec3 color;        /* linear 0..1, the base colour                   */
     float    roughness;    /* 0 mirror, 1 matte                              */
+    float    transparency; /* 0..1, 0 = solid                                */
     float    metallic;     /* 0 dielectric, 1 metal - read by the renderer
                               when it grows one; stored so a file written
                               today does not need rewriting then            */

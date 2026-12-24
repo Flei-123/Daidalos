@@ -55,6 +55,7 @@ void main() {
     s.roughness = clamp(dot(w, vec4(T.layer[0].w, T.layer[1].w, T.layer[2].w, T.layer[3].w)), 0.045, 1.0);
     s.occlusion = 1.0;
     s.light_map = NO_LIGHT_MAP;
+    s.transparency = 0.0;
     // bend the normal by the noise slope: relief without a normal map per layer
     vec2 slope = vec2(dFdx(grain), dFdy(grain));
     s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));
@@ -62,7 +63,7 @@ void main() {
     write_surface(s);
 
     float sh;
-    vec3 color = apply_fog(light_surface(s, sh), vWorld);
+    vec3 color = apply_fog(light_surface(s, sh), vWorld, 1.0);
     if (F.cam_pos.w > 1.5) color = vec3(sh);
     outColor = vec4(color, 1.0);
 }

@@ -62,6 +62,7 @@ typedef struct dai_material_surface {
     float    metallic, roughness;
     float    coverage;                        /* share that alpha testing leaves  */
     int      cutout;                          /* it is alpha tested               */
+    float    transparency;
 } dai_material_surface;
 DAI_API dai_result dai_render_material_surface(dai_renderer *r, dai_material m, dai_material_surface *out);
 

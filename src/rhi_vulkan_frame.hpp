@@ -19,6 +19,7 @@ struct ShadowSetup {
 struct DrawList {
     std::vector<DrawRange> shadow[DAI_SHADOW_VIEWS];   // what casts into each shadow view
     std::vector<DrawRange> color;    // what the camera sees
+    std::vector<DrawRange> glass;    // likewise, the farthest first
     std::vector<DrawRange> mirror;   // what the water mirrors
     uint32_t casters = 0;            // instances that cast at all
     uint64_t caster_hash[DAI_SHADOW_VIEWS] = {};       // tells the cache whether any moved

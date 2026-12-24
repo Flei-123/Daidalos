@@ -27,7 +27,7 @@ layout(set = 1, binding = 4) uniform sampler2D uDetail;     // lean x, lean y, b
 layout(push_constant) uniform Mat {
     vec4 base_color;   // rgb, w = alpha cutoff
     vec4 emissive;     // rgb, w = flags
-    vec4 scalars;      // metallic, roughness, normal strength
+    vec4 scalars;      // metallic, roughness, normal strength, transparency
     vec4 extra;        // occlusion strength, has_maps, has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
     vec4 tri;          // triplanar: on, 1/metres per repeat, blend sharpness
@@ -89,6 +89,7 @@ void main() {
     s.roughness = roughness;
     s.occlusion = occlusion;
     s.light_map = vLightMap;
+    s.transparency = M.scalars.w;
     write_surface(s);
     float sh;
     vec3 color = light_surface(s, sh);
@@ -99,11 +100,12 @@ void main() {
     color += emissive;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 
-    color = apply_fog(color, vWorld);
+    float cover = 1.0 - passing_light(s);
+    color = apply_fog(color, vWorld, cover);
 
     // DAI_DEBUG_SHADOW=1 paints the raw shadow term: white = lit, black =
     // occluded. A uniformly white frame means the shadow map never got written.
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(sh), 1.0); return; }
 
-    outColor = vec4(color, 1.0);
+    outColor = vec4(color, cover);
 }

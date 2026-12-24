@@ -137,6 +137,7 @@ static dai_material_desc dai_material_host_desc(const dai_matfile &m, const char
     dai_material_desc d = dai_material_desc_default();
     d.base_color = m.color;
     d.roughness = m.roughness;
+    d.transparency = m.transparency;
     d.metallic = m.metallic;
     d.emissive = dai_vec3{ m.emissive, m.emissive, m.emissive };
     d.normal_strength = m.normal_strength;

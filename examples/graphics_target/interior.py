@@ -31,6 +31,7 @@ def materials():
         "brass": m("brass", [0.83, 0.60, 0.29], 0.24, metallic=1),
         "steel": m("steel", [0.62, 0.62, 0.62], 0.2, metallic=1),
         "black": m("black", [0.02, 0.02, 0.022], 0.35),
+        "glass": m("glass", [0.9, 0.95, 0.93], 0.03, transparency=0.96),
         "mirror": m("mirror", [0.92, 0.93, 0.93], 0.03, metallic=1),
         "ceramic": m("ceramic", [0.78, 0.76, 0.71], 0.16),
         "terracotta": m("terracotta", [0.50, 0.23, 0.13], 0.8),
@@ -62,6 +63,7 @@ def window(s, m):
         s.box("Mullion", [0.06, 1.45, 0.06], [-2.72, 1.525, z], m["white"], bevel=0.006)
     for y in (0.83, 2.22):
         s.box("Rail", [0.06, 0.06, 1.8], [-2.72, y, 0], m["white"], bevel=0.006)
+    s.box("Pane", [0.008, 1.36, 1.72], [-2.72, 1.525, 0], m["glass"])
     s.rod("CurtainRod", 0.025, 2.9, [-2.5, 2.42, 0], m["brass"], rotation=(90, 0, 0))
     for side in (-1, 1):                    # folds: rods that overlap
         for i in range(9):

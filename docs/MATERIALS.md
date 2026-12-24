@@ -63,8 +63,13 @@ gets RGBA8, as does everything after `dai_render_texture_compression(r, 0)`.
 
 A normal map keeps only x and y, z follows from them.
 
-Glass and mirrors need no value of their own: `roughness` below 0.1, with
-`metallic` 1 for a mirror and 0 for glass. What they reflect comes from the
+`transparency` (0..1, no map) lets light from behind through: about 0.95 for a
+window, less for tinted glass. Such a surface is drawn after everything solid,
+casts no shadow, keeps its reflections and is left out of `light.bake`. It bends
+no light. glTF brings it in as `alphaMode: BLEND` with an alpha below 1 or as
+`KHR_materials_transmission`.
+
+A mirror is `metallic` 1 with a `roughness` below 0.1. What it reflects comes from the
 scene, see `docs/LIGHTING.md`. `mirror` in an older file is ignored.
 
 `dai_material_desc_default()` gives the neutral values, so a partially filled

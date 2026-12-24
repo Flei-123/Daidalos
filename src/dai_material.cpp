@@ -84,6 +84,7 @@ const float NO_LIMIT = 1e30f;
 const Field SURFACE_FIELDS[] = {
     { "roughness", &dai_matfile::roughness, 0.02f, 1.0f, nullptr },
     { "metallic", &dai_matfile::metallic, 0.0f, 1.0f, nullptr },
+    { "transparency", &dai_matfile::transparency, 0.0f, 1.0f, nullptr },
     { "emissive", &dai_matfile::emissive, 0.0f, NO_LIMIT, nullptr },
 };
 

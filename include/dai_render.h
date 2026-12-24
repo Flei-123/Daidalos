@@ -185,6 +185,9 @@ typedef struct dai_material_desc {
     float       normal_strength; /* 0 -> 1                                     */
     float       occlusion;       /* how much of orm.r is applied, 0 -> 1       */
     float       alpha_cutoff;    /* >0 enables alpha testing                   */
+    float       transparency;    /* 0..1, how much light from behind gets
+                                  * through; >0 draws it after everything solid
+                                  * and without a shadow. Reflections stay      */
     dai_vec2    uv_scale;        /* tiling per axis, 0 -> 1                    */
     dai_vec2    uv_offset;       /* scrolling; the sampler repeats, so any      *
                                   * value works and 1.0 is one full wrap        */

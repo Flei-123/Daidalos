@@ -34,6 +34,18 @@ struct Animation {
     std::vector<Channel> channels;
 };
 
+// Glass comes as either of two: blended with an alpha below 1, or as light that
+// is transmitted.
+static float transparency_of(const Value &material) {
+    if (const Value *extensions = material.get("extensions"))
+        if (const Value *glass = extensions->get("KHR_materials_transmission"))
+            return (float)glass->num_at("transmissionFactor", 0.0);
+    if (std::strcmp(material.str_at("alphaMode", "OPAQUE"), "BLEND") != 0) return 0.0f;
+    const Value *pbr = material.get("pbrMetallicRoughness");
+    const Value *color = pbr ? pbr->get("baseColorFactor") : nullptr;
+    return color && color->size() > 3 ? 1.0f - (float)color->at(3)->num(1) : 0.0f;
+}
+
 struct dai_model {
     // Everything this import created inside the renderer. Nothing else uses
     // these handles, so the model can give them all back - which is what
@@ -254,6 +266,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.emissive_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
+            d.transparency = transparency_of(*m);
 
             dai_material created = dai_render_material_create(r, &d);
             materials.push_back(created);
