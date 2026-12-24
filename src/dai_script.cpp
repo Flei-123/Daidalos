@@ -38,6 +38,7 @@ struct dai_script {
     std::vector<std::string> included;
     dai_script_store_host store{};
     int has_store = 0;
+    dai_script_game_host game{};
     std::string last_path;
     uint32_t errors = 0;
 };
@@ -648,7 +649,27 @@ JSValue js_audio_listener(JSContext *ctx, JSValueConst, int argc, JSValueConst *
     return JS_UNDEFINED;
 }
 
+JSValue js_game(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    const dai_script *s = self_of(ctx);
+    const int MAX_VALUES = 4;
+    if (!s->game.call || argc < 1) return JS_NewFloat64(ctx, 0);
+    const std::string name = str(ctx, argv[0]);
+    const std::string text = argc > 1 && !JS_IsUndefined(argv[1]) ? str(ctx, argv[1]) : std::string();
+    double values[MAX_VALUES] = { 0, 0, 0, 0 };
+    const int count = argc > 2 ? (argc - 2 < MAX_VALUES ? argc - 2 : MAX_VALUES) : 0;
+    for (int i = 0; i < count; ++i) values[i] = num(ctx, argv[i + 2]);
+    return JS_NewFloat64(ctx, s->game.call(name.c_str(), text.c_str(), values, count, s->game.user));
+}
+
 } // namespace
+
+void dai_script_bind_game(dai_script *s, const dai_script_game_host *host) {
+    if (!s || !host) return;
+    s->game = *host;
+    JSValue global = JS_GetGlobalObject(s->ctx);
+    JS_SetPropertyStr(s->ctx, global, "__game", JS_NewCFunction(s->ctx, js_game, "__game", 6));
+    JS_FreeValue(s->ctx, global);
+}
 
 void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host) {
     if (!s || !host) return;

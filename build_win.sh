@@ -226,6 +226,8 @@ done
 # Frame times only mean something on a real GPU, and those are on Windows.
 $CXX $FLAGS $ARCH -Iinclude tools/hall/*.cpp $LIBS -o "$OUT/hall_shot.exe"
 echo "   ok: $OUT/hall_shot.exe"
+$CXX $FLAGS $ARCH -Iinclude tools/terrain_bench/main.cpp $LIBS -o "$OUT/terrain_bench.exe"
+echo "   ok: $OUT/terrain_bench.exe"
 
 ls -la "$OUT"/*.exe 2>/dev/null || echo "   (nothing linked)"
 echo "-- ok"

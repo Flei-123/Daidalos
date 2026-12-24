@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -253,6 +254,9 @@ int run(const Arguments &args, const char *self) {
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
     options.open_audio_device = !args.headless_frames;
+    // A player gets a new run every time; a headless check the same one. A save
+    // carries its seed, so either can be loaded again.
+    if (!args.headless_frames) options.seed = (uint32_t)std::time(nullptr);
 
     std::string error;
     if (!daigame::start(options, &error)) { log("%s", error.c_str()); return 1; }

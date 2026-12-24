@@ -31,12 +31,13 @@ FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wal
 ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
 
 built_any=0
+SKIPPED=3          # a target whose prerequisites are missing
 
 # ---------------------------------------------------------------- linux
 build_linux() {
     if [ ! -f build/libdaidalos.a ] || [ ! -f build/libdaidalos_vk.a ]; then
         echo "-- linux: skipped (no build/libdaidalos*.a - run ./build.sh first)"
-        return 1
+        return "$SKIPPED"
     fi
     echo "-- linux runtime"
     mkdir -p build
@@ -62,7 +63,7 @@ build_linux() {
         SCRIPT_INC="-Iextern/quickjs"
     else
         echo "-- linux runtime: skipped (extern/quickjs/libquickjs.a missing - a game needs scripts)"
-        return 1
+        return "$SKIPPED"
     fi
 
     INCLUDES="-Iinclude -Isrc -Isrc/game $SCRIPT_INC"
@@ -70,7 +71,7 @@ build_linux() {
     rm -f build/libdaidalos_game.a build/game/*.o build/agent/*.o
     # Globs: a new command module (src/agent/commands/*.cpp) needs no line here.
     . tools/parallel.sh
-    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp; do
+    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp; do
         J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -c "$f" -o "build/game/$(basename "$f" .cpp).o"
     done
     for f in src/agent/*.cpp src/agent/commands/*.cpp; do
@@ -123,11 +124,11 @@ build_windows() {
     CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
     if ! command -v "$CXX" >/dev/null 2>&1; then
         echo "-- windows: skipped (no $CXX)"
-        return 1
+        return "$SKIPPED"
     fi
     if [ ! -f build-win/libdaidalos.a ] || [ ! -f build-win/libdaidalos_vk.a ]; then
         echo "-- windows: skipped (no build-win/libdaidalos*.a - run ./build_win.sh first)"
-        return 1
+        return "$SKIPPED"
     fi
     echo "-- windows runtime"
     OUT=build-win
@@ -164,7 +165,7 @@ build_windows() {
         SCRIPT_INC="-Iextern/quickjs"
     else
         echo "-- windows runtime: skipped (no $QJS_WIN - a game needs scripts)"
-        return 1
+        return "$SKIPPED"
     fi
 
     TALOS_LINK=""
@@ -181,7 +182,7 @@ build_windows() {
     INCLUDES="-Iinclude -Isrc -Isrc/game $SCRIPT_INC -I$VKINC"
     mkdir -p "$OUT/game"
     rm -f "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
-    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp; do
+    for f in src/game/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_json_write.cpp; do
         $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -c "$f" -o "$OUT/game/$(basename "$f" .cpp).o"
     done
     x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
@@ -200,14 +201,24 @@ build_windows() {
 }
 
 case "$WHICH" in
-linux)   build_linux && built_any=1 ;;
-windows) build_windows && built_any=1 ;;
-both)
-    build_linux   && built_any=1 || true
-    build_windows && built_any=1 || true
-    ;;
+linux|windows) TARGETS=$WHICH ;;
+both)          TARGETS="linux windows" ;;
 *) echo "usage: $0 [linux|windows|both]"; exit 2 ;;
 esac
+
+# Each target runs as a bare subshell: a function called on the left of && or ||
+# loses errexit, and a failed link would then print "ok".
+for target in $TARGETS; do
+    set +e
+    ( set -e; "build_$target" )
+    status=$?
+    set -e
+    case $status in
+    0) built_any=1 ;;
+    "$SKIPPED") ;;
+    *) exit "$status" ;;
+    esac
+done
 
 [ "$built_any" = "1" ] || { echo "-- nothing built"; exit 1; }
 ls -la build/daidalos_runtime build/dai_pack build-win/daidalos_runtime.exe build-win/dai_pack.exe 2>/dev/null | sed 's/^/   /' || true

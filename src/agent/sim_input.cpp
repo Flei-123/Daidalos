@@ -11,20 +11,6 @@ Result check_key(const std::string &name) {
     return Result::fail(code::BAD_PARAM, "unknown key '" + name + "'");
 }
 
-void send_key(const std::string &name, bool down) {
-    Recorded r{ current_tick(), Recorded::KEY, name };
-    r.down = down;
-    apply(r);
-}
-
-void send_mouse(double dx, double dy, int buttons) {
-    Recorded r{ current_tick(), Recorded::MOUSE, std::string() };
-    r.dx = dx;
-    r.dy = dy;
-    r.buttons = buttons;
-    apply(r);
-}
-
 }  // namespace
 
 Result InputPlan::parse(const Args &args) {
@@ -57,16 +43,16 @@ Result InputPlan::parse(const Args &args) {
 
 void InputPlan::before_tick(int offset) const {
     if (offset == 0) {
-        for (const std::string &name : hold_) send_key(name, true);
-        if (has_mouse_) send_mouse(mouse_dx_, mouse_dy_, mouse_buttons_);
+        for (const std::string &name : hold_) daigame::set_key(name.c_str(), true);
+        if (has_mouse_) daigame::set_mouse(mouse_dx_, mouse_dy_, mouse_buttons_);
     }
     for (const Key &key : keys_)
-        if (key.offset == offset) send_key(key.name, key.down);
+        if (key.offset == offset) daigame::set_key(key.name.c_str(), key.down);
 }
 
 void InputPlan::finish() const {
-    for (const std::string &name : hold_) send_key(name, false);
-    if (has_mouse_) send_mouse(0, 0, 0);
+    for (const std::string &name : hold_) daigame::set_key(name.c_str(), false);
+    if (has_mouse_) daigame::set_mouse(0, 0, 0);
 }
 
 void InputPlan::run(int from, int to) const {
@@ -84,7 +70,8 @@ std::vector<Param> join_params(std::vector<Param> a, const std::vector<Param> &b
 std::vector<Param> session_params() {
     return { { "project", STRING, false, "project directory (default: the running one, DAI_PROJECT)" },
              { "scene", STRING, false, "scene relative to the project" },
-             { "seed", INTEGER, false, "random seed of a newly started run (default 1)" } };
+             { "seed", INTEGER, false, "random seed of a newly started run (default 1)" },
+             { "feel", STRING, false, "game feel of a new run: off, or e.g. \"shake=off hitstop=off\"" } };
 }
 
 std::vector<Param> input_params() {

@@ -1,9 +1,9 @@
-#include "json.hpp"
+#include "dai_json_write.hpp"
 
 #include <cmath>
 #include <cstdio>
 
-namespace daiagent {
+namespace daijson {
 namespace {
 
 void write_string(std::string &out, const std::string &s) {
@@ -39,7 +39,7 @@ Json Json::vec3(const dai_vec3 &v) {
     return a;
 }
 
-Json Json::from(const daijson::Value *v) {
+Json Json::from(const Value *v) {
     if (!v) return Json();
     switch (v->type) {
     case daijson::Value::BOOL:   return Json(v->boolean);
@@ -47,7 +47,7 @@ Json Json::from(const daijson::Value *v) {
     case daijson::Value::STRING: return Json(v->str);
     case daijson::Value::ARRAY: {
         Json a = array();
-        for (const daijson::Value *item : v->items) a.push(from(item));
+        for (const Value *item : v->items) a.push(from(item));
         return a;
     }
     case daijson::Value::OBJECT: {
@@ -99,4 +99,4 @@ void Json::write(std::string &out) const {
     }
 }
 
-}  // namespace daiagent
+}  // namespace daijson

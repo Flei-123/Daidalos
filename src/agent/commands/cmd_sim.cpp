@@ -1,10 +1,9 @@
 // sim.* and script.* - run the game and put code into it.
 #include "../scene_file.hpp"
 #include "../sim_input.hpp"
+#include "../text_file.hpp"
 
-#include <cerrno>
 #include <cstdio>
-#include <sys/stat.h>
 
 namespace daiagent {
 namespace {
@@ -14,6 +13,7 @@ const int MAX_TICKS_PER_CALL = 36000;   // ten minutes at 60 Hz
 Json sim_status() {
     Json out = Json::object();
     out.set("tick", current_tick()).set("errors", new_errors());
+    if (daigame::goal().outcome != daigame::Outcome::RUNNING) out.set("goal", goal_json());
     return out;
 }
 
@@ -21,7 +21,7 @@ Result sim_start(const Args &args) {
     SceneRef ref;
     Result result = resolve_scene(args, &ref);
     if (!result.ok) return result;
-    result = start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0);
+    result = start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"));
     if (!result.ok) return result;
     Json out = sim_status();
     out.set("scene", ref.scene).set("entities", dai_scene_count(daigame::scene()))
@@ -54,18 +54,11 @@ Result script_eval(const Args &args) {
     if (!result.ok) return result;
     const std::string source = args.str("code");
     std::string json, error;
-    if (!daigame::eval(source, &json, &error))
+    if (!daigame::input_code(source, &json, &error))
         return Result::fail(code::SCRIPT, error);
-    session().recording.push_back(Recorded{ current_tick(), Recorded::EVAL, source });
     Json out = Json::object();
     out.set("value", Json::raw(json));
     return Result::success(out);
-}
-
-bool make_parent_dirs(const std::string &path) {
-    for (size_t at = path.find('/', 1); at != std::string::npos; at = path.find('/', at + 1))
-        if (mkdir(path.substr(0, at).c_str(), 0755) != 0 && errno != EEXIST) return false;
-    return true;
 }
 
 Result attach_script(const Args &args, const std::string &script) {
@@ -112,7 +105,7 @@ Result script_write(const Args &args) {
 void register_sim_commands() {
     add_command({ "sim.start", "Loads the scene and runs every behaviour's init(). Deterministic.",
                   session_params(), sim_start, true });
-    add_command({ "sim.step", "Advances exactly N physics ticks (starts the run if needed).",
+    add_command({ "sim.step", "Runs exactly N ticks (starts the run if needed); a hit stop holds the world for some of them.",
                   join_params(join_params(session_params(),
                               { { "ticks", INTEGER, false, "number of ticks (default 1)" } }),
                               input_params()),

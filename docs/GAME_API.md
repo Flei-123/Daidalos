@@ -1,0 +1,97 @@
+# Building a game with an agent
+
+No editor needed: write behaviours, play them with `sim.step`, jump around in
+time, let the bot test them, and hold the scene to a budget and a style.
+
+## The run as data
+
+Every run is deterministic: seed + inputs rebuild any moment of it.
+
+| command | does |
+|---|---|
+| `sim.seek tick=600` | goes to a tick; backwards replays from the start, the recorded inputs after it stay |
+| `state.save out=bug.state.json` | writes seed, store, inputs and a checksum |
+| `state.load file=bug.state.json` | rebuilds that moment, also after a code change (`match:false`) |
+
+A new input after a seek replaces the recorded future. Script variables are not
+saved: they are rebuilt by replaying, so loading a late tick takes its time.
+
+## `game.*` in behaviours
+
+| call | does |
+|---|---|
+| `game.player(node, "walk"\|"fly")`, `game.objective(node)` | tells the playtest bot what to steer where |
+| `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
+| `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
+| `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`) |
+| `game.tick()` | the current tick |
+
+`feel="off"` or `feel="shake=off hitstop=off particles=off sound=off"` on
+`sim.start` switches the feedback off.
+
+## `kit.*`: ready made parts
+
+| call | does |
+|---|---|
+| `kit.walk(self, {speed, jump, facing})` | WASD/arrows, space jumps |
+| `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
+| `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
+| `kit.chase(self, target, {speed, sight, reach})` | returns `idle`, `chase` or `reach` |
+| `kit.patrol(self, [[x,y,z], ...], {speed})` | walks a route |
+| `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
+| `kit.menu(title, items)` | keyboard menu, returns the chosen item |
+| `kit.gameMenu(slot)` | escape opens Resume/Save/Load/Restart; does not pause the world |
+
+A whole dragon:
+
+```js
+function frame() {
+    kit.fly(self);
+    kit.follow(scene.find("Camera"), self, { behind: true });
+    game.objective(scene.find("Ring"));
+}
+```
+
+## Playtest bot
+
+`playtest out=findings/` plays the scene three times: `goal` heads for
+`game.objective`, `random` mashes keys, `idle` does nothing. Findings:
+
+| kind | means |
+|---|---|
+| `stuck` | the goal bot does not get away from a spot, detours included |
+| `too_hard` | the goal bot loses or never wins |
+| `too_easy` | random or idle play wins |
+| `script_error` | a behaviour threw |
+| `over_budget` | a limit of the budget was broken |
+
+Each finding has the tick, a picture and a state file for `state.load`. The bot
+steers in a straight line: a level that needs a route (stairs behind a wall)
+reports `stuck` or `too_hard` although a person could solve it.
+
+## Budget: `<scene>.budget.json`
+
+Next to the scene, e.g. `scenes/main.budget.json` for `scenes/main.daidalos`. Any of:
+
+```json
+{ "triangles": 200000, "draw_calls": 300, "texture_mb": 128, "gpu_ms": 8 }
+```
+
+`perf` answers with `budget.over` and `budget.skipped`; `gpu_ms` is skipped on a
+software renderer, where it only measures how busy the machine is. As a test
+that turns red (`checks/budget.json`, run with `check`):
+
+```json
+{ "steps": [ { "cmd": "perf", "args": { "ticks": 120 }, "expect": { "budget.over": [] } } ] }
+```
+
+## Style: `<project>/style.json`
+
+```json
+{ "palette": ["#66804d", "#e64d33"], "palette_tolerance": 0.12,
+  "sun_intensity": [0.8, 1.6], "object_size": [0.1, 60],
+  "texels_per_metre": [64, 512] }
+```
+
+`style.check` lists every node that breaks a rule. In `checks/`:
+`{ "cmd": "style.check", "expect": { "count": 0 } }`.

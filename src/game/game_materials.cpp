@@ -110,6 +110,14 @@ void apply_materials(bool entities_changed) {
     }
 }
 
+// Blockout meshes belong to nodes of the run that is being thrown away.
+void release_blockouts() {
+    State &g = state();
+    for (const auto &entry : daiblockhost::g_built)
+        if (g.renderer && entry.second.has_mesh) dai_render_mesh_destroy(g.renderer, entry.second.mesh);
+    daiblockhost::g_built.clear();
+}
+
 // The seam caches are keyed by node id and renderer handle, both of which are
 // reused by the next session.
 void reset_seam_caches() {

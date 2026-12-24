@@ -295,7 +295,36 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         Node.prototype.children = function () { return scene.children(this.__n); };
     }
     globalThis.__wrapSelf = function (id) { return new Node(id); };
+
+    // The running game. Outside one (the editor's play mode) every call is a
+    // no-op that answers 0, so a game script runs there too.
+    var call = typeof __game === "function" ? __game : function () { return 0; };
+    function id(n) { return n === undefined || n === null ? 0 : +n; }
+    globalThis.game = {
+        save: function (slot) { call("save", slot || "quick"); },
+        load: function (slot) { call("load", slot || "quick"); },
+        hasSave: function (slot) { return call("has", slot || "quick") === 1; },
+        restart: function () { call("restart"); },
+        win: function (reason) { call("win", reason || ""); },
+        lose: function (reason) { call("lose", reason || ""); },
+        progress: function (value) { call("progress", "", value); },
+        player: function (node, controls) { call("player", controls || "walk", id(node)); },
+        objective: function (node) { call("objective", "", id(node)); },
+        freeze: function (ticks) { call("freeze", "", ticks); },
+        shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
+        burst: function (preset, x, y, z) { call("burst", preset, x, y, z); },
+        tick: function () { return call("tick"); },
+        over: function () { return call("over") === 1; }
+    };
 })();
-)JS";
+)JS"
+// The kit parts, core first.
+#include "kit/core.inl"
+#include "kit/motion.inl"
+#include "kit/camera.inl"
+#include "kit/enemy.inl"
+#include "kit/feel.inl"
+#include "kit/menu.inl"
+;
 
 #endif /* DAI_PRELUDE_H */

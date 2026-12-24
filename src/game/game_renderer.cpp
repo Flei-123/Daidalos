@@ -85,8 +85,13 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud) {
     g.times.materials += since_ms(&mark);
     apply_lights();
     g.times.lights += since_ms(&mark);
-    dai_render_camera(g.renderer, camera.eye, camera.look, dai_vec3{ 0, 1, 0 },
-                      camera.fov, 0.1f, 500.0f);
+    // Shake moves the picture only, never a node: the simulation does not see it.
+    const dai_vec3 jolt = shake_offset();
+    const Camera shaken{ { camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z },
+                         { camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z },
+                         camera.fov };
+    dai_render_camera(g.renderer, shaken.eye, shaken.look, dai_vec3{ 0, 1, 0 },
+                      shaken.fov, 0.1f, 500.0f);
     // A model asset draws several parts per entity.
     g.instances.resize(std::max<size_t>(4096, dai_scene_count(g.scene) * 4));
     const uint32_t n = dai_scene_instances(g.scene, g.instances.data(),
@@ -95,6 +100,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud) {
         draw_hud((float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer));
     apply_effects();
     if (g.fx_on) dai_render_postfx(g.renderer, &g.fx);
+    draw_particles(shaken);
     const bool ok = dai_render_frame(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);
     if (!ok) log("render failed: %s", dai_render_last_error(g.renderer));

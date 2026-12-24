@@ -25,9 +25,13 @@ struct Options {
     uint32_t height = 0;
     bool open_audio_device = false;
     bool load_audio = false;
-    // Seeded Math.random and a tick driven Date.now, so a run can be replayed.
-    bool deterministic = false;
+    // Every run is deterministic: Math.random is seeded and Date.now counts
+    // ticks, so seed + inputs rebuild any moment of it.
     uint32_t seed = 1;
+    // Keep a history of contacts and sounds for a test or an agent to read.
+    bool record_events = false;
+    // Game feel switches: "" or "on", "off", or e.g. "shake=off hitstop=off".
+    std::string feel;
 };
 
 struct Camera {
@@ -43,7 +47,8 @@ struct ScriptError {
     int line;
 };
 
-// "contact" and "audio" events. Contacts are recorded in deterministic runs.
+// "contact", "audio", "win", "lose" and "progress" events; the first two only
+// with Options::record_events.
 struct Event {
     uint64_t tick;
     std::string kind;
@@ -67,10 +72,11 @@ bool start(const Options &options, std::string *error);
 void begin_play();          // runs every behaviour's init()
 void stop();                // releases everything; start() may be called again
 
-// Wall clock driven: as many physics ticks as dt is worth. Returns the
-// interpolation alpha for rendering.
+// Wall clock driven: as many ticks as dt is worth, each with the window's keys
+// and mouse of that moment. Returns the interpolation alpha for rendering.
 float advance(double dt);
-// Exactly one physics tick, for deterministic stepping.
+// Exactly one tick: due recorded inputs, physics, behaviours. During a hit stop
+// the world stands still and the tick counter with it.
 void step();
 
 Camera game_camera();       // the MainCamera node, or a framing of the scene
@@ -93,8 +99,42 @@ const std::vector<ScriptError> &script_errors();
 const std::vector<Event> &events();
 
 void attach_window(dai_window *window);   // keys and mouse of a player
+
+// ---- inputs: all of them are recorded, at the current tick ----------------
 bool set_key(const char *name, bool down);          // false: unknown key name
 void set_mouse(double dx, double dy, int buttons);
+// Code typed into the console of a running game: part of the run like a key.
+bool input_code(const std::string &code, std::string *json, std::string *error);
+
+// ---- the run as data -------------------------------------------------------
+// Physics, every node's transform and label, the script store and the outcome.
+std::string state_checksum();
+// Scene, seed, script store at the start, every input and the current tick.
+std::string save_state();
+
+struct LoadReport {
+    uint64_t tick = 0;
+    std::string expected, actual;   // checksums; they differ after a code change
+    bool matches() const { return expected == actual; }
+};
+// Rebuilds the run of a save_state() text by playing its inputs again.
+bool load_state(const std::string &text, LoadReport *report, std::string *error);
+// Goes to a tick of the current run, backwards by starting over. Recorded inputs
+// after that tick stay and play on step() until a new input replaces them.
+bool seek(uint64_t tick, std::string *error);
+size_t pending_inputs();
+
+// ---- what the game reports -------------------------------------------------
+enum class Outcome { RUNNING, WON, LOST };
+struct Goal {
+    Outcome outcome = Outcome::RUNNING;
+    std::string reason;
+    double progress = 0;            // 0..1, as the game sees it
+    dai_node player = DAI_INVALID_NODE;
+    std::string controls;           // "walk" or "fly"; "" = the game did not say
+    dai_node objective = DAI_INVALID_NODE;
+};
+const Goal &goal();
 
 // The position and rotation something really has right now.
 int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);

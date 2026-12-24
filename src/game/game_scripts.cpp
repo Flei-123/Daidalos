@@ -34,6 +34,7 @@ void bind_hosts(dai_script *s) {
     dai_script_bind_gui(s, gui_host());
     dai_script_bind_audio(s, audio_host());
     dai_script_bind_fx(s, fx_host());
+    dai_script_bind_game(s, game_host());
     dai_script_bind_include(s, &g_include_host);
     g_store_dir.dir = state().save_dir;
     const dai_script_store_host store = dai_store_dir_host(&g_store_dir);
@@ -107,8 +108,7 @@ void start_one(dai_node node, const std::string &entry) {
     bind_hosts(s);
     dai_script_set_number(s, "self", (double)(uint32_t)node);
     State &g = state();
-    if (g.options.deterministic)
-        make_deterministic(s, g.options.seed + (uint32_t)g.scripts.size() * 2654435761u);
+    make_deterministic(s, g.options.seed + (uint32_t)g.scripts.size() * 2654435761u);
     const std::string params = script_params_js(source.data(), source.size(), inner);
     if (!params.empty() && dai_script_eval(s, params.c_str(), "params", err, sizeof(err)) != DAI_OK)
         record_script_error(path, "params", err);
@@ -174,7 +174,6 @@ void start_scripts() {
 
 void run_scripts(double dt) {
     State &g = state();
-    poll_mouse();
     const double time_ms = (double)dai_current_tick(g.world) * 1000.0 /
                            (g.boot.tick_hz > 0 ? g.boot.tick_hz : 60);
     for (size_t i = 0; i < g.scripts.size(); ++i) {
@@ -182,8 +181,7 @@ void run_scripts(double dt) {
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.
         dai_script_set_number(g.scripts[i].script, "dt", dt);
-        if (g.options.deterministic)
-            dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
+        dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
         const dai_result called = dai_script_call(g.scripts[i].script, "frame", err, sizeof(err));
         if (called != DAI_OK && called != DAI_ERR_NOT_FOUND && err[0])
             record_script_error(g.scripts[i].path, "frame", err);
@@ -205,7 +203,7 @@ bool eval(const std::string &code, std::string *json, std::string *error) {
         g.console = dai_script_create(err, sizeof(err));
         if (!g.console) { *error = err; return false; }
         bind_hosts(g.console);
-        if (g.options.deterministic) make_deterministic(g.console, g.options.seed);
+        make_deterministic(g.console, g.options.seed);
         dai_script_eval(g.console, DAI_JS_PRELUDE, "prelude", err, sizeof(err));
     }
     dai_script_set_string(g.console, "__code", code.c_str());

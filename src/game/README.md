@@ -8,6 +8,10 @@ so both behave the same.
 - `game_script*.cpp` behaviours and their hosts, `game_scene_load.cpp` VFS and
   prefabs, `game_renderer/_materials/_lights/_hud/_postfx.cpp` the picture,
   `game_audio.cpp` sound.
+- `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
+  `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
+  calls and saves, `game_feel.cpp` shake, hit stop and particles.
 - `game_state.hpp` is private to this folder.
-- Tests: `tests/test_agent.py`; gate `tools/check_core_headless.sh` (no editor
+- Behaviour API: `docs/GAME_API.md`; ready made parts in `include/kit/`.
+- Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor
   symbols); `tools/oddjobs_check.py` plays a full game through the runtime.

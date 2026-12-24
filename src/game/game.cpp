@@ -86,8 +86,8 @@ std::string node_name_of_body(dai_body body) {
     return "?";
 }
 
-// Contacts are only collected for deterministic runs: naming the bodies walks
-// the scene, which a shipped game has no use for.
+// Only collected on request: naming the bodies walks the scene, which a shipped
+// game has no use for.
 void record_contacts() {
     State &g = state();
     dai_contact contacts[MAX_CONTACTS_PER_TICK];
@@ -104,15 +104,21 @@ void record_contacts() {
 void after_physics(double dt) {
     State &g = state();
     auto mark = std::chrono::high_resolution_clock::now();
-    if (g.options.deterministic) record_contacts();
+    if (g.options.record_events) record_contacts();
     g.gui_cmds.clear();
     run_scripts(dt);
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);
+    advance_feel(dt);
     if (g.audio) dai_audio_update(g.audio);
     g.times.audio += since_ms(&mark);
+}
+
+double tick_seconds() {
+    const int hz = state().boot.tick_hz;
+    return 1.0 / (hz > 0 ? hz : 60);
 }
 
 }  // namespace
@@ -133,15 +139,8 @@ void log(const char *fmt, ...) {
     if (g_sink) g_sink(g_sink_user, line);
 }
 
-bool start(const Options &options, std::string *error) {
-    stop();
+bool load_run(std::string *error) {
     State &g = state();
-    g.options = options;
-    g.save_dir = pick_save_dir(options);
-    log("save dir: %s", g.save_dir.c_str());
-    read_boot_config();
-    // Before the world, so a script that plays in init() already has a backend.
-    open_audio();
     if (!create_world(error)) return false;
     std::string load_error;
     if (!load_scene(g.doc, g.boot.scene, &load_error)) {
@@ -149,48 +148,108 @@ bool start(const Options &options, std::string *error) {
         return false;
     }
     log("scene '%s': %u nodes", g.boot.scene, dai_doc_count(g.doc));
-    if (options.render && !open_renderer(error)) return false;
+    return true;
+}
+
+void finish_load() {
+    State &g = state();
+    if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     fix_blockout_extents();
     dai_doc_sync_apply(g.sync);
     log("live: %u entities", dai_scene_count(g.scene));
+}
+
+// The renderer, its models and material textures, the window and audio stay.
+void unload_run() {
+    State &g = state();
+    stop_scripts();
+    release_blockouts();
+    if (g.sync) dai_doc_sync_destroy(g.sync);
+    if (g.doc) dai_doc_destroy(g.doc);
+    if (g.scene) dai_scene_destroy(g.scene);
+    if (g.world) dai_destroy(g.world);
+    g.sync = nullptr;
+    g.doc = nullptr;
+    g.scene = nullptr;
+    g.world = nullptr;
+    g.camera = DAI_INVALID_NODE;
+    g.materials = MaterialCache();
+    g.lights = LightCache();
+    g.input.held.clear();
+    g.input.mouse_dx = g.input.mouse_dy = 0;
+    g.input.mouse_buttons = 0;
+    g.gui_cmds.clear();
+    g.errors.clear();
+    g.events.clear();
+    g.fx = dai_postfx{};
+    g.fx_on = false;
+    g.flash_decay = 0;
+    g.effects.script.clear();
+    g.effects.applied.clear();
+    g.sync_changed = true;
+    if (g.particles) dai_particles_clear(g.particles);
+    g.run = Run();
+}
+
+bool start(const Options &options, std::string *error) {
+    stop();
+    State &g = state();
+    g.options = options;
+    g.save_dir = pick_save_dir(options);
+    log("save dir: %s", g.save_dir.c_str());
+    parse_feel(options.feel);
+    g.store_origin = read_store(g.save_dir);
+    read_boot_config();
+    // Before the world, so a script that plays in init() already has a backend.
+    open_audio();
+    if (!load_run(error)) return false;
+    if (options.render && !open_renderer(error)) return false;
+    finish_load();
     g.gui_w = (float)(options.width ? options.width : (uint32_t)g.boot.width);
     g.gui_h = (float)(options.height ? options.height : (uint32_t)g.boot.height);
     return true;
 }
 
 // There is no play button: after this the behaviours run.
-void begin_play() { start_scripts(); }
+void begin_play() {
+    state().run.playing = true;
+    start_scripts();
+}
 
 void stop() {
     State &g = state();
-    if (!g.world) return;
-    stop_scripts();
+    if (!g.world && !g.renderer) return;
+    unload_run();
     close_renderer();
     reset_seam_caches();
     close_audio();
-    if (g.sync) dai_doc_sync_destroy(g.sync);
-    if (g.doc) dai_doc_destroy(g.doc);
-    if (g.scene) dai_scene_destroy(g.scene);
-    dai_destroy(g.world);
+    if (g.particles) dai_particles_destroy(g.particles);
     g_state = State();
 }
 
 float advance(double dt) {
     State &g = state();
-    float alpha = 1.0f;
-    auto mark = std::chrono::high_resolution_clock::now();
-    dai_advance(g.world, dt, &alpha);
-    g.times.physics += since_ms(&mark);
-    after_physics(dt);
-    return alpha;
+    const double step_dt = tick_seconds();
+    const int max_catch_up = 8;     // a hitch must not become a death spiral
+    g.run.accumulator += dt;
+    for (int n = 0; g.run.accumulator >= step_dt && n < max_catch_up; ++n) {
+        sample_window();
+        g.run.accumulator -= step_dt;
+        step();
+    }
+    if (g.run.accumulator >= step_dt) g.run.accumulator = 0;
+    return (float)(g.run.accumulator / step_dt);
 }
 
 void step() {
     State &g = state();
+    apply_due_inputs();
+    if (consume_freeze()) return;
     auto mark = std::chrono::high_resolution_clock::now();
     dai_step(g.world);
     g.times.physics += since_ms(&mark);
-    after_physics(1.0 / (g.boot.tick_hz > 0 ? g.boot.tick_hz : 60));
+    after_physics(tick_seconds());
+    handle_requests();
 }
 
 dai_world *world() { return g_state.world; }
@@ -202,24 +261,6 @@ const dai_boot_config &boot() { return g_state.boot; }
 PhaseTimes &phase_times() { return g_state.times; }
 const std::vector<ScriptError> &script_errors() { return g_state.errors; }
 const std::vector<Event> &events() { return g_state.events; }
-
-void attach_window(dai_window *window) { g_state.input.window = window; }
-
-bool set_key(const char *name, bool down) {
-    uint32_t codes[2];
-    const int n = key_codes(name, codes);
-    if (!n) return false;
-    // Scripted shift/ctrl/alt press the left key only.
-    if (down) g_state.input.held.insert(codes[0]);
-    else for (int i = 0; i < n; ++i) g_state.input.held.erase(codes[i]);
-    return true;
-}
-
-void set_mouse(double dx, double dy, int buttons) {
-    g_state.input.mouse_dx = dx;
-    g_state.input.mouse_dy = dy;
-    g_state.input.mouse_buttons = buttons;
-}
 
 bool mix_audio(float *out, uint32_t frames) {
     if (!g_state.audio) return false;

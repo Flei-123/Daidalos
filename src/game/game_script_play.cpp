@@ -16,11 +16,8 @@ static dai_body body_of(double id) {
 static int sp_key(const char *name, void *) {
     uint32_t codes[2];
     int n = key_codes(name, codes);
-    const Input &in = state().input;
-    for (int i = 0; i < n; ++i) {
-        if (in.held.count(codes[i])) return 1;
-        if (in.window && dai_window_key_down(in.window, codes[i])) return 1;
-    }
+    for (int i = 0; i < n; ++i)
+        if (state().input.held.count(codes[i])) return 1;
     return 0;
 }
 
@@ -70,28 +67,6 @@ static dai_script_play_host g_play_host = {
 };
 
 }  // namespace
-
-void poll_mouse() {
-    Input &in = state().input;
-    if (!in.window) return;           // scripted mouse values are set by the host
-    in.mouse_dx = in.mouse_dy = 0;
-    int x = 0, y = 0;
-    uint32_t b = 0;
-    if (!dai_window_mouse(in.window, &x, &y, &b)) return;
-    if (dai_window_mouse_captured(in.window)) {
-        // Mouse look: the backend already measured the movement and the pointer
-        // never leaves the middle, so subtracting positions would give zero.
-        int mdx = 0, mdy = 0;
-        dai_window_mouse_delta(in.window, &mdx, &mdy);
-        in.mouse_dx = mdx;
-        in.mouse_dy = mdy;
-        in.mouse_have = 0;            // the absolute history means nothing now
-    } else {
-        if (in.mouse_have) { in.mouse_dx = x - in.mouse_last_x; in.mouse_dy = y - in.mouse_last_y; }
-        in.mouse_last_x = x; in.mouse_last_y = y; in.mouse_have = 1;
-    }
-    in.mouse_buttons = (int)b;
-}
 
 const dai_script_play_host *play_host() { return &g_play_host; }
 

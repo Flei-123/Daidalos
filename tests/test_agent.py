@@ -12,6 +12,10 @@ import sys
 import tempfile
 import zlib
 
+from agent_history import history_checks
+from agent_kit import kit_checks
+from agent_tools import tool_checks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
 RUNTIME = os.path.join(os.path.dirname(DAI), "daidalos_runtime")
@@ -124,10 +128,6 @@ def play(dai, project, shots):
     dai.ok("render.shot", out=shot, width=320, height=180)
     w, h, colours = png_pixels(shot)
     check((w, h) == (320, 180) and colours > 8, "shot is a picture: %dx%d, %d colours" % (w, h, colours))
-    replay = os.path.join(shots, "run.replay")
-    saved = dai.ok("replay.save", out=replay)
-    again = dai.ok("replay.run", file=replay, project=project)
-    check(again.get("checksum") == saved.get("checksum"), "replay reproduces the run")
 
     sheet = os.path.join(shots, "sheet.png")
     dai.ok("sim.start", project=project)
@@ -347,6 +347,9 @@ def main():
         ship(dai, project, tmp)
         models(dai, tmp)
         textures(dai, tmp)
+        history_checks(dai, check, tmp)
+        kit_checks(dai, check, tmp)
+        tool_checks(dai, check, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

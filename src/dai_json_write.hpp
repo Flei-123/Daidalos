@@ -1,7 +1,6 @@
-// JSON values the agent tool answers with. Parsing is daijson (src/dai_json.hpp);
-// this is the writing half.
-#ifndef DAI_AGENT_JSON_HPP
-#define DAI_AGENT_JSON_HPP
+// The writing half of daijson: state files of a run and the agent tool's answers.
+#ifndef DAI_JSON_WRITE_HPP
+#define DAI_JSON_WRITE_HPP
 
 #include "dai_json.hpp"
 #include "daidalos.h"
@@ -10,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace daiagent {
+namespace daijson {
 
 class Json {
 public:
@@ -33,7 +32,7 @@ public:
         Json j; j.type_ = RAW; j.text_ = already_json; return j;
     }
     static Json vec3(const dai_vec3 &v);
-    static Json from(const daijson::Value *v);
+    static Json from(const Value *v);
 
     Json &set(const std::string &key, Json value);
     Json &push(Json value);
@@ -49,6 +48,6 @@ private:
     std::vector<std::pair<std::string, Json>> members_;   // key unused in arrays
 };
 
-}  // namespace daiagent
+}  // namespace daijson
 
 #endif

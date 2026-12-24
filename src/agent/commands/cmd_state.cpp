@@ -48,7 +48,7 @@ Result state_query(const Args &args) {
         if (dai_doc_get(doc, id, &r) == DAI_OK && wanted(args, r)) nodes.push(live_node(id, r, detail));
     }
     Json out = Json::object();
-    out.set("tick", current_tick()).set("checksum", state_checksum()).set("nodes", nodes);
+    out.set("tick", current_tick()).set("checksum", daigame::state_checksum()).set("nodes", nodes);
     return Result::success(out);
 }
 
@@ -90,9 +90,9 @@ void register_state_commands() {
                       { "nodes", ARRAY, false, "node names (default: moving and scripted nodes)" },
                       { "detail", BOOLEAN, false, "rotation and velocity too" } }),
                   state_query });
-    add_command({ "state.events", "Contacts and sound events of the run (newest last).",
+    add_command({ "state.events", "Contacts, sounds, progress, wins and losses of the run (newest last).",
                   join_params(session_params(), {
-                      { "kind", STRING, false, "contact or audio" },
+                      { "kind", STRING, false, "contact, audio, progress, win or lose" },
                       { "since", INTEGER, false, "from this tick on" },
                       { "limit", INTEGER, false, "at most this many (default 50)" } }),
                   state_events });

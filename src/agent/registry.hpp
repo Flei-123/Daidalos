@@ -14,12 +14,14 @@
 #ifndef DAI_AGENT_REGISTRY_HPP
 #define DAI_AGENT_REGISTRY_HPP
 
-#include "json.hpp"
+#include "dai_json_write.hpp"
 
 #include <string>
 #include <vector>
 
 namespace daiagent {
+
+using daijson::Json;
 
 // Stable: scripts and agents branch on these strings.
 namespace code {

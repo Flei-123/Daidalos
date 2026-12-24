@@ -61,17 +61,29 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 
 ## perf
 
-Steps and renders N ticks and reports time, draw calls, triangles, memory.
+Steps and renders N ticks: time, draw calls, triangles, memory; judges <scene>.budget.json.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+
+## playtest
+
+A bot plays the scene (goal, random, idle): stuck, too hard, too easy, errors, budget.
+
+- `project` (string): project directory
+- `scene` (string): scene inside the project
+- `ticks` (integer): longest run per style (default 3600)
+- `seed` (integer): seed of game and bot (default 1)
+- `styles` (array): of goal, random, idle (default all)
+- `out` (string): directory for a picture and a state file per finding
 
 ## project.create
 
@@ -93,6 +105,7 @@ Several moments of one run in a single contact sheet.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `out*` (string): PNG file to write
 - `camera` (string): game (default), fit (frames everything) or a node name
 - `eye` (array): [x,y,z] camera position override
@@ -117,6 +130,7 @@ One clean picture, optionally after stepping.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `out*` (string): PNG file to write
 - `camera` (string): game (default), fit (frames everything) or a node name
 - `eye` (array): [x,y,z] camera position override
@@ -130,19 +144,6 @@ One clean picture, optionally after stepping.
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
-
-## replay.run
-
-Runs a saved replay again and compares the checksum.
-
-- `file*` (string): replay file
-- `project` (string): project directory
-
-## replay.save
-
-Writes the inputs of the current run and its end checksum.
-
-- `out*` (string): replay file (JSON)
 
 ## scene.add
 
@@ -209,6 +210,7 @@ Runs JavaScript in the running game (same API as behaviours); returns the value.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `code*` (string): JavaScript source
 
 ## script.write
@@ -221,6 +223,12 @@ Writes a behaviour file and optionally attaches it to a node.
 - `source*` (string): file contents
 - `attach` (any): node name or id that gets the behaviour
 
+## sim.seek
+
+Goes to a tick of the running game; backwards replays it from the start.
+
+- `tick*` (integer): target tick
+
 ## sim.start
 
 Loads the scene and runs every behaviour's init(). Deterministic.
@@ -228,14 +236,16 @@ Loads the scene and runs every behaviour's init(). Deterministic.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 
 ## sim.step
 
-Advances exactly N physics ticks (starts the run if needed).
+Runs exactly N ticks (starts the run if needed); a hit stop holds the world for some of them.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `ticks` (integer): number of ticks (default 1)
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
@@ -252,17 +262,27 @@ Script errors of the run with file and line.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 
 ## state.events
 
-Contacts and sound events of the run (newest last).
+Contacts, sounds, progress, wins and losses of the run (newest last).
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
-- `kind` (string): contact or audio
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `kind` (string): contact, audio, progress, win or lose
 - `since` (integer): from this tick on
 - `limit` (integer): at most this many (default 50)
+
+## state.load
+
+Rebuilds a saved run and goes on from there, also after a code change.
+
+- `file*` (string): state file
+- `project` (string): project directory
+- `verify` (boolean): fail when the checksum differs from the saved one
 
 ## state.query
 
@@ -271,8 +291,22 @@ Positions in the running game, with a state checksum.
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
 - `nodes` (array): node names (default: moving and scripted nodes)
 - `detail` (boolean): rotation and velocity too
+
+## state.save
+
+Writes the run up to now (seed, inputs, checksum) to a file.
+
+- `out*` (string): state file (JSON)
+
+## style.check
+
+Lists what breaks <project>/style.json: palette, sun, sizes, texel density.
+
+- `project` (string): project directory
+- `scene` (string): scene inside the project
 
 ## texture.bake
 

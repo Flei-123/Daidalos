@@ -25,14 +25,16 @@ Every answer is one JSON object: `{"ok":true,"data":{...}}` or
 `dai serve` reads one request per line and keeps the running game between
 requests (`sim.start`, `sim.step`, `state.query`, `render.shot`). One-shot
 commands start and drop their own session. Runs are deterministic: seeded
-`Math.random`, a tick-based `Date.now` and scripted input, so `replay.save` and
-`replay.run` must reach the same state checksum.
+`Math.random`, a tick-based `Date.now` and recorded input, so `sim.seek` and
+`state.load` land on the same state checksum (behaviour API, playtest bot,
+budget and style: [GAME_API.md](GAME_API.md)).
 
     scene.add ...            build the scene
     script.write ...         give a node a behaviour
     sim.step ticks=60 hold=["d"]
     state.query / state.events / state.errors
     render.shot / render.sheet
+    playtest out=findings    a bot plays it; sim.seek / state.load to the finding
     check                    run <project>/checks/*.json
     export out=/tmp/out      the finished game
 

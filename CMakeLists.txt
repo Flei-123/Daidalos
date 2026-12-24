@@ -205,7 +205,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
     file(GLOB DAI_GAME_SOURCES src/game/*.cpp)
     add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
-      src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp)
+      src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp)
     target_include_directories(daidalos_game PUBLIC include src/game PRIVATE src extern/quickjs)
     target_compile_definitions(daidalos_game PUBLIC DAI_WITH_SCRIPT)
     target_compile_options(daidalos_game PRIVATE ${DAI_FLAGS})

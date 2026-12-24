@@ -40,11 +40,6 @@ std::string default_scene(const std::string &project, std::string *error) {
     return path;
 }
 
-void fnv(uint64_t *hash, const void *data, size_t n) {
-    const unsigned char *bytes = (const unsigned char *)data;
-    for (size_t i = 0; i < n; ++i) { *hash ^= bytes[i]; *hash *= 1099511628211ull; }
-}
-
 }  // namespace
 
 Session &session() { return g_session; }
@@ -76,7 +71,8 @@ void stop_session() {
     g_session = Session();
 }
 
-Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_t height) {
+Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_t height,
+                     const std::string &feel) {
     stop_session();
     if (dai_vfs_mount_dir(ref.project.c_str(), 0) != DAI_OK)
         return Result::fail(code::PROJECT, dai_vfs_last_error());
@@ -92,8 +88,9 @@ Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_
     options.height = height;
     options.render = true;
     options.load_audio = true;
-    options.deterministic = true;
     options.seed = seed;
+    options.record_events = true;
+    options.feel = feel;
     std::string error;
     bool started = daigame::start(options, &error);
     if (!started && error.rfind("renderer failed", 0) == 0) {
@@ -116,7 +113,7 @@ Result ensure_session(const Args &args) {
     Result resolved = resolve_scene(args, &ref);
     if (!resolved.ok) return resolved;
     if (g_session.running && g_session.ref.path() == ref.path()) return Result();
-    return start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0);
+    return start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"));
 }
 
 Param effects_param() {
@@ -132,44 +129,19 @@ Result apply_effects(const Args &args) {
 
 uint64_t current_tick() { return dai_current_tick(daigame::world()); }
 
-void apply(const Recorded &input) {
-    switch (input.kind) {
-    case Recorded::KEY:
-        daigame::set_key(input.text.c_str(), input.down);
-        break;
-    case Recorded::MOUSE:
-        daigame::set_mouse(input.dx, input.dy, input.buttons);
-        break;
-    case Recorded::EVAL: {
-        std::string json, error;
-        daigame::eval(input.text, &json, &error);
-        break;
-    }
-    }
-    g_session.recording.push_back(input);
-}
-
-std::string state_checksum() {
-    uint64_t hash = 1469598103934665603ull;
-    const uint64_t physics = dai_checksum(daigame::world());
-    fnv(&hash, &physics, sizeof(physics));
-    const dai_doc *doc = daigame::document();
-    std::vector<dai_node> nodes(dai_doc_count(doc));
-    if (!nodes.empty()) dai_doc_nodes(doc, nodes.data(), (uint32_t)nodes.size());
-    for (dai_node n : nodes) {
-        dai_vec3 pos{};
-        dai_quat rot{ 0, 0, 0, 1 };
-        daigame::live_transform(n, &pos, &rot);
-        fnv(&hash, &pos, sizeof(pos));
-        fnv(&hash, &rot, sizeof(rot));
-    }
-    char text[20];
-    std::snprintf(text, sizeof(text), "%016llx", (unsigned long long)hash);
-    return text;
+Json goal_json() {
+    const daigame::Goal &goal = daigame::goal();
+    const char *const NAMES[] = { "running", "won", "lost" };
+    Json out = Json::object();
+    out.set("outcome", NAMES[(int)goal.outcome]).set("progress", goal.progress);
+    if (!goal.reason.empty()) out.set("reason", goal.reason);
+    return out;
 }
 
 Json new_errors() {
     const std::vector<daigame::ScriptError> &all = daigame::script_errors();
+    // A rewind starts the list over.
+    if (g_session.errors_reported > all.size()) g_session.errors_reported = 0;
     Json list = Json::array();
     for (size_t i = g_session.errors_reported; i < all.size(); ++i) {
         const daigame::ScriptError &e = all[i];

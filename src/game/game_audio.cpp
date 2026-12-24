@@ -8,11 +8,10 @@ namespace {
 double audio_play(const char *event, const double *pos, double volume, double pitch, void *) {
     State &g = state();
     if (!event || !*event) return 0;
-    // Only replayable runs keep a history; a shipped game would grow it forever.
-    if (g.options.deterministic)
+    if (g.options.record_events)
         g.events.push_back(Event{ dai_current_tick(g.world), "audio", event, "",
                                   (float)(volume > 0 ? volume : 1.0) });
-    if (!g.audio) return 0;
+    if (!g.audio || !g.feel.sound || g.run.replaying) return 0;
     dai_audio_event ev{};
     std::snprintf(ev.name, sizeof(ev.name), "%s", event);
     ev.volume = (float)(volume > 0 ? volume : 1.0);

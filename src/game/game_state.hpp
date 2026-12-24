@@ -3,6 +3,8 @@
 #define DAI_GAME_STATE_HPP
 
 #include "game.hpp"
+#include "timeline.hpp"
+#include "dai_particles.h"
 
 #include "dai_audio.h"
 #include "dai_doc.h"
@@ -43,6 +45,9 @@ struct Input {
     double mouse_dx = 0, mouse_dy = 0;
     int mouse_buttons = 0;
     int mouse_have = 0, mouse_last_x = 0, mouse_last_y = 0;
+    // Window keys that were down while a save loaded: ignored until released,
+    // or the key that asked for the load would ask again on the first tick.
+    std::set<std::string> held_back;
 };
 
 struct RunningScript {
@@ -63,6 +68,27 @@ struct MaterialCache {
 struct LightCache {
     std::vector<dai_node> nodes;
     uint64_t frame = 0;
+};
+
+struct Shake {
+    float strength = 0;         // metres at the start
+    int ticks = 0, left = 0;
+};
+
+// Everything that starts over with a run. Reset as a whole by unload_run().
+struct Run {
+    Goal goal;
+    int freeze = 0;             // hit stop: ticks still to skip
+    Shake shake;
+    std::string save_request, load_request;     // handled between two ticks
+    bool restart_request = false;
+    double accumulator = 0;
+    bool replaying = false;     // fast forwarding: no sound, no save or load
+    bool playing = false;       // behaviours have started
+};
+
+struct Feel {
+    bool shake = true, hitstop = true, particles = true, sound = true;
 };
 
 struct State {
@@ -102,6 +128,12 @@ struct State {
     LightCache lights;
     PhaseTimes times;
 
+    Run run;
+    Feel feel;
+    dai_particles *particles = nullptr;
+    Timeline timeline;
+    std::map<std::string, std::string> store_origin;    // script store when the run began
+
     std::vector<ScriptError> errors;
     std::vector<Event> events;
     dai_script *console = nullptr;   // the eval() context
@@ -128,7 +160,30 @@ const dai_script_play_host *play_host();
 const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
 const dai_script_fx_host *fx_host();
-void poll_mouse();
+const dai_script_game_host *game_host();
+void sample_window();                   // window keys and mouse become inputs
+void apply_due_inputs();
+
+bool load_run(std::string *error);      // world, scene and, once playing, behaviours
+void finish_load();                     // after the renderer exists or was kept
+void unload_run();
+void handle_requests();                 // game.save() / load() / restart()
+void hold_back_window_keys();
+void restart_fresh();                   // the level again, with an empty history
+void fast_forward(uint64_t tick);
+
+std::map<std::string, std::string> read_store(const std::string &dir);
+void write_store(const std::string &dir, const std::map<std::string, std::string> &values);
+
+void parse_feel(const std::string &text);
+bool consume_freeze();                  // true: this tick stands still
+void advance_feel(double dt);
+void game_shake(double strength, int ticks);
+void game_freeze(int ticks);
+void game_burst(const char *preset, dai_vec3 position);
+dai_vec3 shake_offset();
+void draw_particles(const Camera &camera);
+void release_blockouts();
 
 void open_audio();
 void close_audio();
