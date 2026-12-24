@@ -134,7 +134,8 @@ Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026.
 Hall: moving camera, 150 frames. Scenes: `examples/graphics_target`, fixed
 camera, 100 frames. Median of three runs, `before` and after in turns; `before`
 is a6e6483: 4x multisampling at every level, one frame at a time, a copy of
-every picture for the CPU.
+every picture for the CPU. After: the RTX 3060 at 28bd2a5; the commit of the
+iGPU runs was not noted, they were made on the branch shortly before.
 
 | Ryzen 7 5825U (Radeon iGPU) | low | medium | high | ultra |
 |---|---|---|---|---|
@@ -146,9 +147,16 @@ every picture for the CPU.
 | street_night | 4.4 | 9.4 | 10.0 | 14.1 |
 
 `medium` costs more than `high` in the hall and indoors: it still shades with 4x
-multisampling, `high` averages frames instead. The RTX 3060 has only been
-measured before this change (hall 1.1 / 1.9 / 2.0 / 2.4, interior 1.7 / 2.4 /
-2.5 / 2.5, street_night 2.1 / 2.9 / 4.2 / 4.5).
+multisampling, `high` averages frames instead.
+
+| RTX 3060 | low | medium | high | ultra |
+|---|---|---|---|---|
+| hall, before | 1.1 | 1.8 | 1.9 | 2.3 |
+| hall | 0.4 | 0.8 | 0.9 | 1.2 |
+| interior, before | 1.8 | 2.6 | 2.6 | 2.6 |
+| interior | 0.4 | 0.9 | 0.9 | 0.9 |
+| street_night, before | 2.3 | 3.4 | 4.2 | 4.9 |
+| street_night | 0.6 | 1.1 | 1.4 | 1.8 |
 
 `tests/test_effects.cpp` holds each of these, and that the picture without
 effects is still the one from before they existed.
@@ -159,7 +167,7 @@ per pass (`dai_render_gpu_pass`; `dai perf` answers with `gpu_pass_ms`).
 
 ### What each pass costs
 
-GPU milliseconds at `high`, same runs as above, before -> after:
+GPU milliseconds at `high` on the Radeon iGPU, same runs as above, before -> after:
 
 | pass | hall | interior | street_night |
 |---|---|---|---|

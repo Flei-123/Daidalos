@@ -89,7 +89,7 @@ action daidalos.model_render write "Photographs a .glb from several sides, or fr
   arg effects string optional "render effects for this call, e.g. 'quality=high occlusion=gtao depth_of_field=on'"
   returns text string "The command's JSON answer"
 
-action daidalos.perf write "Steps and renders N ticks: time, draw calls, triangles, memory; judges <scene>.budget.json."
+action daidalos.perf write "Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json."
   arg project string optional "project directory (default: the running one, DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
   arg seed int optional "random seed of a newly started run (default 1)"
