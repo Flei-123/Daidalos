@@ -35,6 +35,10 @@ public:
     bool draw(const StageShot &shot, std::vector<uint8_t> &rgba);
 
     const dai_model *model() const { return model_; }
+    // Of the last picture; -1 when the device cannot measure it.
+    double gpu_ms() const { return dai_render_last_gpu_ms(renderer_); }
+    // Everything on the stage, which has no pictures of its own.
+    double texture_mb() const { return (double)dai_render_texture_bytes(renderer_) / (1024.0 * 1024.0); }
     uint32_t width() const { return dai_render_width(renderer_); }
     uint32_t height() const { return dai_render_height(renderer_); }
 

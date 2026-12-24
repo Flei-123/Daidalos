@@ -89,7 +89,8 @@ Result film(ModelStage &stage, const std::vector<StageShot> &shots, const Args &
         clips.push(dai_model_animation_at(stage.model(), i).name);
     Json out = Json::object();
     out.set("image", args.str("out")).set("pictures", (int)shots.size()).set("columns", sheet.columns)
-       .set("triangles", info.triangles).set("joints", info.joints).set("clips", clips);
+       .set("triangles", info.triangles).set("joints", info.joints).set("clips", clips)
+       .set("texture_mb", stage.texture_mb()).set("gpu_ms", stage.gpu_ms());
     return Result::success(out);
 }
 

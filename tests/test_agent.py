@@ -242,6 +242,8 @@ def models(dai, out_dir):
         dai.ok("model.render", model=glb, out=sheet, width=96, height=72, clip="flap", frames=2)
         dai.error("E_NOT_FOUND", "model.render", model=glb, out=sheet, clip="walk")
         plain = dai.ok("model.render", model=glb, out=sheet, width=96, height=72)
+        check(plain["texture_mb"] > 0 and "gpu_ms" in plain,
+              "model.render says what the model costs: %.3f MB, %s ms" % (plain["texture_mb"], plain.get("gpu_ms")))
         before = open(sheet, "rb").read()
         dai.ok("model.render", model=glb, out=sheet, width=96, height=72, effects="quality=high")
         check(plain["triangles"] == built["triangles"] and open(sheet, "rb").read() != before,
