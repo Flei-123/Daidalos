@@ -64,7 +64,7 @@ dai_model *asset_model(const std::string &file) {
 uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *) {
     if (!path || !*path) return 0;
     std::string sel;
-    std::string file = strip_selector(path, &sel);
+    const std::string file = "assets/" + strip_selector(path, &sel);     // nodes name it below assets/
     dai_model *m = asset_model(file);
     if (!m) return 0;
 

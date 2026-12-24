@@ -15,6 +15,7 @@ import zlib
 from agent_history import history_checks
 from agent_kit import kit_checks
 from agent_light import light_checks
+from agent_models import FLAPPER, model_checks
 from agent_tools import tool_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -241,51 +242,6 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
-FLAPPER = {
-    "name": "flapper",
-    "materials": {"skin": {"color": [0.2, 0.5, 0.2]}},
-    "skeleton": [{"name": "root", "pos": [0, 0.6, 0], "radius": 0.3},
-                 {"name": "arm_l", "parent": "root", "pos": [0.8, 0.8, 0], "radius": 0.1}],
-    "parts": [{"name": "body", "material": "skin", "shape": {"type": "body", "cell": 0.05}}],
-    "clips": [{"name": "flap", "duration": 1.0,
-               "tracks": [{"joint": "arm_l", "wave": {"axis": [0, 0, 1], "degrees": 30, "period": 1}}]}],
-    "bake": {"size": 64, "ao_rays": 0},
-}
-
-
-def models(dai, out_dir):
-    recipe = os.path.join(out_dir, "flapper.json")
-    with open(recipe, "w") as f:
-        json.dump(FLAPPER, f)
-    glb = os.path.join(out_dir, "flapper.glb")
-    built = dai.ok("model.build", recipe=recipe, out=glb)
-    check(built.get("joints") == 3 and built.get("triangles", 0) > 0, "model.build reports: %s" % built)
-    checked = dai.ok("model.check", model=glb)
-    check('"clean": false' not in json.dumps(checked), "the built model is clean: %s" % checked)
-    sheet = os.path.join(out_dir, "flapper.png")
-    drawn = dai.raw("model.render", model=glb, out=sheet, width=96, height=72,
-                    views=[[30, 12], [200, 18]], columns=2)
-    if drawn["ok"]:
-        width, height, colours = png_pixels(sheet)
-        check((width, height) == (192, 72) and colours > 4,
-              "model.render draws the model: %dx%d, %d colours" % (width, height, colours))
-        dai.ok("model.render", model=glb, out=sheet, width=96, height=72, clip="flap", frames=2)
-        dai.error("E_NOT_FOUND", "model.render", model=glb, out=sheet, clip="walk")
-        plain = dai.ok("model.render", model=glb, out=sheet, width=96, height=72)
-        check(plain["texture_mb"] > 0 and "gpu_ms" in plain,
-              "model.render says what the model costs: %.3f MB, %s ms" % (plain["texture_mb"], plain.get("gpu_ms")))
-        before = open(sheet, "rb").read()
-        dai.ok("model.render", model=glb, out=sheet, width=96, height=72, effects="quality=high")
-        check(plain["triangles"] == built["triangles"] and open(sheet, "rb").read() != before,
-              "effects change the picture of a model")
-        dai.error("E_BAD_PARAM", "model.render", model=glb, out=sheet, effects="quality=lots")
-    else:
-        check(False, "model.render -> %s" % drawn.get("error"))
-    with open(recipe, "w") as f:
-        f.write("{}")
-    dai.error("E_BAD_PARAM", "model.build", recipe=recipe, out=glb)
-
-
 def textures(dai, out_dir):
     assets = os.path.join(out_dir, "surfaces", "assets")
     os.makedirs(assets)
@@ -395,7 +351,7 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
-        models(dai, tmp)
+        model_checks(dai, check, tmp, png_samples)
         textures(dai, tmp)
         asset_library(dai, tmp)
         history_checks(dai, check, tmp)
