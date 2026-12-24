@@ -49,7 +49,7 @@ dai_texture speckle(dai_renderer *r, unsigned seed) {
         px[i] = px[i + 1] = px[i + 2] = v;
         px[i + 3] = 255;
     }
-    return dai_render_texture_create(r, px.data(), TEXTURE_EDGE, TEXTURE_EDGE, 1, 1);
+    return dai_render_texture_create(r, px.data(), TEXTURE_EDGE, TEXTURE_EDGE, DAI_TEXTURE_COLOR_MAP);
 }
 
 bool add_terrain(dai_renderer *r, const std::vector<float> &heights) {
