@@ -45,6 +45,11 @@ double median(std::vector<double> v) {
 bool render(dai_renderer *r, const Options &o) {
     const float kWalkPerFrame = 0.02f;
     hall::Scene scene = hall::build(r);
+    hall::set_view(r, &scene);
+    if (!hall::take_reflections(r, scene)) {
+        std::fprintf(stderr, "reflections failed: %s\n", dai_render_last_error(r));
+        return false;
+    }
     std::vector<double> gpu, all;
     for (int i = 0; i <= o.frames; ++i) {
         hall::set_view(r, &scene, o.walk ? kWalkPerFrame * (float)(i % 120) : 0.0f);

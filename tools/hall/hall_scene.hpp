@@ -20,6 +20,10 @@ Scene build(dai_renderer *r);
 // metres down the hall; 0 is the reference view.
 void set_view(dai_renderer *r, Scene *scene, float travel = 0.0f);
 
+// Takes the picture that mirrors, brass and marble reflect, lit by the wall
+// lamps. Call set_view() before, for the rest of the light, and again after it.
+bool take_reflections(dai_renderer *r, const Scene &scene);
+
 } // namespace hall
 
 #endif

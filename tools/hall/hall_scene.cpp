@@ -1,4 +1,5 @@
 #include "hall_scene.hpp"
+#include "dai_reflection_probes.h"
 #include "marble.hpp"
 
 #include <cmath>
@@ -40,10 +41,8 @@ Materials create_materials(dai_renderer *r) {
     d = plain({ 0.80f, 0.58f, 0.28f }, 0.35f, 1.0f);
     m.brass = dai_render_material_create(r, &d);
     d = plain({ 0.92f, 0.93f, 0.95f }, 0.03f, 1.0f);
-    d.mirror = 1.0f;
     m.mirror = dai_render_material_create(r, &d);
     d = plain({ 0.02f, 0.03f, 0.035f }, 0.04f);
-    d.mirror = 1.0f;
     m.glass = dai_render_material_create(r, &d);
     d = plain({ 0.9f, 0.8f, 0.6f }, 0.6f);
     d.emissive = { 5.0f, 3.0f, 1.4f };
@@ -157,6 +156,13 @@ void set_view(dai_renderer *r, Scene *s, float travel) {
     flash.position = { eye.x + 0.32f, eye.y - 0.35f, eye.z };
     flash.direction = { target.x - flash.position.x, 0.75f - flash.position.y, target.z + 1.2f - flash.position.z };
     dai_render_lights(r, s->lights.data(), (uint32_t)s->lights.size());
+}
+
+bool take_reflections(dai_renderer *r, const Scene &s) {
+    dai_render_lights(r, s.lights.data() + 1, (uint32_t)s.lights.size() - 1);   // the flashlight moves
+    const dai_reflection_probe hall_box = { { 0, kHeight * 0.5f, -kLength * 0.5f }, { 0, 0, 0, 1 },
+                                            { 2 * kHalfWidth, kHeight, kLength } };
+    return dai_render_reflection_probes(r, &hall_box, 1, s.instances.data(), (uint32_t)s.instances.size()) == DAI_OK;
 }
 
 } // namespace hall
