@@ -1,0 +1,207 @@
+{
+  "name": "explorer",
+  "skeleton": [
+    { "name": "hips", "pos": [0, 1.0, 0], "radius": 0.15 },
+    { "name": "spine", "parent": "hips", "pos": [0, 1.18, 0], "radius": 0.145 },
+    { "name": "chest", "parent": "spine", "pos": [0, 1.42, -0.01], "radius": 0.16 },
+    { "name": "neck", "parent": "chest", "pos": [0, 1.58, -0.01], "radius": 0.075 },
+    { "name": "head", "parent": "neck", "pos": [0, 1.75, 0.01], "radius": 0.1 },
+
+    { "name": "thigh_l", "parent": "hips", "pos": [0.1, 0.94, 0], "radius": 0.115 },
+    { "name": "knee_l", "parent": "thigh_l", "pos": [0.115, 0.52, 0.015], "radius": 0.08 },
+    { "name": "ankle_l", "parent": "knee_l", "pos": [0.12, 0.12, -0.02], "radius": 0.065 },
+    { "name": "toe_l", "parent": "ankle_l", "pos": [0.13, 0.045, 0.12], "radius": 0.045 },
+    { "name": "toe_tip_l", "parent": "toe_l", "pos": [0.135, 0.045, 0.2], "radius": 0.04 },
+
+    { "name": "shoulder_l", "parent": "chest", "pos": [0.21, 1.47, -0.01], "radius": 0.085 },
+    { "name": "elbow_l", "parent": "shoulder_l", "pos": [0.36, 1.22, -0.02], "radius": 0.06 },
+    { "name": "wrist_l", "parent": "elbow_l", "pos": [0.475, 0.995, 0.03], "radius": 0.05 },
+    { "name": "hand_l", "parent": "wrist_l", "pos": [0.52, 0.9, 0.055], "radius": 0.045 }
+  ],
+
+  "materials": {
+    "suit": {
+      "layers": [
+        { "texture": "textures/canvas.daitex", "along": [
+          ["hips", "spine", "chest", "neck"], ["ankle_l", "knee_l", "thigh_l"], ["wrist_l", "elbow_l", "shoulder_l"] ] },
+        { "color": [0.075, 0.08, 0.085], "roughness": 0.8, "mask": { "lines": { "mirror": true, "width": 0.075, "soft": 0.004, "paths": [
+          [["knee_l", 0, 0.05, 0.1], ["knee_l", 0, -0.05, 0.1]], [["elbow_l", 0.02, 0.02, -0.06], ["elbow_l", 0.05, -0.03, -0.06]] ] } } },
+        { "color": [0.62, 0.6, 0.55], "mask": { "height": [1.335, 1.338], "within": [[-0.21, 1.3, -0.4], [0.21, 1.375, 0.4]], "soft": 0.003 } },
+        { "color": [0.09, 0.04, 0.015], "strength": 0.8, "raise": -0.004, "mask": { "lines": { "axis": "z", "width": 0.0015, "soft": 0.003, "paths": [
+          [[0, 1.56, 0], [0, 1.02, 0]] ] } } },
+        { "color": [0.09, 0.04, 0.015], "strength": 0.6, "raise": -0.003, "mask": { "lines": { "axis": "x", "width": 0.0015, "soft": 0.003, "paths": [
+          [[0, 0.98, 0.0], [0, 0.5, 0.012], [0, 0.18, -0.02]] ] } } }
+      ]
+    },
+    "leather": { "layers": [ { "texture": "textures/leather.daitex", "tint": [0.55, 0.6, 0.7] } ] },
+    "rubber": { "color": [0.03, 0.03, 0.032], "roughness": 0.85 },
+    "shell": {
+      "color": [0.62, 0.61, 0.57], "roughness": 0.4,
+      "layers": [
+        { "color": [0.42, 0.39, 0.33], "roughness": 0.65, "strength": 0.7, "mask": { "noise_scale": 0.12, "noise": [0.5, 0.75] } },
+        { "color": [0.5, 0.2, 0.05], "roughness": 0.45, "mask": { "lines": { "axis": "y", "width": 0.018, "soft": 0.001, "paths": [ [[0, 0, -0.4], [0, 0, 0.4]] ] } } }
+      ]
+    },
+    "metal": { "color": [0.5, 0.5, 0.5], "roughness": 0.35, "metallic": 1 },
+    "visor": { "gradient": [[0.012, 0.018, 0.022], [0.012, 0.018, 0.022]], "roughness": 0.05 },
+    "lamp": { "gradient": [[0.9, 0.85, 0.7], [0.95, 0.9, 0.75]], "roughness": 0.2, "emissive": [0.6, 0.5, 0.3] }
+  },
+
+  "parts": [
+    {
+      "name": "suit", "material": "suit", "triangles": 7000,
+      "bind": ["hips", "spine", "chest", "neck", "thigh_l", "knee_l", "shoulder_l", "elbow_l"],
+      "shape": {
+        "type": "body", "cell": 0.0095, "blend": 0.05,
+        "bones": ["spine", "chest", "neck", "thigh_l", "knee_l", "ankle_l", "shoulder_l", "elbow_l", "wrist_l",
+                  "thigh_r", "knee_r", "ankle_r", "shoulder_r", "elbow_r", "wrist_r"],
+        "nodes": [
+          { "shape": "ellipsoid", "at": ["chest", 0, -0.02, 0], "radii": [0.21, 0.19, 0.145], "smooth": 0.06 },
+          { "shape": "ellipsoid", "at": ["hips", 0, -0.03, 0], "radii": [0.185, 0.13, 0.145], "smooth": 0.05 },
+          { "shape": "muscle", "a": ["hips", 0.06, -0.06, -0.06], "b": ["knee_l", 0, 0.1, -0.02], "radius": 0.11, "smooth": 0.05, "mirror": true },
+          { "shape": "muscle", "a": ["thigh_l", 0.02, 0.0, 0.03], "b": ["knee_l", 0, 0.02, 0.02], "radius": 0.105, "smooth": 0.04, "mirror": true },
+          { "shape": "muscle", "a": ["knee_l", 0, 0.02, -0.03], "b": ["ankle_l", 0, 0.05, -0.02], "radius": 0.085, "smooth": 0.03, "mirror": true },
+          { "shape": "ellipsoid", "at": ["ankle_l", 0, 0.09, 0], "radii": [0.085, 0.045, 0.09], "smooth": 0.02, "mirror": true },
+          { "shape": "muscle", "a": ["neck", 0.03, -0.02, -0.02], "b": ["shoulder_l", 0.05, -0.03, 0], "radius": 0.075, "smooth": 0.05, "mirror": true },
+          { "shape": "muscle", "a": ["shoulder_l", 0.01, 0.0, 0.0], "b": ["elbow_l", 0, 0.03, 0.01], "radius": 0.088, "smooth": 0.04, "mirror": true },
+          { "shape": "muscle", "a": ["elbow_l", 0.0, 0.0, 0], "b": ["wrist_l", 0, 0, 0], "radius": 0.07, "smooth": 0.03, "mirror": true },
+          { "shape": "capsule", "a": ["knee_l", -0.02, 0.02, 0.065], "b": ["knee_l", 0.02, 0.02, 0.065], "radius": 0.035, "smooth": 0.03, "mirror": true },
+          { "shape": "box", "at": [0, 0.06, 0], "half": [0.4, 0.115, 0.3], "op": "subtract", "smooth": 0.012 }
+        ]
+      }
+    },
+    {
+      "name": "boots", "material": "leather", "mirror": true, "triangles": 1300,
+      "bind": ["knee_l", "ankle_l", "toe_l"],
+      "shape": {
+        "type": "sdf", "cell": 0.007, "blend": 0.03,
+        "nodes": [
+          { "shape": "capsule", "a": ["ankle_l", 0, 0.1, 0], "b": ["ankle_l", 0, -0.03, -0.005], "radius": 0.07, "radius_end": 0.062 },
+          { "shape": "ellipsoid", "at": ["ankle_l", 0.005, -0.055, 0.06], "radii": [0.056, 0.06, 0.13], "smooth": 0.05 },
+          { "shape": "ellipsoid", "at": ["toe_l", 0.003, 0.005, 0.035], "radii": [0.057, 0.045, 0.075], "smooth": 0.03 },
+          { "shape": "box", "at": ["ankle_l", 0, 0.17, 0], "half": [0.2, 0.06, 0.2], "op": "subtract", "smooth": 0.01 },
+          { "shape": "box", "at": ["ankle_l", 0, -0.15, 0.1], "half": [0.2, 0.05, 0.3], "op": "subtract", "smooth": 0.005 }
+        ]
+      }
+    },
+    {
+      "name": "soles", "material": "rubber", "mirror": true, "triangles": 360, "follow": ["boots"],
+      "shape": {
+        "type": "sdf", "cell": 0.007,
+        "nodes": [ { "shape": "hull", "axis": "y", "stations": [
+          { "at": 0.0, "outline": [[0.085, -0.075], [0.122, -0.092], [0.158, -0.07], [0.168, 0.0], [0.188, 0.11], [0.168, 0.2], [0.132, 0.222], [0.096, 0.195], [0.078, 0.1], [0.082, 0.0]] },
+          { "at": 0.028, "outline": [[0.08, -0.08], [0.122, -0.098], [0.163, -0.075], [0.172, 0.0], [0.193, 0.11], [0.172, 0.204], [0.132, 0.227], [0.092, 0.199], [0.073, 0.1], [0.077, 0.0]] } ] } ]
+      }
+    },
+    {
+      "name": "gloves", "material": "leather", "mirror": true, "triangles": 1100,
+      "bind": ["elbow_l", "wrist_l"],
+      "shape": {
+        "type": "sdf", "cell": 0.0055, "blend": 0.016,
+        "nodes": [
+          { "shape": "capsule", "a": ["wrist_l", -0.022, 0.045, -0.01], "b": ["wrist_l", 0.004, -0.01, 0.003], "radius": 0.068, "radius_end": 0.05 },
+          { "shape": "ellipsoid", "at": ["hand_l", 0, 0.0, 0], "radii": [0.03, 0.056, 0.05], "rotate": [0, 0, 25] },
+          { "shape": "capsule", "a": ["hand_l", 0.018, -0.035, 0.035], "b": ["hand_l", 0.034, -0.1, 0.05], "radius": 0.0165, "radius_end": 0.014, "smooth": 0.01 },
+          { "shape": "capsule", "a": ["hand_l", 0.02, -0.04, 0.012], "b": ["hand_l", 0.036, -0.112, 0.018], "radius": 0.017, "radius_end": 0.0145, "smooth": 0.01 },
+          { "shape": "capsule", "a": ["hand_l", 0.02, -0.038, -0.012], "b": ["hand_l", 0.034, -0.105, -0.014], "radius": 0.0165, "radius_end": 0.014, "smooth": 0.01 },
+          { "shape": "capsule", "a": ["hand_l", 0.016, -0.03, -0.034], "b": ["hand_l", 0.028, -0.085, -0.042], "radius": 0.015, "radius_end": 0.013, "smooth": 0.01 },
+          { "shape": "capsule", "a": ["hand_l", -0.005, 0.015, 0.035], "b": ["hand_l", -0.004, -0.035, 0.078], "radius": 0.018, "radius_end": 0.015 }
+        ]
+      }
+    },
+    {
+      "name": "straps", "material": "rubber", "mirror": true, "follow": ["suit"], "reach": 0.12,
+      "shape": { "type": "loft", "on_surface": true, "direction": [0, 1, 1], "lift": 0.002, "radius": [[0, 0.02, 0.008], [1, 0.02, 0.008]], "segments": 8, "rings": 32,
+        "path": [[0.105, 1.5, -0.17], [0.11, 1.55, -0.05], [0.118, 1.5, 0.06], [0.128, 1.36, 0.12], [0.15, 1.2, 0.1]] }
+    },
+    {
+      "name": "helmet", "material": "shell", "rigid": "head", "triangles": 1800,
+      "shape": {
+        "type": "sdf", "cell": 0.007, "blend": 0.03,
+        "nodes": [
+          { "shape": "ellipsoid", "at": ["head", 0, 0.01, -0.01], "radii": [0.155, 0.165, 0.165] },
+          { "shape": "cylinder", "a": ["head", 0.13, 0.0, -0.01], "b": ["head", 0.172, 0.0, -0.01], "radius": 0.05, "round": 0.01, "smooth": 0.006, "mirror": true },
+          { "shape": "box", "at": ["head", 0, -0.2, 0], "half": [0.3, 0.06, 0.3], "op": "subtract", "smooth": 0.01 },
+          { "shape": "hull", "op": "subtract", "smooth": 0.006, "stations": [
+            { "at": 0.06, "outline": [[-0.105, 1.7], [0, 1.685], [0.105, 1.7], [0.122, 1.76], [0.1, 1.825], [0, 1.84], [-0.1, 1.825], [-0.122, 1.76]] },
+            { "at": 0.4, "outline": [[-0.105, 1.7], [0, 1.685], [0.105, 1.7], [0.122, 1.76], [0.1, 1.825], [0, 1.84], [-0.1, 1.825], [-0.122, 1.76]] } ] }
+        ]
+      }
+    },
+    {
+      "name": "visor", "material": "visor", "rigid": "head", "triangles": 400,
+      "shape": { "type": "sdf", "cell": 0.01, "nodes": [
+        { "shape": "ellipsoid", "at": ["head", 0, 0.01, -0.01], "radii": [0.146, 0.156, 0.156] } ] }
+    },
+    {
+      "name": "visor_rim", "material": "rubber", "rigid": "head",
+      "shape": { "type": "loft", "closed": true, "on_surface": true, "direction": [0, 0, 1], "radius": 0.007, "segments": 6, "rings": 48,
+        "path": [[0, 1.681, 0], [-0.107, 1.696, 0], [-0.127, 1.76, 0], [-0.103, 1.829, 0], [0, 1.844, 0], [0.103, 1.829, 0], [0.127, 1.76, 0], [0.107, 1.696, 0]] }
+    },
+    {
+      "name": "collar", "material": "metal", "follow": ["suit"], "reach": 0.2,
+      "shape": { "type": "loft", "closed": true, "path": [[0.112, 1.592, 0], [0, 1.585, 0.112], [-0.112, 1.592, 0], [0, 1.6, -0.115]], "radius": 0.017, "segments": 8, "rings": 32 }
+    },
+    {
+      "name": "backpack", "material": "shell", "rigid": "chest", "triangles": 1000,
+      "shape": {
+        "type": "sdf", "cell": 0.009, "blend": 0.015,
+        "nodes": [
+          { "shape": "box", "at": [0, 1.34, -0.235], "half": [0.15, 0.2, 0.075], "round": 0.04 },
+          { "shape": "capsule", "a": [0.165, 1.2, -0.225], "b": [0.165, 1.44, -0.225], "radius": 0.045, "smooth": 0.008, "mirror": true },
+          { "shape": "box", "at": [0, 1.42, -0.31], "half": [0.1, 0.07, 0.02], "round": 0.015, "smooth": 0.006 }
+        ]
+      }
+    },
+    {
+      "name": "belt", "material": "leather", "follow": ["suit"], "reach": 0.12,
+      "shape": { "type": "loft", "closed": true, "radius": [[0, 0.014, 0.026]], "segments": 8, "rings": 36,
+        "path": [[0.164, 1.09, 0], [0.12, 1.09, 0.115], [0, 1.085, 0.148], [-0.12, 1.09, 0.115], [-0.164, 1.09, 0], [-0.12, 1.09, -0.115], [0, 1.095, -0.148], [0.12, 1.09, -0.115]] }
+    },
+    {
+      "name": "pouches", "material": "leather", "follow": ["suit"], "reach": 0.12, "mirror": true, "at": [0.115, 1.045, 0.135], "rotate": [0, 38, 0],
+      "shape": { "type": "box", "size": [0.075, 0.09, 0.04], "modifiers": [ { "type": "bevel", "width": 0.01 } ] }
+    },
+    {
+      "name": "buckle", "material": "metal", "follow": ["suit"], "reach": 0.12, "at": [0, 1.085, 0.16],
+      "shape": { "type": "box", "size": [0.055, 0.045, 0.012], "modifiers": [ { "type": "bevel", "width": 0.004 } ] }
+    },
+    {
+      "name": "head_lamp", "material": "lamp", "rigid": "head", "mirror": true, "at": [0.158, 1.755, 0.048], "rotate": [90, 0, 0],
+      "shape": { "type": "lathe", "segments": 14, "profile": [[0, 0.01], [0.012, 0.008], [0.017, 0], [0.017, -0.03], [0, -0.03]] }
+    }
+  ],
+
+  "clips": [
+    {
+      "name": "walk",
+      "duration": 1.1,
+      "twin_phase": 0.5,
+      "tracks": [
+        { "joint": "thigh_l", "cycle": [ [0, -25, 0, 0], [0.12, -20, 0, 0], [0.3, -4, 0, 0], [0.48, 13, 0, 0], [0.6, 12, 0, 0], [0.73, -10, 0, 0], [0.87, -27, 0, 0] ] },
+        { "joint": "knee_l", "cycle": [ [0, 4, 0, 0], [0.12, 14, 0, 0], [0.3, 6, 0, 0], [0.48, 10, 0, 0], [0.6, 36, 0, 0], [0.73, 60, 0, 0], [0.87, 28, 0, 0] ] },
+        { "joint": "ankle_l", "cycle": [ [0, 4, 0, 0], [0.12, 6, 0, 0], [0.3, -2, 0, 0], [0.48, -10, 0, 0], [0.6, 4, 0, 0], [0.73, -10, 0, 0], [0.87, -4, 0, 0] ] },
+        { "joint": "toe_l", "cycle": [ [0, 0, 0, 0], [0.3, 0, 0, 0], [0.48, -14, 0, 0], [0.58, -28, 0, 0], [0.7, -4, 0, 0], [0.87, 0, 0, 0] ] },
+        { "joint": "shoulder_l", "cycle": [ [0, 22, 0, -19], [0.25, 3, 0, -17], [0.5, -20, 0, -19], [0.75, 3, 0, -17] ] },
+        { "joint": "elbow_l", "cycle": [ [0, -14, 0, 0], [0.5, -38, 0, 0] ] },
+        { "joint": "hips", "wave": [ { "axis": [0, 1, 0], "degrees": 5, "phase": 0.25 }, { "axis": [0, 0, 1], "degrees": 2.5, "phase": 0.9 } ],
+          "move": [ { "axis": [0, 1, 0], "metres": 0.018, "harmonic": 2, "phase": -0.3, "bias": -0.022 }, { "axis": [1, 0, 0], "metres": 0.018, "phase": 0 } ] },
+        { "joint": "spine", "wave": [ { "axis": [0, 1, 0], "degrees": 5, "phase": 0.75 }, { "axis": [1, 0, 0], "degrees": 1, "harmonic": 2, "bias": 3 } ] },
+        { "joint": "chest", "wave": { "axis": [0, 1, 0], "degrees": 5, "phase": 0.75 } },
+        { "joint": "head", "wave": [ { "axis": [0, 1, 0], "degrees": 4, "phase": 0.25 }, { "axis": [1, 0, 0], "degrees": 1.5, "harmonic": 2, "bias": -2 } ] }
+      ]
+    },
+    {
+      "name": "idle",
+      "duration": 3.2,
+      "tracks": [
+        { "joint": "shoulder_l", "wave": { "axis": [0, 0, 1], "degrees": 1.5, "bias": -20 } },
+        { "joint": "elbow_l", "wave": { "axis": [1, 0, 0], "degrees": 2, "bias": -14, "phase": 0.2 } },
+        { "joint": "spine", "wave": { "axis": [1, 0, 0], "degrees": 1.2, "phase": 0.1 } },
+        { "joint": "head", "wave": { "axis": [0, 1, 0], "degrees": 9, "phase": 0.3 } }
+      ]
+    }
+  ],
+  "bake": { "size": 2048, "ao_rays": 20 },
+  "lods": [0.45, 0.18]
+}

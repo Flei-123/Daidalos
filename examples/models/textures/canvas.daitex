@@ -1,0 +1,27 @@
+{
+  "daitex": 1,
+  "name": "Heavy work cloth, creased and a little dusty",
+  "resolution": 1024,
+  "seed": 12,
+  "tiling_m": 0.4,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 3 } },
+    { "id": "creases", "type": "noise", "kind": "perlin", "params": { "cells": 4, "cells_y": 9, "octaves": 3, "gain": 0.45, "seed": 3 } },
+    { "id": "creases_bent", "type": "warp", "in": "creases", "in_b": "bend", "params": { "strength": 0.1 } },
+    { "id": "weave", "type": "checker", "params": { "cells": 150 } },
+    { "id": "height", "type": "mix", "in": "creases_bent", "in_b": "weave", "params": { "factor": 0.05 } },
+    { "id": "dust", "type": "noise", "kind": "perlin", "params": { "cells": 3, "octaves": 6, "gain": 0.6, "seed": 8 } },
+    { "id": "cloth", "type": "colorramp", "in": "dust", "stops": [
+      { "t": 0.25, "rgb": [ 0.470, 0.210, 0.060 ] },
+      { "t": 0.55, "rgb": [ 0.545, 0.260, 0.080 ] },
+      { "t": 0.85, "rgb": [ 0.590, 0.320, 0.130 ] } ] },
+    { "id": "shade", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.3, "rgb": [ 0.70, 0.68, 0.66 ] },
+      { "t": 0.65, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "cloth", "in_b": "shade", "params": { "factor": 1 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.9, "height": "height" }
+}
