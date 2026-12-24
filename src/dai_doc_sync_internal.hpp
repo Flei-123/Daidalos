@@ -3,6 +3,7 @@
 #pragma once
 
 #include "dai_doc.h"
+#include "dai_vecmath.hpp"
 
 #include <unordered_map>
 #include <vector>
@@ -37,6 +38,27 @@ struct dai_doc_sync {
 };
 
 namespace daisync {
+
+// A node's body in the document: what parts riding on it are measured from.
+struct BodyFrame {
+    dai_vec3 origin{};
+    dai_quat inverse{ 0, 0, 0, 1 };
+
+    dai_vec3 local(dai_vec3 world) const {
+        return daimath::rotate(inverse, { world.x - origin.x, world.y - origin.y, world.z - origin.z });
+    }
+};
+
+inline BodyFrame body_frame(const dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
+    dai_vec3 position{}, scale{ 1, 1, 1 };
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_doc_world_transform(s->doc, n, &position, &rotation, &scale);
+    const dai_vec3 offset = daimath::rotate(rotation, daimath::mul(r.collider_center, scale));
+    return { { position.x + offset.x, position.y + offset.y, position.z + offset.z }, daimath::conjugate(rotation) };
+}
+
+// Lets body-less nodes ride on the moving body above them.
+void sync_followers(dai_doc_sync *s);
 
 // Builds, rebuilds and removes the vehicles of the document's chassis nodes and
 // binds their wheel nodes. `fresh` also throws away what a vehicle was doing.

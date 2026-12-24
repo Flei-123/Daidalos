@@ -94,7 +94,7 @@ struct Car {
 
     dai_vec3 wheel_position(const char *name) const {
         dai_vec3 p{};
-        dai_scene_wheel_pose(scene, entity(name), &p, nullptr);
+        dai_scene_follow_pose(scene, entity(name), &p, nullptr);
         return p;
     }
 

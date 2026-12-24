@@ -51,6 +51,45 @@ static dai_node add_named(dai_doc *d, const char *name, dai_vec3 pos, dai_node p
     return dai_doc_add(d, &r);
 }
 
+static void test_children_ride_moving_bodies() {
+    std::printf("children ride moving bodies\n");
+    dai_config cfg{};
+    cfg.tick_hz = 60; cfg.max_bodies = 16; cfg.physics_threads = 1;
+    dai_world *w = nullptr;
+    CHECK(dai_create(&cfg, &w) == DAI_OK, "world creation failed");
+    dai_scene *sc = dai_scene_create(w);
+    dai_doc *d = dai_doc_create();
+    dai_doc_sync *sy = dai_doc_sync_create(d, sc);
+    dai_node_desc carrier = dai_node_desc_default();
+    carrier.motion = DAI_DYNAMIC;
+    carrier.position = { 0, 10, 0 };
+    dai_node_desc part = dai_node_desc_default();
+    part.no_body = 1;
+    part.parent = dai_doc_add(d, &carrier);
+    part.position = { 0, 1, 0 };
+    const dai_node child = dai_doc_add(d, &part);
+    dai_doc_sync_apply(sy);
+    for (int i = 0; i < 30; ++i) dai_step(w);
+    dai_transform body{};
+    dai_body_get(w, dai_scene_body(sc, dai_doc_sync_entity(sy, part.parent)), &body);
+    dai_vec3 pose{};
+    const int follows = dai_scene_follow_pose(sc, dai_doc_sync_entity(sy, child), &pose, nullptr);
+    CHECK(body.position.y < 9.5f, "the carrier should have fallen: %f", body.position.y);
+    CHECK(follows == 1 && std::fabs(pose.y - body.position.y - 1.0f) < 1e-3f,
+          "the child stayed behind: child %f, carrier %f", pose.y, body.position.y);
+    dai_node_desc still{};
+    dai_doc_get(d, part.parent, &still);
+    still.motion = DAI_STATIC;
+    dai_doc_set(d, part.parent, &still);
+    dai_doc_sync_apply(sy);
+    CHECK(dai_scene_follow_pose(sc, dai_doc_sync_entity(sy, child), &pose, nullptr) == 0,
+          "a static parent carries nothing");
+    dai_doc_sync_destroy(sy);
+    dai_doc_destroy(d);
+    dai_scene_destroy(sc);
+    dai_destroy(w);
+}
+
 // Duplicate names count UP - they do not grow a tail of parentheses.
 //
 // The bug this pins: strip_copy_suffix used to remove exactly one " (N)".
@@ -989,6 +1028,7 @@ int main() {
 
     test_text_component();
     test_node_order();
+    test_children_ride_moving_bodies();
     test_unique_names();
     test_blockout();
     test_blockout_csg_measured();

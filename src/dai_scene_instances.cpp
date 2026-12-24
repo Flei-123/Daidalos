@@ -11,6 +11,11 @@ namespace {
 struct Pose {
     dai_vec3 position{};
     dai_quat rotation{ 0, 0, 0, 1 };
+
+    dai_vec3 at(dai_vec3 local) const {
+        const dai_vec3 r = rotate(rotation, local);
+        return { position.x + r.x, position.y + r.y, position.z + r.z };
+    }
 };
 
 dai_vec3 plus(dai_vec3 a, dai_vec3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
@@ -103,6 +108,32 @@ uint32_t write_pieces(const Renderable &r, const dai_vec3 &at, const dai_quat &t
     return n;
 }
 
+// The entity's pose on its carrier as the carrier is drawn, so an interpolated
+// frame keeps the parts on it.
+Pose carried_pose(dai_scene *s, const Renderable &r, const Pose &drawn_carrier) {
+    dai_vec3 position = r.carried_position;
+    dai_quat rotation = r.carried_rotation;
+    if (r.vehicle != DAI_INVALID_VEHICLE) {
+        dai_wheel_state wheel{};
+        dai_transform now{};
+        if (dai_vehicle_get_wheel(s->world, r.vehicle, r.wheel, &wheel) != DAI_OK ||
+            dai_body_get(s->world, r.carrier, &now) != DAI_OK)
+            return { r.tpos, r.trot };
+        const dai_quat inverse = conjugate(now.rotation);
+        position = rotate(inverse, { wheel.position.x - now.position.x, wheel.position.y - now.position.y,
+                                     wheel.position.z - now.position.z });
+        rotation = qmul(qmul(inverse, wheel.rotation), rotation);
+    }
+    return { drawn_carrier.at(position), qmul(drawn_carrier.rotation, rotation) };
+}
+
+Pose loose_pose(dai_scene *s, const Renderable &r, const dai_transform *drawn, uint32_t count) {
+    if (r.carrier != DAI_INVALID_BODY)
+        for (uint32_t i = 0; i < count; ++i)
+            if (drawn[i].body == r.carrier) return carried_pose(s, r, { drawn[i].position, drawn[i].rotation });
+    return { r.tpos, r.trot };
+}
+
 }  // namespace
 
 extern "C" {
@@ -119,10 +150,12 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
         for (uint32_t i = 0; i < made && !r.lit.empty(); ++i) wear_light(r, i, &out[w + i]);
         w += made;
     };
-    // Body-less renderables first: their pose is their own.
+    // Body-less renderables first: their pose is their own, or their carrier's.
     for (size_t i = 1; i < s->ents.size() && w < max; ++i) {
         const Renderable &r = s->ents[i];
-        if (r.alive && r.visible && r.body == DAI_INVALID_BODY) draw(r, r.tpos, r.trot);
+        if (!r.alive || !r.visible || r.body != DAI_INVALID_BODY) continue;
+        const Pose pose = loose_pose(s, r, s->scratch.data(), n);
+        draw(r, pose.position, pose.rotation);
     }
     for (uint32_t i = 0; i < n && w < max; ++i) {
         const dai_transform &t = s->scratch[i];
@@ -137,7 +170,12 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
 uint32_t dai_scene_entity_instances(dai_scene *s, dai_entity e, dai_render_instance *out, uint32_t max) {
     if (!s || !out || e == 0 || e >= s->ents.size() || !s->ents[e].alive || !s->ents[e].visible) return 0;
     const Renderable &r = s->ents[e];
-    if (r.body == DAI_INVALID_BODY) return write_pieces(r, r.tpos, r.trot, out, max);
+    if (r.body == DAI_INVALID_BODY) {
+        dai_vec3 at = r.tpos;
+        dai_quat turned = r.trot;
+        dai_scene_follow_pose(s, e, &at, &turned);   // untouched when it follows nothing
+        return write_pieces(r, at, turned, out, max);
+    }
     dai_transform t{};
     if (dai_body_get(s->world, r.body, &t) != DAI_OK) return 0;
     return write_pieces(r, t.position, t.rotation, out, max);
@@ -148,6 +186,38 @@ dai_result dai_scene_set_light(dai_scene *s, dai_entity e, const dai_lit_part *p
     if (count && !parts) return DAI_ERR_INVALID_ARG;
     s->ents[e].lit.assign(parts, parts + count);
     return DAI_OK;
+}
+
+dai_result dai_scene_follow_body(dai_scene *s, dai_entity e, dai_body carrier, dai_vec3 position,
+                                 dai_quat rotation) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    Renderable &r = s->ents[e];
+    if (r.body != DAI_INVALID_BODY) return DAI_ERR_STATE;   // the physics owns a body's pose
+    r.carrier = carrier;
+    r.carried_position = position;
+    r.carried_rotation = rotation;
+    r.vehicle = DAI_INVALID_VEHICLE;
+    return DAI_OK;
+}
+
+dai_result dai_scene_follow_wheel(dai_scene *s, dai_entity e, dai_vehicle vehicle, dai_body chassis,
+                                  uint32_t wheel, dai_quat mounted) {
+    const dai_result followed = dai_scene_follow_body(s, e, chassis, {}, mounted);
+    if (followed != DAI_OK) return followed;
+    s->ents[e].vehicle = vehicle;
+    s->ents[e].wheel = wheel;
+    return DAI_OK;
+}
+
+int dai_scene_follow_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return 0;
+    const Renderable &r = s->ents[e];
+    dai_transform carrier{};
+    if (r.carrier == DAI_INVALID_BODY || dai_body_get(s->world, r.carrier, &carrier) != DAI_OK) return 0;
+    const Pose pose = carried_pose(s, r, { carrier.position, carrier.rotation });
+    if (position) *position = pose.position;
+    if (rotation) *rotation = pose.rotation;
+    return 1;
 }
 
 }  // extern "C"

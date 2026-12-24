@@ -402,7 +402,10 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
         if (!dai_doc_valid(s->doc, kv.first)) dead.push_back(kv.first);
     for (dai_node n : dead) { forget(s, n); ++changed; }
 
-    if (changed) sync_vehicles(s, s->zero_velocities);
+    if (changed) {
+        sync_followers(s);
+        sync_vehicles(s, s->zero_velocities);   // after: wheels override the rigid mount
+    }
     s->zero_velocities = false;
     return changed;
 }

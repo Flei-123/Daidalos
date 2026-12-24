@@ -137,6 +137,7 @@ echo "-- scene document (editor truth: stable ids, generic undo)"
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc.cpp -o build/dai_doc.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_text.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync_follow.cpp -o build/dai_doc_sync_follow.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync_vehicle.cpp -o build/dai_doc_sync_vehicle.o
 Jwait
 
@@ -149,7 +150,7 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_texture_objs.sh
 rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
 ar rcs build/libdaidalos.a build/dai_engine.o build/dai_constraints.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_scene_instances.o build/dai_input.o \
-       build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_doc_sync_vehicle.o build/dai_project.o \
+       build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_doc_sync_follow.o build/dai_doc_sync_vehicle.o build/dai_project.o \
        build/dai_material.o build/dai_effects.o build/dai_environment.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \

@@ -1,7 +1,6 @@
 // The vehicle of a chassis node: described by the node and its wheel children.
 
 #include "dai_doc_sync_internal.hpp"
-#include "dai_vecmath.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -16,26 +15,8 @@ struct Wheels {
     dai_quat   mounted[DAI_MAX_WHEELS];   // wheel rotation relative to the chassis
 };
 
-// The chassis body in the document: where the wheels are measured from.
-struct Frame {
-    dai_vec3 origin{};
-    dai_quat inverse{ 0, 0, 0, 1 };
-
-    dai_vec3 local(dai_vec3 world) const {
-        return rotate(inverse, { world.x - origin.x, world.y - origin.y, world.z - origin.z });
-    }
-};
-
-Frame chassis_frame(const dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
-    dai_vec3 position{}, scale{ 1, 1, 1 };
-    dai_quat rotation{ 0, 0, 0, 1 };
-    dai_doc_world_transform(s->doc, n, &position, &rotation, &scale);
-    const dai_vec3 offset = rotate(rotation, mul(r.collider_center, scale));
-    return { { position.x + offset.x, position.y + offset.y, position.z + offset.z }, conjugate(rotation) };
-}
-
 // A wheel node says where it rests; an unset size is taken from the node's own.
-dai_wheel_desc wheel_desc(const dai_doc_sync *s, dai_node n, const dai_node_desc &r, const Frame &frame,
+dai_wheel_desc wheel_desc(const dai_doc_sync *s, dai_node n, const dai_node_desc &r, const BodyFrame &frame,
                           dai_quat *mounted) {
     dai_vec3 position{}, scale{ 1, 1, 1 };
     dai_quat rotation{ 0, 0, 0, 1 };
@@ -64,7 +45,7 @@ dai_vehicle_desc describe(const dai_doc_sync *s, dai_node n, const Live &chassis
     d.suspension_damping = r.suspension_damping;
     d.anti_roll = r.anti_roll;
 
-    const Frame frame = chassis_frame(s, n, r);
+    const BodyFrame frame = body_frame(s, n, r);
     std::vector<dai_node> children(dai_doc_children(s->doc, n, nullptr, 0));
     if (!children.empty()) dai_doc_children(s->doc, n, children.data(), (uint32_t)children.size());
     for (dai_node child : children) {
@@ -97,6 +78,8 @@ void sync_vehicle(dai_doc_sync *s, dai_node n, Live &chassis, bool fresh) {
         if (desc.wheel_count) chassis.vehicle = dai_vehicle_create(s->world, &desc);
         chassis.vehicle_desc = desc;
     }
+    // Without a vehicle the wheels keep riding rigidly (sync_followers).
+    if (chassis.vehicle == DAI_INVALID_VEHICLE) return;
     for (uint32_t i = 0; i < desc.wheel_count; ++i)
         dai_scene_follow_wheel(s->scene, wheels.entity[i], chassis.vehicle, desc.chassis, i, wheels.mounted[i]);
 }

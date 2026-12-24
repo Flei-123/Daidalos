@@ -4,6 +4,7 @@ Also takes pictures of the drive when run on its own:
 
     python3 tests/agent_vehicle.py <picture dir>
 """
+import math
 import os
 
 DRIVE_JS = """function frame() {
@@ -27,7 +28,7 @@ DRIVE = [("rest", 60, []), ("throttle", 240, ["w"]), ("steer right", 45, ["w", "
 
 def add_ground(dai, project):
     for name, surface, x, color in GROUND:
-        dai.ok("scene.add", project=project, name=name, position=[x, -0.5, -60], size=[12, 1, 160],
+        dai.ok("scene.add", project=project, name=name, position=[x, -0.5, -140], size=[12, 1, 320],
                motion="static", color=color, props={"rigidbody.surface": surface})
     dai.ok("scene.add", project=project, name="IcePatch", position=[0, -0.49, -75], size=[12, 1, 30],
            motion="static", color=[0.75, 0.88, 0.95], props={"rigidbody.surface": "ice"})
@@ -57,14 +58,16 @@ def build(dai, project):
     add_car(dai, project)
     dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[10, 6, 14],
            look_at=[0, 0, 0])
-    dai.ok("scene.add", project=project, name="Sun", kind="light", light="sun", position=[8, 20, 10],
-           look_at=[0, 0, 0])
+    # A sun is aimed at where its light comes from.
+    dai.ok("scene.add", project=project, name="Sun", kind="light", light="sun", look_at=[3, 8, 5],
+           intensity=1.2)
     dai.ok("script.write", project=project, path="drive.js", source=DRIVE_JS, attach="Car")
 
 
 def query_car(dai):
-    answer = dai.ok("state.query", nodes=["Car"], detail=True)
-    return answer["checksum"], answer["nodes"][0]
+    answer = dai.ok("state.query", nodes=["Car", "Cabin"], detail=True)
+    nodes = {node["name"]: node for node in answer["nodes"]}
+    return answer["checksum"], dict(nodes["Car"], cabin=nodes["Cabin"]["pos"])
 
 
 def shoot(dai, project, pictures, label):
@@ -106,6 +109,10 @@ def vehicle_checks(dai, check, tmp, pictures=None):
     check(legs["steer right"]["pos"][0] > legs["throttle"]["pos"][0] + 0.5,
           "d steers to +X: %s" % legs["steer right"]["pos"])
     check(speed["full brake"] < speed["straight"] - 3, "s brakes: %s" % speed)
+    for label, node in legs.items():
+        check(sum(w["contact"] for w in node["vehicle"]["wheels"]) >= 3, "%s: the car left the ground" % label)
+        check(0.3 < math.dist(node["pos"], node["cabin"]) < 0.8, "%s: the cabin rides on the car: %s %s"
+              % (label, node["pos"], node["cabin"]))
     check(not errors, "drive script errors: %s" % errors)
     _, second, _ = drive(dai, project)
     check(first == second, "the same keys replay to the same checksum: %s, %s" % (first, second))

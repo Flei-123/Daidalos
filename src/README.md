@@ -39,7 +39,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `physics_talos.cpp`, `physics_talos_vehicle.cpp` | the only places Talos types appear |
 | `physics_null.cpp` | gravity only, the leak test of the boundary |
 | `dai_scene.cpp`, `_instances.cpp` | entities; what gets drawn each frame |
-| `dai_doc_sync.cpp`, `_vehicle.cpp` | keep the running world in step with the document |
+| `dai_doc_sync.cpp`, `_follow.cpp`, `_vehicle.cpp` | keep the running world in step with the document |
 
 Rendering behaviour: `docs/RENDERING.md`. Tests: `tools/run_tests.sh`
 (physics: `tests/test_surfaces.cpp`, `tests/test_vehicle.cpp`).

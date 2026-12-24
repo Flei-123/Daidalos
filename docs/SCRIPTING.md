@@ -260,7 +260,8 @@ eight direct children with `wheel` set. It drives along its **-Z** axis, the
 way a camera looks. A wheel node is placed where the wheel rests, needs no
 rigidbody, and moves, steers and rolls with the vehicle in play. Make it a
 cylinder of the wheel's size with `rotation [0,0,90]` and radius and width come
-from the node.
+from the node. Body parts are ordinary children without a rigidbody: like any
+such child of a moving body they ride along in play.
 
 | property | scene key | meaning (0 = default) |
 |---|---|---|

@@ -122,13 +122,16 @@ DAI_API dai_result dai_scene_set_light(dai_scene *s, dai_entity e,
 
 DAI_API uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha);
 
-/* Draw a body-less entity as a wheel of a vehicle: where the wheel is, steered
- * and rolling. `mounted` is the entity's rotation relative to the chassis at
- * rest. DAI_INVALID_VEHICLE releases it. */
+/* Let a body-less entity ride on a moving body; position and rotation are its
+ * pose in that body's frame. DAI_INVALID_BODY releases it. */
+DAI_API dai_result dai_scene_follow_body(dai_scene *s, dai_entity e, dai_body carrier, dai_vec3 position,
+                                         dai_quat rotation);
+/* The same as a wheel of a vehicle: where the wheel is, steered and rolling.
+ * `mounted` is the entity's rotation relative to the chassis at rest. */
 DAI_API dai_result dai_scene_follow_wheel(dai_scene *s, dai_entity e, dai_vehicle vehicle, dai_body chassis,
                                           uint32_t wheel, dai_quat mounted);
-/* Pose of such a wheel at the current tick. 0 = the entity follows none. */
-DAI_API int dai_scene_wheel_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation);
+/* Pose of a following entity at the current tick. 0 = it follows nothing. */
+DAI_API int dai_scene_follow_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation);
 
 /* ---- camera helper ----------------------------------------------------- */
 

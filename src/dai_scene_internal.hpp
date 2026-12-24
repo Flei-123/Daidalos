@@ -43,11 +43,13 @@ struct Renderable {
     std::vector<dai_render_part> render_parts;
     // per drawn piece, empty without baked light
     std::vector<dai_lit_part> lit;
-    // Set for a body-less entity that is drawn as a wheel of a vehicle.
+    // A body-less entity can ride on a moving body: at a fixed pose in that
+    // body's frame or, with `vehicle` set, wherever one of its wheels is.
+    dai_body    carrier = DAI_INVALID_BODY;
+    dai_vec3    carried_position{ 0, 0, 0 };
+    dai_quat    carried_rotation{ 0, 0, 0, 1 };
     dai_vehicle vehicle = DAI_INVALID_VEHICLE;
-    dai_body    chassis = DAI_INVALID_BODY;
     uint32_t    wheel = 0;
-    dai_quat    mounted{ 0, 0, 0, 1 };   // rotation relative to the chassis
 };
 
 // collision shape -> mesh, scale and capsule parameter
