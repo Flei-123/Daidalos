@@ -13,9 +13,9 @@
       "params": { "cells": 40, "density": 6, "length": 1.6, "width": 0.14, "spread": 1 } },
     { "id": "height", "type": "mix", "in": "round", "in_b": "stalks.height", "params": { "factor": 0.35 } },
     { "id": "green", "type": "colorramp", "in": "height", "stops": [
-      { "t": 0.1, "rgb": [ 0.070, 0.085, 0.035 ] },
-      { "t": 0.45, "rgb": [ 0.180, 0.205, 0.080 ] },
-      { "t": 0.9, "rgb": [ 0.380, 0.390, 0.165 ] } ] },
+      { "t": 0.1, "rgb": [ 0.066, 0.073, 0.043 ] },
+      { "t": 0.45, "rgb": [ 0.162, 0.170, 0.095 ] },
+      { "t": 0.9, "rgb": [ 0.318, 0.320, 0.195 ] } ] },
     { "id": "tone", "type": "colorramp", "in": "stalks.id", "stops": [
       { "t": 0.0, "rgb": [ 0.42, 0.46, 0.44 ] },
       { "t": 1.0, "rgb": [ 0.62, 0.56, 0.46 ] } ] },
