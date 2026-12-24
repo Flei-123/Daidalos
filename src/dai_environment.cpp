@@ -25,6 +25,8 @@ const Field kFields[] = {
     { "shadow_extent", nullptr, &dai_environment::shadow_extent },
     { "fog", nullptr, &dai_environment::fog },
     { "fog_color", &dai_environment::fog_color, nullptr },
+    { "sky_turn", nullptr, &dai_environment::sky_turn },
+    { "sky_brightness", nullptr, &dai_environment::sky_brightness },
 };
 
 // `count` numbers separated by commas and nothing else.
@@ -39,7 +41,14 @@ bool parse_numbers(const char *text, float *out, int count) {
     return true;
 }
 
+bool set_picture(dai_environment *env, const char *path) {
+    if (std::strlen(path) >= sizeof(env->sky_picture)) return false;
+    std::snprintf(env->sky_picture, sizeof(env->sky_picture), "%s", path);
+    return true;
+}
+
 bool set_field(dai_environment *env, const std::string &key, const char *value) {
+    if (key == "sky_picture") return set_picture(env, value);
     for (const Field &f : kFields) {
         if (key != f.key) continue;
         if (f.number) return parse_numbers(value, &(env->*f.number), 1);
@@ -64,12 +73,14 @@ dai_environment dai_environment_default(void) {
     env.shadow_extent = 24.0f;
     env.fog = 0.0022f;
     env.fog_color = dai_vec3{ 0.55f, 0.63f, 0.74f };
+    env.sky_brightness = 1.0f;
     return env;
 }
 
 int dai_environment_parse(const char *text, dai_environment *env, char *err, size_t err_size) {
     if (!text || !env) return 0;
     dai_environment parsed = *env;
+    bool ambient_named = false;
     const char *const separators = " \t\r\n";
     for (const char *at = text + std::strspn(text, separators); *at; at += std::strspn(at, separators)) {
         const std::string pair(at, std::strcspn(at, separators));
@@ -79,7 +90,9 @@ int dai_environment_parse(const char *text, dai_environment *env, char *err, siz
             if (err && err_size) std::snprintf(err, err_size, "environment not understood: '%s'", pair.c_str());
             return 0;
         }
+        ambient_named |= pair.compare(0, eq, "ambient") == 0;
     }
+    if (parsed.sky_picture[0] && !ambient_named) parsed.ambient = 1.0f;     // the picture is the light, as it is
     *env = parsed;
     return 1;
 }

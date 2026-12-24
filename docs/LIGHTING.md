@@ -25,6 +25,18 @@ fine outdoors at noon and wrong in every room.
 one speaks for the scene. A scene that describes its surroundings and has no sun
 node has no sun; a scene that says nothing gets a clear day with one.
 
+A photographed sky is the quickest way to light that looks real:
+
+    dai asset.import source=polyhaven id=wide_street_01 project=P      # docs/ASSET_LIBRARY.md
+    environment: "sky_picture=library/polyhaven/wide_street_01/wide_street_01.hdr sky_turn=40 exposure=0.6"
+
+`sky_picture` is a Radiance `.hdr` under `assets/` (longitude/latitude, its middle
+faces -Z); `sky_turn` turns it against the clock seen from above, in degrees,
+`sky_brightness` scales it. It is the background and what reflection boxes and
+`light.bake` see. `sky` and `ground` come from it, `ambient` is 1 unless named, and
+a sun in the picture lights the scene from where it stands. A sun node of the
+scene replaces that one.
+
 ## Baked light
 
     dai light.bake   project=P [scene=scenes/room.daidalos]
@@ -92,6 +104,7 @@ scale. Then comes `exposure`, then the one tone mapping pass.
 
 `src/light/` (format, baker), `src/game/game_lights.cpp`, `game_baked_light.cpp`,
 `game_reflections.cpp`, `src/agent/light_stage.cpp`, `src/rhi_vulkan_baked_light.cpp`,
-`src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`, `shaders/include/baked_light.glsl`,
-`reflection_probes.glsl`. Tests: `test_light_bake`, `test_baked_light`, `test_reflection_probes`,
+`src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`,
+`src/light/photo_sky.cpp`, `src/game/game_sky.cpp`, `src/rhi_vulkan_sky.cpp`,
+`shaders/include/baked_light.glsl`, `reflection_probes.glsl`, `sky.glsl`. Tests: `test_light_bake`, `test_baked_light`, `test_reflection_probes`, `test_sky`,
 `tests/agent_light.py`.

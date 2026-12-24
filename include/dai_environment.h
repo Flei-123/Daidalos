@@ -22,14 +22,20 @@ typedef struct dai_environment {
     float    shadow_extent;    /* metres around the camera the sun shadows     */
     float    fog;              /* density per metre, 0 = clear air             */
     dai_vec3 fog_color;
+    char     sky_picture[128]; /* a .hdr under assets/, "" = a painted sky. Gives
+                                * sky, ground and, without a light node for it,
+                                * the sun; `ambient` is then 1 unless named     */
+    float    sky_turn;         /* degrees around +Y, against the clock from above */
+    float    sky_brightness;
 } dai_environment;
 
 /* A clear day: what a scene without an "environment" is shown in. */
 DAI_API dai_environment dai_environment_default(void);
 
 /* "name=value" pairs separated by spaces, colours as r,g,b; what is not named
- * keeps its value. Returns 0 and writes a message to `err` when a pair is not
- * understood; `env` is then unchanged. */
+ * keeps its value; sky_picture takes a path without spaces. Returns 0 and
+ * writes a message to `err` when a pair is not understood; `env` is then
+ * unchanged. */
 DAI_API int dai_environment_parse(const char *text, dai_environment *env, char *err, size_t err_size);
 
 #ifdef __cplusplus

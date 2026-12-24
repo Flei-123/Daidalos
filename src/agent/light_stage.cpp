@@ -58,6 +58,8 @@ public:
         out_.sun = rgb(light.sun.color, light.sun.intensity);
         out_.sky.above = rgb(light.environment.sky, light.environment.ambient);
         out_.sky.below = rgb(light.environment.ground, light.environment.ambient);
+        out_.sky.dome = light.dome;
+        out_.sky.dome.brightness *= light.environment.ambient;
     }
 
     BakeScene take() { return std::move(out_); }

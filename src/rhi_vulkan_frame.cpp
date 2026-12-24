@@ -68,6 +68,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
     vk_baked_light_uniforms(r, &u);
     vk_reflection_probes_uniforms(r, &u);
+    vk_sky_uniforms(r, &u);
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
 }

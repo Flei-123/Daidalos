@@ -143,7 +143,7 @@ bool replace(dai_renderer *r, const dai_baked_light *light) {
     const StandIn empty;
     const dai_baked_light l = completed(light, empty);
     dai_baked_images *b = new dai_baked_images();
-    b->sampler = vk_clamp_sampler(r);
+    b->sampler = vk_smooth_sampler(r);
     if (!b->sampler || !make_light_map(r, l, b) || !make_probes(r, l, b) || !make_rects(r, l, b)) {
         release(r, b);
         std::snprintf(r->err, sizeof(r->err), "no memory for the baked light");

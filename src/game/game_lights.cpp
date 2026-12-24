@@ -1,6 +1,8 @@
 // What lights the running scene: its surroundings, the sun and the lamps.
 #include "game_state.hpp"
 
+#include "dai_sky.h"
+
 #include <cstring>
 
 namespace daigame {
@@ -42,6 +44,7 @@ SceneLight read_light(const LightCache &cache) {
     if (described) dai_environment_parse(r.environment, &out.environment, nullptr, 0);
     else out.sun = default_sun();
     dai_lights_host_read(state().doc, light_transform, nullptr, &cache.nodes, &out.lamps, &out.sun);
+    if (const dailight::PhotoSky *sky = photo_sky(out.environment)) light_from_sky(*sky, &out);
     return out;
 }
 
@@ -62,6 +65,7 @@ void apply_lights() {
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());
     dai_render_ambient(g.renderer, env.sky, env.ground, env.ambient);
+    dai_render_sky_look(g.renderer, env.sky_brightness, env.sky_turn, light.brightest_sky);
     dai_render_exposure(g.renderer, env.exposure);
     dai_render_shadow_extent(g.renderer, env.shadow_extent);
     dai_render_fog(g.renderer, env.fog, env.fog_color);

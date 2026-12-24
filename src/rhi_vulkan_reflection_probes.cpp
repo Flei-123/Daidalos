@@ -92,7 +92,7 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size)
     s.mips = size > 1 ? kReflectionLevels : 1;
     s.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     const size_t bytes = boxes.size() * sizeof(GpuBox);
-    p->sampler = vk_clamp_sampler(r);
+    p->sampler = vk_smooth_sampler(r);
     if (!p->sampler || !vk_image_create(r, s, &p->pictures) ||
         !vk_make_buffer(r, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
                         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &p->boxes, true)) {

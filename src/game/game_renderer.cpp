@@ -57,6 +57,7 @@ void close_renderer() {
     State &g = state();
     release_baked_light();
     release_reflections();
+    release_sky();
     release_assets();
     if (g.ui) dai_ui_destroy(g.ui);
     if (g.font) dai_font_free(g.font);

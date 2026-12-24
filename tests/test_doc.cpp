@@ -428,7 +428,7 @@ int main() {
     std::snprintf(rec.script, sizeof(rec.script), "spin.js");
     const char *const effects = "quality=high occlusion=gtao depth_of_field=on focus_distance=4.5";
     std::snprintf(rec.camera_effects, sizeof(rec.camera_effects), "%s", effects);
-    const char *const surroundings = "sky=0.1,0.2,0.3 ambient=0.5 exposure=1.25";
+    const char *const surroundings = "sky=0.1,0.2,0.3 ambient=0.5 exposure=1.25 sky_picture=skies/a.hdr sky_turn=40";
     std::snprintf(rec.environment, sizeof(rec.environment), "%s", surroundings);
     rec.light_bake = 1;
     rec.bake = DAI_BAKE_PROBES;

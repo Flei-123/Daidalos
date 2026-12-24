@@ -19,6 +19,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 probe_origin;        // corner of the probe volume, w = 1 when there is one
     vec4 probe_scale;         // metres to 0..1 across it, w = metres between probes
     vec4 reflections;         // x = reflection probes, y = their roughest level, z = 1 while one is taken
+    vec4 sky_picture;         // x = brightness (0 = painted), y = turn in rounds, z = the sun is brighter, 0 = none
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the spots.

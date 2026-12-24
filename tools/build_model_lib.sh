@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The modelling core as its own archive: recipe -> mesh -> textures -> glTF, and
-# the import of free assets (src/assetlib), the light baker.
+# The modelling core as its own archive: recipe -> mesh -> textures -> glTF, the
+# import of free assets (src/assetlib) and the light baker.
 # No renderer, no editor. Called by build.sh after build_texture_objs.sh; CXX and
 # FLAGS come from there.
 #

@@ -18,8 +18,8 @@ bool vk_image_create(dai_renderer *r, const ImageSpec &spec, Image *out);
 // Level 0 of every layer, tightly packed. Leaves the image ready to be sampled.
 bool vk_image_fill(dai_renderer *r, const ImageSpec &spec, const Image &image, const void *bytes, size_t size);
 void vk_image_destroy(dai_renderer *r, Image *image);
-// Smooth within and between levels, clamped at the edge.
-VkSampler vk_clamp_sampler(dai_renderer *r);
+// Smooth within and between levels, clamped at the top and bottom edge.
+VkSampler vk_smooth_sampler(dai_renderer *r, VkSamplerAddressMode sideways = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
 
 // A command buffer for work outside a frame; submit waits until it is done.
 VkCommandBuffer vk_one_shot_begin(dai_renderer *r);

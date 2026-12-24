@@ -90,7 +90,7 @@ bool vk_reflection_filter_create(dai_renderer *r, uint32_t size, ReflectionFilte
     s.width = s.height = size;
     s.layers = kCubeFaces; s.mips = raw_levels(size);
     s.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    f->sampler = vk_clamp_sampler(r);
+    f->sampler = vk_smooth_sampler(r);
     return f->sampler && vk_image_create(r, s, &f->raw) && build_set(r, f) && build_pipeline(r, f);
 }
 

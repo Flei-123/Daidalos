@@ -11,6 +11,7 @@
 #include "dai_render.h"
 #include "dai_scene.h"
 #include "dai_vfs.h"
+#include "light/photo_sky.hpp"
 
 #include <cstdint>
 #include <string>
@@ -93,6 +94,8 @@ struct SceneLight {
     dai_environment environment = dai_environment_default();
     dai_host_sun sun;
     std::vector<dai_light> lamps;
+    dailight::SkyDome dome;             // empty without a photographed sky
+    float brightest_sky = 0;
 };
 SceneLight scene_light();
 // False for what physics or a behaviour of its own moves.

@@ -191,7 +191,8 @@ uint64_t bake_key(const BakeScene &scene) {
         d.values(l.position, l.direction, l.color, l.range, l.spot, l.cos_inner, l.cos_outer, l.full);
     const BakeSettings &s = scene.settings;
     d.values(scene.to_sun, scene.sun, scene.sky.above, scene.sky.below, s.texels_per_metre, s.samples, s.bounces,
-             s.probe_spacing);
+             s.probe_spacing, scene.sky.dome.brightness, scene.sky.dome.turn);
+    d.list(scene.sky.dome.rgb);
     return d.hash ? d.hash : 1;
 }
 

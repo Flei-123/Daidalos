@@ -37,12 +37,13 @@ void vk_image_destroy(dai_renderer *r, Image *image) {
     *image = Image();
 }
 
-VkSampler vk_clamp_sampler(dai_renderer *r) {
+VkSampler vk_smooth_sampler(dai_renderer *r, VkSamplerAddressMode sideways) {
     VkSamplerCreateInfo s{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     s.magFilter = s.minFilter = VK_FILTER_LINEAR;
     s.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
     s.maxLod = VK_LOD_CLAMP_NONE;
-    s.addressModeU = s.addressModeV = s.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    s.addressModeU = sideways;
+    s.addressModeV = s.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     VkSampler out = VK_NULL_HANDLE;
     vkCreateSampler(r->dev, &s, nullptr, &out);
     return out;

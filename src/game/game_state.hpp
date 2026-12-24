@@ -79,6 +79,13 @@ struct WornLight {
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
 };
 
+// The photographed sky, see game_sky.cpp.
+struct WornSky {
+    std::string path;                   // read once, also when that failed
+    bool loaded = false;
+    dailight::PhotoSky sky;
+};
+
 // Whether the pictures for smooth surfaces are taken, see game_reflections.cpp.
 struct Reflections {
     std::string scene;                  // they were taken for
@@ -142,6 +149,7 @@ struct State {
     LightCache lights;
     WornLight baked;
     Reflections reflections;
+    WornSky sky;
     PhaseTimes times;
 
     Run run;
@@ -215,6 +223,9 @@ void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
 void apply_lights();
+const dailight::PhotoSky *photo_sky(const dai_environment &env);
+void light_from_sky(const dailight::PhotoSky &sky, SceneLight *light);
+void release_sky();
 void apply_baked_light(bool entities_changed);
 void release_baked_light();
 void apply_reflections();

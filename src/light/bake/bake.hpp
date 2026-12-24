@@ -4,6 +4,7 @@
 #define DAI_LIGHT_BAKE_HPP
 
 #include "../baked_light.hpp"
+#include "../photo_sky.hpp"
 #include "sampling.hpp"
 
 namespace dailight {
@@ -31,7 +32,13 @@ struct BakeLamp {
 
 struct BakeSky {
     Rgb above, below;           /* radiance straight up and straight down */
+    SkyDome dome;               /* in place of those two when it has texels */
     Rgb radiance(V3 dir) const {
+        if (dome.w) {
+            float c[3];
+            dome.radiance(dai_vec3{ (float)dir.x, (float)dir.y, (float)dir.z }, c);
+            return Rgb{ c[0], c[1], c[2] };
+        }
         const float up = (float)dir.y * 0.5f + 0.5f;
         return below * (1 - up) + above * up;
     }

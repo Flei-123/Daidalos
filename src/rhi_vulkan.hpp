@@ -72,6 +72,7 @@ struct FrameUBO {
     float probe_origin[4];  // corner of the probe volume; w = 1 when there is one
     float probe_scale[4];   // metres to texture coordinates; w = spacing
     float reflections[4];   // x = reflection probes, y = their roughest level, z = 1 while one is taken
+    float sky_picture[4];   // x = brightness (0 = painted sky), y = turn in rounds, z = the sun is brighter, 0 = none
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -196,6 +197,7 @@ enum ScenePassBits : uint32_t {
 const uint32_t SCENE_PASS_BIT_COUNT = 4;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
+struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 
 struct dai_renderer {
@@ -259,6 +261,8 @@ struct dai_renderer {
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;
+    dai_sky_image *sky_image = nullptr;
+    float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     GpuBuffer particles;
     uint32_t particle_capacity = 0, particle_count = 0;
 
@@ -425,6 +429,11 @@ bool vk_reflection_probes_init(dai_renderer *r);
 bool vk_reflection_probes_active(const dai_renderer *r);
 void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_reflection_probes_destroy(dai_renderer *r);
+
+// ---- a photographed sky (src/rhi_vulkan_sky.cpp) ----------------------------
+bool vk_sky_init(dai_renderer *r);
+void vk_sky_uniforms(const dai_renderer *r, FrameUBO *u);
+void vk_sky_destroy(dai_renderer *r);
 
 // ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);
