@@ -6,11 +6,11 @@
 namespace daifilm {
 namespace {
 
-const int ENCODE_SHIFT = 4;     // 16 bit linear light into a table of 4096
+const uint32_t FINE = 256;       // steps between two bytes, before rounding
 
 struct Tables {
     uint16_t linear[256];
-    uint8_t srgb[65536 >> ENCODE_SHIFT];
+    uint16_t srgb[65536];       // in 1/FINE of a byte
 
     Tables() {
         for (int i = 0; i < 256; ++i) {
@@ -18,20 +18,27 @@ struct Tables {
             const double light = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
             linear[i] = (uint16_t)std::lround(light * 65535);
         }
-        // every byte has its own entry, so one picture averaged alone is unchanged
-        int byte = 0;
-        for (int i = 0; i < (65536 >> ENCODE_SHIFT); ++i) {
-            const int light = (i << ENCODE_SHIFT) + (1 << (ENCODE_SHIFT - 1));
-            while (byte < 255 && light > (linear[byte] + linear[byte + 1]) / 2) ++byte;
-            srgb[i] = (uint8_t)byte;
+        for (int byte = 0; byte < 255; ++byte) {
+            const int low = linear[byte], high = linear[byte + 1];
+            for (int light = low; light < high; ++light)
+                srgb[light] = (uint16_t)(byte * FINE + (light - low) * FINE / (high - low));
         }
-        for (int i = 0; i < 256; ++i) srgb[linear[i] >> ENCODE_SHIFT] = (uint8_t)i;
+        srgb[65535] = 255 * FINE;
     }
 };
 
 const Tables &tables() {
     static const Tables t;
     return t;
+}
+
+// Rounds up or down by chance, in proportion to what lies between two bytes: a
+// plain rounding draws bands into dark gradients. The chance depends on the
+// place alone, so equal pictures stay equal and the noise does not flicker.
+uint8_t to_byte(uint32_t fine, size_t place) {
+    uint32_t chance = (uint32_t)place * 0x9E3779B1u;
+    chance = (chance ^ (chance >> 15)) * 0x85EBCA77u;
+    return (uint8_t)((fine + (chance >> 24)) / FINE);
 }
 
 }  // namespace
@@ -52,21 +59,21 @@ void Average::add(const std::vector<uint8_t> &rgba) {
 }
 
 void Average::finish(Picture *out) const {
-    const uint8_t *srgb = tables().srgb;
+    const uint16_t *srgb = tables().srgb;
     out->resize(sum_.size());
-    for (size_t i = 0; i < sum_.size(); ++i) (*out)[i] = srgb[(sum_[i] / std::max(1u, count_)) >> ENCODE_SHIFT];
+    for (size_t i = 0; i < sum_.size(); ++i) (*out)[i] = to_byte(srgb[sum_[i] / std::max(1u, count_)], i);
 }
 
 void fade(Picture *picture, float level) {
-    const uint32_t scale = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, level)) * 256);
-    if (scale >= 256) return;
-    for (uint8_t &v : *picture) v = (uint8_t)((v * scale) >> 8);
+    const uint32_t scale = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, level)) * FINE);
+    if (scale >= FINE) return;
+    for (size_t i = 0; i < picture->size(); ++i) (*picture)[i] = to_byte((*picture)[i] * scale, i);
 }
 
 void crossfade(const Picture &under, const Picture &over, float weight, Picture *out) {
-    const uint32_t w = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, weight)) * 256);
+    const uint32_t w = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, weight)) * FINE);
     out->resize(over.size());
-    for (size_t i = 0; i < over.size(); ++i) (*out)[i] = (uint8_t)((under[i] * (256 - w) + over[i] * w) >> 8);
+    for (size_t i = 0; i < over.size(); ++i) (*out)[i] = to_byte(under[i] * (FINE - w) + over[i] * w, i);
 }
 
 }  // namespace daifilm

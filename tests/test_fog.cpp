@@ -6,6 +6,7 @@
 //   [1] ground fog hides what stands low and far, not what is high or near
 //   [2] a lamp and the sun light the fog; without fog, or on low, nothing changes
 //   [3] something in front of the lamp throws its shadow into the air
+//   [4] frames numbered by dai_render_moment average to a smooth beam
 
 #include "dai_render.h"
 
@@ -150,6 +151,42 @@ void test_shadow(dai_renderer *r) {
     CHECK(sunny > 20 && below < sunny * 0.5f, "below a large roof %.1f, in the sun %.1f", below, sunny);
 }
 
+// How far a pixel lies from the middle of its neighbours, averaged over the picture.
+double roughness(const std::vector<double> &grey) {
+    double sum = 0;
+    for (int y = 0; y < HEIGHT; ++y)
+        for (int x = 1; x + 1 < WIDTH; ++x) {
+            const double *here = &grey[y * WIDTH + x];
+            sum += std::fabs(here[0] - (here[-1] + here[1]) * 0.5);
+        }
+    return sum / (HEIGHT * (WIDTH - 2));
+}
+
+std::vector<double> average_of(dai_renderer *r, const Scene &scene, int frames, bool numbered) {
+    std::vector<double> grey(WIDTH * HEIGHT, 0.0);
+    for (int i = 0; i < frames; ++i) {
+        dai_render_moment(r, numbered ? i + 1 : 1);
+        const Picture px = draw(r, scene);
+        for (size_t p = 0; p < grey.size(); ++p) grey[p] += (px[p * 4] + px[p * 4 + 1] + px[p * 4 + 2]) / (3.0 * frames);
+    }
+    dai_render_moment(r, 0);
+    return grey;
+}
+
+void test_moments(dai_renderer *r) {
+    std::printf("[4] averaged frames\n");
+    clear(r);
+    effects(r, "quality=high light_shafts=on occlusion=off antialias=off bloom=off");
+    dai_render_fog(r, 0.05f, { 0, 0, 0 });
+    const dai_light lamp = dai_light_spot({ 0, 5, 0 }, { 0, -1, 0 }, { 1, 1, 1 }, 12, 12, 25, 35);
+    dai_render_lights(r, &lamp, 1);
+    const Scene empty;
+    const Picture before = draw(r, empty);
+    const double same = roughness(average_of(r, empty, 8, false)), numbered = roughness(average_of(r, empty, 8, true));
+    CHECK(numbered < same * 0.6, "roughness of the beam %.3f, with one pattern %.3f", numbered, same);
+    CHECK(before == draw(r, empty), "number 0 is not the ordinary frame");
+}
+
 } // namespace
 
 int main() {
@@ -159,6 +196,7 @@ int main() {
         test_layer(r);
         test_light(r);
         test_shadow(r);
+        test_moments(r);
         dai_render_destroy(r);
     }
     std::printf("fog: %d passed, %d failed\n", g_pass, g_fail);

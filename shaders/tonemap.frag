@@ -1,8 +1,11 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 // The ONLY tone mapping in the engine: exposure, ACES, gamma. Everything before
 // this pass works in linear scene light; everything after it (lines, UI, post
 // chain) works in display colours. vk_display_to_scene() in
 // src/rhi_vulkan_output.cpp is the exact inverse - change both together.
+
+#include "include/noise.glsl"
 
 layout(set = 0, binding = 0) uniform sampler2D uScene;
 layout(set = 0, binding = 1) uniform sampler2D uBloom;      // half the size
@@ -11,6 +14,7 @@ layout(push_constant) uniform Push {
     float exposure;
     float passthrough;
     float bloom;
+    float moment;    // see dai_render_moment(), 0 = none
 } P;
 
 layout(location = 0) out vec4 outColor;
@@ -47,5 +51,9 @@ void main() {
         vec2 uv = gl_FragCoord.xy * 0.5 / vec2(textureSize(uBloom, 0));
         scene = mix(scene, texture(uBloom, uv).rgb, P.bloom);
     }
-    outColor = vec4(pow(aces(scene * P.exposure), vec3(1.0 / 2.2)), 1.0);
+    vec3 shown = pow(aces(scene * P.exposure), vec3(1.0 / 2.2));
+    // The host averages many of these: noise as large as one step of the target
+    // turns the rounding to 8 bits, seen as bands in the dark, into finer steps.
+    if (P.moment > 0.0) shown += (interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * P.moment) - 0.5) / 255.0;
+    outColor = vec4(shown, 1.0);
 }

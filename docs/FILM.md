@@ -3,8 +3,8 @@
 One text file, one command, a video with sound.
 
 ```sh
-dai film.render project=Trailer film=trailer.film out=trailer.mp4             # quick
-dai film.render project=Trailer film=trailer.film out=trailer.mp4 samples=8   # motion blur, clean edges
+dai film.render project=Trailer film=trailer.film out=look.mp4 samples=1   # quick look: grainy light, rough edges
+dai film.render project=Trailer film=trailer.film out=trailer.mp4          # the film: motion blur, clean edges
 ```
 
 You cannot watch the result, so work like this:
@@ -85,7 +85,7 @@ bank (or `bank <file>`).
 
 **Text**: `say <start> <end> [size=0.05] [y=0.86] [color=r,g,b] words`.
 
-**Blur**: `blur samples=8 shutter=0.5` in the file or `samples=` on the command.
+**Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
 
 ## Craft, short
 

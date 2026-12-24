@@ -178,6 +178,16 @@ void test_pixels() {
     average.add(white);
     average.finish(&out);
     CHECK(out[0] >= 186 && out[0] <= 189, "half black half white in light is 188, got %d", out[0]);
+
+    const size_t many = 30000;
+    average.start(many);
+    average.add(std::vector<uint8_t>(many * 4, 20));
+    average.add(std::vector<uint8_t>(many * 4, 21));
+    average.finish(&out);
+    double mean = 0;
+    for (uint8_t v : out) mean += v;
+    mean /= (double)out.size();
+    CHECK(mean > 20.4 && mean < 20.6, "a tone between two bytes survives as a mix of both, got %.2f", mean);
     fade(&out, 0);
     CHECK(out[0] == 0, "faded out");
 }

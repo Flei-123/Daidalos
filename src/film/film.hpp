@@ -83,13 +83,15 @@ struct Film : Lane {
     int beats_per_bar = 4;
     std::string scene;              // of shots that name none
     std::string bank;               // sound bank, relative to the project
-    int samples = 1;                // pictures averaged into one
+    int samples = 8;                // pictures averaged into one
     double shutter = 0.5;           // part of a picture's time the shutter is open
     std::vector<Shot> shots;
     std::vector<Caption> captions;
     std::vector<Sound> sounds;
     std::vector<Music> music;
 
+    // Enough shifted pictures to smooth every edge without another filter.
+    bool averages_edges() const { return samples >= 4; }
     double duration() const { return shots.empty() ? 0.0 : shots.back().end; }
     // First picture at or after `seconds`: the one rule for which pictures a span
     // holds. The slack absorbs times like 0.1 that have no exact binary value.

@@ -348,6 +348,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     return DAI_OK;
 }
 
+extern "C" void dai_render_moment(dai_renderer *r, uint32_t number) {
+    if (r) r->moment = number;
+}
+
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     if (!r) return DAI_ERR_INVALID_ARG;
     vk_antialias_cut(r);

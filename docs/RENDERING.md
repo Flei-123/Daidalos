@@ -130,6 +130,8 @@ What to expect:
 - One frame out of TAA is only FXAA. For a photo call `dai_render_still`, which
   draws as many as it takes (`render.shot` and `render.sheet` do). A camera that
   jumps more than a metre starts a new average by itself.
+- A host that averages frames itself (films) numbers them with
+  `dai_render_moment`: each has its own noise, which the average removes.
 - Depth of field blurs behind the focus, not in front of it.
 
 Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026.

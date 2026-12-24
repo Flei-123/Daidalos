@@ -322,6 +322,7 @@ struct dai_renderer {
 
     dai_effects effects{};              // as the host asked for them
     dai_effects active{};               // this frame's, without AUTO
+    uint32_t moment = 0;                // see dai_render_moment()
     dai_scene_effects *scene_effects = nullptr;
 
     double timestamp_ms = 0.0;                 // milliseconds per tick

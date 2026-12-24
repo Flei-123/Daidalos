@@ -772,6 +772,10 @@ DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
 DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
+/* For hosts that average several frames into one picture themselves (films):
+ * number the frames of a picture from 1. Every number has its own noise, so
+ * averaging removes it. 0 = an ordinary frame. Stays until changed. */
+DAI_API void dai_render_moment(dai_renderer *r, uint32_t number);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same

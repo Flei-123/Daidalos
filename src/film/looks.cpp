@@ -55,7 +55,7 @@ std::string Stage::effects_text(const Shot &shot, double local, float focus) con
     }
     // the film averages shifted pictures itself; history over many pictures
     // would make a picture depend on what was rendered before it
-    if (!antialias_named) text += film_.samples >= 4 ? " antialias=off" : " antialias=fxaa";
+    if (!antialias_named) text += film_.averages_edges() ? " antialias=off" : " antialias=fxaa";
     return text;
 }
 

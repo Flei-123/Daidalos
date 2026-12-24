@@ -67,7 +67,9 @@ bool vk_antialias_unfinished(const dai_renderer *r) {
     return r->scene_effects && r->scene_effects->history_valid && r->scene_effects->averaged + 1 < STILL_FRAMES;
 }
 
-float vk_antialias_noise(const dai_renderer *r) { return (float)(r->scene_effects->averaged % NOISE_PATTERNS); }
+float vk_antialias_noise(const dai_renderer *r) {
+    return (float)((r->scene_effects->averaged + r->moment) % NOISE_PATTERNS);
+}
 
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {
     dai_scene_effects *e = r->scene_effects;

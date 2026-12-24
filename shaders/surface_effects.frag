@@ -20,7 +20,7 @@ layout(set = 1, binding = 4) uniform sampler2D uShafts;      // half size
 
 layout(push_constant) uniform Push {
     vec4 view;
-    vec4 settings;   // x = occlusion strength, y = reflection strength, z = picture of a resting camera,
+    vec4 settings;   // x = occlusion strength, y = reflection strength, z = number of the averaged picture,
                      // w = 1 with light shafts
 } P;
 
@@ -29,8 +29,6 @@ layout(location = 0) out vec4 outColor;
 const float LEVEL_FLOOR = 0.9;     // how upright a normal has to be to reflect
 const float SHARP = 0.1;           // roughness of what reflects here, near enough
 const float REACH = 30.0;          // metres a reflection ray travels
-// Moves the noise so that the pictures antialiasing averages do not repeat it.
-const float NOISE_PER_PICTURE = 5.588238;
 
 // The four nearest half size texels, weighted by how well their depth fits:
 // rgb = light shafts, a = occlusion.

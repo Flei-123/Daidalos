@@ -11,14 +11,13 @@ layout(set = 1, binding = 0) uniform sampler2D uDepth;
 
 layout(push_constant) uniform Push {
     vec4 view;
-    vec4 settings;   // x = strength, y = picture of a resting camera
+    vec4 settings;   // x = strength, y = number of the averaged picture
 } P;
 
 layout(location = 0) out vec4 outColor;
 
 const int SUN_STEPS = 20, LAMP_STEPS = 6;
 const float SUN_REACH = 60.0;               // metres; the widest shadow map ends about there
-const float NOISE_PER_PICTURE = 5.588238;   // as in surface_effects.frag
 const float FORWARD = 0.55;                 // droplets mostly throw light onwards
 
 // Share of the light coming along `from` that leaves along `to`; 1 on average.

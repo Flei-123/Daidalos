@@ -151,7 +151,7 @@ def video_checks(dai, check, project, out):
     if not shutil.which("ffmpeg"):
         return
     video = os.path.join(out, "film.mp4")
-    dai.ok("film.render", project=project, film="test.film", out=video)
+    dai.ok("film.render", project=project, film="test.film", out=video, samples=1)
     check(os.path.getsize(video) > 2000, "an mp4 was written")
     probe = os.popen("ffprobe -v error -select_streams v -show_entries "
                      "stream=codec_name,pix_fmt,color_space,color_primaries,color_transfer -of compact %s" % video).read()
@@ -183,7 +183,7 @@ def error_checks(dai, check, project):
 def aim_checks(dai, check, project, out):
     write(project, "aim.film", AIM)
     folder = os.path.join(out, "aim")
-    dai.ok("film.render", project=project, film="aim.film", out=folder)
+    dai.ok("film.render", project=project, film="aim.film", out=folder, samples=1)
     plain, ahead, turned = (os.path.join(folder, n) for n in pictures(folder))
     check(filecmp.cmp(plain, ahead, shallow=False), "aiming straight ahead leaves a node as it was")
     check(not filecmp.cmp(plain, turned, shallow=False), "aim turns a node towards its point")
@@ -192,7 +192,7 @@ def aim_checks(dai, check, project, out):
 def rebuild_checks(dai, check, project, out):
     write(project, "turned.film", TURNED)
     folder = os.path.join(out, "turned")
-    dai.ok("film.render", project=project, film="turned.film", out=folder)
+    dai.ok("film.render", project=project, film="turned.film", out=folder, samples=1)
     plain, retagged = (os.path.join(folder, n) for n in pictures(folder))
     check(filecmp.cmp(plain, retagged, shallow=False), "a changed word keeps the pose of the same picture")
 
@@ -211,7 +211,7 @@ def music_checks(dai, check, project, out):
     write_tone(os.path.join(project, "music", "tone.wav"), 12000)
     write_tone(os.path.join(project, "music", "silence.wav"), 0)
     write(project, "music.film", MUSIC)
-    made = dai.ok("film.render", project=project, film="music.film", out=os.path.join(out, "music"))
+    made = dai.ok("film.render", project=project, film="music.film", out=os.path.join(out, "music"), samples=1)
     check(made.get("sound_peak", 0) > 0.1, "music from its first sample is heard: %s" % made)
     write(project, "silent.film", MUSIC.replace("tone.wav", "silence.wav"))
     found = dai.ok("film.check", project=project, film="silent.film").get("findings", [])
