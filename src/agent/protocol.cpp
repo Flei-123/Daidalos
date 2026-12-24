@@ -1,9 +1,14 @@
 #include "protocol.hpp"
 
 #include "game.hpp"
+#include "platform.hpp"
 
-#include <unistd.h>
 #include <vector>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace daiagent {
 namespace {
@@ -30,7 +35,7 @@ std::string take_console() {
     long from = g_captured;
     if (end - from > (long)MAX_CONSOLE_BYTES) from = end - (long)MAX_CONSOLE_BYTES;
     std::string text((size_t)(end - from), '\0');
-    const ssize_t n = pread(fileno(g_capture), &text[0], text.size(), from);
+    const long n = read_at(g_capture, &text[0], text.size(), from);
     g_captured = end;
     text.resize(n > 0 ? (size_t)n : 0);
     return text;
@@ -41,7 +46,7 @@ std::string take_console() {
 bool open_protocol() {
     const int real = dup(1);
     g_out = real >= 0 ? fdopen(real, "w") : nullptr;
-    g_capture = std::tmpfile();
+    g_capture = open_scratch_file();
     if (!g_out || !g_capture || dup2(fileno(g_capture), 1) < 0) return false;
     daigame::set_log_sink(collect_log, nullptr);
     return true;

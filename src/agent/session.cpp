@@ -1,11 +1,12 @@
 #include "session.hpp"
 
+#include "platform.hpp"
+
 #include "dai_project.h"
 
 #include <cstdio>
 #include <cstdlib>
-#include <dirent.h>
-#include <unistd.h>
+#include <filesystem>
 
 namespace daiagent {
 namespace {
@@ -14,19 +15,8 @@ Session g_session;
 
 // Saves of one session: flat files written by the script store.
 void remove_save_dir(const std::string &dir) {
-    if (dir.empty()) return;
-    if (DIR *d = opendir(dir.c_str())) {
-        while (dirent *entry = readdir(d))
-            if (entry->d_name[0] != '.') std::remove((dir + "/" + entry->d_name).c_str());
-        closedir(d);
-    }
-    rmdir(dir.c_str());
-}
-
-std::string make_save_dir() {
-    const char *base = std::getenv("TMPDIR");
-    std::string pattern = std::string(base && *base ? base : "/tmp") + "/dai-save-XXXXXX";
-    return mkdtemp(&pattern[0]) ? pattern : std::string();
+    std::error_code ignored;
+    if (!dir.empty()) std::filesystem::remove_all(dir, ignored);
 }
 
 std::string default_scene(const std::string &project, std::string *error) {
@@ -79,7 +69,7 @@ Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_
     Session &s = g_session;
     s.ref = ref;
     s.seed = seed;
-    s.save_dir = make_save_dir();
+    s.save_dir = make_temp_dir("dai-save-");
     daigame::Options options;
     options.project_dir = ref.project;
     options.scene = ref.scene;

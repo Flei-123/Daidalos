@@ -2,21 +2,25 @@
 #include "../scene_file.hpp"
 
 #include "dai_project.h"
+#include "dai_vfs.h"
 
 #include <cstdio>
 #include <sys/stat.h>
-#include <unistd.h>
 
 namespace daiagent {
 namespace {
 
 // The runtime template built next to this program (tools/build_runtime.sh).
 std::string default_runtime() {
+#ifdef _WIN32
+    const char *const name = "daidalos_runtime.exe";
+#else
+    const char *const name = "daidalos_runtime";
+#endif
     char self[1024] = { 0 };
-    const ssize_t n = readlink("/proc/self/exe", self, sizeof(self) - 1);
-    if (n <= 0) return "daidalos_runtime";
-    std::string path(self, (size_t)n);
-    return path.substr(0, path.find_last_of('/') + 1) + "daidalos_runtime";
+    if (!dai_vfs_self_path(self, sizeof(self))) return name;
+    const std::string path = self;
+    return path.substr(0, path.find_last_of("/\\") + 1) + name;
 }
 
 Result export_game(const Args &args) {
@@ -32,7 +36,9 @@ Result export_game(const Args &args) {
         dai_project_export(project, out_path.c_str(), runtime.c_str(), err, sizeof(err));
     dai_project_close(project);
     if (exported != DAI_OK) return Result::fail(code::IO, err);
+#ifndef _WIN32
     chmod(out_path.c_str(), 0755);
+#endif
     struct stat info {};
     stat(out_path.c_str(), &info);
     Json out = Json::object();

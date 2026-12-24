@@ -2,10 +2,9 @@
 #ifndef DAI_AGENT_TEXT_FILE_HPP
 #define DAI_AGENT_TEXT_FILE_HPP
 
-#include <cerrno>
 #include <cstdio>
+#include <filesystem>
 #include <string>
-#include <sys/stat.h>
 
 namespace daiagent {
 
@@ -34,9 +33,10 @@ inline std::string parent_dir(const std::string &path) {
 
 // Creates every directory a file at `path` needs.
 inline bool make_parent_dirs(const std::string &path) {
-    for (size_t at = path.find('/', 1); at != std::string::npos; at = path.find('/', at + 1))
-        if (mkdir(path.substr(0, at).c_str(), 0755) != 0 && errno != EEXIST) return false;
-    return true;
+    std::error_code failed;
+    const std::filesystem::path parent = std::filesystem::path(path).parent_path();
+    if (!parent.empty()) std::filesystem::create_directories(parent, failed);
+    return !failed;
 }
 
 }  // namespace daiagent
