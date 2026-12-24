@@ -130,21 +130,25 @@ What to expect:
   jumps more than a metre starts a new average by itself.
 - Depth of field blurs behind the focus, not in front of it.
 
-Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026,
-engine at 26c20e6 (`old`: 8faab0a, before baked light, probes and weather).
-Hall: moving camera, median of three runs of 150 frames, old and new in turns.
-Scenes: `examples/graphics_target`, fixed camera, mean of the runs.
+Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026.
+Hall: moving camera, 150 frames. Scenes: `examples/graphics_target`, fixed
+camera, 100 frames. Median of three runs, `before` and after in turns; `before`
+is a6e6483: 4x multisampling at every level, one frame at a time, a copy of
+every picture for the CPU.
 
-| | low | medium | high | ultra |
+| Ryzen 7 5825U (Radeon iGPU) | low | medium | high | ultra |
 |---|---|---|---|---|
-| Ryzen 7 5825U, hall, old | 8.3 | 13.3 | 13.9 | 17.3 |
-| Ryzen 7 5825U, hall | 8.8 | 14.3 | 15.2 | 18.8 |
-| Ryzen 7 5825U, interior | 9.5 | 14.8 | 16.0 | 17.6 |
-| Ryzen 7 5825U, street_night | 10.1 | 17.1 | 23.8 | 30.6 |
-| RTX 3060, hall, old | 1.1 | 1.7 | 1.8 | 2.2 |
-| RTX 3060, hall | 1.1 | 1.9 | 2.0 | 2.4 |
-| RTX 3060, interior | 1.7 | 2.4 | 2.5 | 2.5 |
-| RTX 3060, street_night | 2.1 | 2.9 | 4.2 | 4.5 |
+| hall, before | 8.9 | 14.5 | 15.3 | 19.1 |
+| hall | 3.8 | 7.9 | 6.8 | 9.9 |
+| interior, before | 9.1 | 14.8 | 16.5 | 17.8 |
+| interior | 4.0 | 8.5 | 6.9 | 7.2 |
+| street_night, before | 10.6 | 17.9 | 24.7 | 31.8 |
+| street_night | 4.4 | 9.4 | 10.0 | 14.1 |
+
+`medium` costs more than `high` in the hall and indoors: it still shades with 4x
+multisampling, `high` averages frames instead. The RTX 3060 has only been
+measured before this change (hall 1.1 / 1.9 / 2.0 / 2.4, interior 1.7 / 2.4 /
+2.5 / 2.5, street_night 2.1 / 2.9 / 4.2 / 4.5).
 
 `tests/test_effects.cpp` holds each of these, and that the picture without
 effects is still the one from before they existed.
@@ -153,35 +157,31 @@ effects is still the one from before they existed.
 per pass (`dai_render_gpu_pass`; `dai perf` answers with `gpu_pass_ms`).
 `scene_shot.exe` (`tools/scene_shot`) does it for any project's scene on Windows.
 
-### What they cost
+### What each pass costs
 
-GPU milliseconds per frame, `hall_shot` (`tools/hall`), walking camera, 4x MSAA,
-23.12.2026. Medians; the rows with a plus are the difference to "none".
+GPU milliseconds at `high`, same runs as above, before -> after:
 
-| | Radeon iGPU, 1280x720 | RTX 3060, 1280x720 | RTX 3060, 1920x1080 |
+| pass | hall | interior | street_night |
 |---|---|---|---|
-| none | 10.8 | 0.95 | 2.03 |
-| SSAO | +1.7 | +0.21 | +0.48 |
-| GTAO | +2.5 | +0.30 | +0.70 |
-| floor reflections | +4.5 | +0.41 | +0.97 |
-| spot shadows, one light | +0.1 | +0.07 | +0.13 |
-| FXAA | below noise | +0.05 | +0.11 |
-| TAA | below noise | +0.05 | +0.11 |
-| depth of field | +1.8 | +0.21 | +0.54 |
-| night vision | below noise | +0.04 | +0.10 |
-| **low** | 9.6 | 0.89 | 1.90 |
-| **medium** | 14.2 | 1.28 | 2.70 |
-| **high** | 14.6 | 1.36 | 2.93 |
-| **ultra** | 18.9 | 1.74 | 3.80 |
+| shadows | 0.82 -> 0.88 | 0.00 | 0.02 -> 0.00 |
+| depth | - -> 0.09 | - -> 0.28 | - -> 0.23 |
+| scene | 9.72 -> 2.49 | 10.82 -> 3.03 | 14.17 -> 4.70 |
+| occlusion (GTAO) | 1.02 -> 1.18 | 1.01 -> 1.18 | 0.83 -> 0.92 |
+| shafts | - | - | 3.89 -> 1.63 |
+| surface (composite) | 0.40 -> 0.43 | 0.40 -> 0.44 | 0.43 -> 0.44 |
+| bloom | 0.29 -> 0.30 | 0.29 -> 0.30 | 0.30 -> 0.30 |
+| antialias (TAA) | 0.55 -> 1.11 | 0.88 -> 1.14 | 0.90 -> 1.19 |
+| output | 0.85 -> 0.23 | 0.85 -> 0.24 | 0.87 -> 0.24 |
+| copy for the CPU | 0.28 -> - | 0.27 -> - | 0.28 -> - |
 
-With the effects off the scene costs what it did before they existed: RX 7600 XT,
-gorge view, 3840x2160, low, 9.94 ms against 9.95. That needs the pipelines in
-three kinds (`ScenePass`): the shadow code for lamps cost 1% even when a branch
-skipped it.
+At `ultra` in the hall the floor reflections make `surface` 2.6, the larger lamp
+shadow maps make `shadows` 1.3.
 
-The iGPU (Ryzen 7 5825U) changed its clock between runs and had other work, so
-its numbers are good to about 1.5 ms; at 1920x1080 a single run gave 17, 22, 24
-and 32 ms for the four levels. The RTX numbers repeat to 0.03 ms.
+Most of `scene` was code that ran for every pixel whether the material used it
+or not. An optional feature belongs behind a bit of `ScenePassBits`: the bit
+is a specialization constant, so a pipeline without it does not contain the
+code. A branch is not enough - the registers it needs are reserved either way
+and fewer pixels are worked on at once.
 
 ## Never read mapped memory
 
