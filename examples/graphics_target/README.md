@@ -1,17 +1,22 @@
 # examples/graphics_target
 
 Two scenes to judge the picture by, always from the same cameras: a furnished
-living room and a street corner. They are built with the commands an agent has
+living room and a street corner, by day and on a wet night. They are built with the commands an agent has
 (`dai serve`), nothing else, so they also show what the CLI can do.
 
     ./build.sh                                      # the engine, once
     python3 examples/graphics_target/build.py       # scenes, materials, baked light
     python3 examples/graphics_target/render.py OUT  # one PNG per camera
 
-- `stage.py` boxes, rods, lamps and materials on top of the commands;
-  `interior.py` the room; `build.py` and `render.py` the two programs.
-- `project/` is what `build.py` writes: generated, not in git. A bake takes about
-  a minute.
+- `stage.py` boxes, rods, lamps and cameras on top of the commands; `assets.py`
+  materials, photographs and models; `interior.py` the room; `street.py` the
+  corner; `build.py` and `render.py` the two programs.
+- `project/` is what `build.py` writes: generated, not in git. A bake takes one
+  to three minutes.
+- The photographed surfaces and skies are those of `examples/photo_set`
+  (`docs/ASSET_LIBRARY.md`): the first build downloads them, later ones keep them.
+  The car and the armchair are
+  `coupe.json` and `armchair.json` of `examples/models`.
 - `DAI_BIN` names another build of `dai`, `DAI_SHADER_DIR` its shaders.
   `render.py --help` for quality, effects, size and a single scene or camera.
 

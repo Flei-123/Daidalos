@@ -1,7 +1,8 @@
 """A furnished living room, late afternoon: low sun through one window, a floor
 lamp and a small table lamp already on. 5.2 x 4.4 x 2.6 m, origin on the floor
 in the middle, the window in the -x wall."""
-from stage import write_material
+from assets import material as m
+from assets import glowing, model, photo
 
 SCENE = "scenes/interior.daidalos"
 LAMPLIGHT = [1.0, 0.72, 0.44]
@@ -13,12 +14,11 @@ CAMERAS = {
 
 
 def materials():
-    m = write_material
     return {
-        "plaster": m("plaster", [0.74, 0.70, 0.63], 0.92),
-        "accent": m("accent", [0.17, 0.27, 0.26], 0.9),
+        "plaster": photo("plaster", "ambientcg/Wallpaper001A", [0.86, 0.81, 0.72]),
+        "accent": photo("accent", "ambientcg/Wallpaper001A", [0.19, 0.30, 0.28]),
         "ceiling": m("ceiling", [0.84, 0.83, 0.80], 0.95),
-        "parquet": m("parquet", [0.36, 0.21, 0.115], 0.38),
+        "parquet": photo("parquet", "polyhaven/herringbone_parquet", roughness=0.3, gloss_map=False),
         "white": m("white", [0.80, 0.79, 0.76], 0.42),
         "walnut": m("walnut", [0.19, 0.10, 0.055], 0.36),
         "oak": m("oak", [0.46, 0.30, 0.16], 0.45),
@@ -37,7 +37,7 @@ def materials():
         "terracotta": m("terracotta", [0.50, 0.23, 0.13], 0.8),
         "leaf": m("leaf", [0.055, 0.15, 0.045], 0.5),
         "paper": m("paper", [0.72, 0.68, 0.58], 0.9),
-        "shade": m("shade", [0.90, 0.78, 0.58], 0.9, emissive=0.8),
+        "shade": glowing("shade", [0.95, 0.70, 0.42], 1.3),
         "print_a": m("print_a", [0.42, 0.20, 0.13], 0.6),
         "print_b": m("print_b", [0.13, 0.22, 0.30], 0.6),
     }
@@ -49,8 +49,8 @@ def shell(s, m):
     s.box("WallBack", [5.6, 2.6, 0.2], [0, 1.3, -2.3], m["accent"])
     s.box("WallFront", [5.6, 2.6, 0.2], [0, 1.3, 2.3], m["plaster"])
     s.box("WallRight", [0.2, 2.6, 4.4], [2.7, 1.3, 0], m["plaster"])
-    s.wall_with_opening("WallWindow", [0.2, 2.6, 4.4], [-2.7, 1.3, 0], m["plaster"],
-                        opening=[0.4, 1.45, 1.8], opening_at=[0, 0.225, 0])
+    s.wall_with_openings("WallWindow", [0.2, 2.6, 4.4], [-2.7, 1.3, 0], m["plaster"],
+                         [([0.4, 1.45, 1.8], [0, 0.225, 0])])
     for z in (-2.19, 2.19):
         s.box("Skirting", [5.2, 0.09, 0.02], [0, 0.045, z], m["white"], bevel=0.004)
     for x in (-2.59, 2.59):
@@ -85,14 +85,6 @@ def sofa(s, m):
             s.rod("SofaFoot", 0.035, 0.14, [x + side * 0.94, 0.07, z + dz], m["walnut"])
     s.box("Cushion", [0.44, 0.42, 0.14], [x - 0.68, 0.68, z - 0.12], m["rust"], bevel=0.05, soft=True, turn=14)
     s.box("Cushion", [0.40, 0.38, 0.13], [x + 0.66, 0.66, z - 0.12], m["ochre"], bevel=0.05, soft=True, turn=-18)
-
-
-def armchair(s, m):
-    x, z, turn = 1.55, -0.55, -62
-    s.box("ChairSeat", [0.66, 0.16, 0.64], [x, 0.38, z], m["linen"], bevel=0.05, soft=True, turn=turn)
-    s.box("ChairBack", [0.66, 0.56, 0.15], [x + 0.25, 0.68, z - 0.13], m["linen"], bevel=0.05, soft=True, turn=turn)
-    for dx, dz in ((-0.32, 0.1), (0.08, 0.36), (0.3, -0.32), (-0.1, -0.36)):
-        s.rod("ChairLeg", 0.03, 0.32, [x + dx * 0.8, 0.16, z + dz * 0.8], m["walnut"])
 
 
 def table(s, m):
@@ -176,13 +168,14 @@ def details(s, m):
               turn=turn, lean=lean)
 
 
-def build(s):
+def build(s, engine):
     m = materials()
-    for part in (shell, window, sofa, armchair, table, shelf, sideboard, floor_lamp, details):
+    for part in (shell, window, sofa, table, shelf, sideboard, floor_lamp, details):
         part(s, m)
-    s.lamp("Sun", "sun", [0, 0, 0], [1.0, 0.78, 0.55], 9.0, 1, look_at=[-3.4, 2.05, 0.75])
-    s.surroundings("sky=0.42,0.58,0.86 ground=0.30,0.27,0.22 ambient=1.6 exposure=1.05 "
-                   "shadow_extent=9 fog=0 fog_color=0.78,0.74,0.68")
+    s.model("Armchair", model(engine, "armchair"), [1.5, 0, -0.5], turn=-62)
+    s.lamp("Sun", "sun", [0, 0, 0], [1.0, 0.78, 0.55], 6.0, 1, look_at=[-3.4, 2.05, 0.75])
+    s.surroundings("sky_picture=library/polyhaven/wide_street_01/wide_street_01.hdr sky_turn=138 "
+                   "exposure=1.2 shadow_extent=9 fog=0")
     s.reflections("RoomReflections", [0, 1.3, 0], [5.2, 2.6, 4.4])
     for name, (eye, target) in CAMERAS.items():
         s.camera(name, eye, target)

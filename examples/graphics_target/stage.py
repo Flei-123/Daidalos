@@ -1,7 +1,6 @@
 """A project and its scenes, written through `dai serve` alone: the commands are
 the ones an agent has over the CLI or MCP (docs/AGENT_API.md)."""
 import os
-import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,18 +17,25 @@ class Failed(Exception):
     pass
 
 
+def order(engine, command, **args):
+    answer = engine.call(command, args)
+    if not answer["ok"]:
+        raise Failed("%s: %s" % (command, answer["error"]))
+    return answer["data"]
+
+
 class Stage:
     """One scene. Sizes are full sizes in metres, positions are centres."""
 
     def __init__(self, engine, scene):
         self.engine, self.scene, self.count = engine, scene, 0
+        before = os.path.join(PROJECT, scene)
+        if os.path.exists(before):
+            os.remove(before)
         self.run("scene.create")
 
     def run(self, command, **args):
-        answer = self.engine.call(command, dict(args, project=PROJECT, scene=self.scene))
-        if not answer["ok"]:
-            raise Failed("%s: %s" % (command, answer["error"]))
-        return answer["data"]
+        return order(self.engine, command, project=PROJECT, scene=self.scene, **args)
 
     def add(self, name, props, **args):
         self.count += 1
@@ -52,11 +58,16 @@ class Stage:
         props.update(args.pop("props", {}))
         return self.add(name, props, size=size, position=at, rotation=list(rotation), motion="static", **args)
 
-    def wall_with_opening(self, name, size, at, material, opening, opening_at):
-        """In one piece, so that its baked light has no seams (docs/LIGHTING.md)."""
-        wall = self.box(name, size, at, material, props={"csg.op": SUBTRACT})
-        cutter = dict(shape_props(BOX, opening), **{"renderer.enabled": 0, "rigidbody.enabled": 0})
-        self.add(name + "Opening", cutter, size=opening, position=opening_at, parent=wall)
+    def wall_with_openings(self, name, size, at, material, openings, **args):
+        """`openings` are (size, offset from the middle of the wall). In one
+        piece, so that its baked light has no seams (docs/LIGHTING.md)."""
+        wall = self.box(name, size, at, material, props={"csg.op": SUBTRACT}, **args)
+        for opening, offset in openings:
+            cutter = dict(shape_props(BOX, opening), **{"renderer.enabled": 0, "rigidbody.enabled": 0})
+            self.add(name + "Opening", cutter, size=opening, position=offset, parent=wall)
+
+    def model(self, name, asset, at, turn=0):
+        self.add(name, {"node.asset": asset}, size=[1, 1, 1], position=at, rotation=[0, turn, 0], motion="static")
 
     def lamp(self, name, kind, at, color, intensity, reach, props=None, **args):
         wanted = dict({"light.color": color}, **(props or {}))
@@ -84,22 +95,3 @@ def modifiers(*stack):
         for field, value in fields.items():
             props["modifier.%d.%s" % (slot, field)] = value
     return props
-
-
-def new_project(engine):
-    """Starts over: whatever was in the project before is gone."""
-    shutil.rmtree(PROJECT, ignore_errors=True)
-    answer = engine.call("project.create", {"path": PROJECT})
-    if not answer["ok"]:
-        raise Failed(answer["error"])
-
-
-def write_material(name, color, roughness, **fields):
-    """One .daimat (docs/MATERIALS.md). Returns the path a node names it by."""
-    lines = ["daidalos-material 1", "color %g %g %g" % tuple(color), "roughness %g" % roughness]
-    lines += ["%s %s" % (key, value) for key, value in sorted(fields.items())]
-    folder = os.path.join(PROJECT, "assets", "materials")
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, name + ".daimat"), "w") as f:
-        f.write("\n".join(lines) + "\n")
-    return "materials/%s.daimat" % name

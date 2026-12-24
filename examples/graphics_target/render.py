@@ -9,9 +9,14 @@ import os
 import sys
 
 import interior
+import street
 from stage import PROJECT, Engine
 
-SCENES = {"interior": (interior.SCENE, interior.CAMERAS)}
+SCENES = {
+    "interior": (interior.SCENE, interior.CAMERAS),
+    "street_day": (street.DAY, street.CAMERAS),
+    "street_night": (street.NIGHT, street.CAMERAS),
+}
 FIELD_OF_VIEW = 62
 
 
