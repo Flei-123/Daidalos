@@ -1,0 +1,21 @@
+title   Ambient
+tempo   60
+key     Am
+seed    5
+humanize 14 0.1
+master  lufs=-22 reverb=4.5 predelay=40
+loop
+
+inst pad   = synth:warm_pad vol=-4 send=0.4 width=1.3
+inst glass = synth:glass_pad vol=-10 send=0.6 width=1.4
+inst low   = synth:sub_bass vol=-12
+inst bell  = synth:bell vol=-16 send=0.7 pan=0.3
+inst fl    = flute vol=-8 send=0.6 pan=-0.25
+
+section a 8 chords="Am Fmaj7 Cmaj7 G Am Fmaj7 Dm7 E"
+ dyn pp<mp
+ pad:   hold voices=4
+ glass: hold voices=2 top
+ low:   hold voices=1 bass
+ bell:  r:4 | r:2 e5:2 | r:4 | r:3 d5:1 | r:4 | r:2 c5:2 | r:4 | b4:4
+ fl:    r:4 | r:4 | e5:3 d5:1 | b4:4 | r:4 | r:4 | f5:2 e5 | g#4:4

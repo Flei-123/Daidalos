@@ -1,0 +1,32 @@
+title   Horror
+tempo   64
+key     Cm
+seed    13
+humanize 18 0.12
+master  lufs=-21 reverb=3.6 predelay=20
+loop
+
+inst high  = violins vol=-9 send=0.5 width=1.4
+inst vla   = violas vol=-6 send=0.4
+inst cb    = basses vol=-2
+inst drone = synth:sub_bass vol=-10
+inst bell  = synth:bell vol=-14 send=0.7 pan=-0.4
+inst heart = kick vol=-6 send=0.1
+inst metal = anvil vol=-12 send=0.8 pan=0.5
+
+section dread 4 chords="Cm Cm Cm Cm"
+ dyn pp<mp
+ cb:    c2:16
+ drone: c1:16
+ heart: kick "o..o............"
+ bell:  r:6 f#5:2 | r:5 c#5:3
+
+section creep 4 chords="Cm Cm Cm Cm"
+ dyn p<f
+ high @trem (pp<f): [b5 c6]:16
+ vla @trem:  r:4 | [f#3 g3]:12
+ cb:    c2:8 | db2:8
+ drone: c1:16
+ heart: kick "o..o....o..o...."
+ bell:  r:2 g5:2 | r:4 | r:3 db5:1 | r:4
+ metal: anvil "................ ................ ................ ........X......."

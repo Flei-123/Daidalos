@@ -138,6 +138,10 @@ struct State {
 
     dai_audio_backend *audio = nullptr;
     bool audio_reported_ok = false, audio_reported_bad = false;
+    std::string music_name;             // the set audio.music() started
+    double audio_frames_due = 0;        // headless mixing, see game_audio.cpp
+    bool capturing = false;
+    std::vector<float> capture;         // interleaved stereo, 48 kHz
 
     dai_postfx fx{};
     bool fx_on = false;
@@ -212,6 +216,9 @@ void release_blockouts();
 
 void open_audio();
 void close_audio();
+void update_audio(double dt);           // once per tick
+void start_scene_audio();               // "play on start" sources
+void silence_audio();                   // the run ends, the bank stays
 
 void start_scripts();
 void run_scripts(double dt);

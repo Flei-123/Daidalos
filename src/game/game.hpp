@@ -160,6 +160,9 @@ int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);
 bool eval(const std::string &code, std::string *json, std::string *error);
 // Mixes `frames` stereo frames into `out`; false without an audio backend.
 bool mix_audio(float *out, uint32_t frames);
+// Records what a run without a device mixes: "" starts, a path writes the WAV
+// and stops. false: no sound bank, or nothing was recorded.
+bool capture_audio(const std::string &path);
 
 }  // namespace daigame
 

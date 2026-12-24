@@ -118,6 +118,48 @@ DAI_API uint32_t dai_audio_play_ex(dai_audio_backend *b, const dai_audio_event *
 DAI_API void dai_audio_move(dai_audio_backend *b, uint32_t instance,
                             dai_vec3 position, dai_vec3 velocity);
 
+/* Ends a voice from dai_audio_play_ex with a short fade. No-op on stale
+ * handles. dai_audio_stop_all silences every voice and the music at once. */
+DAI_API void dai_audio_stop(dai_audio_backend *b, uint32_t instance, float fade_seconds);
+DAI_API void dai_audio_stop_all(dai_audio_backend *b);
+
+/* ---- health ------------------------------------------------------------ */
+
+/* Silence looks the same whatever caused it; these numbers tell them apart. */
+typedef struct dai_audio_health {
+    int      device_open;       /* 0 for offline backends                    */
+    int      device_running;    /* 0 when the device stopped on its own      */
+    uint32_t sample_rate;
+    uint64_t callbacks;         /* must keep growing while the device plays  */
+    uint64_t dropouts;          /* callbacks that arrived audibly late       */
+    uint64_t non_finite_blocks; /* blocks silenced because of NaN or Inf     */
+    uint64_t restarts;
+    uint64_t stream_underruns;
+} dai_audio_health;
+
+/* Returns 0 (and zeroes *out) without a backend. */
+DAI_API int dai_audio_health_get(dai_audio_backend *b, dai_audio_health *out);
+/* Closes and reopens the output device; returns 0 when that fails. */
+DAI_API int dai_audio_device_restart(dai_audio_backend *b);
+
+/* ---- adaptive music ---------------------------------------------------- */
+
+/* The bank's "music" sets: looping layers that change on bar lines. */
+typedef struct dai_audio_music_change {
+    uint32_t bar;
+    uint32_t layers;            /* bit i: layer i audible from this bar on   */
+    float    intensity;
+    double   seconds;           /* music time                                */
+} dai_audio_music_change;
+
+DAI_API int  dai_audio_music_exists(dai_audio_backend *b, const char *name);
+DAI_API int  dai_audio_music_start(dai_audio_backend *b, const char *name, float intensity);
+DAI_API void dai_audio_music_intensity(dai_audio_backend *b, float intensity);
+DAI_API int  dai_audio_music_stinger(dai_audio_backend *b, const char *name);
+DAI_API void dai_audio_music_stop(dai_audio_backend *b, float fade_seconds);
+/* Fetches the oldest unread change; 0 when there is none. */
+DAI_API int  dai_audio_music_poll(dai_audio_backend *b, dai_audio_music_change *out);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

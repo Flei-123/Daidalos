@@ -116,7 +116,7 @@ void register_state_commands() {
                   state_query });
     add_command({ "state.events", "Contacts, sounds, progress, wins and losses of the run (newest last).",
                   join_params(session_params(), {
-                      { "kind", STRING, false, "contact, audio, progress, win or lose" },
+                      { "kind", STRING, false, "contact, audio, music, progress, win or lose" },
                       { "since", INTEGER, false, "from this tick on" },
                       { "limit", INTEGER, false, "at most this many (default 50)" } }),
                   state_events });

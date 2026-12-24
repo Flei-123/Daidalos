@@ -66,6 +66,10 @@ build_linux() {
         return "$SKIPPED"
     fi
 
+    # music.* and sound.* talk to the Aulos studio
+    AUDIO_DEF="-DDAI_NO_AUDIO"
+    [ -n "$AUDIO_LIB" ] && AUDIO_DEF="-I$AULOS/include"
+
     INCLUDES="-Iinclude -Isrc -Isrc/game $SCRIPT_INC"
     mkdir -p build/game build/agent
     rm -f build/libdaidalos_game.a build/game/*.o build/agent/*.o
@@ -75,7 +79,7 @@ build_linux() {
         J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -c "$f" -o "build/game/$(basename "$f" .cpp).o"
     done
     for f in src/agent/*.cpp src/agent/commands/*.cpp; do
-        J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -Isrc/agent -c "$f" -o "build/agent/$(basename "$f" .cpp).o"
+        J g++ $FLAGS $ARCH $SCRIPT_DEF $AUDIO_DEF $INCLUDES -Isrc/agent -c "$f" -o "build/agent/$(basename "$f" .cpp).o"
     done
     Jwait
     ar rcs build/libdaidalos_game.a build/game/*.o

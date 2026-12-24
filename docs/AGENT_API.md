@@ -119,6 +119,34 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `columns` (integer): pictures per row (default 3)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 
+## music.build
+
+Score text -> finished mix (and stems); with layers also adaptive game music. Format: docs/SOUND.md.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `library` (string): recorded instruments (default: AULOS_LIBRARY or ~/.cache/aulos/vsco2)
+- `score` (string): score file
+- `text` (string): the score itself, instead of score
+- `out` (string): wav to write (default assets/audio/music/<name>.wav)
+- `stems` (string): folder for one wav per track
+- `name` (string): name of the music set
+- `layers` (array): [{"tracks":[..],"from":0..1,"to":1}] for a looped score
+- `stingers` (array): [{"name","file","quantize":"now|beat|bar"}], files relative to the bank
+- `fade_beats` (number): length of a layer fade (default 1)
+- `bank` (string): bank to update (default assets/audio/bank.json)
+
+## music.instruments
+
+What can play: instruments, articulations, drums, synth presets.
+
+- `library` (string): recorded instruments (default: AULOS_LIBRARY or ~/.cache/aulos/vsco2)
+
+## music.library
+
+Measures the downloaded recordings once and writes the instruments.
+
+- `library` (string): recorded instruments (default: AULOS_LIBRARY or ~/.cache/aulos/vsco2)
+
 ## perf
 
 Steps and renders N ticks: time, draw calls, triangles, memory; judges <scene>.budget.json.
@@ -322,6 +350,57 @@ Runs exactly N ticks (starts the run if needed); a hit stop holds the world for 
 
 Ends the run.
 
+## sound.build
+
+Effect from a template or recipe -> wav (and an event in the project bank).
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `name*` (string): event and file name
+- `template` (string): impact whoosh riser engine laser door thunder footstep
+- `recipe` (object): own recipe (docs/SOUND.md)
+- `recipe_file` (string): recipe as a file
+- `bank` (string): bank to update (default assets/audio/bank.json)
+- `dir` (string): only write the files into this folder
+- `seed` (integer): same seed, same sound (default 1)
+- `variations` (integer): takes the bank picks from (1..16)
+- `size` (number): 0.3 small .. 3 huge
+- `tone` (number): 0 dark .. 1 bright
+- `length` (number): seconds
+- `rpm` (number): engine
+- `surface` (string): footstep: stone wood gravel grass metal
+
+## sound.check
+
+Measures a sound file: loudness, bands, stereo, clicks, gaps, wrong notes, spectrogram.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `file*` (string): wav, flac or mp3
+- `score` (string): score it was built from: tempo and wrong notes
+- `stems` (string): stems of music.build: checks each instrument
+- `picture` (string): png to write
+- `profile` (string): orchestral (default) or none
+
+## sound.record
+
+Records what the running game mixes: call without out to start, with out=file.wav to save.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `out` (string): wav to write
+
+## sound.templates
+
+The effect templates; with template= its recipe, ready to edit.
+
+- `template` (string): template name
+- `size` (number): see sound.build
+- `tone` (number): see sound.build
+- `length` (number): see sound.build
+- `rpm` (number): see sound.build
+- `surface` (string): see sound.build
+
 ## state.errors
 
 Script errors of the run with file and line.
@@ -339,7 +418,7 @@ Contacts, sounds, progress, wins and losses of the run (newest last).
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
-- `kind` (string): contact, audio, progress, win or lose
+- `kind` (string): contact, audio, music, progress, win or lose
 - `since` (integer): from this tick on
 - `limit` (integer): at most this many (default 50)
 

@@ -1,17 +1,40 @@
-// The sound bank and the audio.* calls of behaviours. Events are recorded even
-// without a mixer, so a test can tell "silent" from "never asked to play".
+// The sound bank, the audio.* calls of behaviours and the music they steer.
+// Events are recorded even without a mixer, so a test can tell "silent" from
+// "never asked to play". Without a device the mixer is advanced tick by tick,
+// so a headless run has the same music timeline as a played one.
 #include "game_state.hpp"
+#include "wav_file.hpp"
+
+#include <fstream>
 
 namespace daigame {
 namespace {
 
+constexpr uint32_t MIX_RATE = 48000;          // what dai_audio_open uses
+constexpr float STOP_FADE_SECONDS = 0.05f;    // long enough to avoid a click
+constexpr size_t MAX_CAPTURE_FRAMES = MIX_RATE * 600;
+const char *const DEFAULT_BANK = "assets/audio/bank.json";
+
+// One shots are skipped while a rewind fast forwards; music is a state and is
+// steered all the way, or it would come out of the rewind at the wrong level.
+bool sounds() {
+    const State &g = state();
+    return g.audio && g.feel.sound && !g.run.replaying;
+}
+
+bool has_music() { return state().audio && state().feel.sound; }
+
+void record(const char *kind, const std::string &name, const std::string &detail, double value) {
+    State &g = state();
+    if (g.options.record_events)
+        g.events.push_back(Event{ dai_current_tick(g.world), kind, name, detail, (float)value });
+}
+
 double audio_play(const char *event, const double *pos, double volume, double pitch, void *) {
     State &g = state();
     if (!event || !*event) return 0;
-    if (g.options.record_events)
-        g.events.push_back(Event{ dai_current_tick(g.world), "audio", event, "",
-                                  (float)(volume > 0 ? volume : 1.0) });
-    if (!g.audio || !g.feel.sound || g.run.replaying) return 0;
+    record("audio", event, "", volume > 0 ? volume : 1.0);
+    if (!sounds()) return 0;
     dai_audio_event ev{};
     std::snprintf(ev.name, sizeof(ev.name), "%s", event);
     ev.volume = (float)(volume > 0 ? volume : 1.0);
@@ -34,8 +57,9 @@ double audio_play(const char *event, const double *pos, double volume, double pi
     return (double)voice;
 }
 
-// Aulos has no stop-by-handle yet; a one shot is over in under a second.
-void audio_stop(double, void *) {}
+void audio_stop(double handle, void *) {
+    if (state().audio && handle > 0) dai_audio_stop(state().audio, (uint32_t)handle, STOP_FADE_SECONDS);
+}
 
 void audio_listener(const double *pos, const double *fwd, void *) {
     if (!state().audio || !pos || !fwd) return;
@@ -43,6 +67,32 @@ void audio_listener(const double *pos, const double *fwd, void *) {
                        dai_vec3{ (float)pos[0], (float)pos[1], (float)pos[2] },
                        dai_vec3{ (float)fwd[0], (float)fwd[1], (float)fwd[2] },
                        dai_vec3{ 0, 1, 0 }, dai_vec3{ 0, 0, 0 });
+}
+
+double audio_music(const char *name, double intensity, void *) {
+    State &g = state();
+    record("music", name, "start", intensity);
+    if (!has_music()) return 0;
+    if (!dai_audio_music_start(g.audio, name, (float)intensity)) {
+        log("audio: music '%s' did not start - no such set in the bank", name);
+        return 0;
+    }
+    g.music_name = name;
+    return 1;
+}
+
+void audio_intensity(double value, void *) {
+    if (has_music()) dai_audio_music_intensity(state().audio, (float)value);
+}
+
+double audio_stinger(const char *name, void *) {
+    record("music", name, "stinger", 1.0);
+    return sounds() ? dai_audio_music_stinger(state().audio, name) : 0;
+}
+
+void audio_music_stop(double fade_seconds, void *) {
+    record("music", state().music_name, "stop", fade_seconds);
+    if (has_music()) dai_audio_music_stop(state().audio, (float)fade_seconds);
 }
 
 // Aulos asks for a path, the VFS hands over the bytes (compressed entries are
@@ -59,7 +109,43 @@ int audio_vfs_read(const char *path, void **out, size_t *len, void *) {
 
 void audio_vfs_release(void *bytes, void *) { if (bytes) dai_vfs_free(bytes); }
 
-const dai_script_audio_host g_audio_host = { audio_play, audio_stop, audio_listener, nullptr };
+const dai_script_audio_host g_audio_host = { audio_play, audio_stop, audio_listener, nullptr,
+                                             audio_music, audio_intensity, audio_stinger,
+                                             audio_music_stop };
+
+// The boot config's bank, else the one sound.build writes into the project.
+std::string bank_of_project(bool archived) {
+    const State &g = state();
+    if (g.boot.audio_bank[0]) return g.boot.audio_bank;
+    const bool there = archived ? dai_vfs_exists(DEFAULT_BANK) != 0
+                                : std::ifstream(g.options.project_dir + "/" + DEFAULT_BANK).good();
+    return there ? DEFAULT_BANK : "";
+}
+
+// Without a device nobody pulls the mixer: do it here, so voices end, music
+// moves on and a capture gets the samples.
+void mix_tick(double dt) {
+    State &g = state();
+    g.audio_frames_due += dt * MIX_RATE;
+    const uint32_t frames = (uint32_t)g.audio_frames_due;
+    g.audio_frames_due -= frames;
+    std::vector<float> block((size_t)frames * 2);
+    mix_audio(block.data(), frames);
+    if (g.capturing && g.capture.size() < MAX_CAPTURE_FRAMES * 2)
+        g.capture.insert(g.capture.end(), block.begin(), block.end());
+}
+
+void record_music_changes() {
+    dai_audio_music_change change;
+    while (dai_audio_music_poll(state().audio, &change)) {
+        std::string layers;
+        for (uint32_t i = 0; i < 8; ++i)
+            if (change.layers >> i & 1u) layers += (layers.empty() ? "" : "+") + std::to_string(i);
+        record("music", state().music_name,
+               "bar " + std::to_string(change.bar) + " layers " + (layers.empty() ? "none" : layers),
+               change.intensity);
+    }
+}
 
 }  // namespace
 
@@ -67,11 +153,12 @@ const dai_script_audio_host *audio_host() { return &g_audio_host; }
 
 void open_audio() {
     State &g = state();
-    if (!g.options.load_audio || !g.boot.audio_bank[0]) return;
-    const int device = g.options.open_audio_device ? 1 : 0;
+    if (!g.options.load_audio) return;
     const bool archived = g.options.project_dir.empty();
-    const std::string bank = archived ? std::string(g.boot.audio_bank)
-                                      : g.options.project_dir + "/" + g.boot.audio_bank;
+    const std::string name = bank_of_project(archived);
+    if (name.empty()) return;
+    const int device = g.options.open_audio_device ? 1 : 0;
+    const std::string bank = archived ? name : g.options.project_dir + "/" + name;
     const std::string root = bank.substr(0, bank.find_last_of('/') + 1);
     char err[256] = { 0 };
     // Exported game: bank and samples live in the archive appended to the
@@ -83,6 +170,49 @@ void open_audio() {
     if (!g.audio) log("audio: %s (the game runs silent)", err);
     else if (archived) log("audio: bank '%s' out of the archive", bank.c_str());
     else log("audio: bank '%s', samples from '%s'", bank.c_str(), root.c_str());
+}
+
+void update_audio(double dt) {
+    State &g = state();
+    if (!g.audio) return;
+    dai_audio_update(g.audio);
+    if (!g.options.open_audio_device && !g.run.replaying) mix_tick(dt);
+    record_music_changes();
+}
+
+// "Play on start" audio sources: the name of a music set starts the music at
+// intensity 0, any other name is an ordinary event.
+void start_scene_audio() {
+    State &g = state();
+    if (!g.audio || !g.doc) return;
+    std::vector<dai_node> nodes(dai_doc_count(g.doc));
+    if (!nodes.empty()) dai_doc_nodes(g.doc, nodes.data(), (uint32_t)nodes.size());
+    for (dai_node node : nodes) {
+        dai_node_desc desc;
+        if (dai_doc_get(g.doc, node, &desc) != DAI_OK || !desc.audio_autoplay || !desc.audio_event[0]) continue;
+        if (dai_audio_music_exists(g.audio, desc.audio_event)) audio_music(desc.audio_event, 0.0, nullptr);
+        else audio_play(desc.audio_event, nullptr, desc.audio_volume, 1.0, nullptr);
+    }
+}
+
+void silence_audio() {
+    State &g = state();
+    if (!g.audio) return;
+    dai_audio_stop_all(g.audio);
+    g.music_name.clear();
+}
+
+bool capture_audio(const std::string &path) {
+    State &g = state();
+    if (path.empty()) {
+        g.capturing = g.audio != nullptr;
+        g.capture.clear();
+        return g.capturing;
+    }
+    const bool written = !g.capture.empty() && write_wav(path.c_str(), g.capture, MIX_RATE) >= 0;
+    g.capturing = false;
+    g.capture.clear();
+    return written;
 }
 
 void close_audio() {
