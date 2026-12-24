@@ -5,7 +5,7 @@
 //   [1] wet stone is darker and shows a glint of the lamp; dry weather is no change
 //   [2] below a roof it stays dry, and it follows the roof when that moves
 //   [3] rain falls: streaks that move with the clock and are the same at the same
-//       second; none below a roof
+//       second; none below a roof; a lamp lights them
 //   [4] puddles lie on level ground, not on a wall
 
 #include "dai_weather.h"
@@ -145,6 +145,10 @@ void test_rain(dai_renderer *r, dai_material stone) {
     CHECK(different(rain, draw(r, none)) > streaks / 2, "the rain stands still");
     weather(r, 0, 1, 2.0f);
     CHECK(draw(r, none) == rain, "the same second draws another rain");
+    const dai_light lamp = dai_light_point({ 0, 2, -4 }, { 1, 1, 1 }, 20, 8);
+    dai_render_lights(r, &lamp, 1);
+    CHECK(patch(draw(r, none), 0.5f).mean > patch(rain, 0.5f).mean + 0.5f, "the lamp does not light the rain");
+    dai_render_lights(r, nullptr, 0);
     const Picture covered = draw(r, roof);
     weather(r, 0, 0);
     CHECK(different(covered, draw(r, roof)) == 0, "it rains through the roof");
