@@ -382,6 +382,11 @@ if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/
     echo "   !! submit through vk_frame_submit, wait with vk_frames_wait (lines above)"; exit 1
 fi
 Jwait
+echo "-- leak test: lamps are laid out in shaders/include/lamps.glsl only"
+if grep -lE "set = 0, binding = 3\)" shaders/*.vert shaders/*.frag shaders/include/*.glsl | grep -v "^shaders/include/lamps.glsl"; then
+    echo "   !! a second copy of GpuLight goes wrong with the next change (files listed above)"; exit 1
+fi
+Jwait
 echo "-- leak test: tone mapping only in shaders/tonemap.frag"
 if grep -lE "\baces|tonemap|2\.2\)" shaders/*.vert shaders/*.frag shaders/include/*.glsl | grep -v "^shaders/tonemap.frag"; then
     echo "   !! tone mapping or gamma outside the output pass (files listed above)"; exit 1

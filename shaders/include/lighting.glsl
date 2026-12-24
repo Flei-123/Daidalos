@@ -2,6 +2,7 @@
 // ambient light (baked or a plain hemisphere), reflections and distance fog. Needs
 // include/frame.glsl first.
 
+#include "lamps.glsl"
 #include "baked_light.glsl"
 #include "reflection_probes.glsl"
 #include "fog.glsl"
@@ -12,16 +13,6 @@ layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline,
 layout(constant_id = 3) const bool REFLECTION_PROBES = false;
 layout(constant_id = 5) const bool HAZE = false;
 layout(constant_id = 6) const bool GLASS = false;
-
-struct Light {
-    vec3 position; float range;
-    vec3 color;    float intensity;
-    vec3 direction; float cone_scale;     // 1 / (cosine of the full cone - cos_outer)
-    float cos_outer; float type;
-    float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow
-    float baked;          // 1 = its diffuse light is in the light map
-};
-layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
 
 const float PI = 3.14159265;
 
@@ -227,17 +218,6 @@ void widen_gloss(inout Surface s) {
     float uneven = 0.25 * (dot(across, across) + dot(down, down));
     float a = s.roughness * s.roughness;
     s.roughness = sqrt(sqrt(min(a * a + min(2.0 * uneven, 0.18), 1.0)));
-}
-
-// The light of one lamp at `dist` metres in the direction -to_light, without its
-// shadow. Inverse square with a smooth window, so it ends exactly at its range
-// instead of being clipped mid gradient.
-float lamp_falloff(Light lg, vec3 to_light, float dist) {
-    float share = dist / lg.range;
-    share *= share;
-    float window = max(1.0 - share * share, 0.0);
-    if (lg.type > 0.5) window *= clamp((dot(-to_light, lg.direction) - lg.cos_outer) * lg.cone_scale, 0.0, 1.0);
-    return window * window;
 }
 
 // All lamps, before the surface's own colours come in: those are the same for

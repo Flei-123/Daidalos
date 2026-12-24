@@ -127,7 +127,7 @@ struct MaterialEntry {
 // 64 KB of matrices: a crowd of typical rigs
 #define DAI_MAX_JOINTS 1024
 
-// std430 layout, matching the shader's Lights buffer
+// std430 layout, matching Light in shaders/include/lamps.glsl
 struct GpuLight {
     float position[3]; float range;
     float color[3];    float intensity;

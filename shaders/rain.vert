@@ -6,9 +6,7 @@
 
 #include "include/frame.glsl"
 #include "include/rain_cover.glsl"
-
-struct Lamp { vec4 place_range; vec4 color_intensity; vec4 direction_inner; vec4 outer_type; };
-layout(std430, set = 0, binding = 3) readonly buffer Lights { Lamp items[]; } gLights;
+#include "include/lamps.glsl"
 
 layout(location = 0) out vec3 vColor;
 layout(location = 1) out vec2 vAcross;      // x = -1..1 over the streak, y = 0..1 along it
@@ -31,16 +29,11 @@ vec3 light_at(vec3 at) {
     vec3 light = mix(F.ground_color.rgb, F.sky_color.rgb, 0.6) * F.sky_color.w;
     int lamps = int(F.cascade_split.w + 0.5);
     for (int i = 0; i < lamps; ++i) {
-        Lamp lamp = gLights.items[i];
-        vec3 to_lamp = lamp.place_range.xyz - at;
-        float dist = length(to_lamp), reach = lamp.place_range.w;
-        if (dist >= reach) continue;
-        float edge = 1.0 - pow(dist / reach, 4.0), share = edge * edge / max(dist * dist, 0.1);
-        if (lamp.outer_type.y > 0.5) {
-            float facing = dot(-to_lamp / dist, normalize(lamp.direction_inner.xyz));
-            share *= smoothstep(lamp.outer_type.x, lamp.direction_inner.w, facing);
-        }
-        light += lamp.color_intensity.rgb * lamp.color_intensity.w * share;
+        Light lamp = gLights.items[i];
+        vec3 to_lamp = lamp.position - at;
+        float dist = length(to_lamp);
+        if (dist >= lamp.range) continue;
+        light += lamp.color * lamp.intensity * lamp_falloff(lamp, to_lamp / dist, dist) / max(dist * dist, 0.1);
     }
     return light;
 }

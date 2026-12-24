@@ -29,6 +29,9 @@ layout(location = 0) out vec4 outColor;     // a = see include/history.glsl
 const float CLIP_SIGMA = 1.25;      // how far old colours may be off the neighbourhood
 const float SAMPLE_FALLOFF = 2.29;  // a gaussian about as wide as a pixel
 const float GONE = 0.02;            // share by which something was nearer
+// A line thinner than a pixel is missed by some of the shifted frames. Cutting
+// its colour back completely in each of them would break it into dashes.
+const float KEPT_IN_PLACE = 0.75;
 const float SPARK_WEIGHT = 0.8;     // of a frame that shows one
 const float DULL = 0.005, GLARING = 0.03;   // how much brighter than anything before
 
@@ -91,6 +94,13 @@ float weight_of_now(float now, vec2 from) {
     return max(P.settings.x, SPARK_WEIGHT * smoothstep(DULL, GLARING, now - known));
 }
 
+// 1 where the last frame saw the same surface with nothing in front of it that
+// has left since; all of them as in include/history.glsl.
+float same_place(float stood, float here, float expected) {
+    if (stood < 0.0 && here > 0.0) return 0.0;
+    return 1.0 - smoothstep(0.01, 0.03, abs(abs(stood) - expected) / expected);
+}
+
 bool in_view(vec2 pixel) {
     return all(greaterThanEqual(pixel, P.view.xy)) && all(lessThan(pixel, P.view.xy + P.view.zw));
 }
@@ -108,9 +118,11 @@ void main() {
     outColor = vec4(from_ycocg(n.now), here);
     if (!in_view(from)) return;
     float stood = texelFetch(uHistory, ivec2(from), 0).a;
-    if (stood > (1.0 - before.z) * (1.0 + GONE)) return;
+    float moved = (1.0 - before.z) / max(1.0 - nearest.z, ALMOST_NOTHING);     // how much nearer it was then
+    if (abs(stood) > (1.0 - nearest.z) * moved * (1.0 + GONE) + 2.0 * ALMOST_NOTHING) return;
 
-    vec3 old = clamp(to_ycocg(sharp_history(from)), n.low, n.high);
+    vec3 kept = to_ycocg(sharp_history(from)), old = clamp(kept, n.low, n.high);
+    old = mix(old, kept, KEPT_IN_PLACE * same_place(stood, here, max(abs(here) * moved, ALMOST_NOTHING)));
     // weighting by brightness keeps a single glaring sample from flickering
     float weight = weight_of_now(n.now.x, from);
     float w_now = weight / (1.0 + n.now.x), w_old = (1.0 - weight) / (1.0 + old.x);

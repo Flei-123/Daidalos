@@ -5,6 +5,7 @@ GLSL shared by several stages, pulled in with
 their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 
 - `frame.glsl` - per frame uniforms, mirrors `FrameUBO` in `src/rhi_vulkan.hpp`
+- `lamps.glsl` - the lamps as the host uploads them, and their reach
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
