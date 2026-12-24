@@ -23,8 +23,7 @@ struct Binding {
     std::vector<std::pair<const Pulse *, double>> pulses;   // with that shift
     std::vector<float> base;        // what the scene says, before any track
     std::string base_word;
-
-    bool word_valued() const { return base.empty() && !base_word.empty(); }
+    bool word_valued = false;       // said by the scene's kind, a word may be empty
     // The numbers at `time` (shot seconds): track or base, plus the pulses.
     std::vector<float> numbers(double time, const NodePlace &place) const;
     // The word at `time`; the scene's own without a track.

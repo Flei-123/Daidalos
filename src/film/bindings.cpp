@@ -58,7 +58,7 @@ bool bind_environment(Binding *b, std::string *why) {
         char *end = nullptr;
         part = text.substr(at, comma - at);
         numbers.push_back(std::strtof(part.c_str(), &end));
-        if (*end) { numbers.clear(); b->base_word = text; break; }
+        if (*end) { numbers.clear(); b->base_word = text; b->word_valued = true; break; }
         at = comma + 1;
     }
     b->base = numbers;
@@ -89,6 +89,7 @@ bool bind_node(const std::string &target, Binding *b, std::string *why) {
             *why = "unknown property '" + b->name + "' (names as in scene.set)";
             return false;
         }
+        b->word_valued = kind == daigame::PropertyKind::WORD;
         if (kind == daigame::PropertyKind::NUMBER) b->base = { value[0] };
         if (kind == daigame::PropertyKind::VECTOR) b->base = { value[0], value[1], value[2] };
         return true;
@@ -171,7 +172,7 @@ struct Builder {
 bool check_values(const std::vector<Binding> &bindings, std::string *error) {
     for (const Binding &b : bindings) {
         if (!b.track || b.kind == TargetKind::CAMERA) continue;
-        const bool words = b.kind == TargetKind::CLIP || (b.kind == TargetKind::PROPERTY && b.word_valued()) ||
+        const bool words = b.kind == TargetKind::CLIP || (b.kind == TargetKind::PROPERTY && b.word_valued) ||
                            (b.kind == TargetKind::EFFECT && b.track->keys[0].value.numbers.empty());
         for (const Key &key : b.track->keys) {
             const size_t size = key.value.numbers.size();

@@ -34,6 +34,7 @@ public:
 private:
     bool start_take(const Shot &shot, std::string *error);
     void apply(double local);
+    void write_properties(double local, bool transforms);
     std::string effects_text(const Shot &shot, double local, float focus) const;
     void write_environment(double local);
     double simulated(double local) const;

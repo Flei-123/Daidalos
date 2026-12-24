@@ -67,6 +67,23 @@ shot turned 0.2 0.3
   Floor.aim 10,3,-10
 """
 
+# The same turned floor twice; the second time a word changes in the same picture,
+# which rebuilds the node from the document and must not undo the turn.
+TURNED = """
+size 192x108
+fps 10
+scene scenes/main.daidalos
+shot plain 0 0.1
+  cam.eye 0,6,9
+  cam.target 0,0,0
+  Floor.transform.rotation 0,30,0
+shot retagged 0.1 0.2
+  cam.eye 0,6,9
+  cam.target 0,0,0
+  Floor.transform.rotation 0,30,0
+  Floor.node.tag ground
+"""
+
 OFF_BEAT = DARK.replace("bright 0 0.5", "bright 0 0.6").replace("black 0.5 1", "black 0.6 1")
 
 
@@ -159,6 +176,14 @@ def aim_checks(dai, check, project, out):
     check(not filecmp.cmp(plain, turned, shallow=False), "aim turns a node towards its point")
 
 
+def rebuild_checks(dai, check, project, out):
+    write(project, "turned.film", TURNED)
+    folder = os.path.join(out, "turned")
+    dai.ok("film.render", project=project, film="turned.film", out=folder)
+    plain, retagged = (os.path.join(folder, n) for n in pictures(folder))
+    check(filecmp.cmp(plain, retagged, shallow=False), "a changed word keeps the pose of the same picture")
+
+
 def camera_checks(dai, check, project, out, png_samples):
     near, far = os.path.join(out, "wide.png"), os.path.join(out, "narrow.png")
     dai.ok("scene.set", project=project, node="Camera", props={"camera.fov": 70})
@@ -183,6 +208,7 @@ def film_checks(dai, check, tmp, png_samples):
     sheet_and_check(dai, check, project, out, png_samples)
     error_checks(dai, check, project)
     aim_checks(dai, check, project, out)
+    rebuild_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
 
 

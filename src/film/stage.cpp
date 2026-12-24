@@ -55,18 +55,30 @@ bool Stage::start_take(const Shot &shot, std::string *error) {
     return true;
 }
 
+// A change to the document (a new asset above all) may rebuild a node from it and
+// drop the pose it has in the running game. So everything else is written and
+// synced first, transforms are laid on afterwards.
+void Stage::write_properties(double local, bool transforms) {
+    for (const Binding &b : bindings_) {
+        if (b.kind != TargetKind::PROPERTY || (!b.track && b.pulses.empty())) continue;
+        if ((b.name.rfind("transform.", 0) == 0) != transforms) continue;
+        if (b.word_valued) {
+            daigame::write_property_word(b.node, b.name, b.word(local));
+            continue;
+        }
+        std::vector<float> v = b.numbers(local, node_place);
+        v.resize(3, 0.0f);
+        daigame::write_property(b.node, b.name, v.data());
+    }
+}
+
 // Writes everything that is not the camera or an effect into the running game.
 void Stage::apply(double local) {
     daigame::clear_poses();
+    write_properties(local, false);
+    daigame::show_changes();
+    write_properties(local, true);
     for (const Binding &b : bindings_) {
-        if (b.kind == TargetKind::PROPERTY && (b.track || !b.pulses.empty())) {
-            if (b.word_valued()) daigame::write_property_word(b.node, b.name, b.word(local));
-            else {
-                std::vector<float> v = b.numbers(local, node_place);
-                v.resize(3, 0.0f);
-                daigame::write_property(b.node, b.name, v.data());
-            }
-        }
         if (b.kind != TargetKind::CLIP) continue;
         float seconds = (float)simulated(local);
         for (const Binding &other : bindings_) {

@@ -20,7 +20,7 @@ std::string number_text(const std::vector<float> &v) {
 }
 
 std::string value_text(const Binding &b, double local, const NodePlace &place) {
-    return b.word_valued() ? b.word(local) : number_text(b.numbers(local, place));
+    return b.word_valued ? b.word(local) : number_text(b.numbers(local, place));
 }
 
 // The pairs of `text` without those of `keys`.
