@@ -65,6 +65,10 @@ class Stage:
     def camera(self, name, eye, target):
         self.add(name, {}, kind="camera", position=eye, look_at=target)
 
+    def reflections(self, name, center, size):
+        """What is inside reflects a picture taken at the centre: keep it clear."""
+        self.add(name, {}, kind="reflection", position=center, size=size)
+
     def surroundings(self, text):
         self.add("Surroundings", {"environment": text}, kind="empty")
 

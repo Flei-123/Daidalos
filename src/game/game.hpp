@@ -95,6 +95,8 @@ struct SceneLight {
     std::vector<dai_light> lamps;
 };
 SceneLight scene_light();
+// False for what physics or a behaviour of its own moves.
+bool stands_still(const dai_node_desc &node);
 
 // Draws the world, the HUD and the post chain into the renderer's target.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud);

@@ -170,6 +170,8 @@ typedef struct dai_node_desc {
                                    be switched or moved while the game runs     */
     char     environment[256];  /* what dai_environment_parse() reads; the first
                                    node that has one speaks for the scene       */
+    dai_vec3 reflection_box;    /* metres, 0 = none: what is inside reflects a
+                                   picture taken from here (docs/LIGHTING.md)   */
     int      sprite;            /* 1 = draw as a flat quad facing +Z (2D), the
                                    texture comes from `asset`                   */
     dai_vec3 sprite_size;       /* world units, 0 -> 1x1                        */

@@ -111,6 +111,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkPhysicalDeviceFeatures2 f2{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
     f2.pNext = &f13;
     f2.features.depthClamp = VK_TRUE;
+    f2.features.imageCubeArray = VK_TRUE;       // reflection probes
     VkPhysicalDeviceFeatures has{};
     vkGetPhysicalDeviceFeatures(r->phys, &has);
     f2.features.textureCompressionBC = has.textureCompressionBC;
@@ -185,7 +186,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("instance buffer failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[9]{};
+    VkDescriptorSetLayoutBinding lb[11]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -201,13 +202,17 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[7].descriptorCount = 3;
     lb[8] = lb[2];
     lb[8].binding = 8;
+    lb[9] = lb[1];
+    lb[9].binding = 9;      // reflection probes and their boxes
+    lb[10] = lb[3];
+    lb[10].binding = 10;
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 9; dlc.pBindings = lb;
+    dlc.bindingCount = 11; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     VkDescriptorPoolSize ps[3] = { { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1 },
-                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 7 },
-                                   { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 } };
+                                   { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 8 },
+                                   { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 4 } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = 1; dpc.poolSizeCount = 3; dpc.pPoolSizes = ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->dpool) != VK_SUCCESS)
@@ -257,6 +262,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     vkUpdateDescriptorSets(r->dev, 4, wr, 0, nullptr);
     vk_spot_shadow_unbind(r);
     if (!vk_baked_light_init(r)) { dai_render_destroy(r); return fail("baked light images failed"); }
+    if (!vk_reflection_probes_init(r)) { dai_render_destroy(r); return fail("reflection probe images failed"); }
 
     // ---- material descriptors: the maps, one sampler each, parameters go in
     //      push constants so switching material is one bind and no upload
@@ -344,6 +350,7 @@ void dai_render_destroy(dai_renderer *r) {
         if (r->pipe_lines) vkDestroyPipeline(r->dev, r->pipe_lines, nullptr);
         vk_water_destroy(r);
         vk_baked_light_destroy(r);
+        vk_reflection_probes_destroy(r);
         vk_terrain_destroy(r);
         vk_free_buffer(r, &r->lines);
         vk_free_buffer(r, &r->ui_verts);

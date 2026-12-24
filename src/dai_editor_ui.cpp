@@ -3318,6 +3318,7 @@ static void inspector_body(dai_editor_ui *p) {
                 DAI_MF(camera); DAI_MF(camera_fov); DAI_MF(camera_size); DAI_MF(camera_effects);
                 DAI_MF(light); DAI_MF(light_color); DAI_MF(light_range);
                 DAI_MF(light_intensity); DAI_MF(light_cone); DAI_MF(light_bake); DAI_MF(environment);
+                DAI_MF(reflection_box);
                 DAI_MF(sprite); DAI_MF(sprite_size);
                 DAI_MF(text_on); DAI_MF(text); DAI_MF(text_size); DAI_MF(text_color);
                 DAI_MF(text_anchor); DAI_MF(text_x); DAI_MF(text_y); DAI_MF(text_font);

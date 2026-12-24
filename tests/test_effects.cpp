@@ -10,7 +10,6 @@
 //   [6] edges are smoothed, overlays are not, and a rest is repeatable
 //   [7] depth of field blurs behind the focus only
 //   [8] night vision greys what is dark
-//   [9] a mirror material is lit in the dark
 //   [10] all of it together survives resizing, two views and water
 
 #include "effects_scene.hpp"
@@ -284,21 +283,6 @@ void check_night_vision(dai_renderer *r, Room room) {
     CHECK(std::fabs(mean(night, glow, 0) - mean(day, glow, 0)) < 3.0, "a bright block changed");
 }
 
-void check_mirror(dai_renderer *r, Room room) {
-    std::printf("[9] mirror material\n");
-    const Rect wall = { 120, 10, 30, 20 };
-    dai_material_desc d = dai_material_desc_default();
-    d.metallic = 1.0f;
-    d.roughness = 0.05f;
-    double seen[2];
-    for (int mirror = 0; mirror < 2; ++mirror) {
-        d.mirror = (float)mirror;
-        room.parts[1].material = dai_render_material_create(r, &d);
-        seen[mirror] = brightness(draw_with(r, room, kNone), wall);
-    }
-    CHECK(seen[1] > seen[0] + 10.0, "mirror %.1f, plain metal %.1f", seen[1], seen[0]);
-}
-
 void check_together(dai_renderer *r, const Room &room) {
     std::printf("[10] everything at once\n");
     const char *const all = "quality=ultra depth_of_field=on night_vision=0.5";
@@ -342,7 +326,6 @@ int main() {
         if (msaa == 1) check_antialias(r, room);
         check_depth_of_field(r, room);
         check_night_vision(r, room);
-        check_mirror(r, room);
         check_together(r, room);
         dai_render_destroy(r);
     }

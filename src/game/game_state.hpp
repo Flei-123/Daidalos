@@ -79,6 +79,11 @@ struct WornLight {
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
 };
 
+// Whether the pictures for smooth surfaces are taken, see game_reflections.cpp.
+struct Reflections {
+    std::string scene;                  // they were taken for
+};
+
 struct Shake {
     float strength = 0;         // metres at the start
     int ticks = 0, left = 0;
@@ -136,6 +141,7 @@ struct State {
     MaterialCache materials;
     LightCache lights;
     WornLight baked;
+    Reflections reflections;
     PhaseTimes times;
 
     Run run;
@@ -211,6 +217,8 @@ void reset_seam_caches();
 void apply_lights();
 void apply_baked_light(bool entities_changed);
 void release_baked_light();
+void apply_reflections();
+void release_reflections();
 void draw_hud(float width, float height);
 void load_strings(const char *language);
 void advance_postfx(double dt);

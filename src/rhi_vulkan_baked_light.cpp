@@ -128,15 +128,6 @@ void release(dai_renderer *r, dai_baked_images *b) {
     delete b;
 }
 
-VkSampler make_sampler(dai_renderer *r) {
-    VkSamplerCreateInfo s{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
-    s.magFilter = s.minFilter = VK_FILTER_LINEAR;
-    s.addressModeU = s.addressModeV = s.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    VkSampler out = VK_NULL_HANDLE;
-    vkCreateSampler(r->dev, &s, nullptr, &out);
-    return out;
-}
-
 void place_probes(const dai_baked_light &l, bool present, dai_baked_images *b) {
     const float origin[3] = { l.probe_origin.x, l.probe_origin.y, l.probe_origin.z };
     const float spacing = l.probe_spacing > 0 ? l.probe_spacing : 1.0f;
@@ -152,7 +143,7 @@ bool replace(dai_renderer *r, const dai_baked_light *light) {
     const StandIn empty;
     const dai_baked_light l = completed(light, empty);
     dai_baked_images *b = new dai_baked_images();
-    b->sampler = make_sampler(r);
+    b->sampler = vk_clamp_sampler(r);
     if (!b->sampler || !make_light_map(r, l, b) || !make_probes(r, l, b) || !make_rects(r, l, b)) {
         release(r, b);
         std::snprintf(r->err, sizeof(r->err), "no memory for the baked light");

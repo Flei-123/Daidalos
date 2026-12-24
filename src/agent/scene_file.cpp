@@ -49,6 +49,7 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     out.set("id", (unsigned)node).set("name", r.name);
     if (r.camera) out.set("kind", "camera");
     else if (r.light) out.set("kind", "light");
+    else if (r.reflection_box.x > 0) out.set("kind", "reflection").set("size", Json::vec3(r.reflection_box));
     else if (!r.hidden) out.set("kind", shape_name(r.shape));
     else out.set("kind", "empty");
     out.set("pos", Json::vec3(r.position));

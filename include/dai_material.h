@@ -36,7 +36,6 @@
  *     triplanar 1
  *     triplanar_scale 2
  *     triplanar_blend 4
- *     mirror 0
  *     detail_map Textures/grit_detail.png
  *     detail_repeat 8
  *     detail_strength 1
@@ -81,7 +80,6 @@ typedef struct dai_matfile {
     int      triplanar;        /* 0 = sample the UV set, 1 = project in world */
     float    triplanar_scale;  /* METRES per repeat, not a repeat count       */
     float    triplanar_blend;  /* 1 wide wash .. 16 hard edge, default 4      */
-    float    mirror;           /* 0..1 dull reflection for glass and mirrors  */
 
     /* Close-up grain: a "detail" .daitex, repeated within one repeat of the
      * maps above. And a break in the repeat for soil, rock and other irregular

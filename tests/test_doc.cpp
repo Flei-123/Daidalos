@@ -432,6 +432,7 @@ int main() {
     std::snprintf(rec.environment, sizeof(rec.environment), "%s", surroundings);
     rec.light_bake = 1;
     rec.bake = DAI_BAKE_PROBES;
+    rec.reflection_box = { 4.0f, 2.7f, 5.5f };
     dai_doc_set(d, spaced, &rec);
 
     size_t need = dai_doc_to_text(d, nullptr, 0);
@@ -452,6 +453,7 @@ int main() {
     CHECK(std::strcmp(back.camera_effects, effects) == 0, "camera effects broke: '%s'", back.camera_effects);
     CHECK(std::strcmp(back.environment, surroundings) == 0, "environment broke: '%s'", back.environment);
     CHECK(back.light_bake == 1 && back.bake == DAI_BAKE_PROBES, "the light baking switches were lost");
+    CHECK(back.reflection_box.y == 2.7f && back.reflection_box.z == 5.5f, "the reflection box was lost");
     {
         std::string broken = text;
         broken.replace(broken.find("occlusion=gtao"), 14, "occlusion=lots");

@@ -230,6 +230,7 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!feq(r.light_cone, def.light_cone))           put(s, "  lcone %s\n", fstr(r.light_cone).c_str());
         if (r.light_bake != def.light_bake) put(s, "  lbake %d\n", r.light_bake);
         if (r.environment[0])         put(s, "  environment %s\n", r.environment);
+        if (!v3eq(r.reflection_box, def.reflection_box)) write_v3(s, "reflbox", r.reflection_box);
         if (r.freeze != def.freeze)   put(s, "  freeze %u\n", (unsigned)r.freeze);
         if (r.sprite != def.sprite)   put(s, "  sprite %d\n", r.sprite);
         if (!feq(r.sprite_size.x, def.sprite_size.x) || !feq(r.sprite_size.y, def.sprite_size.y) ||
@@ -463,6 +464,7 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "lcone")   { ok = parse_floats(after, &rec.light_cone, 1); }
         else if (key == "lbake")   { ok = parse_i32(after, &rec.light_bake); }
         else if (key == "environment") { ok = parse_environment(rest_of_line(after), &rec); }
+        else if (key == "reflbox") { ok = parse_floats(after, &rec.reflection_box.x, 3); }
         else if (key == "bake")    { ok = parse_i32(after, &rec.bake); }
         else if (key == "text")    { ok = parse_i32(after, &rec.text_on); }
         else if (key == "textstr") {

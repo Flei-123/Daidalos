@@ -31,7 +31,7 @@ def materials():
         "brass": m("brass", [0.83, 0.60, 0.29], 0.24, metallic=1),
         "steel": m("steel", [0.62, 0.62, 0.62], 0.2, metallic=1),
         "black": m("black", [0.02, 0.02, 0.022], 0.35),
-        "mirror": m("mirror", [0.92, 0.93, 0.93], 0.03, metallic=1, mirror=0.9),
+        "mirror": m("mirror", [0.92, 0.93, 0.93], 0.03, metallic=1),
         "ceramic": m("ceramic", [0.78, 0.76, 0.71], 0.16),
         "terracotta": m("terracotta", [0.50, 0.23, 0.13], 0.8),
         "leaf": m("leaf", [0.055, 0.15, 0.045], 0.5),
@@ -181,5 +181,6 @@ def build(s):
     s.lamp("Sun", "sun", [0, 0, 0], [1.0, 0.78, 0.55], 9.0, 1, look_at=[-3.4, 2.05, 0.75])
     s.surroundings("sky=0.42,0.58,0.86 ground=0.30,0.27,0.22 ambient=1.6 exposure=1.05 "
                    "shadow_extent=9 fog=0 fog_color=0.78,0.74,0.68")
+    s.reflections("RoomReflections", [0, 1.3, 0], [5.2, 2.6, 4.4])
     for name, (eye, target) in CAMERAS.items():
         s.camera(name, eye, target)

@@ -7,7 +7,8 @@ so both behave the same.
 - Entry point: `game.hpp` (start, begin_play, step/advance, render_frame, stop).
 - `game_script*.cpp` behaviours and their hosts, `game_scene_load.cpp` VFS and
   prefabs, `game_renderer/_camera/_materials/_lights/_hud/_postfx.cpp` the picture,
-  `game_baked_light.cpp` puts the `.light` file of a scene on (docs/LIGHTING.md),
+  `game_baked_light.cpp` puts the `.light` file of a scene on,
+  `game_reflections.cpp` has the reflection probes taken (docs/LIGHTING.md),
   `game_audio.cpp` sound.
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`

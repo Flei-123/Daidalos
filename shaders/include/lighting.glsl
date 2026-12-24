@@ -1,12 +1,14 @@
 // Lighting shared by every lit surface: cascaded sun shadow, punctual lights,
-// ambient light (baked or a plain hemisphere) and distance fog. Needs
+// ambient light (baked or a plain hemisphere), reflections and distance fog. Needs
 // include/frame.glsl first.
 
 #include "baked_light.glsl"
+#include "reflection_probes.glsl"
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
 layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePassBits
+layout(constant_id = 3) const bool REFLECTION_PROBES = false;
 
 struct Light {
     vec3 position; float range;
@@ -27,7 +29,6 @@ struct Surface {
     float metallic;
     float roughness;
     float occlusion;
-    float mirror;         // how much of the local light a smooth surface reflects
     vec3 light_map;       // uv and page, or NO_LIGHT_MAP
 };
 
@@ -178,6 +179,24 @@ vec3 ambient_light(Surface s) {
     return mix(open, near, inside);
 }
 
+// How much light from all around leaves a surface towards the camera (B. Karis,
+// "Physically Based Shading on Mobile": a fit of the usual lookup table).
+vec3 reflected_share(vec3 f0, float roughness, float ndv) {
+    vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
+    vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
+    return f0 * ab.x + ab.y;
+}
+
+// What a surface has to reflect along `dir`. Without a probe that is the
+// ambient light; indoors the sky must not shine out of a polished floor.
+vec3 surroundings(Surface s, vec3 dir, vec3 ambient) {
+    vec3 plain = BAKED_LIGHT ? ambient : hemisphere_light(dir);
+    if (!REFLECTION_PROBES) return plain;
+    vec4 seen = probe_reflection(s.world, dir, s.roughness);
+    return mix(plain, seen.rgb / max(seen.a, 1e-3), seen.a);
+}
+
 // Linear scene light leaving `s` towards the camera. `sun_visibility` returns
 // the shadow term for the debug view.
 vec3 light_surface(Surface s, out float sun_visibility) {
@@ -205,7 +224,6 @@ vec3 light_surface(Surface s, out float sun_visibility) {
     // fine up to a few dozen and honest about where the limit is. The count
     // travels in cascade_split.w.
     int light_count = int(F.cascade_split.w + 0.5);
-    vec3 local_light = vec3(0.0);     // what the lamps put on this spot, from any side
     for (int li = 0; li < light_count; ++li) {
         Light lg = gLights.items[li];
         vec3 to_light = lg.position - s.world;
@@ -225,7 +243,6 @@ vec3 light_surface(Surface s, out float sun_visibility) {
             atten *= t * t;
         }
         if (atten <= 0.0001) continue;
-        local_light += lg.color * lg.intensity * atten;
 
         float ndl_p = max(dot(N, Ld), 0.0);
         if (ndl_p <= 0.0) continue;
@@ -240,21 +257,9 @@ vec3 light_surface(Surface s, out float sun_visibility) {
         color += ((in_map ? vec3(0.0) : diffuse_color / PI) + spec_p) * radiance * PI;
     }
 
-    // ambient light, with a Fresnel weighted specular tint on top; indoors the
-    // sky must not shine out of a polished floor
     vec3 ambient = ambient_light(s);
-    vec3 surroundings = BAKED_LIGHT ? ambient : hemisphere_light(reflect(-V, N));
     color += diffuse_color * ambient * s.occlusion;
-    color += surroundings * F_Schlick(f0, ndv) * (1.0 - s.roughness) * s.occlusion;
-
-    // Without an environment map a pane or mirror in a dark room is a black
-    // rectangle. Its surroundings are estimated from what is known here: the
-    // hemisphere along the reflection and the lamps that reach the surface.
-    if (s.mirror > 0.0) {
-        float smooth_part = s.mirror * pow(1.0 - s.roughness, 3.0);
-        color += (surroundings + local_light * 0.22) * F_Schlick(f0, ndv) * smooth_part * s.occlusion;
-        color += s.albedo * (surroundings + local_light * 0.10) * smooth_part * 0.5;
-    }
+    color += surroundings(s, reflect(-V, N), ambient) * reflected_share(f0, s.roughness, ndv) * s.occlusion;
     return color;
 }
 

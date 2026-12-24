@@ -150,7 +150,6 @@ static dai_material_desc dai_material_host_desc(const dai_matfile &m, const char
     d.flags = (m.triplanar ? (uint32_t)DAI_MAT_TRIPLANAR : 0u) | (m.anti_tile ? (uint32_t)DAI_MAT_ANTI_TILE : 0u);
     d.triplanar_scale = m.triplanar_scale;
     d.triplanar_blend = m.triplanar_blend;
-    d.mirror = m.mirror;
     d.name = name;
     return d;
 }

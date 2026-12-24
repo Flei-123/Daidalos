@@ -71,6 +71,7 @@ struct FrameUBO {
     float spot_texel[4];    // per spot map: shadow texel size at one metre
     float probe_origin[4];  // corner of the probe volume; w = 1 when there is one
     float probe_scale[4];   // metres to texture coordinates; w = spacing
+    float reflections[4];   // x = reflection probes, y = their roughest level, z = 1 while one is taken
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -99,7 +100,7 @@ const float MAX_ANISOTROPY = 8.0f;     // past 8 taps the picture hardly changes
 struct MaterialPush {
     float base_color[4];   // rgb + alpha cutoff
     float emissive[4];     // rgb + flags as float
-    float scalars[4];      // metallic, roughness, normal strength, mirror
+    float scalars[4];      // metallic, roughness, normal strength, unused
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, unused
@@ -190,10 +191,12 @@ enum ScenePassBits : uint32_t {
     SCENE_SPOT_SHADOWS = 1 << 0,    // lamps cast shadows
     SCENE_SURFACE      = 1 << 1,    // a second attachment (shaders/include/surface_target.glsl)
     SCENE_BAKED_LIGHT  = 1 << 2,    // light map and probes (shaders/include/baked_light.glsl)
+    SCENE_REFLECTION_PROBES = 1 << 3,   // shaders/include/reflection_probes.glsl
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 3;
+const uint32_t SCENE_PASS_BIT_COUNT = 4;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
+struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -255,6 +258,7 @@ struct dai_renderer {
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;
+    dai_probe_pictures *reflection_probes = nullptr;
     GpuBuffer particles;
     uint32_t particle_capacity = 0, particle_count = 0;
 
@@ -415,6 +419,12 @@ bool vk_baked_light_init(dai_renderer *r);
 bool vk_baked_light_active(const dai_renderer *r);
 void vk_baked_light_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_baked_light_destroy(dai_renderer *r);
+
+// ---- what smooth surfaces reflect (src/rhi_vulkan_reflection_probes.cpp) -----
+bool vk_reflection_probes_init(dai_renderer *r);
+bool vk_reflection_probes_active(const dai_renderer *r);
+void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
+void vk_reflection_probes_destroy(dai_renderer *r);
 
 // ---- GPU time (src/rhi_vulkan_timing.cpp) ----------------------------------
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick);

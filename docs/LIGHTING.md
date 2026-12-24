@@ -1,6 +1,6 @@
 # Lighting
 
-Light in a scene comes from four places:
+Light in a scene comes from five places:
 
 | what | where it is said | when it is computed |
 |---|---|---|
@@ -8,6 +8,7 @@ Light in a scene comes from four places:
 | surroundings: sky, ground, air, exposure | one line of text, the `environment` property | every frame |
 | light thrown back by surfaces, glowing surfaces, skylight behind walls | `light.bake` | once, stored in `<scene>.light` |
 | light on things that move | light probes, part of the same file | once |
+| what smooth surfaces show | reflection boxes, `kind=reflection` | when the scene is loaded |
 
 Without a `.light` file everything is lit by a flat sky/ground ambient, which is
 fine outdoors at noon and wrong in every room.
@@ -62,6 +63,25 @@ Walls built from one piece look better than walls built from several: light is
 smoothed within an object, not across two that meet. Cut the window out of the
 wall (`csg.op`, docs/BLOCKOUT.md).
 
+## Reflections
+
+    dai scene.add name=RoomReflections kind=reflection position='[0,1.3,0]' size='[5.2,2.6,4.4]'
+
+Everything inside the box reflects a picture taken from its middle: mirrors,
+metal, glass and floors, sharp or blurred by their `roughness`. Make the box as
+large as the room, wall to wall, or the reflections of the walls are in the wrong
+place; furniture is always a little off. Keep the middle clear, the picture is
+taken there. Outdoors one box around the place does. Where boxes overlap the
+smaller one counts, 16 at most.
+
+Any node can carry a box, its property is `reflection.box`. The renderer takes the
+pictures itself once the scene is loaded, a dozen small frames per box: 128, 256
+or 512 pixels a side at low, medium or high. What moves or carries a behaviour is
+not in them. A lamp that is switched later stays as it was in the reflection.
+
+Outside every box a surface reflects the ambient light. On floors the
+`reflections` effect (docs/RENDERING.md) puts what the camera sees on top.
+
 ## Units
 
 Irradiance divided by pi: a white matte surface shows the value itself. A lamp of
@@ -71,6 +91,7 @@ scale. Then comes `exposure`, then the one tone mapping pass.
 ## Where it lives
 
 `src/light/` (format, baker), `src/game/game_lights.cpp`, `game_baked_light.cpp`,
-`src/agent/light_stage.cpp`, `src/rhi_vulkan_baked_light.cpp`,
-`shaders/include/baked_light.glsl`. Tests: `test_light_bake`, `test_baked_light`,
+`game_reflections.cpp`, `src/agent/light_stage.cpp`, `src/rhi_vulkan_baked_light.cpp`,
+`src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`, `shaders/include/baked_light.glsl`,
+`reflection_probes.glsl`. Tests: `test_light_bake`, `test_baked_light`, `test_reflection_probes`,
 `tests/agent_light.py`.

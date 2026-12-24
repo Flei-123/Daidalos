@@ -30,7 +30,9 @@ bool vk_targets_create(dai_renderer *r) {
     const VkImageAspectFlags color = VK_IMAGE_ASPECT_COLOR_BIT;
     const VkSampleCountFlagBits one = VK_SAMPLE_COUNT_1_BIT;
     const bool msaa = r->samples != one;
-    if (!make_target(r, { r->hdr_format, one, attach | VK_IMAGE_USAGE_SAMPLED_BIT, color }, &r->hdr)) return false;
+    // TRANSFER_SRC: a reflection probe keeps a copy of what was drawn
+    if (!make_target(r, { r->hdr_format, one, attach | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                          color }, &r->hdr)) return false;
     // SAMPLED as well as TRANSFER_SRC: the post chain (rhi_vulkan_post.cpp)
     // binds color_rt as a texture in set_color. Creating it without SAMPLED
     // makes that descriptor invalid - llvmpipe shrugged, Intel returned an

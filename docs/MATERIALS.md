@@ -63,12 +63,9 @@ gets RGBA8, as does everything after `dai_render_texture_compression(r, 0)`.
 
 A normal map keeps only x and y, z follows from them.
 
-`mirror` (0..1, no map) is for glass and mirrors. There is no environment map,
-so a perfectly smooth surface in a dark room would stay black; this adds the
-light that reaches it as a dull reflection. It is an estimate, not a picture of
-the room. Use it with `metallic` 1 for a mirror and 0 for glass, `roughness`
-below 0.1. Floors get real reflections from the render effects instead
-(`docs/RENDERING.md`).
+Glass and mirrors need no value of their own: `roughness` below 0.1, with
+`metallic` 1 for a mirror and 0 for glass. What they reflect comes from the
+scene, see `docs/LIGHTING.md`. `mirror` in an older file is ignored.
 
 `dai_material_desc_default()` gives the neutral values, so a partially filled
 description is never a broken one.

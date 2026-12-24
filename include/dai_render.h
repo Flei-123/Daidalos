@@ -206,11 +206,6 @@ typedef struct dai_material_desc {
      * material that is not projected. */
     float       triplanar_scale; /* metres per repeat, 0 -> 1                   */
     float       triplanar_blend; /* blend sharpness, 0 -> 4, clamped to 1..16   */
-    /* Glass and mirrors. A smooth surface shows its surroundings, and without
-     * an environment map a dark room leaves it black. This adds the light that
-     * reaches the surface as a dull reflection, stronger the smoother it is.
-     * 0 (default) = off, 1 = full. Metallic for a mirror, dielectric for glass. */
-    float       mirror;
     /* A second, finer map on top, for a surface seen from close by: R and G
      * lean the normal, B brightens or darkens, 0.5 changes nothing. A .daitex
      * with "detail": true bakes one. It repeats `detail_repeat` times within

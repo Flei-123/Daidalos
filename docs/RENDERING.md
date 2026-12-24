@@ -108,8 +108,8 @@ What to expect:
 - Occlusion darkens the whole surface, not only its ambient light: this is a
   forward renderer and the two are no longer separate. Fog fades it out.
 - Reflections show what the camera sees, on smooth and nearly level surfaces
-  only. A mirror on a wall needs the material's `mirror` value
-  (`docs/MATERIALS.md`), which is an estimate and not a picture of the room.
+  only. They replace what the surface shows of its reflection probe there
+  (`docs/LIGHTING.md`), which is what everything else reflects.
   The lake keeps its own planar mirror and is left out.
 - A spot shadow map covers cones up to 160 degrees. Parts of the lamp itself
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.

@@ -71,7 +71,8 @@ per instance triplanar offsets, relief boost at grazing angles, detail normals,
 the darkened band along floors and the hard hotspot of the torch. `motion_blur`
 was accepted and ignored by the layer; the engine has no such field.
 
-Glass and mirrors: set `mirror` in the material instead of the shader's own test.
+Glass and mirrors: give the room a reflection box (`docs/LIGHTING.md`) instead of
+the shader's own test.
 
 ## Order of work
 

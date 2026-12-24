@@ -26,12 +26,6 @@ const float MOSTLY_HOLES = 0.5f;
 Rgb rgb(const dai_vec3 &c, float k = 1.0f) { return Rgb{ c.x * k, c.y * k, c.z * k }; }
 dailight::V3 vector(const dai_vec3 &v) { return dailight::v3(v.x, v.y, v.z); }
 
-// Something that moves or is moved by a behaviour has no light of its own.
-bool stands_still(const dai_node_desc &r) {
-    const bool driven = !r.no_body && !r.no_rigidbody && r.motion != DAI_STATIC;
-    return !driven && !r.script[0];
-}
-
 // The answer of a node goes for everything below it as well: a lamp on a door
 // swings with the door.
 int bake_mode(const dai_doc *doc, dai_node node) {
@@ -41,7 +35,7 @@ int bake_mode(const dai_doc *doc, dai_node node) {
         if (dai_doc_get(doc, at, &r) != DAI_OK) break;
         if (mode == DAI_BAKE_AUTO) mode = r.bake;
         if (mode != DAI_BAKE_AUTO) return mode;
-        if (!stands_still(r)) return DAI_BAKE_OFF;
+        if (!daigame::stands_still(r)) return DAI_BAKE_OFF;
         at = r.parent;
     }
     return mode;

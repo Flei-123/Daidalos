@@ -98,6 +98,7 @@ test_lod
 test_hdr
 test_effects
 test_baked_light
+test_reflection_probes
 test_normal_map
 test_texture_memory
 test_surface_detail

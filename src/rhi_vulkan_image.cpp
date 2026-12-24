@@ -37,6 +37,17 @@ void vk_image_destroy(dai_renderer *r, Image *image) {
     *image = Image();
 }
 
+VkSampler vk_clamp_sampler(dai_renderer *r) {
+    VkSamplerCreateInfo s{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
+    s.magFilter = s.minFilter = VK_FILTER_LINEAR;
+    s.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    s.maxLod = VK_LOD_CLAMP_NONE;
+    s.addressModeU = s.addressModeV = s.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    VkSampler out = VK_NULL_HANDLE;
+    vkCreateSampler(r->dev, &s, nullptr, &out);
+    return out;
+}
+
 VkCommandBuffer vk_one_shot_begin(dai_renderer *r) {
     VkCommandBufferAllocateInfo ai{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
     ai.commandPool = r->pool; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;

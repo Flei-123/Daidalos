@@ -9,6 +9,7 @@
 
 #include "include/frame.glsl"
 #include "include/screen_effect.glsl"
+#include "include/reflection_probes.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uScene;
 layout(set = 1, binding = 1) uniform sampler2D uDepth;
@@ -23,6 +24,7 @@ layout(push_constant) uniform Push {
 layout(location = 0) out vec4 outColor;
 
 const float LEVEL_FLOOR = 0.9;     // how upright a normal has to be to reflect
+const float SHARP = 0.1;           // roughness of what reflects here, near enough
 const float REACH = 30.0;          // metres a reflection ray travels
 // Moves the noise so that the pictures antialiasing averages do not repeat it.
 const float NOISE_PER_PICTURE = 5.588238;
@@ -180,7 +182,10 @@ void main() {
         if (reflectance > 0.004 && N.y > LEVEL_FLOOR) {
             vec3 dir = reflect(-view_direction(gl_FragCoord.xy, P.view), N);
             vec4 hit = reflected(at, N, dir, interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * P.settings.z));
-            color = mix(color, hit.rgb, clamp(reflectance, 0.0, 1.0) * hit.a);
+            // the surface already shows its probe: that part makes way for the hit
+            vec4 shown = probe_reflection(at, dir, SHARP);
+            color += (hit.rgb - mix(color, shown.rgb, shown.a)) * clamp(reflectance, 0.0, 1.0) * hit.a;
+            color = max(color, vec3(0.0));
         }
     }
     outColor = vec4(color, 1.0);

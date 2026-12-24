@@ -2,7 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 // Daidalos surface shader: glTF 2.0 metallic-roughness, one model for
 // everything. Maps (base colour, ORM, normal, emissive, detail), Cook-Torrance
-// GGX specular, hemisphere ambient, shadow map, fog. Output is linear HDR.
+// GGX specular, ambient light, reflections, shadow map, fog. Output is linear HDR.
 //
 // No node graph on purpose. A material is DATA - which is what makes the
 // Blender -> engine round trip boring instead of a baking session.
@@ -27,7 +27,7 @@ layout(set = 1, binding = 4) uniform sampler2D uDetail;     // lean x, lean y, b
 layout(push_constant) uniform Mat {
     vec4 base_color;   // rgb, w = alpha cutoff
     vec4 emissive;     // rgb, w = flags
-    vec4 scalars;      // metallic, roughness, normal strength, mirror
+    vec4 scalars;      // metallic, roughness, normal strength
     vec4 extra;        // occlusion strength, has_maps, has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
     vec4 tri;          // triplanar: on, 1/metres per repeat, blend sharpness
@@ -88,7 +88,6 @@ void main() {
     s.metallic = metallic;
     s.roughness = roughness;
     s.occlusion = occlusion;
-    s.mirror = M.scalars.w;
     s.light_map = vLightMap;
     write_surface(s);
     float sh;

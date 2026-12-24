@@ -94,7 +94,6 @@ const Field MAP_FIELDS[] = {
     { "triplanar_scale", &dai_matfile::triplanar_scale, -NO_LIMIT, NO_LIMIT, nullptr },
     // below 1 the three projections wash into mud
     { "triplanar_blend", &dai_matfile::triplanar_blend, 1.0f, 16.0f, nullptr },
-    { "mirror", &dai_matfile::mirror, 0.0f, 1.0f, nullptr },
     { "detail_repeat", &dai_matfile::detail_repeat, -NO_LIMIT, 256.0f, nullptr },
     { "detail_strength", &dai_matfile::detail_strength, 0.0f, 4.0f, nullptr },
     { "anti_tile", nullptr, 0.0f, 0.0f, &dai_matfile::anti_tile },

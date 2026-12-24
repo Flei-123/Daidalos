@@ -89,6 +89,8 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
 
     if (!std::strcmp(name, "environment"))          return text(r.environment, sizeof(r.environment));
 
+    if (!std::strcmp(name, "reflection.box"))       return vec(&r.reflection_box);
+
     if (!std::strcmp(name, "camera.mode"))          return ival(&r.camera);
     if (!std::strcmp(name, "camera.enabled"))       return flag(&r.camera, 0);
     if (!std::strcmp(name, "camera.fov"))           return num(&r.camera_fov);

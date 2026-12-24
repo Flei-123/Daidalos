@@ -92,7 +92,7 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
     m.p = {
         { d.base_color.x, d.base_color.y, d.base_color.z, d.alpha_cutoff },
         { d.emissive.x, d.emissive.y, d.emissive.z, (float)d.flags },
-        { d.metallic, or_default(d.roughness, 1.0f), d.normal_strength, d.mirror },
+        { d.metallic, or_default(d.roughness, 1.0f), d.normal_strength, 0.0f },
         { d.occlusion, 0.0f, 0.0f, 0.0f },
         { or_default(d.uv_scale.x, 1.0f), or_default(d.uv_scale.y, 1.0f), d.uv_offset.x, d.uv_offset.y },
         { projected ? 1.0f : 0.0f, 1.0f / or_default(d.triplanar_scale, 1.0f),

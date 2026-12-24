@@ -32,7 +32,6 @@ const char *const MATERIAL =
     "base_color_map textures/rock_basecolor.png\n"
     "triplanar 1\n"
     "triplanar_scale 1.5\n"
-    "mirror 0.25\n"
     "detail_map textures/grit_detail.png\n"
     "detail_repeat 12\n"
     "anti_tile 1\n"
