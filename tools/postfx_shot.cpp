@@ -114,9 +114,6 @@ int main(int argc, char **argv) {
     // ---- on: the whole chain, at the settings the docs quote --------------
     dai_postfx fx{};
     fx.enabled = 1;
-    fx.bloom_threshold = 0.65f;
-    fx.bloom_knee = 0.3f;
-    fx.bloom_intensity = 1.1f;
     fx.vignette = 0.40f;
     fx.grain = 0.035f;
     fx.aberration = 0.0045f;
@@ -126,6 +123,10 @@ int main(int argc, char **argv) {
     // against anything.
     fx.frame_index = 4;
     dai_render_postfx(r, &fx);
+    dai_effects glow = {};
+    dai_effects_set(&glow, "bloom", "on");
+    dai_effects_set(&glow, "bloom_strength", "2");
+    dai_render_effects(r, &glow);
     dai_render_frame(r, inst.data(), (uint32_t)inst.size());
     double ms_on = dai_render_last_ms(r);
     if (dai_render_write_png(r, on.c_str()) != DAI_OK) {

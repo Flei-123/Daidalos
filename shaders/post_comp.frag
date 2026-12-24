@@ -1,29 +1,21 @@
 #version 450
-// The composite: scene + bloom, then the four effects that sell a neon look,
-// in ONE pass.
-//
-// One pass rather than four, because every separate fullscreen pass costs a
-// full read and a full write of the frame - at 1280x720 that is 3.5 MB each
-// way, and four of them would move 28 MB per frame to do arithmetic that fits
-// in a handful of registers. The order below is the order light actually meets
-// a camera: the lens bends the colours apart (aberration), the glow adds to
-// what the lens delivered (bloom), the barrel darkens the corners (vignette),
-// the sensor adds noise (grain), and the display's raster is last (scanlines).
-// Flash sits with the bloom because it is light in the scene, not in the lens.
+// The look laid over the finished picture, in ONE pass: every separate one would
+// read and write the whole frame again. The order is the one light meets a
+// camera in: the lens bends the colours apart (aberration), the barrel darkens
+// the corners (vignette), the sensor adds noise (grain), and the display's
+// raster is last (scanlines). The flash is light in the scene, so it comes
+// before the vignette.
 
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 
-layout(set = 1, binding = 0) uniform sampler2D uScene;
-layout(set = 2, binding = 0) uniform sampler2D uBloom;
+layout(set = 0, binding = 0) uniform sampler2D uScene;
 
 layout(push_constant) uniform Push {
-    vec4 p0;   // x = bloom_intensity, y = vignette, z = grain, w = aberration
-    vec4 p1;   // x = scanlines, y = frame_index (as float), z = bloom_enabled, w = unused
+    vec4 p0;   // y = vignette, z = grain, w = aberration
+    vec4 p1;   // x = scanlines, y = frame_index (as float), zw = unused
     vec4 p2;   // xyz = flash colour, w = flash amount
     vec4 p3;   // xy = 1/width, 1/height of the destination
-    vec4 p4;
-    vec4 p5;
 } P;
 
 // Deterministic hash. The engine's whole contract is
@@ -74,16 +66,10 @@ void main() {
         scene = texture(uScene, uv).rgb;
     }
 
-    // ---- bloom ----------------------------------------------------------
-    // Added, not mixed. Glow is light ARRIVING at the sensor on top of what is
-    // already there; a lerp would darken the sign to brighten its halo.
     vec3 color = scene;
-    if (P.p1.z > 0.5)
-        color += texture(uBloom, uv).rgb * P.p0.x;
 
     // ---- flash ------------------------------------------------------------
-    // The hit flash is additive for the same reason, and it is here rather
-    // than after the vignette so that a flash at the edge of the screen is
+    // Added, because it is light; here rather than after the vignette so that a flash at the edge of the screen is
     // darkened by the lens like everything else.
     color += P.p2.rgb * P.p2.w;
 
@@ -125,7 +111,7 @@ void main() {
     }
 
     // The frame is read back by the tests and blitted to a window, both of
-    // which expect a displayable value. Negative grain on a black pixel and an
-    // additive bloom on a white one both leave the range.
+    // which expect a displayable value. Negative grain on a black pixel and a
+    // flash on a white one both leave the range.
     outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }

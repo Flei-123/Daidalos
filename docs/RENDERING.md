@@ -65,8 +65,8 @@ Intel Iris Xe has not been measured.
 
 ## Render effects (`dai_render_effects`)
 
-Contact occlusion, floor reflections, spot light shadows, edge smoothing, depth
-of field and night vision. `include/dai_effects.h` is the reference. They are
+Bloom, contact occlusion, floor reflections, spot light shadows, edge smoothing,
+depth of field and night vision. `include/dai_effects.h` is the reference. They are
 off until something asks for them; then every effect that is not named follows
 the quality level:
 
@@ -76,6 +76,7 @@ the quality level:
 | `reflections` (floors) | - | - | - | on |
 | `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
 | `antialias` | - | FXAA | TAA | TAA |
+| `bloom` | - | on | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
 
 The last row is a look, so no level switches it on. Four ways to ask, all with
@@ -100,8 +101,11 @@ A frame, in order:
    reflectance (`shaders/include/surface_target.glsl`)
 3. occlusion at half size, blurred; composite of occlusion and reflections;
    lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
-4. tone mapping, then edge smoothing - `rhi_vulkan_antialias.cpp`
-5. lines and UI, then the post chain (`docs/POSTFX.md`)
+4. the glow of bright light, six halved pictures laid over each other -
+   `rhi_vulkan_bloom.cpp`
+5. tone mapping, which mixes in 4.5 % of that glow, then edge smoothing -
+   `rhi_vulkan_antialias.cpp`
+6. lines and UI, then the post chain (`docs/POSTFX.md`)
 
 What to expect:
 
@@ -114,7 +118,8 @@ What to expect:
 - A spot shadow map covers cones up to 160 degrees. Parts of the lamp itself
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
 - TAA averages up to 16 frames while the camera rests. There are no motion
-  vectors: a moving camera gets plain FXAA, never a smear. With editor lines or
+  vectors: a moving camera gets plain FXAA, never a smear, and so does the
+  place a figure has just left or entered. With editor lines or
   a second view it stays FXAA too.
 - Depth of field blurs behind the focus, not in front of it.
 

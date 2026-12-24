@@ -1,22 +1,19 @@
 // Daidalos - post processing, measured.
 //
-// Every check here reads PIXELS BACK and counts something. "The bloom looks
-// nice" is not a test; "a bright spot 14 px wide covers 3.1x more pixels above
-// half brightness after the chain ran" is, and it fails when somebody breaks
-// the blur.
+// Every check here reads PIXELS BACK and measures something. The glow of bright
+// light is a render effect: tests/test_bloom.cpp.
 //
 //   DAI_SHADER_DIR=shaders ./build/test_postfx [outdir]
 //
 // What is being pinned down:
 //   [1] off means OFF - the frame is bit identical to one rendered by a
 //       renderer that was never told about post processing
-//   [2] bloom WIDENS a bright spot, and does it more than nothing at all
-//   [3] the vignette darkens the corners MORE than the middle
-//   [4] the grain is a function of frame_index and nothing else - same index
+//   [2] the vignette darkens the corners MORE than the middle
+//   [3] the grain is a function of frame_index and nothing else - same index
 //       twice gives the same picture, a different index a different one
-//   [5] aberration separates the channels at the edge and leaves the centre
-//   [6] flash and scanlines do what their names say
-//   [7] resize rebuilds the chain instead of sampling a freed image
+//   [4] aberration separates the channels at the edge and leaves the centre
+//   [5] flash and scanlines do what their names say
+//   [6] resize rebuilds the chain instead of sampling a freed image
 
 #include "daidalos.h"
 #include "dai_render.h"
@@ -55,15 +52,6 @@ struct Frame {
             }
         return n ? (float)(sum / n) : 0.0f;
     }
-    // Counts pixels at or above a luminance. This is the bloom measurement:
-    // a glow is light where there was none, so the number of lit pixels goes
-    // UP even though no geometry moved.
-    int count_above(float t) const {
-        int n = 0;
-        for (uint32_t y = 0; y < h; ++y)
-            for (uint32_t x = 0; x < w; ++x) if (lum(x, y) >= t) ++n;
-        return n;
-    }
 };
 
 // A digest over every byte of the frame. Used for the two claims that are
@@ -95,9 +83,7 @@ static void build_scene(dai_renderer *r) {
     dai_render_camera(r, dai_vec3{ 0, 0, 6 }, dai_vec3{ 0, 0, 0 }, dai_vec3{ 0, 1, 0 },
                       55.0f, 0.1f, 100.0f);
     // No sun and no ambient: the sphere below is fully emissive, so it is its
-    // own light source. Anything lit would put a falloff on the surface, and
-    // "the spot got wider" would then be measuring the shading instead of the
-    // bloom.
+    // own light source and evenly bright.
     dai_render_light(r, dai_vec3{ 0.0f, 0.0f, 1.0f });
     dai_render_ambient(r, dai_vec3{ 0, 0, 0 }, dai_vec3{ 0, 0, 0 }, 0.0f);
     dai_render_exposure(r, 1.0f);
@@ -119,9 +105,6 @@ static dai_render_instance sphere_at(float x, float y, float s) {
 static dai_postfx base_fx() {
     dai_postfx fx{};
     fx.enabled = 1;
-    fx.bloom_threshold = 0.7f;
-    fx.bloom_knee = 0.3f;
-    fx.bloom_intensity = 0.0f;   // each test switches ON only what it measures
     fx.frame_index = 1;
     return fx;
 }
@@ -161,7 +144,7 @@ int main(int argc, char **argv) {
 
     {
         dai_postfx fx = base_fx();
-        fx.bloom_intensity = 1.0f; fx.vignette = 0.5f; fx.grain = 0.1f;
+        fx.vignette = 0.5f; fx.grain = 0.1f;
         fx.enabled = 0;   // everything set, but switched off
         dai_render_postfx(r, &fx);
         dai_render_frame(r, &inst, 1);
@@ -183,7 +166,7 @@ int main(int argc, char **argv) {
     // and meaningless.
     {
         dai_postfx fx = base_fx();
-        fx.bloom_intensity = 1.0f;
+        fx.scanlines = 0.5f;
         dai_render_postfx(r, &fx);
         dai_render_frame(r, &inst, 1);
         Frame f = grab(r);
@@ -193,72 +176,6 @@ int main(int argc, char **argv) {
     }
 
     // ---------------------------------------------------------------- [2]
-    // BLOOM WIDENS. Count the pixels that carry ANY light. The threshold is
-    // deliberately just above black rather than "half brightness": a halo is
-    // dim by nature - measured here it runs from about 26/255 at the edge of
-    // the sphere down to 0 about 70 px out - and counting only bright pixels
-    // would measure the sphere's own silhouette, which post processing does
-    // not move.
-    {
-        const float kLit = 0.01f;   // ~3/255, above the encoder's noise floor
-
-        dai_render_postfx(r, nullptr);
-        dai_render_frame(r, &inst, 1);
-        Frame off = grab(r);
-        int lit_off = off.count_above(kLit);
-
-        dai_postfx fx = base_fx();
-        fx.bloom_intensity = 1.2f;
-        dai_render_postfx(r, &fx);
-        dai_render_frame(r, &inst, 1);
-        Frame on = grab(r);
-        int lit_on = on.count_above(kLit);
-
-        std::printf("  bloom: %d lit pixels off -> %d on (x%.2f)\n",
-                    lit_off, lit_on, lit_off ? (double)lit_on / lit_off : 0.0);
-        CHECK(lit_on > lit_off * 3 / 2,
-              "[2a] bloom did not widen the spot: %d lit pixels without, %d with "
-              "(wanted at least 1.5x)", lit_off, lit_on);
-
-        // ...and the widening has to be a HALO, not a global brightening: a
-        // shader that simply added a constant would also raise the count. The
-        // corner of the frame is far from the sphere and must stay black.
-        CHECK(on.box_lum(8, 8, 6) < 0.004f,
-              "[2b] bloom brightened the far corner to %.4f - that is a "
-              "constant add, not a glow", on.box_lum(8, 8, 6));
-
-        // The glow falls off with distance. Both probes sit OUTSIDE the
-        // sphere, whose silhouette reaches about 68 px from the centre at this
-        // camera distance, and the near one has to be brighter than the far.
-        int cx = (int)on.w / 2, cy = (int)on.h / 2;
-        // The sphere's silhouette reaches ~35 px above the centre at this
-        // camera distance, so both probes sit clear of it: 42 px out is inside
-        // the halo, 60 px out is near its end.
-        float near_halo = on.box_lum(cx, cy - 42, 3);
-        float far_halo  = on.box_lum(cx, cy - 60, 3);
-        std::printf("  bloom falloff: near %.4f, far %.4f\n", near_halo, far_halo);
-        CHECK(near_halo > far_halo,
-              "[2c] the halo does not fall off with distance (near %.4f, far %.4f)",
-              near_halo, far_halo);
-        // The near probe must actually SEE something, or [2c] would pass on
-        // two zeroes - which is exactly how this check first went green.
-        CHECK(near_halo > 0.002f,
-              "[2d] there is no halo outside the sphere at all (%.4f) - the "
-              "bloom is not reaching the composite", near_halo);
-
-        // Intensity has to be a dial, not a switch.
-        fx.bloom_intensity = 0.4f;
-        dai_render_postfx(r, &fx);
-        dai_render_frame(r, &inst, 1);
-        Frame weak = grab(r);
-        float weak_halo = weak.box_lum(cx, cy - 42, 3);
-        std::printf("  bloom intensity 0.4 -> %.4f, 1.2 -> %.4f\n", weak_halo, near_halo);
-        CHECK(weak_halo < near_halo,
-              "[2e] a third of the intensity gave the same halo (%.4f vs %.4f)",
-              weak_halo, near_halo);
-    }
-
-    // ---------------------------------------------------------------- [3]
     // THE VIGNETTE DARKENS THE CORNERS MORE THAN THE MIDDLE. Measured against
     // the SAME scene without it, as a ratio, so the sphere's own brightness
     // cancels out of the comparison.
@@ -299,17 +216,17 @@ int main(int argc, char **argv) {
         std::printf("  vignette: middle keeps %.3f of its light, corner keeps %.3f\n",
                     mid_keep, cor_keep);
         CHECK(cor_keep < mid_keep - 0.15f,
-              "[3a] the corner is not darkened meaningfully more than the middle "
+              "[2a] the corner is not darkened meaningfully more than the middle "
               "(corner keeps %.3f, middle %.3f)", cor_keep, mid_keep);
         // The centre third is documented as untouched (smoothstep starts at
         // 0.35), and a vignette that dims the middle is an exposure cut.
         CHECK(mid_keep > 0.97f,
-              "[3b] the vignette dimmed the CENTRE to %.3f - it should start "
+              "[2b] the vignette dimmed the CENTRE to %.3f - it should start "
               "outside the middle third", mid_keep);
         (void)off; (void)on;
     }
 
-    // ---------------------------------------------------------------- [4]
+    // ---------------------------------------------------------------- [3]
     // GRAIN IS DETERMINISTIC. This is the check that holds the engine's one
     // rule at the renderer's edge: the noise is a function of frame_index, so
     // the same index twice is the same picture and a replay grains identically.
@@ -338,11 +255,11 @@ int main(int argc, char **argv) {
         uint64_t da2 = digest(a2);
 
         CHECK(da == da2,
-              "[4a] the same frame_index gave two different pictures (%llu vs %llu) "
+              "[3a] the same frame_index gave two different pictures (%llu vs %llu) "
               "- the grain is reading something that is not its input",
               (unsigned long long)da, (unsigned long long)da2);
         CHECK(da != db,
-              "[4b] two different frame_index values gave the SAME picture - the "
+              "[3b] two different frame_index values gave the SAME picture - the "
               "counter is not reaching the shader, so the grain is frozen");
 
         // And it has to actually be noise: count how many pixels differ
@@ -355,11 +272,11 @@ int main(int argc, char **argv) {
         std::printf("  grain: %.1f%% of pixels differ between frame 7 and frame 99\n",
                     frac * 100.0);
         CHECK(frac > 0.5,
-              "[4c] only %.1f%% of pixels changed between two frame indices - "
+              "[3c] only %.1f%% of pixels changed between two frame indices - "
               "that is not film grain", frac * 100.0);
     }
 
-    // ---------------------------------------------------------------- [5]
+    // ---------------------------------------------------------------- [4]
     // CHROMATIC ABERRATION separates the channels, radially. Measured on the
     // flat flash field so there is an edge everywhere, and compared between
     // the centre (on the optical axis, must stay clean) and the corner.
@@ -393,17 +310,17 @@ int main(int argc, char **argv) {
         std::printf("  aberration: max |R-B| on the centre line %d -> %d\n",
                     split_off, split_on);
         CHECK(split_on > split_off,
-              "[5a] aberration produced no channel separation at all (%d -> %d)",
+              "[4a] aberration produced no channel separation at all (%d -> %d)",
               split_off, split_on);
         // The middle of the frame is on the axis: r*r is ~0 there, so the
         // three channels must still land on the same pixel.
         const uint8_t *c = on.at(on.w / 2, on.h / 2);
         CHECK(std::abs((int)c[0] - (int)c[2]) <= 2,
-              "[5b] the exact centre split by %d - aberration must be zero on "
+              "[4b] the exact centre split by %d - aberration must be zero on "
               "the optical axis", std::abs((int)c[0] - (int)c[2]));
     }
 
-    // ---------------------------------------------------------------- [6]
+    // ---------------------------------------------------------------- [5]
     // FLASH and SCANLINES.
     {
         dai_render_postfx(r, nullptr);
@@ -419,11 +336,11 @@ int main(int argc, char **argv) {
         Frame flash = grab(r);
         float corner_flash = flash.box_lum(10, 10, 6);
         CHECK(corner_flash > corner_plain + 0.05f,
-              "[6a] a 0.5 flash did not brighten the black corner (%.3f -> %.3f)",
+              "[5a] a 0.5 flash did not brighten the black corner (%.3f -> %.3f)",
               corner_plain, corner_flash);
         const uint8_t *fp = flash.at(10, 10);
         CHECK(fp[0] > fp[1] + 40,
-              "[6b] the flash colour did not survive: r=%d g=%d b=%d for a red flash",
+              "[5b] the flash colour did not survive: r=%d g=%d b=%d for a red flash",
               fp[0], fp[1], fp[2]);
 
         // Scanlines: every second ROW darker. Compare the mean of the even
@@ -444,30 +361,30 @@ int main(int argc, char **argv) {
         even /= ne; odd /= no;
         std::printf("  scanlines: even rows %.3f, odd rows %.3f\n", even, odd);
         CHECK(std::fabs(even - odd) > 0.1,
-              "[6c] scanlines did not alternate (even %.3f, odd %.3f)", even, odd);
+              "[5c] scanlines did not alternate (even %.3f, odd %.3f)", even, odd);
     }
 
-    // ---------------------------------------------------------------- [7]
+    // ---------------------------------------------------------------- [6]
     // RESIZE REBUILDS THE CHAIN. The post images are the frame's size and the
     // composite's descriptor points at color_rt's view; a resize destroys both.
     // Without vk_post_make_targets being called again this frame samples freed
     // memory - which usually does not crash, it just renders garbage, so the
     // check is that the frame is still the picture it should be.
     {
-        CHECK(dai_render_resize(r, 800, 480) == DAI_OK, "[7a] resize failed");
+        CHECK(dai_render_resize(r, 800, 480) == DAI_OK, "[6a] resize failed");
         dai_postfx fx = base_fx();
-        fx.bloom_intensity = 1.2f;
+        fx.scanlines = 0.5f;
         dai_render_postfx(r, &fx);
         dai_render_frame(r, &inst, 1);
         Frame f = grab(r);
-        CHECK(f.w == 800 && f.h == 480, "[7b] resize did not take: %ux%u", f.w, f.h);
+        CHECK(f.w == 800 && f.h == 480, "[6b] resize did not take: %ux%u", f.w, f.h);
         // The sphere is still in the middle and the corner is still black:
         // a chain pointing at a dead image gives neither.
         float mid = f.box_lum((int)f.w / 2, (int)f.h / 2, 8);
         float cor = f.box_lum(10, 10, 8);
         std::printf("  after resize: middle %.3f, corner %.3f\n", mid, cor);
-        CHECK(mid > 0.5f, "[7c] the sphere vanished after a resize (middle %.3f)", mid);
-        CHECK(cor < 0.05f, "[7d] the corner is not black after a resize (%.3f) - "
+        CHECK(mid > 0.5f, "[6c] the sphere vanished after a resize (middle %.3f)", mid);
+        CHECK(cor < 0.05f, "[6d] the corner is not black after a resize (%.3f) - "
                            "the chain is sampling a stale image", cor);
 
         // ...and OFF is still bit identical at the new size, which is the
@@ -478,11 +395,11 @@ int main(int argc, char **argv) {
         dai_render_frame(r, &inst, 1);
         Frame off2 = grab(r);
         CHECK(digest(off1) == digest(off2),
-              "[7e] two identical frames with post-fx off differ after a resize");
+              "[6e] two identical frames with post-fx off differ after a resize");
         dai_render_resize(r, 640, 360);
     }
 
-    // ---------------------------------------------------------------- [8]
+    // ---------------------------------------------------------------- [7]
     // WHAT A WINDOW WOULD SHOW is what the readback returns. The window
     // backends blit from vk_present_image(), not from color_rt, because the
     // processed frame lives in post_rt - and a window showing the plain frame
@@ -495,8 +412,7 @@ int main(int argc, char **argv) {
     // then disarms, then presents, still presents what it drew.
     {
         dai_postfx fx = base_fx();
-        fx.bloom_intensity = 1.2f;
-        fx.vignette = 0.5f;
+        fx.scanlines = 0.5f;
         dai_render_postfx(r, &fx);
         dai_render_frame(r, &inst, 1);
         Frame drawn = grab(r);
@@ -506,15 +422,15 @@ int main(int argc, char **argv) {
         dai_render_postfx(r, nullptr);
         Frame after_disarm = grab(r);
         CHECK(digest(drawn) == digest(after_disarm),
-              "[8a] disarming the chain changed a frame that was already drawn");
+              "[7a] disarming the chain changed a frame that was already drawn");
 
         // ...and the NEXT frame is the plain one again.
         dai_render_frame(r, &inst, 1);
         Frame plain = grab(r);
         CHECK(digest(plain) != digest(drawn),
-              "[8b] the frame after disarming is still the processed one");
+              "[7b] the frame after disarming is still the processed one");
         CHECK(digest(plain) == ref_dig,
-              "[8c] the frame after disarming does not match the untouched "
+              "[7c] the frame after disarming does not match the untouched "
               "reference - something in the chain leaked into the plain path");
     }
 
@@ -530,7 +446,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < N; ++i) { dai_render_frame(r, &inst, 1); sum_off += dai_render_last_ms(r); }
 
         dai_postfx fx = base_fx();
-        fx.bloom_intensity = 0.9f; fx.vignette = 0.35f; fx.grain = 0.04f;
+        fx.vignette = 0.35f; fx.grain = 0.04f;
         fx.aberration = 0.004f; fx.scanlines = 0.08f;
         double sum_full = 0;
         for (int i = 0; i < N; ++i) {
@@ -540,20 +456,7 @@ int main(int argc, char **argv) {
             sum_full += dai_render_last_ms(r);
         }
 
-        // ...and the same with the bloom switched off, which is the cheap
-        // half: one pass instead of four.
-        fx.bloom_intensity = 0.0f;
-        double sum_nobloom = 0;
-        for (int i = 0; i < N; ++i) {
-            fx.frame_index = (uint32_t)i;
-            dai_render_postfx(r, &fx);
-            dai_render_frame(r, &inst, 1);
-            sum_nobloom += dai_render_last_ms(r);
-        }
-        std::printf("COST 1280x720 over %d frames: off %.2f ms, composite only %.2f ms, "
-                    "full chain %.2f ms (bloom+composite costs %.2f ms)\n",
-                    N, sum_off / N, sum_nobloom / N, sum_full / N,
-                    (sum_full - sum_off) / N);
+        std::printf("COST 1280x720 over %d frames: off %.2f ms, on %.2f ms\n", N, sum_off / N, sum_full / N);
         dai_render_postfx(r, nullptr);
         dai_render_resize(r, 640, 360);
     }

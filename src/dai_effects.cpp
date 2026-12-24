@@ -34,6 +34,8 @@ const Field kFields[] = {
     { "reflection_strength", nullptr, nullptr, &dai_effects::reflection_strength },
     { "spot_shadows", kSwitchNames, &dai_effects::spot_shadows, nullptr },
     { "antialias", kAntialiasNames, &dai_effects::antialias, nullptr },
+    { "bloom", kSwitchNames, &dai_effects::bloom, nullptr },
+    { "bloom_strength", nullptr, nullptr, &dai_effects::bloom_strength },
     { "depth_of_field", kSwitchNames, &dai_effects::depth_of_field, nullptr },
     { "focus_distance", nullptr, nullptr, &dai_effects::focus_distance },
     { "focus_range", nullptr, nullptr, &dai_effects::focus_range },
@@ -79,10 +81,12 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     choose(&out.reflections, ultra ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.spot_shadows, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.antialias, high ? DAI_ANTIALIAS_TAA : medium ? DAI_ANTIALIAS_FXAA : DAI_ANTIALIAS_OFF);
+    choose(&out.bloom, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.depth_of_field, DAI_EFFECT_OFF);
     fill(&out.occlusion_radius, 0.5f);
     fill(&out.occlusion_strength, 1.0f);
     fill(&out.reflection_strength, 1.0f);
+    fill(&out.bloom_strength, 1.0f);
     fill(&out.focus_distance, 3.0f);
     fill(&out.focus_range, 12.0f);
     fill(&out.blur_size, 6.0f);

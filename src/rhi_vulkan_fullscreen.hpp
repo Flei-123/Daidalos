@@ -22,9 +22,10 @@ struct FullscreenPass {
 
 void vk_fullscreen_pass(dai_renderer *r, const FullscreenPass &pass);
 
-// Points binding 0 of `set` at an image that is sampled. The renderer waits for
+// Points a binding of `set` at an image that is sampled. The renderer waits for
 // every frame, so a set may be rewritten before each one.
-void vk_write_image_set(dai_renderer *r, VkDescriptorSet set, VkSampler sampler, VkImageView view);
+void vk_write_image_set(dai_renderer *r, VkDescriptorSet set, VkSampler sampler, VkImageView view,
+                        uint32_t binding = 0);
 
 // The two transitions between such passes. The old contents are dropped when an
 // image becomes a target.

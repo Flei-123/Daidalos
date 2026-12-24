@@ -18,9 +18,6 @@ bool has_occlusion(const dai_effects &fx) { return fx.occlusion > DAI_OCCLUSION_
 bool has_reflections(const dai_effects &fx) { return fx.reflections == DAI_EFFECT_ON; }
 bool multisampled(const dai_renderer *r) { return r->samples != VK_SAMPLE_COUNT_1_BIT; }
 
-VkImageView depth_view(const dai_renderer *r) {
-    return multisampled(r) ? r->scene_effects->depth.view : r->depth.view;
-}
 
 bool build_descriptors(dai_renderer *r, dai_scene_effects *e) {
     VkDescriptorSetLayoutBinding b[kInputs]{};
@@ -29,14 +26,14 @@ bool build_descriptors(dai_renderer *r, dai_scene_effects *e) {
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     dlc.bindingCount = kInputs; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &e->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kInputs * PASS_COUNT };
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kInputs * kEffectSlots };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = PASS_COUNT; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
+    dpc.maxSets = kEffectSlots; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &e->pool) != VK_SUCCESS) return false;
-    VkDescriptorSetLayout layouts[PASS_COUNT];
+    VkDescriptorSetLayout layouts[kEffectSlots];
     for (VkDescriptorSetLayout &l : layouts) l = e->dsl;
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = e->pool; dsa.descriptorSetCount = PASS_COUNT; dsa.pSetLayouts = layouts;
+    dsa.descriptorPool = e->pool; dsa.descriptorSetCount = kEffectSlots; dsa.pSetLayouts = layouts;
     return vkAllocateDescriptorSets(r->dev, &dsa, e->sets) == VK_SUCCESS;
 }
 
@@ -58,6 +55,8 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "surface_effects.frag.spv", r->hdr_format },
         { "lens.frag.spv", r->hdr_format },
         { "antialias.frag.spv", kHistoryFormat },
+        { "bloom_down.frag.spv", r->hdr_format },
+        { "bloom_up.frag.spv", r->hdr_format },
     };
     for (int i = 0; i < PASS_COUNT; ++i) {
         PipelineSpec s;
@@ -115,7 +114,7 @@ bool ensure_targets(dai_renderer *r) {
     };
     for (const Wanted &w : wanted)
         if (!ensure_image(r, w)) return false;
-    return ensure_history(r);
+    return ensure_history(r) && vk_bloom_ensure(r);
 }
 
 bool create_effects(dai_renderer *r) {
@@ -130,12 +129,12 @@ void bind_inputs(dai_renderer *r, const EffectRun &run) {
     VkWriteDescriptorSet write[kInputs]{};
     for (uint32_t i = 0; i < kInputs; ++i) {
         // depth may not support linear filtering, and must not be filtered anyway
-        const bool depth = run.inputs[i] && run.inputs[i] == depth_view(r);
+        const bool depth = run.inputs[i] && run.inputs[i] == vk_effects_depth(r);
         info[i] = { depth ? r->output_sampler : r->post_sampler,
                     run.inputs[i] ? run.inputs[i] : r->textures[0].view,
                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         write[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        write[i].dstSet = r->scene_effects->sets[run.pass]; write[i].dstBinding = i;
+        write[i].dstSet = r->scene_effects->sets[run.slot]; write[i].dstBinding = i;
         write[i].descriptorCount = 1;
         write[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         write[i].pImageInfo = &info[i];
@@ -167,21 +166,21 @@ void record_occlusion(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     EffectRun trace{ PASS_OCCLUSION, &e->occlusion_raw };
     trace.divisor = 2;
-    trace.inputs[0] = depth_view(r);
+    trace.inputs[0] = vk_effects_depth(r);
     trace.push.settings[0] = r->active.occlusion_radius;
     trace.push.settings[1] = r->active.occlusion == DAI_OCCLUSION_GTAO ? 1.0f : 0.0f;
     vk_effect_run(r, trace);
     EffectRun blur{ PASS_OCCLUSION_BLUR, &e->occlusion };
     blur.divisor = 2;
     blur.inputs[0] = e->occlusion_raw.view;
-    blur.inputs[1] = depth_view(r);
+    blur.inputs[1] = vk_effects_depth(r);
     vk_effect_run(r, blur);
 }
 
 EffectRun surface_run(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     EffectRun run{ PASS_SURFACE, nullptr };
-    run.inputs[1] = depth_view(r);
+    run.inputs[1] = vk_effects_depth(r);
     if (has_occlusion(r->active)) {
         run.inputs[2] = e->occlusion.view;
         run.push.settings[0] = r->active.occlusion_strength;
@@ -197,7 +196,7 @@ EffectRun surface_run(dai_renderer *r) {
 EffectRun lens_run(dai_renderer *r) {
     const dai_effects &fx = r->active;
     EffectRun run{ PASS_LENS, nullptr };
-    run.inputs[1] = depth_view(r);
+    run.inputs[1] = vk_effects_depth(r);
     if (fx.depth_of_field == DAI_EFFECT_ON) run.push.settings[0] = fx.blur_size * 0.001f * (float)r->height;
     run.push.settings[1] = fx.focus_distance;
     run.push.settings[2] = fx.focus_range;
@@ -229,15 +228,21 @@ void free_image(dai_renderer *r, Image *i) {
 
 } // namespace
 
+VkImageView vk_effects_depth(const dai_renderer *r) {
+    return multisampled(r) ? r->scene_effects->depth.view : r->depth.view;
+}
+
 bool vk_effects_need_depth(const dai_renderer *r) {
-    return has_occlusion(r->active) || has_reflections(r->active) || has_lens(r->active);
+    return has_occlusion(r->active) || has_reflections(r->active) || has_lens(r->active) ||
+           r->active.antialias == DAI_ANTIALIAS_TAA;
 }
 
 bool vk_effects_need_surface(const dai_renderer *r) { return has_reflections(r->active); }
 
 bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
-    const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA;
+    const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
+                     r->active.bloom == DAI_EFFECT_ON;
     if (!any) return true;
     if ((r->scene_effects || create_effects(r)) && ensure_targets(r)) return true;
     // trying again every frame would only stall it
@@ -254,7 +259,7 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
         p.area = view_area(r, view, run.divisor, run.push.view);
         if (!p.area.extent.width || !p.area.extent.height) continue;
         const uint32_t offset = (uint32_t)view * r->ubo_stride;
-        const VkDescriptorSet sets[2] = { r->dset, r->scene_effects->sets[run.pass] };
+        const VkDescriptorSet sets[2] = { r->dset, r->scene_effects->sets[run.slot] };
         p.target = run.target->view;
         p.pipe = r->scene_effects->pipes[run.pass];
         p.layout = r->scene_effects->layout;
@@ -284,8 +289,11 @@ const Image *vk_effects_record(dai_renderer *r) {
     };
     if (has_occlusion(r->active) || has_reflections(r->active)) apply(surface_run(r));
     if (has_lens(r->active)) apply(lens_run(r));
-    depth_layout(r, false);
     return lit;
+}
+
+void vk_effects_finish(dai_renderer *r) {
+    if (vk_effects_need_depth(r)) depth_layout(r, false);
 }
 
 void vk_effects_free_targets(dai_renderer *r) {
@@ -294,6 +302,8 @@ void vk_effects_free_targets(dai_renderer *r) {
     for (Image *i : { &e->depth, &e->surface, &e->surface_ms, &e->occlusion_raw, &e->occlusion,
                       &e->scene, &e->picture, &e->history[0], &e->history[1] })
         free_image(r, i);
+    for (Image &i : e->bloom_down) free_image(r, &i);
+    for (Image &i : e->bloom_up) free_image(r, &i);
     e->history_valid = false;
 }
 

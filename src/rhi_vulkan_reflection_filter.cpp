@@ -21,7 +21,7 @@ bool build_set(dai_renderer *r, ReflectionFilter *f) {
     dpc.maxSets = 1; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &f->pool) != VK_SUCCESS) return false;
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = f->pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &r->output_dsl;
+    dsa.descriptorPool = f->pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &r->post_dsl;
     if (vkAllocateDescriptorSets(r->dev, &dsa, &f->set) != VK_SUCCESS) return false;
     vk_write_image_set(r, f->set, f->sampler, f->raw.view);
     return true;
@@ -30,7 +30,7 @@ bool build_set(dai_renderer *r, ReflectionFilter *f) {
 bool build_pipeline(dai_renderer *r, ReflectionFilter *f) {
     const VkPushConstantRange pcr{ VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(FilterPush) };
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 1; plci.pSetLayouts = &r->output_dsl;
+    plci.setLayoutCount = 1; plci.pSetLayouts = &r->post_dsl;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &f->layout) != VK_SUCCESS) return false;
     PipelineSpec s;

@@ -268,8 +268,11 @@ uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetu
 // From the lit scene to the picture the overlays are drawn on.
 void record_picture(dai_renderer *r) {
     const Image *scene = vk_effects_record(r);
-    const Image *smoothed = vk_antialias_record(r, *scene);
-    vk_output_record(r, smoothed ? smoothed->view : scene->view, smoothed != nullptr);
+    const Image *glow = vk_bloom_record(r, *scene);
+    const LitPicture lit{ scene->view, glow ? glow->view : VK_NULL_HANDLE };
+    const Image *smoothed = vk_antialias_record(r, lit);
+    vk_effects_finish(r);
+    vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, smoothed != nullptr);
 }
 
 void record_readback(dai_renderer *r) {

@@ -9,7 +9,7 @@ deleted. It describes the copy of 2026-10-03; newer changes are not covered.
 
 | patch | replaced by |
 |---|---|
-| `10-dai_render-postfx-api` | `dai_effects` + `dai_render_effects()` for everything that needs depth or linear light, the engine's own `dai_postfx` for bloom, grain, vignette, aberration |
+| `10-dai_render-postfx-api` | `dai_effects` + `dai_render_effects()` for everything that needs depth or linear light, the engine's own `dai_postfx` for grain, vignette, aberration |
 | `20-rhi_vulkan-state` | nothing to keep: `src/rhi_vulkan_effects.hpp` |
 | `30-rhi_vulkan-postchain` | `src/rhi_vulkan_effects.cpp`, `_antialias.cpp`, `_spot_shadow.cpp` |
 | `40-rhi_vulkan_frame-passes` | `src/rhi_vulkan_frame.cpp`, `_shadow_maps.cpp` |
@@ -22,7 +22,7 @@ deleted. It describes the copy of 2026-10-03; newer changes are not covered.
 | shader | replaced by |
 |---|---|
 | `post_ao.frag` | `occlusion.frag`, `occlusion_blur.frag` |
-| `post_main.frag` | `surface_effects.frag` (occlusion, reflections), `lens.frag` (depth of field, Purkinje), `tonemap.frag`, `post_comp.frag` (bloom, vignette, grain, aberration) |
+| `post_main.frag` | `surface_effects.frag` (occlusion, reflections), `lens.frag` (depth of field, Purkinje), `tonemap.frag`, `bloom_down.frag`, `bloom_up.frag`, `post_comp.frag` (vignette, grain, aberration) |
 | `post_bright.frag`, `post_blur.frag` | the engine's files of the same name |
 | `post_fxaa.frag` | `antialias.frag` |
 | `mesh.frag`, `shadow.vert`, `sky.frag`, `particle.frag` | the engine's; see "Not taken over" |
@@ -45,7 +45,7 @@ The struct has the same name in both but not the same fields.
 | `dof`, `dof_focus_m` | `depth_of_field`, `blur_size`, `focus_distance`, `focus_range` |
 | `purkinje` | `night_vision` (without the extra noise) |
 | `quality` | `dai_render_quality()` |
-| `bloom`, `bloom_threshold` | `bloom_intensity`, `bloom_threshold`: measured on the finished picture 0..1, not on linear light |
+| `bloom`, `bloom_threshold` | `bloom` (a switch), `bloom_strength` in `dai_effects`: made from linear light, so there is no threshold |
 | `vignette`, `aberration` | same names |
 | `grain`, `time` | `grain`, `frame_index`: a counter, so a replay gives the same grain |
 | `grain_iso` | none |

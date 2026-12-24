@@ -1,21 +1,13 @@
 # Post processing
 
-The screen space chain that runs after the world and the UI are drawn:
-bloom, chromatic aberration, vignette, film grain, scanlines and a hit flash.
-
-It is the one thing a neon scene cannot get from better materials. A glow is
-light that has already left the surface and spread across the sensor; no
-per-object shader can produce it, because the pixel that lights up is not on
-the object.
+The look laid over the finished picture, after the world and the UI are drawn:
+chromatic aberration, vignette, film grain, scanlines and a hit flash.
 
 ```c
 #include "dai_render.h"
 
 dai_postfx fx = {0};
 fx.enabled         = 1;
-fx.bloom_threshold = 0.65f;
-fx.bloom_knee      = 0.30f;
-fx.bloom_intensity = 1.10f;
 fx.vignette        = 0.40f;
 fx.grain           = 0.035f;
 fx.aberration      = 0.0045f;
@@ -29,7 +21,7 @@ dai_render_frame(r, instances, count);
 `dai_render_postfx(r, NULL)` switches it off again. The struct is copied and
 stays in effect until it is changed.
 
-Contact occlusion, reflections, depth of field, edge smoothing and night vision
+Bloom, contact occlusion, reflections, depth of field, edge smoothing and night vision
 are not part of this chain: they need the depth buffer and linear light. See
 "Render effects" in `docs/RENDERING.md`.
 
@@ -60,8 +52,7 @@ The order is the order light actually meets a camera, and it is one pass:
 | step | why it is where it is |
 |---|---|
 | chromatic aberration | the lens bends the colours apart before anything else sees them |
-| bloom | the glow adds to what the lens delivered |
-| flash | light in the scene, so it is added with the bloom, not after the lens |
+| flash | light in the scene, so it is darkened by the lens like everything else |
 | vignette | the barrel darkens the corners of whatever arrived |
 | grain | the sensor adds noise to the image it captured |
 | scanlines | the display's raster is the last thing in the chain |
@@ -69,60 +60,6 @@ The order is the order light actually meets a camera, and it is one pass:
 Four separate passes would each cost a full read and a full write of the frame.
 At 1280x720 that is 3.5 MB each way, 28 MB per frame moved to do arithmetic
 that fits in a handful of registers. They are one shader - `shaders/post_comp.frag`.
-
-### Bloom
-
-Three passes, all at quarter resolution:
-
-1. **Bright pass** (`post_bright.frag`) - `color_rt` -> `bloom_a`, with a soft
-   knee. The threshold is a *knee*, not a cut: a hard `if (luma > t)` makes the
-   bloom pop in and out as a surface crosses the limit between frames, and a
-   slow camera move across a gradient shows a visible contour where the glow
-   starts. Four taps in a box, because one destination pixel covers four source
-   pixels and a single bilinear tap would read two of them - a lone bright
-   pixel could vanish depending on which half of the box it sat in.
-2. **Horizontal blur** (`post_blur.frag`) - `bloom_a` -> `bloom_b`
-3. **Vertical blur** - `bloom_b` -> `bloom_a`
-
-Steps 2 and 3 run **twice**. The chain always ends in `bloom_a`, so the
-composite always knows which image to read.
-
-Luma is perceptual (`0.2126/0.7152/0.0722`), not `max(r,g,b)`: a saturated blue
-neon at `(0,0,1)` has a max of 1.0 and would bloom as hard as white, which
-reads as a blown out frame rather than a glowing sign.
-
----
-
-## Why quarter resolution
-
-A glow needs a blur radius of tens of pixels to read as light rather than as a
-soft edge. There are three ways to get one:
-
-- a very large kernel at full resolution - cost grows with the radius
-- many passes at full resolution - each one is a full read and write
-- **downsample once, then blur** - the kernel stays small and the radius in
-  final-image pixels is multiplied by the downsample factor
-
-The third is the standard trade and it costs nothing visible, because the thing
-being blurred has no detail left to lose. Blurring something already blurry is
-free quality.
-
-Quarter resolution means the three bloom passes touch 1/16 of the pixels a
-full-resolution chain would. Measured below: the whole bloom costs about
-**10.5 ms** of the 11.0 ms chain at 1280x720 *on a software rasterizer* - at
-full resolution those same three passes would be sixteen times the fragment
-work.
-
-The blur taps are spaced **2 texels** apart rather than 1. The same nine
-weights then cover twice the radius for exactly the same nine samples, and the
-bilinear filter fills in between them. Measured effect on the halo of a bright
-sphere: 3.21x as many lit pixels as the same scene without bloom, against 2.01x
-at 1-texel spacing.
-
-The separable Gaussian is separable for free: a 9-tap kernel in two passes
-costs 9+9 = 18 taps per pixel, the same kernel as a 9x9 square costs 81. A
-Gaussian is the one kernel that factorises exactly, so this is not an
-approximation.
 
 ---
 
@@ -160,19 +97,15 @@ independent runs, via `dai_render_last_ms`:
 | configuration | run 1 | run 2 | run 3 | run 4 | cost over "off" |
 |---|---|---|---|---|---|
 | chain off | 4.73 ms | 5.41 ms | 4.83 ms | 4.86 ms | - |
-| composite only (no bloom) | 10.79 | 11.25 | 10.94 | 11.20 | **+5.8 .. +6.3 ms** |
-| bloom only | 15.19 | 15.34 | 16.22 | 15.87 | **+9.9 .. +11.4 ms** |
-| full chain | 15.75 | 15.83 | 15.74 | 15.89 | **+10.4 .. +11.0 ms** |
+| chain on | 10.79 | 11.25 | 10.94 | 11.20 | **+5.8 .. +6.3 ms** |
 
 Read these as *ratios, not as frame budgets*. Every number above is fragment
 work done on a CPU. The same passes on any real GPU are a small fraction of
-this - the bloom is 1/16 of the frame's pixels blurred nine taps at a time, and
-the composite is one dependent texture read and about forty ALU operations per
+this: the chain is one dependent texture read and about forty ALU operations per
 pixel. What the table is good for is the shape:
 
 - the composite alone is roughly half the chain's cost
-- `bloom_intensity = 0` skips all three bloom passes, and the test measures
-  that it really does - use it when a host wants grain and a vignette only
+
 - the chain off costs **nothing at all**, which is the point of the early
   return in `vk_post_record`
 
@@ -199,7 +132,7 @@ Nothing in this document is a number that was not produced by a run.
 | [5a] [5b] | channels separate at the edge, and not on the optical axis |
 | [6a] [6b] [6c] | flash brightens and keeps its colour; scanlines alternate 0.607 / 0.305 |
 | [7a]..[7e] | a resize rebuilds the chain instead of sampling a freed image |
-| [8a]..[8c] | disarming does not retroactively change a frame already drawn |
+| [7a]..[7c] | disarming does not retroactively change a frame already drawn |
 
 The pictures are `.gauntlet-shots/postfx-off.png` and `postfx-on.png`, from
 `tools/postfx_shot.cpp`. `tools/shot_guard.py` confirms them distinct:
@@ -245,37 +178,13 @@ that survives a long time because both halves look correct on their own.
 `vk_present_image` reads a flag set by the frame that ran, not the current
 value of `fx.enabled`: a host may disarm the chain after a frame was drawn with
 it on, and the picture waiting to be presented is still the processed one.
-[8a] pins that down.
+[7a] pins that down.
 
 ---
 
 ## What is NOT in here
 
-Deliberate omissions, so nobody goes looking:
-
-- **No HDR.** Everything is `R8G8B8A8_UNORM`, so the bright pass works on
-  values already clamped to 1.0 and a very bright highlight cannot bloom harder
-  than a merely bright one. A real HDR pipeline needs a float format for
-  `color_rt` and a tonemap, which is a change to the whole renderer, not to
-  this file.
-- **No tonemapping / no colour grading.** No ACES curve, no LUT, no lift-gamma-gain.
-- **No motion blur and no depth of field.** Both need buffers this chain does
-  not have - a velocity buffer and the depth target respectively. The depth
-  attachment exists but is `DONT_CARE` at store time, so it is not readable
-  after the pass.
-- **No temporal anything.** No TAA, no temporal bloom stabilisation, no history
-  buffer. The renderer keeps no previous frame, and adding one would mean a
-  frame's output depended on its predecessor - which is exactly the property
-  the determinism rule exists to prevent.
-- **No lens flare, no dirt mask, no anamorphic streaks.** All three need an
-  authored texture; the chain is currently self-contained and needs no assets.
-- **No per-object glow control.** Bloom is a threshold on the finished frame.
-  An object glows by being bright. There is no "emissive-only" bloom mask,
-  which would need a second colour attachment.
-- **The bloom is not energy-conserving.** `bloom_intensity` is a multiplier, not
-  a mix, so a high value adds light to the frame rather than redistributing it.
-  That is on purpose - it is the dial that makes neon read as neon - but it
-  means bloom can brighten the overall image.
-- **No exposure interaction.** `dai_render_exposure` is applied in the mesh
-  shader, before any of this. Changing exposure changes what crosses the bloom
-  threshold, and the chain does not compensate.
+- **The glow of bright light, depth of field, occlusion, antialiasing.** They need
+  linear light, depth or earlier frames: `docs/RENDERING.md`, `include/dai_effects.h`.
+- **No colour grading, no lens flare, no dirt mask.** The last two need an
+  authored texture; the chain needs no assets.

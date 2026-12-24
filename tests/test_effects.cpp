@@ -93,7 +93,7 @@ int largest_difference(const Picture &a, const Picture &b) {
     return worst;
 }
 
-const char *const kNone = "occlusion=off reflections=off spot_shadows=off antialias=off";
+const char *const kNone = "occlusion=off reflections=off spot_shadows=off antialias=off bloom=off";
 
 void check_names() {
     std::printf("[1] names, levels, texts\n");
@@ -244,6 +244,48 @@ void check_antialias(dai_renderer *r, const Room &room) {
     CHECK(green >= (int)kWidth - 2, "%d pure pixels of the line are left", green);
 }
 
+// Black and white specks: next to them every colour looks like it belongs there.
+dai_material specks(dai_renderer *r) {
+    const uint32_t size = 64;
+    std::vector<uint8_t> px(size * size * 4, 255);
+    for (uint32_t i = 0; i < size * size; ++i)
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = (i * 2654435761u >> 28) < 8 ? 0 : 255;
+    dai_material_desc d = dai_material_desc_default();
+    d.base_color_tex = dai_render_texture_create(r, px.data(), size, size, DAI_TEXTURE_COLOR_MAP);
+    return dai_render_material_create(r, &d);
+}
+
+// Something hangs in front of the camera and is gone a moment later.
+void check_moving_figure(dai_renderer *r, const Room &room) {
+    std::printf("[6b] nothing drags behind a moving figure\n");
+    set_effects(r, (std::string(kNone) + " antialias=taa").c_str());
+    Room bare = room;
+    dai_render_instance wall = dai_render_instance_default();
+    wall.mesh = DAI_MESH_BOX;
+    wall.position = { 0, 1, -1 };
+    wall.scale = { 4, 3, 0.05f };
+    wall.material = specks(r);
+    bare.parts.push_back(wall);
+    Room crowded = bare;
+    dai_render_instance figure = wall;
+    figure.position.z += 1.5f;
+    figure.scale = { 0.5f, 0.5f, 0.05f };
+    figure.material = 0;
+    figure.color = { 0.8f, 0.2f, 0.2f };
+    figure.emissive = 0.6f;
+    figure.flags |= DAI_RI_NO_SHADOW;
+    crowded.parts.push_back(figure);
+    const Picture with = rest(r, crowded, 16), after = draw(r, bare);
+    const auto red = [](const Picture &p) {
+        int n = 0;
+        for (size_t i = 0; i < p.size(); i += 4) n += (int)p[i] - (int)p[i + 1] > 12;
+        return n;
+    };
+    const int before = red(rest(r, bare, 1)), covered = red(with) - before, stayed = red(after) - before;
+    // its smoothed outline counts as the wall behind it and fades instead
+    CHECK(covered > 300 && stayed < covered / 6, "%d of %d pixels still show the figure", stayed, covered);
+}
+
 double contrast(const Picture &px, const Rect &at) {
     double worst = 0;
     for (uint32_t y = at.y; y < at.y + at.h; ++y)
@@ -293,7 +335,7 @@ void check_together(dai_renderer *r, const Room &room) {
     dai_render_water(r, &water);
     dai_postfx fx = {};
     fx.enabled = 1;
-    fx.bloom_intensity = 0.5f;
+    fx.vignette = 0.5f;
     dai_render_postfx(r, &fx);
     for (uint32_t scale = 1; scale <= 2; ++scale) {
         CHECK(dai_render_resize(r, kWidth * scale + 1, kHeight * scale) == DAI_OK, "resize failed");
@@ -324,6 +366,7 @@ int main() {
         check_reflections(r, room);
         check_spot_shadow(r, room);
         if (msaa == 1) check_antialias(r, room);
+        check_moving_figure(r, room);
         check_depth_of_field(r, room);
         check_night_vision(r, room);
         check_together(r, room);

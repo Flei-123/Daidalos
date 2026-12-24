@@ -1,19 +1,19 @@
 /* dai_effects.h - screen space effects and spot light shadows of the renderer.
  *
- * Contact occlusion, floor reflections, spot light shadows, edge smoothing,
+ * Bloom, contact occlusion, floor reflections, spot light shadows, edge smoothing,
  * depth of field and night vision. Everything here works on linear scene light
- * BEFORE the one tone mapping pass; bloom, grain, vignette, aberration and
+ * BEFORE the one tone mapping pass; grain, vignette, aberration and
  * scanlines work on the finished picture and live in dai_postfx.
  *
  * Off by default: until a host sets `enabled` the picture is the one the
  * renderer drew before these effects existed. Enabled, every effect left at
  * AUTO follows dai_render_quality(); naming a mode overrides the level.
  *
- *            occlusion  floor reflections  spot shadows  antialias
- *   LOW      -          -                  -             -
- *   MEDIUM   SSAO       -                  2             FXAA
- *   HIGH     GTAO       -                  4             TAA
- *   ULTRA    GTAO       yes                4, finer      TAA
+ *            occlusion  floor reflections  spot shadows  antialias  bloom
+ *   LOW      -          -                  -             -          -
+ *   MEDIUM   SSAO       -                  2             FXAA       yes
+ *   HIGH     GTAO       -                  4             TAA        yes
+ *   ULTRA    GTAO       yes                4, finer      TAA        yes
  *
  * Depth of field and night vision are a look, not a level: AUTO is off.
  */
@@ -59,6 +59,9 @@ typedef struct dai_effects {
 
     int   spot_shadows;        /* dai_effect_switch: spots nearest the camera  */
     int   antialias;           /* dai_antialias                                */
+
+    int   bloom;               /* dai_effect_switch: glow around bright light  */
+    float bloom_strength;      /* 0 -> 1, what a clean lens scatters           */
 
     int   depth_of_field;      /* dai_effect_switch: blurs behind the focus    */
     float focus_distance;      /* metres that are sharp, 0 -> 3                */

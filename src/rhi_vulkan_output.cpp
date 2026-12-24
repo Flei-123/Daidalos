@@ -14,6 +14,7 @@ struct TonemapPush {
     float exposure;
     float passthrough;   // 1 = show the values as they are: a finished picture, or
                          // the shadow debug view
+    float bloom;         // share of the glow in the picture
 };
 
 bool init_descriptors(dai_renderer *r) {
@@ -21,12 +22,13 @@ bool init_descriptors(dai_renderer *r) {
     si.magFilter = si.minFilter = VK_FILTER_NEAREST;
     si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     if (vkCreateSampler(r->dev, &si, nullptr, &r->output_sampler) != VK_SUCCESS) return false;
-    VkDescriptorSetLayoutBinding lb{ 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
-                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    VkDescriptorSetLayoutBinding b[2]{};
+    for (uint32_t i = 0; i < 2; ++i)
+        b[i] = { i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 1; dlc.pBindings = &lb;
+    dlc.bindingCount = 2; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->output_dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 };
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 4 };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = 2; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->output_pool) != VK_SUCCESS) return false;
@@ -91,8 +93,16 @@ void begin_output_pass(dai_renderer *r) {
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
-TonemapPush tonemap_push(const dai_renderer *r) {
-    return { r->exposure, (r->shadows && std::getenv("DAI_DEBUG_SHADOW")) ? 1.0f : 0.0f };
+TonemapPush tonemap_push(const dai_renderer *r, const LitPicture &lit) {
+    // Of the light that reaches a lens, only a few percent are scattered.
+    const float kScattered = 0.045f;
+    const float bloom = lit.bloom ? fminf(r->active.bloom_strength * kScattered, 1.0f) : 0.0f;
+    return { r->exposure, (r->shadows && std::getenv("DAI_DEBUG_SHADOW")) ? 1.0f : 0.0f, bloom };
+}
+
+void write_sources(dai_renderer *r, VkDescriptorSet set, const LitPicture &lit) {
+    vk_write_image_set(r, set, r->output_sampler, lit.scene);
+    vk_write_image_set(r, set, r->post_sampler, lit.bloom ? lit.bloom : r->textures[0].view, 1);
 }
 
 // Only the world rectangles are tone mapped; the rest keeps the clear colour.
@@ -174,9 +184,9 @@ void vk_display_to_scene(const float display[3], float exposure, float scene[3])
 
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }
 
-void vk_output_record(dai_renderer *r, VkImageView source, bool tone_mapped) {
-    vk_write_image_set(r, r->output_set[0], r->output_sampler, source);
-    TonemapPush push = tonemap_push(r);
+void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped) {
+    write_sources(r, r->output_set[0], lit);
+    TonemapPush push = tonemap_push(r, lit);
     if (tone_mapped) push.passthrough = 1.0f;
     begin_output_pass(r);
     draw_scene(r, push);
@@ -185,9 +195,9 @@ void vk_output_record(dai_renderer *r, VkImageView source, bool tone_mapped) {
     vkCmdEndRendering(r->cmd);
 }
 
-void vk_tonemap_offscreen(dai_renderer *r, VkImageView source, const Image &target) {
-    vk_write_image_set(r, r->output_set[1], r->output_sampler, source);
-    const TonemapPush push = tonemap_push(r);
+void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target) {
+    write_sources(r, r->output_set[1], lit);
+    const TonemapPush push = tonemap_push(r, lit);
     FullscreenPass p;
     p.target = target.view;
     p.area = { { 0, 0 }, { r->width, r->height } };

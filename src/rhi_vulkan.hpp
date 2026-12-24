@@ -164,6 +164,12 @@ struct Image {
     VkImageView view = VK_NULL_HANDLE;
 };
 
+// The finished scene in linear light, and the glow to mix in; `bloom` may be null.
+struct LitPicture {
+    VkImageView scene = VK_NULL_HANDLE;
+    VkImageView bloom = VK_NULL_HANDLE;
+};
+
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
 struct dai_water;     // src/rhi_vulkan_water.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
@@ -348,28 +354,19 @@ struct dai_renderer {
     // post_rt is the composite's destination and the readback source WHEN the
     // chain is on; with it off the frame never touches any of this and the
     // copy still comes straight out of color_rt, which is what keeps the
-    // visual tests bit identical. bloom_a/bloom_b are the quarter resolution
-    // ping pong pair - the blur cannot read and write one image, so there
-    // have to be two.
-    VkImage post_rt = VK_NULL_HANDLE, bloom_a = VK_NULL_HANDLE, bloom_b = VK_NULL_HANDLE;
-    VkDeviceMemory post_rt_mem = VK_NULL_HANDLE, bloom_a_mem = VK_NULL_HANDLE, bloom_b_mem = VK_NULL_HANDLE;
-    VkImageView post_rt_view = VK_NULL_HANDLE, bloom_a_view = VK_NULL_HANDLE, bloom_b_view = VK_NULL_HANDLE;
-    uint32_t bloom_w = 0, bloom_h = 0;
+    // visual tests bit identical.
+    VkImage post_rt = VK_NULL_HANDLE;
+    VkDeviceMemory post_rt_mem = VK_NULL_HANDLE;
+    VkImageView post_rt_view = VK_NULL_HANDLE;
 
-    // A sampler of its own rather than tex_sampler: that one REPEATs, and a
-    // blur tap past the edge of the bloom image would then wrap in light from
-    // the opposite side of the screen - a bright sign on the left glowing
-    // faintly off the right edge. Clamp is the only correct choice here.
+    // For every pass that filters a picture of the screen. tex_sampler REPEATs:
+    // a sample past the edge would bring in light from the opposite side.
     VkSampler post_sampler = VK_NULL_HANDLE;
     VkDescriptorSetLayout post_dsl = VK_NULL_HANDLE;
     VkDescriptorPool post_pool = VK_NULL_HANDLE;
-    // One set per image that is ever SAMPLED by a post pass. Allocated once at
-    // init and rewritten on resize - allocating per frame would drain a fixed
-    // pool in a few seconds of running.
-    VkDescriptorSet set_color = VK_NULL_HANDLE, set_bloom_a = VK_NULL_HANDLE, set_bloom_b = VK_NULL_HANDLE;
+    VkDescriptorSet set_color = VK_NULL_HANDLE;     // color_rt, rewritten on resize
     VkPipelineLayout post_layout = VK_NULL_HANDLE;
-    VkPipeline pipe_post_bright = VK_NULL_HANDLE, pipe_post_blur = VK_NULL_HANDLE,
-               pipe_post_comp = VK_NULL_HANDLE;
+    VkPipeline pipe_post_comp = VK_NULL_HANDLE;
     dai_postfx postfx{};        // enabled = 0: the chain does nothing at all
     bool post_ready = false;    // images + pipelines all built
     // Did the LAST recorded frame go through the chain? What the window
@@ -400,10 +397,10 @@ VkFormat vk_pick_hdr_format(VkPhysicalDevice phys);
 bool vk_output_init(dai_renderer *r);
 // `source` is the HDR scene, or with `tone_mapped` a finished picture that only
 // has to be shown. It must be in SHADER_READ_ONLY.
-void vk_output_record(dai_renderer *r, VkImageView source, bool tone_mapped);
+void vk_output_record(dai_renderer *r, const LitPicture &lit, bool tone_mapped);
 // Tone maps `source` into a frame sized, single sampled display image, for
 // passes that need the picture before lines and UI are on it.
-void vk_tonemap_offscreen(dai_renderer *r, VkImageView source, const Image &target);
+void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target);
 void vk_output_destroy(dai_renderer *r);
 // The first view's camera, for culling and for the frame's uniforms.
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
@@ -472,18 +469,17 @@ bool make_image(dai_renderer *r, uint32_t w, uint32_t h, VkFormat fmt, VkSampleC
                 VkImage *img, VkDeviceMemory *mem, VkImageView *view);
 VkShaderModule load_module(dai_renderer *r, const char *name, bool *ok);
 
-// Builds the sampler, the layouts and the three pipelines. Called once from
+// Builds the sampler, the layouts and the pipeline. Called once from
 // dai_render_create. Returns false only if the SPIR-V is missing.
 bool vk_post_init(dai_renderer *r);
-// Creates post_rt and the two bloom images at the current size and points the
-// descriptor sets at them. Called from create and again from every resize -
+// Creates post_rt at the current size and points the descriptor set at color_rt. Called from create and again from every resize -
 // a chain left pointing at a freed image is the resize bug this exists to
 // prevent.
 bool vk_post_make_targets(dai_renderer *r);
 // Frees only the size dependent half, so a resize can rebuild it.
 void vk_post_free_targets(dai_renderer *r);
 void vk_post_destroy(dai_renderer *r);
-// Records bright -> blur -> blur -> composite into an OPEN command buffer,
+// Records the composite into an OPEN command buffer,
 // between the UI pass and the readback copy. Returns the image the readback
 // should be taken from: post_rt when it ran, color_rt when it did not.
 VkImage vk_post_record(dai_renderer *r);

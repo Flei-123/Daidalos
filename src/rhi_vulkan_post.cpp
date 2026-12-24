@@ -1,11 +1,5 @@
-// The post processing chain: bloom, vignette, grain, chromatic aberration,
-// scanlines, flash.
-//
-// A third translation unit rather than more of rhi_vulkan_frame.cpp, for the
-// same reason that file was split off in the first place: the frame recorder
-// is already the longest function in the backend, and a chain of four passes
-// with its own images, pipelines and descriptor sets is a self contained
-// subsystem that is easier to read - and to switch off - when it lives alone.
+// The look laid over the finished picture: vignette, grain, chromatic
+// aberration, scanlines, flash. One pass.
 //
 // The one structural rule here: with dai_postfx.enabled == 0 NOTHING in this
 // file executes and no image it owns is touched, so the frame that reaches the
@@ -19,46 +13,19 @@
 
 namespace {
 
-// The bloom runs at a QUARTER of the frame's width and height - an sixteenth
-// of the pixels. A glow needs a blur radius of tens of pixels to read as light
-// rather than as a soft edge, and a Gaussian that wide at full resolution
-// needs either a huge kernel or many passes. Downsampling first is the
-// standard trade and it costs nothing visible, because the thing being blurred
-// has no detail left to lose. Measured in docs/POSTFX.md.
-const uint32_t kBloomDiv = 4;
-
 // Push constants for the post passes; the shaders name the fields themselves.
 struct PostPush {
     float p0[4];
     float p1[4];
     float p2[4];
     float p3[4];
-    float p4[4];
-    float p5[4];
 };
-
-void full_pass(dai_renderer *r, VkImageView dst, uint32_t w, uint32_t h,
-               VkPipeline pipe, const VkDescriptorSet *sets, uint32_t set_count,
-               const PostPush &push) {
-    FullscreenPass p;
-    p.target = dst;
-    p.area = { { 0, 0 }, { w, h } };
-    p.pipe = pipe;
-    p.layout = r->post_layout;
-    // Set 0 is the frame UBO's layout, which the post shaders do not use but
-    // the layout still declares, so the sampled images start at set 1.
-    p.first_set = 1;
-    p.sets = sets; p.set_count = set_count;
-    p.push_stages = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-    p.push = &push; p.push_size = sizeof(push);
-    vk_fullscreen_pass(r, p);
-}
 
 }  // namespace
 
 bool vk_post_init(dai_renderer *r) {
     // CLAMP_TO_EDGE, and the reason is written on post_sampler in the header:
-    // a repeating sampler makes the blur wrap light around the screen.
+    // a repeating sampler lets a filter wrap light around the screen.
     VkSamplerCreateInfo si{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     si.magFilter = si.minFilter = VK_FILTER_LINEAR;
     si.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
@@ -75,63 +42,35 @@ bool vk_post_init(dai_renderer *r) {
     dlc.bindingCount = 1; dlc.pBindings = &lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->post_dsl) != VK_SUCCESS) return false;
 
-    // Three sets, one per image that is ever read: color_rt, bloom_a, bloom_b.
-    // post_rt is only ever written, so it needs none.
-    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 };
+    VkDescriptorPoolSize ps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1 };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    dpc.maxSets = 3; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
+    dpc.maxSets = 1; dpc.poolSizeCount = 1; dpc.pPoolSizes = &ps;
     if (vkCreateDescriptorPool(r->dev, &dpc, nullptr, &r->post_pool) != VK_SUCCESS) return false;
-
-    VkDescriptorSetLayout layouts[3] = { r->post_dsl, r->post_dsl, r->post_dsl };
-    VkDescriptorSet sets[3] = {};
     VkDescriptorSetAllocateInfo dsa{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    dsa.descriptorPool = r->post_pool; dsa.descriptorSetCount = 3; dsa.pSetLayouts = layouts;
-    if (vkAllocateDescriptorSets(r->dev, &dsa, sets) != VK_SUCCESS) return false;
-    r->set_color = sets[0]; r->set_bloom_a = sets[1]; r->set_bloom_b = sets[2];
+    dsa.descriptorPool = r->post_pool; dsa.descriptorSetCount = 1; dsa.pSetLayouts = &r->post_dsl;
+    if (vkAllocateDescriptorSets(r->dev, &dsa, &r->set_color) != VK_SUCCESS) return false;
 
-    // The layout declares THREE sets: the frame UBO's layout at 0 (unused by
-    // these shaders but kept so one pipeline layout could serve both if it
-    // ever needs to), the scene/source at 1, and the bloom at 2. The composite
-    // is the only pass that binds two images, and a layout is allowed to
-    // declare more sets than a given pipeline reads.
-    VkDescriptorSetLayout sl[3] = { r->dsl, r->post_dsl, r->post_dsl };
-    VkPushConstantRange pcr{};
-    pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-    pcr.size = sizeof(PostPush);
+    VkPushConstantRange pcr{ VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(PostPush) };
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 3; plci.pSetLayouts = sl;
+    plci.setLayoutCount = 1; plci.pSetLayouts = &r->post_dsl;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->post_layout) != VK_SUCCESS) return false;
 
     // A renderer without post processing is still a working renderer, so a
     // missing post shader only leaves the chain unready.
     // No depth attachment, and always 1 sample: the chain runs on the RESOLVED
-    // image. Every pass REPLACES its target; the bloom is added inside the
-    // composite shader, where it can be weighted.
+    // image.
     PipelineSpec s;
     s.vert = "post.vert.spv";
     s.layout = r->post_layout;
     s.depth_test = s.depth_write = false;
     s.depth = VK_FORMAT_UNDEFINED;
     s.color = DAI_DISPLAY_FORMAT;
-    s.frag = "post_bright.frag.spv";
-    if (!vk_build_pipeline(r, s, &r->pipe_post_bright)) return false;
-    s.frag = "post_blur.frag.spv";
-    if (!vk_build_pipeline(r, s, &r->pipe_post_blur)) return false;
     s.frag = "post_comp.frag.spv";
     return vk_build_pipeline(r, s, &r->pipe_post_comp);
 }
 
 bool vk_post_make_targets(dai_renderer *r) {
-    // Integer division rounds a 1279 px frame's bloom down to 319; the +div-1
-    // keeps at least one texel and stops a very small window (a torn off panel
-    // one pixel wide) from asking for a zero sized image, which fails
-    // creation outright.
-    r->bloom_w = (r->width + kBloomDiv - 1) / kBloomDiv;
-    r->bloom_h = (r->height + kBloomDiv - 1) / kBloomDiv;
-    if (r->bloom_w < 1) r->bloom_w = 1;
-    if (r->bloom_h < 1) r->bloom_h = 1;
-
     // post_rt needs TRANSFER_SRC as well as COLOR_ATTACHMENT, because when the
     // chain is on this is the image the readback copies out of.
     if (!make_image(r, r->width, r->height, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
@@ -139,49 +78,31 @@ bool vk_post_make_targets(dai_renderer *r) {
                     VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->post_rt, &r->post_rt_mem, &r->post_rt_view))
         return false;
-    if (!make_image(r, r->bloom_w, r->bloom_h, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
-                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                    VK_IMAGE_ASPECT_COLOR_BIT, &r->bloom_a, &r->bloom_a_mem, &r->bloom_a_view))
-        return false;
-    if (!make_image(r, r->bloom_w, r->bloom_h, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
-                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
-                    VK_IMAGE_ASPECT_COLOR_BIT, &r->bloom_b, &r->bloom_b_mem, &r->bloom_b_view))
-        return false;
-
-    // The sets are allocated once and REWRITTEN here. color_rt is recreated by
-    // every resize too, so its set has to be rewritten with the rest or the
+    // The set is allocated once and REWRITTEN here. color_rt is recreated by
+    // every resize too, so its set has to be rewritten with it or the
     // composite samples an image that was freed - the resize bug this function
     // exists for.
     vk_write_image_set(r, r->set_color, r->post_sampler, r->color_rt.view);
-    vk_write_image_set(r, r->set_bloom_a, r->post_sampler, r->bloom_a_view);
-    vk_write_image_set(r, r->set_bloom_b, r->post_sampler, r->bloom_b_view);
     return true;
 }
 
 void vk_post_free_targets(dai_renderer *r) {
-    for (auto v : { r->post_rt_view, r->bloom_a_view, r->bloom_b_view })
-        if (v) vkDestroyImageView(r->dev, v, nullptr);
-    r->post_rt_view = r->bloom_a_view = r->bloom_b_view = VK_NULL_HANDLE;
+    if (r->post_rt_view) vkDestroyImageView(r->dev, r->post_rt_view, nullptr);
+    r->post_rt_view = VK_NULL_HANDLE;
     if (r->post_rt) { vkDestroyImage(r->dev, r->post_rt, nullptr); vkFreeMemory(r->dev, r->post_rt_mem, nullptr); }
-    if (r->bloom_a) { vkDestroyImage(r->dev, r->bloom_a, nullptr); vkFreeMemory(r->dev, r->bloom_a_mem, nullptr); }
-    if (r->bloom_b) { vkDestroyImage(r->dev, r->bloom_b, nullptr); vkFreeMemory(r->dev, r->bloom_b_mem, nullptr); }
-    r->post_rt = r->bloom_a = r->bloom_b = VK_NULL_HANDLE;
-    r->post_rt_mem = r->bloom_a_mem = r->bloom_b_mem = VK_NULL_HANDLE;
+    r->post_rt = VK_NULL_HANDLE;
+    r->post_rt_mem = VK_NULL_HANDLE;
 }
 
 void vk_post_destroy(dai_renderer *r) {
     vk_post_free_targets(r);
-    if (r->pipe_post_bright) vkDestroyPipeline(r->dev, r->pipe_post_bright, nullptr);
-    if (r->pipe_post_blur) vkDestroyPipeline(r->dev, r->pipe_post_blur, nullptr);
     if (r->pipe_post_comp) vkDestroyPipeline(r->dev, r->pipe_post_comp, nullptr);
-    r->pipe_post_bright = r->pipe_post_blur = r->pipe_post_comp = VK_NULL_HANDLE;
+    r->pipe_post_comp = VK_NULL_HANDLE;
     if (r->post_layout) vkDestroyPipelineLayout(r->dev, r->post_layout, nullptr);
     r->post_layout = VK_NULL_HANDLE;
-    // The pool owns the three sets; freeing it frees them, and freeing a set
-    // from a pool that is about to be destroyed is the classic double free.
     if (r->post_pool) vkDestroyDescriptorPool(r->dev, r->post_pool, nullptr);
     r->post_pool = VK_NULL_HANDLE;
-    r->set_color = r->set_bloom_a = r->set_bloom_b = VK_NULL_HANDLE;
+    r->set_color = VK_NULL_HANDLE;
     if (r->post_dsl) vkDestroyDescriptorSetLayout(r->dev, r->post_dsl, nullptr);
     r->post_dsl = VK_NULL_HANDLE;
     if (r->post_sampler) vkDestroySampler(r->dev, r->post_sampler, nullptr);
@@ -198,99 +119,20 @@ VkImage vk_post_record(dai_renderer *r) {
     if (!fx.enabled || !r->post_ready) return r->color_rt.image;
     r->post_used = true;
 
-    // Bloom is skipped when it would contribute nothing. Three passes over a
-    // quarter of the frame is the most expensive part of the chain, and a host
-    // that wants only grain and a vignette should not pay for them.
-    const bool want_bloom = fx.bloom_intensity > 0.0f;
-
-    // The scene has just been written as a colour attachment; every path below
-    // SAMPLES it, so it has to change layout once, here, rather than once per
-    // pass.
+    // The scene has just been written as a colour attachment and is sampled
+    // now.
     vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
 
-    if (want_bloom) {
-        // ---- bright pass: color_rt -> bloom_a, at a quarter of the size ----
-        vk_barrier(r->cmd, r->bloom_a, VK_IMAGE_ASPECT_COLOR_BIT,
-                   VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-        PostPush p{};
-        p.p0[0] = fx.bloom_threshold;
-        p.p0[1] = fx.bloom_knee;
-        p.p0[2] = fx.bloom_intensity;
-        // Half a SOURCE texel: the four taps in the bright pass straddle the
-        // source pixel centres that the destination texel covers. Derived from
-        // the frame's size, not the bloom's, because that is what it samples.
-        p.p1[0] = 0.5f / (float)r->width;
-        p.p1[1] = 0.5f / (float)r->height;
-        full_pass(r, r->bloom_a_view, r->bloom_w, r->bloom_h, r->pipe_post_bright,
-                  &r->set_color, 1, p);
-
-        // ---- separable Gaussian, two full iterations -----------------------
-        // Two H+V rounds rather than one: a single sigma-2 pass on a quarter
-        // resolution image spreads light about 8 full resolution pixels, which
-        // is a soft edge, not a glow. Running the pair twice widens it to
-        // roughly 24 and is what makes neon actually radiate. Measured in
-        // tests/test_postfx.cpp [2] as the width of a bright spot.
-        for (int it = 0; it < 2; ++it) {
-            // horizontal: bloom_a -> bloom_b
-            vk_barrier(r->cmd, r->bloom_a, VK_IMAGE_ASPECT_COLOR_BIT,
-                       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-            vk_barrier(r->cmd, r->bloom_b, VK_IMAGE_ASPECT_COLOR_BIT,
-                       it == 0 ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-            PostPush h{};
-            h.p0[0] = 1.0f / (float)r->bloom_w;
-            h.p0[1] = 0.0f;
-            full_pass(r, r->bloom_b_view, r->bloom_w, r->bloom_h, r->pipe_post_blur,
-                      &r->set_bloom_a, 1, h);
-
-            // vertical: bloom_b -> bloom_a, so the chain ends in bloom_a every
-            // time and the composite always knows which image to read.
-            vk_barrier(r->cmd, r->bloom_b, VK_IMAGE_ASPECT_COLOR_BIT,
-                       VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-            vk_barrier(r->cmd, r->bloom_a, VK_IMAGE_ASPECT_COLOR_BIT,
-                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-            PostPush v{};
-            v.p0[0] = 0.0f;
-            v.p0[1] = 1.0f / (float)r->bloom_h;
-            full_pass(r, r->bloom_a_view, r->bloom_w, r->bloom_h, r->pipe_post_blur,
-                      &r->set_bloom_b, 1, v);
-        }
-
-        vk_barrier(r->cmd, r->bloom_a, VK_IMAGE_ASPECT_COLOR_BIT,
-                   VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                   VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    } else {
-        // The composite's layout binds set 2 whether or not it reads it, and a
-        // descriptor pointing at an image in the wrong layout is invalid even
-        // when the shader never samples it. Put bloom_a somewhere legal.
-        vk_barrier(r->cmd, r->bloom_a, VK_IMAGE_ASPECT_COLOR_BIT,
-                   VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                   VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    }
-
-    // ---- composite: color_rt + bloom -> post_rt ---------------------------
+    // ---- composite: color_rt -> post_rt ---------------------------
     vk_barrier(r->cmd, r->post_rt, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                VK_PIPELINE_STAGE_2_COPY_BIT, 0,
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 
     PostPush c{};
-    c.p0[0] = fx.bloom_intensity;
     c.p0[1] = fx.vignette;
     c.p0[2] = fx.grain;
     c.p0[3] = fx.aberration;
@@ -301,7 +143,6 @@ VkImage vk_post_record(dai_renderer *r) {
     // one pattern. 4096 distinct patterns is more than the eye can follow and
     // keeps every value exact.
     c.p1[1] = (float)(fx.frame_index & 0xFFFu);
-    c.p1[2] = want_bloom ? 1.0f : 0.0f;
     c.p2[0] = fx.flash_color[0];
     c.p2[1] = fx.flash_color[1];
     c.p2[2] = fx.flash_color[2];
@@ -309,8 +150,14 @@ VkImage vk_post_record(dai_renderer *r) {
     c.p3[0] = 1.0f / (float)r->width;
     c.p3[1] = 1.0f / (float)r->height;
 
-    VkDescriptorSet comp_sets[2] = { r->set_color, r->set_bloom_a };
-    full_pass(r, r->post_rt_view, r->width, r->height, r->pipe_post_comp, comp_sets, 2, c);
+    FullscreenPass pass;
+    pass.target = r->post_rt_view;
+    pass.area = { { 0, 0 }, { r->width, r->height } };
+    pass.pipe = r->pipe_post_comp;
+    pass.layout = r->post_layout;
+    pass.sets = &r->set_color; pass.set_count = 1;
+    pass.push = &c; pass.push_size = sizeof(c);
+    vk_fullscreen_pass(r, pass);
 
     vk_barrier(r->cmd, r->post_rt, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,

@@ -26,10 +26,11 @@ void vk_fullscreen_pass(dai_renderer *r, const FullscreenPass &p) {
     vkCmdEndRendering(r->cmd);
 }
 
-void vk_write_image_set(dai_renderer *r, VkDescriptorSet set, VkSampler sampler, VkImageView view) {
+void vk_write_image_set(dai_renderer *r, VkDescriptorSet set, VkSampler sampler, VkImageView view,
+                        uint32_t binding) {
     const VkDescriptorImageInfo info{ sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstSet = set; w.descriptorCount = 1;
+    w.dstSet = set; w.dstBinding = binding; w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w.pImageInfo = &info;
     vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);

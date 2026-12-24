@@ -686,8 +686,8 @@ void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host) {
 }
 
 
-const char *const POSTFX_KEYS[] = { "bloom", "threshold", "knee", "vignette", "grain", "aberration", "scanlines" };
-const int POSTFX_KEY_COUNT = 7;
+const char *const POSTFX_KEYS[] = { "vignette", "grain", "aberration", "scanlines" };
+const int POSTFX_KEY_COUNT = 4;
 
 /* The post chain's part of fx.set({...}). Fields that are absent stay as they
  * are, so a game arms its look once and afterwards touches only the flash. */
@@ -700,7 +700,7 @@ void set_postfx(JSContext *ctx, dai_script *s, JSValueConst values) {
         if (!JS_IsUndefined(f) && !JS_IsNull(f)) { v[i] = num(ctx, f); p[i] = &v[i]; any = true; }
         JS_FreeValue(ctx, f);
     }
-    if (any && s->fx.set) s->fx.set(p[0], p[1], p[2], p[3], p[4], p[5], p[6], s->fx.user);
+    if (any && s->fx.set) s->fx.set(p[0], p[1], p[2], p[3], s->fx.user);
 }
 
 /* One property that is not the post chain's. false = an exception is pending. */

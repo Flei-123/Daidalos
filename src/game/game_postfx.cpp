@@ -1,27 +1,16 @@
-// The fx.* global: bloom, grain, vignette and the hit flash. The render effects
+// The fx.* global: grain, vignette and the hit flash. The render effects
 // it also takes are kept in game_effects.cpp.
 #include "game_state.hpp"
 
 namespace daigame {
 namespace {
 
-void fx_set(const double *bloom, const double *threshold, const double *knee,
-            const double *vignette, const double *grain, const double *aberration,
-            const double *scanlines, void *) {
+void fx_set(const double *vignette, const double *grain, const double *aberration, const double *scanlines, void *) {
     dai_postfx &fx = state().fx;
-    if (bloom)      fx.bloom_intensity = (float)*bloom;
-    if (threshold)  fx.bloom_threshold = (float)*threshold;
-    if (knee)       fx.bloom_knee      = (float)*knee;
     if (vignette)   fx.vignette        = (float)*vignette;
     if (grain)      fx.grain           = (float)*grain;
     if (aberration) fx.aberration      = (float)*aberration;
     if (scanlines)  fx.scanlines       = (float)*scanlines;
-    // A game asking for bloom without saying where it starts would otherwise
-    // get a threshold of 0, which makes the whole picture glow.
-    if (bloom && fx.bloom_intensity > 0.0f && fx.bloom_threshold <= 0.0f) {
-        fx.bloom_threshold = 0.7f;
-        fx.bloom_knee      = 0.3f;
-    }
     fx.enabled = 1;
     state().fx_on = true;
 }

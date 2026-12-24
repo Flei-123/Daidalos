@@ -45,13 +45,17 @@ void vk_antialias_jitter(dai_renderer *r, Mat4 *viewproj) {
     }
 }
 
-const Image *vk_antialias_record(dai_renderer *r, const Image &scene) {
+const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit) {
     if (r->active.antialias < DAI_ANTIALIAS_FXAA) return nullptr;
     dai_scene_effects *e = r->scene_effects;
-    vk_tonemap_offscreen(r, scene.view, e->picture);
+    vk_tonemap_offscreen(r, lit, e->picture);
     const Image &last = e->history[e->newest], &next = e->history[e->newest ^ 1];
     EffectRun run{ PASS_ANTIALIAS, &next };
     run.inputs[0] = e->picture.view;
+    if (accumulates(r)) {
+        run.inputs[2] = vk_effects_depth(r);
+        run.push.settings[1] = 1.0f;
+    }
     if (e->resting_frames) {
         const uint32_t seen = e->resting_frames < kHistoryFrames ? e->resting_frames : kHistoryFrames - 1;
         run.inputs[1] = last.view;
