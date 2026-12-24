@@ -84,7 +84,7 @@ echo "   ok: $OUT/libvulkan-1.a"
 
 # Vulkan headers: the Linux ones are the same headers. Only the platform define
 # changes which surface extension gets declared.
-VKINC=/tmp/dai_vkinc
+VKINC="$OUT/vkinc"     # per tree: a build next door copying over them breaks this one
 mkdir -p "$VKINC" && cp -r /usr/include/vulkan "$VKINC/" 2>/dev/null || true
 mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2>/dev/null || true
 

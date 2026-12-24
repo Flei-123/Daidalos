@@ -138,8 +138,8 @@ if command -v glslangValidator >/dev/null 2>&1; then
     # renderer silently kept running the OLD shader - which cost an afternoon
     # of "why do the lights do nothing". Fail loudly instead.
     for s in mesh.vert mesh.frag shadow.vert sky.vert sky.frag particle.vert particle.frag ui.vert ui.frag; do
-        if ! glslangValidator -V "shaders/$s" -o "shaders/$s.spv.new" >/tmp/glsl_$s.log 2>&1; then
-            echo "   !! shader $s failed to compile:"; sed -n '1,12p' /tmp/glsl_$s.log; exit 1
+        if ! glslangValidator -V "shaders/$s" -o "shaders/$s.spv.new" >build/glsl_$s.log 2>&1; then
+            echo "   !! shader $s failed to compile:"; sed -n '1,12p' build/glsl_$s.log; exit 1
         fi
         mv "shaders/$s.spv.new" "shaders/$s.spv"
     done
@@ -180,9 +180,9 @@ if [ -f /usr/include/vulkan/vulkan.h ]; then
         # Cross compiled with mingw-w64 to prove it BUILDS; it has not been run
         # on Windows from here. Produces an object file, not a linked binary.
         echo "-- window backend: win32 (cross compile check only)"
-        mkdir -p /tmp/vkinc && cp -r /usr/include/vulkan /tmp/vkinc/ 2>/dev/null || true
+        mkdir -p build/vkinc && cp -r /usr/include/vulkan build/vkinc/ 2>/dev/null || true
         x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
-            -Iinclude -Isrc -I/tmp/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
+            -Iinclude -Isrc -Ibuild/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
         # The updater's Windows half (WinHTTP, the rename trick) is only
         # compiled on this path, so check it here rather than discover it on
         # the first Windows build.

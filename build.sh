@@ -170,8 +170,8 @@ if command -v glslangValidator >/dev/null 2>&1; then
     # only a fresh checkout noticed (the renderer then finds no SPIR-V).
     for s in shaders/*.vert shaders/*.frag; do
         s=${s#shaders/}
-        if ! glslangValidator -V "shaders/$s" -o "shaders/$s.spv.new" >/tmp/glsl_$s.log 2>&1; then
-            echo "   !! shader $s failed to compile:"; sed -n '1,12p' /tmp/glsl_$s.log; exit 1
+        if ! glslangValidator -V "shaders/$s" -o "shaders/$s.spv.new" >build/glsl_$s.log 2>&1; then
+            echo "   !! shader $s failed to compile:"; sed -n '1,12p' build/glsl_$s.log; exit 1
         fi
         mv "shaders/$s.spv.new" "shaders/$s.spv"
     done
@@ -223,10 +223,10 @@ Jwait
         # on Windows from here. Produces an object file, not a linked binary.
 Jwait
         echo "-- window backend: win32 (cross compile check only)"
-        mkdir -p /tmp/vkinc && cp -r /usr/include/vulkan /tmp/vkinc/ 2>/dev/null || true
+        mkdir -p build/vkinc && cp -r /usr/include/vulkan build/vkinc/ 2>/dev/null || true
 Jwait
         x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
-            -Iinclude -Isrc -I/tmp/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
+            -Iinclude -Isrc -Ibuild/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
         # The updater's Windows half (the rename trick) and WinHTTP are only
         # compiled on this path, so check it here rather than discover it on
         # the first Windows build.
@@ -380,6 +380,12 @@ Jwait
 echo "-- leak test: the host waits for the GPU only where the frames are counted"
 if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(frames|present|image)\.cpp"; then
     echo "   !! submit through vk_frame_submit, wait with vk_frames_wait (lines above)"; exit 1
+fi
+Jwait
+echo "-- leak test: a build keeps its files in its own tree"
+# Two trees built at once overwrote each other's headers in /tmp.
+if grep -nE "(-o|>|-p|=) ?/tmp/" build*.sh tools/build_runtime.sh; then
+    echo "   !! use build/ or build-win/ (lines above)"; exit 1
 fi
 Jwait
 echo "-- leak test: lamps are laid out in shaders/include/lamps.glsl only"
