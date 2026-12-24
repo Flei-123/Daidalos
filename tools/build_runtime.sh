@@ -191,6 +191,11 @@ build_windows() {
         -o "$OUT/daidalos_runtime.exe"
     echo "   ok: $OUT/daidalos_runtime.exe"
 
+    # What a scene costs on a real GPU, and those are on Windows.
+    $CXX $WFLAGS $SCRIPT_DEF $INCLUDES \
+        tools/scene_shot/scene_shot.cpp "$OUT/libdaidalos_game.a" $LIBS -o "$OUT/scene_shot.exe"
+    echo "   ok: $OUT/scene_shot.exe"
+
     # The packer runs on Windows too - it is what an editor there calls out to
     # when it does not want to link the exporter in.
     $CXX -std=c++17 -O2 -Wall -Wno-unused-function -Iinclude -Isrc \

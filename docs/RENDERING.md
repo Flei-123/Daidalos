@@ -128,6 +128,7 @@ What to expect:
 effects is still the one from before they existed.
 
 `build/hall_shot` (`tools/hall`) renders the test view and prints GPU time.
+`scene_shot.exe` (`tools/scene_shot`) does it for any project's scene on Windows.
 
 ### What they cost
 
