@@ -1,0 +1,44 @@
+{
+  "name": "shopfront",
+  "materials": {
+    "paint": { "color": [0.030, 0.085, 0.070], "roughness": 0.36, "layers": [
+      { "color": [0.055, 0.105, 0.09], "roughness": 0.5, "strength": 0.4, "mask": { "noise_scale": 0.08, "noise": [0.42, 1.0] } },
+      { "color": [0.09, 0.08, 0.06], "roughness": 0.85, "strength": 0.75, "mask": { "height": [0.16, 0.0], "noise_scale": 0.08 } } ] },
+    "gold": { "color": [0.66, 0.46, 0.17], "roughness": 0.34, "metallic": 0.9 },
+    "sill": { "layers": [ { "texture": "../textures/oiled_wood.daitex", "along": "x", "tint": [1.2, 1.1, 1.0] } ] },
+    "glass": { "gradient": [[0.75, 0.80, 0.79], [0.75, 0.80, 0.79]], "roughness": 0.0, "transparency": 0.92 }
+  },
+  "parts": [
+    { "name": "riser", "material": "paint", "at": [0, 0.20, 0.0], "shape": { "type": "box", "size": [3.72, 0.40, 0.12], "modifiers": [ { "type": "bevel", "width": 0.006 } ] } },
+    { "name": "riser_panels", "material": "paint", "copies": [ [-1.2, 0.215, 0.062], [0, 0.215, 0.062], [1.2, 0.215, 0.062] ],
+      "shapes": [ { "type": "box", "size": [1.0, 0.25, 0.022], "csg": [ { "op": "subtract", "at": [0, 0, 0], "shape": { "type": "box", "size": [0.93, 0.18, 0.1] } } ], "modifiers": [ { "type": "bevel", "width": 0.006 } ] }, { "type": "box", "size": [0.84, 0.10, 0.012], "modifiers": [ { "type": "bevel", "width": 0.004 } ] } ] },
+    { "name": "ledge", "material": "paint", "at": [0, 0.425, 0.035], "shape": { "type": "box", "size": [3.84, 0.05, 0.22], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } },
+    { "name": "mullions", "material": "paint", "copies": [ [-0.6, 1.50, -0.05], [0.6, 1.50, -0.05] ], "shape": { "type": "box", "size": [0.06, 2.12, 0.10], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } },
+    { "name": "jambs", "material": "paint", "mirror": true, "at": [1.78, 1.50, -0.05], "shape": { "type": "box", "size": [0.08, 2.12, 0.12], "modifiers": [ { "type": "bevel", "width": 0.010 } ] } },
+    { "name": "transom", "material": "paint", "at": [0, 2.08, -0.045], "shape": { "type": "box", "size": [3.56, 0.055, 0.11], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } },
+    { "name": "head", "material": "paint", "at": [0, 2.575, -0.02], "shape": { "type": "box", "size": [3.72, 0.09, 0.16], "modifiers": [ { "type": "bevel", "width": 0.010 } ] } },
+    { "name": "small_bars", "material": "paint", "copies": [ [-1.5, 2.32, -0.055], [-0.9, 2.32, -0.055], [-0.3, 2.32, -0.055], [0.3, 2.32, -0.055], [0.9, 2.32, -0.055], [1.5, 2.32, -0.055] ], "shape": { "type": "box", "size": [0.028, 0.44, 0.05], "modifiers": [ { "type": "bevel", "width": 0.006 } ] } },
+    { "name": "pilasters", "material": "paint", "mirror": true, "at": [1.96, 0, 0.03], "shapes": [
+        { "type": "box", "size": [0.26, 0.30, 0.16], "at": [0, 0.15, 0.01], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] },
+        { "type": "box", "size": [0.21, 2.26, 0.11], "at": [0, 1.43, 0], "csg": [ { "op": "subtract", "at": [-0.05, 0, 0.055], "shape": { "type": "box", "size": [0.022, 1.96, 0.03] } }, { "op": "subtract", "at": [0, 0, 0.055], "shape": { "type": "box", "size": [0.022, 1.96, 0.03] } }, { "op": "subtract", "at": [0.05, 0, 0.055], "shape": { "type": "box", "size": [0.022, 1.96, 0.03] } } ], "modifiers": [ { "type": "bevel", "width": 0.004 } ] },
+        { "type": "box", "size": [0.27, 0.06, 0.18], "at": [0, 2.56, 0.015], "modifiers": [ { "type": "bevel", "width": 0.014, "segments": 2 } ] },
+        { "type": "box", "size": [0.24, 0.52, 0.17], "at": [0, 2.86, 0.0], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } ] },
+    { "name": "fascia", "material": "paint", "at": [0, 2.86, 0.04], "shape": { "type": "box", "size": [3.72, 0.44, 0.06], "modifiers": [ { "type": "bevel", "width": 0.004 } ] } },
+    { "name": "fascia_cornice", "material": "paint", "shapes": [
+        { "type": "box", "size": [4.22, 0.05, 0.22], "at": [0, 3.10, 0.08], "modifiers": [ { "type": "bevel", "width": 0.014, "segments": 2 } ] }, { "type": "box", "size": [4.30, 0.04, 0.28], "at": [0, 3.142, 0.10], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } ] },
+    { "name": "letters", "material": "gold", "at": [-0.99, 2.75, 0.072], "shapes": [
+        { "type": "loft", "smooth": false, "path": [[0, 0, 0], [0, 0.22, 0]], "radius": [[0, 0.018, 0.010]], "segments": 8, "rings": 1 }, { "type": "loft", "smooth": false, "path": [[0.13, 0.22, 0], [0.015, 0.10, 0], [0.14, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 12 },
+        { "type": "loft", "smooth": false, "path": [[0.44, 0.22, 0], [0.33, 0.22, 0], [0.33, 0, 0], [0.44, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 40 }, { "type": "loft", "smooth": false, "path": [[0.33, 0.115, 0], [0.42, 0.115, 0]], "radius": [[0, 0.013, 0.010]], "segments": 8, "rings": 1 },
+        { "type": "loft", "smooth": false, "path": [[0.62, 0, 0], [0.62, 0.22, 0], [0.70, 0.22, 0], [0.74, 0.20, 0], [0.75, 0.165, 0], [0.74, 0.13, 0], [0.70, 0.11, 0], [0.63, 0.11, 0], [0.75, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 60 },
+        { "type": "loft", "smooth": false, "path": [[0.90, 0, 0], [0.98, 0.22, 0], [1.06, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 24 }, { "type": "loft", "smooth": false, "path": [[0.93, 0.075, 0], [1.03, 0.075, 0]], "radius": [[0, 0.012, 0.010]], "segments": 8, "rings": 1 },
+        { "type": "loft", "smooth": false, "path": [[1.23, 0, 0], [1.24, 0.22, 0], [1.32, 0.07, 0], [1.40, 0.22, 0], [1.41, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 50 },
+        { "type": "loft", "smooth": false, "path": [[1.60, 0, 0], [1.60, 0.22, 0]], "radius": [[0, 0.018, 0.010]], "segments": 8, "rings": 1 },
+        { "type": "loft", "smooth": false, "path": [[1.80, 0, 0], [1.80, 0.22, 0]], "radius": [[0, 0.018, 0.010]], "segments": 8, "rings": 1 }, { "type": "loft", "smooth": false, "path": [[1.93, 0.22, 0], [1.815, 0.10, 0], [1.94, 0, 0]], "radius": [[0, 0.015, 0.010]], "segments": 8, "rings": 12 } ] },
+    { "name": "inner_sill", "material": "sill", "at": [0, 0.43, -0.16], "shape": { "type": "box", "size": [3.56, 0.03, 0.22] } },
+    { "name": "panes", "material": "glass", "shapes": [
+        { "type": "box", "size": [1.15, 1.62, 0.006], "at": [-1.2, 1.255, -0.055], "rotate": [0.1, 0.12, 0] }, { "type": "box", "size": [1.15, 1.62, 0.006], "at": [0, 1.255, -0.055] }, { "type": "box", "size": [1.15, 1.62, 0.006], "at": [1.2, 1.255, -0.055], "rotate": [-0.08, -0.15, 0] },
+        { "type": "box", "size": [3.5, 0.45, 0.006], "at": [0, 2.32, -0.055], "rotate": [0.3, 0, 0] } ] }
+  ],
+  "bake": { "size": 2048, "ao_rays": 24 },
+  "lods": [0.45, 0.2]
+}

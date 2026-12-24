@@ -151,7 +151,9 @@ Two machines are compared by reading that line, not by diffing a PNG.
 PNG, JPEG or KTX2 (RGBA8, BC5, BC7), told apart by their bytes; the path is seen
 from the `.daitex`. The picture is stretched over the given share of the tile and
 averaged when it shrinks: `colour` as light, `data` as plain numbers - for
-heights and masks. A missing file is an error that names it. A changed picture
+heights and masks. `"repeat": 4` lays the whole four times side by side: a
+photographed 2 m of asphalt under the cracks and wheel tracks of an 8 m road
+(`examples/graphics_target/textures/worn_road.daitex`). A missing file is an error that names it. A changed picture
 bakes the maps anew.
 
 ### The nodes

@@ -1,0 +1,24 @@
+{
+  "daitex": 1,
+  "name": "Pale oak, grain along v",
+  "resolution": 1024,
+  "seed": 34,
+  "tiling_m": 0.6,
+  "relief_m": 0.0008,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 3, "cells_y": 2, "octaves": 4 } },
+    { "id": "rings", "type": "noise", "kind": "ridged", "params": { "cells": 12, "cells_y": 1, "octaves": 4, "gain": 0.55 } },
+    { "id": "rings_bent", "type": "warp", "in": "rings", "in_b": "bend", "params": { "strength": 0.07 } },
+    { "id": "pores", "type": "noise", "kind": "value", "params": { "cells": 140, "cells_y": 6, "octaves": 2, "seed": 4 } },
+    { "id": "pits", "type": "levels", "in": "pores", "params": { "in_min": 0.2, "in_max": 0.5 } },
+    { "id": "height", "type": "mix", "kind": "mul", "in": "rings_bent", "in_b": "pits", "params": { "factor": 0.6 } },
+    { "id": "colour", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.1, "rgb": [ 0.440, 0.285, 0.160 ] },
+      { "t": 0.45, "rgb": [ 0.580, 0.400, 0.240 ] },
+      { "t": 0.9, "rgb": [ 0.690, 0.510, 0.330 ] } ] },
+    { "id": "rough", "type": "levels", "in": "height", "params": { "out_min": 0.55, "out_max": 0.38 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "height" }
+}

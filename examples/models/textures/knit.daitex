@@ -1,0 +1,20 @@
+{
+  "daitex": 1,
+  "name": "Chunky knit, undyed: columns of stitches along v",
+  "resolution": 1024,
+  "seed": 5,
+  "tiling_m": 0.2,
+  "relief_m": 0.005,
+
+  "nodes": [
+    { "id": "stitch", "type": "scales", "params": { "rows": 24, "cols": 14, "overlap": 0.55, "width": 1.0, "point": 0.75, "bevel": 0.6, "tilt": 0.35, "keel": 0, "jitter": 0.15 } },
+    { "id": "fuzz", "type": "noise", "kind": "perlin", "params": { "cells": 60, "cells_y": 30, "octaves": 3, "gain": 0.6 } },
+    { "id": "height", "type": "mix", "in": "stitch", "in_b": "fuzz", "params": { "factor": 0.15 } },
+    { "id": "yarn", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.1, "rgb": [ 0.42, 0.41, 0.40 ] },
+      { "t": 0.45, "rgb": [ 0.85, 0.85, 0.84 ] },
+      { "t": 0.8, "rgb": [ 1.0, 1.0, 1.0 ] } ] }
+  ],
+
+  "out": { "base_color": "yarn", "roughness": 0.97, "height": "height" }
+}

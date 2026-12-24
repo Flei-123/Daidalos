@@ -1,0 +1,25 @@
+{
+  "daitex": 1,
+  "name": "Loose linen, undyed: uneven threads both ways",
+  "resolution": 1024,
+  "seed": 23,
+  "tiling_m": 0.3,
+  "relief_m": 0.0009,
+
+  "nodes": [
+    { "id": "warp_yarn", "type": "noise", "kind": "value", "params": { "cells": 64, "cells_y": 3, "octaves": 2, "gain": 0.7 } },
+    { "id": "weft_yarn", "type": "noise", "kind": "value", "params": { "cells": 3, "cells_y": 64, "octaves": 2, "gain": 0.7, "seed": 4 } },
+    { "id": "height", "type": "mix", "in": "warp_yarn", "in_b": "weft_yarn", "params": { "factor": 0.5 } },
+    { "id": "wash", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 4, "seed": 9 } },
+    { "id": "yarn", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.2, "rgb": [ 0.68, 0.67, 0.65 ] },
+      { "t": 0.5, "rgb": [ 0.88, 0.88, 0.87 ] },
+      { "t": 0.8, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "faded", "type": "colorramp", "in": "wash", "stops": [
+      { "t": 0.3, "rgb": [ 0.93, 0.93, 0.93 ] },
+      { "t": 0.7, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "yarn", "in_b": "faded", "params": { "factor": 1 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.93, "height": "height" }
+}

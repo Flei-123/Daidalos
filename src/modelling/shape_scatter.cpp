@@ -21,14 +21,19 @@ struct Element {
     int    sides = 3;
     double flatten = 1.0;   /* width across / width along the second axis */
     double bulge = 0.0;     /* 0: cone from the base | else widest at this fraction */
+    int    rows = 1;        /* rings between base and tip: a leaf that bends needs a few */
+    double bend = 0, fold = 0;   /* radians: over its length | each half up from the midrib */
 };
 
 struct Settings {
     double length = 0.1, width = 0.02, flatten = 1.0, bulge = 0.0;
-    int    sides = 3;
+    int    sides = 3, rows = 1;
+    double bend = 0, fold = 0;
     double scale0 = 1, scale1 = 1, angle0 = 60, angle1 = 60, droop = 0, jitter = 0.15;
     bool   fixed_direction = false;
     V3     direction = v3(0, 1, 0);
+    bool   lying = false;   /* flat on the ground, pointing anywhere */
+    double stray = 0;       /* metres the base may be from the path, level */
 };
 
 bool read_settings(const Json &spec, Settings &s, std::string *err) {
@@ -36,13 +41,21 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     if (kind == "needle") { s.sides = 3; }
     else if (kind == "cone") { s.sides = 8; }
     else if (kind == "leaf") { s.sides = 4; s.flatten = 0.15; s.bulge = 0.4; }
+    else if (kind == "blade") { s.sides = 4; s.flatten = 0.04; s.bulge = 0.4; s.rows = 4; s.bend = 50; s.fold = 15; }
     else return fail(err, "unknown scatter element \"" + kind + "\"");
     s.length = number(spec, "length", s.length);
     s.width = number(spec, "width", s.width);
     s.sides = std::max(3, integer(spec, "sides", s.sides));
     s.flatten = number(spec, "flatten", s.flatten);
+    s.bulge = number(spec, "bulge", s.bulge);
+    s.rows = std::max(1, std::min(16, integer(spec, "rows", s.rows)));
+    if (s.rows > 1) s.bulge = std::max(0.05, std::min(0.95, s.bulge));
+    s.bend = number(spec, "bend", s.bend) * kTau / 360;
+    s.fold = number(spec, "fold", s.fold) * kTau / 360;
     s.droop = number(spec, "droop", 0);
     s.jitter = number(spec, "jitter", s.jitter);
+    s.lying = flag(spec, "lying", false);
+    s.stray = number(spec, "stray", 0);
     range(spec, "scale", &s.scale0, &s.scale1);
     range(spec, "angle", &s.angle0, &s.angle1);
     if (spec.get("direction")) {
@@ -52,10 +65,27 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     return true;
 }
 
-/* Base ring, optional widest ring, tip. Always closed. */
-void emit(TriMesh &m, const Element &e, const Weights *w) {
+/* Where a leaf's spine is at a fraction of its length, and which way it goes. */
+struct Spine { V3 at, dir, other; };
+
+Spine spine_at(const Element &e, double t) {
     const V3 other = normalise(cross(e.dir, e.side));
-    const uint32_t first = static_cast<uint32_t>(m.pos.size());
+    if (e.bend == 0) return { add(e.base, mul(e.dir, e.length * t)), e.dir, other };
+    const double a = e.bend * t, r = e.length / e.bend;      /* an arc, falling towards `other` */
+    return { add(e.base, add(mul(e.dir, r * std::sin(a)), mul(other, r * (1 - std::cos(a))))),
+             add(mul(e.dir, std::cos(a)), mul(other, std::sin(a))),
+             sub(mul(other, std::cos(a)), mul(e.dir, std::sin(a))) };
+}
+
+/* Width of a leaf at t: full at the bulge, nothing at both ends. */
+double breadth(double t, double bulge) {
+    const double d = t < bulge ? (bulge - t) / bulge : (t - bulge) / (1 - bulge);
+    return std::sqrt(std::max(0.0, 1 - d * d * (0.35 + 0.65 * d)));
+}
+
+/* Rings from base to tip. Always closed. */
+void emit(TriMesh &m, const Element &e, const Weights *w) {
+    const uint32_t first = static_cast<uint32_t>(m.pos.size()), sides = static_cast<uint32_t>(e.sides);
     const float u = static_cast<float>(e.shade);
     auto put = [&](V3 p, double v) {
         m.pos.push_back(p);
@@ -63,23 +93,28 @@ void emit(TriMesh &m, const Element &e, const Weights *w) {
         if (w) m.skin.push_back(*w);
     };
     const bool bulged = e.bulge > 0;
-    const double ring_at = bulged ? e.bulge : 0;
-    const V3 centre = add(e.base, mul(e.dir, e.length * ring_at));
-    for (int i = 0; i < e.sides; ++i) {
-        const double a = kTau * i / e.sides;
-        const V3 r = add(mul(e.side, 0.5 * e.width * std::cos(a)), mul(other, 0.5 * e.width * e.flatten * std::sin(a)));
-        put(add(centre, r), ring_at);
+    for (int row = 0; row < e.rows; ++row) {
+        const double t = e.rows > 1 ? (row + 0.6) / (e.rows + 0.2) : bulged ? e.bulge : 0;
+        const double half = 0.5 * e.width * (e.rows > 1 ? breadth(t, e.bulge) : 1);
+        const Spine s = spine_at(e, t);
+        for (int i = 0; i < e.sides; ++i) {
+            const double a = kTau * i / e.sides, out = half * std::cos(a);
+            const double across = 0.5 * e.width * e.flatten * std::sin(a) - std::fabs(out) * std::sin(e.fold);
+            put(add(s.at, add(mul(e.side, out * std::cos(e.fold)), mul(s.other, across))), t);
+        }
     }
-    const uint32_t tip = first + e.sides, root = tip + 1;
-    put(add(e.base, mul(e.dir, e.length)), 1.0);
+    const uint32_t last = first + (e.rows - 1) * sides, tip = last + sides, root = tip + 1;
+    put(spine_at(e, 1).at, 1.0);
     if (bulged) put(e.base, 0.0);
-    for (int i = 0; i < e.sides; ++i) {
-        const uint32_t a = first + i, b = first + (i + 1) % e.sides;
-        m.idx.insert(m.idx.end(), { a, b, tip });
-        if (bulged) m.idx.insert(m.idx.end(), { b, a, root });
+    for (uint32_t i = 0; i < sides; ++i) {
+        const uint32_t j = (i + 1) % sides;
+        for (uint32_t ring = first; ring < last; ring += sides)
+            m.idx.insert(m.idx.end(), { ring + i, ring + j, ring + sides + j, ring + i, ring + sides + j, ring + sides + i });
+        m.idx.insert(m.idx.end(), { last + i, last + j, tip });
+        if (bulged) m.idx.insert(m.idx.end(), { first + j, first + i, root });
     }
     if (!bulged)
-        for (int i = 1; i + 1 < e.sides; ++i)
+        for (uint32_t i = 1; i + 1 < sides; ++i)
             m.idx.insert(m.idx.end(), { first, first + i + 1, first + i });
 }
 
@@ -109,17 +144,23 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     const V3 tangent = path.tangent(at.u);
     const double size = (s.scale0 + (s.scale1 - s.scale0) * at.u) * (1 + s.jitter * rnd(1));
     e.base = path.position(at.u);
+    if (s.stray > 0) e.base = add(e.base, v3(s.stray * rnd(5), 0, s.stray * rnd(6)));
     e.length = s.length * size;
     e.width = s.width * size;
     e.sides = s.sides;
     e.flatten = s.flatten;
     e.bulge = s.bulge;
+    e.rows = s.rows;
+    e.bend = s.bend * (1 + s.jitter * rnd(4));
+    e.fold = s.fold;
     e.shade = hash01(hash3(i, 9, 7, seed));
     const V3 up = std::fabs(tangent.y) > 0.95 ? v3(1, 0, 0) : v3(0, 1, 0);
     const V3 a = normalise(cross(tangent, up)), b = cross(a, tangent);
     const double roll = (i * kGolden + 40 * s.jitter * rnd(2)) * kTau / 360;
     const V3 around = add(mul(a, std::cos(roll)), mul(b, std::sin(roll)));
-    if (s.fixed_direction) {
+    if (s.lying) {
+        e.dir = v3(std::cos(roll), 0, std::sin(roll));
+    } else if (s.fixed_direction) {
         e.dir = normalise(add(s.direction, mul(around, s.jitter)));
     } else {
         const double angle = (s.angle0 + (s.angle1 - s.angle0) * at.u + 25 * s.jitter * rnd(3)) * kTau / 360;

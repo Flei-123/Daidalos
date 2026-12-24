@@ -99,6 +99,22 @@ void test_place_and_alpha() {
     CHECK(is(b.base_color, 22, 45, 0, 255, 0), "the wall does not show where the sign is see-through");
 }
 
+/* Two by two copies of the picture instead of one. */
+void test_a_picture_repeats() {
+    const Pixels once = baked(graph(image("pic_plain.ktx2"), R"("base_color": "pic")")).base_color;
+    const Pixels twice = baked(graph(image("pic_plain.ktx2", R"(, "params": { "repeat": 2 })"), R"("base_color": "pic")")).base_color;
+    const uint32_t half = EDGE / 2;
+    bool alike = true, differs = false;
+    for (uint32_t y = 0; y < half; ++y)
+        for (uint32_t x = 0; x < half; ++x) {
+            const uint8_t *here = &twice[(y * EDGE + x) * 4], *there = &twice[((y + half) * EDGE + x + half) * 4];
+            alike = alike && std::equal(here, here + 3, there);
+            differs = differs || !std::equal(here, here + 3, &once[(y * EDGE + x) * 4]);
+        }
+    CHECK(alike, "the copies are not alike");
+    CHECK(differs, "the picture is as large as without a repeat");
+}
+
 // Half black, half white in every pixel: as light that is 188, as a number 128.
 void test_colour_is_averaged_as_light() {
     Pixels stripes((size_t)EDGE * 8 * EDGE * 8 * 4, 255);
@@ -168,6 +184,7 @@ void test_detail_maps() {
 int main() {
     test_every_kind_of_file();
     test_place_and_alpha();
+    test_a_picture_repeats();
     test_colour_is_averaged_as_light();
     test_a_changed_picture_is_baked();
     test_missing_pictures_are_named();

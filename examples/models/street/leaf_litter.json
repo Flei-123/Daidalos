@@ -1,0 +1,14 @@
+{
+  "name": "leaf_litter",
+  "materials": {
+    "leaf": {"gradient": [[0.15, 0.085, 0.035], [0.27, 0.15, 0.045], [0.36, 0.25, 0.075]], "roughness": 0.75},
+    "old_leaf": {"gradient": [[0.09, 0.05, 0.025], [0.17, 0.09, 0.035]], "roughness": 0.8}
+  },
+  "parts": [
+    {"name": "drift", "material": "leaf", "shape": {"type": "scatter", "element": "blade", "smooth": false, "path": [[-1.1, 0.012, 0.0], [1.1, 0.012, 0.03]], "count": 70, "lying": true, "stray": 0.13, "length": 0.085, "width": 0.05, "bulge": 0.42, "bend": 50, "fold": 18, "rows": 3, "jitter": 0.55, "seed": 4}},
+    {"name": "curled", "material": "leaf", "shape": {"type": "scatter", "element": "blade", "smooth": false, "path": [[-0.9, 0.006, 0.05], [0.9, 0.006, 0.02]], "count": 26, "lying": true, "stray": 0.12, "length": 0.08, "width": 0.045, "bulge": 0.42, "bend": -70, "fold": 30, "rows": 3, "jitter": 0.55, "seed": 9}},
+    {"name": "strays", "material": "old_leaf", "shape": {"type": "scatter", "element": "blade", "smooth": false, "path": [[-1.6, 0.01, 0.45], [1.6, 0.01, 0.55]], "count": 36, "lying": true, "stray": 0.45, "length": 0.075, "width": 0.042, "bulge": 0.42, "bend": 40, "fold": 16, "rows": 3, "jitter": 0.55, "seed": 14}}
+  ],
+  "bake": {"size": 64, "ao_rays": 0},
+  "lods": [0.6]
+}

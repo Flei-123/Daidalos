@@ -41,6 +41,7 @@ int add_material(daigltf::Scene &scene, const Surface &s) {
     m.name = s.name;
     m.roughness = static_cast<float>(s.roughness);
     m.metallic = static_cast<float>(s.metallic);
+    m.transparency = static_cast<float>(s.transparency);
     m.emissive[0] = float(s.emissive.x);
     m.emissive[1] = float(s.emissive.y);
     m.emissive[2] = float(s.emissive.z);

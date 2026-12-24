@@ -1,0 +1,51 @@
+{
+  "daitex": 1,
+  "name": "Old city road, 8 m from kerb to kerb (v): tracks, cracks, oil, dirt in the gutters",
+  "resolution": 2048,
+  "seed": 407,
+  "tiling_m": 8,
+  "relief_m": 0.02,
+
+  "nodes": [
+    { "id": "photo", "type": "image", "kind": "colour", "file": "../library/polyhaven/clean_asphalt/color.jpg", "params": { "repeat": 4 } },
+    { "id": "grain", "type": "image", "kind": "data", "file": "../library/polyhaven/clean_asphalt/height.jpg", "params": { "repeat": 4 } },
+    { "id": "gloss", "type": "image", "kind": "data", "file": "../library/polyhaven/clean_asphalt/orm.jpg", "params": { "repeat": 4 } },
+
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 7, "octaves": 6, "gain": 0.6 } },
+    { "id": "clouds", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 5, "gain": 0.55, "seed": 5 } },
+    { "id": "across", "type": "gradient", "kind": "y" },
+    { "id": "across_bent", "type": "warp", "in": "across", "in_b": "clouds", "params": { "strength": 0.03 } },
+    { "id": "wear", "type": "colorramp", "in": "across_bent", "stops": [
+      { "t": 0.0, "rgb": [ 0.42, 0.38, 0.32 ] }, { "t": 0.035, "rgb": [ 0.62, 0.59, 0.54 ] }, { "t": 0.08, "rgb": [ 0.95, 0.94, 0.92 ] },
+      { "t": 0.17, "rgb": [ 0.70, 0.70, 0.72 ] }, { "t": 0.26, "rgb": [ 0.98, 0.98, 0.97 ] }, { "t": 0.36, "rgb": [ 0.72, 0.72, 0.74 ] },
+      { "t": 0.50, "rgb": [ 1.0, 1.0, 0.98 ] },
+      { "t": 0.66, "rgb": [ 0.72, 0.72, 0.74 ] }, { "t": 0.75, "rgb": [ 0.96, 0.96, 0.95 ] }, { "t": 0.85, "rgb": [ 0.70, 0.70, 0.72 ] },
+      { "t": 0.93, "rgb": [ 0.95, 0.94, 0.92 ] }, { "t": 0.97, "rgb": [ 0.62, 0.59, 0.54 ] }, { "t": 1.0, "rgb": [ 0.42, 0.38, 0.32 ] } ] },
+    { "id": "used", "type": "mix", "kind": "mul", "in": "photo", "in_b": "wear", "params": { "factor": 1 } },
+
+    { "id": "patchy", "type": "levels", "in": "clouds", "params": { "in_min": 0.3, "in_max": 0.7, "out_min": 0.78, "out_max": 1.0 } },
+    { "id": "uneven", "type": "mix", "kind": "mul", "in": "used", "in_b": "patchy", "params": { "factor": 1 } },
+    { "id": "drops", "type": "cells", "params": { "cells": 9, "jitter": 1, "seed": 8 } },
+    { "id": "drops_bent", "type": "warp", "in": "drops", "in_b": "bend", "params": { "strength": 0.08 } },
+    { "id": "oil", "type": "levels", "in": "drops_bent.distance", "params": { "in_min": 0.02, "in_max": 0.22, "out_min": 0.7, "out_max": 1.0 } },
+    { "id": "stained", "type": "mix", "kind": "mul", "in": "uneven", "in_b": "oil", "params": { "factor": 0.75 } },
+
+    { "id": "plates", "type": "cells", "params": { "cells": 4, "cells_y": 3, "jitter": 1, "seed": 3 } },
+    { "id": "plates_bent", "type": "warp", "in": "plates", "in_b": "bend", "params": { "strength": 0.09 } },
+    { "id": "long_crack", "type": "levels", "in": "plates_bent.edge", "params": { "in_min": 0.0, "in_max": 0.006 } },
+    { "id": "crazing", "type": "cells", "params": { "cells": 26, "jitter": 1, "seed": 4 } },
+    { "id": "crazing_bent", "type": "warp", "in": "crazing", "in_b": "bend", "params": { "strength": 0.03 } },
+    { "id": "fine_crack", "type": "levels", "in": "crazing_bent.edge", "params": { "in_min": 0.0, "in_max": 0.04 } },
+    { "id": "tired", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 3, "seed": 9 } },
+    { "id": "sound", "type": "levels", "in": "tired", "params": { "in_min": 0.58, "in_max": 0.74, "out_min": 1.0, "out_max": 0.0 } },
+    { "id": "fine_crack_some", "type": "mix", "kind": "max", "in": "fine_crack", "in_b": "sound", "params": { "factor": 1 } },
+    { "id": "whole", "type": "mix", "kind": "min", "in": "long_crack", "in_b": "fine_crack_some", "params": { "factor": 1 } },
+
+    { "id": "in_crack", "type": "const", "rgb": [ 0.050, 0.047, 0.044 ] },
+    { "id": "colour", "type": "mix", "in": "in_crack", "in_b": "stained", "fac": "whole" },
+    { "id": "deep", "type": "levels", "in": "whole", "params": { "out_min": 0.35, "out_max": 1.0 } },
+    { "id": "height", "type": "mix", "kind": "mul", "in": "grain", "in_b": "deep", "params": { "factor": 1 } }
+  ],
+
+  "out": { "base_color": "colour", "occlusion": "gloss.r", "roughness": "gloss.g", "height": "height" }
+}

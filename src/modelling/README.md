@@ -5,7 +5,7 @@ No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
 
 Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
 Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
-Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`,
+Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`, `tests/test_modelling_soft.cpp`,
 `tests/test_modelling_motion.cpp`. Agent commands:
 `src/agent/commands/cmd_model.cpp`, pictures: `src/agent/model_stage.cpp`.
 
@@ -19,8 +19,9 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `shape_blockout.cpp` | the editor's blockout primitives, CSG and modifiers |
 | `shape_field.cpp`, `sdf`, `hull`, `polygonise.cpp` | blended bodies, bodies from cross sections |
 | `displace` | noise displacement (field or vertices) |
-| `shape_sweep.cpp` | loft and lathe |
-| `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth |
+| `shape_sweep.cpp`, `sweep.hpp` | loft and lathe |
+| `shape_cloth.cpp`, `cloth` | cushions and draped cloth, by simulation |
+| `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth, leaves |
 | `texture` | a `.daitex` surface projected onto the body; the only source of patterns |
 | `material`, `mask`, `flow` | layers, where they belong, patterns that follow a bent body |
 | `bake`, `unwrap` | normal/AO baking, UV atlas |

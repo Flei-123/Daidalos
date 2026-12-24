@@ -1,0 +1,23 @@
+{
+  "name": "litter_bin",
+  "materials": {
+    "green": { "color": [0.045, 0.115, 0.075], "roughness": 0.42, "layers": [ { "color": [0.15, 0.13, 0.10], "roughness": 0.85, "strength": 0.45, "mask": { "noise_scale": 0.1, "noise": [0.42, 1.0] } }, { "color": [0.10, 0.09, 0.075], "roughness": 0.9, "strength": 0.8, "mask": { "height": [0.2, 0.02], "noise_scale": 0.08 } } ] },
+    "steel": { "color": [0.42, 0.43, 0.43], "roughness": 0.4, "metallic": 1 },
+    "dark": { "color": [0.01, 0.01, 0.01], "roughness": 0.95 },
+    "bag": { "color": [0.03, 0.032, 0.036], "roughness": 0.35 },
+    "paper": { "color": [0.70, 0.66, 0.58], "roughness": 0.9 }, "label": { "color": [0.72, 0.70, 0.64], "roughness": 0.6 }
+  },
+  "parts": [
+    { "name": "liner", "material": "dark", "shape": { "type": "lathe", "segments": 28, "profile": [[0, 0.05], [0.175, 0.05], [0.18, 0.80], [0, 0.80]] } },
+    { "name": "slats", "material": "green", "shape": { "type": "box", "size": [0.036, 0.72, 0.014], "at": [0, 0.44, 0], "modifiers": [ { "type": "bevel", "width": 0.004 } ] }, "spiral": { "count": 30, "angle_step": 12, "radius": [0.205, 0.205] } },
+    { "name": "hoops", "material": "green", "shapes": [ { "type": "lathe", "segments": 32, "closed": true, "profile": [[0.19, 0.055], [0.22, 0.055], [0.22, 0.10], [0.19, 0.10]] }, { "type": "lathe", "segments": 32, "closed": true, "profile": [[0.19, 0.77], [0.222, 0.77], [0.222, 0.815], [0.19, 0.815]] } ] },
+    { "name": "lid", "material": "green", "shape": { "type": "lathe", "segments": 32, "closed": true, "profile": [[0.235, 0.955], [0.238, 0.97], [0.225, 0.985], [0.16, 1.02], [0.115, 1.03], [0.115, 1.015], [0.155, 1.005], [0.215, 0.965]] } },
+    { "name": "posts", "material": "steel", "shape": { "type": "loft", "path": [[0, 0.80, 0.20], [0, 0.97, 0.20]], "radius": 0.008, "segments": 8, "rings": 1 }, "spiral": { "count": 4, "angle_step": 90 } },
+    { "name": "feet", "material": "steel", "shape": { "type": "cylinder", "size": [0.05, 0.06, 0.05], "segments": 10, "at": [0, 0.03, 0] }, "spiral": { "count": 3, "angle_step": 120, "radius": [0.16, 0.16] } },
+    { "name": "bag", "material": "bag", "triangles": 700, "at": [0, 0.80, 0], "shape": { "type": "lathe", "segments": 28, "closed": true, "profile": [[0.17, -0.02], [0.185, 0.02], [0.205, 0.024], [0.226, 0.01], [0.23, -0.05], [0.226, -0.052], [0.222, 0.005], [0.203, 0.018], [0.188, 0.014], [0.176, -0.02]] }, "displace": [ { "pattern": "fbm", "scale": 0.05, "amount": 0.006, "octaves": 2 } ] },
+    { "name": "cup", "material": "paper", "at": [0.06, 0.83, 0.05], "rotate": [35, 0, -40], "shape": { "type": "lathe", "segments": 18, "profile": [[0, 0], [0.028, 0], [0.038, 0.10], [0.041, 0.102], [0.036, 0.104], [0, 0.10]] } },
+    { "name": "label", "material": "label", "at": [0, 0.60, 0.2145], "shape": { "type": "box", "size": [0.10, 0.10, 0.003] } }
+  ],
+  "bake": { "size": 1024, "ao_rays": 24 },
+  "lods": [0.4]
+}

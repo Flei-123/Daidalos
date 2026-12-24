@@ -1,0 +1,15 @@
+{
+  "name": "quoins",
+  "materials": { "stone": { "layers": [
+      { "texture": "../textures/stone.daitex", "tint": [1.35, 1.25, 1.08], "relief": 0.3, "tile": 1.1 },
+      { "color": [0.66, 0.61, 0.52], "strength": 0.94 },
+      { "color": [0.28, 0.24, 0.20], "strength": 0.5, "mask": { "noise_scale": 0.4, "noise": [0.5, 0.75] } } ] } },
+  "parts": [
+    { "name": "long", "material": "stone", "copies": [ [0, 0.15, 0], [0, 0.75, 0], [0, 1.35, 0], [0, 1.95, 0], [0, 2.55, 0] ],
+      "shape": { "type": "box", "at": [-0.215, 0, -0.135], "size": [0.50, 0.285, 0.34], "modifiers": [ { "type": "bevel", "width": 0.014, "segments": 2 } ] } },
+    { "name": "short", "material": "stone", "copies": [ [0, 0.45, 0], [0, 1.05, 0], [0, 1.65, 0], [0, 2.25, 0], [0, 2.85, 0] ],
+      "shape": { "type": "box", "at": [-0.135, 0, -0.215], "size": [0.34, 0.285, 0.50], "modifiers": [ { "type": "bevel", "width": 0.014, "segments": 2 } ] } }
+  ],
+  "bake": { "size": 512, "ao_rays": 16 },
+  "lods": [0.35]
+}

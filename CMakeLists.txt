@@ -129,11 +129,11 @@ file(GLOB LIGHT_SOURCES CONFIGURE_DEPENDS src/light/*.cpp src/light/bake/*.cpp)
 set_source_files_properties(${LIGHT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 add_library(daidalos_model STATIC
   src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
-  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/displace.cpp src/modelling/export.cpp
+  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/cloth.cpp src/modelling/displace.cpp src/modelling/export.cpp
   src/modelling/flow.cpp src/modelling/hull.cpp src/modelling/mask.cpp src/modelling/material.cpp
   src/modelling/mesh.cpp src/modelling/noise.cpp src/modelling/part.cpp src/modelling/path.cpp
   src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
-  src/modelling/shape_blockout.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
+  src/modelling/shape_blockout.cpp src/modelling/shape_cloth.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
   src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
   src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
   ${ASSETLIB_SOURCES} src/dai_http.cpp src/dai_zip.cpp src/dai_hdr.cpp src/dai_material.cpp src/dai_json_write.cpp

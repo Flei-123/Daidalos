@@ -1,0 +1,23 @@
+{
+  "name": "cornice",
+  "materials": {
+    "stone": { "layers": [
+      { "texture": "../textures/stone.daitex", "tint": [1.35, 1.25, 1.08], "relief": 0.2, "tile": 1.1 },
+      { "color": [0.66, 0.61, 0.52], "strength": 0.94 },
+      { "color": [0.17, 0.15, 0.13], "strength": 0.6, "mask": { "up": [0.6, 0.95] } },
+      { "color": [0.24, 0.21, 0.17], "strength": 0.55, "mask": { "noise_scale": 0.35, "noise": [0.5, 0.75] } } ] },
+    "zinc": { "color": [0.34, 0.36, 0.36], "roughness": 0.45, "metallic": 0.8 }
+  },
+  "parts": [
+    { "name": "mouldings", "material": "stone", "shapes": [
+        { "type": "box", "size": [2.2, 0.14, 0.10], "at": [0, -0.42, 0.05] }, { "type": "box", "size": [2.2, 0.05, 0.15], "at": [0, -0.325, 0.075], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] },
+        { "type": "box", "size": [2.2, 0.22, 0.13], "at": [0, -0.19, 0.065] }, { "type": "box", "size": [2.2, 0.07, 0.46], "at": [0, -0.045, 0.23], "modifiers": [ { "type": "bevel", "width": 0.018, "segments": 2 } ] },
+        { "type": "box", "size": [2.2, 0.06, 0.52], "at": [0, 0.02, 0.26], "modifiers": [ { "type": "bevel", "width": 0.022, "segments": 2 } ] } ] },
+    { "name": "modillions", "material": "stone", "copies": [ [-0.88, 0, 0], [-0.44, 0, 0], [0, 0, 0], [0.44, 0, 0], [0.88, 0, 0] ],
+      "shapes": [ { "type": "box", "size": [0.12, 0.13, 0.28], "at": [0, -0.145, 0.26], "modifiers": [ { "type": "bevel", "width": 0.02, "segments": 2 } ] }, { "type": "box", "size": [0.10, 0.10, 0.14], "at": [0, -0.24, 0.18], "modifiers": [ { "type": "bevel", "width": 0.02, "segments": 2 } ] } ] },
+    { "name": "gutter", "material": "zinc", "at": [0, 0.10, 0.50], "rotate": [0, 0, 90],
+      "shape": { "type": "cylinder", "size": [0.13, 2.2, 0.13], "segments": 14 } }
+  ],
+  "bake": { "size": 512, "ao_rays": 24 },
+  "lods": [0.4]
+}

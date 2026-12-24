@@ -1,0 +1,14 @@
+{
+  "name": "drain_covers",
+  "materials": { "iron": { "color": [0.085, 0.08, 0.075], "roughness": 0.5, "metallic": 0.7, "layers": [ { "color": [0.12, 0.075, 0.045], "roughness": 0.9, "metallic": 0, "strength": 0.45, "mask": { "noise_scale": 0.08, "noise": [0.42, 1.0] } } ] }, "hole": { "color": [0.004, 0.004, 0.004], "roughness": 1 }, "concrete": { "color": [0.30, 0.29, 0.27], "roughness": 0.95, "layers": [ { "color": [0.16, 0.15, 0.14], "strength": 0.45, "mask": { "noise_scale": 0.08, "noise": [0.42, 1.0] } } ] } },
+  "parts": [
+    { "name": "manhole_ring", "material": "concrete", "shape": { "type": "lathe", "segments": 40, "closed": true, "profile": [[0.345, -0.02], [0.42, -0.02], [0.42, 0.004], [0.345, 0.006]] } },
+    { "name": "manhole_seat", "material": "iron", "shape": { "type": "lathe", "segments": 40, "closed": true, "profile": [[0.318, -0.02], [0.343, -0.02], [0.343, 0.008], [0.318, 0.008]] } },
+    { "name": "manhole_plate", "material": "iron", "shape": { "type": "lathe", "segments": 40, "profile": [[0, -0.02], [0.312, -0.02], [0.312, 0.004], [0.306, 0.006], [0, 0.006]] } },
+    { "name": "manhole_ribs", "material": "iron", "shapes": [ { "type": "lathe", "segments": 36, "closed": true, "profile": [[0.255, 0.004], [0.285, 0.004], [0.283, 0.011], [0.257, 0.011]] }, { "type": "lathe", "segments": 28, "closed": true, "profile": [[0.085, 0.004], [0.115, 0.004], [0.113, 0.011], [0.087, 0.011]] } ] },
+    { "name": "manhole_studs", "material": "iron", "shape": { "type": "box", "size": [0.026, 0.008, 0.10], "at": [0, 0.008, 0], "modifiers": [ { "type": "bevel", "width": 0.003 } ] }, "spiral": { "count": 20, "angle_step": 18, "radius": [0.185, 0.185] } },
+    { "name": "pick_holes", "material": "hole", "copies": [ [0.045, 0.0062, 0], [-0.045, 0.0062, 0] ], "shape": { "type": "box", "size": [0.02, 0.002, 0.045] } }
+  ],
+  "bake": { "size": 512, "ao_rays": 24 },
+  "lods": [0.4]
+}

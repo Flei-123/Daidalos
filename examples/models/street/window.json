@@ -1,0 +1,53 @@
+{
+  "name": "window",
+  "materials": {
+    "stone": { "layers": [
+      { "texture": "../textures/stone.daitex", "tint": [1.35, 1.25, 1.08], "relief": 0.2, "tile": 0.9 },
+      { "color": [0.66, 0.61, 0.52], "strength": 0.94 },
+      { "color": [0.20, 0.18, 0.15], "strength": 0.6, "mask": { "up": [0.6, 0.95], "noise_scale": 0.12 } },
+      { "color": [0.22, 0.19, 0.16], "strength": 0.5, "mask": { "height": [-0.80, -0.92], "noise_scale": 0.06 } } ] },
+    "paint": { "color": [0.72, 0.705, 0.66], "roughness": 0.45, "layers": [
+      { "color": [0.40, 0.35, 0.28], "strength": 0.4, "mask": { "noise_scale": 0.07, "noise": [0.42, 1.0], "height": [0.3, -0.7] } } ] },
+    "curtain": { "layers": [ { "texture": "../textures/linen.daitex", "tint": [0.78, 0.75, 0.68] } ] },
+    "room": { "color": [0.13, 0.115, 0.095], "roughness": 0.95 },
+    "iron": { "color": [0.30, 0.29, 0.27], "roughness": 0.4, "metallic": 1 },
+    "glass": { "gradient": [[0.62, 0.68, 0.67], [0.62, 0.68, 0.67]], "roughness": 0.03, "transparency": 0.84 }
+  },
+  "parts": [
+    { "name": "surround", "material": "stone", "at": [0, 0.02, 0.0],
+      "shape": { "type": "box", "size": [1.33, 1.70, 0.09], "csg": [ { "op": "subtract", "at": [0, -0.02, 0], "shape": { "type": "box", "size": [1.05, 1.5, 0.3] } } ], "modifiers": [ { "type": "bevel", "width": 0.008, "segments": 2 } ] } },
+    { "name": "inner_moulding", "material": "stone",
+      "shape": { "type": "box", "size": [1.13, 1.58, 0.12], "csg": [ { "op": "subtract", "at": [0, 0, 0], "shape": { "type": "box", "size": [1.045, 1.495, 0.3] } } ], "modifiers": [ { "type": "bevel", "width": 0.010, "segments": 2 } ] } },
+    { "name": "hood", "material": "stone", "shapes": [
+        { "type": "box", "size": [1.37, 0.09, 0.12], "at": [0, 0.93, 0.03], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] },
+        { "type": "box", "size": [1.47, 0.045, 0.19], "at": [0, 0.99, 0.06], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] },
+        { "type": "box", "size": [1.55, 0.05, 0.25], "at": [0, 1.034, 0.08], "modifiers": [ { "type": "bevel", "width": 0.014, "segments": 2 } ] } ] },
+    { "name": "keystone", "material": "stone", "at": [0, 0.86, 0.045],
+      "shape": { "type": "loft", "path": [[0, -0.12, 0], [0, 0.10, 0.02]], "radius": [[0, 0.085, 0.05], [1, 0.125, 0.06]], "segments": 4, "rings": 1, "twist": 0, "modifiers": [ { "type": "bevel", "width": 0.006 } ] } },
+    { "name": "sill", "material": "stone", "at": [0, -0.795, 0.045], "rotate": [4, 0, 0],
+      "shape": { "type": "box", "size": [1.42, 0.075, 0.27], "modifiers": [ { "type": "bevel", "width": 0.012, "segments": 2 } ] } },
+    { "name": "corbels", "material": "stone", "mirror": true, "at": [0.56, -0.895, 0.05],
+      "shape": { "type": "box", "size": [0.12, 0.13, 0.13], "modifiers": [ { "type": "bevel", "width": 0.02, "segments": 2 } ] } },
+    { "name": "apron", "material": "stone", "at": [0, -0.985, 0.01], "shape": { "type": "box", "size": [0.98, 0.24, 0.05], "modifiers": [ { "type": "bevel", "width": 0.012 } ] } },
+    { "name": "frame", "material": "paint", "at": [0, 0, -0.145],
+      "shape": { "type": "box", "size": [1.05, 1.5, 0.075], "csg": [
+        { "op": "subtract", "at": [-0.2425, -0.215, 0], "shape": { "type": "box", "size": [0.435, 0.95, 0.2] } }, { "op": "subtract", "at": [0.2425, -0.215, 0], "shape": { "type": "box", "size": [0.435, 0.95, 0.2] } },
+        { "op": "subtract", "at": [0, 0.51, 0], "shape": { "type": "box", "size": [0.92, 0.37, 0.2] } } ], "modifiers": [ { "type": "bevel", "width": 0.006 } ] } },
+    { "name": "casements", "material": "paint", "mirror": true, "at": [0.2425, -0.215, -0.150],
+      "shape": { "type": "box", "size": [0.433, 0.948, 0.045], "csg": [ { "op": "subtract", "at": [0, 0.01, 0], "shape": { "type": "box", "size": [0.325, 0.82, 0.2] } } ], "modifiers": [ { "type": "bevel", "width": 0.007 } ] } },
+    { "name": "transom_light", "material": "paint", "at": [0, 0.51, -0.150],
+      "shape": { "type": "box", "size": [0.918, 0.368, 0.045], "csg": [ { "op": "subtract", "at": [-0.2075, 0, 0], "shape": { "type": "box", "size": [0.385, 0.27, 0.2] } }, { "op": "subtract", "at": [0.2075, 0, 0], "shape": { "type": "box", "size": [0.385, 0.27, 0.2] } } ], "modifiers": [ { "type": "bevel", "width": 0.007 } ] } },
+    { "name": "bars", "material": "paint", "mirror": true, "at": [0.2425, -0.10, -0.152], "shape": { "type": "box", "size": [0.33, 0.026, 0.03], "modifiers": [ { "type": "bevel", "width": 0.004 } ] } },
+    { "name": "weather_bars", "material": "paint", "copies": [ [0, -0.655, -0.115], [0, 0.31, -0.10] ], "shape": { "type": "box", "size": [0.92, 0.04, 0.045], "modifiers": [ { "type": "bevel", "width": 0.012 } ] } },
+    { "name": "handle", "material": "iron", "at": [0.03, -0.2, -0.17], "shape": { "type": "box", "size": [0.018, 0.09, 0.02] } },
+    { "name": "panes", "material": "glass", "shapes": [
+        { "type": "box", "size": [0.335, 0.83, 0.004], "at": [-0.2425, -0.205, -0.152], "rotate": [0.25, 0.35, 0] }, { "type": "box", "size": [0.335, 0.83, 0.004], "at": [0.2425, -0.205, -0.152], "rotate": [-0.2, -0.3, 0] },
+        { "type": "box", "size": [0.395, 0.28, 0.004], "at": [-0.2075, 0.51, -0.152], "rotate": [0.4, 0, 0] }, { "type": "box", "size": [0.395, 0.28, 0.004], "at": [0.2075, 0.51, -0.152], "rotate": [0.1, -0.4, 0] } ] },
+    { "name": "curtains", "material": "curtain", "mirror": true, "at": [0.40, 0.76, -0.27],
+      "shape": { "type": "drape", "size": [0.36, 1.50], "cell": 0.25, "cell_across": 0.012, "folds": { "count": 4.5, "depth": 0.07, "jitter": 0.6 }, "thickness": 0.004, "steps": 90, "seed": 31 } },
+    { "name": "room", "material": "room", "at": [0, 0, -0.60],
+      "shape": { "type": "box", "size": [1.5, 1.9, 0.62], "csg": [ { "op": "subtract", "at": [0, 0, 0], "shape": { "type": "box", "size": [1.44, 1.84, 1.0] } } ] } }
+  ],
+  "bake": { "size": 1024, "ao_rays": 24 },
+  "lods": [0.45, 0.16]
+}

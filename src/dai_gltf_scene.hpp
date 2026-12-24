@@ -18,6 +18,7 @@ struct Material {
     float emissive[3] = { 0, 0, 0 };
     /* indices into Scene::images (PNG bytes), -1 = none */
     int base_image = -1, orm_image = -1, normal_image = -1, emissive_image = -1;
+    float transparency = 0;      /* above 0: glass, KHR_materials_transmission */
     bool double_sided = false;
 };
 

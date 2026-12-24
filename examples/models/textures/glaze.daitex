@@ -1,0 +1,27 @@
+{
+  "daitex": 1,
+  "name": "Speckled stoneware glaze, white: tint it",
+  "resolution": 1024,
+  "seed": 19,
+  "tiling_m": 0.35,
+  "relief_m": 0.0008,
+
+  "nodes": [
+    { "id": "pool", "type": "noise", "kind": "perlin", "params": { "cells": 5, "cells_y": 9, "octaves": 4 } },
+    { "id": "specks", "type": "cells", "params": { "cells": 48, "jitter": 1 } },
+    { "id": "iron", "type": "levels", "in": "specks.distance", "params": { "in_min": 0.1, "in_max": 0.22 } },
+    { "id": "some", "type": "levels", "in": "specks.id", "params": { "in_min": 0.62, "in_max": 0.66, "out_min": 1, "out_max": 0 } },
+    { "id": "spots", "type": "mix", "kind": "max", "in": "iron", "in_b": "some", "params": { "factor": 1 } },
+    { "id": "body", "type": "colorramp", "in": "pool", "stops": [
+      { "t": 0.25, "rgb": [ 0.80, 0.78, 0.74 ] },
+      { "t": 0.55, "rgb": [ 0.96, 0.95, 0.93 ] },
+      { "t": 0.8, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "rust", "type": "colorramp", "in": "spots", "stops": [
+      { "t": 0.0, "rgb": [ 0.34, 0.26, 0.20 ] },
+      { "t": 1.0, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "body", "in_b": "rust", "params": { "factor": 1 } },
+    { "id": "rough", "type": "levels", "in": "pool", "params": { "in_min": 0.3, "in_max": 0.7, "out_min": 0.32, "out_max": 0.2 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "pool" }
+}

@@ -1,0 +1,25 @@
+{
+  "daitex": 1,
+  "name": "Bark of a plane tree: pale plates between olive and grey ones",
+  "resolution": 1024,
+  "seed": 61,
+  "tiling_m": 0.8,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 4 } },
+    { "id": "plates", "type": "cells", "params": { "cells": 9, "cells_y": 6, "jitter": 1 } },
+    { "id": "plates_bent", "type": "warp", "in": "plates", "in_b": "bend", "params": { "strength": 0.12 } },
+    { "id": "grain", "type": "noise", "kind": "perlin", "params": { "cells": 30, "cells_y": 10, "octaves": 4, "gain": 0.6, "seed": 3 } },
+    { "id": "rim", "type": "levels", "in": "plates_bent.edge", "params": { "in_min": 0.0, "in_max": 0.14 } },
+    { "id": "steps", "type": "mix", "in": "plates_bent.id", "in_b": "grain", "params": { "factor": 0.3 } },
+    { "id": "height", "type": "mix", "kind": "mul", "in": "steps", "in_b": "rim", "params": { "factor": 0.5 } },
+    { "id": "colour", "type": "colorramp", "in": "steps", "stops": [
+      { "t": 0.15, "rgb": [ 0.36, 0.34, 0.24 ] },
+      { "t": 0.4, "rgb": [ 0.24, 0.21, 0.16 ] },
+      { "t": 0.65, "rgb": [ 0.33, 0.29, 0.22 ] },
+      { "t": 0.9, "rgb": [ 0.50, 0.46, 0.35 ] } ] }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.9, "height": "height" }
+}

@@ -17,6 +17,8 @@ downloads what is missing (about 100 MB, needs the net).
 | `polyhaven/clean_asphalt` | road surface |
 | `polyhaven/asphalt_02` | older road with long cracks |
 | `polyhaven/painted_plaster_wall` | house fronts, room walls |
+| `polyhaven/concrete_pavement_02` | pavement slabs, 30 cm |
+| `polyhaven/red_brick_03` | brick house fronts |
 | `polyhaven/wood_floor`, `polyhaven/herringbone_parquet` | floors |
 | `ambientcg/Wallpaper001A`, `ambientcg/Wallpaper001C` | wallpaper, clean and stained; nearly white, tint it in the `.daimat` |
 | `polyhaven/wide_street_01` | street by day, with a sun |
