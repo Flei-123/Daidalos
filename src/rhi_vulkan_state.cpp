@@ -16,6 +16,10 @@ void dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 
     r->fov = fov_deg; r->znear = znear; r->zfar = zfar;
 }
 
+void dai_render_lens_shift(dai_renderer *r, float right, float up) {
+    if (r) { r->lens_shift[0] = right; r->lens_shift[1] = up; }
+}
+
 void dai_render_light(dai_renderer *r, dai_vec3 d) {
     if (!r) return;
     float v[3] = { d.x, d.y, d.z }; v_norm(v);

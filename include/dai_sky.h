@@ -1,8 +1,9 @@
-/* dai_sky.h - a photographed sky behind the scene (docs/LIGHTING.md).
+/* dai_sky.h - the sky behind the scene: photographed, or painted with clouds
+ * (docs/LIGHTING.md).
  *
- * Longitude/latitude: the middle of the picture faces -Z, its right half +X. It
- * is only what is seen, in the background and in reflections; sun and ambient
- * light are set as usual.
+ * Either is only what is seen, in the background and in reflections; sun and
+ * ambient light are set as usual. A photograph is longitude/latitude: its middle
+ * faces -Z, its right half +X.
  */
 #ifndef DAI_SKY_H
 #define DAI_SKY_H
@@ -20,6 +21,42 @@ DAI_API dai_result dai_render_sky_picture(dai_renderer *r, const uint32_t *rgb9e
  * brighter than `brightest` is the sun: reflections leave it to the sun light.
  * 0 = the picture has none. */
 DAI_API void dai_render_sky_look(dai_renderer *r, float brightness, float turn, float brightest);
+
+#define DAI_SKY_STOPS 10
+
+typedef struct dai_sky_stop {
+    float    up;            /* sine of the height above the horizon, rising     */
+    dai_vec3 color;         /* linear radiance there                            */
+} dai_sky_stop;
+
+/* A sky of any hour that moves with `time`: the same time gives the same sky.
+ * Lists shorter than DAI_SKY_STOPS end with a count. */
+typedef struct dai_painted_sky {
+    dai_sky_stop sunward_stops[DAI_SKY_STOPS];  /* above the brightest part of the horizon */
+    uint32_t     sunward_count;
+    dai_sky_stop away_stops[DAI_SKY_STOPS];     /* everywhere else; count 0 -> the same */
+    uint32_t     away_count;
+    dai_vec3     sunward;       /* where that part is, height does not matter   */
+    float        glow_begins;   /* degrees beside it, 0 -> 37                   */
+    float        glow_full;     /* 0 -> 4                                       */
+
+    float        clouds;        /* 0..1, how much of the sky streaks can cover  */
+    dai_vec3     cloud_low;     /* radiance of clouds near the horizon ...      */
+    float        cloud_low_up;  /* ... below this sine of the height            */
+    dai_vec3     cloud_high;
+    float        cloud_high_up; /* 0 -> 0.31                                    */
+    dai_vec2     cloud_drift;   /* along x and z per second, 1 = the height of the
+                                 * clouds; 0.004 is a calm morning              */
+    float        cloud_change;  /* per second, how fast they change shape       */
+
+    float        stars;         /* brightness, 0 = none                         */
+    float        stars_up;      /* they begin at this sine of the height        */
+    float        time;          /* seconds, from the host: never the clock      */
+} dai_painted_sky;
+
+/* Copied, stays until changed. NULL goes back to the plain gradient. A photographed
+ * sky wins over it. */
+DAI_API void dai_render_painted_sky(dai_renderer *r, const dai_painted_sky *sky);
 
 #ifdef __cplusplus
 }

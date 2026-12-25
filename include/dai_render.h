@@ -216,6 +216,10 @@ typedef struct dai_material_desc {
     dai_texture detail_tex;
     float       detail_repeat;   /* 0 -> 8                                      */
     float       detail_strength; /* 0 = off, default 1                          */
+    float       emissive_rim;    /* transparent materials, 0..1: the share of
+                                  * emissive that shows only where the surface
+                                  * turns away from the eye, as at the bevels of
+                                  * edge-lit glass; see dai_glow.h              */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f
@@ -319,10 +323,12 @@ DAI_API dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *d
 
 /* ---- water -------------------------------------------------------------- */
 
-/* A calm lake: one horizontal surface with two scrolling normal maps, Fresnel
- * reflection (see dai_quality), a colour that follows the depth above the
- * terrain and a soft shore. Depth and shore come from dai_render_terrain's
- * heights; without a terrain the water is uniformly deep. */
+/* A calm lake: one horizontal surface with ripples, Fresnel reflection, a colour
+ * that follows the depth above the terrain and a soft shore. Depth and shore come
+ * from dai_render_terrain's heights; without a terrain the water is uniformly deep.
+ * At low and medium quality the ripples are two scrolling maps that mirror the sky
+ * and the terrain's outline. From high on they are waves without a repeat, and they
+ * mirror the scene as drawn: glass, glowing things and lamps in the mist too. */
 typedef struct dai_water_desc {
     float       level;           /* world Y of the surface                    */
     float       min_x, min_z;    /* extent                                    */
@@ -336,6 +342,7 @@ typedef struct dai_water_desc {
     dai_vec2    flow;            /* metres per second the ripples drift       */
     float       time;            /* seconds, from the host: never the clock   */
     dai_texture normal_map;      /* tangent space, linear; 0 -> built in      */
+    float       gusts;           /* 0..1: wind roughens the lake in patches; high quality and up */
 } dai_water_desc;
 
 /* Copied, stays until changed; NULL removes the water. */
@@ -491,6 +498,10 @@ DAI_API void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t verte
 
 DAI_API void dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                float fov_deg, float znear, float zfar);
+/* Moves the picture as a shift lens does, in halves of its width and height: with
+ * up = 0.5 a level camera shows more of what is above it and upright things stay
+ * parallel. 0, 0 is an ordinary lens. First view only, not orthographic. */
+DAI_API void dai_render_lens_shift(dai_renderer *r, float right, float up);
 /* Direction the light travels FROM (i.e. towards the scene from that side). */
 DAI_API void dai_render_light(dai_renderer *r, dai_vec3 dir);
 DAI_API void dai_render_sun(dai_renderer *r, dai_vec3 dir, dai_vec3 color, float intensity);

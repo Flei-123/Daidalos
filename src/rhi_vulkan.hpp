@@ -5,7 +5,10 @@
 
 #include "rhi_vulkan_frames.hpp"
 #include "gputex/texture_data.hpp"
+#include "dai_air.h"
+#include "dai_alpine.h"
 #include "dai_render.h"
+#include "dai_sky.h"
 #include <vulkan/vulkan.h>
 #include <cmath>
 #include <cstring>
@@ -69,9 +72,9 @@ struct FrameUBO {
     float ground_color[4];  // rgb, w = fog density
     float fog_color[4];     // rgb, w = unused
     float cam_pos[4];       // xyz, w = shadows enabled
-    float cam_right[4];     // billboard basis
+    float cam_right[4];     // billboard basis; w = height at which the view begins
     float cam_up[4];
-    float quality[4];       // x = shadow filter radius, y = water march steps, z = planar reflection,
+    float quality[4];       // x = shadow filter radius, y = water march steps, z = unused,
                             // w = which of the noise patterns this picture uses
     Mat4  spot_viewproj[DAI_MAX_SPOT_SHADOWS];
     float spot_texel[4];    // per spot map: shadow texel size at one metre
@@ -85,6 +88,18 @@ struct FrameUBO {
     Mat4  reproject;        // clip space of this frame -> clip space of the last one
     float rays[4];          // x = strength of traced reflections, y = 1 when there is a sky,
                             // z = metres a pixel is wide at one metre, w = rays per pixel and picture
+    float haze[4];          // the rest is described in shaders/include/frame.glsl
+    float haze_sunward[4];
+    float haze_from[4];
+    float mist[4];
+    float mist_drift[4];
+    float sky_sunward[DAI_SKY_STOPS][4];
+    float sky_away[DAI_SKY_STOPS][4];
+    float sky_glow[4];
+    float sky_stars[4];
+    float cloud_low[4];
+    float cloud_high[4];
+    float cloud_shape[4];
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -120,7 +135,7 @@ struct MaterialPush {
     float scalars[4];      // metallic, roughness, normal strength, transparency
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
-    float tri[4];          // triplanar: on, 1/metres per repeat, blend, unused
+    float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim
     float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, unused
 };
 
@@ -223,8 +238,12 @@ enum ScenePassBits : uint32_t {
     SCENE_TRIPLANAR    = 1 << 8,
     SCENE_ANTI_TILING  = 1 << 9,
     SCENE_AREA_LAMPS   = 1 << 10,   // shaders/include/area_lamps.glsl
+    SCENE_PAINTED_SKY  = 1 << 11,   // shaders/include/painted_sky.glsl
+    SCENE_AIR          = 1 << 12,   // haze of landscapes and banks of mist (shaders/include/fog.glsl)
+    SCENE_FINE_WATER   = 1 << 13,   // waves over the mirrored pass (shaders/include/water_mirror.glsl)
+    SCENE_ALPINE       = 1 << 14,   // snowy rock on the terrain (shaders/include/alpine_ground.glsl)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 11;
+const uint32_t SCENE_PASS_BIT_COUNT = 15;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -339,6 +358,8 @@ struct dai_renderer {
     dai_terrain *terrain = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
+    bool alpine_on = false;
+    dai_alpine_ground alpine{};
     bool water_on = false;
     dai_reflection *reflection = nullptr;
 
@@ -359,6 +380,7 @@ struct dai_renderer {
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };
     float fov = 55.0f, znear = 0.1f, zfar = 500.0f;
+    float lens_shift[2] = { 0, 0 };     // right and up, in halves of the picture
     // Orthographic when > 0: the value is half the visible height in world
     // units. This is the whole 2D mode - the renderer draws the same world,
     // it just stops applying perspective.
@@ -373,6 +395,10 @@ struct dai_renderer {
     float fog_color[3] = { 0.55f, 0.63f, 0.74f };
     float fog_density = 0.0022f;
     float ground_fog = 0.0f, ground_fog_height = 1.0f;
+    dai_air air{};                      // include/dai_air.h, read when air_on
+    bool air_on = false;
+    dai_painted_sky painted_sky{};
+    bool painted_sky_on = false;
     float wetness = 0.0f, rain = 0.0f, rain_seconds = 0.0f;
     float exposure = 0.55f;
     float clear[3] = { 0.07f, 0.08f, 0.10f };
@@ -483,10 +509,16 @@ void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_reflection_probes_destroy(dai_renderer *r);
 
 // Clear air takes nothing away and shows no shafts of light.
-inline bool vk_has_haze(const dai_renderer *r) { return r->fog_density > 0.0f || r->ground_fog > 0.0f; }
+inline bool vk_has_haze(const dai_renderer *r) {
+    return r->fog_density > 0.0f || r->ground_fog > 0.0f || (r->air_on && r->air.haze > 0.0f);
+}
+void vk_air_uniforms(const dai_renderer *r, FrameUBO *u);       // src/rhi_vulkan_air.cpp
 
-// ---- a photographed sky (src/rhi_vulkan_sky.cpp) ----------------------------
+// ---- the sky (src/rhi_vulkan_sky.cpp, _painted_sky.cpp) ---------------------
 bool vk_sky_init(dai_renderer *r);
+bool vk_sky_photographed(const dai_renderer *r);
+bool vk_painted_sky_active(const dai_renderer *r);
+void vk_painted_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_sky_destroy(dai_renderer *r);
 

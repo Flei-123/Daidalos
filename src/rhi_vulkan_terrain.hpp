@@ -27,6 +27,11 @@ struct TerrainFootprint {
     dai_texture height, weights;
     float layer[DAI_TERRAIN_LAYERS][4];
 };
+// Snowy rock instead of the layers (src/rhi_vulkan_alpine_ground.cpp). Mirrors the
+// end of the Terrain block in shaders/include/terrain.glsl.
+struct AlpineValues { float rock_light[4], rock_dark[4], snow[4], snow_line[4]; };
+bool vk_alpine_ground_active(const dai_renderer *r);
+AlpineValues vk_alpine_ground_values(const dai_renderer *r);
 bool vk_terrain_footprint(const dai_renderer *r, TerrainFootprint *out);
 
 #endif

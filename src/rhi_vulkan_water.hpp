@@ -4,10 +4,14 @@
 
 #include "rhi_vulkan.hpp"
 
+struct Reflection;
+
 // Creates what the surface needs on first use and writes this frame's values.
-bool vk_water_prepare(dai_renderer *r);
-// Records the surface into the open scene pass, after the opaque geometry.
-void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool sample_reflection);
+// `mirror` is the reflected camera, null when nothing is mirrored.
+bool vk_water_prepare(dai_renderer *r, const Reflection *mirror);
+// Records the surface into the open scene pass, after the opaque geometry. `fine`
+// shows the mirrored pass; without it there are two scrolling maps and the sky.
+void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool fine);
 void vk_water_destroy(dai_renderer *r);
 
 // ---- planar reflection (src/rhi_vulkan_reflection.cpp) ---------------------
@@ -22,11 +26,14 @@ struct Reflection {
 // False when no mirrored pass is wanted: quality below HIGH, no water, or the
 // camera is under the surface.
 bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out);
-// Opens the half resolution mirrored pass with its viewport set, and closes it
-// again leaving the result ready to sample.
+// Where the view lies in the mirrored picture: corner and size, 0..1.
+void vk_reflection_pane(const dai_renderer *r, float *out);
+// Opens the mirrored pass (half resolution, all of it at ULTRA) with its viewport
+// set, and closes it again leaving the result ready to sample.
 bool vk_reflection_begin(dai_renderer *r);
 void vk_reflection_end(dai_renderer *r);
 VkImageView vk_reflection_view(const dai_renderer *r);   // null before the first pass
+VkImageView vk_reflection_depth(const dai_renderer *r);
 void vk_reflection_destroy(dai_renderer *r);             // also on resize
 
 #endif

@@ -90,10 +90,15 @@ float passing_light(Surface s) {
     return s.transparency * (1.0 - reflected_share(vec3(0.04), s.roughness, ndv).g);
 }
 
+const float SHOWS_SKY = 0.4;        // roughness
+
 // What a surface has to reflect along `dir`. Without a probe that is the
 // ambient light; indoors the sky must not shine out of a polished floor.
 vec3 surroundings(Surface s, vec3 dir, vec3 ambient) {
     vec3 plain = BAKED_LIGHT ? ambient : hemisphere_light(dir);
+    // a painted sky is not the light it gives: what is smooth enough shows it
+    if (PAINTED_SKY && !BAKED_LIGHT && s.roughness < SHOWS_SKY)
+        plain = mix(sky_radiance(dir, false), plain, smoothstep(0.0, SHOWS_SKY, s.roughness));
     if (!REFLECTION_PROBES) return plain;
     vec4 seen = probe_reflection(s.world, dir, s.roughness);
     return mix(plain, seen.rgb / max(seen.a, 1e-3), seen.a);
@@ -307,9 +312,9 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         // finds a little of it (A. Kaplanyan and C. Dachsbacher, "Path Space Regularization").
         s.roughness = max(s.roughness, dull);
         V = -dir;
-        float haze = HAZE ? hit.dist * F.ground_color.w : 0.0, clear = exp(-haze * haze);
-        color += passed * mix(F.fog_color.rgb, glow, clear);
-        passed *= clear * lit;
+        Air air = HAZE ? air_between(from, dir, hit.dist) : Air(1.0, vec3(0.0));
+        color += passed * (glow * air.clear + air.glow);
+        passed *= air.clear * lit;
     }
 }
 
@@ -323,7 +328,8 @@ vec3 light_surface(Surface s, out float sun_visibility) {
 // `cover` is how much of the pixel the colour stands for, 1 for anything solid.
 vec3 apply_fog(vec3 color, vec3 world, float cover) {
     if (!HAZE) return color;
-    vec3 way = world - F.cam_pos.xyz;
+    vec3 from = view_begins(world), way = world - from;
     float metres = max(length(way), 1e-4);
-    return mix(F.fog_color.rgb * cover, color, clear_air(way / metres, metres));
+    Air air = air_between(from, way / metres, metres);
+    return color * air.clear + air.glow * cover;
 }

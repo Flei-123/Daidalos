@@ -1,10 +1,14 @@
 // The mirrored pass for water at high quality: the scene again, seen from
-// under the surface, at half resolution.
+// under the surface. Its depth tells shaders/include/water_mirror.glsl how far off
+// a mirrored thing is, so waves can bend the ray and not just the picture.
 
 #include "rhi_vulkan_water.hpp"
 #include "rhi_vulkan_frame.hpp"
 
 namespace {
+
+// Waves also mirror what lies a little beyond the edge of the view.
+const float WIDER = 1.15f;
 
 float sign_of(float v) { return v > 0.0f ? 1.0f : (v < 0.0f ? -1.0f : 0.0f); }
 
@@ -29,35 +33,90 @@ void clip_below(Mat4 *proj, const Mat4 &view, float level) {
 } // namespace
 
 struct dai_reflection {
-    Image color, color_ms, depth;
+    Image color, color_ms, depth, depth_ms;
     uint32_t width = 0, height = 0;
 };
 
 namespace {
 
-bool make_targets(dai_renderer *r) {
-    uint32_t w = (r->width + 1) / 2, h = (r->height + 1) / 2;
+float scale_of(const dai_renderer *r) { return r->quality >= DAI_QUALITY_ULTRA ? 1.0f : 0.5f; }
+
+bool make_target(dai_renderer *r, Image *out, VkFormat format, VkSampleCountFlagBits samples, VkImageUsageFlags usage) {
+    const bool depth = format == VK_FORMAT_D32_SFLOAT;
+    usage |= depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    return make_image(r, r->reflection->width, r->reflection->height, format, samples, usage,
+                      depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, &out->image, &out->mem, &out->view);
+}
+
+bool make_targets(dai_renderer *r, uint32_t w, uint32_t h) {
     dai_reflection *f = new dai_reflection();
     r->reflection = f;
     f->width = w; f->height = h;
-    const VkImageUsageFlags attach = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    bool ok = make_image(r, w, h, r->hdr_format, VK_SAMPLE_COUNT_1_BIT, attach | VK_IMAGE_USAGE_SAMPLED_BIT,
-                         VK_IMAGE_ASPECT_COLOR_BIT, &f->color.image, &f->color.mem, &f->color.view);
+    const VkImageUsageFlags read = VK_IMAGE_USAGE_SAMPLED_BIT;
+    bool ok = make_target(r, &f->color, r->hdr_format, VK_SAMPLE_COUNT_1_BIT, read) &&
+              make_target(r, &f->depth, VK_FORMAT_D32_SFLOAT, VK_SAMPLE_COUNT_1_BIT, read);
     if (ok && r->samples != VK_SAMPLE_COUNT_1_BIT)
-        ok = make_image(r, w, h, r->hdr_format, r->samples, attach, VK_IMAGE_ASPECT_COLOR_BIT,
-                        &f->color_ms.image, &f->color_ms.mem, &f->color_ms.view);
-    ok = ok && make_image(r, w, h, VK_FORMAT_D32_SFLOAT, r->samples, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-                          VK_IMAGE_ASPECT_DEPTH_BIT, &f->depth.image, &f->depth.mem, &f->depth.view);
+        ok = make_target(r, &f->color_ms, r->hdr_format, r->samples, 0) &&
+             make_target(r, &f->depth_ms, VK_FORMAT_D32_SFLOAT, r->samples, 0);
     if (!ok) vk_reflection_destroy(r);
     return ok;
 }
 
-void set_half_viewport(dai_renderer *r, const dai_reflection *f) {
-    const float *clip = r->world_clip;
-    bool full = clip[2] <= 0.0f || clip[3] <= 0.0f;
-    VkViewport vp{ full ? 0 : clip[0] * 0.5f, full ? 0 : clip[1] * 0.5f,
-                   (full ? (float)r->width : clip[2]) * 0.5f, (full ? (float)r->height : clip[3]) * 0.5f,
-                   0.0f, 1.0f };
+// False when there are none. The size changes with the quality, too.
+bool have_targets(dai_renderer *r) {
+    const float scale = scale_of(r);
+    const uint32_t w = (uint32_t)ceilf(r->width * scale), h = (uint32_t)ceilf(r->height * scale);
+    if (r->reflection && r->reflection->width == w && r->reflection->height == h) return true;
+    if (r->reflection) vkDeviceWaitIdle(r->dev);
+    vk_reflection_destroy(r);
+    return make_targets(r, w, h);
+}
+
+void open_targets(dai_renderer *r, const dai_reflection *f) {
+    for (VkImage img : { f->color.image, f->color_ms.image })
+        if (img)
+            vk_barrier(r->cmd, img, VK_IMAGE_ASPECT_COLOR_BIT,
+                       VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
+                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    // the resolve of a depth buffer is done by the colour output stage
+    for (VkImage img : { f->depth.image, f->depth_ms.image })
+        if (img)
+            vk_barrier(r->cmd, img, VK_IMAGE_ASPECT_DEPTH_BIT,
+                       VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, 0,
+                       VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                       VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+}
+
+// `ms` is what is drawn into with multisampling, `image` what comes out.
+VkRenderingAttachmentInfo attachment(const Image &image, const Image &ms, VkImageLayout layout,
+                                     VkResolveModeFlagBits resolve) {
+    VkRenderingAttachmentInfo a{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    a.imageView = ms.view ? ms.view : image.view;
+    a.imageLayout = layout;
+    a.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    a.storeOp = ms.view ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
+    if (!ms.view) return a;
+    a.resolveMode = resolve;
+    a.resolveImageView = image.view;
+    a.resolveImageLayout = layout;
+    return a;
+}
+
+void close_target(dai_renderer *r, const Image &image, bool depth) {
+    vk_barrier(r->cmd, image.image, depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT,
+               depth ? VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+               VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+}
+
+void set_viewport(dai_renderer *r, const dai_reflection *f) {
+    float pane[4];
+    vk_reflection_pane(r, pane);
+    VkViewport vp{ pane[0] * f->width, pane[1] * f->height, pane[2] * f->width, pane[3] * f->height, 0.0f, 1.0f };
     VkRect2D sc{ { 0, 0 }, { f->width, f->height } };
     vkCmdSetViewport(r->cmd, 0, 1, &vp);
     vkCmdSetScissor(r->cmd, 0, 1, &sc);
@@ -73,10 +132,13 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     mirror.m[5] = -1.0f;
     mirror.m[13] = 2.0f * level;
     out->view = mat_mul(mat_look_at(r->eye, r->target, r->up), mirror);
-    Mat4 proj = mat_perspective(r->fov, aspect, r->znear, r->zfar);
+    Mat4 proj = vk_camera_projection(r, aspect);
     // Mirroring flips the winding; flipping clip space y flips it back, so
-    // every pipeline works unchanged. The water shader reads v upside down.
-    for (int i = 0; i < 4; ++i) proj.m[i * 4 + 1] = -proj.m[i * 4 + 1];
+    // every pipeline works unchanged.
+    for (int i = 0; i < 4; ++i) {
+        proj.m[i * 4] /= WIDER;
+        proj.m[i * 4 + 1] /= -WIDER;
+    }
     out->ray_viewproj = mat_mul(proj, out->view);
     clip_below(&proj, out->view, level);
     out->viewproj = mat_mul(proj, out->view);
@@ -84,60 +146,52 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     return true;
 }
 
-bool vk_reflection_begin(dai_renderer *r) {
-    if (!r->reflection && !make_targets(r)) return false;
-    dai_reflection *f = r->reflection;
-    bool msaa = r->samples != VK_SAMPLE_COUNT_1_BIT;
-    for (VkImage img : { f->color.image, f->color_ms.image })
-        if (img)
-            vk_barrier(r->cmd, img, VK_IMAGE_ASPECT_COLOR_BIT,
-                       VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                       VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
-                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-    vk_barrier(r->cmd, f->depth.image, VK_IMAGE_ASPECT_DEPTH_BIT,
-               VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0,
-               VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+void vk_reflection_pane(const dai_renderer *r, float *out) {
+    const float *clip = r->world_clip;
+    const bool full = clip[2] <= 0.0f || clip[3] <= 0.0f;
+    out[0] = full ? 0.0f : clip[0] / r->width;
+    out[1] = full ? 0.0f : clip[1] / r->height;
+    out[2] = full ? 1.0f : clip[2] / r->width;
+    out[3] = full ? 1.0f : clip[3] / r->height;
+}
 
-    VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    ca.imageView = msaa ? f->color_ms.view : f->color.view;
-    ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    ca.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    ca.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
-    if (msaa) {
-        ca.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-        ca.resolveImageView = f->color.view;
-        ca.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    }
-    VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    da.imageView = f->depth.view; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; da.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+bool vk_reflection_begin(dai_renderer *r) {
+    if (!have_targets(r)) return false;
+    dai_reflection *f = r->reflection;
+    open_targets(r, f);
+    const VkRenderingAttachmentInfo ca = attachment(f->color, f->color_ms, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                                    VK_RESOLVE_MODE_AVERAGE_BIT);
+    // an average of two depths is a surface that exists nowhere
+    VkRenderingAttachmentInfo da = attachment(f->depth, f->depth_ms, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                                              VK_RESOLVE_MODE_SAMPLE_ZERO_BIT);
     da.clearValue.depthStencil = { 1.0f, 0 };
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { f->width, f->height } };
     ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &ca;
     ri.pDepthAttachment = &da;
     vkCmdBeginRendering(r->cmd, &ri);
-    set_half_viewport(r, f);
+    set_viewport(r, f);
     return true;
 }
 
 void vk_reflection_end(dai_renderer *r) {
     vkCmdEndRendering(r->cmd);
-    vk_barrier(r->cmd, r->reflection->color.image, VK_IMAGE_ASPECT_COLOR_BIT,
-               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+    close_target(r, r->reflection->color, false);
+    close_target(r, r->reflection->depth, true);
 }
 
 VkImageView vk_reflection_view(const dai_renderer *r) {
     return r->reflection ? r->reflection->color.view : VK_NULL_HANDLE;
 }
 
+VkImageView vk_reflection_depth(const dai_renderer *r) {
+    return r->reflection ? r->reflection->depth.view : VK_NULL_HANDLE;
+}
+
 void vk_reflection_destroy(dai_renderer *r) {
     dai_reflection *f = r->reflection;
     if (!f) return;
-    for (Image *i : { &f->color, &f->color_ms, &f->depth }) {
+    for (Image *i : { &f->color, &f->color_ms, &f->depth, &f->depth_ms }) {
         if (i->view) vkDestroyImageView(r->dev, i->view, nullptr);
         if (i->image) vkDestroyImage(r->dev, i->image, nullptr);
         if (i->mem) vkFreeMemory(r->dev, i->mem, nullptr);

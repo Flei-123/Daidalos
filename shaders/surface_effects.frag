@@ -51,7 +51,7 @@ void main() {
     vec3 at = world_at(gl_FragCoord.xy, depth, P.view);
     float away = length(at - F.cam_pos.xyz);
     bool sky = depth >= SKY_DEPTH;
-    float arrives = sky ? 0.0 : clear_air((at - F.cam_pos.xyz) / away, away);
+    float arrives = sky ? 0.0 : clear_air(F.cam_pos.xyz, (at - F.cam_pos.xyz) / away, away);
     vec4 half_size = half_size_at(gl_FragCoord.xy, away);
 
     if (P.settings.x > 0.0 && !sky) color *= mix(1.0, pow(half_size.a, P.settings.x), arrives);

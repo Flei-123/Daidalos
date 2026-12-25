@@ -30,7 +30,7 @@ layout(push_constant) uniform Mat {
     vec4 scalars;      // metallic, roughness, normal strength, transparency
     vec4 extra;        // occlusion strength, has maps (see MAPS), has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
-    vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness
+    vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass)
     vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING)
 } M;
 
@@ -97,6 +97,11 @@ void main() {
     vec3 emissive = M.emissive.rgb;
     if (MAPS && any(greaterThan(emissive, vec3(0.0))))
         emissive *= (TRIPLANAR ? read_map(uEmissive, places) : read_map(uEmissive, place)).rgb;
+    if (GLASS) {
+        // light that runs inside a plate leaves where it bends: at bevels and side walls
+        float facing = dot(gN, normalize(F.cam_pos.xyz - vWorld));
+        emissive *= mix(1.0, 1.0 - facing * facing, M.tri.w);
+    }
     color += emissive;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 
