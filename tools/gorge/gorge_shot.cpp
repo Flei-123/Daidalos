@@ -4,6 +4,8 @@
 
 #include "gorge_scene.hpp"
 
+#include "dai_scatter.h"
+
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,9 +34,9 @@ bool measure(dai_renderer *r, const gorge::Scene &scene, const char *label, floa
         total += dai_render_last_ms(r);
         if (dai_render_last_ms(r) > worst) worst = dai_render_last_ms(r);
     }
-    std::printf("%-6s %.2f ms/frame (worst %.2f), %u draws, %u triangles, %u instances visible\n", label,
+    std::printf("%-6s %.2f ms/frame (worst %.2f), %u draws, %u triangles, %u instances and %u scattered copies visible\n", label,
                 total / (frames > 0 ? frames : 1), worst, dai_render_last_draws(r), dai_render_last_triangles(r),
-                dai_render_last_visible(r));
+                dai_render_last_visible(r), dai_render_last_scattered(r, nullptr));
     return true;
 }
 

@@ -1,6 +1,7 @@
 #include "gorge_scene.hpp"
 #include "gorge_land.hpp"
 #include "gorge_meshes.hpp"
+#include "land/scatter_rules.hpp"
 
 namespace gorge {
 namespace {
@@ -22,38 +23,46 @@ dai_render_instance place(uint32_t mesh, dai_vec3 at, dai_vec3 scale, dai_vec3 c
     return in;
 }
 
-float slope_at(float x, float z) {
-    float dx = height(x + 1, z) - height(x - 1, z), dz = height(x, z + 1) - height(x, z - 1);
-    return 0.5f * std::sqrt(dx * dx + dz * dz);
+dai_material matt(dai_renderer *r, dai_vec3 color) {
+    dai_material_desc d = dai_material_desc_default();
+    d.base_color = color;
+    return dai_render_material_create(r, &d);
 }
 
-void scatter_forest(Scene *s, dai_mesh tree, Dice &dice) {
-    for (int placed = 0, tries = 0; placed < 3000 && tries < 90000; ++tries) {
-        float z = dice.range(kFarZ, kNearZ - 8.0f);
-        float side = dice() < 0.5f ? -1.0f : 1.0f;
-        float x = centre_x(z) + side * (lake_half_width(z) + dice.range(1.0f, 46.0f));
-        float y = height(x, z);
-        if (y < 0.6f || slope_at(x, z) > 1.1f) continue;
-        float size = dice.range(1.4f, 3.4f);
-        float tint = dice.range(0.7f, 1.2f);
-        s->instances.push_back(place(tree, { x, y + size * 0.9f, z }, { size, size, size },
-                                     { 0.050f * tint, 0.125f * tint, 0.065f * tint }, dice.range(0, 6.28f)));
-        ++placed;
-    }
+// Copies of a mesh all over the land where `rules` allow them, `lift` above it.
+void plant(dai_renderer *r, const dailand::Ground &ground, dai_mesh mesh, dai_vec3 color, float lift,
+           dailand::ScatterRules rules) {
+    rules.size_x = rules.size_z = ground.map->size();
+    float density = 0;
+    const std::vector<dai_scatter_place> places = dailand::scatter_by_rule(rules, ground, ground.node, &density);
+    const dai_render_part part{ mesh, matt(r, color), { 0, lift, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), &part, 1, nullptr, 0 };
+    dai_render_scatter_create(r, &d);
 }
 
-void scatter_rocks(Scene *s, dai_mesh boulder, Dice &dice) {
-    for (int i = 0; i < 420; ++i) {
-        float z = dice.range(kFarZ, kNearZ - 6.0f);
-        float side = dice() < 0.5f ? -1.0f : 1.0f;
-        bool shore = dice() < 0.6f;
-        float x = centre_x(z) + side * (lake_half_width(z) + (shore ? dice.range(-6.0f, 3.0f) : dice.range(8.0f, 30.0f)));
-        float size = dice.range(0.6f, shore ? 2.6f : 5.0f);
-        float shade = dice.range(0.75f, 1.15f);
-        s->instances.push_back(place(boulder, { x, height(x, z) + size * 0.15f, z },
-                                     { size, size * dice.range(0.6f, 1.4f), size },
-                                     { 0.23f * shade, 0.21f * shade, 0.19f * shade }, dice.range(0, 6.28f)));
-    }
+void plant_forest(dai_renderer *r, const dailand::Ground &ground) {
+    dailand::ScatterRules rules;
+    rules.density = 420;
+    rules.slope = 47;
+    rules.low = 0.6f;
+    rules.high = 60;
+    rules.smallest = 1.4f;
+    rules.largest = 3.4f;
+    rules.tint = 0.25f;
+    plant(r, ground, upload(r, { conifer(8), conifer(5), conifer(3) }, { 0.14f, 0.05f }), { 0.048f, 0.119f, 0.062f }, 0.9f, rules);
+}
+
+void strew_boulders(dai_renderer *r, const dailand::Ground &ground) {
+    dailand::ScatterRules rules;
+    rules.density = 170;
+    rules.slope = 50;
+    rules.low = -1.5f;
+    rules.high = 5;
+    rules.smallest = 0.6f;
+    rules.largest = 2.8f;
+    rules.tint = 0.2f;
+    rules.seed = 2;
+    plant(r, ground, upload(r, { rock(2), rock(1), rock(0) }, { 0.09f, 0.03f }), { 0.22f, 0.20f, 0.18f }, 0.15f, rules);
 }
 
 // Distance from the gorge's centre line at which the rock reaches height `y`.
@@ -107,16 +116,21 @@ void add_dragon(Scene *s) {
     }
 }
 
-void add_land(dai_renderer *r) {
-    std::vector<float> heights((size_t)kLandSamples * kLandSamples);
+dailand::Heights land() {
+    dailand::Heights map;
+    map.samples = kLandSamples;
     for (uint32_t j = 0; j < kLandSamples; ++j)
         for (uint32_t i = 0; i < kLandSamples; ++i)
-            heights[(size_t)j * kLandSamples + i] = height((float)i - kHalfWidth, kFarZ + (float)j);
+            map.values.push_back(height((float)i - kHalfWidth, kFarZ + (float)j));
+    return map;
+}
+
+void add_land(dai_renderer *r, const dailand::Ground &ground) {
     dai_terrain_desc d = {};
-    d.heights = heights.data();
-    d.samples = kLandSamples;
-    d.spacing = 1.0f;
-    d.origin = { -kHalfWidth, 0.0f, kFarZ };
+    d.heights = ground.map->values.data();
+    d.samples = ground.map->samples;
+    d.spacing = ground.map->spacing;
+    d.origin = ground.origin();
     d.layers[0] = { { 0.085f, 0.105f, 0.048f }, 0, 5.0f, 0.95f };    // forest floor
     d.layers[1] = { { 0.230f, 0.200f, 0.175f }, 0, 6.0f, 0.90f };    // rock
     d.layers[2] = { { 0.250f, 0.215f, 0.150f }, 0, 3.0f, 0.85f };    // shore gravel
@@ -129,12 +143,12 @@ void add_land(dai_renderer *r) {
 
 Scene build(dai_renderer *r) {
     Scene s;
-    add_land(r);
-    dai_mesh boulder = upload(r, { rock(2), rock(1), rock(0) }, { 0.09f, 0.03f });
-    dai_mesh tree = upload(r, { conifer(8), conifer(5), conifer(3) }, { 0.14f, 0.05f });
+    const dailand::Heights map = land();
+    const dailand::Ground ground{ &map, { 0, 0, (kNearZ + kFarZ) * 0.5f } };
+    add_land(r, ground);
+    plant_forest(r, ground);
+    strew_boulders(r, ground);
     Dice dice;
-    scatter_forest(&s, tree, dice);
-    scatter_rocks(&s, boulder, dice);
     add_fall(&s, -62.0f, -1.0f, dice);
     add_fall(&s, -96.0f, 1.0f, dice);
     add_dragon(&s);

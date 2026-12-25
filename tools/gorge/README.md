@@ -8,6 +8,7 @@ placement, so pictures from two builds can be compared pixel for pixel.
   with the camera flying down the gorge and standing still
   (`build/gorge_shot <out.png> [width height frames low|medium|high]`,
   built by `build.sh`)
-- `gorge_scene.cpp` - layout, camera, light
+- `gorge_scene.cpp` - layout, camera, light; the ground, the forest and the boulders are
+  `src/land` and `dai_render_scatter_create`, as in a scene (docs/LAND.md)
 - `gorge_meshes.cpp` - rock and conifer meshes with their levels of detail
 - `gorge_land.hpp` - the height function everything samples
