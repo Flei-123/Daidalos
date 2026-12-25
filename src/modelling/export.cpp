@@ -1,6 +1,7 @@
 // Model -> glTF: skeleton, skinned meshes with their levels of detail,
 // textures and clips, all in one file.
 #include "asset.hpp"
+#include "levels.hpp"
 
 #include "dai_gltf_scene.hpp"
 #include "dai_png.hpp"
@@ -30,9 +31,10 @@ std::vector<dai_vertex> to_vertices(const TriMesh &m) {
     return out;
 }
 
-int add_image(daigltf::Scene &scene, const std::vector<uint8_t> &rgba, int size) {
+int add_image(daigltf::Scene &scene, const std::vector<uint8_t> &rgba, int size, bool holes = false) {
     if (rgba.empty()) return -1;
-    scene.images.push_back(daiimg::encode_png_rgb(rgba.data(), size, size));
+    scene.images.push_back(holes ? daiimg::encode_png_rgba(rgba.data(), size, size)
+                                 : daiimg::encode_png_rgb(rgba.data(), size, size));
     return static_cast<int>(scene.images.size()) - 1;
 }
 
@@ -45,7 +47,8 @@ int add_material(daigltf::Scene &scene, const Surface &s) {
     m.emissive[0] = float(s.emissive.x);
     m.emissive[1] = float(s.emissive.y);
     m.emissive[2] = float(s.emissive.z);
-    m.base_image = add_image(scene, s.maps.base, s.maps.size);
+    m.base_image = add_image(scene, s.maps.base, s.maps.size, s.cutoff > 0);
+    m.alpha_cutoff = static_cast<float>(s.cutoff);
     m.orm_image = add_image(scene, s.maps.orm, s.maps.size);
     m.normal_image = add_image(scene, s.maps.normal, s.maps.size);
     m.emissive_image = add_image(scene, s.maps.emissive, s.maps.size);
@@ -101,10 +104,6 @@ int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surfa
     scene.nodes.push_back(node);
     return static_cast<int>(scene.nodes.size()) - 1;
 }
-
-/* A level with a fraction of the triangles takes over at about that fraction
- * of the view height; a little later, so that the switch is not seen. */
-const double kScreenPerRatio = 0.8;
 
 void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
     std::vector<int> materials;

@@ -452,6 +452,7 @@ echo "-- modelling core"
 CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_model_lib.sh
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling.cpp build/libdaidalos_model.a -o build/test_modelling
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_forms.cpp build/libdaidalos_model.a -o build/test_modelling_forms
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_foliage.cpp build/libdaidalos_model.a -o build/test_modelling_foliage
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_soft.cpp build/libdaidalos_model.a -o build/test_modelling_soft
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
 J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc tests/test_light_bake.cpp build/libdaidalos_model.a -o build/test_light_bake
@@ -460,6 +461,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaid
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_pictures.cpp build/libdaidalos_model.a -o build/test_daitex_pictures
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_gputex.cpp build/libdaidalos_model.a -o build/test_gputex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_assetlib.cpp build/libdaidalos_model.a -o build/test_assetlib
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_assetlib_models.cpp build/libdaidalos_model.a -o build/test_assetlib_models
 J $CXX $FLAGS $ARCH -Iinclude tests/test_editor.cpp $ELIBS -o build/test_editor
 # Four bugs that were all the same question asked badly - "where is this object,
 # really". Run here rather than merely built: three of the four are measurements

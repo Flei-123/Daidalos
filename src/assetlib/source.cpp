@@ -10,7 +10,8 @@ const size_t MAX_ID = 80;
 const size_t MAX_DOWNLOAD = (size_t)512 << 20;
 const unsigned TIMEOUT_MS = 300000;
 
-const struct { Kind kind; const char *name; } KINDS[] = { { Kind::SURFACE, "surface" }, { Kind::SKY, "sky" } };
+const struct { Kind kind; const char *name; } KINDS[] = { { Kind::SURFACE, "surface" }, { Kind::SKY, "sky" },
+                                                            { Kind::MODEL, "model" } };
 
 } // namespace
 
@@ -35,6 +36,10 @@ bool kind_from(const std::string &name, Kind *kind) {
     for (const auto &k : KINDS)
         if (name == k.name) { *kind = k.kind; return true; }
     return false;
+}
+
+bool offers(const Source &source, Kind kind) {
+    return kind == Kind::SURFACE || (kind == Kind::SKY ? source.skies : source.models);
 }
 
 const std::vector<Source> &sources() {

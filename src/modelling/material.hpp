@@ -39,6 +39,11 @@ struct Material {
     std::vector<V3>    gradient;
     int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
     double             transparency = 0;   /* glass: gradient materials only */
+    const Json        *cutout = nullptr;   /* parts to take the picture of, see cutout.hpp */
+    int                cutout_size = 512;
+
+    /* Baked materials share the atlas, the others keep the generator's UVs. */
+    bool baked() const { return gradient.empty() && !cutout; }
 
     bool glows() const;
 };

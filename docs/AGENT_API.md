@@ -17,7 +17,7 @@ This description of every command and parameter, as JSON.
 
 ## asset.import
 
-Downloads a photographed surface as a material, or a sky with the light it gives, and lists its licence.
+Downloads a photographed surface as a material, a sky with the light it gives, or a finished model as .glb with levels of detail, and lists its licence.
 
 - `source*` (string): name from asset.sources
 - `id*` (string): asset id from asset.search
@@ -25,6 +25,7 @@ Downloads a photographed surface as a material, or a sky with the light it gives
 - `resolution` (integer): thousands of pixels: 1, 2 (default), 4 or 8
 - `tile_m` (number): metres one repeat covers (default: what the source says)
 - `relief_m` (number): metres between height 0 and 1 (default: measured from the normal map)
+- `triangles` (integer): of a model: at most this many per piece (default 40000)
 - `graph` (boolean): also write a .daitex, for model recipes and other graphs
 
 ## asset.licences
@@ -45,12 +46,12 @@ Searches a library on the net, most popular first.
 
 - `source*` (string): name from asset.sources
 - `words*` (string): what it shows, for example: worn asphalt
-- `kind` (string): surface (default) or sky
+- `kind` (string): surface (default), sky or model
 - `limit` (integer): answers, 1..100 (default 20)
 
 ## asset.sources
 
-Libraries of free surfaces and skies, and the licence each one gives.
+Libraries of free surfaces, skies and models, and the licence each one gives.
 
 ## check
 
@@ -157,6 +158,7 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `frames` (integer): pictures of the clip (default 4)
 - `focus` (array): [x,y,z] to look at a detail
 - `radius` (number): size of the detail in metres
+- `away` (number): distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1)
 - `width` (integer): pixels per picture (default 640)
 - `height` (integer): pixels per picture (default 480)
 - `columns` (integer): pictures per row (default 3)

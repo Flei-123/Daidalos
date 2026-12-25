@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -16,7 +17,7 @@ using Bytes = std::vector<uint8_t>;
 using Fetch = std::function<bool(const std::string &url, Bytes *body, std::string *why)>;
 Fetch net_fetch();
 
-enum class Kind { SURFACE, SKY };
+enum class Kind { SURFACE, SKY, MODEL };
 const char *kind_name(Kind kind);
 bool kind_from(const std::string &name, Kind *kind);
 
@@ -26,11 +27,19 @@ enum class Role { COLOR, NORMAL, ORM, OCCLUSION, ROUGHNESS, METALLIC, HEIGHT, SK
 
 struct Map { Role role; Bytes file; };
 
+/* A glTF and what it names. The uris are keys here and never become paths. */
+struct ModelFiles {
+    Bytes gltf;
+    std::map<std::string, Bytes> files;    /* by uri */
+    std::map<std::string, Bytes> opacity;  /* by the uri of the colour picture each one belongs to */
+};
+
 struct Asset {
     std::string id, name, authors, page;
     Kind kind = Kind::SURFACE;
     double width_m = 0, height_m = 0;      /* what one repeat covers; 0 = the source does not say */
     std::vector<Map> maps;
+    ModelFiles model;
 };
 
 struct Request {
@@ -43,11 +52,13 @@ struct Hit { std::string id, name; };
 struct Source {
     const char *name, *title, *home;
     const char *licence, *licence_url;     /* read on the source's own page */
-    bool skies;                            /* offers skies this engine can read */
+    bool skies, models;                    /* next to surfaces: what this engine can read of them */
     bool (*search)(Kind kind, const std::string &words, size_t limit, const Fetch &fetch, std::vector<Hit> *hits,
                    std::string *why);
     bool (*download)(const Request &request, const Fetch &fetch, Asset *asset, std::string *why);
 };
+
+bool offers(const Source &source, Kind kind);
 
 const std::vector<Source> &sources();
 const Source *find_source(const std::string &name);

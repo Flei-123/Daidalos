@@ -10,7 +10,11 @@ const int kMinTexture = 64, kMaxTexture = 4096;
 
 } // namespace
 
-bool read_recipe(const Json &root, const std::string &base_dir, Recipe &out, std::string *err) {
+bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, std::string *err) {
+    out.sources = std::make_shared<RecipeSources>();
+    const Json *whole = &recipe;
+    if (!complete_recipe(&whole, base_dir, *out.sources, err)) return false;
+    const Json &root = *whole;
     if (root.type != Json::OBJECT) return fail(err, "a recipe is a JSON object");
     out.name = text(root, "name", "model");
     if (const Json *sk = root.get("skeleton"))

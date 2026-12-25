@@ -6,6 +6,7 @@
 #include "bake.hpp"
 #include "check.hpp"
 #include "clips.hpp"
+#include "recipe_like.hpp"
 
 #include <map>
 #include <string>
@@ -18,6 +19,7 @@ struct Recipe {
     Skeleton                        skeleton;
     std::map<std::string, Material> materials;
     std::vector<Clip>               clips;
+    std::shared_ptr<RecipeSources>  sources;             /* what `parts` may point into */
     const Json                     *parts = nullptr;
     int                             texture_size = 1024;
     int                             ao_rays = 16;
@@ -42,6 +44,7 @@ struct Surface {
     double      roughness = 1, metallic = 1;
     V3          emissive = v3(0, 0, 0);
     double      transparency = 0;
+    double      cutoff = 0;       /* above 0: the base map has holes */
 };
 
 /* The model again with fewer triangles; textures come from the full one. */

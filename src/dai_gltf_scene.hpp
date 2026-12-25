@@ -16,8 +16,10 @@ struct Material {
     float base_color[3] = { 1, 1, 1 };
     float metallic = 0, roughness = 1;
     float emissive[3] = { 0, 0, 0 };
-    /* indices into Scene::images (PNG bytes), -1 = none */
+    /* indices into Scene::images, -1 = none */
     int base_image = -1, orm_image = -1, normal_image = -1, emissive_image = -1;
+    bool  orm_has_occlusion = true;   /* red of the ORM map is occlusion, not padding */
+    float alpha_cutoff = 0;      /* above 0: cut out where the base map's alpha is lower */
     float transparency = 0;      /* above 0: glass, KHR_materials_transmission */
     bool double_sided = false;
 };
@@ -65,7 +67,7 @@ struct Animation {
 };
 
 struct Scene {
-    std::vector<std::vector<uint8_t>> images;
+    std::vector<std::vector<uint8_t>> images;      /* PNG or JPEG files */
     std::vector<Material>             materials;
     std::vector<Mesh>                 meshes;
     std::vector<Node>                 nodes;
@@ -73,7 +75,9 @@ struct Scene {
     std::vector<Animation>            animations;
 };
 
-/* Self contained .glb, written through a temp file and renamed. */
+/* The bytes of a self contained .glb. */
+std::vector<uint8_t> glb_bytes(const Scene &scene);
+/* The same as a file, written through a temp file and renamed. */
 bool write_glb(const char *path, const Scene &scene, std::string *err);
 
 } // namespace daigltf

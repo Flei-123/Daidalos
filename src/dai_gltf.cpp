@@ -258,6 +258,8 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.normal_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_NORMAL_MAP);
                 d.normal_strength = (float)t->num_at("scale", 1.0);
             }
+            /* without an occlusionTexture the red of the roughness map means nothing */
+            d.occlusion = 0.0f;
             if (const Value *t = m->get("occlusionTexture")) {
                 dai_texture occ = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
                 if (!d.orm_tex) d.orm_tex = occ;           // glTF packs AO in R of the same map

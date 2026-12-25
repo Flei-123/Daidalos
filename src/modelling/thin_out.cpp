@@ -10,7 +10,9 @@ namespace daimodel {
 namespace {
 
 const double kTinyShare = 0.1;      /* of the mesh diagonal */
-const double kMaxEnlargement = 2.5; /* beyond that single needles stand out */
+/* A level with 1/n of the needles is seen from n times as far, so there they may
+ * grow by more than its square root; this only stops odd meshes. */
+const double kMaxEnlargement = 6;
 
 struct Piece {
     std::vector<uint32_t> triangles;
@@ -83,6 +85,10 @@ void add_piece(TriMesh &out, const TriMesh &m, const Piece &p, double scale) {
 
 bool is_cloud(const TriMesh &m) {
     return !m.empty() && tiny_triangles(pieces_of(m)) * 2 > m.triangle_count();
+}
+
+void split_cloud(const TriMesh &m, TriMesh *tiny, TriMesh *rest) {
+    for (const Piece &p : pieces_of(m)) add_piece(p.tiny ? *tiny : *rest, m, p, 1.0);
 }
 
 TriMesh thin_out(const TriMesh &m, size_t target_triangles) {

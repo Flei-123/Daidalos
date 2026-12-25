@@ -4,6 +4,7 @@
 
 #include "displace.hpp"
 #include "noise.hpp"
+#include "recipe_like.hpp"
 #include "shapes.hpp"
 #include "simplify.hpp"
 #include "skin.hpp"
@@ -146,24 +147,6 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     return read_binding(part, recipe.skeleton, piece, err);
 }
 
-/* "like" names an earlier part: what a part does not say itself, it takes from
- * there. A part's own shape replaces the other's shapes and the other way round. */
-bool inherit(const Json &parts, size_t index, Json &out, std::string *err) {
-    out = *parts.at(index);
-    const std::string like = text(out, "like");
-    if (like.empty()) return true;
-    for (size_t i = 0; i < index; ++i) {
-        if (text(*parts.at(i), "name") != like) continue;
-        Json base;
-        if (!inherit(parts, i, base, err)) return false;
-        const bool shaped = out.get("shape") || out.get("shapes");
-        for (const daijson::Member &m : base.members)
-            if (!out.get(m.key.c_str()) && !(shaped && (m.key == "shape" || m.key == "shapes"))) out.members.push_back(m);
-        return true;
-    }
-    return fail(err, "part " + text(out, "name") + ": no earlier part is named " + like);
-}
-
 bool wants_surface(const Json &shape) { return flag(shape, "on_surface", false); }
 
 } // namespace
@@ -172,7 +155,7 @@ bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *er
     TriMesh so_far;                       /* what scattered elements sit on */
     for (size_t i = 0; i < recipe.parts->size(); ++i) {
         Json part;
-        if (!inherit(*recipe.parts, i, part, err)) return false;
+        if (!complete_part(*recipe.parts, i, part, err)) return false;
         const Json *list = part.get("shapes");
         const size_t count = list ? list->size() : 1;
         for (size_t s = 0; s < count; ++s) {

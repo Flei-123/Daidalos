@@ -31,6 +31,9 @@ struct Maps {
 
 Maps bake(const BakeInput &in);
 
+/* Copies covered texels outwards, `rounds` texels far, and marks them covered. */
+void dilate(Maps &maps, std::vector<uint8_t> &covered, int rounds);
+
 } // namespace daimodel
 
 #endif

@@ -209,7 +209,7 @@ void test_the_example_models_are_clean() {
                   r.nonmanifold_edges, r.flipped_edges);
         }
     }
-    CHECK(seen >= 35, "found only %zu recipes in examples/models", seen);
+    CHECK(seen >= 50, "found only %zu recipes in examples/models", seen);
 }
 
 } // namespace

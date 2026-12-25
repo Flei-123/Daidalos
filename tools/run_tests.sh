@@ -67,6 +67,7 @@ test_keys
 test_euler
 test_modelling
 test_modelling_forms
+test_modelling_foliage
 test_modelling_soft
 test_modelling_motion
 test_light_bake
@@ -93,6 +94,7 @@ test_daitex_surfaces
 test_daitex_pictures
 test_gputex
 test_assetlib
+test_assetlib_models
 test_gltf_headless
 test_ui_headless
 test_viewport_headless

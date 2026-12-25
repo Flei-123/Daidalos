@@ -1,4 +1,4 @@
-// asset.* - free surfaces and skies from the net, with their licences.
+// asset.* - free surfaces, skies and models from the net, with their licences.
 // See docs/ASSET_LIBRARY.md.
 #include "../session.hpp"
 
@@ -12,6 +12,7 @@ namespace {
 using daiasset::Entry;
 using daiasset::Source;
 
+const int FEWEST_TRIANGLES = 100, MOST_TRIANGLES = 2000000;
 const int DEFAULT_HITS = 20, MAX_HITS = 100;
 
 const Param SOURCE = { "source", STRING, true, "name from asset.sources" };
@@ -31,11 +32,24 @@ Json light_json(const daiimg::SkyLight &light) {
     return out.set("sky_color", Json::vec3(light.sky_color)).set("ground_color", Json::vec3(light.ground_color));
 }
 
+/* Every piece with its size, so that a caller sees the scale without a picture. */
+Json models_json(const std::string &folder, const std::vector<daiasset::ModelReport> &models) {
+    Json list = Json::array();
+    for (const daiasset::ModelReport &m : models) {
+        Json triangles = Json::array(), size = Json::array();
+        for (const size_t count : m.triangles) triangles.push(count);
+        for (const double edge : m.size_m) size.push(edge);
+        list.push(Json::object().set("model", folder + m.file).set("size_m", size).set("triangles", triangles));
+    }
+    return list;
+}
+
 Json installed_json(const daiasset::Installed &done) {
     Json out = daiasset::entry_json(done.entry);
     const std::string folder = "assets/" + done.entry.folder() + "/";
     out.set("folder", folder);
     if (done.entry.kind == daiasset::Kind::SKY) out.set("light", light_json(done.light));
+    else if (done.entry.kind == daiasset::Kind::MODEL) out.set("models", models_json(folder, done.models));
     else out.set("material", folder + done.entry.id + ".daimat");
     Json warnings = Json::array();
     for (const std::string &warning : done.warnings) warnings.push(warning);
@@ -46,8 +60,8 @@ Result asset_sources(const Args &) {
     Json list = Json::array();
     for (const Source &s : daiasset::sources()) {
         Json kinds = Json::array();
-        kinds.push("surface");
-        if (s.skies) kinds.push("sky");
+        for (const daiasset::Kind kind : { daiasset::Kind::SURFACE, daiasset::Kind::SKY, daiasset::Kind::MODEL })
+            if (daiasset::offers(s, kind)) kinds.push(daiasset::kind_name(kind));
         list.push(Json::object().set("name", s.name).set("title", s.title).set("home", s.home).set("kinds", kinds)
                       .set("licence", s.licence).set("licence_url", s.licence_url));
     }
@@ -58,9 +72,9 @@ Result asset_search(const Args &args) {
     const Source *source = daiasset::find_source(args.str("source"));
     if (!source) return Result::fail(code::NOT_FOUND, "no source '" + args.str("source") + "', see asset.sources");
     daiasset::Kind kind;
-    if (!daiasset::kind_from(args.str("kind", "surface"), &kind)) return Result::fail(code::BAD_PARAM, "kind is surface or sky");
-    if (kind == daiasset::Kind::SKY && !source->skies)
-        return Result::fail(code::BAD_PARAM, std::string(source->title) + " has no skies this engine reads (.hdr)");
+    if (!daiasset::kind_from(args.str("kind", "surface"), &kind)) return Result::fail(code::BAD_PARAM, "kind is surface, sky or model");
+    if (!daiasset::offers(*source, kind))
+        return Result::fail(code::BAD_PARAM, std::string(source->title) + " has nothing of this kind the engine reads");
     const int limit = args.integer("limit", DEFAULT_HITS);
     if (limit < 1 || limit > MAX_HITS) return Result::fail(code::BAD_PARAM, "limit must be 1..100");
     std::vector<daiasset::Hit> hits;
@@ -83,6 +97,10 @@ Result asset_import(const Args &args) {
     order.tile_m = args.num("tile_m", 0);
     order.relief_m = args.num("relief_m", 0);
     order.graph = args.flag("graph", false);
+    const int triangles = args.integer("triangles", (int)order.triangles);
+    if (triangles < FEWEST_TRIANGLES || triangles > MOST_TRIANGLES)
+        return Result::fail(code::BAD_PARAM, "triangles is 100..2000000");
+    order.triangles = (size_t)triangles;
     if (order.resolution_k != 1 && order.resolution_k != 2 && order.resolution_k != 4 && order.resolution_k != 8)
         return Result::fail(code::BAD_PARAM, "resolution is 1, 2, 4 or 8, thousands of pixels");
     daiasset::Installed done;
@@ -123,17 +141,18 @@ Result asset_licences(const Args &args) {
 }
 
 void register_asset_commands() {
-    add_command({ "asset.sources", "Libraries of free surfaces and skies, and the licence each one gives.", {}, asset_sources });
+    add_command({ "asset.sources", "Libraries of free surfaces, skies and models, and the licence each one gives.", {}, asset_sources });
     add_command({ "asset.search", "Searches a library on the net, most popular first.",
                   { SOURCE, { "words", STRING, true, "what it shows, for example: worn asphalt" },
-                    { "kind", STRING, false, "surface (default) or sky" },
+                    { "kind", STRING, false, "surface (default), sky or model" },
                     { "limit", INTEGER, false, "answers, 1..100 (default 20)" } },
                   asset_search });
-    add_command({ "asset.import", "Downloads a photographed surface as a material, or a sky with the light it gives, and lists its licence.",
+    add_command({ "asset.import", "Downloads a photographed surface as a material, a sky with the light it gives, or a finished model as .glb with levels of detail, and lists its licence.",
                   { SOURCE, { "id", STRING, true, "asset id from asset.search" }, PROJECT,
                     { "resolution", INTEGER, false, "thousands of pixels: 1, 2 (default), 4 or 8" },
                     { "tile_m", NUMBER, false, "metres one repeat covers (default: what the source says)" },
                     { "relief_m", NUMBER, false, "metres between height 0 and 1 (default: measured from the normal map)" },
+                    { "triangles", INTEGER, false, "of a model: at most this many per piece (default 40000)" },
                     { "graph", BOOLEAN, false, "also write a .daitex, for model recipes and other graphs" } },
                   asset_import, true });
     add_command({ "asset.restore", "Downloads what assets/library/licences.json lists and is not on disk.", { PROJECT },

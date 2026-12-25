@@ -29,6 +29,7 @@ bool read_entry(const daijson::Value *v, Entry *e) {
     e->resolution_k = v->int_at("resolution_k", 2);
     e->tile_m = v->num_at("tile_m", 0);
     e->relief_m = v->num_at("relief_m", 0);
+    e->triangles = (size_t)v->num_at("triangles", (double)DEFAULT_TRIANGLES);
     const daijson::Value *graph = v->get("graph"), *files = v->get("files");
     e->graph = graph && graph->boolean;
     for (size_t i = 0; files && i < files->size(); ++i) e->files.push_back(files->at(i)->string());
@@ -44,6 +45,7 @@ daijson::Json entry_json(const Entry &e) {
     for (const std::string &file : e.files) files.push(file);
     out.set("kind", kind_name(e.kind)).set("resolution_k", e.resolution_k);
     if (e.kind == Kind::SURFACE) out.set("tile_m", e.tile_m).set("relief_m", e.relief_m).set("graph", e.graph);
+    if (e.kind == Kind::MODEL) out.set("triangles", e.triangles);
     return out.set("files", files);
 }
 

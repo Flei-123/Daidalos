@@ -31,6 +31,8 @@ public:
     bool set_effects(const std::string &text, std::string *error);
     // Frames a detail instead of the whole model.
     void focus(dai_vec3 centre, float radius);
+    /* 1 fills the picture; further away the coarser levels of detail show. */
+    void step_back(float times) { away_ = times; }
     // Renders one picture and reads it back as RGBA.
     bool draw(const StageShot &shot, std::vector<uint8_t> &rgba);
 
@@ -49,7 +51,7 @@ private:
     dai_model    *model_ = nullptr;
     dai_vec3      centre_{ 0, 0, 0 };
     dai_vec3      half_{ 0, 0, 0 };   // bounding box, zero when framing a detail
-    float         radius_ = 1, floor_ = 0;
+    float         radius_ = 1, floor_ = 0, away_ = 1;
     uint32_t      joints_ = 0;
 };
 

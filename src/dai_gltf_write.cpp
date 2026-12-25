@@ -139,14 +139,19 @@ std::string material_json(const daigltf::Material &m) {
     if (m.base_image >= 0) pbr += ",\"baseColorTexture\":" + texture(m.base_image);
     if (m.orm_image >= 0) pbr += ",\"metallicRoughnessTexture\":" + texture(m.orm_image);
     std::string out = "{\"name\":" + quoted(m.name) + ",\"pbrMetallicRoughness\":{" + pbr + "}";
-    if (m.orm_image >= 0) out += ",\"occlusionTexture\":" + texture(m.orm_image);
+    if (m.orm_image >= 0 && m.orm_has_occlusion) out += ",\"occlusionTexture\":" + texture(m.orm_image);
     if (m.normal_image >= 0) out += ",\"normalTexture\":" + texture(m.normal_image);
     if (m.emissive_image >= 0) out += ",\"emissiveTexture\":" + texture(m.emissive_image);
     out += ",\"emissiveFactor\":" + floats(m.emissive, 3);
+    if (m.alpha_cutoff > 0) out += ",\"alphaMode\":\"MASK\",\"alphaCutoff\":" + fnum(m.alpha_cutoff);
     if (m.double_sided) out += ",\"doubleSided\":true";
     if (m.transparency > 0)
         out += ",\"extensions\":{\"KHR_materials_transmission\":{\"transmissionFactor\":" + fnum(m.transparency) + "}}";
     return out + "}";
+}
+
+const char *mime_type(const std::vector<uint8_t> &picture) {
+    return picture.size() > 1 && picture[0] == 0xFF && picture[1] == 0xD8 ? "image/jpeg" : "image/png";
 }
 
 /* MSFT_screencoverage has one entry per level including the node itself: the
@@ -237,7 +242,7 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
     if (has_glass) add_item(extensions, "\"KHR_materials_transmission\"");
     for (size_t i = 0; i < s.images.size(); ++i) {
         const int v = blob.view(s.images[i].data(), s.images[i].size(), 0);
-        add_item(images, "{\"bufferView\":" + std::to_string(v) + ",\"mimeType\":\"image/png\"}");
+        add_item(images, "{\"bufferView\":" + std::to_string(v) + ",\"mimeType\":\"" + mime_type(s.images[i]) + "\"}");
         add_item(textures, "{\"source\":" + std::to_string(i) + "}");
     }
     pad_to_4(blob.bin, 0);
@@ -254,10 +259,8 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
 std::vector<uint8_t> container(const std::string &json, const std::vector<uint8_t> &bin) {
     std::vector<uint8_t> jchunk(json.begin(), json.end());
     pad_to_4(jchunk, ' ');          // JSON pads with spaces, BIN with zeroes
-    std::vector<uint8_t> out;
+    std::vector<uint8_t> out = { 'g', 'l', 'T', 'F' };
     out.reserve(28 + jchunk.size() + bin.size());
-    const char magic[4] = { 'g', 'l', 'T', 'F' };
-    out.insert(out.end(), magic, magic + 4);
     put_u32(out, 2);
     put_u32(out, (uint32_t)(12 + 8 + jchunk.size() + 8 + bin.size()));
     put_u32(out, (uint32_t)jchunk.size());
@@ -295,10 +298,14 @@ bool replace_file(const char *path, const std::vector<uint8_t> &data, std::strin
 
 namespace daigltf {
 
-bool write_glb(const char *path, const Scene &scene, std::string *err) {
+std::vector<uint8_t> glb_bytes(const Scene &scene) {
     Blob blob;
     const std::string json = scene_json(blob, scene);
-    return replace_file(path, container(json, blob.bin), err);
+    return container(json, blob.bin);
+}
+
+bool write_glb(const char *path, const Scene &scene, std::string *err) {
+    return replace_file(path, glb_bytes(scene), err);
 }
 
 } // namespace daigltf
