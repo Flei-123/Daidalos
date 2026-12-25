@@ -216,6 +216,8 @@ void release_assets();
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
 void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
+// The bodies of a node and of everything under it: the whole object.
+void bodies_under(dai_node node, std::vector<dai_body> *out);
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();

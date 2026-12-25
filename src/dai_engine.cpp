@@ -12,6 +12,7 @@
 //   * this file contains NO physics library type. Look for a Talos include
 //     here: there is none, and there must never be one.
 
+#include "dai_query.h"
 #include "dai_world.hpp"
 
 #include <chrono>
@@ -241,6 +242,11 @@ dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *t) {
         full.friction_kinetic = surface.friction_kinetic;
         full.tire_grip = surface.tire_grip;
     }
+    w->terrain_heights.clear();
+    w->terrain = full;
+    w->terrain.heights = nullptr;
+    if (t) w->terrain_heights.assign(t->heights, t->heights + (size_t)t->samples * t->samples);
+    ++w->terrain_revision;
     if (w->phys->set_terrain(t ? &full : nullptr)) return DAI_OK;
     set_err(w, "terrain collision is not supported by this physics backend");
     return DAI_ERR_STATE;
@@ -590,10 +596,38 @@ dai_result dai_body_get(dai_world *w, dai_body b, dai_transform *out) {
 
 // ---- queries --------------------------------------------------------------
 
+namespace {
+
+struct RayQuery {
+    const dai_world *world;
+    const dai_ray_filter *filter;
+};
+
+bool ray_accepts(uint32_t slot, const void *user) {
+    const RayQuery *q = static_cast<const RayQuery *>(user);
+    if (slot >= q->world->slots.size() || !q->world->slots[slot].alive) return false;
+    const BodySlot &body = q->world->slots[slot];
+    if (q->filter->skip_sensors && body.desc.sensor) return false;
+    const dai_body id = pack(slot, body.generation);
+    for (uint32_t i = 0; i < q->filter->ignore_count; ++i)
+        if (q->filter->ignore[i] == id) return false;
+    return true;
+}
+
+}  // namespace
+
 int dai_raycast(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance, dai_ray_hit *out) {
+    return dai_raycast_filtered(w, from, dir, max_distance, nullptr, out);
+}
+
+int dai_raycast_filtered(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance,
+                         const dai_ray_filter *filter, dai_ray_hit *out) {
     if (!w || !out) return 0;
+    const RayQuery query{ w, filter };
+    RayFilter accept;
+    if (filter) accept = { &ray_accepts, &query };
     RayHit h;
-    if (!w->phys->raycast(from, dir, max_distance, h)) return 0;
+    if (!w->phys->raycast(from, dir, max_distance, accept, h)) return 0;
     out->distance = h.distance; out->point = h.point; out->normal = h.normal;
     out->body = (h.slot < w->slots.size() && w->slots[h.slot].alive)
               ? pack(h.slot, w->slots[h.slot].generation) : DAI_INVALID_BODY;

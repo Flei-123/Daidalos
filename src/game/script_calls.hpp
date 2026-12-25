@@ -1,0 +1,35 @@
+// The registry behind the scripts' native calls: one table per domain, each in
+// its own file, dispatched by game_api.cpp.
+#ifndef DAI_GAME_SCRIPT_CALLS_HPP
+#define DAI_GAME_SCRIPT_CALLS_HPP
+
+#include <cstddef>
+#include <vector>
+
+namespace daigame {
+
+struct CallArgs {
+    const char *text;
+    const double *values;
+    int count;
+    double at(int i) const { return i >= 0 && i < count ? values[i] : 0; }
+};
+
+// __game(name, text, ...numbers) answers a number,
+// __game_list(name, text, ...numbers) a list of them (empty: null).
+struct NumberCall { const char *name; double (*run)(const CallArgs &); };
+struct ListCall { const char *name; void (*run)(const CallArgs &, std::vector<double> *out); };
+
+struct CallTable {
+    const NumberCall *numbers = nullptr;
+    size_t number_count = 0;
+    const ListCall *lists = nullptr;
+    size_t list_count = 0;
+};
+
+CallTable session_calls();      // game.*, game_api.cpp
+CallTable query_calls();        // physics.*, game_script_query.cpp
+
+}  // namespace daigame
+
+#endif

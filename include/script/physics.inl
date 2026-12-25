@@ -1,0 +1,25 @@
+/* physics.*: questions about the world. Part of DAI_JS_PRELUDE. */
+R"JS(
+(function () {
+    var list = typeof __game_list === "function" ? __game_list : function () { return null; };
+
+    // [x, y, z], or anything with x, y and z (self.position).
+    function xyz(v) { return v.x === undefined ? v : [v.x, v.y, v.z]; }
+
+    // Nearest hit along direction, or null. `node` is null for what has none.
+    // options: ignore (a node or a list, each with its children), sensors
+    // (true: triggers stop the ray too).
+    function raycast(from, direction, maxDistance, options) {
+        var o = options || {}, a = xyz(from), d = xyz(direction);
+        var ignored = o.ignore === undefined || o.ignore === null ? [] : [].concat(o.ignore);
+        var args = ["raycast", "", a[0], a[1], a[2], d[0], d[1], d[2],
+                    maxDistance === undefined ? 1000 : maxDistance, o.sensors ? 0 : 1];
+        var hit = list.apply(null, args.concat(ignored.map(Number)));
+        if (!hit) return null;
+        return { node: hit[0] ? __wrapSelf(hit[0]) : null, distance: hit[1],
+                 point: [hit[2], hit[3], hit[4]], normal: [hit[5], hit[6], hit[7]] };
+    }
+
+    globalThis.physics = { raycast: raycast };
+})();
+)JS"

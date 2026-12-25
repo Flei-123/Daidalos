@@ -52,6 +52,15 @@ function frame() {
 }
 ```
 
+## `physics.*`: rays
+
+`physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the
+nearest hit `{node, point, normal, distance}` or `null`. `node` is `null` for
+a hit without one. `ignore` takes a node or a list; each counts with its
+children, so pass `self` to look out of your own body. Triggers are passed
+through unless `sensors: true`. Points are `[x, y, z]`. From C:
+`dai_raycast_filtered()` in `include/dai_query.h`.
+
 ## Playtest bot
 
 `playtest out=findings/` plays the scene three times: `goal` heads for

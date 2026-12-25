@@ -100,4 +100,15 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     dai_body_set_transform(state().world, b, t.position, t.rotation);
 }
 
+void bodies_under(dai_node node, std::vector<dai_body> *out) {
+    const State &g = state();
+    const dai_entity entity = g.sync ? dai_doc_sync_entity(g.sync, node) : 0;
+    const dai_body body = entity ? dai_scene_body(g.scene, entity) : 0;
+    if (body) out->push_back(body);
+    const uint32_t count = dai_doc_children(g.doc, node, nullptr, 0);
+    std::vector<dai_node> children(count);
+    if (count) dai_doc_children(g.doc, node, children.data(), count);
+    for (dai_node child : children) bodies_under(child, out);
+}
+
 }  // namespace daigame

@@ -307,6 +307,11 @@ function frame() {
 }
 ```
 
+## Rays
+
+`physics.raycast(from, direction, max, {ignore: self})` asks what is there
+(docs/GAME_API.md).
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over

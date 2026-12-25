@@ -34,6 +34,12 @@ struct RayHit {
     dai_vec3 normal{};
 };
 
+// Which bodies a ray may stop at. accept == nullptr: every one.
+struct RayFilter {
+    bool (*accept)(uint32_t slot, const void *user) = nullptr;
+    const void *user = nullptr;
+};
+
 struct ContactEvent {
     uint32_t slot_a = 0, slot_b = 0;
     dai_vec3 point{};
@@ -76,7 +82,8 @@ public:
     virtual void set_torque(uint32_t slot, dai_vec3 torque) = 0;
 
     // Queries. Trivially portable, which is exactly why they belong here.
-    virtual bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, RayHit &out) const = 0;
+    virtual bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, const RayFilter &filter,
+                         RayHit &out) const = 0;
 
     // Contacts of the last step, already sorted deterministically by the
     // backend. A threaded backend reports them in an arbitrary order;

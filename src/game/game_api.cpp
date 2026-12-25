@@ -1,5 +1,6 @@
 // What `game.*` in a behaviour does. One row per call in the table below.
 #include "game_state.hpp"
+#include "script_calls.hpp"
 
 #include <cstdio>
 #include <cstring>
@@ -58,26 +59,24 @@ void load_slot(const std::string &slot) {
         log("load '%s': the game has changed since it was saved", slot.c_str());
 }
 
-typedef double (*Call)(const char *text, const double *values);
-
-double request_save(const char *slot, const double *) {
-    if (slot_ok(slot)) state().run.save_request = slot;
+double request_save(const CallArgs &a) {
+    if (slot_ok(a.text)) state().run.save_request = a.text;
     return 0;
 }
 
-double request_load(const char *slot, const double *) {
-    if (slot_ok(slot)) state().run.load_request = slot;
+double request_load(const CallArgs &a) {
+    if (slot_ok(a.text)) state().run.load_request = a.text;
     return 0;
 }
 
-double request_restart(const char *, const double *) {
+double request_restart(const CallArgs &) {
     state().run.restart_request = true;
     return 0;
 }
 
-double has_save(const char *slot, const double *) {
+double has_save(const CallArgs &a) {
     std::string text;
-    return slot_ok(slot) && read_file(slot_file(slot), &text) ? 1 : 0;
+    return slot_ok(a.text) && read_file(slot_file(a.text), &text) ? 1 : 0;
 }
 
 void finish(Outcome outcome, const char *kind, const char *reason) {
@@ -88,44 +87,42 @@ void finish(Outcome outcome, const char *kind, const char *reason) {
     g.events.push_back(Event{ dai_current_tick(g.world), kind, reason, "", 0 });
 }
 
-double report_win(const char *reason, const double *) {
-    finish(Outcome::WON, "win", reason);
+double report_win(const CallArgs &a) {
+    finish(Outcome::WON, "win", a.text);
     return 0;
 }
 
-double report_lose(const char *reason, const double *) {
-    finish(Outcome::LOST, "lose", reason);
+double report_lose(const CallArgs &a) {
+    finish(Outcome::LOST, "lose", a.text);
     return 0;
 }
 
-double report_progress(const char *, const double *v) {
-    state().run.goal.progress = v[0] < 0 ? 0 : v[0] > 1 ? 1 : v[0];
+double report_progress(const CallArgs &a) {
+    state().run.goal.progress = a.at(0) < 0 ? 0 : a.at(0) > 1 ? 1 : a.at(0);
     return 0;
 }
 
-double set_player(const char *controls, const double *v) {
-    state().run.goal.player = (dai_node)(uint32_t)v[0];
-    state().run.goal.controls = controls;
+double set_player(const CallArgs &a) {
+    state().run.goal.player = (dai_node)(uint32_t)a.at(0);
+    state().run.goal.controls = a.text;
     return 0;
 }
 
-double set_objective(const char *, const double *v) {
-    state().run.goal.objective = (dai_node)(uint32_t)v[0];
+double set_objective(const CallArgs &a) {
+    state().run.goal.objective = (dai_node)(uint32_t)a.at(0);
     return 0;
 }
 
-double freeze(const char *, const double *v) { game_freeze((int)v[0]); return 0; }
-double shake(const char *, const double *v) { game_shake(v[0], (int)v[1]); return 0; }
-double burst(const char *preset, const double *v) {
-    game_burst(preset, dai_vec3{ (float)v[0], (float)v[1], (float)v[2] });
+double freeze(const CallArgs &a) { game_freeze((int)a.at(0)); return 0; }
+double shake(const CallArgs &a) { game_shake(a.at(0), (int)a.at(1)); return 0; }
+double burst(const CallArgs &a) {
+    game_burst(a.text, dai_vec3{ (float)a.at(0), (float)a.at(1), (float)a.at(2) });
     return 0;
 }
-double current_tick_value(const char *, const double *) { return (double)dai_current_tick(state().world); }
-double is_over(const char *, const double *) { return state().run.goal.outcome != Outcome::RUNNING ? 1 : 0; }
+double current_tick_value(const CallArgs &) { return (double)dai_current_tick(state().world); }
+double is_over(const CallArgs &) { return state().run.goal.outcome != Outcome::RUNNING ? 1 : 0; }
 
-struct Entry { const char *name; Call call; };
-
-const Entry CALLS[] = {
+const NumberCall CALLS[] = {
     { "save", request_save },         { "load", request_load },
     { "has", has_save },              { "restart", request_restart },
     { "win", report_win },            { "lose", report_lose },
@@ -135,17 +132,50 @@ const Entry CALLS[] = {
     { "tick", current_tick_value },   { "over", is_over },
 };
 
-double game_call(const char *name, const char *text, const double *values, int, void *) {
-    for (const Entry &entry : CALLS)
-        if (std::strcmp(entry.name, name) == 0) return entry.call(text, values);
+// Domains register here; see script_calls.hpp.
+CallTable (*const TABLES[])() = { session_calls, query_calls };
+
+template <typename Entry>
+const Entry *find_call(const Entry *entries, size_t count, const char *name) {
+    for (size_t i = 0; i < count; ++i)
+        if (std::strcmp(entries[i].name, name) == 0) return &entries[i];
+    return nullptr;
+}
+
+double game_call(const char *name, const char *text, const double *values, int count, void *) {
+    for (auto table : TABLES) {
+        const CallTable t = table();
+        if (const NumberCall *call = find_call(t.numbers, t.number_count, name))
+            return call->run(CallArgs{ text, values, count });
+    }
     return 0;
 }
 
-const dai_script_game_host g_game_host = { game_call, nullptr };
+const double *game_list(const char *name, const char *text, const double *values, int count,
+                        int *size, void *) {
+    static std::vector<double> answer;      // valid until the next call
+    answer.clear();
+    for (auto table : TABLES) {
+        const CallTable t = table();
+        if (const ListCall *call = find_call(t.lists, t.list_count, name))
+            call->run(CallArgs{ text, values, count }, &answer);
+    }
+    *size = (int)answer.size();
+    return answer.data();
+}
+
+const dai_script_game_host g_game_host = { game_call, nullptr, game_list };
 
 }  // namespace
 
 const dai_script_game_host *game_host() { return &g_game_host; }
+
+CallTable session_calls() {
+    CallTable table;
+    table.numbers = CALLS;
+    table.number_count = sizeof(CALLS) / sizeof(CALLS[0]);
+    return table;
+}
 const Goal &goal() { return state().run.goal; }
 
 // Saving and loading happen between two ticks, never under a running script.

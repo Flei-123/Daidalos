@@ -19,6 +19,7 @@ from agent_kit import kit_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
+from agent_rays import rays_checks
 from agent_sound import sound_checks
 from agent_tools import tool_checks
 from agent_vehicle import vehicle_checks
@@ -366,6 +367,7 @@ def main():
         area_lamp_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
+        rays_checks(dai, check, tmp)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

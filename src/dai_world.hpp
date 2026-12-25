@@ -16,6 +16,11 @@ struct dai_world {
 
     dai::IPhysicsBackend *phys = nullptr;
 
+    // The terrain as last set, kept for queries the backend cannot answer.
+    std::vector<float> terrain_heights;
+    dai_terrain_shape  terrain{};           // .heights is not kept
+    uint64_t           terrain_revision = 0;
+
     std::vector<dai::BodySlot> slots;
     uint32_t                   live_bodies = 0;
 
