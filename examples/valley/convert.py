@@ -1,7 +1,8 @@
 """The laser scan of the Gosausee valley as files a scene can name.
 
 heights.png  4097 x 4097 samples of 16 bit, 15.7 km square, metres above the lake
-trees.txt    one line per crown the scan has seen: x y z yaw scale
+weights.png  what covers the ground: meadow, rock, gravel, floor of the forest
+spruce_*.txt one line per crown the scan has seen (tools/spruce_wood.py)
 
 East is +x, south is +z, (0, 0, 0) lies on the lake. The scan holds the surface
 of the lake and not its bed, so the bed is made up: it falls away from the shore.
@@ -9,8 +10,9 @@ of the lake and not its bed, so the bed is made up: it falls away from the shore
 import os
 
 import numpy as np
-from heights_png import write_heights
 from scipy import ndimage
+from spruce_wood import write_places
+from terrain_png import write_heights, write_weights
 
 SAMPLES = 4097
 SIZE = 15700.0
@@ -21,8 +23,12 @@ LAKE_TOLERANCE = 0.4                    # metres the scanned surface differs fro
 BED_SLOPE, BED_DEPTH = 0.3, 40.0
 LOWEST_TREE, HIGHEST_TREE = 4.0, 46.0   # metres of crown above the ground
 CROWN = 7                               # metres in which only one top counts
-MODEL_HEIGHT = 6.4                      # of examples/models/conifer.json
-ROOTED = 0.15                           # metres below the ground, for slopes
+SHIFT = 1.0                             # metres surface and terrain may lie apart sideways in the scan
+STANDS = 2.0                            # metres of crown above which the ground counts as wooded
+ROCK_SLOPE = (38, 50)                   # degrees between which it takes over
+SCREE_SLOPE = (27, 34)
+ROCK_HEIGHT = (650, 1150)               # metres above the lake between which plants give up
+SHORE = 1.2                             # metres above the water that waves and high water keep bare
 
 
 def sampled(window, cell, east, north):
@@ -70,27 +76,72 @@ def on_triangles(heights, x, z):
     return np.where(fx + fz <= 1, a + (b - a) * fx + (c - a) * fz, d + (c - d) * (1 - fx) + (b - d) * (1 - fz))
 
 
-def trees(dem, heights):
-    surface = np.load(os.path.join(dem, "surface_near.npy"))
-    crown = np.nan_to_num(surface - np.load(os.path.join(dem, "ground_near.npy")))
+def ramp(low, high, value):
+    return np.clip((value - low) / (high - low), 0, 1)
+
+
+def steepness(heights, spacing):
+    """Metres of climb per metre."""
+    return np.hypot(*np.gradient(heights, spacing))
+
+
+def crowns(dem):
+    """Metres of what stands on the ground. On a wall a metre sideways is several metres up: not a tree."""
+    ground_near = np.load(os.path.join(dem, "ground_near.npy"))
+    error = SHIFT * steepness(np.nan_to_num(ground_near), NEAR_CELL)
+    crown = np.nan_to_num(np.load(os.path.join(dem, "surface_near.npy")) - ground_near)
+    return np.where(crown > LOWEST_TREE + error, crown, 0)
+
+
+def trees(crown, heights):
+    """x, ground, z and height of every tree."""
     smooth = ndimage.gaussian_filter(crown, 1.0)
     top = (smooth == ndimage.maximum_filter(smooth, size=CROWN)) & (crown > LOWEST_TREE) & (crown < HIGHEST_TREE)
     row, column = np.nonzero(top)
     x, z = WEST + (column + 0.5) * NEAR_CELL - LAKE[0], LAKE[1] - (NORTH - (row + 0.5) * NEAR_CELL)
     y = on_triangles(heights, x, z)
     dry = y > 0.3
-    yaw = np.random.default_rng(1).uniform(0, 360, len(x))
-    return np.stack([x, y - ROOTED, z, yaw, crown[row, column] / MODEL_HEIGHT], axis=1)[dry]
+    return x[dry], y[dry], z[dry], crown[row, column][dry]
+
+
+def wooded(crown):
+    """Share of each terrain sample under trees, NaN where only the coarse scan reaches."""
+    share = ndimage.gaussian_filter((crown > STANDS).astype(np.float32), 3)
+    steps = np.linspace(0, SIZE, SAMPLES)
+    east, north = np.meshgrid(WEST + steps, NORTH - steps)
+    row, column = (NORTH - north) / NEAR_CELL - 0.5, (east - WEST) / NEAR_CELL - 0.5
+    return ndimage.map_coordinates(share, [row, column], order=1, mode="constant", cval=np.nan)
+
+
+def cover(heights, wood):
+    """Shares of the four layers."""
+    slope = np.degrees(np.arctan(steepness(heights, SIZE / (SAMPLES - 1))))
+    high = ramp(*ROCK_HEIGHT, heights)
+    rock = np.maximum(ramp(*ROCK_SLOPE, slope), high * ramp(5, 20, slope))
+    # what falls off a wall lies below it
+    under_walls = ramp(0.1, 0.4, ndimage.gaussian_filter(rock, 12))
+    scree = (1 - rock) * ramp(*SCREE_SLOPE, slope) * under_walls
+    shore = (1 - rock) * (1 - ramp(0.5 * SHORE, SHORE, heights))
+    gravel = np.maximum(scree, shore)
+    # outside of the fine scan trees grow wherever they can
+    floor = np.where(np.isnan(wood), 1 - ramp(500, 800, heights), ramp(0.1, 0.5, np.nan_to_num(wood)))
+    # rock shows between trees only where hardly any stand
+    rock = rock * (1 - 0.6 * floor)
+    gravel = np.minimum(gravel * (1 - floor), 1 - rock)
+    floor = np.minimum(floor, 1 - rock - gravel)
+    return np.stack([1 - rock - gravel - floor, rock, gravel, floor], axis=-1)
 
 
 def convert(dem, folder):
-    """Writes both files and returns the props of the terrain node."""
+    """Writes the files and returns the props of the terrain node."""
     heights = dig_lake(ground(dem))
+    crown = crowns(dem)
     metres = write_heights(os.path.join(folder, "heights.png"), heights)
-    places = trees(dem, heights)
-    np.savetxt(os.path.join(folder, "trees.txt"), places, "%.2f %.2f %.2f %.0f %.3f", header="x y z yaw scale")
-    print("heights %s, %d trees" % (metres, len(places)))
-    return dict(metres, **{"terrain.heights": "land/heights.png", "terrain.size": SIZE})
+    write_weights(os.path.join(folder, "weights.png"), cover(heights, wooded(crown)))
+    write_places(folder, *trees(crown, heights))
+    print("heights %s" % metres)
+    return dict(metres, **{"terrain.heights": "land/heights.png", "terrain.weights": "land/weights.png",
+                           "terrain.size": SIZE})
 
 
 def middle():

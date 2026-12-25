@@ -49,7 +49,11 @@ struct Selection {
 void select(const Grid &g, const Tree &t, const Selection &s, std::vector<Node> *out);
 
 // samples * samples * 4 bytes, see dai_terrain_desc::weights.
-std::vector<uint8_t> auto_weights(const Grid &g, float shore_height);
+struct WeightRules {
+    float shore_height;
+    float rock_from, rock_full;     // degrees of slope, both 0 -> 35 and 51
+};
+std::vector<uint8_t> auto_weights(const Grid &g, const WeightRules &rules);
 
 // Tileable value noise, `size` x `size` RGBA; each channel its own octave.
 std::vector<uint8_t> detail_noise(uint32_t size);

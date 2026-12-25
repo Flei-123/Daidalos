@@ -21,6 +21,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
 - `sky.glsl`, `painted_sky.glsl` - the sky colour (sky pass and reflections); a painted dawn
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`
-- `alpine_ground.glsl` - broken rock with snow on its ledges, for `terrain.frag`
+- `broken_rock.glsl` - walls, blocks and ledges of a mountain, for `terrain.frag`
+- `ground_maps.glsl` - pictures of the terrain's layers at a size that suits the distance, for `terrain.frag`
 - `water.glsl` - water uniforms, mirrors `WaterUBO`
 - `waves.glsl`, `water_mirror.glsl` - waves of a lake, and what they mirror of the scene

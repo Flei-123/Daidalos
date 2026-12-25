@@ -21,6 +21,8 @@ typedef struct dai_scatter_place {
     float    yaw;           /* radians                                        */
     float    scale;
     float    tint;          /* multiplies the colour, 1 = as the material says */
+    float    width;         /* x and z times this, on top of the scale, 0 -> 1 */
+    float    lean_x, lean_z;    /* radians the top leans towards +x and +z     */
 } dai_scatter_place;
 
 typedef struct dai_scatter_desc {

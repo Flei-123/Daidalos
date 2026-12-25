@@ -210,12 +210,14 @@ static void check_rules() {
 
 static void check_places() {
     std::printf("[5] places\n");
-    const std::string good = "# x y z yaw scale\n1 2 3 90 1.5\n\n  -4 0 2.5  # one without a turn\n";
+    const std::string good = "# x y z yaw scale width lean\n1 2 3 90 1.5 0.8 0 180\n\n  -4 0 2.5  # one without a turn\n";
     std::vector<dai_scatter_place> places;
     std::string error;
     CHECK(read_places(good.c_str(), good.size(), { 10, 0, 0 }, 0, &places, &error) && places.size() == 2, "%s", error.c_str());
     CHECK(places.size() == 2 && places[0].position.x == 11 && std::fabs(places[0].yaw - 1.5708f) < 1e-3f &&
           places[0].scale == 1.5f && places[1].scale == 1 && places[1].tint == 1, "values");
+    CHECK(places.size() == 2 && places[0].width == 0.8f && std::fabs(places[0].lean_z - 3.1416f) < 1e-3f &&
+          places[1].width == 1 && places[1].lean_x == 0, "width and lean");
     const std::string bad = "1 2 3\n4 five 6\n";
     CHECK(!read_places(bad.c_str(), bad.size(), {}, 0, &places, &error) && error.find("line 2") == 0, "%s", error.c_str());
 }

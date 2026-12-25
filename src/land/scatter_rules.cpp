@@ -67,7 +67,7 @@ std::vector<dai_scatter_place> scatter_by_rule(const ScatterRules &rules, const 
             dai_vec3 p{ middle.x + from_x, middle.y, middle.z + from_z };
             if (!allowed(rules, ground, &p)) continue;
             const float yaw = dice.between(0, FULL_TURN), scale = dice.between(rules.smallest, rules.largest);
-            out.push_back({ p, yaw, scale, stray(&dice, rules.tint) });
+            out.push_back({ p, yaw, scale, stray(&dice, rules.tint), 1, 0, 0 });
         }
     return out;
 }
@@ -83,13 +83,14 @@ bool read_places(const char *text, size_t size, dai_vec3 node, float tint, std::
         at = end + 1;
         ++line_number;
         if (line.find_first_not_of(" \t\r") == std::string::npos) continue;
-        float x = 0, y = 0, z = 0, yaw = 0, scale = 1;
-        if (std::sscanf(line.c_str(), "%f %f %f %f %f", &x, &y, &z, &yaw, &scale) < 3) {
-            *error = "line " + std::to_string(line_number) + ": expected x y z yaw scale";
+        float x = 0, y = 0, z = 0, yaw = 0, scale = 1, width = 1, lean_x = 0, lean_z = 0;
+        if (std::sscanf(line.c_str(), "%f %f %f %f %f %f %f %f", &x, &y, &z, &yaw, &scale, &width, &lean_x, &lean_z) < 3) {
+            *error = "line " + std::to_string(line_number) + ": expected x y z yaw scale width lean_x lean_z";
             return false;
         }
         Dice dice(line_number, 0, 0);
-        out->push_back({ { node.x + x, node.y + y, node.z + z }, yaw / 360.0f * FULL_TURN, scale, stray(&dice, tint) });
+        out->push_back({ { node.x + x, node.y + y, node.z + z }, yaw / 360.0f * FULL_TURN, scale, stray(&dice, tint),
+                         width, lean_x / 360.0f * FULL_TURN, lean_z / 360.0f * FULL_TURN });
     }
     if (out->size() <= MAX_PLACES) return true;
     *error = std::to_string(out->size()) + " places, " + std::to_string(MAX_PLACES) + " at most";

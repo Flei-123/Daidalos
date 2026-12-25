@@ -75,15 +75,28 @@ float chance(const dai_scatter_place &p) {
 
 float length(const dai_vec3 &v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
 
+float width_of(const dai_scatter_place &p) { return p.width > 0.0f ? p.width : 1.0f; }
+// Of a sphere around the copy, for a model of radius 1.
+float reach_of(const dai_scatter_place &p) { return fabsf(p.scale) * fmaxf(width_of(p), 1.0f); }
+
+// First the turn around the trunk, then the lean.
 dai_quat turned(const dai_scatter_place &p, const dai_quat &q) {
     const float s = sinf(p.yaw * 0.5f), c = cosf(p.yaw * 0.5f);     // (0, s, 0, c) * q
-    return dai_quat{ c * q.x + s * q.z, c * q.y + s * q.w, c * q.z - s * q.x, c * q.w - s * q.y };
+    const dai_quat t{ c * q.x + s * q.z, c * q.y + s * q.w, c * q.z - s * q.x, c * q.w - s * q.y };
+    const float lean = sqrtf(p.lean_x * p.lean_x + p.lean_z * p.lean_z);
+    if (lean == 0.0f) return t;
+    const float a = sinf(lean * 0.5f) * p.lean_z / lean, b = -sinf(lean * 0.5f) * p.lean_x / lean, w = cosf(lean * 0.5f);
+    return dai_quat{ a * t.w - b * t.y + w * t.x, b * t.x - a * t.z + w * t.y,      // (a, 0, b, w) * t
+                     a * t.y + b * t.w + w * t.z, w * t.w - a * t.x - b * t.z };
 }
 
 dai_vec3 placed(const dai_scatter_place &p, const dai_vec3 &v) {
-    const float s = sinf(p.yaw), c = cosf(p.yaw);
-    return dai_vec3{ p.position.x + (c * v.x + s * v.z) * p.scale, p.position.y + v.y * p.scale,
-                     p.position.z + (c * v.z - s * v.x) * p.scale };
+    const float wide = p.scale * width_of(p);
+    const dai_vec3 u{ v.x * wide, v.y * p.scale, v.z * wide };
+    const dai_quat q = turned(p, { 0, 0, 0, 1 });
+    const dai_vec3 t{ 2 * (q.y * u.z - q.z * u.y), 2 * (q.z * u.x - q.x * u.z), 2 * (q.x * u.y - q.y * u.x) };
+    return dai_vec3{ p.position.x + u.x + q.w * t.x + q.y * t.z - q.z * t.y, p.position.y + u.y + q.w * t.y + q.z * t.x - q.x * t.z,
+                     p.position.z + u.z + q.w * t.z + q.x * t.y - q.y * t.x };
 }
 
 dai_render_instance instance_of(const dai_renderer *r, const dai_scatter_place &p, const dai_render_part &part,
@@ -91,7 +104,8 @@ dai_render_instance instance_of(const dai_renderer *r, const dai_scatter_place &
     dai_render_instance in = dai_render_instance_default();
     in.position = placed(p, part.position);
     in.rotation = turned(p, part.rotation);
-    in.scale = dai_vec3{ part.scale.x * p.scale, part.scale.y * p.scale, part.scale.z * p.scale };
+    const float wide = p.scale * width_of(p);
+    in.scale = dai_vec3{ part.scale.x * wide, part.scale.y * p.scale, part.scale.z * wide };
     in.color = dai_vec3{ p.tint, p.tint, p.tint };
     in.mesh = mesh;
     in.material = part.material < r->materials.size() ? part.material : 0;
@@ -118,7 +132,7 @@ Cell cell_around(const std::vector<dai_scatter_place> &places, uint32_t first, u
         const dai_vec3 &p = places[i].position;
         lo = { fminf(lo.x, p.x), fminf(lo.y, p.y), fminf(lo.z, p.z) };
         hi = { fmaxf(hi.x, p.x), fmaxf(hi.y, p.y), fmaxf(hi.z, p.z) };
-        largest = fmaxf(largest, fabsf(places[i].scale));
+        largest = fmaxf(largest, reach_of(places[i]));
     }
     const dai_vec3 half{ (hi.x - lo.x) * 0.5f, (hi.y - lo.y) * 0.5f, (hi.z - lo.z) * 0.5f };
     return { { lo.x + half.x, lo.y + half.y, lo.z + half.z }, length(half) + largest * model_radius, first, count };
@@ -283,7 +297,7 @@ ScatterPick pick(dai_renderer *r, ScatterView view, const Frustum *frustum, Coun
         for (const Cell &cell : s.cells) {
             if (!holds(cell.middle, cell.radius)) continue;
             for (uint32_t i = cell.first; i < cell.first + cell.count; ++i)
-                if (holds(s.places[i].position, s.radius * fabsf(s.places[i].scale))) picker.take(i);
+                if (holds(s.places[i].position, s.radius * reach_of(s.places[i]))) picker.take(i);
         }
         picker.finish(&out, count);
     }
@@ -294,7 +308,8 @@ bool sound(const dai_scatter_desc *d) {
     if (!d || !d->places || !d->count || !d->parts || !d->part_count) return false;
     return std::all_of(d->places, d->places + d->count, [](const dai_scatter_place &p) {
         return std::isfinite(p.position.x) && std::isfinite(p.position.y) && std::isfinite(p.position.z) &&
-               std::isfinite(p.yaw) && std::isfinite(p.scale);
+               std::isfinite(p.yaw) && std::isfinite(p.scale) && std::isfinite(p.width) &&
+               std::isfinite(p.lean_x) && std::isfinite(p.lean_z);
     });
 }
 
@@ -326,7 +341,7 @@ void vk_scatter_append(dai_renderer *r, const ScatterPick &pick, std::vector<Dra
             if (!b.views.empty()) place.yaw = rule.bearing(place.position);
             dai_render_instance in = instance_of(r, place, part, b.mesh);
             if (!b.views.empty()) in.uv_offset.x = (float)b.views[i] / (float)(s.far_views + 1);
-            const float scale = place.scale;
+            const float scale = place.scale * width_of(place);
             in.position = dai_vec3{ in.position.x + shift.x * scale, in.position.y + shift.y * scale, in.position.z + shift.z * scale };
             if (b.fading) in.flags |= b.patterns[i];
             dst[(*written)++] = in;

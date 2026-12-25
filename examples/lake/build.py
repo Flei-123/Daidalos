@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 import convert  # noqa: E402
 from project_builder import ProjectBuilder  # noqa: E402
+from spruce_wood import SPRUCES  # noqa: E402
 
 PROJECT = os.path.join(HERE, "project")
 WATER_LEVEL = 0.3
@@ -21,7 +22,7 @@ MARK = 66.0         # metres high
 
 SURROUNDINGS = ("sky=0.060,0.100,0.200 ground=0.024,0.040,0.080 ambient=1 exposure=1 fog=0 "
                 "fog_color=0.016,0.032,0.072 ground_fog=0.0032 ground_fog_height=6 shadow_extent=3500")
-GROUND = [("snow", (0.84, 0.88, 0.95), 7, 0.9), ("rock", (0.14, 0.14, 0.15), 21, 0.9)]
+LIMESTONE = ("limestone", (0.342, 0.332, 0.332), 21, 0.95)
 
 # Radiance over the sine of the height. The summit stands at 0.20, the wide picture ends near 0.33.
 SUNRISE = ("0:1.9,0.242,0.0751;0.165:1.9,0.308,0.13;0.196:1.6,0.345,0.179;0.216:0.82,0.25,0.177;"
@@ -37,14 +38,15 @@ PIECES = {"light": ((0.0, 0.340, 0.900), (0.110, 0.560, 1.25)), "dark": ((0.0, 0
 
 
 def add_land(lake, terrain):
-    snow, rock = lake.grounds(GROUND).split(";")
+    # Snow hides what else grows here, so all of it is rock, also where it is level.
     lake.add("Valley", kind="terrain", position=convert.middle(),
-             props=dict(terrain, **{"terrain.layers": ";".join([snow, rock, snow, snow]), "terrain.detail": 500,
-                                    "terrain.alpine": 1, "terrain.lowSnow": 0.35}))
+             props=dict(terrain, **{"terrain.layers": ";" + lake.grounds([LIMESTONE]), "terrain.detail": 500,
+                                    "terrain.rockFull": 1, "terrain.relief": 1, "terrain.stains": 0.95,
+                                    "terrain.snow": 1, "terrain.lowSnow": 0.35}))
     lake.add("Lake", kind="water", position=[0, WATER_LEVEL, -735], size=[2400, 0, 1830],
              props={"water.color": [0.004, 0.012, 0.018], "water.deepColor": [0.0012, 0.0044, 0.0070],
                     "water.waveStrength": 0.3, "water.gusts": 1, "water.flow": [0.05, 0, 0.42]})
-    for name in convert.SPRUCES:
+    for name in SPRUCES:
         lake.add(name.capitalize(), kind="scatter",
                  props={"node.asset": "models/%s_snow.glb" % name, "scatter.places": "land/%s.txt" % name,
                         "scatter.tint": 0.3})
@@ -87,7 +89,7 @@ def add_boat(lake):
 def main(wallpaper):
     lake = ProjectBuilder(PROJECT, "scenes/lake.daidalos")
     terrain = convert.convert(wallpaper, lake.folder("land"))
-    lake.models(["spruce/%s_snow" % name for name in convert.SPRUCES] + ["lake/glass_x", "lake/rowing_boat"])
+    lake.models(["spruce/%s_snow" % name for name in SPRUCES] + ["lake/glass_x", "lake/rowing_boat"])
     add_land(lake, terrain)
     add_dawn(lake)
     add_mark(lake)

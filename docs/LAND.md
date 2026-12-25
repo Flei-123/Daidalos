@@ -39,12 +39,14 @@ The node stands in the middle of a square ground; rotation and scale do nothing.
 | `terrain.heights` | file under `assets/`: a grey `.png`, best with 16 bit, or `.r32`, square rows of 32 bit floats in metres. A picture that is not square is stretched over the square. Up to 4097 samples per side count |
 | `terrain.size` | metres per side; 0 = 1 m per sample |
 | `terrain.low`, `terrain.high` | metres above the node of black and white (`.png`) |
-| `terrain.layers` | up to four `.daimat`, `;` between them: flat ground, steep rock, shore, patches. Of each count colour, base colour map, roughness and `triplanar_scale` as metres per repeat |
+| `terrain.layers` | up to four `.daimat`, `;` between them: flat ground, steep rock, shore, patches. Of each count colour, base colour map, roughness and `triplanar_scale` as metres per repeat, at `high` and `ultra` also normal map, `normal_strength` and occlusion/roughness map. Colour multiplies the picture |
 | `terrain.weights` | RGBA `.png`, one channel per layer; empty = by slope, height above the water and chance |
 | `terrain.detail` | metres drawn at full detail, 0 = 96 samples |
-| `terrain.alpine` | 1 = broken rock with snow on its ledges instead of the layers, at `high` and `ultra` (docs/RENDERING.md) |
-| `terrain.rockLight`, `terrain.rockDark`, `terrain.snow` | its colours, linear; 0 = limestone, slate, white |
-| `terrain.relief`, `terrain.ledge` | how rugged (0 = 1), and how level a ledge must be to hold snow (0 = 0.92) |
+| `terrain.rockFrom`, `terrain.rockFull` | degrees of slope at which rock begins and is all, without a weights file; both 0 = 35 and 51 |
+| `terrain.relief`, `terrain.stains` | the rock layer as a mountain wall: how rugged (0 = smooth, 1 = limestone), how dark its clefts and water streaks (0..1). Relief at `high` and `ultra` |
+| `terrain.ledge` | up part of the normal that makes a ledge, 0 = 0.92 |
+| `terrain.growth`, `terrain.growthTo` | how much of the ledges the fourth layer covers, 0..1, and the world height above which nothing grows (0 = anywhere) |
+| `terrain.snow`, `terrain.snowColor` | 0 = none .. 1 on everything that is level enough, on every layer and at every quality; colour 0 = white |
 | `terrain.snowFrom`, `terrain.snowFull`, `terrain.lowSnow` | world heights between which the snow grows (both 0 = 180 and 520), and how much lies below, 0..1 |
 | `rigidbody.friction`, `rigidbody.surface` | of the ground |
 
@@ -56,8 +58,7 @@ Changing the file, its size or its height reads it again: not for a track.
 with distance, so 4097 samples over 16 km cost what a garden costs, and the
 ground has no seams. Without a `camera.far` the camera sees as far as the
 terrain reaches. Give it a `camera.near` of 0.5 to 1, otherwise far shores
-flicker, and let `fog` in the environment separate the ridges: 0.00005 for clear
-mountain air.
+flicker, and separate the ridges with a node `air`: `air.haze` 0.0001 is a clear morning.
 
 ## Water
 
@@ -83,7 +84,7 @@ Many copies of the model in `node.asset`.
 
 | Property | |
 |---|---|
-| `scatter.places` | file under `assets/`: lines `x y z yaw scale`, relative to the node, yaw in degrees, `#` for comments. Empty = by the rules below |
+| `scatter.places` | file under `assets/`: lines `x y z yaw scale width lean_x lean_z`, relative to the node; `width` widens on top of `scale`, `lean_x` tips the top towards +x, angles in degrees. What is missing behind `z` changes nothing, `#` for comments. Empty = by the rules below |
 | `scatter.density` | copies per hectare (100 x 100 m). A spruce forest has 300 to 600 |
 | `scatter.size` | `[x,0,z]` metres around the node, 0 = all of the terrain |
 | `scatter.slope` | degrees, none on steeper ground |
@@ -160,6 +161,6 @@ never an obstacle (`inside`).
 Example with a real lake, its mountains and 95 000 trees: `examples/valley`.
 
 In C: `dai_render_terrain`, `dai_render_water` (dai_render.h),
-`dai_render_scatter_create` (dai_scatter.h), `dai_render_alpine_ground`
-(dai_alpine.h), `dai_render_painted_sky` (dai_sky.h), `dai_render_air` (dai_air.h), `dai_world_set_terrain`
+`dai_render_scatter_create` (dai_scatter.h), `dai_render_ground_look`
+(dai_ground.h), `dai_render_painted_sky` (dai_sky.h), `dai_render_air` (dai_air.h), `dai_world_set_terrain`
 (daidalos.h). The game session (`src/game/game_land.cpp`) calls them for a scene.

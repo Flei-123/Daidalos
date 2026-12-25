@@ -140,7 +140,10 @@ void select(const Grid &g, const Tree &t, const Selection &s, std::vector<Node> 
         for (uint32_t x = 0; x < t.side[top]; ++x) descend(g, t, s, top, x, z, out);
 }
 
-std::vector<uint8_t> auto_weights(const Grid &g, float shore_height) {
+std::vector<uint8_t> auto_weights(const Grid &g, const WeightRules &rules) {
+    const bool usual = rules.rock_from == 0.0f && rules.rock_full == 0.0f;
+    const auto climb = [](float degrees) { return std::tan(std::fmin(degrees, 89.0f) * 3.14159265f / 180.0f); };
+    const float rock_from = climb(usual ? 35.0f : rules.rock_from), rock_full = climb(usual ? 51.0f : rules.rock_full);
     std::vector<uint8_t> out((size_t)g.samples * g.samples * 4);
     daipar::for_rows((int)g.samples, [&](int row) {
         const uint32_t z = (uint32_t)row;
@@ -148,8 +151,8 @@ std::vector<uint8_t> auto_weights(const Grid &g, float shore_height) {
             float dx = at(g, x + 1, z) - at(g, (int)x - 1, z), dz = at(g, x, z + 1) - at(g, x, (int)z - 1);
             float slope = std::sqrt(dx * dx + dz * dz) / (2.0f * g.spacing);
             float height = g.origin[1] + at(g, x, z);
-            float rock = ramp(0.7f, 1.25f, slope);
-            float shore = (1.0f - rock) * (1.0f - ramp(0.4f, 1.8f, height - shore_height));
+            float rock = ramp(rock_from, std::fmax(rock_full, rock_from + 1e-3f), slope);
+            float shore = (1.0f - rock) * (1.0f - ramp(0.4f, 1.8f, height - rules.shore_height));
             float patch = ramp(0.45f, 0.65f, tile_noise(x * g.spacing / 11.0f, z * g.spacing / 11.0f, 4096, 5));
             float other = (1.0f - rock - shore) * patch;
             const float w[4] = { 1.0f - rock - shore - other, rock, shore, other };

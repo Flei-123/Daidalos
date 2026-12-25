@@ -318,7 +318,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
                   | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
-                  | (vk_alpine_ground_active(r) ? SCENE_ALPINE : 0);
+                  | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0);
     if (vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;

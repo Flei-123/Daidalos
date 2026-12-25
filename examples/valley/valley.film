@@ -3,7 +3,7 @@
 size 1920x1080
 fps 30
 scene scenes/valley.daidalos
-effects quality=high
+effects quality=high tone_curve=neutral
 
 shot flight 0 12 fade_in=0.6 fade_out=0.8
   cam.eye 30,3,20 240,7,165 470,20,330 720,60,500 ease=smooth

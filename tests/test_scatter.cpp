@@ -62,7 +62,7 @@ static std::vector<dai_scatter_place> field(int side, float apart) {
     for (int z = 0; z < side; ++z)
         for (int x = 0; x < side; ++x)
             places.push_back({ { ((float)x - side * 0.5f) * apart, 0, -(float)z * apart }, 0.7f * (float)(x + z),
-                               0.8f + 0.1f * (float)(x % 5), 1 });
+                               0.8f + 0.1f * (float)(x % 5), 1, 1, 0, 0 });
     return places;
 }
 
@@ -83,19 +83,33 @@ static dai_scatter plant(dai_renderer *r, const std::vector<dai_scatter_place> &
     return dai_render_scatter_create(r, &d);
 }
 
+static dai_quat product(const dai_quat &a, const dai_quat &b) {
+    return { a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
+}
+static dai_vec3 rotated(const dai_quat &q, const dai_vec3 &v) {
+    const dai_quat p = product(product(q, { v.x, v.y, v.z, 0 }), { -q.x, -q.y, -q.z, q.w });
+    return { p.x, p.y, p.z };
+}
+
 static void check_same_as_instances(dai_renderer *r, const std::vector<dai_render_part> &parts) {
     std::printf("[1] a scatter against instances\n");
-    const std::vector<dai_scatter_place> places = field(6, 4);
+    std::vector<dai_scatter_place> places = field(6, 4);
+    for (size_t i = 0; i < places.size(); ++i) {
+        places[i].width = 0.7f + 0.2f * (float)(i % 4);
+        (i % 2 ? places[i].lean_x : places[i].lean_z) = 0.06f * (float)(i % 5);
+    }
     std::vector<dai_render_instance> one_by_one;
     for (const dai_scatter_place &p : places)
         for (const dai_render_part &piece : parts) {
             dai_render_instance in = dai_render_instance_default();
-            const float s = std::sin(p.yaw), c = std::cos(p.yaw);
-            const dai_vec3 v = piece.position;
-            in.position = { p.position.x + (c * v.x + s * v.z) * p.scale, p.position.y + v.y * p.scale,
-                            p.position.z + (c * v.z - s * v.x) * p.scale };
-            in.rotation = { 0, std::sin(p.yaw / 2), 0, std::cos(p.yaw / 2) };
-            in.scale = { piece.scale.x * p.scale, piece.scale.y * p.scale, piece.scale.z * p.scale };
+            const float wide = p.scale * p.width;
+            // Only one of the two leans at a time: around -z towards +x, around +x towards +z.
+            const dai_quat lean{ std::sin(p.lean_z / 2), 0, -std::sin(p.lean_x / 2), std::cos((p.lean_x + p.lean_z) / 2) };
+            in.rotation = product(lean, { 0, std::sin(p.yaw / 2), 0, std::cos(p.yaw / 2) });
+            const dai_vec3 at = rotated(in.rotation, { piece.position.x * wide, piece.position.y * p.scale, piece.position.z * wide });
+            in.position = { p.position.x + at.x, p.position.y + at.y, p.position.z + at.z };
+            in.scale = { piece.scale.x * wide, piece.scale.y * p.scale, piece.scale.z * wide };
             in.mesh = piece.mesh;
             in.material = piece.material;
             in.color = { 1, 1, 1 };
@@ -241,7 +255,7 @@ static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &pa
     // the copy stands outside the picture, only its shadow falls into it
     look(r, { 0, 12, 0.1f }, { 0, 0, 0 });
     const std::vector<uint8_t> bright = picture(r, { floor });
-    const dai_scatter_place one{ { 9, 0, 0 }, 0, 2, 1 };
+    const dai_scatter_place one{ { 9, 0, 0 }, 0, 2, 1, 1, 0, 0 };
     int itself = 0;
     for (const float far_distance : { 1000.0f, 0.001f }) {     // as itself and as a card
         const dai_scatter s = plant(r, { one }, parts, &card, far_distance);

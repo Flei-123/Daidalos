@@ -1,5 +1,6 @@
 """What the build scripts of the example projects share (examples/valley, examples/lake)."""
 import os
+import shutil
 import sys
 
 from dai_mcp import ROOT, Engine
@@ -42,11 +43,21 @@ class ProjectBuilder:
             if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(source):
                 self.order("model.build", recipe=source, out=out)
 
+    def library(self, licences):
+        """Fetches the photographed materials a licence list names, as far as they are missing."""
+        shutil.copy(licences, os.path.join(self.folder("library"), "licences.json"))
+        self.order("asset.restore", project=self.project)
+
     def grounds(self, materials):
-        """Terrain layers: (name, colour, metres per repeat, roughness). Returns their text."""
-        for name, color, tile, roughness in materials:
+        """Terrain layers: (name, colour, metres per repeat, roughness), and the folder of its pictures in the
+        library if it has any: colour and roughness multiply those. Returns their text."""
+        for name, color, tile, roughness, *pictures in materials:
+            text = "daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar_scale %g\n" % (*color, roughness, tile)
+            for folder in pictures:
+                text += "".join("%s_map library/%s/%s.jpg\n" % (slot, folder, file)
+                                for slot, file in (("base_color", "color"), ("normal", "normal"), ("orm", "orm")))
             with open(os.path.join(self.folder("ground"), name + ".daimat"), "w") as f:
-                f.write("daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar_scale %g\n" % (*color, roughness, tile))
+                f.write(text)
         return ";".join("ground/%s.daimat" % name for name, *_ in materials)
 
     def stop(self):

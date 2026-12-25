@@ -133,7 +133,8 @@ def build(dai, project):
 # What each says when it is off and as build() leaves it; the second list shows at high quality only.
 LOOKS = [("Sign", "glow.enabled", 0, 1), ("Sign", "glow.brightness", 0, 2), ("Heaven", "sky.clouds", 0, 0.8),
          ("Camera", "camera.shift", 0.3, 0)]
-HIGH_LOOKS = [("Lake", "water.gusts", 1, 0), ("Valley", "terrain.alpine", 1, 0)]
+HIGH_LOOKS = [("Lake", "water.gusts", 1, 0), ("Valley", "terrain.relief", 1, 0),
+              ("Valley", "terrain.stains", 1, 0), ("Valley", "terrain.snow", 1, 0)]
 
 
 def scene_checks(dai, check, project):

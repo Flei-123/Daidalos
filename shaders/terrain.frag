@@ -1,27 +1,31 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Four layers blended by the weight map, or with ALPINE snowy rock. The normal comes
-// from the heightmap per pixel, so lighting does not change when the level of detail does.
+// Four layers blended by the weight map: flat ground, rock, shore, patches. Rock breaks
+// into walls and ledges, layer 3 grows on those, and snow lies on everything that is
+// level enough. The normal comes from the heightmap per pixel, so lighting does not
+// change when the level of detail does.
 
 layout(location = 0) in vec3 vWorld;
 layout(location = 1) in vec2 vSample;
 
+layout(constant_id = 14) const bool DETAILED = false;     // set per pipeline, see ScenePassBits
+
 #include "include/frame.glsl"
 #include "include/terrain.glsl"
 #include "include/lighting.glsl"
-#include "include/alpine_ground.glsl"
-
-layout(constant_id = 14) const bool ALPINE = false;     // set per pipeline, see ScenePassBits
+#include "include/ground_maps.glsl"
+#include "include/broken_rock.glsl"
 
 layout(set = 1, binding = 1) uniform sampler2D uWeights;
 layout(set = 1, binding = 2) uniform sampler2D uNoise;     // tileable, one octave per channel
-layout(set = 1, binding = 3) uniform sampler2D uLayer0;
-layout(set = 1, binding = 4) uniform sampler2D uLayer1;    // rock: also projected from the side
-layout(set = 1, binding = 5) uniform sampler2D uLayer2;
-layout(set = 1, binding = 6) uniform sampler2D uLayer3;
 
 layout(location = 0) out vec4 outColor;
 #include "include/wet.glsl"
+
+const float BARELY = 0.004;             // a layer with less is not read
+const float INTERLOCK = 0.35;           // how far the high parts of a layer reach into the next
+const vec3 CLEFT = vec3(0.07, 0.08, 0.11);  // what a cleft leaves of the rock's colour
+const float DRIFT = 0.25;               // share of the rock's relief that still shows in snow
 
 vec3 terrain_normal(vec2 p) {
     float hx = terrain_height(p + vec2(1.0, 0.0)) - terrain_height(p - vec2(1.0, 0.0));
@@ -29,58 +33,86 @@ vec3 terrain_normal(vec2 p) {
     return normalize(vec3(-hx, 2.0 * T.origin.w, -hz));
 }
 
-Surface plain_ground() {
-    Surface s;
-    s.world = vWorld;
-    s.metallic = 0.0;
-    s.roughness = 0.95;
-    s.occlusion = 1.0;
-    s.light_map = NO_LIGHT_MAP;
-    s.transparency = 0.0;
-    return s;
+// Shares of the layers, broken up by how high each stands there.
+vec4 interlocked(vec4 w, vec4 high) {
+    vec4 top = w + high * INTERLOCK * step(BARELY, w);
+    float limit = max(max(top.x, top.y), max(top.z, top.w)) - INTERLOCK;
+    vec4 b = max(top - limit, 0.0) * step(BARELY, w);
+    return b / (b.x + b.y + b.z + b.w);
 }
 
-Surface layered_ground(vec3 N) {
-    vec4 w = textureLod(uWeights, (vSample + 0.5) / T.range.z, 0.0);
-    w /= max(w.x + w.y + w.z + w.w, 1e-3);
+struct Ground {
+    vec3 albedo, climb;
+    float roughness, occlusion;
+};
 
-    // cliffs are stretched to streaks by a top down projection
-    vec2 top = vWorld.xz;
-    vec2 side = abs(N.x) > abs(N.z) ? vWorld.zy : vWorld.xy;
-    vec2 rock_uv = N.y < 0.7 ? side : top;
+Ground layered_ground(vec4 w, GroundPoint p, BrokenRock rock) {
+    GroundMaps m[4];
+    vec4 high = vec4(0.0);
+    for (int i = 0; i < 4; ++i) m[i] = GroundMaps(vec3(0.0), vec3(0.0), 1.0, 1.0);
+    if (w.x > BARELY) m[0] = read_layer(0, uMaps[0], uMaps[1], uMaps[2], p);
+    if (w.y > BARELY) m[1] = read_layer(1, uMaps[3], uMaps[4], uMaps[5], p);
+    if (w.z > BARELY) m[2] = read_layer(2, uMaps[6], uMaps[7], uMaps[8], p);
+    if (w.w > BARELY) m[3] = read_layer(3, uMaps[9], uMaps[10], uMaps[11], p);
+    m[1].color *= mix(vec3(1.0), CLEFT, T.rock.y * (1.0 - rock.tone));
+    m[1].climb += rock.climb;
 
-    vec3 c0 = T.layer[0].rgb * texture(uLayer0, top / T.tiles.x).rgb;
-    vec3 c1 = T.layer[1].rgb * texture(uLayer1, rock_uv / T.tiles.y).rgb;
-    vec3 c2 = T.layer[2].rgb * texture(uLayer2, top / T.tiles.z).rgb;
-    vec3 c3 = T.layer[3].rgb * texture(uLayer3, top / T.tiles.w).rgb;
+    // Two noise scales break up the flat colour; on rock the fine one lies in strata.
+    float broad = 0.5 * (textureGrad(uNoise, p.at.xz / 97.0, p.dx.xz / 97.0, p.dy.xz / 97.0).r +
+                         textureGrad(uNoise, p.at.xz / 613.0, p.dx.xz / 613.0, p.dy.xz / 613.0).r);
+    vec4 fine = textureGrad(uNoise, p.at.xz / 13.0, p.dx.xz / 13.0, p.dy.xz / 13.0);
+    vec2 side = vec2((p.at.x + p.at.z) / 41.0, p.at.y / 9.0);
+    float strata = textureGrad(uNoise, side, vec2((p.dx.x + p.dx.z) / 41.0, p.dx.y / 9.0),
+                               vec2((p.dy.x + p.dy.z) / 41.0, p.dy.y / 9.0)).b;
 
-    // Two noise scales break up the flat colour and the tiling; on rock the
-    // fine one is stretched sideways into strata.
-    float broad = texture(uNoise, top / 97.0).r;
-    float fine = texture(uNoise, top / 13.0).g;
-    float strata = texture(uNoise, vec2(side.x / 41.0, vWorld.y / 9.0)).b;
-    float grain = mix(fine, strata, w.y);
-
-    Surface s = plain_ground();
-    s.albedo = (c0 * w.x + c1 * w.y + c2 * w.z + c3 * w.w) * (0.45 + 0.6 * broad + 0.5 * grain);
-    s.roughness = clamp(dot(w, vec4(T.layer[0].w, T.layer[1].w, T.layer[2].w, T.layer[3].w)), 0.045, 1.0);
-    // bend the normal by the noise slope: relief without a normal map per layer
-    vec2 slope = vec2(dFdx(grain), dFdy(grain));
-    s.normal = normalize(N + (F.cam_right.xyz * -slope.x + F.cam_up.xyz * slope.y) * (0.5 + 0.8 * w.y));
-    return s;
+    for (int i = 0; i < 4; ++i) high[i] = 0.5 * (m[i].occlusion + fine[i]);
+    vec4 b = interlocked(w, high);
+    Ground g = Ground(vec3(0.0), vec3(0.0), 0.0, 0.0);
+    for (int i = 0; i < 4; ++i) {
+        g.albedo += b[i] * m[i].color;
+        g.climb += b[i] * m[i].climb;
+        g.roughness += b[i] * m[i].roughness;
+        g.occlusion += b[i] * m[i].occlusion;
+    }
+    g.albedo *= 0.45 + 0.6 * broad + 0.5 * mix(fine.g, strata, b.y);
+    return g;
 }
 
-Surface snowy_rock(vec3 N) {
-    AlpineGround g = alpine_ground(vWorld, N, F.rays.z * distance(F.cam_pos.xyz, vWorld));
-    Surface s = plain_ground();
-    s.albedo = g.albedo;
-    s.normal = g.normal;
-    return s;
+float snow_cover(float ledge, float patches, float height) {
+    float high = (patches * 500.0 + height - T.snow_line.x) / (T.snow_line.y - T.snow_line.x);
+    return T.snow.w * ledge * mix(T.snow_line.z, 1.0, clamp(high, 0.0, 1.0));
 }
 
 void main() {
     vec3 N = terrain_normal(vSample);
-    Surface s = ALPINE ? snowy_rock(N) : layered_ground(N);
+    GroundPoint p = ground_point(vWorld, N);
+    float pixel = F.rays.z * distance(F.cam_pos.xyz, vWorld);
+
+    vec4 w = textureLod(uWeights, (vSample + 0.5) / T.range.z, 0.0);
+    w /= max(w.x + w.y + w.z + w.w, 1e-3);
+    BrokenRock rock = BrokenRock(vec3(0.0), 1.0);
+    if (DETAILED && w.y > BARELY && T.rock.x + T.rock.y > 0.0) rock = broken_rock(vWorld, pixel);
+
+    // What is level enough holds something. Smooth layers are as level as the land.
+    float patches = T.snow.w + T.growth.x > 0.0 ? ledge_patches(vWorld, pixel) : 0.5;
+    vec3 broken = leaned(N, rock.climb * w.y);
+    float ledge = clamp((patches * 0.75 + broken.y - T.rock.z) / 0.13, 0.0, 1.0);
+    float grown = w.y * T.growth.x * ledge * clamp((T.growth.y - vWorld.y) / 200.0 + patches, 0.0, 1.0);
+    w.y -= grown;
+    w.w += grown;
+
+    Ground g = layered_ground(w, p, rock);
+    float snow = snow_cover(ledge, patches, vWorld.y);
+
+    Surface s;
+    s.world = vWorld;
+    s.metallic = 0.0;
+    s.roughness = clamp(mix(g.roughness, 0.95, snow), 0.045, 1.0);
+    s.occlusion = mix(g.occlusion, 1.0, snow);
+    s.light_map = NO_LIGHT_MAP;
+    s.transparency = 0.0;
+    s.albedo = mix(g.albedo, T.snow.rgb, snow);
+    s.normal = leaned(N, g.climb * mix(1.0, DRIFT, snow));
 
     make_wet(s, N);
     widen_gloss(s);

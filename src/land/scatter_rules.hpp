@@ -29,8 +29,8 @@ struct ScatterRules {
 std::vector<dai_scatter_place> scatter_by_rule(const ScatterRules &rules, const Ground &ground, dai_vec3 middle,
                                                float *density);
 
-// Lines "x y z yaw scale", relative to the node, yaw in degrees; the last two
-// may be missing, # starts a comment.
+// Lines "x y z yaw scale width lean_x lean_z", relative to the node, angles in
+// degrees; what is missing behind z changes nothing, # starts a comment.
 bool read_places(const char *text, size_t size, dai_vec3 node, float tint, std::vector<dai_scatter_place> *out,
                  std::string *error);
 

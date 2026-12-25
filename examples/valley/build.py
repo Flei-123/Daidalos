@@ -14,30 +14,48 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 import convert  # noqa: E402
 from project_builder import ProjectBuilder  # noqa: E402
+from spruce_wood import SPRUCES  # noqa: E402
 
 PROJECT = os.path.join(HERE, "project")
 
-# The layers of the terrain: colour, metres per repeat, roughness.
-GROUND = [("meadow", (0.075, 0.105, 0.035), 7, 0.95), ("rock", (0.27, 0.26, 0.24), 21, 0.85),
-          ("gravel", (0.30, 0.28, 0.24), 5, 0.85), ("heath", (0.115, 0.115, 0.045), 11, 0.95)]
+# The layers of the terrain: colour, metres per repeat, roughness, pictures. The colour turns the mean
+# of the picture into that of the place: pale limestone out of brown rock.
+GROUND = [("meadow", (0.75, 1.55, 1.9), 15, 1, "polyhaven/aerial_grass_rock"),
+          ("rock", (1.35, 2.1, 3.4), 12, 1, "polyhaven/rock_face_03"),
+          ("gravel", (1.45, 1.65, 1.9), 4, 1, "polyhaven/ganges_river_pebbles"),
+          ("floor", (0.30, 0.48, 0.42), 6, 1, "polyhaven/forest_ground_04")]
 
-SKY = ("sky=0.42,0.58,0.85 ground=0.22,0.22,0.18 ambient=0.75 exposure=0.9 fog=0.00005 fog_color=0.62,0.72,0.85 "
-       "shadow_extent=700")
+# Clear air at ten in the morning. White in the sun has the sun's radiance: the sky above has a tenth of
+# that, the horizon a third, and all of it together lights the shadows with a fifth.
+SUN, SUN_COLOR = 2.6, [1, 0.95, 0.86]
+SURROUNDINGS = "sky=0.34,0.47,0.74 ground=0.17,0.19,0.13 ambient=1 exposure=1 fog=0 shadow_extent=700"
+SKY = "0:0.80,0.92,1.05;0.08:0.62,0.80,1.03;0.25:0.30,0.51,0.90;0.5:0.15,0.32,0.72;1:0.08,0.20,0.55"
+
+
+def add_sky(valley):
+    valley.add("Sun", kind="light", light="sun", look_at=[0.25, 0.72, 0.65], intensity=SUN, props={"light.color": SUN_COLOR})
+    valley.add("Surroundings", kind="empty", props={"environment": SURROUNDINGS})
+    valley.add("Sky", kind="sky",
+               props={"sky.sunward": SKY, "sky.clouds": 0.9, "sky.cloudLow": [1.9, 1.9, 1.95], "sky.cloudLowUp": 0.1,
+                      "sky.cloudHigh": [2.2, 2.2, 2.2], "sky.cloudHighUp": 0.5, "sky.cloudDrift": [0.004, 0, 0.002],
+                      "sky.cloudChange": 0.002})
+    valley.add("Air", kind="air", props={"air.haze": 0.00011, "air.hazeColor": [0.36, 0.53, 0.80]})
 
 
 def build_scene(valley, terrain):
-    layers = valley.grounds(GROUND)
-    valley.add("Valley", kind="terrain", position=convert.middle(), props=dict(terrain, **{"terrain.layers": layers}))
+    look = {"terrain.layers": valley.grounds(GROUND), "terrain.relief": 1, "terrain.stains": 0.6, "terrain.growth": 0.7,
+            "terrain.growthTo": 1100, "terrain.snow": 1, "terrain.snowFrom": 1500, "terrain.snowFull": 2100}
+    valley.add("Valley", kind="terrain", position=convert.middle(), props=dict(terrain, **look))
+    add_sky(valley)
     valley.add("Lake", kind="water", size=[2400, 0, 2000], position=[900, 0, 400],
                props={"water.waveSize": 14, "water.deepAt": 9})
-    valley.add("Forest", kind="scatter", props={"node.asset": "models/conifer.glb", "scatter.places": "land/trees.txt"})
+    for name in SPRUCES:
+        valley.add(name.capitalize(), kind="scatter",
+                   props={"node.asset": "models/%s.glb" % name, "scatter.places": "land/%s.txt" % name, "scatter.tint": 0.35})
     valley.add("Boulders", kind="scatter", position=[600, 0, 400], size=[2400, 0, 2000],
                props={"node.asset": "models/mossy_rock.glb", "scatter.density": 40, "scatter.slope": 50,
                       "scatter.high": 12, "scatter.low": 0.1, "scatter.smallest": 0.4, "scatter.largest": 2.2,
                       "scatter.seed": 5})
-    valley.add("Sun", kind="light", light="sun", look_at=[-0.3, 0.55, 0.75], intensity=2.4,
-               props={"light.color": [1, 0.93, 0.82]})
-    valley.add("Surroundings", kind="empty", props={"environment": SKY})
     valley.add("Camera", kind="camera", position=[30, 3, 20], look_at=[1500, 180, 1080],
                props={"camera.fov": 42, "camera.near": 1})
 
@@ -45,7 +63,8 @@ def build_scene(valley, terrain):
 def main(dem):
     valley = ProjectBuilder(PROJECT, "scenes/valley.daidalos")
     terrain = convert.convert(dem, valley.folder("land"))
-    valley.models(["conifer", "mossy_rock"])
+    valley.library(os.path.join(HERE, "licences.json"))
+    valley.models(["spruce/" + name for name in SPRUCES] + ["mossy_rock"])
     build_scene(valley, terrain)
     shutil.copy(os.path.join(HERE, "valley.film"), PROJECT)
     valley.stop()

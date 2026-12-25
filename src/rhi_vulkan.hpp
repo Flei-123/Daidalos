@@ -6,7 +6,7 @@
 #include "rhi_vulkan_frames.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
-#include "dai_alpine.h"
+#include "dai_ground.h"
 #include "dai_render.h"
 #include "dai_sky.h"
 #include <vulkan/vulkan.h>
@@ -242,7 +242,7 @@ enum ScenePassBits : uint32_t {
     SCENE_PAINTED_SKY  = 1 << 11,   // shaders/include/painted_sky.glsl
     SCENE_AIR          = 1 << 12,   // haze of landscapes and banks of mist (shaders/include/fog.glsl)
     SCENE_FINE_WATER   = 1 << 13,   // waves over the mirrored pass (shaders/include/water_mirror.glsl)
-    SCENE_ALPINE       = 1 << 14,   // snowy rock on the terrain (shaders/include/alpine_ground.glsl)
+    SCENE_DETAILED_GROUND = 1 << 14,    // broken rock and all maps of the layers (shaders/terrain.frag)
     SCENE_PATTERN      = 1 << 15,   // drawn in a share of the samples: levels of detail that change, foliage
                                     // far away (shaders/include/fade.glsl)
 };
@@ -362,8 +362,7 @@ struct dai_renderer {
     dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
-    bool alpine_on = false;
-    dai_alpine_ground alpine{};
+    dai_ground_look ground_look{};
     bool water_on = false;
     dai_reflection *reflection = nullptr;
 

@@ -29,14 +29,22 @@ absent) and draws it as a quadtree of 16x16 grids. Vertices morph towards the
 next coarser grid before a node changes level, so levels meet without cracks
 and without popping. `dai_world_set_terrain` gives physics the same triangles.
 
-### Snowy rock (`dai_render_alpine_ground`, `include/dai_alpine.h`)
+### Layers, rock and snow (`include/dai_ground.h`)
 
-From `high` on this replaces the four layers by broken limestone with snow on its
-ledges. Relief, colour and snow are noise in world space: walls of forty metres,
-blocks of ten, weathering down to what a pixel shows. There is no picture, so
-nothing repeats and nothing blurs when the camera comes close. The noise also gives
-its slope, so the normal is exact; differences between pixels would shimmer. `low`
-and `medium` keep the layers, which should have fitting colours.
+Each layer has a colour map and, from `high` on, a normal map and a map of occlusion
+and roughness. They are projected along the axes the ground faces. The size of a
+repeat grows by four with the distance, at most to sixteen times: a slope far away
+still shows a pattern, and no grid. Where two layers meet, what lies open in one
+(occlusion) reaches into the other, so stones stand in the grass instead of a blur.
+
+The rock layer can be broken (`relief`): walls of forty metres, blocks of ten,
+weathering down to what a pixel shows, as noise in world space, so nothing repeats
+and nothing blurs when the camera comes close. The noise also gives its slope, so
+the normal is exact; differences between pixels would shimmer. What is level on the
+broken rock is a ledge: the fourth layer grows there (`growth`), and snow lies there
+as on every level ground (`snow`), more of it with the height. Summer and winter are
+the same rock with other numbers. `low` and `medium` keep growth and snow and leave
+out the relief.
 
 ## Mesh levels of detail
 

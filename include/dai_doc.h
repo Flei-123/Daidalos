@@ -426,17 +426,19 @@ typedef struct dai_node_desc {
     char     terrain_weights[96];   /* .png, RGBA = layers 0..3; "" -> by slope,
                                        height above the water and chance         */
     float    terrain_detail;        /* metres drawn at full detail, 0 -> auto    */
-    /* Broken rock with snow on its ledges instead of the layers, at high quality
-     * and up (dai_alpine.h, which also says what 0 means here). */
-    int      terrain_alpine;
-    dai_vec3 terrain_rock_light;
-    dai_vec3 terrain_rock_dark;
-    dai_vec3 terrain_snow;
+    float    terrain_rock_from;     /* degrees of slope at which rock begins ... */
+    float    terrain_rock_full;     /* ... and is all; both 0 -> 35 and 51       */
+    /* dai_ground.h, which also says what 0 means here. */
     float    terrain_relief;
+    float    terrain_stains;
+    float    terrain_ledge;
+    float    terrain_growth;
+    float    terrain_growth_to;     /* world height                              */
+    float    terrain_snow;
+    dai_vec3 terrain_snow_color;
     float    terrain_snow_from;     /* world height                              */
     float    terrain_snow_full;
     float    terrain_low_snow;
-    float    terrain_ledge;
 
     /* The first enabled water node counts. Its height is the water level. */
     int      water;
@@ -453,8 +455,8 @@ typedef struct dai_node_desc {
     /* Many copies of the model in `asset`: from a file of places, or by rule on
      * the terrain (without one on the node's own height). */
     int      scatter;
-    char     scatter_places[96];    /* under assets/: lines "x y z yaw scale",
-                                       relative to the node, yaw in degrees      */
+    char     scatter_places[96];    /* under assets/: lines "x y z yaw scale width
+                                       lean_x lean_z", see docs/LAND.md          */
     float    scatter_density;       /* by rule: copies per hectare (100 x 100 m) */
     dai_vec3 scatter_size;          /* x and z around the node, 0 -> all of the terrain */
     float    scatter_slope;         /* degrees, not on steeper ground            */

@@ -11,7 +11,7 @@
 //   [7] the lens can be shifted without turning the view
 
 #include "dai_air.h"
-#include "dai_alpine.h"
+#include "dai_ground.h"
 #include "dai_reflection_probes.h"
 #include "dai_sky.h"
 #include "stage.hpp"
@@ -169,26 +169,45 @@ Rgb slope_seen(Stage &s, float steepness, float height) {
     d.heights = heights.data(); d.samples = N; d.spacing = 1;
     d.origin = { -32, height, -32 };
     for (auto &l : d.layers) l.color = { 0.1f, 0.3f, 0.1f };
+    d.layers[3].color = { 0.02f, 0.02f, 0.02f };
     CHECK(dai_render_terrain(s.r, &d) == DAI_OK, "terrain: %s", dai_render_last_error(s.r));
     s.look({ 0, height + 25, 20 }, { 0, height, 0 }, 40);
     const Picture p = s.draw(1);
     return mean(p, WIDTH / 4, HEIGHT / 4, WIDTH * 3 / 4, HEIGHT * 3 / 4);
 }
 
-void check_snowy_rock(Stage &s) {
+void check_ground_look(Stage &s) {
     dai_render_ambient(s.r, { 1, 1, 1 }, { 1, 1, 1 }, 0.5f);
-    dai_alpine_ground ground = {};
-    ground.low_snow = 0.1f;
-    s.effects("quality=low");
-    const Rgb layers = slope_seen(s, 0, 1000);
-    dai_render_alpine_ground(s.r, &ground);
-    const Rgb low = slope_seen(s, 0, 1000);
-    CHECK(low.sum() == layers.sum(), "low quality draws it: %f, %f", low.sum(), layers.sum());
-    s.effects("quality=high");
-    const Rgb flat = slope_seen(s, 0, 1000), wall = slope_seen(s, 3, 1000), valley = slope_seen(s, 0, -600);
-    CHECK(flat.sum() > 1.3 * wall.sum(), "flat %f, wall %f", flat.sum(), wall.sum());
-    CHECK(flat.sum() > 1.3 * valley.sum(), "summit %f, valley %f", flat.sum(), valley.sum());
-    dai_render_alpine_ground(s.r, nullptr);
+    dai_ground_look look = {};
+    look.snow = 1;
+    look.low_snow = 0.1f;
+    for (const char *quality : { "quality=low", "quality=high" }) {
+        s.effects(quality);
+        dai_render_ground_look(s.r, nullptr);
+        const Rgb bare = slope_seen(s, 0, 1000);
+        dai_render_ground_look(s.r, &look);
+        const Rgb flat = slope_seen(s, 0, 1000), wall = slope_seen(s, 3, 1000), valley = slope_seen(s, 0, -600);
+        CHECK(flat.sum() > 1.3 * bare.sum(), "%s: snow %f, none %f", quality, flat.sum(), bare.sum());
+        CHECK(flat.sum() > 1.3 * wall.sum(), "%s: flat %f, wall %f", quality, flat.sum(), wall.sum());
+        CHECK(flat.sum() > 1.3 * valley.sum(), "%s: summit %f, valley %f", quality, flat.sum(), valley.sum());
+    }
+    // Rock is a layer like the others: broken, stained and overgrown only where it is steep.
+    dai_render_ground_look(s.r, nullptr);
+    const Rgb smooth = slope_seen(s, 1.6f, 0), meadow = slope_seen(s, 0, 0);
+    look = {};
+    look.relief = look.stains = 1;
+    dai_render_ground_look(s.r, &look);
+    const Rgb broken = slope_seen(s, 1.6f, 0);
+    CHECK(broken.sum() < 0.9 * smooth.sum(), "broken %f, smooth %f", broken.sum(), smooth.sum());
+    CHECK(slope_seen(s, 0, 0).sum() == meadow.sum(), "level ground changed with the rock");
+    look.stains = 0;
+    dai_render_ground_look(s.r, &look);
+    const Rgb clean = slope_seen(s, 1.6f, 0);
+    look.growth = 1;
+    look.ledge = 0.3f;
+    dai_render_ground_look(s.r, &look);
+    CHECK(slope_seen(s, 1.6f, 0).sum() != clean.sum(), "nothing grows on the ledges");
+    dai_render_ground_look(s.r, nullptr);
     dai_render_terrain(s.r, nullptr);
     dai_render_ambient(s.r, { 0, 0, 0 }, { 0, 0, 0 }, 0);
     clear(s);
@@ -231,7 +250,7 @@ int main() {
     check_haze(s);
     check_lit_mist(s);
     check_waves(s);
-    check_snowy_rock(s);
+    check_ground_look(s);
     check_probe_reach(s);
     check_lens_shift(s);
     dai_render_destroy(s.r);

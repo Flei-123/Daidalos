@@ -304,6 +304,11 @@ typedef struct dai_terrain_layer {
     dai_texture texture;     /* 0 -> built in noise detail only                */
     float       tile;        /* metres per texture repeat, 0 -> 4              */
     float       roughness;   /* 0 -> 0.95                                      */
+    dai_texture normal;      /* 0 -> none. This and the next at high and ultra */
+    float       bumps;       /* strength of the normal map, 0 -> 1             */
+    dai_texture orm;         /* occlusion and roughness in red and green, 0 ->
+                              * none. Where two layers meet, what lies open
+                              * reaches further than what lies deep            */
 } dai_terrain_layer;
 
 /* A square heightmap, drawn with distance levels of detail that morph into
@@ -313,7 +318,8 @@ typedef struct dai_terrain_layer {
  *
  * `weights` blends the four layers per sample (RGBA = layer 0..3). NULL picks
  * them from the shape: 0 flat ground, 1 steep rock, 2 the shore band just
- * above `shore_height`, 3 patches on flat ground. */
+ * above `shore_height`, 3 patches on flat ground. Broken rock, growth on its ledges
+ * and snow: dai_ground.h. */
 typedef struct dai_terrain_desc {
     const float      *heights;      /* samples * samples, relative to origin.y */
     uint32_t          samples;      /* 2..4097 per side                        */
@@ -322,6 +328,8 @@ typedef struct dai_terrain_desc {
     const uint8_t    *weights;      /* samples * samples * 4, or NULL          */
     dai_terrain_layer layers[DAI_TERRAIN_LAYERS];
     float             shore_height; /* world Y, only for automatic weights     */
+    float             rock_from;    /* as well: degrees of slope at which rock */
+    float             rock_full;    /* begins and is all; both 0 -> 35 and 51  */
     float             lod_distance; /* metres drawn at full detail, 0 -> auto  */
 } dai_terrain_desc;
 

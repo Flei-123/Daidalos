@@ -15,6 +15,8 @@ namespace {
 
 const uint32_t kNoiseSize = 256;
 const int kViews = 3;
+const uint32_t LAYER_MAPS = 3 * DAI_TERRAIN_LAYERS;
+const uint32_t TERRAIN_BINDINGS = 5, LAYER_BINDING = 3, PARAMS_BINDING = 4;
 
 // Mirrors the Terrain block in shaders/include/terrain.glsl.
 struct TerrainUBO {
@@ -22,7 +24,8 @@ struct TerrainUBO {
     float range[4];
     float layer[DAI_TERRAIN_LAYERS][4];
     float tiles[4];
-    AlpineValues alpine;
+    float bumps[4];
+    GroundValues ground;
 };
 
 struct TerrainPush {
@@ -39,7 +42,7 @@ struct dai_terrain {
     TerrainUBO params{};
     float lod_distance = 0.0f;
     uint64_t version = 0;
-    uint32_t layer_tex[DAI_TERRAIN_LAYERS] = {};
+    uint32_t layer_tex[LAYER_MAPS] = {};      // layer by layer: colour, normal, occlusion and roughness
     dai_texture height_tex = 0, weight_tex = 0, noise_tex = 0;
 
     std::vector<Node> nodes;                  // all views, back to back
@@ -82,16 +85,17 @@ bool build_grid_mesh(dai_renderer *r, dai_terrain *t) {
 }
 
 bool build_descriptors(dai_renderer *r, dai_terrain *t) {
-    VkDescriptorSetLayoutBinding b[8]{};
-    for (uint32_t i = 0; i < 8; ++i)
+    VkDescriptorSetLayoutBinding b[TERRAIN_BINDINGS]{};
+    for (uint32_t i = 0; i < TERRAIN_BINDINGS; ++i)
         b[i] = { i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
     b[0].stageFlags |= VK_SHADER_STAGE_VERTEX_BIT;
-    b[7].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    b[7].stageFlags |= VK_SHADER_STAGE_VERTEX_BIT;
+    b[LAYER_BINDING].descriptorCount = LAYER_MAPS;
+    b[PARAMS_BINDING].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    b[PARAMS_BINDING].stageFlags |= VK_SHADER_STAGE_VERTEX_BIT;
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 8; dlc.pBindings = b;
+    dlc.bindingCount = TERRAIN_BINDINGS; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &t->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 7 * FRAMES_IN_FLIGHT },
+    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (3 + LAYER_MAPS) * FRAMES_IN_FLIGHT },
                                    { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = FRAMES_IN_FLIGHT; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
@@ -124,7 +128,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
     t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_WET | SCENE_HAZE |
-                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_ALPINE);
+                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_DETAILED_GROUND);
     if (!t->pipe) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;
@@ -134,25 +138,26 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     return vk_build_pipeline(r, s, &t->pipe_shadow);
 }
 
+// Bindings as in shaders/include/terrain.glsl and ground_maps.glsl.
 void write_set(dai_renderer *r, dai_terrain *t, uint32_t slot) {
-    uint32_t tex[7] = { t->height_tex, t->weight_tex, t->noise_tex,
-                        t->layer_tex[0], t->layer_tex[1], t->layer_tex[2], t->layer_tex[3] };
-    VkDescriptorImageInfo info[7];
-    VkWriteDescriptorSet w[8]{};
-    for (uint32_t i = 0; i < 7; ++i) {
-        uint32_t id = tex[i] < r->textures.size() ? tex[i] : 0;
+    const uint32_t own[3] = { t->height_tex, t->weight_tex, t->noise_tex };
+    VkDescriptorImageInfo info[3 + LAYER_MAPS];
+    for (uint32_t i = 0; i < 3 + LAYER_MAPS; ++i) {
+        const uint32_t tex = i < 3 ? own[i] : t->layer_tex[i - 3];
+        const uint32_t id = tex < r->textures.size() ? tex : 0;
         info[i] = { i == 0 ? r->data_sampler : r->tex_sampler, r->textures[id].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-        w[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        w[i].dstSet = t->set[slot]; w[i].dstBinding = i; w[i].descriptorCount = 1;
-        w[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        w[i].pImageInfo = &info[i];
     }
-    VkDescriptorBufferInfo bi{ t->ubo[slot].buf, 0, sizeof(TerrainUBO) };
-    w[7] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w[7].dstSet = t->set[slot]; w[7].dstBinding = 7; w[7].descriptorCount = 1;
-    w[7].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    w[7].pBufferInfo = &bi;
-    vkUpdateDescriptorSets(r->dev, 8, w, 0, nullptr);
+    const VkDescriptorBufferInfo bi{ t->ubo[slot].buf, 0, sizeof(TerrainUBO) };
+    VkWriteDescriptorSet w[TERRAIN_BINDINGS]{};
+    for (uint32_t i = 0; i < TERRAIN_BINDINGS; ++i) {
+        w[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        w[i].dstSet = t->set[slot]; w[i].dstBinding = i;
+        w[i].descriptorCount = i == LAYER_BINDING ? LAYER_MAPS : 1;
+        w[i].descriptorType = i == PARAMS_BINDING ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        if (i == PARAMS_BINDING) w[i].pBufferInfo = &bi;
+        else w[i].pImageInfo = &info[i];
+    }
+    vkUpdateDescriptorSets(r->dev, TERRAIN_BINDINGS, w, 0, nullptr);
 }
 
 void write_sets(dai_renderer *r, dai_terrain *t) {
@@ -198,7 +203,10 @@ void fill_params(dai_terrain *t, const dai_terrain_desc &d, float low, float spa
         p.layer[i][0] = l.color.x; p.layer[i][1] = l.color.y; p.layer[i][2] = l.color.z;
         p.layer[i][3] = l.roughness > 0.0f ? l.roughness : 0.95f;
         p.tiles[i] = l.tile > 0.0f ? l.tile : 4.0f;
-        t->layer_tex[i] = l.texture;
+        p.bumps[i] = !l.normal ? 0.0f : l.bumps > 0.0f ? l.bumps : 1.0f;
+        t->layer_tex[3 * i] = l.texture;
+        t->layer_tex[3 * i + 1] = l.normal;
+        t->layer_tex[3 * i + 2] = l.orm;
     }
 }
 
@@ -220,7 +228,7 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     t->lod_distance = d.lod_distance > 0.0f ? d.lod_distance : 96.0f * d.spacing;
 
     std::vector<uint8_t> w = d.weights ? std::vector<uint8_t>(d.weights, d.weights + total * 4)
-                                       : daiterrain::auto_weights(t->grid, d.shore_height);
+                                       : daiterrain::auto_weights(t->grid, { d.shore_height, d.rock_from, d.rock_full });
     std::vector<uint8_t> noise = daiterrain::detail_noise(kNoiseSize);
     release_textures(r, t);
     t->height_tex = upload_heights(r, t->heights, d.samples, low, span);
@@ -243,7 +251,7 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
     dai_terrain *t = r->terrain;
     if (!t) return true;
     t->params.range[3] = finest_range(r, t);
-    t->params.alpine = vk_alpine_ground_values(r);
+    t->params.ground = vk_ground_values(r);
     std::memcpy(t->ubo[r->slot].mapped, &t->params, sizeof(TerrainUBO));
 
     Frustum cam(camera), refl(reflection ? *reflection : camera);
@@ -293,8 +301,12 @@ void vk_terrain_forget_texture(dai_renderer *r, dai_texture tex) {
     dai_terrain *t = r->terrain;
     if (!t) return;
     bool hit = false;
-    for (uint32_t &l : t->layer_tex)
-        if (l == tex) { l = 0; hit = true; }
+    for (uint32_t i = 0; i < LAYER_MAPS; ++i) {
+        if (t->layer_tex[i] != tex) continue;
+        t->layer_tex[i] = 0;
+        if (i % 3 == 1) t->params.bumps[i / 3] = 0.0f;
+        hit = true;
+    }
     if (hit) write_sets(r, t);
 }
 
@@ -310,6 +322,11 @@ bool vk_terrain_footprint(const dai_renderer *r, TerrainFootprint *out) {
     out->height = t->height_tex;
     out->weights = t->weight_tex;
     std::memcpy(out->layer, t->params.layer, sizeof(out->layer));
+    for (int i = 0; i < DAI_TERRAIN_LAYERS; ++i) {
+        const uint32_t picture = t->layer_tex[3 * i];
+        if (picture >= r->textures.size()) continue;
+        for (int c = 0; c < 3; ++c) out->layer[i][c] *= r->textures[picture].average[c];
+    }
     return true;
 }
 

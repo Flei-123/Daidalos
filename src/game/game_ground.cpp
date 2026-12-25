@@ -1,7 +1,7 @@
 // The terrain as the renderer wants it.
 #include "game_state.hpp"
 
-#include "dai_alpine.h"
+#include "dai_ground.h"
 
 namespace daigame {
 namespace {
@@ -28,8 +28,9 @@ void read_layers(const char *materials, dai_terrain_layer out[DAI_TERRAIN_LAYERS
 std::string look_of(const dai_node_desc &r, const LandRun &land) {
     const dai_vec3 at = land.ground.node;
     char key[768];
-    std::snprintf(key, sizeof(key), "%s|%g %g %g|%s|%g|%s|%g", state().ground.file.c_str(), at.x, at.y, at.z,
-                  r.terrain_weights, r.terrain_detail, r.materials, land.has_shore ? land.shore : 0.0f);
+    std::snprintf(key, sizeof(key), "%s|%g %g %g|%s|%g|%s|%g|%g %g", state().ground.file.c_str(), at.x, at.y, at.z,
+                  r.terrain_weights, r.terrain_detail, r.materials, land.has_shore ? land.shore : 0.0f,
+                  r.terrain_rock_from, r.terrain_rock_full);
     return key;
 }
 
@@ -49,15 +50,26 @@ void show_ground(const dai_node_desc &r, const LandRun &land) {
     read_layers(r.materials, d.layers);
     // Without water there is no shore, so its band lies below everything.
     d.shore_height = land.has_shore ? land.shore : d.origin.y + map.lowest - 100.0f;
+    d.rock_from = r.terrain_rock_from;
+    d.rock_full = r.terrain_rock_full;
     d.lod_distance = r.terrain_detail;
     if (dai_render_terrain(state().renderer, &d) != DAI_OK)
         log("terrain: %s", dai_render_last_error(state().renderer));
 }
 
-void show_rock(const dai_node_desc &r) {
-    const dai_alpine_ground rock{ r.terrain_rock_light, r.terrain_rock_dark, r.terrain_snow, r.terrain_relief,
-                                  r.terrain_snow_from, r.terrain_snow_full, r.terrain_low_snow, r.terrain_ledge };
-    dai_render_alpine_ground(state().renderer, r.terrain_alpine ? &rock : nullptr);
+void show_look(const dai_node_desc &r) {
+    dai_ground_look look{};
+    look.relief = r.terrain_relief;
+    look.stains = r.terrain_stains;
+    look.ledge = r.terrain_ledge;
+    look.growth = r.terrain_growth;
+    look.growth_to = r.terrain_growth_to;
+    look.snow = r.terrain_snow;
+    look.snow_color = r.terrain_snow_color;
+    look.snow_from = r.terrain_snow_from;
+    look.snow_full = r.terrain_snow_full;
+    look.low_snow = r.terrain_low_snow;
+    dai_render_ground_look(state().renderer, &look);
 }
 
 }  // namespace
@@ -73,7 +85,7 @@ void apply_ground() {
         g.ground.shown.clear();
         return;
     }
-    show_rock(r);
+    show_look(r);
     const std::string look = look_of(r, land);
     if (g.ground.drawn && g.ground.shown == look) return;
     g.ground.drawn = true;

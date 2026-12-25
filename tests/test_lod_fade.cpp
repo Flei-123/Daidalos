@@ -156,7 +156,7 @@ static void check_steps(dai_renderer *r, dai_material paint) {
     CHECK(hard > 0.5, "a hard change would not be seen: %.3f", hard);
     CHECK(object < SMOOTH * hard, "an object: one step adds %.3f of %.3f", object, hard);
 
-    const dai_scatter_place place{ { 0, 0, 0 }, 0, 1, 1 };
+    const dai_scatter_place place{ { 0, 0, 0 }, 0, 1, 1, 1, 0, 0 };
     const dai_vec3 none{ 0, 0, 0 }, one{ 1, 1, 1 };
     const dai_render_part near{ both, paint, none, { 0, 0, 0, 1 }, one }, solid{ finer, paint, none, { 0, 0, 0, 1 }, one },
         far{ coarser, paint, none, { 0, 0, 0, 1 }, one };

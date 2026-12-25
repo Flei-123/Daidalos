@@ -5,7 +5,7 @@
 #include "staging.hpp"
 
 #include "dai_air.h"
-#include "dai_alpine.h"
+#include "dai_ground.h"
 #include "dai_sky.h"
 
 #include <algorithm>
@@ -139,7 +139,7 @@ void release_land() {
     if (g.renderer) {
         dai_render_terrain(g.renderer, nullptr);
         dai_render_water(g.renderer, nullptr);
-        dai_render_alpine_ground(g.renderer, nullptr);
+        dai_render_ground_look(g.renderer, nullptr);
         dai_render_painted_sky(g.renderer, nullptr);
         dai_render_air(g.renderer, nullptr);
     }
