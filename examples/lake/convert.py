@@ -9,7 +9,7 @@ import sys
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, label
-from spruce_wood import write_places
+from wood import write_places
 from terrain_png import write_heights
 
 SAMPLES, SPACING = 4097, 2.75       # the largest terrain the renderer takes, reaching behind the summit

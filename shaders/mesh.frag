@@ -30,7 +30,7 @@ layout(push_constant) uniform Mat {
     vec4 scalars;      // metallic, roughness, normal strength, transparency
     vec4 extra;        // occlusion strength, has maps (see MAPS), has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
-    vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass)
+    vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass) or translucency (the rest)
     vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING); foliage: how far normals stray
 } M;
 
@@ -98,6 +98,7 @@ void main() {
     s.occlusion = occlusion;
     s.light_map = vLightMap;
     s.transparency = M.scalars.w;
+    s.translucency = GLASS ? 0.0 : M.tri.w;
     make_wet(s, gN);
     widen_gloss(s);
     float sh;

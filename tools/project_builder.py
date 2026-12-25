@@ -1,4 +1,5 @@
 """What the build scripts of the example projects share (examples/valley, examples/lake)."""
+import glob
 import os
 import shutil
 import sys
@@ -36,11 +37,12 @@ class ProjectBuilder:
         return path
 
     def models(self, recipes):
-        """Models stay from one build to the next while their recipe does not change."""
+        """Models stay from one build to the next while no recipe beside theirs changes: it may be `like` one."""
         for recipe in recipes:
             source = os.path.join(RECIPES, recipe + ".json")
             out = os.path.join(self.folder("models"), os.path.basename(recipe) + ".glb")
-            if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(source):
+            changed = max(os.path.getmtime(path) for path in glob.glob(os.path.join(os.path.dirname(source), "*.json")))
+            if not os.path.exists(out) or os.path.getmtime(out) < changed:
                 self.order("model.build", recipe=source, out=out)
 
     def library(self, licences):

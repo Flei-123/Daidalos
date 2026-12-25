@@ -89,6 +89,7 @@ bool own_surface(const Recipe &recipe, const Material &m, TriMesh &&mesh, Surfac
     out.metallic = m.metallic;
     out.emissive = m.emissive;
     out.transparency = m.transparency;
+    out.translucency = m.translucency;
     if (!m.cutout) { out.maps = ramp_maps(m); return true; }
     out.cutoff = kCutoff;
     return photograph(recipe, m, out.maps, err);

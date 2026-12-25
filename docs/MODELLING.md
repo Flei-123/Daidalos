@@ -129,6 +129,8 @@ normal, so there are no seams and no UVs to care about. A graph with an
 `{ "gradient": [colour, ...], "roughness", "emissive" }` is not baked: foliage,
 teeth, eyes, glass. The ramp runs from the base of each element to its tip, or
 with `"along": "x"|"y"|"z"` from one side of each part to the other.
+`"translucency": 0..1`, also of a `cutout`, is for leaves: the share of the sun that shines
+through and lights them from behind (0.4), at next to no gloss.
 `"transparency": 0..1` makes it glass: it is drawn after everything solid and
 darkens nothing in the baked occlusion. A closed body is enough, only the side
 towards the viewer is drawn. Glass over a room needs a room: cut the body hollow
@@ -139,7 +141,7 @@ holes, taken of modelled parts from straight above: x -0.5..0.5 goes across it,
 z 0..1 from its bottom to its top. A `scatter` with `"element": "card"` carries
 it. That is how a tree gets fine needles for few triangles: model one twig with
 every needle, put its picture on some thousand cards
-(`examples/models/spruce/spruce_a.json`). Its parts use materials of the same
+(`examples/models/trees/spruce_a.json`). Its parts use materials of the same
 table, gradient or layered, but no other cutout.
 
 ## Variants
@@ -147,7 +149,7 @@ A recipe with `"like": "other.json"` (a file beside it) says only what is
 different. Materials and parts are matched by name: a material is replaced, a
 part takes over every key it does not say itself, new ones are added. A change
 reaches the parts that are `like` the changed one: five spruces differ in
-`trunk` and `boughs`, and snow is one more part (`examples/models/spruce/`).
+`trunk` and `boughs`, and snow is one more part (`examples/models/trees/`).
 
 ## Clips
 `{ "name", "duration", "mirror": true, "tracks": [...] }`. A track names a

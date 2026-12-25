@@ -27,6 +27,7 @@ Skin skin_of(dai_renderer *r, dai_material material) {
     dai_material_surface surface{};
     if (dai_render_material_surface(r, material, &surface) != DAI_OK) return skin;
     skin.cutout = surface.cutout != 0;
+    skin.translucency = surface.translucency;
     skin.picture.resize((size_t)SKIN_PICTURE * SKIN_PICTURE * 4);
     skin.color = surface.color;
     if (dai_render_material_picture(r, material, SKIN_PICTURE, skin.picture.data()) == DAI_OK) return skin;
@@ -119,7 +120,7 @@ dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLI
 }
 
 bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &color, const std::vector<uint8_t> &normal,
-            float stray, FarCard *out) {
+            float stray, float translucency, FarCard *out) {
     out->picture = dai_render_texture_create(r, color.data(), PICTURE * VIEWS, PICTURE, DAI_TEXTURE_FOLIAGE_MAP);
     out->normals = dai_render_texture_create(r, normal.data(), PICTURE * VIEWS, PICTURE, DAI_TEXTURE_NORMAL_MAP);
     dai_material_desc look = dai_material_desc_default();
@@ -128,6 +129,7 @@ bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &col
     look.normal_strength = 1;
     look.alpha_cutoff = CUT;            // for rays, which know no shares
     look.foliage = stray;
+    look.translucency = translucency;
     look.roughness = ROUGHNESS;
     look.name = "far card";
     out->side.material = out->top.material = dai_render_material_create(r, &look);
@@ -156,6 +158,8 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     const Reach reach = reach_of(pieces);
     if (pieces.empty() || !(reach.height() > 0) || !(reach.wide > 0)) return false;
     CardDrawing drawing(reach);
+    float translucency = 0;             // of the leaves: hardly any wood is seen from afar
+    for (const Piece &piece : pieces) translucency = std::max(translucency, piece.skin.translucency);
     for (const Piece &piece : pieces)
         for (size_t i = 0; i + 2 < piece.indices.size(); i += 3) {
             const Corner corners[3] = { piece.corners[piece.indices[i]], piece.corners[piece.indices[i + 1]],
@@ -167,7 +171,7 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     drawing.slices(slices);
     out->side = out->top = out->shadow = dai_render_part{ 0, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
     out->shadow.mesh = make_caster(r, reach, slices);
-    return drawing.finish(&color, &normal) && upload(r, reach, color, normal, drawing.stray(), out);
+    return drawing.finish(&color, &normal) && upload(r, reach, color, normal, drawing.stray(), translucency, out);
 }
 
 void release_far_card(dai_renderer *r, FarCard *card) {

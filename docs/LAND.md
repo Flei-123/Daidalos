@@ -120,7 +120,8 @@ sun and ambient light are set as usual.
 | `sky.sunward`, `sky.away` | colours above the brightest part of the horizon and everywhere else: `up:r,g,b;up:r,g,b`, at most ten, `up` the sine of the height above the horizon, rising, the colour linear radiance. Empty = from `fog_color` to `sky` of the environment; `sky.away` empty = the same as `sky.sunward` |
 | `sky.toward` | `[x,0,z]` where that part is, 0 = below the sun |
 | `sky.glowBegins`, `sky.glowFull` | degrees beside it, 0 = 37 and 4 |
-| `sky.clouds` | 0..1, how much of the sky they can cover |
+| `sky.clouds` | 0..1, how much of the sky streaks of cloud can cover |
+| `sky.heaps` | 0..1, the same for the heaped clouds of fair weather: `sky.cloudLow` is their shaded side, `sky.cloudHigh` the one in the sun |
 | `sky.cloudLow`, `sky.cloudLowUp` | colour of clouds near the horizon, below this `up` |
 | `sky.cloudHigh`, `sky.cloudHighUp` | and of the high ones |
 | `sky.cloudDrift`, `sky.cloudChange` | `[x,0,z]` per second, 1 = the clouds' height (0.004 is a calm morning), and how fast they change shape |

@@ -1,7 +1,7 @@
-# examples/models/spruce
+# examples/models/trees
 
-Five spruces for a forest, each bare (`spruce_a`) and with snow
-(`spruce_a_snow`). Metres, origin at the foot of the trunk. Checked by
+The trees of a mountain forest: five spruces, each bare (`spruce_a`) and with snow
+(`spruce_a_snow`), a larch, a beech and a bush. Metres, origin at the foot of the trunk. Checked by
 `tests/test_modelling_forms.cpp`; the building blocks by
 `tests/test_modelling_foliage.cpp`.
 

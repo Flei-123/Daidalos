@@ -116,6 +116,22 @@ static void check_complement(dai_renderer *r, dai_material paint) {
     }
 }
 
+// A wood always has a tree on its way to another level: that must not cost its shadow maps anew.
+static void check_kept_shadows(dai_renderer *r, dai_material paint) {
+    std::printf("[2] shadow maps are kept while levels change\n");
+    const Shape shape = box(1);
+    const std::vector<dai_render_instance> list = on_floor(levels(r, shape, shape), paint);
+    const float d = distance_of(LIMIT);
+    dai_render_camera(r, { 0, 0.35f * d, d * 0.93675f }, { 0, 0, 0 }, { 0, 1, 0 }, FOV, 0.1f, 500);
+    uint32_t draws[2] = {};
+    for (uint32_t i = 0; i < 2; ++i) {
+        dai_render_moment(r, i + 1);
+        CHECK(dai_render_frame(r, list.data(), (uint32_t)list.size()) == DAI_OK, "%s", dai_render_last_error(r));
+        draws[i] = dai_render_last_draws(r);
+    }
+    CHECK(draws[1] < draws[0], "drawn again in the next picture: %u, then %u", draws[0], draws[1]);
+}
+
 typedef std::vector<double> Steps;      // how much each step changes the picture
 
 // Backs away through the change in 48 steps.
@@ -142,7 +158,7 @@ static double jump(const Steps &way, const Steps &fine, const Steps &coarse) {
 static const double SMOOTH = 1.0 / 6;   // of what the change adds when it comes at once
 
 static void check_steps(dai_renderer *r, dai_material paint) {
-    std::printf("[2] small steps through the change\n");
+    std::printf("[3] small steps through the change\n");
     const Shape fine = box(1), coarse = box(0.8f);
     const dai_mesh both = levels(r, fine, coarse), finer = single(r, fine), coarser = single(r, coarse);
     const auto way_of = [&](const std::function<dai_mesh(float)> &mesh_at) {
@@ -175,7 +191,7 @@ static void check_steps(dai_renderer *r, dai_material paint) {
 }
 
 static void check_jump(dai_renderer *r, dai_material paint) {
-    std::printf("[3] a jump\n");
+    std::printf("[4] a jump\n");
     const dai_mesh both = levels(r, box(1), box(0.8f));
     const Scene scene = [&] { return on_floor(both, paint); };
     Picture there;
@@ -197,6 +213,7 @@ int main() {
     look.base_color = { 0.8f, 0.2f, 0.1f };
     const dai_material paint = dai_render_material_create(r, &look);
     check_complement(r, paint);
+    check_kept_shadows(r, paint);
     check_steps(r, paint);
     check_jump(r, paint);
     dai_render_destroy(r);

@@ -13,6 +13,8 @@ namespace {
 const uint32_t PLACES_PER_CELL = 96;
 // Copies change to a coarser level within this share of the distance around it.
 const float SPREAD = 0.3f;
+// What the water shows counts as that much farther away.
+const float MIRROR_COARSER = 2.0f;
 // The far part takes over below this share of the picture's height.
 const float FAR_SCREEN = 0.12f;
 // The eye stands between two views of the far part: this share of the way from one to
@@ -185,7 +187,8 @@ public:
 
     void take(uint32_t place) {
         const dai_scatter_place &p = scatter_.places[place];
-        const float distance = rule_.distance(p.position) * (1.0f - SPREAD * 0.5f + SPREAD * chance(p));
+        const float farther = view_ == ScatterView::Mirror ? MIRROR_COARSER : 1.0f;
+        const float distance = rule_.distance(p.position) * farther * (1.0f - SPREAD * 0.5f + SPREAD * chance(p));
         const float gone = far_share(p, distance);
         count_.distant += gone >= 0.5f;
         ++count_.seen;
@@ -237,7 +240,7 @@ private:
         put(first_batch_[scatter_.far_top], 0, place, share.below(fminf(fmaxf(up, 0.0f), 1.0f)));
     }
     void take_far(uint32_t place, const dai_scatter_place &p, const PatternShare &share) {
-        if (view_ == ScatterView::Camera) {
+        if (view_ == ScatterView::Camera || view_ == ScatterView::Mirror) {
             take_far_picture(place, p, share);
         } else if (view_ == ScatterView::Sun) {
             for (uint32_t b = first_behind_; b < batches_.size(); b += 2) put(b, 0, place, share);

@@ -38,7 +38,8 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 sky_sunward[SKY_STOPS];    // rgb, w = sine of the height above the horizon
     vec4 sky_away[SKY_STOPS];
     vec4 sky_glow;            // xz = towards the bright horizon, y, w = cosines at which it begins and is full
-    vec4 sky_stars;           // x = brightness, y = height where they begin, z = 1 / height in which they reach it
+    vec4 sky_stars;           // x = brightness, y = height where they begin, z = 1 / height in which they reach it,
+                              // w = cover of heaped clouds
     vec4 cloud_low;           // rgb of clouds at the height w
     vec4 cloud_high;
     vec4 cloud_shape;         // x = cover, yz = where the wind has moved them, w = how far they have changed

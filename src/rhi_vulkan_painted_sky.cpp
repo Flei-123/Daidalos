@@ -50,7 +50,8 @@ void vk_painted_sky_uniforms(const dai_renderer *r, FrameUBO *u) {
     v_norm(level);
     const float glow[4] = { level[0], cosine(s.glow_begins > 0 ? s.glow_begins : GLOW_BEGINS), level[2],
                             cosine(s.glow_full > 0 ? s.glow_full : GLOW_FULL) };
-    const float stars[4] = { std::max(s.stars, 0.0f), s.stars_up, 1.0f / STARS_REACH, 0 };
+    const float stars[4] = { std::max(s.stars, 0.0f), s.stars_up, 1.0f / STARS_REACH,
+                             std::min(std::max(s.heaps, 0.0f), 1.0f) };
     std::memcpy(u->sky_glow, glow, sizeof(glow));
     std::memcpy(u->sky_stars, stars, sizeof(stars));
     set_clouds(s, u);

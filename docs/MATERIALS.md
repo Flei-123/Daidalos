@@ -69,6 +69,12 @@ casts no shadow, keeps its reflections and is left out of `light.bake`. It bends
 no light. glTF brings it in as `alphaMode: BLEND` with an alpha below 1 or as
 `KHR_materials_transmission`.
 
+`translucency` (0..1, `dai_material_desc` and glTF's
+`KHR_materials_diffuse_transmission`) is for thin leaves: that share of the sun's
+scattered light comes out on the other side, so a wood against the sun glows
+instead of turning black. The surface stays solid, casts its shadow and has next
+to no gloss. Lamps and rays light the front only.
+
 A mirror is `metallic` 1 with a `roughness` below 0.1. What it reflects comes from the
 scene, see `docs/LIGHTING.md`. `mirror` in an older file is ignored.
 

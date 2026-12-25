@@ -47,6 +47,12 @@ static float transparency_of(const Value &material) {
     return color && color->size() > 3 ? 1.0f - (float)color->at(3)->num(1) : 0.0f;
 }
 
+static float translucency_of(const Value &material) {
+    const Value *extensions = material.get("extensions");
+    const Value *leaf = extensions ? extensions->get("KHR_materials_diffuse_transmission") : nullptr;
+    return leaf ? (float)leaf->num_at("diffuseTransmissionFactor", 0.0) : 0.0f;
+}
+
 struct dai_model {
     // Everything this import created inside the renderer. Nothing else uses
     // these handles, so the model can give them all back - which is what
@@ -272,6 +278,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);
+            d.translucency = translucency_of(*m);
 
             dai_material created = dai_render_material_create(r, &d);
             materials.push_back(created);

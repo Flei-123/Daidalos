@@ -34,6 +34,7 @@ void set_clouds(const dai_node_desc &r, double seconds, double late, dai_painted
     const LandRun &land = state().run.land;
     const float brightness = state().lights.shown.environment.sky_brightness;
     sky->clouds = r.sky_clouds;
+    sky->heaps = r.sky_heaps;
     sky->cloud_low = times(r.sky_cloud_low, brightness);
     sky->cloud_low_up = r.sky_cloud_low_up;
     sky->cloud_high = times(r.sky_cloud_high, brightness);

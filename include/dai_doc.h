@@ -483,7 +483,9 @@ typedef struct dai_node_desc {
     dai_vec3 sky_toward;            /* where that place is, 0 -> below the sun   */
     float    sky_glow_begins;       /* degrees beside it, 0 -> 37                */
     float    sky_glow_full;         /* 0 -> 4                                    */
-    float    sky_clouds;            /* 0..1                                      */
+    float    sky_clouds;            /* 0..1, streaks                             */
+    float    sky_heaps;             /* 0..1, heaped clouds: cloud_low is their
+                                       shaded side, cloud_high the sunlit one    */
     dai_vec3 sky_cloud_low;         /* radiance of clouds near the horizon ...   */
     float    sky_cloud_low_up;      /* ... below this sine of the height         */
     dai_vec3 sky_cloud_high;

@@ -107,6 +107,10 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
     if (m.transparency < 0 || m.transparency > 1) return fail(err, "material " + m.name + ": \"transparency\" is 0..1");
     if (m.gradient.empty() && m.transparency > 0)
         return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
+    m.translucency = number(j, "translucency", 0);
+    if (m.translucency < 0 || m.translucency > 1) return fail(err, "material " + m.name + ": \"translucency\" is 0..1");
+    if (m.gradient.empty() && !m.cutout && m.translucency > 0)
+        return fail(err, "material " + m.name + ": \"translucency\" belongs to \"gradient\" and \"cutout\" materials");
     const Json *layers = j.get("layers");
     for (size_t i = 0; layers && i < layers->size(); ++i) {
         Layer l;

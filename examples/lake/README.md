@@ -16,7 +16,7 @@ has to say so.
 - `WALLPAPER` is the folder of the XoffiOS wallpaper project: its `prepare/` reads
   the scan, `out/valley.npz` has the trees.
 - `convert.py` makes heights and places out of them, `build.py` the project from
-  the recipes in `examples/models/spruce` and `lake`, `lake.film` is the opening
+  the recipes in `examples/models/trees` and `lake`, `lake.film` is the opening
   flight and the closing picture.
 - `project/` is generated (about 60 MB) and not in git.
 - Needs numpy, scipy and rasterio, only for the conversion.

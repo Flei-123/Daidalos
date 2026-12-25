@@ -2,7 +2,7 @@
 
 heights.png  4097 x 4097 samples of 16 bit, 15.7 km square, metres above the lake
 weights.png  what covers the ground: meadow, rock, gravel, floor of the forest
-spruce_*.txt one line per crown the scan has seen (tools/spruce_wood.py)
+spruce_*.txt, larch.txt, beech.txt: one line per crown the scan has seen (tools/wood.py)
 
 East is +x, south is +z, (0, 0, 0) lies on the lake. The scan holds the surface
 of the lake and not its bed, so the bed is made up: it falls away from the shore.
@@ -11,8 +11,8 @@ import os
 
 import numpy as np
 from scipy import ndimage
-from spruce_wood import write_places
 from terrain_png import write_heights, write_weights
+from wood import write_places
 
 SAMPLES = 4097
 SIZE = 15700.0
@@ -26,8 +26,9 @@ CROWN = 7                               # metres in which only one top counts
 SHIFT = 1.0                             # metres surface and terrain may lie apart sideways in the scan
 STANDS = 2.0                            # metres of crown above which the ground counts as wooded
 ROCK_SLOPE = (38, 50)                   # degrees between which it takes over
-SCREE_SLOPE = (27, 34)
+SCREE_SLOPE = (32, 39)
 ROCK_HEIGHT = (650, 1150)               # metres above the lake between which plants give up
+GROUPS = 45.0                           # metres per value of the noise that groups light trees
 SHORE = 1.2                             # metres above the water that waves and high water keep bare
 
 
@@ -104,6 +105,17 @@ def trees(crown, heights):
     return x[dry], y[dry], z[dry], crown[row, column][dry]
 
 
+def light_trees(x, y, z):
+    """Chance of a tree to be a larch or a beech. The scan does not tell: they stand in groups, many near the
+    shore and hardly any high up."""
+    dice, cells = np.random.default_rng(11), int(SIZE / GROUPS) + 2
+    noise = sum(ndimage.gaussian_filter(dice.normal(size=(cells, cells)), s) * s for s in (0.8, 2.5))
+    at = [(z + NORTH - LAKE[1]) / GROUPS, (x + LAKE[0] - WEST) / GROUPS]
+    groups = ndimage.map_coordinates(noise / noise.std(), at, order=1, mode="nearest")
+    near_shore = 1 - ramp(4, 40, y)
+    return 0.9 * ramp(0.2, 1.4, groups + 1.1 * near_shore) * (1 - ramp(250, 600, y)) + 0.04
+
+
 def wooded(crown):
     """Share of each terrain sample under trees, NaN where only the coarse scan reaches."""
     share = ndimage.gaussian_filter((crown > STANDS).astype(np.float32), 3)
@@ -138,7 +150,8 @@ def convert(dem, folder):
     crown = crowns(dem)
     metres = write_heights(os.path.join(folder, "heights.png"), heights)
     write_weights(os.path.join(folder, "weights.png"), cover(heights, wooded(crown)))
-    write_places(folder, *trees(crown, heights))
+    x, y, z, height = trees(crown, heights)
+    write_places(folder, x, y, z, height, light=light_trees(x, y, z))
     print("heights %s" % metres)
     return dict(metres, **{"terrain.heights": "land/heights.png", "terrain.weights": "land/weights.png",
                            "terrain.size": SIZE})

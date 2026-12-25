@@ -112,6 +112,31 @@ void check_time(Stage &s) {
     clear(s);
 }
 
+// Fair weather clouds stand over a clear sky, bright in the sun and dark below, and drift.
+void check_heaps(Stage &s) {
+    dai_render_sky(s.r, 1);
+    s.effects("");
+    s.look({ 0, 0, 0 }, { 0, 0.6f, -1 }, 60);
+    dai_painted_sky fair = {};
+    fair.sunward_count = 1;
+    fair.sunward_stops[0] = { 0, { 0.05f, 0.1f, 0.4f } };
+    fair.cloud_low = { 0.3f, 0.3f, 0.3f };
+    fair.cloud_high = { 1, 1, 1 };
+    fair.cloud_drift = { 0.1f, 0 };
+    auto sky_with = [&](float heaps, float time) {
+        fair.heaps = heaps;
+        fair.time = time;
+        dai_render_painted_sky(s.r, &fair);
+        return s.still();
+    };
+    const Picture clear_sky = sky_with(0, 0), some = sky_with(0.4f, 0), many = sky_with(1, 0);
+    const double few = difference(clear_sky, some), lots = difference(clear_sky, many);
+    CHECK(few > 1 && lots > 1.3 * few, "cover %f and %f", few, lots);
+    CHECK(difference(some, sky_with(0.4f, 0)) == 0, "the same moment differs");
+    CHECK(difference(some, sky_with(0.4f, 5)) > 0.5, "they stand still");
+    clear(s);
+}
+
 void check_haze(Stage &s) {
     dai_air a = valley_air(0);
     a.banks = 0;
@@ -247,6 +272,7 @@ int main() {
     Stage s;
     if (!s.open()) return 1;
     check_time(s);
+    check_heaps(s);
     check_haze(s);
     check_lit_mist(s);
     check_waves(s);

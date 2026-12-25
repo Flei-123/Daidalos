@@ -227,6 +227,11 @@ typedef struct dai_material_desc {
                                   * the share of the samples it covers instead of
                                   * a cutout, and normals stray around the map's: 0.5 a
                                   * little, from 2 on nearly all ways           */
+    float       translucency;    /* 0..1, for thin leaves: the share of the sun's
+                                  * scattered light that leaves on the other side.
+                                  * Above 0 the surface has next to no gloss, as
+                                  * leaves that lie all ways have none. Not for
+                                  * glass, see transparency                      */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f

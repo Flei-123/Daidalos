@@ -89,6 +89,7 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("skyglowbegins", "sky.glowBegins", sky_glow_begins, NUMBER),
     DAI_FIELD("skyglowfull", "sky.glowFull", sky_glow_full, NUMBER),
     DAI_FIELD("skyclouds", "sky.clouds", sky_clouds, NUMBER),
+    DAI_FIELD("skyheaps", "sky.heaps", sky_heaps, NUMBER),
     DAI_FIELD("skycloudlow", "sky.cloudLow", sky_cloud_low, VECTOR),
     DAI_FIELD("skycloudlowup", "sky.cloudLowUp", sky_cloud_low_up, NUMBER),
     DAI_FIELD("skycloudhigh", "sky.cloudHigh", sky_cloud_high, VECTOR),

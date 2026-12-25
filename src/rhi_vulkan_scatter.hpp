@@ -21,7 +21,8 @@ struct ScatterPick {
 };
 
 enum class ScatterView {
-    Camera,         // what the picture or a mirror shows
+    Camera,         // what the picture shows
+    Mirror,         // what the water shows: waves hide the difference to coarser levels
     Sun,            // casters, also those between the sun and its box
     Lamp            // casters inside the view
 };

@@ -115,7 +115,7 @@ Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Mat4 
     s.color = vk_scatter_pick_seen(r, r->culling && !r->view2_active ? &camera : nullptr);
     if (mirror) {
         const Frustum mirrored(*mirror);
-        s.mirror = vk_scatter_pick(r, ScatterView::Camera, &mirrored);
+        s.mirror = vk_scatter_pick(r, ScatterView::Mirror, &mirrored);
     }
     s.instances += s.color.instances + s.mirror.instances;
     return s;

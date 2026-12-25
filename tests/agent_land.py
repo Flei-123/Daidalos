@@ -122,7 +122,7 @@ def build(dai, project):
     dai.ok("scene.add", project=project, name="Heaven", kind="sky",
            props={"sky.sunward": "0:1.5,0.6,0.2;0.4:0.1,0.2,0.6", "sky.away": "0:0.2,0.2,0.4;0.5:0,0.05,0.2",
                   "sky.clouds": 0.8, "sky.cloudLow": [2, 1, 0.5], "sky.cloudHigh": [0.5, 0.3, 0.5],
-                  "sky.cloudDrift": [0.3, 0, 0.1], "sky.cloudChange": 0.1})
+                  "sky.cloudDrift": [0.3, 0, 0.1], "sky.cloudChange": 0.1, "sky.heaps": 0.5})
     dai.ok("scene.add", project=project, name="Air", kind="air", position=[0, 1, 0],
            props={"air.haze": 0.01, "air.hazeColor": [0.1, 0.2, 0.5], "air.banks": 1})
     dai.ok("scene.add", project=project, name="Sign", position=[3, 5, 14],

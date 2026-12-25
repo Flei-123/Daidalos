@@ -21,6 +21,7 @@ struct Material {
     bool  orm_has_occlusion = true;   /* red of the ORM map is occlusion, not padding */
     float alpha_cutoff = 0;      /* above 0: cut out where the base map's alpha is lower */
     float transparency = 0;      /* above 0: glass, KHR_materials_transmission */
+    float translucency = 0;      /* above 0: leaves, KHR_materials_diffuse_transmission */
     bool double_sided = false;
 };
 

@@ -98,7 +98,7 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
         { or_default(d.uv_scale.x, 1.0f), or_default(d.uv_scale.y, 1.0f), d.uv_offset.x, d.uv_offset.y },
         { projected ? 1.0f : 0.0f, 1.0f / or_default(d.triplanar_scale, 1.0f),
           std::clamp(or_default(d.triplanar_blend, 4.0f), 1.0f, 16.0f),
-          std::clamp(d.emissive_rim, 0.0f, 1.0f) },
+          std::clamp(d.transparency > 0 ? d.emissive_rim : d.translucency, 0.0f, 1.0f) },
         { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, std::clamp(d.foliage, 0.0f, 8.0f) },
     };
     count_maps(m);
@@ -224,7 +224,7 @@ dai_result dai_render_material_surface(dai_renderer *r, dai_material mat, dai_ma
         { m.p.base_color[0] * base[0], m.p.base_color[1] * base[1], m.p.base_color[2] * base[2] },
         { m.p.emissive[0] * glow[0], m.p.emissive[1] * glow[1], m.p.emissive[2] * glow[2] },
         m.p.scalars[0] * orm[2], m.p.scalars[1] * orm[1], base[3], m.p.base_color[3] > 0.0f,
-        m.p.scalars[3],
+        m.p.scalars[3], m.p.scalars[3] > 0 ? 0.0f : m.p.tri[3],
         { m.p.base_color[0], m.p.base_color[1], m.p.base_color[2] },
     };
     return DAI_OK;

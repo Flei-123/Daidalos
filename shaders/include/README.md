@@ -19,7 +19,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `fade.glsl` - two levels of detail share the samples of a pixel, for `mesh.frag` and `shadow_fading.frag`
 - `pyramid.glsl` - reading the levels of the bloom
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
-- `sky.glsl`, `painted_sky.glsl` - the sky colour (sky pass and reflections); a painted dawn
+- `sky.glsl`, `painted_sky.glsl`, `heaped_clouds.glsl` - the sky colour (sky pass and reflections); a painted dawn
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`
 - `broken_rock.glsl` - walls, blocks and ledges of a mountain, for `terrain.frag`
 - `ground_maps.glsl` - pictures of the terrain's layers at a size that suits the distance, for `terrain.frag`

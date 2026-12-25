@@ -1,4 +1,4 @@
-// Daidalos - materials that let light through (dai_material_desc.transparency).
+// Daidalos - materials that let light through (dai_material_desc.transparency, translucency).
 //
 //   DAI_SHADER_DIR=shaders ./build/test_glass
 //
@@ -116,6 +116,19 @@ void test_highlight(dai_renderer *r) {
     CHECK(middle(p)[1] > 60, "no highlight on clear glass: %d", middle(p)[1]);
 }
 
+// A leaf against the sun glows, unless something stands behind it.
+void test_leaf(dai_renderer *r) {
+    std::printf("[5] leaf\n");
+    dai_render_sun(r, { 0, 0, -1 }, { 1, 1, 1 }, 1);
+    dai_material_desc thin = dai_material_desc_default();
+    thin.translucency = 0.5f;
+    const dai_material leaf = dai_render_material_create(r, &thin);
+    const Picture solid = draw(r, { board(1, GREY, 0) }), glowing = draw(r, { board(1, GREY, leaf) });
+    const Picture shaded = draw(r, { board(1, GREY, leaf), board(-1, GREY, 0) });
+    CHECK(middle(glowing)[1] > middle(solid)[1] + 40, "no light comes through: %d, solid %d", middle(glowing)[1], middle(solid)[1]);
+    CHECK(middle(shaded)[1] < middle(glowing)[1] - 40, "it glows in the shadow: %d, lit %d", middle(shaded)[1], middle(glowing)[1]);
+}
+
 }  // namespace
 
 int main() {
@@ -125,6 +138,7 @@ int main() {
     test_shadow(r);
     test_order(r);
     test_highlight(r);
+    test_leaf(r);
     dai_render_destroy(r);
     std::printf("glass: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

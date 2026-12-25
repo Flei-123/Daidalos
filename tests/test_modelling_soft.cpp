@@ -148,6 +148,15 @@ void test_glass_is_seen_through() {
           "a baked material took a transparency it cannot carry");
 }
 
+void test_leaves_let_light_through() {
+    Model model;
+    std::string err;
+    CHECK(model_of(R"("pane":{"gradient":[[0,1,0],[0,1,0]],"translucency":0.4})", model, &err), "%s", err.c_str());
+    CHECK(model.surfaces.size() == 2 && near(model.surfaces[1].translucency, 0.4, 1e-6), "the leaf lost its translucency");
+    CHECK(!model_of(R"("pane":{"color":[1,1,1],"translucency":0.4})", model, &err) && !err.empty(),
+          "a baked material took a translucency it cannot carry");
+}
+
 /* A surface with no triangles left is drawn as a stand-in cube. */
 void test_no_level_loses_a_surface() {
     Model model;
@@ -168,6 +177,7 @@ int main() {
     test_fallen_leaves_lie_flat();
     test_broken_cloth_is_refused();
     test_glass_is_seen_through();
+    test_leaves_let_light_through();
     test_no_level_loses_a_surface();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

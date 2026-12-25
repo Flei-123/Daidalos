@@ -23,6 +23,7 @@ struct Skin {
     dai_vec3 color{ 1, 1, 1 };          // linear
     std::vector<uint8_t> picture;       // sRGB RGBA8, SKIN_PICTURE per side
     bool cutout = false;
+    float translucency = 0;
 };
 
 struct Corner {

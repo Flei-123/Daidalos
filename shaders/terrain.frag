@@ -111,6 +111,7 @@ void main() {
     s.occlusion = mix(g.occlusion, 1.0, snow);
     s.light_map = NO_LIGHT_MAP;
     s.transparency = 0.0;
+    s.translucency = 0.0;
     s.albedo = mix(g.albedo, T.snow.rgb, snow);
     s.normal = leaned(N, g.climb * mix(1.0, DRIFT, snow));
 

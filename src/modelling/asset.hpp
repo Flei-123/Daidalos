@@ -44,6 +44,7 @@ struct Surface {
     double      roughness = 1, metallic = 1;
     V3          emissive = v3(0, 0, 0);
     double      transparency = 0;
+    double      translucency = 0;
     double      cutoff = 0;       /* above 0: the base map has holes */
 };
 

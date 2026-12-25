@@ -1,0 +1,139 @@
+{
+  "name": "beech",
+  "materials": {
+    "bark": {"layers": [{"texture": "bark", "tile": 1.1, "tint": [0.8, 0.82, 0.8]}]},
+    "wood": {"gradient": [[0.1, 0.085, 0.07], [0.16, 0.13, 0.1]], "roughness": 0.95},
+    "leaf": {"gradient": [[0.08, 0.14, 0.03], [0.19, 0.29, 0.06], [0.36, 0.47, 0.12]], "roughness": 0.75},
+    "twig": {
+      "roughness": 0.75,
+      "translucency": 0.5,
+      "cutout": {
+        "size": 512,
+        "parts": [
+          {
+            "name": "shoots",
+            "shapes": [
+              {
+                "type": "loft",
+                "material": "wood",
+                "path": [[0, 0, 0], [0.015, 0, 0.45], [0, 0, 0.93]],
+                "radius": [[0, 0.008], [1, 0.002]],
+                "segments": 5,
+                "rings": 6
+              },
+              {
+                "type": "scatter",
+                "material": "leaf",
+                "element": "leaf",
+                "flat": true,
+                "paths": [[[0, 0, 0.12], [0.015, 0, 0.45], [0, 0, 0.93]]],
+                "count": 46,
+                "length": 0.1,
+                "width": 0.062,
+                "angle": [62, 35],
+                "jitter": 0.5,
+                "seed": 3
+              }
+            ]
+          },
+          {
+            "name": "side_shoots",
+            "shapes": [
+              {"type": "loft", "material": "wood", "path": [[0, 0, 0], [0, 0, 0.36]], "radius": [[0, 0.005], [1, 0.002]], "segments": 5, "rings": 3},
+              {
+                "type": "scatter",
+                "material": "leaf",
+                "element": "leaf",
+                "flat": true,
+                "paths": [[[0, 0, 0.03], [0, 0, 0.36]]],
+                "count": 24,
+                "length": 0.1,
+                "width": 0.062,
+                "angle": [62, 35],
+                "jitter": 0.5,
+                "seed": 8
+              }
+            ],
+            "copies": [
+              {"at": [0, 0, 0.14], "rotate": [0, 48, 0], "scale": 1.0},
+              {"at": [0.005, 0, 0.2], "rotate": [0, -50, 0], "scale": 1.05},
+              {"at": [0.012, 0, 0.36], "rotate": [0, 46, 0], "scale": 1.0},
+              {"at": [0.012, 0, 0.44], "rotate": [0, -45, 0], "scale": 0.95},
+              {"at": [0.01, 0, 0.58], "rotate": [0, 42, 0], "scale": 0.8},
+              {"at": [0.005, 0, 0.66], "rotate": [0, -40, 0], "scale": 0.7}
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parts": [
+    {
+      "name": "trunk",
+      "material": "bark",
+      "triangles": 420,
+      "shape": {
+        "type": "loft",
+        "path": [[0, -0.4, 0], [0.12, 3.5, 0.06], [-0.08, 8, -0.1], [0.1, 12.5, 0.08], [0, 14.2, 0]],
+        "radius": [[0, 0.42], [0.06, 0.27], [0.5, 0.17], [0.85, 0.06], [1, 0.01]],
+        "segments": 12,
+        "rings": 36
+      }
+    },
+    {
+      "name": "low_boughs",
+      "material": "wood",
+      "spiral": {"count": 46, "height": [2.4, 7.6], "scale": [0.9, 1.35], "pitch": [6, -24], "radius": [0.14, 0.1], "jitter": 0.55, "seed": 31},
+      "shape": {"type": "loft", "path": [[0, 0, 0], [0, 0.35, 1.1], [0, 0.6, 2.4], [0, 0.45, 3.7]], "radius": [[0, 0.055], [1, 0.008]], "segments": 3, "rings": 4}
+    },
+    {
+      "name": "high_boughs",
+      "like": "low_boughs",
+      "spiral": {"count": 58, "height": [7.6, 13.4], "scale": [1.35, 0.75], "pitch": [-22, -74], "radius": [0.1, 0.02], "jitter": 0.55, "seed": 32}
+    },
+    {
+      "name": "low_leaves",
+      "like": "low_boughs",
+      "material": "twig",
+      "shapes": [
+        {
+          "type": "scatter",
+          "element": "card",
+          "path": [[0, 0.2, 0.8], [0, 0.6, 2.4], [0, 0.45, 3.7]],
+          "count": 14,
+          "length": 1.7,
+          "width": 1.6,
+          "fold": 28,
+          "angle": [70, 35],
+          "scale": [1, 0.8],
+          "droop": 0.45,
+          "jitter": 0.6,
+          "seed": 5
+        }
+      ]
+    },
+    {
+      "name": "high_leaves",
+      "like": "high_boughs",
+      "material": "twig",
+      "shapes": [
+        {
+          "type": "scatter",
+          "element": "card",
+          "path": [[0, 0.2, 0.8], [0, 0.6, 2.4], [0, 0.45, 3.7]],
+          "count": 14,
+          "length": 1.7,
+          "width": 1.6,
+          "fold": 28,
+          "angle": [70, 35],
+          "scale": [1, 0.8],
+          "droop": 0.45,
+          "jitter": 0.6,
+          "seed": 6
+        }
+      ]
+    }
+  ],
+  "bake": {"size": 256, "ao_rays": 16},
+  "lods": [0.35, 0.1, 0.02]
+}

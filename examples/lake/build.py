@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 import convert  # noqa: E402
 from project_builder import ProjectBuilder  # noqa: E402
-from spruce_wood import SPRUCES  # noqa: E402
+from wood import SPRUCES  # noqa: E402
 
 PROJECT = os.path.join(HERE, "project")
 WATER_LEVEL = 0.3
@@ -89,7 +89,7 @@ def add_boat(lake):
 def main(wallpaper):
     lake = ProjectBuilder(PROJECT, "scenes/lake.daidalos")
     terrain = convert.convert(wallpaper, lake.folder("land"))
-    lake.models(["spruce/%s_snow" % name for name in SPRUCES] + ["lake/glass_x", "lake/rowing_boat"])
+    lake.models(["trees/%s_snow" % name for name in SPRUCES] + ["lake/glass_x", "lake/rowing_boat"])
     add_land(lake, terrain)
     add_dawn(lake)
     add_mark(lake)

@@ -1,0 +1,18 @@
+{
+  "like": "beech.json",
+  "name": "bush",
+  "parts": [
+    {
+      "name": "trunk",
+      "shape": {"type": "loft", "path": [[0, -0.3, 0], [0.05, 0.6, 0.06], [-0.05, 1.3, -0.05], [0, 2.0, 0]], "radius": [[0, 0.07], [0.5, 0.04], [1, 0.01]]}
+    },
+    {
+      "name": "low_boughs",
+      "spiral": {"count": 16, "height": [0.1, 0.7], "scale": [0.42, 0.5], "pitch": [-8, -35], "radius": [0.25, 0.15], "jitter": 0.9, "seed": 41}
+    },
+    {
+      "name": "high_boughs",
+      "spiral": {"count": 20, "height": [0.6, 1.7], "scale": [0.5, 0.3], "pitch": [-30, -75], "radius": [0.15, 0.05], "jitter": 0.9, "seed": 42}
+    }
+  ]
+}

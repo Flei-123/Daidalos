@@ -69,6 +69,7 @@ Surface ray_surface(RayHit hit, vec3 from, vec3 dir, float width, out vec3 glow,
     s.roughness = clamp(m.surface.y * clamp(i.roughness, 0.02, 4.0), 0.045, 1.0);
     s.occlusion = 1.0;
     s.transparency = 0.0;
+    s.translucency = 0.0;
     s.light_map = NO_LIGHT_MAP;
     if (BAKED_LIGHT && i.light_map != 0u) {
         vec2 place = ray_mix(hit, ray_vec2(v.x + VERTEX_LIGHT_MAP_UV), ray_vec2(v.y + VERTEX_LIGHT_MAP_UV),

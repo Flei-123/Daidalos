@@ -1,8 +1,9 @@
 // The sky of dai_render_painted_sky(): two gradients, one towards the brightest part
 // of the horizon and one away from it, streaks of cloud that it lights from below,
-// and the last stars. Needs include/frame.glsl first.
+// heaped clouds in front of them, and the last stars. Needs include/frame.glsl first.
 
 #include "gradient_noise.glsl"
+#include "heaped_clouds.glsl"
 
 const float CLOUD_BASE = 0.06;      // keeps the cloud layer finite at the horizon
 const float STREAKS = 3.2, FIELDS = 0.8, WARP = 0.9;       // clouds per unit of the layer
@@ -48,10 +49,11 @@ vec3 painted_sky(vec3 dir) {
     float ahead = dot(normalize(dir.xz + vec2(1e-6, 0.0)), F.sky_glow.xz);
     float glow = smoothstep(F.sky_glow.y, F.sky_glow.w, ahead);
     vec3 air = mix(sky_gradient(F.sky_away, dir.y), sky_gradient(F.sky_sunward, dir.y), glow);
-    if (F.cloud_shape.x <= 0.0 && F.sky_stars.x <= 0.0) return air;
+    if (F.cloud_shape.x <= 0.0 && F.sky_stars.x <= 0.0 && F.sky_stars.w <= 0.0) return air;
+    vec4 heaps = heaped_clouds(dir);
     float cover = cloud_cover(dir) * mix(0.5, 1.0, glow);
     vec3 lit = mix(F.cloud_low.rgb, F.cloud_high.rgb, clamp((dir.y - F.cloud_low.w) / (F.cloud_high.w - F.cloud_low.w), 0.0, 1.0));
     float night = clamp((dir.y - F.sky_stars.y) * F.sky_stars.z, 0.0, 1.0) * F.sky_stars.x;
     if (night > 0.0) air += stars(dir) * night * (1.0 - cover);
-    return mix(air, lit, cover);
+    return mix(air, lit, cover) * (1.0 - heaps.a) + heaps.rgb;
 }

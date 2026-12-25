@@ -135,7 +135,7 @@ struct MaterialPush {
     float scalars[4];      // metallic, roughness, normal strength, transparency
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
-    float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim
+    float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim (glass) or translucency
     float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, foliage
 };
 

@@ -31,6 +31,7 @@ struct Surface {
     float occlusion;
     vec3 light_map;       // uv and page, or NO_LIGHT_MAP
     float transparency;   // share of the light from behind that is let in
+    float translucency;   // share of the sun's scattered light that leaves on the other side: leaves
 };
 
 #include "ray_surface.glsl"
@@ -258,6 +259,24 @@ float sun_shadow(Surface s, vec3 L, float ndl, bool seen) {
     return walk_scene(ray_start(s.world, s.normal), L, FARTHEST_SUN_BLOCKER, true).instance == NOBODY ? 1.0 : 0.0;
 }
 
+// Leaves of a twig lie all ways: their gloss never adds up to a mirror, least of all
+// where one flat card stands for them.
+const float GLOSS_OF_LEAVES = 0.15;
+float gloss_left(Surface s) { return s.translucency > 0.0 ? GLOSS_OF_LEAVES : 1.0; }
+
+// Leaves are closed bodies: their own far side, that close, is not in the way.
+const float LEAF_THICKNESS = 0.1;       // metres
+
+// Light of the sun that falls on the back of a leaf and comes out of its front.
+vec3 light_through(Surface s, vec3 L, bool seen) {
+    float behind = -dot(s.normal, L);
+    if (s.translucency * F.sun_dir.w <= 0.0 || behind <= 0.0) return vec3(0.0);
+    Surface back = s;
+    back.normal = -s.normal;
+    back.world += L * LEAF_THICKNESS;
+    return s.albedo * F.sun_color.rgb * (F.sun_dir.w * s.translucency * behind * sun_shadow(back, L, behind, seen));
+}
+
 // The sun, the lamps and the light from all around, as `s` throws it towards V
 // without mirroring anything. `sun_visibility` is the shadow term for the debug view.
 vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounce, out float sun_visibility) {
@@ -273,8 +292,10 @@ vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounc
         vec3 H = normalize(L + V);
         sun_visibility = sun_shadow(s, L, ndl, bounce == 0);
         vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (D_GGX(max(dot(N, H), 0.0), a) * V_Smith(ndv, ndl, a) * PI);
-        color = (diffuse_color + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
+        spec *= gloss_left(s);
+        color = (diffuse_color * (1.0 - s.translucency) + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
     }
+    color += light_through(s, L, bounce == 0);
     LampLight lamps = lamp_light(s, V, ndv, a, bounce * RAY_USES + 1);
     color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * PI;
     return color + diffuse_color * ambient * s.occlusion;
@@ -290,7 +311,7 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic), ambient = ambient_light(s);
         color += passed * lit_directly(s, V, ndv, f0, ambient, bounce, visibility);
         if (bounce == 0) sun_visibility = visibility;
-        passed *= reflected_share(f0, s.roughness, ndv) * s.occlusion;
+        passed *= reflected_share(f0, s.roughness, ndv) * (s.occlusion * gloss_left(s));
 
         float traced = RAYS && bounce < BOUNCES ? F.rays.x : 0.0;
         traced *= smoothstep(NOT_WORTH, WORTH, max(max(passed.r, passed.g), passed.b) * (1.0 - s.roughness));

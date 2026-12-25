@@ -41,9 +41,11 @@ typedef struct dai_painted_sky {
     float        glow_full;     /* 0 -> 4                                       */
 
     float        clouds;        /* 0..1, how much of the sky streaks can cover  */
-    dai_vec3     cloud_low;     /* radiance of clouds near the horizon ...      */
+    float        heaps;         /* 0..1, the same for heaped clouds             */
+    dai_vec3     cloud_low;     /* radiance of streaks near the horizon and of
+                                 * the shaded side of heaps ...                 */
     float        cloud_low_up;  /* ... below this sine of the height            */
-    dai_vec3     cloud_high;
+    dai_vec3     cloud_high;    /* high streaks, heaps in the sun               */
     float        cloud_high_up; /* 0 -> 0.31                                    */
     dai_vec2     cloud_drift;   /* along x and z per second, 1 = the height of the
                                  * clouds; 0.004 is a calm morning              */

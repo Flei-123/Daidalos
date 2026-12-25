@@ -6,8 +6,6 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_terrain.hpp"
 
-#include <algorithm>
-
 namespace {
 
 bool make_view(dai_renderer *r, const ShadowMaps &maps, VkImageViewType type, uint32_t first, uint32_t count,
@@ -77,15 +75,6 @@ void record_layer(dai_renderer *r, const ShadowMaps &maps, uint32_t layer, const
     vkCmdEndRendering(r->cmd);
 }
 
-// Changes whenever what is drawn does. The pattern of what fades moves from
-// picture to picture, so a kept layer would not be the one drawn anew.
-uint64_t signature(const dai_renderer *r, const DrawList &draws, uint32_t view) {
-    const std::vector<DrawRange> &casters = draws.shadow[view];
-    const float noise = vk_antialias_noise(r);
-    const bool fading = std::any_of(casters.begin(), casters.end(), [](const DrawRange &g) { return g.fading; });
-    return fading ? vk_hash(&noise, sizeof(noise), draws.caster_hash[view]) : draws.caster_hash[view];
-}
-
 } // namespace
 
 bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, ShadowMaps *out) {
@@ -126,7 +115,7 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
     uint32_t drawn = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t view = first_view + i;
-        const uint64_t hash = signature(r, draws, view) ^ ground;
+        const uint64_t hash = draws.caster_hash[view] ^ ground;
         bool same = maps->filled[i] && hash == maps->last_hash[i];
         for (int k = 0; k < 16 && same; ++k)
             same = fabsf(setup.viewproj[view].m[k] - maps->last_viewproj[i].m[k]) <= 1e-6f;
