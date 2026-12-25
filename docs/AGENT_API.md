@@ -158,7 +158,7 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `frames` (integer): pictures of the clip (default 4)
 - `focus` (array): [x,y,z] to look at a detail
 - `radius` (number): size of the detail in metres
-- `away` (number): times further off than needed to fill the picture, to see the levels of detail (default 1)
+- `away` (number): distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1)
 - `width` (integer): pixels per picture (default 640)
 - `height` (integer): pixels per picture (default 480)
 - `columns` (integer): pictures per row (default 3)

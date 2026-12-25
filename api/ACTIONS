@@ -119,7 +119,7 @@ action daidalos.model_render write "Photographs a .glb from several sides, or fr
   arg frames int optional "pictures of the clip (default 4)"
   arg focus string optional "[x,y,z] to look at a detail (a JSON array)"
   arg radius string optional "size of the detail in metres (a decimal number)"
-  arg away string optional "times further off than needed to fill the picture, to see the levels of detail (default 1) (a decimal number)"
+  arg away string optional "distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1) (a decimal number)"
   arg width int optional "pixels per picture (default 640)"
   arg height int optional "pixels per picture (default 480)"
   arg columns int optional "pictures per row (default 3)"
