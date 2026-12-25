@@ -158,7 +158,7 @@ void save_snapshot(dai_world *w) {
 
 extern "C" {
 
-const char *dai_version(void) { return "daidalos 0.2.2 (backends: talos, null)"; }
+const char *dai_version(void) { return "daidalos " DAI_VERSION " (backends: talos, null)"; }
 
 dai_result dai_create(const dai_config *cfg_in, dai_world **out) {
     if (!out) return DAI_ERR_INVALID_ARG;

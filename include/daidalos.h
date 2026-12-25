@@ -28,6 +28,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#include "dai_version.h"   /* DAI_VERSION: the release this header belongs to */
+
 #if defined(_WIN32) && defined(DAI_BUILD_SHARED)
 #  define DAI_API __declspec(dllexport)
 #elif defined(_WIN32) && defined(DAI_USE_SHARED)

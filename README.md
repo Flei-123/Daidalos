@@ -686,19 +686,10 @@ The parser it reads back with is the same one the engine uses, shared through
 
 ## Staying current
 
-The editor is handed to people who will not rebuild it, so it updates itself.
-`include/dai_update.h` is the whole of it: fetch a manifest, compare versions,
-hash the local files, download what actually differs, verify, install.
-
-Publishing is generated, never typed - a manifest promising a hash the file does
-not have is a manifest the updater will correctly refuse:
-
-```sh
-tools/dai_publish.py 0.2.0 https://jarvis.fleitec.com/dai/ \
-    build/daidalos_editor.exe shaders.pack > dai_version.json
-```
-
-The client side is four calls:
+The editor is handed to people who will not rebuild it, so it updates itself
+from the manifest the download host serves; a release reaches that host through
+`tools/release` (`docs/RELEASING.md`). `include/dai_update.h` is the whole
+client side. A game that ships several files can use its multi-file manifest:
 
 ```c
 dai_update_sweep(dir);                        /* delete last update's leftovers */
@@ -737,11 +728,8 @@ any of them becomes a path. SHA-256 is checked against the published vectors and
 at lengths 55/56/57/63/64/65/119/120, where message padding either works or
 quietly does not. 53 checks.
 
-It has also been run for real: `dai_publish.py` writing a manifest, a local HTTP
-server, the built in transport fetching it, and the installed binary coming out
-byte identical to the one that was served, with the previous one preserved as
-`.old`. The Windows half (WinHTTP, no extra DLL) is compiled on every build by
-the mingw cross check, so it cannot rot unnoticed.
+`test_release.py` covers the release side. The Windows half (WinHTTP, no extra
+DLL) is compiled by the CI job `windows`.
 
 ## Windows
 

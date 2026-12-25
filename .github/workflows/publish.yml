@@ -1,0 +1,15 @@
+name: Publish
+# Second step of a release (tools/release/release.sh publish): the tested
+# pre-release becomes the latest one, which the download host follows.
+on:
+  push:
+    tags: ['publish-v*']
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${GITHUB_REF_NAME#publish-}" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest

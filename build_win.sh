@@ -224,12 +224,15 @@ LIBS="$OUT/libdaidalos_editor.a $OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/li
       ${TALOS_LINK:-} ${AUDIO_LIB_WIN:-} -L$OUT -lvulkan-1 -lwinhttp -lgdi32 -luser32 -lshell32 -lcomdlg32 \
       "$QJS_WIN" -lole32 -lwinmm -lavrt -lksuser -static -static-libgcc -static-libstdc++ -lpthread"
 
+# Version block for every shipped exe (tools/build_runtime.sh links it too).
+x86_64-w64-mingw32-windres -Iinclude src/win/version.rc -O coff -o "$OUT/version.o"
+
 echo "-- programs"
 for src in examples/win_smoke.cpp examples/win_keytest.cpp examples/editor_demo.cpp examples/window_demo.cpp; do
     [ -f "$src" ] || continue
     name=$(basename "$src" .cpp)
     $CXX $FLAGS $ARCH -DDAI_WITH_SCRIPT -Iinclude -Isrc -I"$VKINC" ${ASSETS:+-I$MNEMOSYNE/include} \
-        "$src" $LIBS -o "$OUT/$name.exe"
+        "$src" "$OUT/version.o" $LIBS -o "$OUT/$name.exe"
     echo "   ok: $OUT/$name.exe"
 done
 # Frame times only mean something on a real GPU, and those are on Windows.

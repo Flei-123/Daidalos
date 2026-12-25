@@ -389,6 +389,26 @@ else
     MISSING="$MISSING bridge_check"
 fi
 
+# The release path (tools/release): one version number, the package's manifest
+# against its bytes, the download host script. No build needed.
+if command -v python3 >/dev/null 2>&1; then
+    OUT=$(timeout 300 python3 tests/test_release.py 2>&1)
+    RC=$?
+    P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ passed' | tail -1 | grep -oE '[0-9]+')
+    F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failed' | tail -1 | grep -oE '[0-9]+')
+    TOTAL_PASS=$((TOTAL_PASS + ${P:-0}))
+    TOTAL_FAIL=$((TOTAL_FAIL + ${F:-0}))
+    if [ "$RC" = "0" ] && [ "${P:-0}" != "0" ]; then
+        printf '%-20s %3s/%-3s  ok\n' "test_release" "$P" "0"
+    else
+        FAILED="$FAILED test_release"
+        printf '%-20s %3s/%-3s  rc=%s  FAIL\n' "test_release" "${P:-0}" "${F:-0}" "$RC"
+        printf '%s\n' "$OUT" | tail -12 | sed 's/^/    /'
+    fi
+else
+    MISSING="$MISSING test_release"
+fi
+
 # The agent tool, end to end: a game built from nothing through the CLI and the
 # MCP server, stepped, rendered, replayed and exported. With it the generated
 # API description is compared against the command registry. Its pictures of land and

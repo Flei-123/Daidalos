@@ -434,3 +434,6 @@ action daidalos.texture_render write "Photographs a texture on a ball and a boar
 
 action daidalos.texture_templates read "The surfaces that ship with the engine."
   returns text string "The command's JSON answer"
+
+action daidalos.version read "The release this engine is."
+  returns text string "The command's JSON answer"

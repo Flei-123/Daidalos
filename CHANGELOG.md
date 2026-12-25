@@ -1,0 +1,28 @@
+# Changelog
+
+One section per release, newest first; its text becomes the GitHub release
+notes (`tools/release/package.py`).
+
+## 2026.12.26-1
+
+First numbered release, with a Windows package. The last editor served before
+it was 2026.08.26-6.
+
+- For AI agents: `dai`, the whole engine without a GUI, by command line or MCP
+  (`docs/AGENT_API.md`).
+- Rendering: quality levels, ambient occlusion, traced reflections, temporal
+  anti-aliasing, area lamps, baked light and reflection probes, levels of detail
+  (`docs/RENDERING.md`, `docs/LIGHTING.md`).
+- Worlds: terrain, water and forests as parts of a scene (`docs/LAND.md`),
+  modelling from text recipes and an asset library (`docs/MODELLING.md`,
+  `docs/ASSET_LIBRARY.md`).
+- Games: game API, friction and surfaces, vehicles (`docs/GAME_API.md`,
+  `docs/SCRIPTING.md`). Jolt is gone, the physics engine is Talos.
+- Films with titles, colour grade, sound and music (`docs/FILM.md`,
+  `docs/SOUND.md`).
+- `dai --version`, the command `version`, and version numbers in the Windows
+  file properties.
+- Releases and editor updates now come from GitHub releases
+  (`docs/RELEASING.md`).
+
+Moving a game from an older engine copy: `docs/MIGRATING.md`.

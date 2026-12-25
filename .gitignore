@@ -32,3 +32,4 @@ examples/graphics_target/project/
 # built by examples/valley/build.py and examples/lake/build.py
 examples/valley/project/
 examples/lake/project/
+dist/

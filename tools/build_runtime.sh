@@ -191,7 +191,7 @@ build_windows() {
     done
     x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
     $CXX $WFLAGS $SCRIPT_DEF $INCLUDES \
-        examples/runtime_main.cpp "$OUT/libdaidalos_game.a" $LIBS -mwindows \
+        examples/runtime_main.cpp "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -mwindows \
         -o "$OUT/daidalos_runtime.exe"
     echo "   ok: $OUT/daidalos_runtime.exe"
 
@@ -203,13 +203,13 @@ build_windows() {
     for f in src/agent/*.cpp src/agent/commands/*.cpp src/assetlib/*.cpp; do
         $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -Isrc/agent -c "$f" -o "$OUT/agent/$(basename "$f" .cpp).o"
     done
-    $CXX "$OUT"/agent/*.o "$OUT/libdaidalos_game.a" $LIBS -lpsapi -o "$OUT/dai.exe"
+    $CXX "$OUT"/agent/*.o "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -lpsapi -o "$OUT/dai.exe"
     echo "   ok: $OUT/dai.exe"
 
     # The packer runs on Windows too - it is what an editor there calls out to
     # when it does not want to link the exporter in.
     $CXX -std=c++17 -O2 -Wall -Wno-unused-function -Iinclude -Isrc \
-        tools/dai_pack.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_project.cpp \
+        tools/dai_pack.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_project.cpp "$OUT/version.o" \
         -static -static-libgcc -static-libstdc++ -o "$OUT/dai_pack.exe"
     echo "   ok: $OUT/dai_pack.exe"
     return 0

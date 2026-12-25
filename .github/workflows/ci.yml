@@ -1,34 +1,32 @@
 name: CI
-on: [push, pull_request, workflow_dispatch]
+# Tags v* are release candidates (tools/release/release.sh); publish.yml reacts to publish-v*.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with: { path: daidalos }
-      - uses: actions/checkout@v4
-        with: { repository: Flei-123/Talos, path: talos }
-      - uses: actions/checkout@v4
-        with: { repository: Flei-123/Aulos, path: aulos }
-      - uses: actions/checkout@v4
-        with: { repository: Flei-123/Mnemosyne, path: mnemosyne }
+      - uses: ./daidalos/.github/actions/setup
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers libx11-dev glslang-tools xvfb python3-numpy python3-pil
       - name: Build siblings
         run: |
           (cd talos && TAL_LIB_ONLY=1 ./build.sh release)
           (cd aulos && ./build.sh)
-      - name: Script runtime (quickjs-ng, not vendored; needed for the game and the agent tool)
-        working-directory: daidalos
+      - name: Script runtime library
+        working-directory: daidalos/extern/quickjs
         run: |
-          git init -q extern/quickjs && cd extern/quickjs
-          git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs fe6f3d5598d03c26017e949a39ac04caafe1bc75
-          git checkout -q FETCH_HEAD
           for f in quickjs libregexp libunicode dtoa; do gcc -O2 -D_GNU_SOURCE -c $f.c; done
           ar rcs libquickjs.a *.o
       - name: build.sh (reference build with leak tests)
         working-directory: daidalos
-        run: ./build.sh
+        run: tools/ci_run.sh ./build.sh
       - name: Tests without a display
         working-directory: daidalos
         run: |
@@ -46,6 +44,51 @@ jobs:
       - name: API docs and action manifest match the command registry
         working-directory: daidalos
         run: python3 tools/check_actions.py
+      - name: Release tooling
+        working-directory: daidalos
+        run: tools/ci_run.sh python3 tests/test_release.py
       - name: CMake configure + core build
         working-directory: daidalos
         run: cmake -B build-cmake -DTALOS_DIR=$PWD/../talos -DAULOS_DIR=$PWD/../aulos -DMNEMOSYNE_DIR=$PWD/../mnemosyne && cmake --build build-cmake -j --target daidalos hello_daidalos test_daidalos && ctest --test-dir build-cmake -R test_daidalos --output-on-failure
+
+  windows:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: daidalos }
+      - uses: ./daidalos/.github/actions/setup
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix gcc-mingw-w64-x86-64-posix glslang-tools libvulkan-dev
+      - name: Build siblings for Windows
+        run: |
+          (cd talos && TAL_LIB_ONLY=1 TAL_OUT_SUFFIX=-win CXX=x86_64-w64-mingw32-g++-posix AR=x86_64-w64-mingw32-ar ./build.sh release)
+          (cd aulos && ./build_win.sh)
+      - name: Build the Windows programs
+        working-directory: daidalos
+        run: tools/ci_run.sh tools/release/build_windows.sh
+      - name: Package
+        working-directory: daidalos
+        run: tools/ci_run.sh python3 tools/release/package.py
+      - uses: actions/upload-artifact@v4
+        with: { name: daidalos-windows, path: daidalos/dist, if-no-files-found: error }
+
+  release:
+    needs: [linux, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: daidalos-windows, path: dist }
+      # A pre-release is downloadable but not "latest": the download host ignores
+      # it until publish.yml promotes it.
+      - name: GitHub pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(python3 tools/release/package.py --print-version)"
+          gh release create "$GITHUB_REF_NAME" --prerelease --verify-tag \
+            --title "Daidalos ${GITHUB_REF_NAME#v}" --notes-file dist/notes.md \
+            dist/*.zip dist/*.exe dist/version.json dist/SHA256SUMS

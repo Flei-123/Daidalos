@@ -64,11 +64,10 @@ const char SETTINGS_MAGIC[] = "daidalos-project-settings";
 const char PREFS_MAGIC[]    = "daidalos-prefs";
 const int  FORMAT_VERSION   = 1;
 
-// Written into project.daidalos so a project can say what made it. A literal
-// rather than dai_version(): this translation unit links on its own, and the
-// project picker runs before there is an engine to ask. It is a stamp for
-// humans reading a diff - nothing branches on it, so it cannot rot into a bug.
-const char ENGINE_STAMP[] = "0.2.0";
+// Written into project.daidalos so a project can say what made it. The macro
+// rather than dai_version(): this translation unit links on its own. It is a
+// stamp for humans reading a diff - nothing branches on it.
+const char ENGINE_STAMP[] = DAI_VERSION;
 
 // The one line a scene file needs to be a scene. An empty file is refused by
 // dai_doc_from_text as "empty or truncated", and a new project whose scene

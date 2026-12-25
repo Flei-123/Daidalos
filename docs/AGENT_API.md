@@ -539,3 +539,7 @@ Photographs a texture on a ball and a board into one PNG.
 ## texture.templates
 
 The surfaces that ship with the engine.
+
+## version
+
+The release this engine is.

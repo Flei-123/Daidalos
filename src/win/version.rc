@@ -1,0 +1,28 @@
+// Version block of every shipped Windows exe (Explorer: Properties > Details).
+// No FileDescription on purpose: an exported game is a copy of the runtime and
+// must keep showing its own file name in the task manager.
+#include <winver.h>
+#include "dai_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION    DAI_VERSION_COMMAS
+PRODUCTVERSION DAI_VERSION_COMMAS
+FILEOS         VOS_NT_WINDOWS32
+FILETYPE       VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0" // US English, UTF-16
+        BEGIN
+            VALUE "CompanyName",    "FleiTec"
+            VALUE "ProductName",    "Daidalos"
+            VALUE "FileVersion",    DAI_VERSION
+            VALUE "ProductVersion", DAI_VERSION
+            VALUE "LegalCopyright", "Copyright (C) 2026 Justin (Fleitec), GPL-3.0-or-later"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

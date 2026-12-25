@@ -7,6 +7,8 @@
 //   dai help [command]                            for people
 //   dai docs                                      docs/AGENT_API.md
 //   dai manifest                                  api/ACTIONS
+//   dai --version                                 the release, as plain text
+#include "daidalos.h"
 #include "protocol.hpp"
 #include "session.hpp"
 
@@ -25,7 +27,7 @@ std::string help_text(const std::string &name) {
             out += std::string("  ") + p.name + (p.required ? "*" : "") + "  " + p.help + "\n";
         return out;
     }
-    std::string out = "usage: dai <command> [key=value ...] | serve | help [command] | docs\n\n";
+    std::string out = "usage: dai <command> [key=value ...] | serve | help [command] | docs | --version\n\n";
     for (const Command &c : commands()) out += std::string("  ") + c.name + " - " + c.summary + "\n";
     return out;
 }
@@ -91,6 +93,7 @@ int run(int argc, char **argv) {
         print_out(help_text(argc > 2 ? argv[2] : ""));
         return 0;
     }
+    if (first == "--version") { print_out("dai " DAI_VERSION "\n"); return 0; }
     if (first == "docs") { print_out(api_markdown()); return 0; }
     if (first == "manifest") { print_out(api_manifest()); return 0; }
     if (first == "serve") return serve();
@@ -103,8 +106,16 @@ Result api(const Args &) {
     return Result::success(out);
 }
 
+Result version(const Args &) {
+    Json out = Json::object();
+    out.set("version", DAI_VERSION);
+    out.set("engine", dai_version());
+    return Result::success(out);
+}
+
 void register_api_command() {
     add_command({ "api", "This description of every command and parameter, as JSON.", {}, api });
+    add_command({ "version", "The release this engine is.", {}, version });
 }
 
 DAI_COMMAND_MODULE(register_api_command)

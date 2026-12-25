@@ -1,0 +1,19 @@
+name: Daidalos setup
+description: Sibling engines and the script runtime, shared by the CI jobs. Expects the repository in ./daidalos.
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with: { repository: Flei-123/Talos, path: talos }
+    - uses: actions/checkout@v4
+      with: { repository: Flei-123/Aulos, path: aulos }
+    - uses: actions/checkout@v4
+      with: { repository: Flei-123/Mnemosyne, path: mnemosyne }
+    # quickjs-ng, not vendored; needed for the game and the agent tool.
+    - name: Script runtime sources
+      shell: bash
+      working-directory: daidalos
+      run: |
+        git init -q extern/quickjs && cd extern/quickjs
+        git fetch -q --depth 1 https://github.com/quickjs-ng/quickjs fe6f3d5598d03c26017e949a39ac04caafe1bc75
+        git checkout -q FETCH_HEAD
