@@ -1,15 +1,25 @@
 // Where the few rays of a pixel go: another place in every picture, so that many
 // pictures averaged with each other (include/history.glsl, docs/FILM.md) see all of
-// a rough reflection or a soft shadow. Needs include/noise.glsl first.
+// a rough reflection or a soft shadow.
 
 int ray_turn = 0;                       // which of the F.rays.w rays a pixel sends per picture
+
+// Numbers without any order from one pixel to the next (M. Jarzynski and M. Olano,
+// "Hash Functions for GPU Rendering", pcg3d). interleaved_noise() would not do: two
+// of them make a grid, and what is left of the grain looks like woven cloth.
+vec2 pixel_hash(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x;
+    return vec2(v.xy >> 8u) / 16777216.0;       // 24 bits: all a float holds below 1
+}
 
 // Two even random numbers per pixel, picture and turn; `use` keeps rays of one pixel
 // that serve different ends apart. (M. Roberts, "The Unreasonable Effectiveness
 // of Quasirandom Sequences".)
 vec2 ray_random(int use) {
-    vec2 pixel = gl_FragCoord.xy + float(use) * vec2(47.0, 17.0);
-    vec2 start = vec2(interleaved_noise(pixel), interleaved_noise(pixel.yx + 31.7));
+    vec2 start = pixel_hash(uvec3(gl_FragCoord.xy, use));
     return fract(start + (F.quality.w * F.rays.w + float(ray_turn)) * vec2(0.7548776662, 0.5698402910));
 }
 

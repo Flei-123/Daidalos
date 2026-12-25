@@ -4,7 +4,8 @@
 //
 //   [1] a mirror at any slope shows what stands behind the camera, whole
 //   [2] roughness blurs, and more so the further away the reflected thing is
-//       and more rays per pixel or averaged pictures make it less grainy, but not brighter
+//       and more rays per pixel or averaged pictures make it less grainy, but not brighter;
+//       what grain is left has no pattern
 //   [3] the reflection follows: places, colours, pictures, a bending figure
 //   [4] a mirror in a mirror, and holes in what is cut out
 //   [5] switched off again nothing of it is left, and an empty scene is no problem
@@ -104,6 +105,27 @@ void check_grain(Stage *s) {
     const double averaged = grain_of(s, ON, 16), longer = grain_of(s, ON, 64);
     CHECK(averaged < one * 0.5, "16 averaged pictures leave %.1f of %.1f grain", averaged, one);
     CHECK(longer < averaged * 0.7, "64 averaged pictures leave %.1f, 16 of them %.1f", longer, averaged);
+}
+
+// What is left of the grain has no order: a pattern shows as cloth or a grid even
+// when it is faint. How alike the grain is some pixels further, 1 = the same.
+void check_no_weave(Stage *s) {
+    rough_mirror(s, ON);
+    const Picture few = s->draw(8), many = s->draw(128);
+    const uint32_t left = WIDTH / 2 - 24, top = HEIGHT / 2 - 24, side = 40, reach = 8;
+    auto grain = [&](uint32_t x, uint32_t y) { return few.at(left + x, top + y).r - many.at(left + x, top + y).r; };
+    auto alike = [&](uint32_t dx, uint32_t dy) {
+        double sum = 0;
+        for (uint32_t y = 0; y < side; ++y)
+            for (uint32_t x = 0; x < side; ++x) sum += grain(x, y) * grain(x + dx, y + dy);
+        return sum;
+    };
+    const double same = alike(0, 0);
+    double most = 0;
+    for (uint32_t dy = 0; dy <= reach; ++dy)
+        for (uint32_t dx = 0; dx <= reach; ++dx)
+            if (dx + dy > 0) most = std::fmax(most, std::fabs(alike(dx, dy)) / same);
+    CHECK(same > 0 && most < 0.25, "the grain repeats itself: %.2f", most);
 }
 
 double mean_of_middle(const Picture &p) {
@@ -226,6 +248,7 @@ int main() {
     check_slopes(&s);
     check_blur(&s);
     check_grain(&s);
+    check_no_weave(&s);
     check_brightness(&s);
     check_sparks(&s);
     check_follows(&s);

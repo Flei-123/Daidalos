@@ -215,7 +215,26 @@ contain any of it (`SCENE_RAYS` of `ScenePassBits`).
 One ray per pixel and picture is grainy on rough things until TAA has averaged
 some. `reflection_rays=4` sends four, at four times the price: for films, on top of
 their `samples`. Where rays find nothing they take the reflection box around the
-place, else the sky.
+place, else the sky. Matt walls and cloth send none (`WORTH` in
+`shaders/include/lighting.glsl`): what they mirror is too little and too blurred.
+
+Noise must not change the brightness. So with rays TAA averages light instead of
+display colours, and a lone glaring pixel is cut to its brightest neighbour before
+tone mapping (`shaders/temporal.frag`, `tonemap.frag`).
+
+GPU time at 1920x1080 on an RTX 3060, 25.12.2026, milliseconds, `ultra` before with
+the mirrored picture on floors -> now with rays. `low`, `medium` and `high` stayed
+within 1 % in all of these scenes and the hall.
+
+| | `ultra` before | `ultra` | |
+|---|---|---|---|
+| laptop on a table | 2.2 | 8.8 | |
+| the same under four area lamps | - | 35 | `high` 6.3, `medium` 5.3, `low` 3.0 |
+| wet street at night | 4.3 | 27 | |
+| furnished room | 2.0 | 50 | |
+
+So `ultra` is for films, photos and strong cards; a game that wants its shadows
+without the rays says `quality=ultra reflections=off`.
 
 Rays do not know terrain, water, particles and glass: the first two show up through
 reflection boxes, the others not at all. What they hit is shaded without its normal map.
