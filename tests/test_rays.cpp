@@ -122,6 +122,23 @@ void check_brightness(Stage *s) {
     CHECK(many > 60 && std::fabs(few - many) < 0.05 * many, "one ray gives %.0f, 64 give %.0f", few, many);
 }
 
+// A lamp so small that a rough mirror finds it with one ray in hundreds.
+void check_sparks(Stage *s) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 3, 3, 0.02f }, WHITE, s->material(0.5f, 1));
+    dai_material_desc glaring = dai_material_desc_default();
+    glaring.emissive = { 400, 400, 400 };
+    s->add(DAI_MESH_SPHERE, { 0, 0, 4 }, { 0.05f, 0.05f, 0.05f }, WHITE, dai_render_material_create(s->r, &glaring));
+    s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
+    s->effects(ON);
+    const Picture p = s->draw(1);
+    double brightest = 0;
+    for (uint32_t y = 0; y < HEIGHT; ++y)
+        for (uint32_t x = 0; x < WIDTH; ++x) brightest = std::max(brightest, p.at(x, y).r);
+    CHECK(brightest > 1, "no ray found the lamp");
+    CHECK(brightest < 130, "a single ray leaves a dot of %.0f", brightest);
+}
+
 void check_follows(Stage *s) {
     std::printf("[3] changes\n");
     const dai_material mirror = s->material(0.03f, 1);
@@ -210,6 +227,7 @@ int main() {
     check_blur(&s);
     check_grain(&s);
     check_brightness(&s);
+    check_sparks(&s);
     check_follows(&s);
     check_figure(&s);
     check_mirrors_and_holes(&s);

@@ -82,27 +82,6 @@ dai_light dai_light_area(dai_vec3 p, dai_vec3 dir, dai_vec3 right, float width, 
     return l;
 }
 
-// The lamp's rectangle: `right` may lean, `up` completes a left handed frame
-// around the direction it shines in.
-static void set_rectangle(const dai_light &l, GpuLight *g) {
-    const float *d = g->direction;
-    float right[3] = { l.right.x, l.right.y, l.right.z };
-    const float along = right[0] * d[0] + right[1] * d[1] + right[2] * d[2];
-    for (int i = 0; i < 3; ++i) right[i] -= along * d[i];
-    if (right[0] * right[0] + right[1] * right[1] + right[2] * right[2] < 1e-8f) {
-        const bool steep = fabsf(d[1]) > 0.98f;     // no usable axis given: level, or along x
-        right[0] = steep ? 1.0f : -d[2]; right[1] = 0.0f; right[2] = steep ? 0.0f : d[0];
-    }
-    v_norm(right);
-    const float up[3] = { right[1] * d[2] - right[2] * d[1], right[2] * d[0] - right[0] * d[2],
-                          right[0] * d[1] - right[1] * d[0] };
-    std::copy_n(right, 3, g->right);
-    std::copy_n(up, 3, g->up);
-    g->half_width = 0.5f * fmaxf(l.width, 1e-3f);
-    g->half_height = 0.5f * fmaxf(l.height, 1e-3f);
-    g->cone_scale = l.unmirrored ? 0.0f : 1.0f;
-}
-
 void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count) {
     if (!r) return;
     if (!lights || !count) { r->light_count = 0; return; }
@@ -124,7 +103,7 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
         g.type = (float)l.type;
         g.shadow_map = 0.0f;
         g.baked = l.baked ? 1.0f : 0.0f;
-        if (l.type == DAI_LIGHT_AREA) set_rectangle(l, &g);
+        if (l.type == DAI_LIGHT_AREA) vk_area_lamp_pack(l, &g);
     }
     r->light_count = count;
     r->light_list.assign(lights, lights + count);

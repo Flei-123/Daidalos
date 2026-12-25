@@ -7,6 +7,23 @@
 layout(constant_id = 10) const bool AREA_LAMPS = false;     // set per pipeline, see ScenePassBits
 layout(set = 0, binding = 13) uniform sampler2DArray uLampTable;    // thirdparty/ltc
 
+// Every pixel reads every lamp, also in games without area lamps. So their
+// rectangle takes no room of its own: cone_scale is the angle of its width around
+// the direction, cos_outer holds half its width and height as half floats
+// (src/rhi_vulkan_area_lamps.cpp).
+struct AreaLamp {
+    vec3 position, direction, right, up;
+    float half_width, half_height;
+};
+
+AreaLamp area_lamp(Light lg) {
+    vec3 d = lg.direction;
+    vec3 level = normalize(cross(abs(d.y) > 0.98 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), d));
+    vec3 right = level * cos(lg.cone_scale) + cross(d, level) * sin(lg.cone_scale);
+    vec2 size = unpackHalf2x16(floatBitsToUint(lg.cos_outer));
+    return AreaLamp(lg.position, d, right, cross(right, d), size.x, size.y);
+}
+
 struct AreaShare {
     float diffuse;              // irradiance / pi over the lamp's radiance
     float straight, grazing;    // the highlight: times f0, and what Fresnel adds at the edge
@@ -14,8 +31,8 @@ struct AreaShare {
 
 // Radiance of the lamp's surface: far away and straight on it has to give what a
 // point lamp of the same intensity gives.
-vec3 lamp_radiance(Light lg) {
-    return lg.color * (lg.intensity * 3.14159265 / (4.0 * lg.half_width * lg.half_height));
+vec3 lamp_radiance(Light lg, AreaLamp lamp) {
+    return lg.color * (lg.intensity * 3.14159265 / (4.0 * lamp.half_width * lamp.half_height));
 }
 
 // The lamp dims towards its range like any other, by the distance of its middle.
@@ -25,7 +42,7 @@ float lamp_window(Light lg, float dist2) {
     return window * window;
 }
 
-vec3 lamp_point(Light lg, vec2 at) {    // at = -1..1 across the rectangle
+vec3 lamp_point(AreaLamp lg, vec2 at) {    // at = -1..1 across the rectangle
     return lg.position + lg.right * (lg.half_width * at.x) + lg.up * (lg.half_height * at.y);
 }
 
@@ -61,7 +78,7 @@ vec2 gloss_share(float roughness, float ndv) {
     return textureLod(uLampTable, vec3(table_place(roughness, ndv), 1.0), 0.0).xy;
 }
 
-AreaShare area_share(Light lg, vec3 world, vec3 N, vec3 V, float ndv, float roughness) {
+AreaShare area_share(AreaLamp lg, bool mirrored, vec3 world, vec3 N, vec3 V, float ndv, float roughness) {
     vec3 across = V - N * dot(V, N);
     // looking straight down any direction will do
     across = dot(across, across) > 1e-8 ? normalize(across)
@@ -73,7 +90,7 @@ AreaShare area_share(Light lg, vec3 world, vec3 N, vec3 V, float ndv, float roug
     corner[2] = to_surface * (lamp_point(lg, vec2( 1.0,  1.0)) - world);
     corner[3] = to_surface * (lamp_point(lg, vec2(-1.0,  1.0)) - world);
     AreaShare share = AreaShare(covered_share(corner), 0.0, 0.0);
-    if (lg.cone_scale < 0.5) return share;      // surfaces do not reflect this one
+    if (!mirrored) return share;
 
     vec4 m = textureLod(uLampTable, vec3(table_place(roughness, ndv), 0.0), 0.0);
     vec2 size = gloss_share(roughness, ndv);

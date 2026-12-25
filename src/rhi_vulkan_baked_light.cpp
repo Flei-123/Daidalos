@@ -3,6 +3,7 @@
 // probes. shaders/include/baked_light.glsl reads them.
 
 #include "dai_baked_light.h"
+#include "half_float.hpp"
 #include "rhi_vulkan_image.hpp"
 
 #include <algorithm>
@@ -12,16 +13,6 @@ namespace {
 
 // binding numbers of set 0, see baked_light.glsl and mesh.vert
 enum { BIND_LIGHT_MAP = 5, BIND_LIGHT_DIRECTION = 6, BIND_PROBES = 7, BIND_LIGHT_RECTS = 8 };
-
-uint16_t half_float(float v) {
-    const bool negative = v < 0;
-    const float a = std::min(std::fabs(v), 65504.0f);
-    if (a < 6.1035156e-5f) return (uint16_t)((negative ? 0x8000 : 0) | (int)std::lround(a * 16777216.0f));
-    int exponent;
-    const float m = std::frexp(a, &exponent);        // 0.5..1
-    const int bits = ((exponent + 14) << 10) + (int)std::lround((m * 2 - 1) * 1024.0f);   // a carry is right too
-    return (uint16_t)((negative ? 0x8000 : 0) | bits);
-}
 
 } // namespace
 

@@ -24,7 +24,7 @@ layout(set = 0, binding = 0) uniform Frame {
     mat4 rain_viewproj;       // straight down
     vec4 weather;             // x = wetness, y = rain, z = seconds
     mat4 reproject;           // clip space of this frame -> clip space of the last one
-    vec4 rays;                // x = strength of traced reflections (0 = off), y = 1 when there is a sky,
+    vec4 rays;                // x = strength of traced reflections, y = 1 when there is a sky,
                               // z = metres a pixel is wide at one metre, w = rays per pixel and picture
 } F;
 

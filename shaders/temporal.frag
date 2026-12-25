@@ -21,6 +21,8 @@ layout(set = 1, binding = 0) uniform sampler2D uPicture;
 layout(set = 1, binding = 1) uniform sampler2D uDepth;
 layout(set = 1, binding = 2) uniform sampler2D uHistory;
 
+layout(constant_id = 1) const bool RAYS = false;    // as ScenePassBits has it
+
 layout(push_constant) uniform Push {
     vec4 view;
     vec4 settings;   // x = weight of this frame, yz = shift of its camera in pixels,
@@ -40,9 +42,8 @@ const float KEPT_IN_PLACE = 0.75;
 const float SPARK_WEIGHT = 0.8;     // of a frame that shows one
 const float DULL = 0.005, GLARING = 0.03;   // how much brighter than anything before
 
-bool averages_light() { return F.rays.x > 0.0; }
-vec3 to_average(vec3 shown) { return averages_light() ? light_of_display(shown) : shown; }
-vec3 to_display(vec3 averaged) { return averages_light() ? display_of_light(averaged) : averaged; }
+vec3 to_average(vec3 shown) { return RAYS ? light_of_display(shown) : shown; }
+vec3 to_display(vec3 averaged) { return RAYS ? display_of_light(averaged) : averaged; }
 
 struct Neighbourhood { vec3 now, low, high; };      // YCoCg
 
@@ -135,7 +136,7 @@ void main() {
     old = mix(old, kept, KEPT_IN_PLACE * same_place(stood, here, max(abs(here) * moved, ALMOST_NOTHING)));
     // weighting by brightness keeps a single glaring sample from flickering, but
     // darkens what is bright in some samples only
-    float dimmed = averages_light() ? 0.0 : 1.0;
+    float dimmed = RAYS ? 0.0 : 1.0;
     float weight = weight_of_now(to_ycocg(now).x, from);
     float w_now = weight / (1.0 + dimmed * n.now.x), w_old = (1.0 - weight) / (1.0 + dimmed * old.x);
     outColor.rgb = to_display(from_ycocg((n.now * w_now + old * w_old) / (w_now + w_old)));

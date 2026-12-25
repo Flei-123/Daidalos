@@ -24,6 +24,8 @@ inline uint64_t vk_hash(const void *data, size_t size, uint64_t hash = kHashSeed
 struct Mat4 { float m[16]; };   // column major, same as GLSL
 
 void v_norm(float a[3]);
+float v_dot(const float a[3], const float b[3]);
+void v_cross(const float a[3], const float b[3], float o[3]);
 Mat4 mat_identity();
 Mat4 mat_mul(const Mat4 &a, const Mat4 &b);
 Mat4 mat_look_at(const float eye[3], const float ctr[3], const float up[3]);
@@ -139,12 +141,11 @@ struct GpuLight {
     float position[3]; float range;
     float color[3];    float intensity;
     float direction[3]; float cone_scale;   // normalised; 1 / (cosine of the full cone - cos_outer)
-    float cos_outer;   float type;
+    float cos_outer;   float type;          // an area lamp has its rectangle in place of the cone, see vk_area_lamp_pack()
     float shadow_map;  // 1 + layer in the spot shadow array, 0 = no shadow, NO_MAP = only rays know it
     float baked;       // 1 = its diffuse light is in the light map
-    float right[3];    float half_width;    // area lamps only, both axes normalised
-    float up[3];       float half_height;
 };
+static_assert(sizeof(GpuLight) == 64, "every lit pixel reads all of them: larger ones slow down every game");
 
 struct MeshEntry {
     uint32_t first_index = 0;
@@ -260,7 +261,7 @@ struct dai_renderer {
     VkDescriptorSet output_set[FRAMES_IN_FLIGHT][2] = {};
     VkPipelineLayout output_layout = VK_NULL_HANDLE;
     ScenePipeline *pipe_tonemap = nullptr;
-    VkPipeline pipe_tonemap_offscreen = VK_NULL_HANDLE;
+    VkPipeline pipe_tonemap_offscreen[2] = {};
     VkSampler output_sampler = VK_NULL_HANDLE;
 
     ShadowMaps sun_maps;        // one layer per cascade
@@ -488,6 +489,10 @@ void vk_sky_destroy(dai_renderer *r);
 
 // ---- lamps with a surface (src/rhi_vulkan_area_lamps.cpp) -------------------
 // The table their highlights are looked up in.
+// The sides of the lamp's rectangle around the normalised `direction`, both normalised.
+void vk_area_lamp_axes(const dai_light &l, const float direction[3], float right[3], float up[3]);
+// Its rectangle into the fields a spot has for its cone; `g` holds the rest of the lamp.
+void vk_area_lamp_pack(const dai_light &l, GpuLight *g);
 bool vk_area_lamps_init(dai_renderer *r);
 bool vk_area_lamps_active(const dai_renderer *r);
 void vk_area_lamps_destroy(dai_renderer *r);

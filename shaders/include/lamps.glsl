@@ -5,13 +5,11 @@ struct Light {
     vec3 position; float range;
     vec3 color;    float intensity;
     vec3 direction; float cone_scale;     // 1 / (cosine of the full cone - cos_outer)
-    float cos_outer; float type;
+    float cos_outer; float type;          // area lamps keep their rectangle in the cone: area_lamps.glsl
     float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow, below 0 = only rays know it
     float baked;          // 1 = its diffuse light is in the light map
-    vec3 right; float half_width;       // area lamps only; there cone_scale = 1 when surfaces reflect the lamp
-    vec3 up;    float half_height;
 };
-const float AREA_LAMP = 2.0;    // type; 0 = point, 1 = spot
+const float AREA_LAMP = 2.0, UNMIRRORED_AREA_LAMP = 3.0;   // type; 0 = point, 1 = spot
 layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
 
 // The light of one lamp at `dist` metres in the direction -to_light, without its
@@ -21,8 +19,14 @@ float lamp_falloff(Light lg, vec3 to_light, float dist) {
     float share = dist / lg.range;
     share *= share;
     float window = max(1.0 - share * share, 0.0);
-    // seen from far enough away to pass for a point; include/area_lamps.glsl is exact
-    if (lg.type == AREA_LAMP) return window * window * max(dot(-to_light, lg.direction), 0.0);
     if (lg.type > 0.5) window *= clamp((dot(-to_light, lg.direction) - lg.cos_outer) * lg.cone_scale, 0.0, 1.0);
     return window * window;
+}
+
+// The same for places that take any lamp for a point, like air and drops. What
+// surfaces get of an area lamp is in include/area_lamps.glsl.
+float lamp_falloff_in_air(Light lg, vec3 to_light, float dist) {
+    if (lg.type < AREA_LAMP) return lamp_falloff(lg, to_light, dist);
+    float share = dist / lg.range, window = max(1.0 - share * share * share * share, 0.0);
+    return window * window * max(dot(-to_light, lg.direction), 0.0);
 }

@@ -57,9 +57,8 @@ void fit_spot(const dai_renderer *r, uint32_t index, uint32_t slot, ShadowSetup 
                              + l.direction.z * l.direction.z);
     const bool vertical = fabsf(l.direction.y) > 0.98f * length;
     // the map of an area lamp lies like its rectangle: area_shadow.glsl blurs along both sides
-    const float *lamp_up = r->lights[index].up;
-    const float up[3] = { area ? lamp_up[0] : 0.0f, area ? lamp_up[1] : vertical ? 0.0f : 1.0f,
-                          area ? lamp_up[2] : vertical ? 1.0f : 0.0f };
+    float up[3] = { 0, vertical ? 0.0f : 1.0f, vertical ? 1.0f : 0.0f }, right[3];
+    if (area) vk_area_lamp_axes(l, r->lights[index].direction, right, up);
     out->viewproj[DAI_SHADOW_CASCADES + slot] =
         mat_mul(mat_perspective(fov, 1.0f, kNear, l.range), mat_look_at(pos, at, up));
     out->spot_texel[slot] = 2.0f * tanf(fov * 3.14159265f / 360.0f) / (float)map_size(r);

@@ -16,10 +16,10 @@ Mat4 mat_mul(const Mat4 &a, const Mat4 &b) {
 }
 
 static void v_sub(const float a[3], const float b[3], float o[3]) { o[0]=a[0]-b[0]; o[1]=a[1]-b[1]; o[2]=a[2]-b[2]; }
-static void v_cross(const float a[3], const float b[3], float o[3]) {
+void v_cross(const float a[3], const float b[3], float o[3]) {
     o[0]=a[1]*b[2]-a[2]*b[1]; o[1]=a[2]*b[0]-a[0]*b[2]; o[2]=a[0]*b[1]-a[1]*b[0];
 }
-static float v_dot(const float a[3], const float b[3]) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+float v_dot(const float a[3], const float b[3]) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
 void v_norm(float a[3]) { float l = sqrtf(v_dot(a,a)); if (l > 1e-8f) { a[0]/=l; a[1]/=l; a[2]/=l; } }
 
 Mat4 mat_look_at(const float eye[3], const float ctr[3], const float up[3]) {

@@ -265,7 +265,7 @@ void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout) {
 }
 
 void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u) {
-    u->rays[0] = vk_rays_active(r) ? std::min(r->active.reflection_strength, 1.0f) : 0.0f;
+    u->rays[0] = std::min(r->active.reflection_strength, 1.0f);
     u->rays[1] = r->sky_enabled ? 1.0f : 0.0f;
     u->rays[2] = 2.0f * std::tan(r->fov * 0.5f * 3.14159265f / 180.0f) / (float)r->height;
     u->rays[3] = r->active.reflection_rays;

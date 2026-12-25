@@ -24,16 +24,16 @@ float surface_metres(vec3 normal, float plane, vec2 place, float tangents, float
     return facing < -1e-3 ? min(plane / facing, range) : range;
 }
 
-float area_shadow_map(Light lg, vec3 world, vec3 N, float turn) {
+float area_shadow_map(Light lg, AreaLamp area, vec3 world, vec3 N, float turn) {
     int map = int(lg.shadow_map) - 1;
     float size = float(textureSize(uSpotDepth, 0).x), tangents = F.spot_texel[map] * size;
-    vec3 way = world - lg.position, normal = vec3(dot(N, lg.right), dot(N, lg.up), dot(N, lg.direction));
+    vec3 way = world - lg.position, normal = vec3(dot(N, area.right), dot(N, area.up), dot(N, lg.direction));
     float plane = dot(N, way), dist = length(way);
     vec3 place;
     if (!on_spot_map(world, map, place)) return 1.0;
     float deep = metres_in_front(place.z, lg.range);
     float slack = 0.004 * dist + 3.0 * F.spot_texel[map] * dist;    // a texel of the map is this uneven
-    vec2 lamp = vec2(lg.half_width, lg.half_height) / tangents;     // as seen on the map from one metre
+    vec2 lamp = vec2(area.half_width, area.half_height) / tangents;     // as seen on the map from one metre
 
     float blockers = 0.0, sum = 0.0;
     vec2 search = lamp * (1.0 / NEAREST_BLOCKER - 1.0) / deep;

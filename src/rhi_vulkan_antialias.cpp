@@ -94,7 +94,8 @@ const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit) {
     vk_tonemap_offscreen(r, lit, e->picture);
     const Image &last = e->history[e->newest], &next = e->history[e->newest ^ 1];
     const bool averages = vk_antialias_averages(r);
-    EffectRun run{ e->averaged ? PASS_TEMPORAL : PASS_FXAA, &next };
+    const EffectPass average = r->scene_pass & SCENE_RAYS ? PASS_TEMPORAL_RAYS : PASS_TEMPORAL;
+    EffectRun run{ e->averaged ? average : PASS_FXAA, &next };
     run.inputs[0] = e->picture.view;
     if (averages) run.inputs[1] = vk_effects_depth(r);
     if (e->averaged) {

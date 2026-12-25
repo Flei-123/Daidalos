@@ -50,10 +50,12 @@ bool init_pipeline(dai_renderer *r) {
     s.layout = r->output_layout;
     s.depth_test = s.depth_write = false;
     s.color = DAI_DISPLAY_FORMAT;
-    r->pipe_tonemap = vk_create_scene_pipeline(r, s, 0);
+    r->pipe_tonemap = vk_create_scene_pipeline(r, s, SCENE_RAYS);
     if (!r->pipe_tonemap) return false;
     s.depth = VK_FORMAT_UNDEFINED;
-    return vk_build_pipeline(r, s, &r->pipe_tonemap_offscreen);
+    if (!vk_build_pipeline(r, s, &r->pipe_tonemap_offscreen[0])) return false;
+    s.pass = SCENE_RAYS;
+    return vk_build_pipeline(r, s, &r->pipe_tonemap_offscreen[1]);
 }
 
 void begin_output_pass(dai_renderer *r) {
@@ -202,7 +204,7 @@ void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &t
     FullscreenPass p;
     p.target = target.view;
     p.area = { { 0, 0 }, { r->width, r->height } };
-    p.pipe = r->pipe_tonemap_offscreen;
+    p.pipe = r->pipe_tonemap_offscreen[r->scene_pass & SCENE_RAYS ? 1 : 0];
     p.layout = r->output_layout;
     p.sets = &r->output_set[r->slot][1]; p.set_count = 1;
     p.push = &push; p.push_size = sizeof(push);
@@ -213,7 +215,8 @@ void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &t
 
 void vk_output_destroy(dai_renderer *r) {
     vk_destroy_scene_pipeline(r, &r->pipe_tonemap);
-    if (r->pipe_tonemap_offscreen) vkDestroyPipeline(r->dev, r->pipe_tonemap_offscreen, nullptr);
+    for (VkPipeline p : r->pipe_tonemap_offscreen)
+        if (p) vkDestroyPipeline(r->dev, p, nullptr);
     if (r->output_layout) vkDestroyPipelineLayout(r->dev, r->output_layout, nullptr);
     if (r->output_pool) vkDestroyDescriptorPool(r->dev, r->output_pool, nullptr);
     if (r->output_dsl) vkDestroyDescriptorSetLayout(r->dev, r->output_dsl, nullptr);

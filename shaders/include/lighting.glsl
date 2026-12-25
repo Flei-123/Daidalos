@@ -126,14 +126,14 @@ struct LampLight {
 };
 
 // Where `dir` meets the lamp's plane, as lamp_point() takes it: beyond 1 it misses the lamp.
-vec2 lamp_met(Light lg, vec3 from, vec3 dir) {
+vec2 lamp_met(AreaLamp lg, vec3 from, vec3 dir) {
     float ahead = dot(lg.position - from, lg.direction) / min(dot(dir, lg.direction), -1e-3);
     vec3 at = from + dir * max(ahead, 0.0) - lg.position;
     return vec2(dot(at, lg.right) / lg.half_width, dot(at, lg.up) / lg.half_height);
 }
 
 // How much the surface mirrors of one point of the lamp, compared with its others.
-float shine_of_point(Light lg, vec3 from, Surface s, vec3 V, vec2 at) {
+float shine_of_point(AreaLamp lg, vec3 from, Surface s, vec3 V, vec2 at) {
     vec3 way = lamp_point(lg, at) - from;
     float dist2 = max(dot(way, way), 1e-6);
     vec3 L = way / sqrt(dist2);
@@ -148,7 +148,7 @@ const vec2 NEXT_TRY = vec2(0.8566748838, 0.7338918566);     // not the steps of 
 // directions as long as they miss, and when the lamp fills too little of the shine
 // for that, one of a few points by weight. Taking the nearest point of the lamp
 // for a miss would send every ray to its edge and draw a hard shadow there.
-vec2 lamp_point_shining(Light lg, vec3 from, Surface s, vec3 V, vec2 u, float pick) {
+vec2 lamp_point_shining(AreaLamp lg, vec3 from, Surface s, vec3 V, vec2 u, float pick) {
     for (int i = 0; i < MIRROR_TRIES; ++i) {
         vec2 at = lamp_met(lg, from, glossy_direction(s.normal, V, s.roughness, fract(u + float(i) * NEXT_TRY)));
         if (max(abs(at.x), abs(at.y)) <= 1.0) return at;
@@ -167,7 +167,7 @@ vec2 lamp_point_shining(Light lg, vec3 from, Surface s, vec3 V, vec2 u, float pi
     return picked;
 }
 
-vec2 lamp_seen_by_rays(Light lg, Surface s, vec3 V, bool shines, int use) {
+vec2 lamp_seen_by_rays(AreaLamp lg, Surface s, vec3 V, bool shines, int use) {
     vec3 from = ray_start(s.world, s.normal);
     vec2 u = ray_random(use);
     vec2 at = u * 2.0 - 1.0;
@@ -180,21 +180,22 @@ vec2 lamp_seen_by_rays(Light lg, Surface s, vec3 V, bool shines, int use) {
 }
 
 // Share of an area lamp that a point sees: of its light, and of its reflection.
-vec2 area_lamp_visible(Light lg, Surface s, vec3 V, bool shines, int use) {
-    if (RAYS) return lg.shadow_map == 0.0 ? vec2(1.0) : lamp_seen_by_rays(lg, s, V, shines, use);
+vec2 area_lamp_visible(Light lg, AreaLamp area, Surface s, vec3 V, bool shines, int use) {
+    if (RAYS) return lg.shadow_map == 0.0 ? vec2(1.0) : lamp_seen_by_rays(area, s, V, shines, use);
     if (!SPOT_SHADOWS || lg.shadow_map < 0.5) return vec2(1.0);
     float turn = interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * F.quality.w);
-    return vec2(area_shadow_map(lg, s.world, s.normal, turn));
+    return vec2(area_shadow_map(lg, area, s.world, s.normal, turn));
 }
 
 const float FAINT_SHINE = 1e-4;     // no ray is worth it
 
 void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use, inout LampLight sum) {
     if (dot(s.world - lg.position, lg.direction) <= 0.0) return;        // behind it
-    AreaShare share = area_share(lg, s.world, s.normal, V, ndv, s.roughness);
+    AreaLamp area = area_lamp(lg);
+    AreaShare share = area_share(area, lg.type != UNMIRRORED_AREA_LAMP, s.world, s.normal, V, ndv, s.roughness);
     if (share.diffuse + share.straight + share.grazing <= 0.0) return;
-    vec2 visible = area_lamp_visible(lg, s, V, share.straight + share.grazing > FAINT_SHINE, use);
-    vec3 radiance = lamp_radiance(lg) * lamp_window(lg, dist2);
+    vec2 visible = area_lamp_visible(lg, area, s, V, share.straight + share.grazing > FAINT_SHINE, use);
+    vec3 radiance = lamp_radiance(lg, area) * lamp_window(lg, dist2);
     if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance * (share.diffuse * visible.x);
     sum.straight += radiance * (share.straight * visible.y / PI);       // light_surface() multiplies by it again
     sum.grazing += radiance * (share.grazing * visible.y / PI);
@@ -212,7 +213,7 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
         vec3 to_light = gLights.items[li].position - s.world;
         float dist2 = dot(to_light, to_light), range = gLights.items[li].range, facing = dot(s.normal, to_light);
         if (dist2 >= range * range) continue;
-        if (AREA_LAMPS && gLights.items[li].type == AREA_LAMP) {
+        if (AREA_LAMPS && gLights.items[li].type >= AREA_LAMP) {
             add_area_lamp(gLights.items[li], dist2, s, V, ndv, use + li, sum);
             continue;
         }
@@ -238,7 +239,11 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
 }
 
 const int BOUNCES = 2;                  // mirrors in mirrors
-const float FAINT = 0.01;               // share of the light below which nobody misses a ray
+// A ray is worth its time by the share of the light it brings, and less for a dull
+// surface, which only blurs what it finds. Below NOT_WORTH the reflection box or
+// the ambient light has to do: matt walls and cloth are most of a room, and a
+// graphics card took forty times as long to give them reflections nobody sees.
+const float NOT_WORTH = 0.01, WORTH = 0.02;
 const float FARTHEST_SUN_BLOCKER = 1000.0;
 
 // `seen` = by the camera itself: the cascades of the sun's map lie around what it sees.
@@ -283,7 +288,7 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         passed *= reflected_share(f0, s.roughness, ndv) * s.occlusion;
 
         float traced = RAYS && bounce < BOUNCES ? F.rays.x : 0.0;
-        if (max(max(passed.r, passed.g), passed.b) < FAINT) traced = 0.0;
+        traced *= smoothstep(NOT_WORTH, WORTH, max(max(passed.r, passed.g), passed.b) * (1.0 - s.roughness));
         if (traced < 1.0) color += passed * (1.0 - traced) * surroundings(s, reflect(-V, s.normal), ambient);
         if (!RAYS || traced <= 0.0) return color;
         passed *= traced;

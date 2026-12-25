@@ -10,6 +10,8 @@
 layout(set = 0, binding = 0) uniform sampler2D uScene;
 layout(set = 0, binding = 1) uniform sampler2D uBloom;      // half the size
 
+layout(constant_id = 1) const bool RAYS = false;            // as ScenePassBits has it
+
 layout(push_constant) uniform Push {
     float exposure;
     float passthrough;
@@ -34,6 +36,24 @@ vec3 sharpened(vec3 c, ivec2 at) {
     return clamp(c + (c - sum * 0.25) * SHARPEN, low, high);
 }
 
+const float SPARK = 0.1;        // light after exposure below which a lone pixel may stay
+
+float brightness(vec3 c) { return max(c.r, max(c.g, c.b)); }
+
+// One ray in hundreds that meets a lamp leaves a glaring dot, and no average a
+// game or a film can afford wears it away. So a pixel gets no brighter than the
+// brightest beside it. Where many rays find light the next one is as bright, and
+// nothing changes.
+vec3 without_spark(vec3 c, ivec2 at) {
+    float limit = SPARK / P.exposure, now = brightness(c);
+    if (now <= limit) return c;
+    for (int i = 0; i < 9; ++i) {
+        ivec2 beside = clamp(at + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), textureSize(uScene, 0) - 1);
+        if (i != 4) limit = max(limit, brightness(texelFetch(uScene, beside, 0).rgb));
+    }
+    return c * min(limit / now, 1.0);
+}
+
 void main() {
     ivec2 at = ivec2(gl_FragCoord.xy);
     vec3 scene = texelFetch(uScene, at, 0).rgb;
@@ -41,6 +61,7 @@ void main() {
         outColor = vec4(P.passthrough > 1.5 ? sharpened(scene, at) : scene, 1.0);
         return;
     }
+    if (RAYS) scene = without_spark(scene, at);
     if (P.bloom > 0.0) {
         // mixed, not added: scattered light is missing where it came from
         vec2 uv = gl_FragCoord.xy * 0.5 / vec2(textureSize(uBloom, 0));

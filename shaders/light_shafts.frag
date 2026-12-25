@@ -53,7 +53,7 @@ vec3 sun_shafts(vec3 dir, float metres, float noise) {
 }
 
 float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
-    float share = lamp_falloff(lg, to_light, dist);
+    float share = lamp_falloff_in_air(lg, to_light, dist);
     if (share <= 0.0 || lg.shadow_map < 0.5) return share;
     // the air has no surface that could shadow itself, and the blur that follows
     // is wider than any filter here

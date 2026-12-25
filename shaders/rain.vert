@@ -33,7 +33,7 @@ vec3 light_at(vec3 at) {
         vec3 to_lamp = lamp.position - at;
         float dist = length(to_lamp);
         if (dist >= lamp.range) continue;
-        light += lamp.color * lamp.intensity * lamp_falloff(lamp, to_lamp / dist, dist) / max(dist * dist, 0.1);
+        light += lamp.color * lamp.intensity * lamp_falloff_in_air(lamp, to_lamp / dist, dist) / max(dist * dist, 0.1);
     }
     return light;
 }

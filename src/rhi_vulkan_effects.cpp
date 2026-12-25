@@ -48,13 +48,14 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &e->layout) != VK_SUCCESS) return false;
 
-    const struct { const char *frag; VkFormat target; } passes[PASS_COUNT] = {
+    const struct { const char *frag; VkFormat target; uint32_t bits = 0; } passes[PASS_COUNT] = {
         { "occlusion.frag.spv", VK_FORMAT_R8_UNORM },
         { "noise_blur.frag.spv", VK_FORMAT_R8_UNORM },
         { "surface_effects.frag.spv", r->hdr_format },
         { "lens.frag.spv", r->hdr_format },
         { "fxaa.frag.spv", kHistoryFormat },
         { "temporal.frag.spv", kHistoryFormat },
+        { "temporal.frag.spv", kHistoryFormat, SCENE_RAYS },
         { "bloom_down.frag.spv", r->hdr_format },
         { "bloom_up.frag.spv", r->hdr_format },
         { "light_shafts.frag.spv", r->hdr_format },
@@ -67,6 +68,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         s.depth_test = s.depth_write = false;
         s.depth = VK_FORMAT_UNDEFINED;
         s.color = passes[i].target;
+        s.pass = passes[i].bits;
         if (!vk_build_pipeline(r, s, &e->pipes[i])) return false;
     }
     return true;
