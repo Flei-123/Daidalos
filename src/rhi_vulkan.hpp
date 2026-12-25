@@ -459,6 +459,7 @@ void vk_baked_light_destroy(dai_renderer *r);
 // ---- what smooth surfaces reflect (src/rhi_vulkan_reflection_probes.cpp) -----
 bool vk_reflection_probes_init(dai_renderer *r);
 bool vk_reflection_probes_active(const dai_renderer *r);
+bool vk_reflection_probes_capturing(const dai_renderer *r);   // this frame is a probe's face
 void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_reflection_probes_destroy(dai_renderer *r);
 

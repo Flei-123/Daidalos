@@ -120,6 +120,8 @@ shot close 2bar 4bar
   `white=` (0.9) is how bright its white comes out.
 - Like real glass it still reflects the room: a bright sky lifts its darks by
   a few of 255 steps. In a dark set the colours are exactly the recording's.
+- Mirrors and glossy tables show the screen as far as it is in the picture. A
+  `reflection.box` keeps it dark: its picture is taken once per shot.
 - The picture keeps its shape: what does not fit the surface is bordered black.
   A `.glb` tells its surface's shape; give `aspect=16:9` for a `.daimat`, which
   otherwise stretches the picture over its UVs.

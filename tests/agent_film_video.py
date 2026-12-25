@@ -58,8 +58,8 @@ def write_png(path, width, height, colour):
                 + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def write_quad(path, width, height):
-    """A .glb of one rectangle facing +z with full UVs and a named material."""
+def write_quad(path, width, height, material):
+    """A .glb of one rectangle facing +z with full UVs and one material."""
     w, h = width / 2, height / 2
     positions = [(-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0)]
     uvs = [(0, 1), (1, 1), (1, 0), (0, 0)]
@@ -76,7 +76,7 @@ def write_quad(path, width, height):
         "asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
         "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
                                     "indices": 3, "material": 0}]}],
-        "materials": [{"name": SCREEN, "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 1, 1]}}],
+        "materials": [material],
         "buffers": [{"byteLength": len(data)}], "bufferViews": views, "accessors": accessors}).encode()
     text += b" " * (-len(text) % 4)
     data += b"\x00" * (-len(data) % 4)
@@ -90,7 +90,8 @@ def build(dai, project):
     dai.ok("project.create", path=project)
     models = os.path.join(project, "assets", "models")
     os.makedirs(models, exist_ok=True)
-    write_quad(os.path.join(models, "screen.glb"), 3.0, 2.0)
+    write_quad(os.path.join(models, "screen.glb"), 3.0, 2.0,
+               {"name": SCREEN, "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 1, 1]}})
     dai.ok("scene.add", project=project, name="Screen", kind="empty", props={"node.asset": "models/screen.glb", "renderer.enabled": 1})
     dai.ok("scene.add", project=project, name="Sky", kind="empty", position=[0, 8, 0],
            props={"environment": "sky=0.5,0.6,0.8 ground=0.2,0.2,0.2 ambient=0.8 exposure=0.45",
@@ -203,6 +204,22 @@ def file_checks(dai, check, project, out, png_samples):
           for a, b in zip(pictures(whole)[6:], pictures(jump))), "a jump into a video file is picture exact")
 
 
+def probe_checks(dai, check, project, out):
+    """Changes the scene (a mirroring floor and a probe), so it runs last."""
+    write_quad(os.path.join(project, "assets", "models", "mirror.glb"), 6.0, 4.0,
+               {"name": "test.mirror", "pbrMetallicRoughness": {"roughnessFactor": 0.05}})
+    dai.ok("scene.add", project=project, name="Mirror", kind="empty", position=[0, -1.1, 0],
+           rotation=[-90, 0, 0], props={"node.asset": "models/mirror.glb", "renderer.enabled": 1})
+    dai.ok("scene.add", project=project, name="Probe", kind="empty", position=[0, 0, 1],
+           props={"reflection.box": [8, 6, 8]})
+    whole, jump = os.path.join(out, "video-probe"), os.path.join(out, "video-probe-jump")
+    dai.ok("film.render", project=project, film="video.film", out=whole, samples=1)
+    dai.ok("film.render", project=project, film="video.film", out=jump, samples=1, **{"from": 0.5})
+    check(all(filecmp.cmp(os.path.join(whole, a), os.path.join(jump, b), shallow=False)
+              for a, b in zip(pictures(whole)[5:], pictures(jump))),
+          "a reflection probe keeps no recording picture, so a jump still matches")
+
+
 def video_checks(dai, check, tmp, png_samples):
     project, out = os.path.join(tmp, "Screens"), os.path.join(tmp, "screens-out")
     os.makedirs(out, exist_ok=True)
@@ -211,3 +228,4 @@ def video_checks(dai, check, tmp, png_samples):
     shot_checks(dai, check, project, out, png_samples)
     check_checks(dai, check, project)
     file_checks(dai, check, project, out, png_samples)
+    probe_checks(dai, check, project, out)

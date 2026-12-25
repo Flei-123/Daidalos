@@ -158,6 +158,9 @@ void free_staging(dai_renderer *r, Display &d) {
 void vk_display_prepare(dai_renderer *r) {
     DisplayState *state = r->displays;
     if (!state || state->bindings.empty()) return;
+    // a probe is taken once and kept: dark, or it would mirror whichever
+    // picture played then, and a jump would no longer match playing
+    const float glow = vk_reflection_probes_capturing(r) ? 0.0f : 1.0f / r->exposure;
     for (size_t i = 1; i < r->materials.size(); ++i) {    // 0 is the default
         MaterialEntry &m = r->materials[i];
         const Binding *b = binding_of(*state, m);
@@ -171,7 +174,7 @@ void vk_display_prepare(dai_renderer *r) {
             }
             put_on(r, m, b->tex);
         }
-        std::fill_n(m.p.emissive, 3, 1.0f / r->exposure);
+        std::fill_n(m.p.emissive, 3, glow);
     }
 }
 
