@@ -18,7 +18,7 @@ of this valley has to say so; `valley.film` does it in its last seconds.
   `surface_near.npy` (terrain and surface, 1 m, 6800 x 6600). They are cut out of
   `ALS_DTM` / `ALS_DSM_CRS3035RES50000mN2700000E4550000.tif` of 15.09.2024.
 - `convert.py` makes the heightmap and the list of trees out of them,
-  `build.py` the project, `valley.film` is the flight.
+  `build.py` (with `tools/project_builder.py`) the project, `valley.film` is the flight.
 - `project/` is generated (about 35 MB) and not in git.
 - The bed of the lake is made up: the scan ends at the surface.
 - Needs numpy and scipy, only for the conversion.

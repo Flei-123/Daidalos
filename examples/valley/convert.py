@@ -7,10 +7,9 @@ East is +x, south is +z, (0, 0, 0) lies on the lake. The scan holds the surface
 of the lake and not its bed, so the bed is made up: it falls away from the shore.
 """
 import os
-import struct
-import zlib
 
 import numpy as np
+from heights_png import write_heights
 from scipy import ndimage
 
 SAMPLES = 4097
@@ -84,32 +83,14 @@ def trees(dem, heights):
     return np.stack([x, y - ROOTED, z, yaw, crown[row, column] / MODEL_HEIGHT], axis=1)[dry]
 
 
-def write_png16(path, values):
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = values.astype(">u2")
-    # the difference to the left neighbour packs far better than the height
-    left = np.zeros_like(rows)
-    left[:, 1:] = rows[:, :-1]
-    plain, before = rows.view(np.uint8), left.view(np.uint8)
-    lines = np.empty((len(rows), 1 + plain.shape[1]), np.uint8)
-    lines[:, 0] = 1
-    lines[:, 1:] = plain - before
-    head = struct.pack(">IIBBBBB", rows.shape[1], rows.shape[0], 16, 0, 0, 0, 0)
-    with open(path, "wb") as f:
-        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(lines.tobytes(), 6)) +
-                chunk(b"IEND", b""))
-
-
 def convert(dem, folder):
     """Writes both files and returns the props of the terrain node."""
     heights = dig_lake(ground(dem))
-    low, high = float(heights.min()), float(heights.max())
-    write_png16(os.path.join(folder, "heights.png"), np.rint((heights - low) / (high - low) * 65535))
+    metres = write_heights(os.path.join(folder, "heights.png"), heights)
     places = trees(dem, heights)
     np.savetxt(os.path.join(folder, "trees.txt"), places, "%.2f %.2f %.2f %.0f %.3f", header="x y z yaw scale")
-    print("heights %.1f to %.1f m, %d trees" % (low, high, len(places)))
-    return {"terrain.heights": "land/heights.png", "terrain.size": SIZE, "terrain.low": low, "terrain.high": high}
+    print("heights %s, %d trees" % (metres, len(places)))
+    return dict(metres, **{"terrain.heights": "land/heights.png", "terrain.size": SIZE})
 
 
 def middle():

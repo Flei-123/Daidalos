@@ -11,5 +11,5 @@ What stands and floats at a mountain lake in winter. Metres. Checked by
 
 Materials of `glass_x`: `glass_light`, `glass_dark`, `glass_teal_top`,
 `glass_teal_bottom` and `core_` with the same endings; the seam between two
-blocks is 0.22 m wide. The lantern's flame is `lantern_glow`; it has no light of
+blocks is 0.22 m wide. A node with `glow.enabled` lights it (docs/LIGHTING.md). The lantern's flame is `lantern_glow`; it has no light of
 its own, put a point light at (0, 0.9, 1.6).

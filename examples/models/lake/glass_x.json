@@ -1,13 +1,13 @@
 {
   "name": "glass_x",
   "materials": {
-    "glass_light": { "gradient": [[0.02, 0.52, 0.82], [0.1, 0.68, 0.95]], "along": "y", "transparency": 0.8, "roughness": 0.12 },
+    "glass_light": { "gradient": [[0.02, 0.52, 0.82], [0.1, 0.68, 0.95]], "along": "y", "transparency": 0.999, "roughness": 0.05 },
     "core_light": { "gradient": [[0.0, 0.34, 0.9], [0.0, 0.34, 0.9]], "along": "y", "emissive": [0.0, 0.34, 0.9], "roughness": 0.6 },
-    "glass_dark": { "gradient": [[0.0, 0.3, 0.68], [0.04, 0.42, 0.82]], "along": "y", "transparency": 0.8, "roughness": 0.12 },
+    "glass_dark": { "gradient": [[0.0, 0.3, 0.68], [0.04, 0.42, 0.82]], "along": "y", "transparency": 0.999, "roughness": 0.05 },
     "core_dark": { "gradient": [[0.0, 0.11, 0.56], [0.0, 0.11, 0.56]], "along": "y", "emissive": [0.0, 0.11, 0.56], "roughness": 0.6 },
-    "glass_teal_top": { "gradient": [[0.05, 0.62, 0.7], [0.14, 0.76, 0.8]], "along": "y", "transparency": 0.8, "roughness": 0.12 },
+    "glass_teal_top": { "gradient": [[0.05, 0.62, 0.7], [0.14, 0.76, 0.8]], "along": "y", "transparency": 0.999, "roughness": 0.05 },
     "core_teal_top": { "gradient": [[0.006, 0.44, 0.565], [0.006, 0.44, 0.565]], "along": "y", "emissive": [0.006, 0.44, 0.565], "roughness": 0.6 },
-    "glass_teal_bottom": { "gradient": [[0.05, 0.62, 0.7], [0.14, 0.76, 0.8]], "along": "y", "transparency": 0.8, "roughness": 0.12 },
+    "glass_teal_bottom": { "gradient": [[0.05, 0.62, 0.7], [0.14, 0.76, 0.8]], "along": "y", "transparency": 0.999, "roughness": 0.05 },
     "core_teal_bottom": { "gradient": [[0.006, 0.44, 0.565], [0.006, 0.44, 0.565]], "along": "y", "emissive": [0.006, 0.44, 0.565], "roughness": 0.6 }
   },
   "parts": [

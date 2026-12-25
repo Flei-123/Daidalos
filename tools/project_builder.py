@@ -1,0 +1,53 @@
+"""What the build scripts of the example projects share (examples/valley, examples/lake)."""
+import os
+import sys
+
+from dai_mcp import ROOT, Engine
+
+RECIPES = os.path.join(ROOT, "examples", "models")
+
+
+class ProjectBuilder:
+    """Sends commands about one scene of one project; the first refused one ends the script."""
+
+    def __init__(self, project, scene):
+        self.project, self.scene = project, scene
+        self.engine = Engine()
+        if not os.path.isdir(project):
+            self.order("project.create", path=project)
+        before = os.path.join(project, scene)
+        if os.path.exists(before):
+            os.remove(before)
+        self.order("scene.create", project=project, scene=scene)
+
+    def order(self, command, **args):
+        answer = self.engine.call(command, args)
+        if not answer["ok"]:
+            sys.exit("%s: %s: %s" % (os.path.basename(self.project), command, answer["error"]))
+        return answer["data"]
+
+    def add(self, name, **args):
+        self.order("scene.add", project=self.project, scene=self.scene, name=name, **args)
+
+    def folder(self, name):
+        path = os.path.join(self.project, "assets", name)
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def models(self, recipes):
+        """Models stay from one build to the next while their recipe does not change."""
+        for recipe in recipes:
+            source = os.path.join(RECIPES, recipe + ".json")
+            out = os.path.join(self.folder("models"), os.path.basename(recipe) + ".glb")
+            if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(source):
+                self.order("model.build", recipe=source, out=out)
+
+    def grounds(self, materials):
+        """Terrain layers: (name, colour, metres per repeat, roughness). Returns their text."""
+        for name, color, tile, roughness in materials:
+            with open(os.path.join(self.folder("ground"), name + ".daimat"), "w") as f:
+                f.write("daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar_scale %g\n" % (*color, roughness, tile))
+        return ";".join("ground/%s.daimat" % name for name, *_ in materials)
+
+    def stop(self):
+        self.engine.stop()
