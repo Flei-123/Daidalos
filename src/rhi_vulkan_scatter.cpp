@@ -24,7 +24,7 @@ struct Cell {
 };
 
 struct Count {
-    uint32_t seen = 0, far = 0;
+    uint32_t seen = 0, distant = 0;
 };
 
 struct Scatter {
@@ -165,21 +165,21 @@ public:
     void take(uint32_t place) {
         const dai_scatter_place &p = scatter_.places[place];
         const float distance = rule_.distance(p.position) * (1.0f - SPREAD * 0.5f + SPREAD * chance(p));
-        const bool far = is_far(p, distance);
-        count_.far += far;
+        const bool distant = is_far(p, distance);
+        count_.distant += distant;
         ++count_.seen;
-        if (far && view_ == ScatterView::Camera) {
+        if (distant && view_ == ScatterView::Camera) {
             batches_[first_batch_[scatter_.far_part]].places.push_back(place);
             return;
         }
-        if (far && view_ == ScatterView::Sun) {
+        if (distant && view_ == ScatterView::Sun) {
             for (size_t b = first_behind_; b < batches_.size(); ++b) batches_[b].places.push_back(place);
             return;
         }
         for (size_t part = 0; part < scatter_.near_parts; ++part) {
             const MeshEntry &mesh = r_->meshes[mesh_of(part)];
             const float share = rule_.share(radius_[part] * p.scale, distance);
-            const uint32_t level = far ? mesh.lod_count : rule_.level(mesh, share);
+            const uint32_t level = distant ? mesh.lod_count : rule_.level(mesh, share);
             batches_[first_batch_[part] + level].places.push_back(place);
         }
     }
@@ -191,7 +191,7 @@ public:
             out->batches.push_back(std::move(b));
         }
         count->seen += count_.seen;
-        count->far += count_.far;
+        count->distant += count_.distant;
     }
 
 private:
@@ -329,7 +329,7 @@ void dai_render_scatter_destroy(dai_renderer *r, dai_scatter scatter) {
 }
 
 uint32_t dai_render_last_scattered(dai_renderer *r, uint32_t *far_ones) {
-    if (far_ones) *far_ones = r && r->scatters ? r->scatters->seen.far : 0;
+    if (far_ones) *far_ones = r && r->scatters ? r->scatters->seen.distant : 0;
     return r && r->scatters ? r->scatters->seen.seen : 0;
 }
 
