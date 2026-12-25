@@ -27,6 +27,11 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba, uint
 bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
                    size_t err_len);
 
+/* The first channel of a PNG with all its 16 bits, for measured values such as
+ * heights; 8 bit files are stretched to the full range. */
+bool read_png_grey16(const uint8_t *file, size_t size, std::vector<uint16_t> &grey, uint32_t *w, uint32_t *h, char *err,
+                     size_t err_len);
+
 bool read_jpeg(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
                size_t err_len);
 bool read_jpeg_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,

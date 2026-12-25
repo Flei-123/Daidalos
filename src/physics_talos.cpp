@@ -376,8 +376,8 @@ public:
         tal_ray_hit hit{};
         if (!tal_query_raycast_closest(world, T(from), T(d), &hit)) return false;
         uint32_t slot = slot_of(hit.body);
-        if (slot == UINT32_MAX) return false;
-        out.slot     = slot;
+        if (slot == UINT32_MAX && hit.body != ground.id) return false;
+        out.slot     = slot;            // the terrain has none
         out.distance = hit.fraction * max_distance;
         out.point    = D(hit.position);
         out.normal   = D(hit.normal);

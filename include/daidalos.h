@@ -451,7 +451,7 @@ DAI_API dai_tick   dai_oldest_snapshot(const dai_world *w);
 /* ---- queries ----------------------------------------------------------- */
 
 typedef struct dai_ray_hit {
-    dai_body body;              /* DAI_INVALID_BODY when nothing was hit */
+    dai_body body;              /* DAI_INVALID_BODY for the terrain */
     float    distance;
     dai_vec3 point;
     dai_vec3 normal;

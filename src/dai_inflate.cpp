@@ -241,20 +241,28 @@ int paeth(int a, int b, int c) {
 bool read_jpeg(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
                uint32_t *out_w, uint32_t *out_h, char *err, size_t err_len);
 
-// Decodes a PNG file into tightly packed RGBA8. Returns false on anything it
-// does not support, and says why in `err` when given.
-bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
-              uint32_t *out_w, uint32_t *out_h, char *err, size_t err_len) {
+namespace {
+
+// The samples of a PNG as the file has them, filters undone.
+struct PngRows {
+    uint32_t w = 0, h = 0;
+    int depth = 0, color = 0, channels = 0;
+    size_t stride = 0;
+    std::vector<uint8_t> img, palette, trns;
+    bool whole = true;              // its checksum arrived
+    uint32_t short_by = 0;          // rows the file did not contain
+    uint32_t bad_rows = 0;          // rows whose filter byte was impossible
+};
+
+// Returns false on anything it does not support, and says why in `err`.
+bool decode_png(const uint8_t *file, size_t size, PngRows *rows, char *err, size_t err_len) {
     auto fail = [&](const char *m) { if (err && err_len) std::snprintf(err, err_len, "%s", m); return false; };
     static const uint8_t SIG[8] = { 0x89,'P','N','G',0x0D,0x0A,0x1A,0x0A };
-    // A JPEG is not a PNG, but it IS a picture, and the caller wanted pixels.
-    if (size >= 3 && file[0] == 0xFF && file[1] == 0xD8 && file[2] == 0xFF)
-        return read_jpeg(file, size, rgba, out_w, out_h, err, err_len);
     if (size < 8 || std::memcmp(file, SIG, 8) != 0) return fail("not a PNG file");
 
-    uint32_t w = 0, h = 0;
-    int depth = 0, color = 0, interlace = 0;
-    std::vector<uint8_t> idat, palette, trns;
+    uint32_t &w = rows->w, &h = rows->h;
+    int &depth = rows->depth, &color = rows->color, interlace = 0;
+    std::vector<uint8_t> idat, &palette = rows->palette, &trns = rows->trns;
     size_t pos = 8;
     while (pos + 8 <= size) {
         uint32_t len = be32_at(file + pos);
@@ -325,7 +333,7 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
     if (depth != 8 && depth != 16 && !(color == 3 && (depth == 1 || depth == 2 || depth == 4)))
         return fail("unsupported bit depth");
 
-    int channels;
+    int &channels = rows->channels;
     switch (color) {
     case 0: channels = 1; break;   // grey
     case 2: channels = 3; break;   // rgb
@@ -338,32 +346,32 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
     std::vector<uint8_t> raw;
     raw.reserve((size_t)w * h * channels + h);
     if (idat.empty()) return fail("no IDAT data");
-    bool whole = inflate_zlib(idat.data(), idat.size(), raw);
+    bool &whole = rows->whole;
+    whole = inflate_zlib(idat.data(), idat.size(), raw);
     if (!whole && raw.empty())
         return fail("inflate failed (compressed image data could not be unpacked)");
 
     int bits_per_pixel = channels * depth;
-    size_t stride = ((size_t)w * bits_per_pixel + 7) / 8;
+    const size_t stride = rows->stride = ((size_t)w * bits_per_pixel + 7) / 8;
     int filter_bpp = (bits_per_pixel + 7) / 8;
 
     // The picture, one row after another, filters already undone. Zeroed
     // because an interlaced file fills it in seven visits and a pass that is
     // empty on a narrow image must leave black rather than rubbish.
-    std::vector<uint8_t> img((size_t)stride * h, 0);
+    std::vector<uint8_t> &img = rows->img;
+    img.assign(stride * h, 0);
     const uint8_t *src = raw.data();
     size_t left = raw.size();
-    const char *why = nullptr;
-    uint32_t short_by = 0;             // rows the file did not contain
-    uint32_t bad_rows = 0;             // rows whose filter byte was impossible
+    uint32_t &short_by = rows->short_by, &bad_rows = rows->bad_rows;
 
     // Undoes the per scanline filters of ONE rectangle of pixels. A plain PNG
     // is one of these that happens to be the whole image; an interlaced one is
     // seven of them, each a smaller picture in its own right. Writing it once
     // is the only reason Adam7 costs a dozen lines instead of a second decoder.
-    auto unfilter = [&](uint32_t pw, uint32_t ph, std::vector<uint8_t> &out) -> bool {
+    auto unfilter = [&](uint32_t pw, uint32_t ph, std::vector<uint8_t> &out) {
         size_t ps = ((size_t)pw * bits_per_pixel + 7) / 8;
         out.assign(ps * ph, 0);
-        if (!pw || !ph) return true;
+        if (!pw || !ph) return;
         // A truncated file gets the rows it has. Refusing the whole picture
         // over a missing tail is how a logo that was 99% there showed up as a
         // red cross - and the cross says nothing about which bytes were lost.
@@ -371,7 +379,7 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
         if (have < ph) {
             short_by += ph - have;
             ph = have;
-            if (!ph) return true;      // nothing at all: the rows stay blank
+            if (!ph) return;           // nothing at all: the rows stay blank
         }
         for (uint32_t y = 0; y < ph; ++y) {
             int f = *src++; --left;
@@ -401,12 +409,11 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
             }
             src += ps; left -= ps;
         }
-        return true;
     };
 
     if (!interlace) {
         std::vector<uint8_t> pass;
-        if (!unfilter(w, h, pass)) return fail(why);
+        unfilter(w, h, pass);
         img.swap(pass);
     } else {
         // Adam7. Seven passes, each picking a coarser or finer lattice of the
@@ -422,7 +429,7 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
             uint32_t ph = h > YO[pi] ? (h - YO[pi] + YS[pi] - 1) / YS[pi] : 0;
             if (!pw || !ph) continue;          // a pass can be empty on a small image
             std::vector<uint8_t> pass;
-            if (!unfilter(pw, ph, pass)) return fail(why);
+            unfilter(pw, ph, pass);
             size_t ps = ((size_t)pw * bits_per_pixel + 7) / 8;
             for (uint32_t py = 0; py < ph; ++py) {
                 const uint8_t *prow = &pass[(size_t)py * ps];
@@ -449,65 +456,101 @@ bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
         }
     }
 
-    rgba.assign((size_t)w * h * 4, 255);
-    size_t bad_rows_dummy = 0;         // pixels whose palette index does not exist
-    for (uint32_t y = 0; y < h; ++y) {
-        const uint8_t *row = &img[(size_t)y * stride];
-        for (uint32_t x = 0; x < w; ++x) {
-            uint8_t *o = &rgba[((size_t)y * w + x) * 4];
-            if (color == 3) {
-                uint32_t idx;
-                if (depth == 8) idx = row[x];
-                else {
-                    int per = 8 / depth;
-                    int shift = 8 - depth * (int)(x % per) - depth;
-                    idx = (row[x / per] >> shift) & ((1 << depth) - 1);
-                }
-                if (palette.empty()) return fail("paletted PNG with no PLTE chunk");
+    return true;
+}
+
+// A file that ends in the middle is a file somebody should know about - a
+// download that stopped, a disk that filled up - so the reason travels back in
+// `err` even on the way out of a successful call.
+void report_damage(const PngRows &rows, char *err, size_t err_len) {
+    if (!err || !err_len || (rows.whole && !rows.short_by && !rows.bad_rows)) return;
+    if (rows.bad_rows)
+        std::snprintf(err, err_len,
+                      "the file is damaged: %u of %u rows had to be guessed at, so the "
+                      "picture is shown but parts of it will look wrong",
+                      rows.bad_rows, rows.h);
+    else if (rows.short_by)
+        std::snprintf(err, err_len, "the file ends early: %u of %u rows arrived, the rest is blank",
+                      rows.h - rows.short_by, rows.h);
+    else
+        std::snprintf(err, err_len, "the file ends without its checksum - every row arrived, so it was decoded anyway");
+}
+
+uint32_t palette_index(const PngRows &p, const uint8_t *row, uint32_t x) {
+    if (p.depth == 8) return row[x];
+    const int per = 8 / p.depth, shift = 8 - p.depth * (int)(x % per) - p.depth;
+    return (row[x / per] >> shift) & ((1 << p.depth) - 1);
+}
+
+} // namespace
+
+// Decodes a PNG file into tightly packed RGBA8.
+bool read_png(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba,
+              uint32_t *out_w, uint32_t *out_h, char *err, size_t err_len) {
+    // A JPEG is not a PNG, but it IS a picture, and the caller wanted pixels.
+    if (size >= 3 && file[0] == 0xFF && file[1] == 0xD8 && file[2] == 0xFF)
+        return read_jpeg(file, size, rgba, out_w, out_h, err, err_len);
+    PngRows p;
+    if (!decode_png(file, size, &p, err, err_len)) return false;
+    if (p.color == 3 && p.palette.empty()) {
+        if (err && err_len) std::snprintf(err, err_len, "paletted PNG with no PLTE chunk");
+        return false;
+    }
+    rgba.assign((size_t)p.w * p.h * 4, 255);
+    bool unknown_color = false;
+    const int step = p.depth / 8;       // 1 or 2 bytes per sample; of two the high one
+    for (uint32_t y = 0; y < p.h; ++y) {
+        const uint8_t *row = &p.img[(size_t)y * p.stride];
+        for (uint32_t x = 0; x < p.w; ++x) {
+            uint8_t *o = &rgba[((size_t)y * p.w + x) * 4];
+            if (p.color == 3) {
                 // An index past the end of the palette can only come from
                 // bytes that are not picture data any more. Refusing the whole
                 // file over one is how a damaged logo became a red cross;
                 // clamping it paints that pixel the first colour and lets the
                 // rest of the image through, which is what every other reader
                 // does.
-                if (idx * 3 + 2 >= palette.size()) { idx = 0; ++bad_rows_dummy; }
-                o[0] = palette[idx*3]; o[1] = palette[idx*3+1]; o[2] = palette[idx*3+2];
-                o[3] = idx < trns.size() ? trns[idx] : 255;
-            } else {
-                int step = depth / 8;                    // 1 or 2 bytes per sample
-                const uint8_t *p = row + (size_t)x * channels * step;
-                auto sample = [&](int c) -> uint8_t { return p[c * step]; };   // 16 bit -> take the high byte
-                if (color == 0) { o[0] = o[1] = o[2] = sample(0); }
-                else if (color == 4) { o[0] = o[1] = o[2] = sample(0); o[3] = sample(1); }
-                else if (color == 2) { o[0] = sample(0); o[1] = sample(1); o[2] = sample(2); }
-                else { o[0] = sample(0); o[1] = sample(1); o[2] = sample(2); o[3] = sample(3); }
+                uint32_t index = palette_index(p, row, x);
+                if (index * 3 + 2 >= p.palette.size()) { index = 0; unknown_color = true; }
+                std::memcpy(o, &p.palette[index * 3], 3);
+                o[3] = index < p.trns.size() ? p.trns[index] : 255;
+                continue;
             }
+            const uint8_t *s = row + (size_t)x * p.channels * step;
+            const bool grey = p.color == 0 || p.color == 4;
+            o[0] = s[0];
+            o[1] = grey ? s[0] : s[step];
+            o[2] = grey ? s[0] : s[2 * step];
+            if (p.color == 4) o[3] = s[step];
+            if (p.color == 6) o[3] = s[3 * step];
         }
     }
-    *out_w = w; *out_h = h;
-    // It IS a picture, and the caller gets it. But a file that ends in the
-    // middle is a file somebody should know about - a download that stopped,
-    // a disk that filled up - so the reason travels back in `err` even on the
-    // way out of a successful call.
-    if (bad_rows_dummy && !bad_rows) bad_rows = 1;   // damaged, even if the rows lined up
-    if ((!whole || short_by || bad_rows) && err && err_len) {
-        if (bad_rows)
-            std::snprintf(err, err_len,
-                          "the file is damaged: %u of %u rows had to be guessed at, so the "
-                          "picture is shown but parts of it will look wrong",
-                          bad_rows, h);
-        else if (short_by)
-            std::snprintf(err, err_len,
-                          "the file ends early: %u of %u rows arrived, the rest is blank",
-                          h - short_by, h);
-        else
-            std::snprintf(err, err_len,
-                          "the file ends without its checksum - every row arrived, so it "
-                          "was decoded anyway");
-    }
+    *out_w = p.w; *out_h = p.h;
+    if (unknown_color && !p.bad_rows) p.bad_rows = 1;   // damaged, even if the rows lined up
+    report_damage(p, err, err_len);
     return true;
 }
 
+bool read_png_grey16(const uint8_t *file, size_t size, std::vector<uint16_t> &grey, uint32_t *out_w, uint32_t *out_h,
+                     char *err, size_t err_len) {
+    PngRows p;
+    if (!decode_png(file, size, &p, err, err_len)) return false;
+    if (p.color == 3) {
+        if (err && err_len) std::snprintf(err, err_len, "a palette holds colours, not values");
+        return false;
+    }
+    grey.resize((size_t)p.w * p.h);
+    const size_t step = (size_t)p.channels * p.depth / 8;
+    for (uint32_t y = 0; y < p.h; ++y) {
+        const uint8_t *s = &p.img[(size_t)y * p.stride];
+        uint16_t *out = &grey[(size_t)y * p.w];
+        for (uint32_t x = 0; x < p.w; ++x, s += step)
+            out[x] = p.depth == 16 ? (uint16_t)(s[0] << 8 | s[1]) : (uint16_t)(s[0] * 257);
+    }
+    *out_w = p.w; *out_h = p.h;
+    report_damage(p, err, err_len);
+    return true;
+}
 
 bool read_png_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h,
                    char *err, size_t err_len) {
