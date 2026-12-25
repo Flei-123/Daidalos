@@ -124,6 +124,9 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_project.cpp -o build/dai_project.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_material.cpp -o build/dai_material.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_effects.cpp -o build/dai_effects.o
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_environment.cpp -o build/dai_environment.o
+for f in nav_solid nav_grid nav_search nav_world nav_paint; do
+    J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c src/nav/$f.cpp -o build/$f.o
+done
 
 # The drone show pipeline. Arithmetic on points and time: no renderer, no
 # window, no physics backend - which is why it sits in the plain archive next
@@ -154,7 +157,8 @@ rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
 ar rcs build/libdaidalos.a build/dai_engine.o build/dai_constraints.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
        build/dai_audio.o build/dai_scene.o build/dai_scene_instances.o build/dai_input.o \
        build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_doc_sync_follow.o build/dai_doc_sync_vehicle.o build/dai_project.o \
-       build/dai_material.o build/dai_effects.o build/dai_environment.o
+       build/dai_material.o build/dai_effects.o build/dai_environment.o \
+       build/nav_solid.o build/nav_grid.o build/nav_search.o build/nav_world.o build/nav_paint.o
 ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
        build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
        build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o build/dai_zip.o
@@ -448,6 +452,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
+J $CXX $FLAGS $ARCH -Iinclude tests/test_nav.cpp $LIBS -o build/test_nav
 
 # The modelling core is its own archive and its test links nothing else: the
 # moment it needs the renderer or the editor, this link fails.

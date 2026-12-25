@@ -29,6 +29,7 @@ struct CallTable {
 
 CallTable session_calls();      // game.*, game_api.cpp
 CallTable query_calls();        // physics.*, game_script_query.cpp
+CallTable nav_calls();          // nav.*, game_nav.cpp
 
 }  // namespace daigame
 

@@ -41,6 +41,7 @@ add_library(daidalos STATIC
   src/dai_engine.cpp src/dai_constraints.cpp src/dai_surface.cpp src/physics_null.cpp src/dai_audio.cpp
   src/dai_scene.cpp src/dai_scene_instances.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp src/dai_effects.cpp
   src/dai_environment.cpp
+  src/nav/nav_solid.cpp src/nav/nav_grid.cpp src/nav/nav_search.cpp src/nav/nav_world.cpp src/nav/nav_paint.cpp
   src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp src/dai_doc_sync_follow.cpp
   src/dai_doc_sync_vehicle.cpp)
 target_include_directories(daidalos PUBLIC include PRIVATE src)
@@ -88,6 +89,7 @@ dai_test(test_daidalos tests/test_daidalos.cpp)
 dai_test(test_merge    tests/test_merge.cpp)
 dai_test(test_save     tests/test_save.cpp)
 dai_test(test_input    tests/test_input.cpp)
+dai_test(test_nav      tests/test_nav.cpp)
 dai_test(test_editor   tests/test_editor.cpp)
 dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)

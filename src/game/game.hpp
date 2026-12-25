@@ -4,6 +4,7 @@
 #ifndef DAI_GAME_HPP
 #define DAI_GAME_HPP
 
+#include "dai_nav.h"
 #include "daidalos.h"
 #include "dai_doc.h"
 #include "dai_environment.h"
@@ -159,6 +160,10 @@ struct Goal {
     dai_node objective = DAI_INVALID_NODE;
 };
 const Goal &goal();
+
+// The walkable ground of the running game, as its behaviours configured it.
+dai_nav *navigation();
+dai_nav_result find_path(dai_vec3 from, dai_vec3 to, std::vector<dai_vec3> *points);
 
 // The position and rotation something really has right now.
 int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);

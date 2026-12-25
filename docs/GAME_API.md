@@ -61,6 +61,26 @@ children, so pass `self` to look out of your own body. Triggers are passed
 through unless `sensors: true`. Points are `[x, y, z]`. From C:
 `dai_raycast_filtered()` in `include/dai_query.h`.
 
+## `nav.*`: walking around things
+
+The walkable ground comes from the collision of the scene, terrain included.
+**Static** bodies are floor and wall, **kinematic** bodies (doors, lifts) block
+the ground where they are right now, **dynamic** bodies and triggers are not
+seen. Move a door aside and the way is open on the next question.
+
+| call | does |
+|---|---|
+| `nav.setup({cellSize, radius, height, step, slope, min, max})` | in `init()`; defaults 0.25, 0.35, 1.8, 0.4 m, 45 degrees |
+| `nav.path(from, to)` | `{complete, points}` after `from`, or `null`; points or nodes |
+| `nav.nearest(point)` | the walkable point next to it, or `null` |
+| `nav.role(node, "obstacle"\|"ignore"\|"auto")` | overrides what the motion type says |
+
+`complete: false` means the path ends at the reachable point nearest the goal.
+To check a level: `nav.path from=Player to=Exit`, `nav.map out=ground.png
+from=.. to=..` (grey ground, red blocked, black nothing, yellow path) and
+`nav.info` (size, bake time, checksum). The answer depends only on the world's
+state, so replays and rewinds get the same one. From C: `include/dai_nav.h`.
+
 ## Playtest bot
 
 `playtest out=findings/` plays the scene three times: `goal` heads for

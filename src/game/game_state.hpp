@@ -13,6 +13,7 @@
 #include "dai_doc.h"
 #include "dai_font.h"
 #include "dai_gltf.h"
+#include "dai_nav.h"
 #include "dai_scene.h"
 #include "dai_script.h"
 #include "dai_strings.h"
@@ -135,6 +136,9 @@ struct Run {
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
     LandRun land;
+    // As the behaviours set them up, see game_nav.cpp.
+    dai_nav_settings nav_settings = dai_nav_settings_default();
+    std::map<dai_node, dai_nav_role> nav_roles;
 };
 
 struct Feel {
@@ -190,6 +194,7 @@ struct State {
     PhaseTimes times;
 
     Run run;
+    dai_nav *nav = nullptr;    // of this world, made on first use
     Feel feel;
     dai_particles *particles = nullptr;
     Timeline timeline;
@@ -218,6 +223,7 @@ dai_vec3 rotate(dai_quat q, dai_vec3 v);
 void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
 // The bodies of a node and of everything under it: the whole object.
 void bodies_under(dai_node node, std::vector<dai_body> *out);
+void release_navigation();
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();

@@ -53,6 +53,7 @@ test_deflate
 test_merge
 test_save
 test_input
+test_nav
 test_editor
 test_editor_live
 test_doc

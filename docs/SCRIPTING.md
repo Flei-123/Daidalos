@@ -307,10 +307,11 @@ function frame() {
 }
 ```
 
-## Rays
+## Rays and ways
 
-`physics.raycast(from, direction, max, {ignore: self})` asks what is there
-(docs/GAME_API.md).
+`physics.raycast(from, direction, max, {ignore: self})` asks what is there,
+`nav.path(from, to)` how to get there on foot. Both are described in
+docs/GAME_API.md.
 
 ## Spawning
 

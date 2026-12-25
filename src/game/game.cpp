@@ -164,6 +164,7 @@ void unload_run() {
     State &g = state();
     stop_scripts();
     silence_audio();
+    release_navigation();
     release_blockouts();
     if (g.sync) dai_doc_sync_destroy(g.sync);
     if (g.doc) dai_doc_destroy(g.doc);

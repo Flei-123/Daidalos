@@ -192,6 +192,39 @@ Measures the downloaded recordings once and writes the instruments.
 
 - `library` (string): recorded instruments (default: AULOS_LIBRARY or ~/.cache/aulos/vsco2)
 
+## nav.info
+
+The walkable ground of the running game: size, blocked points, bake time, checksum.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+
+## nav.map
+
+PNG of the walkable ground from above (+x right, +z down): grey by height, red blocked, black none, a path in yellow.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `out*` (string): PNG file to write
+- `from` (any): draw the path from here
+- `to` (any): to here
+- `scale` (integer): pixels per cell (default 4)
+
+## nav.path
+
+Way on foot between two points: complete, or partial up to the nearest point.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `from*` (any): [x,y,z] or a node name
+- `to*` (any): [x,y,z] or a node name
+
 ## perf
 
 Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json.
