@@ -10,6 +10,9 @@ namespace daimodel {
 namespace {
 
 const int kRaysPerSide = 4;     /* per texel, needles are thinner than one */
+const double kEnough = 0.4;     /* a texel covered this far is leaf: at one half thin needles are lost */
+const double kEdge = 4;         /* steeper than the coverage: texture compression tells leaves from
+                                 * glass by how few texels are neither there nor not */
 const int kBleed = 12;          /* texels of colour around the leaves, so that filtering finds no rim */
 
 struct Subject {
@@ -71,7 +74,8 @@ uint8_t byte(double x) { return static_cast<uint8_t>(std::max(0.0, std::min(1.0,
 void store(const Texel &t, size_t at, Maps &out) {
     if (!t.hits) return;
     const V3 c = mul(t.colour, 1.0 / t.hits), n = normalise(t.normal);
-    const double base[4] = { c.x, c.y, c.z, double(t.hits) / (kRaysPerSide * kRaysPerSide) };
+    const double covered = double(t.hits) / (kRaysPerSide * kRaysPerSide);
+    const double base[4] = { c.x, c.y, c.z, kCutoff + (covered - kEnough) * kEdge };
     const double normal[4] = { n.x * 0.5 + 0.5, -n.z * 0.5 + 0.5, n.y * 0.5 + 0.5, 1 };
     for (int k = 0; k < 4; ++k) {
         out.base[at * 4 + k] = byte(base[k]);

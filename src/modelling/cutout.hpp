@@ -7,8 +7,8 @@
 
 namespace daimodel {
 
-/* Alpha below this is a hole. Under one half, or thin needles are lost. */
-const double kCutoff = 0.4;
+/* Alpha below this is a hole. */
+const double kCutoff = 0.5;
 
 /* Seen from above: x -0.5..0.5 goes across the picture, z 0..1 up it, from the
  * base of the twig to its tip. */

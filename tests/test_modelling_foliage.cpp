@@ -80,6 +80,20 @@ void test_the_picture_shows_the_parts_and_holes_around_them() {
     CHECK(maps.normal[(16 * 64 + 48) * 4 + 2] > 250, "a level top does not look up");
 }
 
+/* gputex keeps the leaves of a cutout in the distance; it takes a picture for
+ * one when nine tenths of it are either there or not. */
+void test_a_needle_has_a_sharp_edge() {
+    Reading r;
+    Maps maps;
+    CHECK(r.read(R"({"materials":{"green":{"gradient":[[0,1,0],[0,1,0]]},"twig":{"cutout":{"size":128,"parts":[{"material":"green",
+        "shape":{"type":"scatter","flat":true,"path":[[0,0,0],[0,0,1]],"count":60,"length":0.3,"width":0.02}}]}}},"parts":[{}]})"), "%s", r.err.c_str());
+    if (!r.recipe.materials.count("twig")) return;
+    CHECK(photograph(r.recipe, r.recipe.materials.at("twig"), maps, &r.err), "%s", r.err.c_str());
+    size_t clear = 0;
+    for (size_t i = 3; i < maps.base.size(); i += 4) clear += maps.base[i] < 32 || maps.base[i] >= 224;
+    CHECK(clear * 40 >= maps.base.size() * 9, "only %zu of %zu texels are there or not", clear, maps.base.size() / 4);
+}
+
 void test_a_cutout_reaches_the_surface() {
     Reading r;
     std::vector<Piece> pieces;
@@ -146,6 +160,7 @@ void test_broken_recipes_are_refused() {
 int main() {
     test_a_card_is_a_closed_kite_with_its_front_up();
     test_the_picture_shows_the_parts_and_holes_around_them();
+    test_a_needle_has_a_sharp_edge();
     test_a_cutout_reaches_the_surface();
     test_a_plate_with_a_hollow_and_a_round_rim();
     test_a_recipe_like_another();
