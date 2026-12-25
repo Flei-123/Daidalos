@@ -163,6 +163,10 @@ void bind_view(dai_renderer *r, uint32_t ubo_offset) {
 // Everything the water mirrors. false = the mirrored targets are unavailable.
 bool record_mirror(dai_renderer *r, const DrawList &draws) {
     if (!vk_reflection_begin(r)) return false;
+    // Mirrors within the mirrored scene are lost in the waves, but there is no depth
+    // pass here: every leaf of a forest would send its rays, seen or not.
+    const uint32_t scene_pass = r->scene_pass;
+    r->scene_pass &= ~SCENE_RAYS;
     uint32_t dyn = DAI_UBO_REFLECTION * r->ubo_stride;
     bind_view(r, dyn);
     vk_terrain_draw(r, TerrainView::Reflection, -1, dyn);
@@ -171,6 +175,7 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
     draw_sky(r);
     draw_meshes(r, r->pipe_glass, draws.mirror_glass);
     draw_particles(r);
+    r->scene_pass = scene_pass;
     vk_reflection_end(r);
     return true;
 }
