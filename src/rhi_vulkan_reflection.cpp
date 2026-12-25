@@ -7,8 +7,10 @@
 
 namespace {
 
-// Waves also mirror what lies a little beyond the edge of the view.
-const float WIDER = 1.15f;
+// Waves also mirror what lies beyond the edge of the view: a little beside it, for
+// their crests lie across, and a lot below, where the rays go up.
+const float WIDER = 1.15f, TILT = 0.25f;        // tangent of how far waves turn a ray
+const float ABOVE_HORIZON = 0.05f;              // of half the picture, spared for a wave in the distance
 
 float sign_of(float v) { return v > 0.0f ? 1.0f : (v < 0.0f ? -1.0f : 0.0f); }
 
@@ -28,6 +30,36 @@ void clip_below(Mat4 *proj, const Mat4 &view, float level) {
     float d = c[0] * q[0] + c[1] * q[1] + c[2] * q[2] + c[3] * q[3];
     if (fabsf(d) < 1e-6f) return;
     for (int i = 0; i < 4; ++i) proj->m[i * 4 + 2] = c[i] / d;
+}
+
+// Up part of the direction seen at x, y of the picture (-1..1, y down).
+float climb_at(const Mat4 &proj, const Mat4 &view, float x, float y) {
+    const float right = (x + proj.m[8]) / proj.m[0], up = (y + proj.m[9]) / proj.m[5];
+    return view.m[4] * right + view.m[5] * up - view.m[6];
+}
+
+// Where the horizon is highest in the picture, -1 when it is not in it.
+float horizon(const Mat4 &proj, const Mat4 &view) {
+    float highest = 1.0f;
+    for (float x : { -1.0f, 1.0f }) {
+        const float top = climb_at(proj, view, x, -1.0f), bottom = climb_at(proj, view, x, 1.0f);
+        if (top <= 0.0f || top - bottom < 1e-6f) return -1.0f;
+        highest = fminf(highest, 2.0f * top / (top - bottom) - 1.0f);
+    }
+    return highest;
+}
+
+// Water is only seen below the horizon, so the mirrored picture need not hold more.
+// Mirroring flips the winding; flipping clip space y flips it back, so every
+// pipeline works unchanged.
+void frame_water(Mat4 *proj, const Mat4 &view) {
+    const float beyond = TILT * fabsf(proj->m[5]);
+    const float top = fmaxf(horizon(*proj, view) - ABOVE_HORIZON, -1.0f - beyond), bottom = 1.0f + beyond;
+    const float middle = 0.5f * (top + bottom), half = 0.5f * (bottom - top);
+    for (int i = 0; i < 4; ++i) {
+        proj->m[i * 4 + 1] = (middle * proj->m[i * 4 + 3] - proj->m[i * 4 + 1]) / half;
+        proj->m[i * 4] /= WIDER;
+    }
 }
 
 } // namespace
@@ -133,12 +165,7 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     mirror.m[13] = 2.0f * level;
     out->view = mat_mul(mat_look_at(r->eye, r->target, r->up), mirror);
     Mat4 proj = vk_camera_projection(r, aspect);
-    // Mirroring flips the winding; flipping clip space y flips it back, so
-    // every pipeline works unchanged.
-    for (int i = 0; i < 4; ++i) {
-        proj.m[i * 4] /= WIDER;
-        proj.m[i * 4 + 1] /= -WIDER;
-    }
+    frame_water(&proj, mat_look_at(r->eye, r->target, r->up));
     out->ray_viewproj = mat_mul(proj, out->view);
     clip_below(&proj, out->view, level);
     out->viewproj = mat_mul(proj, out->view);

@@ -17,13 +17,13 @@ const float DEPTH = 0.15f, WALL = 0.0085f, BLOCK_BEVEL = 0.0065f, CORE_BEVEL = 0
 const float EDGE_REACH = 0.030f, SHEET = 0.016f;
 const uint32_t MAP_SIZE = 1024;
 
-const std::array<dai_vec3, PIECES> COLOR{ { { 0.0f, 0.362f, 0.745f }, { 0.0f, 0.122f, 0.515f },
+const std::array<dai_vec3, PIECES> COLOR{ { { 0.0f, 0.340f, 0.900f }, { 0.0f, 0.110f, 0.560f },
                                            { 0.0056f, 0.440f, 0.565f }, { 0.0056f, 0.440f, 0.565f } } };
-const std::array<dai_vec3, PIECES> EDGE{ { { 0.061f, 0.578f, 1.0f }, { 0.0f, 0.305f, 0.828f },
+const std::array<dai_vec3, PIECES> EDGE{ { { 0.110f, 0.560f, 1.25f }, { 0.040f, 0.260f, 1.05f },
                                           { 0.080f, 0.807f, 0.807f }, { 0.080f, 0.807f, 0.807f } } };
-const float CORE_GLOW = 1.1f, RIM_GLOW = 0.9f;
+const float CORE_GLOW = 1.5f, RIM_GLOW = 1.4f;
 // The mist would stay dark at an exposure that shows the glass.
-const float FRONT_BOOST = 28, BACK_BOOST = 91, LAMP_RANGE = 1500;
+const float FRONT_BOOST = 26, BACK_BOOST = 82, LAMP_RANGE = 1500;
 
 dai_vec3 scaled(dai_vec3 c, float k) { return { c.x * k, c.y * k, c.z * k }; }
 
@@ -117,7 +117,7 @@ bool add_mark(dai_renderer *r, const Sculpture &shapes, Scene *scene) {
 // The dark sides of the glass mirror the valley, which hides most of the bright sky.
 bool photograph_around_mark(dai_renderer *r, const std::vector<dai_render_instance> &around) {
     dai_reflection_probe p = {};
-    p.center = { 0, HEIGHT * 0.6f, -AWAY + HEIGHT };
+    p.center = { 0, 12, -AWAY + HEIGHT };
     p.rotation = { 0, 0, 0, 1 };
     p.size = { 1000, 400, 1000 };
     return dai_render_reflection_probes(r, &p, 1, around.data(), (uint32_t)around.size()) == DAI_OK;

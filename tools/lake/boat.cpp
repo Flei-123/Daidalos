@@ -10,7 +10,7 @@ namespace {
 const float LENGTH = 4.6f, HALF_WIDTH = 0.72f, HEADING = -9 * 3.14159265f / 180;
 const int STATIONS = 25, ACROSS = 15;
 const dai_vec3 WOOD{ 0.042f, 0.023f, 0.014f }, CLOTH{ 0.013f, 0.016f, 0.027f }, FLAME{ 1.0f, 0.30f, 0.045f };
-const float FLAME_LIGHT = 16, LANTERN_INTENSITY = 4.4f, LANTERN_RANGE = 60;
+const float FLAME_LIGHT = 64, LANTERN_INTENSITY = 4.4f, LANTERN_RANGE = 60;
 
 struct Place {
     dai_vec3 origin;

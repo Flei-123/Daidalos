@@ -45,7 +45,7 @@ bool add_land(dai_renderer *r, const Land &land) {
 
 bool add_forest(dai_renderer *r, const std::vector<Tree> &trees, Scene *scene) {
     // u of a twig is its snow: dark needles for most of them, white for the rest
-    const uint8_t needles[4 * 4] = { 20, 36, 30, 255, 20, 36, 30, 255, 34, 50, 46, 255, 120, 136, 150, 255 };
+    const uint8_t needles[4 * 4] = { 20, 36, 30, 255, 20, 36, 30, 255, 26, 42, 38, 255, 74, 88, 102, 255 };
     dai_material_desc skin = dai_material_desc_default();
     skin.base_color_tex = dai_render_texture_create(r, needles, 4, 1, DAI_TEXTURE_PICTURE);
     const dai_material material = dai_render_material_create(r, &skin);

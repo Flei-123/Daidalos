@@ -125,6 +125,8 @@ public:
         std::copy(r->target, r->target + 3, target_);
         std::copy(r->up, r->up + 3, up_);
         std::copy(r->world_clip, r->world_clip + 4, clip_);
+        std::copy(r->lens_shift, r->lens_shift + 2, lens_shift_);
+        std::fill(r->lens_shift, r->lens_shift + 2, 0.0f);
         r->particle_count = r->lines_count = r->ui_vertex_count = 0;
         r->rain = 0;
         r->view2_active = 0;
@@ -150,6 +152,7 @@ public:
         std::copy(target_, target_ + 3, r_->target);
         std::copy(up_, up_ + 3, r_->up);
         std::copy(clip_, clip_ + 4, r_->world_clip);
+        std::copy(lens_shift_, lens_shift_ + 2, r_->lens_shift);
         r_->postfx = postfx_;
         r_->effects = effects_;
         dai_render_resize(r_, width_, height_);
@@ -167,7 +170,7 @@ private:
     float rain_;
     int view2_;
     float ortho_, fov_, znear_, zfar_;
-    float eye_[3], target_[3], up_[3], clip_[4];
+    float eye_[3], target_[3], up_[3], clip_[4], lens_shift_[2];
 };
 
 void look_along(dai_renderer *r, const dai_vec3 &from, uint32_t face) {
@@ -176,7 +179,7 @@ void look_along(dai_renderer *r, const dai_vec3 &from, uint32_t face) {
     static const dai_vec3 UP[kCubeFaces] = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 0, -1 },
                                              { 0, 0, 1 }, { 0, 1, 0 }, { 0, 1, 0 } };
     const dai_vec3 &f = FORWARD[face];
-    const float NEAREST = 0.05f, FARTHEST = 1000.0f;    // windows.h defines NEAR and FAR
+    const float NEAREST = 0.05f, FARTHEST = 100000.0f;  // a valley is in it, too; windows.h defines NEAR and FAR
     dai_render_camera(r, from, { from.x + f.x, from.y + f.y, from.z + f.z }, UP[face], 90.0f, NEAREST, FARTHEST);
 }
 

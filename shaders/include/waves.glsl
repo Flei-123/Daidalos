@@ -10,10 +10,10 @@ struct Waves {
     mat2 way;           // across and along the waves' way -> x and z
 };
 
-const int WAVE_OCTAVES = 8;
-const float LONGEST = 0.7;          // of the repeat a host gives for its ripples
+const int WAVE_OCTAVES = 9;
+const float LONGEST = 1.6;          // of the repeat a host gives for its ripples
 const float OCTAVE_SLOPE = 0.04;    // of each octave at full strength
-const float CROSSING = 0.35;        // radians between the ways of one octave and the next
+const float CROSSING = 0.16;        // radians between the ways of one octave and the next
 const float CHANGE = 0.55;          // how fast a wave of one metre becomes another one, per second
 const float PATCHES = 0.021;        // gusts per metre
 const float CALM = 0.35;            // what is left of the waves between two gusts

@@ -9,7 +9,7 @@
 namespace {
 
 const uint32_t kRippleSize = 256;
-const float CREST_LENGTH = 1.0f / 0.35f;      // of a wave's crest, over the way from one wave to the next
+const float CREST_LENGTH = 5.0f;      // of a wave's crest, over the way from one wave to the next
 
 // Mirrors the Water block in shaders/include/water.glsl.
 struct WaterUBO {

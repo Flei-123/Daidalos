@@ -123,6 +123,8 @@ private:
     lake::Scene &s;
 };
 
+const float STILL_EXPOSURE = 0.60f, FLIGHT_EXPOSURE = 0.72f;     // the film was exposed 0.4 stops longer than the still
+
 bool run(dai_renderer *r, const Options &o, const lake::Data &data) {
     lake::Scene scene;
     const dai_vec3 boat = o.flight ? dai_vec3{ -8.5f, lake::WATER_LEVEL, -121 } : dai_vec3{ -26, lake::WATER_LEVEL, -168 };
@@ -130,6 +132,7 @@ bool run(dai_renderer *r, const Options &o, const lake::Data &data) {
         std::fprintf(stderr, "scene: %s\n", dai_render_last_error(r));
         return false;
     }
+    dai_render_exposure(r, o.flight ? FLIGHT_EXPOSURE : STILL_EXPOSURE);
     Shot shot(r, o, scene);
     return (o.out == "-" || shot.take()) && (o.frames <= 0 || shot.measure());
 }

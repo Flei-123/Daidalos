@@ -13,14 +13,14 @@ namespace {
 struct Stop { float up; float r, g, b, gain; };      // sRGB 0..255
 
 // The summit stands at 0.20 and the wide picture ends near 0.33.
-const Stop SUNRISE[] = { { 0.000f, 255, 110, 48, 1.20f }, { 0.165f, 255, 134, 64, 1.20f }, { 0.196f, 255, 158, 88, 1.08f },
+const Stop SUNRISE[] = { { 0.000f, 255, 100, 56, 1.90f }, { 0.165f, 255, 120, 74, 1.90f }, { 0.196f, 255, 142, 98, 1.60f },
                          { 0.216f, 255, 168, 128, 0.82f }, { 0.234f, 238, 146, 152, 0.60f }, { 0.254f, 178, 122, 174, 0.42f },
                          { 0.280f, 104, 108, 184, 0.31f }, { 0.325f, 42, 82, 164, 0.24f }, { 0.460f, 15, 42, 106, 0.19f },
                          { 1.000f, 7, 20, 60, 0.17f } };
 const Stop AWAY[] = { { 0.00f, 120, 104, 150, 0.30f }, { 0.17f, 112, 106, 164, 0.28f }, { 0.22f, 86, 98, 168, 0.25f },
                       { 0.30f, 40, 74, 150, 0.22f }, { 0.46f, 15, 42, 104, 0.19f }, { 1.00f, 7, 20, 60, 0.17f } };
-const Stop CLOUD_LOW{ 0.19f, 255, 126, 80, 1.10f }, CLOUD_HIGH{ 0.31f, 188, 128, 172, 0.34f };
-const dai_vec3 HAZE{ 0.045f, 0.085f, 0.190f }, WARM_HAZE{ 0.170f, 0.145f, 0.240f }, MIST{ 0.036f, 0.060f, 0.120f };
+const Stop CLOUD_LOW{ 0.19f, 255, 126, 80, 1.50f }, CLOUD_HIGH{ 0.31f, 188, 128, 172, 0.34f };
+const dai_vec3 HAZE{ 0.018f, 0.040f, 0.130f }, WARM_HAZE{ 0.130f, 0.095f, 0.215f }, MIST{ 0.008f, 0.026f, 0.060f };
 const dai_vec3 SUNWARD{ 0, 0, -1 };
 
 float linear(float srgb) {
@@ -40,7 +40,7 @@ void set_sky(dai_renderer *r, float seconds) {
     s.sunward_count = set_stops(SUNRISE, s.sunward_stops);
     s.away_count = set_stops(AWAY, s.away_stops);
     s.sunward = SUNWARD;
-    s.clouds = 0.72f;
+    s.clouds = 0.85f;
     s.cloud_low = color(CLOUD_LOW);   s.cloud_low_up = CLOUD_LOW.up;
     s.cloud_high = color(CLOUD_HIGH); s.cloud_high_up = CLOUD_HIGH.up;
     s.cloud_drift = { 0.012f, 0.004f };
@@ -53,14 +53,14 @@ void set_sky(dai_renderer *r, float seconds) {
 
 void set_air(dai_renderer *r, float seconds) {
     dai_render_fog(r, 0, MIST);
-    dai_render_ground_fog(r, 0.0040f, 7);
+    dai_render_ground_fog(r, 0.0032f, 6.0f);
     dai_air a = {};
     a.haze = 1.0f / 10000;
     a.haze_color = HAZE;
     a.sunward_color = WARM_HAZE;
     a.sunward = SUNWARD;
     a.fog_level = WATER_LEVEL;
-    a.banks = 0.8f;
+    a.banks = 1.0f;
     a.bank_size = 77;
     a.drift = { 1.6f, -0.4f };
     a.time = seconds;
@@ -73,7 +73,7 @@ void set_water(dai_renderer *r, float seconds) {
     w.min_x = -1200; w.max_x = 1200; w.min_z = -1650; w.max_z = 180;
     w.shallow_color = { 0.004f, 0.012f, 0.018f };
     w.deep_color = { 0.0012f, 0.0044f, 0.0070f };
-    w.ripple_strength = 0.15f;
+    w.ripple_strength = 0.30f;
     w.gusts = 1;
     w.flow = { 0.05f, 0.42f };
     w.time = seconds;
