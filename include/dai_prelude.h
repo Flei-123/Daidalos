@@ -352,6 +352,12 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         load: function (slot) { call("load", slot || "quick"); },
         hasSave: function (slot) { return call("has", slot || "quick") === 1; },
         restart: function () { call("restart"); },
+        changeScene: function (path, opts) {
+            if (typeof store !== "undefined") store.set("run-spawn", (opts && opts.spawn) || "");
+            call("scene", path);
+        },
+        scene: function () { return typeof store === "undefined" ? null : store.get("run-scene"); },
+        spawn: function () { return typeof store === "undefined" ? null : store.get("run-spawn") || null; },
         win: function (reason) { call("win", reason || ""); },
         lose: function (reason) { call("lose", reason || ""); },
         progress: function (value) { call("progress", "", value); },

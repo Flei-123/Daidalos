@@ -69,6 +69,11 @@ double request_load(const CallArgs &a) {
     return 0;
 }
 
+double request_scene(const CallArgs &a) {
+    state().run.scene_request = a.text;
+    return 0;
+}
+
 double request_restart(const CallArgs &) {
     state().run.restart_request = true;
     return 0;
@@ -84,7 +89,7 @@ void finish(Outcome outcome, const char *kind, const char *reason) {
     if (g.run.goal.outcome != Outcome::RUNNING) return;
     g.run.goal.outcome = outcome;
     g.run.goal.reason = reason;
-    g.events.push_back(Event{ dai_current_tick(g.world), kind, reason, "", 0 });
+    g.events.push_back(Event{ run_tick(), kind, reason, "", 0 });
 }
 
 double report_win(const CallArgs &a) {
@@ -119,12 +124,13 @@ double burst(const CallArgs &a) {
     game_burst(a.text, dai_vec3{ (float)a.at(0), (float)a.at(1), (float)a.at(2) });
     return 0;
 }
-double current_tick_value(const CallArgs &) { return (double)dai_current_tick(state().world); }
+double current_tick_value(const CallArgs &) { return (double)run_tick(); }
 double is_over(const CallArgs &) { return state().run.goal.outcome != Outcome::RUNNING ? 1 : 0; }
 
 const NumberCall CALLS[] = {
     { "save", request_save },         { "load", request_load },
     { "has", has_save },              { "restart", request_restart },
+    { "scene", request_scene },
     { "win", report_win },            { "lose", report_lose },
     { "progress", report_progress },  { "player", set_player },
     { "objective", set_objective },   { "freeze", freeze },
@@ -187,6 +193,11 @@ void handle_requests() {
     g.run.save_request.clear();
     g.run.load_request.clear();
     g.run.restart_request = false;
+    // First, so a save made on the same tick holds the scene a replay arrives in.
+    // A replay has to make the change too.
+    const std::string scene = g.run.scene_request;
+    g.run.scene_request.clear();
+    if (!scene.empty() && !again && load.empty()) change_scene(scene);
     if (g.run.replaying) return;
     if (!save.empty()) write_slot(save);
     if (!load.empty()) load_slot(load);

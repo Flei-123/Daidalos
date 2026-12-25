@@ -55,8 +55,8 @@ bool stands_still(const dai_node_desc &node) {
 
 void apply_reflections() {
     State &g = state();
-    if (g.reflections.scene == g.boot.scene) return;
-    g.reflections.scene = g.boot.scene;
+    if (g.reflections.scene == g.scene_path) return;
+    g.reflections.scene = g.scene_path;
     const std::vector<dai_node> nodes = all_nodes(g.doc);
     std::vector<dai_reflection_probe> probes = find_probes(nodes);
     if (probes.size() > DAI_MAX_REFLECTION_PROBES) {

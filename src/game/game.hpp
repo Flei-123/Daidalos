@@ -134,6 +134,8 @@ bool input_code(const std::string &code, std::string *json, std::string *error);
 // ---- the run as data -------------------------------------------------------
 // Physics, every node's transform and label, the script store and the outcome.
 std::string state_checksum();
+// Ticks of the whole run; the world's own count starts again in every scene.
+uint64_t run_tick();
 // Scene, seed, script store at the start, every input and the current tick.
 std::string save_state();
 

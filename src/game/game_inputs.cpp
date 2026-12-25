@@ -34,7 +34,7 @@ void apply_mouse(double dx, double dy, int buttons) {
 
 InputEvent event_now(InputEvent::Kind kind) {
     InputEvent event;
-    event.tick = dai_current_tick(state().world);
+    event.tick = run_tick();
     event.kind = kind;
     return event;
 }
@@ -130,7 +130,7 @@ void sample_window() {
 
 void apply_due_inputs() {
     State &g = state();
-    while (const InputEvent *event = g.timeline.take_due(dai_current_tick(g.world))) {
+    while (const InputEvent *event = g.timeline.take_due(run_tick())) {
         if (event->kind == InputEvent::KEY) apply_key(event->text.c_str(), event->down);
         if (event->kind == InputEvent::MOUSE) apply_mouse(event->dx, event->dy, event->buttons);
         if (event->kind != InputEvent::EVAL) continue;

@@ -94,7 +94,7 @@ void PlaytestBot::unstick() {
 
 void PlaytestBot::act() {
     // game.load and game.restart rewind the tick and drop the keys we held.
-    const uint64_t tick = dai_current_tick(daigame::world());
+    const uint64_t tick = daigame::run_tick();
     if (tick < last_tick_) held_.clear();
     last_tick_ = tick;
     const std::set<std::string> keys = wanted();

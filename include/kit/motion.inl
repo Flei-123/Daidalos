@@ -38,6 +38,16 @@ R"JS(
         footsteps(n, x || z, g.noise);
     };
 
+    // Call in init() of the player: stands where game.changeScene asked for.
+    kit.arrive = function (n) {
+        var name = game.spawn(), at = name ? +scene.find(name) : 0;
+        if (at <= 0) return false;
+        var p = node.getPos(at), q = node.getRot(at);
+        node.setPos(+n, p[0], p[1], p[2]);
+        node.setRot(+n, q[0], q[1], q[2], q[3]);
+        return true;
+    };
+
     var flights = {};
     // A/D turn, W climbs, S dives, shift is the boost.
     kit.fly = function (n, opts) {

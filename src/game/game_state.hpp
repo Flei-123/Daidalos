@@ -132,6 +132,7 @@ struct Run {
     Shake shake;
     std::string save_request, load_request;     // handled between two ticks
     bool restart_request = false;
+    std::string scene_request;
     double accumulator = 0;
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
@@ -196,6 +197,8 @@ struct State {
     PhaseTimes times;
 
     Run run;
+    std::string scene_path;     // the scene that is loaded; boot.scene is where a run begins
+    uint64_t tick_base = 0;     // ticks spent in scenes before this one, see run_tick()
     dai_nav *nav = nullptr;    // of this world, made on first use
     Feel feel;
     dai_particles *particles = nullptr;
@@ -237,10 +240,13 @@ double tick_seconds();                  // length of one tick
 void sample_window();                   // window keys and mouse become inputs
 void apply_due_inputs();
 
-bool load_run(std::string *error);      // world, scene and, once playing, behaviours
+bool load_run(const std::string &scene, std::string *error);   // a new world with this scene
 void finish_load();                     // after the renderer exists or was kept
 void unload_run();
-void handle_requests();                 // game.save() / load() / restart()
+void handle_requests();                 // game.changeScene() / save() / load() / restart()
+void change_scene(const std::string &scene);
+void enter_scene(const std::string &scene);    // notes which one is loaded
+void release_land();
 void hold_back_window_keys();
 void restart_fresh();                   // the level again, with an empty history
 void fast_forward(uint64_t tick);

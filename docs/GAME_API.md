@@ -123,6 +123,28 @@ function frame() {
 The key to use is the nearest thing in the middle of the view within `aim` (25)
 degrees and `range` (2.5) metres that no wall hides. `hold` is in seconds.
 
+## Changing scenes
+
+```js
+// on the player of every scene
+function init() { kit.arrive(self); }
+// wherever the passage is
+game.changeScene("scenes/cellar.daidalos", { spawn: "Entry" });
+```
+
+| call | does |
+|---|---|
+| `game.changeScene(scene, {spawn})` | at the end of this tick the other scene is loaded and its behaviours start |
+| `game.scene()`, `game.spawn()` | the loaded scene; the spawn name asked for, or `null` |
+| `kit.arrive(self)` | moves to the node named `spawn` (make it `kind=empty`) |
+| `kit.keep(node, value)`, `kit.keep(node)` | what a thing should remember about itself for the next visit |
+
+- A scene is always loaded fresh. What travels: the inventory, flags,
+  `kit.keep` (doors, levers and pickups use it), progress and every `run-` store
+  key. Things are told apart by scene and **node name**.
+- Ticks run on; rewind, saves and replays work across changes.
+- A scene that does not exist is a script error and the run stays where it is.
+
 ## `physics.*`: rays
 
 `physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the
