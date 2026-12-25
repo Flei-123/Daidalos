@@ -11,6 +11,7 @@
 
 #include "half_float.hpp"
 #include "rhi_vulkan.hpp"
+#include "tone_curve.hpp"
 
 #include <algorithm>
 #include <string>
@@ -23,9 +24,11 @@ const uint16_t HALF_ONE = 0x3C00;
 struct Display {
     dai_texture tex = 0;
     uint32_t width = 0, height = 0;
-    float white = 0;                        // its scene light at exposure 1
-    uint16_t light[256] = {};               // sRGB code -> half float share of that
-    std::vector<uint8_t> pending;           // RGB, empty = nothing new
+    float white = 0;                        // how bright the host wants its white
+    int curve = DAI_TONE_AUTO;              // the picture on the GPU is made for
+    float white_light = 0;                  // scene light of the white at exposure 1
+    std::vector<uint8_t> picture;           // RGB, kept: another curve needs it again
+    bool pending = true;                    // the GPU does not have it yet
     GpuBuffer staging[FRAMES_IN_FLIGHT];
     bool sampled = false;                   // has been filled once
 };
@@ -95,16 +98,56 @@ void take_off(dai_renderer *r, const Shown &s) {
     vk_material_rebind(r, m);
 }
 
-void upload(dai_renderer *r, Display &d) {
-    const size_t pixels = (size_t)d.width * d.height;
-    GpuBuffer &staging = d.staging[r->slot];
-    if (!vk_frame_reserve(r, &staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, pixels * 4 * sizeof(uint16_t))) return;
-    uint16_t *out = static_cast<uint16_t *>(staging.mapped);
-    for (size_t i = 0; i < pixels; ++i) {
-        for (int c = 0; c < 3; ++c) *out++ = d.light[d.pending[i * 3 + c]];
+// Scene light of an sRGB pixel at exposure 1.
+void light_of(const Display &d, const uint8_t rgb[3], float light[3]) {
+    float shown[3];
+    for (int c = 0; c < 3; ++c) shown[c] = rgb[c] / 255.0f * d.white;
+    daitone::light_of_display(d.curve, shown, light);
+}
+
+void match_curve(const dai_renderer *r, Display &d) {
+    if (d.curve == r->active.tone_curve) return;
+    d.curve = r->active.tone_curve;
+    const uint8_t white[3] = { 255, 255, 255 };
+    float light[3];
+    light_of(d, white, light);
+    d.white_light = std::max(light[0], 1e-6f);
+    d.pending = true;
+}
+
+// ACES bends every channel alone, so 256 values are all there are.
+void write_by_table(const Display &d, uint16_t *out) {
+    uint16_t table[256];
+    for (int code = 0; code < 256; ++code) {
+        const uint8_t grey[3] = { (uint8_t)code, (uint8_t)code, (uint8_t)code };
+        float light[3];
+        light_of(d, grey, light);
+        table[code] = half_float(light[0] / d.white_light);
+    }
+    for (size_t i = 0; i < d.picture.size(); i += 3) {
+        for (int c = 0; c < 3; ++c) *out++ = table[d.picture[i + c]];
         *out++ = HALF_ONE;
     }
-    d.pending.clear();
+}
+
+void write_by_pixel(const Display &d, uint16_t *out) {
+    for (size_t i = 0; i < d.picture.size(); i += 3) {
+        float light[3];
+        light_of(d, &d.picture[i], light);
+        for (float value : light) *out++ = half_float(value / d.white_light);
+        *out++ = HALF_ONE;
+    }
+}
+
+bool upload(dai_renderer *r, Display &d) {
+    const size_t pixels = (size_t)d.width * d.height;
+    GpuBuffer &staging = d.staging[r->slot];
+    if (!vk_frame_reserve(r, &staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, pixels * 4 * sizeof(uint16_t))) return false;
+    uint16_t *out = static_cast<uint16_t *>(staging.mapped);
+    if (d.curve == DAI_TONE_NEUTRAL) write_by_pixel(d, out);
+    else                             write_by_table(d, out);
+    d.pending = false;
+    return true;
 }
 
 // Level 0 from the staging buffer, every further level half of the one before.
@@ -151,7 +194,9 @@ void free_staging(dai_renderer *r, Display &d) {
 
 void vk_display_prepare(dai_renderer *r) {
     DisplayState *state = r->displays;
-    if (!state || state->bindings.empty()) return;
+    if (!state) return;
+    for (Display &d : state->displays) match_curve(r, d);
+    if (state->bindings.empty()) return;
     // a probe is taken once and kept: dark, or it would mirror whichever
     // picture played then, and a jump would no longer match playing
     const float glow = vk_reflection_probes_capturing(r) ? 0.0f : 1.0f / r->exposure;       // of a white of 1
@@ -168,16 +213,14 @@ void vk_display_prepare(dai_renderer *r) {
             }
             put_on(r, m, b->tex);
         }
-        std::fill_n(m.p.emissive, 3, glow * find_display(r, b->tex)->white);
+        std::fill_n(m.p.emissive, 3, glow * find_display(r, b->tex)->white_light);
     }
 }
 
 void vk_display_record(dai_renderer *r) {
     if (!r->displays) return;
     for (Display &d : r->displays->displays) {
-        if (d.pending.empty()) continue;
-        upload(r, d);
-        if (d.pending.empty()) record_copy(r, d);
+        if (d.pending && upload(r, d)) record_copy(r, d);
     }
 }
 
@@ -217,16 +260,8 @@ dai_texture dai_render_display_create(dai_renderer *r, uint32_t width, uint32_t 
     d.height = height;
     d.tex = vk_texture_create_empty(r, FORMAT, width, height, mips);
     if (!d.tex) return 0;
-    const auto light_of = [&](int code) {
-        const float shown = code / 255.0f * std::min(std::max(white, 0.0f), 0.98f);
-        const float display[3] = { shown, shown, shown };
-        float scene[3];
-        vk_display_to_scene(display, 1.0f, scene);
-        return scene[0];
-    };
-    d.white = std::max(light_of(255), 1e-6f);
-    for (int code = 0; code < 256; ++code) d.light[code] = half_float(light_of(code) / d.white);
-    d.pending.assign((size_t)width * height * 3, 0);     // never shown unfilled
+    d.white = std::min(std::max(white, 0.0f), 0.98f);
+    d.picture.assign((size_t)width * height * 3, 0);     // never shown unfilled
     if (!r->displays) r->displays = new DisplayState();
     r->displays->displays.push_back(std::move(d));
     return r->displays->displays.back().tex;
@@ -236,7 +271,8 @@ dai_result dai_render_display_write(dai_renderer *r, dai_texture display, const 
     if (!r || !rgb) return DAI_ERR_INVALID_ARG;
     Display *d = find_display(r, display);
     if (!d) return DAI_ERR_NOT_FOUND;
-    d->pending.assign(rgb, rgb + (size_t)d->width * d->height * 3);
+    d->picture.assign(rgb, rgb + (size_t)d->width * d->height * 3);
+    d->pending = true;
     return DAI_OK;
 }
 

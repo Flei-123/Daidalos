@@ -6,13 +6,17 @@
 //   [2] the clear colour reaches the screen as specified, inside the world
 //       rectangle (scene target) and outside it (display target)
 //   [3] overlays are not tone mapped
+//   [4] the neutral curve keeps the hue of bright colours, and under both curves
+//       a display and the clear colour come out in their own colours
 
 #include "daidalos.h"
+#include "dai_effects.h"
 #include "dai_render.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 static int g_fail = 0, g_pass = 0;
@@ -86,6 +90,62 @@ static void check_overlay_is_untouched(dai_renderer *r) {
     dai_render_lines(r, nullptr, 0, 0, 0, 0, 0);
 }
 
+static void use_curve(dai_renderer *r, const char *name) {
+    dai_effects fx{};
+    CHECK(dai_effects_parse((std::string("bloom=off antialias=off tone_curve=") + name).c_str(), &fx, nullptr, nullptr, 0),
+          "tone_curve=%s is not understood", name);
+    dai_render_effects(r, &fx);
+}
+
+static Pixel shown_light(dai_renderer *r, dai_vec3 light) {
+    dai_material_desc md = dai_material_desc_default();
+    md.base_color = { 0, 0, 0 };
+    md.emissive = light;
+    dai_render_instance wall = dai_render_instance_default();
+    wall.material = dai_render_material_create(r, &md);
+    wall.scale = { 20, 20, 1 };
+    dai_render_frame(r, &wall, 1);
+    return pixel_at(r, kW / 2, kH / 2);
+}
+
+static float green_in_blue(Pixel p) { return std::pow((float)p.g / (float)p.b, 2.2f); }
+
+static void check_neutral_curve(dai_renderer *r) {
+    dai_render_exposure(r, 1.0f);
+    const dai_vec3 blue{ 0.0f, 0.5f, 2.0f };
+    use_curve(r, "aces");
+    const Pixel film = shown_light(r, blue);
+    use_curve(r, "neutral");
+    const Pixel neutral = shown_light(r, blue), dim = shown_light(r, { 0.0f, 0.1f, 0.4f });
+    CHECK(green_in_blue(film) > 0.55f, "ACES turned bright blue towards cyan until now: %.2f", green_in_blue(film));
+    CHECK(green_in_blue(neutral) < 0.40f, "bright blue stays blue: %.2f", green_in_blue(neutral));
+    CHECK(std::fabs(green_in_blue(dim) - 0.25f) < 0.03f, "dim colours are the light as it is: %.2f", green_in_blue(dim));
+}
+
+static void check_display(dai_renderer *r, const char *curve) {
+    const uint8_t colors[4][3] = { { 20, 40, 60 }, { 250, 250, 250 }, { 200, 90, 40 }, { 60, 120, 230 } };
+    const float WHITE = 0.9f;
+    use_curve(r, curve);
+    const dai_texture screen = dai_render_display_create(r, 4, 4, WHITE);
+    dai_material_desc md = dai_material_desc_default();
+    md.name = "screen";
+    dai_render_instance wall = dai_render_instance_default();
+    wall.material = dai_render_material_create(r, &md);
+    wall.scale = { 20, 20, 1 };
+    dai_render_material_show(r, "screen", screen);
+    for (const uint8_t *c : colors) {
+        std::vector<uint8_t> picture;
+        for (int i = 0; i < 16; ++i) picture.insert(picture.end(), c, c + 3);
+        dai_render_display_write(r, screen, picture.data());
+        dai_render_frame(r, &wall, 1);
+        const Pixel p = pixel_at(r, kW / 2, kH / 2);
+        CHECK(std::abs(p.r - c[0] * WHITE) <= 3 && std::abs(p.g - c[1] * WHITE) <= 3 && std::abs(p.b - c[2] * WHITE) <= 3,
+              "%s: a display shows %d %d %d as %d %d %d", curve, c[0], c[1], c[2], p.r, p.g, p.b);
+    }
+    dai_render_material_show(r, "screen", 0);
+    dai_render_texture_destroy(r, screen);
+}
+
 int main() {
     char err[256] = {0};
     dai_render_desc desc = {};
@@ -103,6 +163,10 @@ int main() {
     check_exposure(r);
     check_clear_colour(r);
     check_overlay_is_untouched(r);
+    check_neutral_curve(r);
+    check_clear_colour(r);
+    check_display(r, "aces");
+    check_display(r, "neutral");
     dai_render_destroy(r);
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

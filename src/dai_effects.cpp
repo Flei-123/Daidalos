@@ -15,6 +15,7 @@ namespace {
 const char *const kSwitchNames[] = { "auto", "off", "on", nullptr };
 const char *const kOcclusionNames[] = { "auto", "off", "ssao", "gtao", nullptr };
 const char *const kAntialiasNames[] = { "auto", "off", "fxaa", "taa", nullptr };
+const char *const kToneNames[] = { "auto", "aces", "neutral", nullptr };
 const char *const kBoolNames[] = { "off", "on", nullptr };
 const char *const kQualityNames[] = { "low", "medium", "high", "ultra", nullptr };
 
@@ -44,6 +45,7 @@ const Field kFields[] = {
     { "focus_distance", nullptr, nullptr, &dai_effects::focus_distance },
     { "focus_range", nullptr, nullptr, &dai_effects::focus_range },
     { "blur_size", nullptr, nullptr, &dai_effects::blur_size },
+    { "tone_curve", kToneNames, &dai_effects::tone_curve, nullptr },
     { "night_vision", nullptr, nullptr, &dai_effects::night_vision },
     { "vignette", nullptr, nullptr, &dai_effects::vignette },
     { "grain", nullptr, nullptr, &dai_effects::grain },
@@ -96,6 +98,7 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     choose(&out.bloom, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.light_shafts, high ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.depth_of_field, DAI_EFFECT_OFF);
+    choose(&out.tone_curve, DAI_TONE_ACES);
     fill(&out.occlusion_radius, 0.5f);
     fill(&out.occlusion_strength, 1.0f);
     fill(&out.reflection_strength, 1.0f);

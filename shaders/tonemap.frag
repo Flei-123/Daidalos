@@ -1,6 +1,6 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// The ONLY tone mapping in the engine: exposure, ACES, gamma. Everything before
+// The ONLY tone mapping in the engine: exposure, curve, gamma. Everything before
 // this pass works in linear scene light; everything after it (lines, UI, post
 // chain) works in display colours.
 
@@ -17,6 +17,7 @@ layout(push_constant) uniform Push {
     float passthrough;
     float bloom;
     float moment;    // see dai_render_moment(), 0 = none
+    float curve;     // dai_tone_curve
 } P;
 
 layout(location = 0) out vec4 outColor;
@@ -67,7 +68,8 @@ void main() {
         vec2 uv = gl_FragCoord.xy * 0.5 / vec2(textureSize(uBloom, 0));
         scene = mix(scene, texture(uBloom, uv).rgb, P.bloom);
     }
-    vec3 shown = display_of_light(scene * P.exposure);
+    vec3 light = scene * P.exposure;
+    vec3 shown = P.curve > 1.5 ? neutral_display_of_light(light) : display_of_light(light);
     // The host averages many of these: noise as large as one step of the target
     // turns the rounding to 8 bits, seen as bands in the dark, into finer steps.
     if (P.moment > 0.0) shown += (interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * P.moment) - 0.5) / 255.0;

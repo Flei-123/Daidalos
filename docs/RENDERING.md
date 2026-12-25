@@ -4,9 +4,15 @@
 
 The world is rendered into a linear HDR target (B10G11R11, RGBA16F where that
 is missing). `shaders/tonemap.frag` is the only place that applies exposure
-(`dai_render_exposure`), the ACES curve and gamma; lines and UI are drawn after
+(`dai_render_exposure`), the tone curve and gamma; lines and UI are drawn after
 it and keep their colours. `build.sh` fails when another shader tone maps.
 Post effects (`docs/POSTFX.md`) run on the finished picture.
+
+Two curves, chosen by the effect `tone_curve`: `aces` (the default) bends every channel alone.
+That gives film-like contrast, but very bright blue turns cyan, and orange and violet
+get pale. `neutral` (Khronos PBR Neutral, what Blender calls "Khronos PBR Neutral") keeps the hue
+until a colour is so bright that it fades to white; midtones come out darker, so raise
+`exposure` by about 1.6. Take it for glowing colours, dawn skies and products.
 
 Sun, lamps, surroundings and light that is baked: `docs/LIGHTING.md`.
 
@@ -119,6 +125,7 @@ the quality level:
 | `bloom` | - | on | on | on |
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
+| `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
 | `vignette`, `grain`, `aberration` | - | - | - | - |
 | `gamma`, `lift`, `contrast`, `saturation` (colour grade) | - | - | - | - |
 

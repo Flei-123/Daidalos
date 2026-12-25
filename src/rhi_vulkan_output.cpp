@@ -1,10 +1,11 @@
 // The output pass: the HDR scene becomes the displayed picture here and only
-// here - exposure, ACES and gamma (shaders/tonemap.frag). The overlays are
+// here - exposure, tone curve and gamma (shaders/tonemap.frag). The overlays are
 // drawn afterwards, so their colours reach the screen exactly as given.
 
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "tone_curve.hpp"
 
 #include <cstdlib>
 
@@ -16,6 +17,7 @@ struct TonemapPush {
                          // the shadow debug view; 2 = and sharpen them
     float bloom;         // share of the glow in the picture
     float moment;        // see dai_render_moment()
+    float curve;         // dai_tone_curve
 };
 
 bool init_descriptors(dai_renderer *r) {
@@ -100,7 +102,7 @@ TonemapPush tonemap_push(const dai_renderer *r, const LitPicture &lit) {
     const float kScattered = 0.045f;
     const float bloom = lit.bloom ? fminf(r->active.bloom_strength * kScattered, 1.0f) : 0.0f;
     return { r->exposure, (r->shadows && std::getenv("DAI_DEBUG_SHADOW")) ? 1.0f : 0.0f, bloom,
-             (float)r->moment };
+             (float)r->moment, (float)r->active.tone_curve };
 }
 
 void write_sources(dai_renderer *r, VkDescriptorSet set, const LitPicture &lit) {
@@ -173,16 +175,9 @@ VkFormat vk_pick_hdr_format(VkPhysicalDevice phys) {
                                                     : VK_FORMAT_R16G16B16A16_SFLOAT;
 }
 
-void vk_display_to_scene(const float display[3], float exposure, float scene[3]) {
-    // Exact inverse of shaders/include/tone_curve.glsl: undo gamma, solve the ACES fit
-    // (a quadratic in x), undo exposure.
-    const float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
-    for (int i = 0; i < 3; ++i) {
-        float y = powf(fminf(fmaxf(display[i], 0.0f), 1.0f), 2.2f);
-        float qa = y * c - a, qb = y * d - b, qc = y * e;
-        float x = (-qb - sqrtf(fmaxf(qb * qb - 4.0f * qa * qc, 0.0f))) / (2.0f * qa);
-        scene[i] = fmaxf(x, 0.0f) / exposure;
-    }
+void vk_display_to_scene(const dai_renderer *r, const float display[3], float scene[3]) {
+    daitone::light_of_display(r->active.tone_curve, display, scene);
+    for (int i = 0; i < 3; ++i) scene[i] /= r->exposure;
 }
 
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }

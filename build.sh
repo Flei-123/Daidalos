@@ -377,8 +377,8 @@ Jwait
 echo "-- leak test: mapped GPU memory is written in one place per kind, never read"
 # Every host buffer goes through these; a mapping anywhere else would neither be
 # doubled for the two frames in flight nor have a CPU copy to read.
-if grep -nE "vkMapMemory|memcpy\([^,]*, *[^,]*mapped" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(resources|targets)\.cpp"; then
-    echo "   !! map in vk_make_buffer, read back in dai_render_readback only (lines above)"; exit 1
+if grep -nE "vkMapMemory|memcpy\([^,]*, *[^,]*mapped" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_resources\.cpp"; then
+    echo "   !! map in vk_make_buffer, read back with vk_read_buffer (lines above)"; exit 1
 fi
 Jwait
 echo "-- leak test: the host waits for the GPU only where the frames are counted"

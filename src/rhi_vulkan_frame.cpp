@@ -78,7 +78,7 @@ void begin_scene_pass(dai_renderer *r) {
 
     VkRenderingAttachmentInfo color = color_attachment(r->hdr, r->hdr_ms);
     float clear[3];
-    vk_display_to_scene(r->clear, r->exposure, clear);
+    vk_display_to_scene(r, r->clear, clear);
     color.clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
     const VkRenderingAttachmentInfo depth = depth_attachment(r);
 
@@ -298,14 +298,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     auto t0 = std::chrono::high_resolution_clock::now();
 
     vk_frame_next(r);
-    vk_display_prepare(r);
+    const bool effects_ready = vk_effects_prepare(r);
+    vk_display_prepare(r);      // after the effects: its pictures undo their tone curve
 
     const float aspect = vk_view_aspect(r);
     Reflection mirror{};
     bool mirrored = vk_reflection_camera(r, aspect, &mirror);
     const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
 
-    const bool effects_ready = vk_effects_prepare(r);
     const Mat4 camera = vk_camera_viewproj(r, aspect);
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);

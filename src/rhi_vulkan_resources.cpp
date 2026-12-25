@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 uint32_t vk_find_mem(VkPhysicalDevice p, uint32_t bits, VkMemoryPropertyFlags want) {
     VkPhysicalDeviceMemoryProperties mp;
@@ -39,6 +40,8 @@ bool vk_make_mapped_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlag
     vk_free_buffer(r, out);
     return vk_make_buffer(r, size, usage, HOST_MEMORY, out, true);
 }
+
+void vk_read_buffer(const GpuBuffer &from, void *to, size_t bytes) { std::memcpy(to, from.mapped, bytes); }
 
 void vk_free_buffer(dai_renderer *r, GpuBuffer *b) {
     if (!b->buf) return;

@@ -139,7 +139,7 @@ dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size) {
     size_t need = (size_t)r->width * r->height * 4;
     if (size < need) return DAI_ERR_INVALID_ARG;
     if (!fetch_picture(r, need)) return DAI_ERR_OUT_OF_MEMORY;
-    std::memcpy(rgba, r->readback.mapped, need);
+    vk_read_buffer(r->readback, rgba, need);
     return DAI_OK;
 }
 

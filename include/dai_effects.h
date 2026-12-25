@@ -47,6 +47,15 @@ typedef enum dai_antialias {
     DAI_ANTIALIAS_TAA        /* FXAA, plus supersampling while the camera rests */
 } dai_antialias;
 
+/* From scene light to what a screen can show. */
+typedef enum dai_tone_curve {
+    DAI_TONE_AUTO = 0,       /* ACES                                           */
+    DAI_TONE_ACES,           /* channel by channel: film-like contrast, very
+                              * bright colours change their hue                */
+    DAI_TONE_NEUTRAL         /* Khronos PBR Neutral: colours keep their hue,
+                              * midtones come out darker                       */
+} dai_tone_curve;
+
 typedef struct dai_effects {
     int   enabled;             /* 0 -> none of this runs                       */
 
@@ -80,6 +89,7 @@ typedef struct dai_effects {
     float grain;               /* 0..1, film grain amplitude                   */
     float aberration;          /* 0..0.01, colour fringes towards the corners  */
 
+    int   tone_curve;          /* dai_tone_curve                               */
     float night_vision;        /* 0..1, dark parts lose colour and turn blue   */
 
     /* Colour grade of the finished picture (dai_postfx). All four are changes:

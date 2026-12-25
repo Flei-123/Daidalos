@@ -1,6 +1,5 @@
-// Scene light after exposure to display colours (ACES, gamma) and back again.
-// vk_display_to_scene() in src/rhi_vulkan_output.cpp is the same inverse on the
-// CPU - change them together.
+// Scene light after exposure to display colours and back again.
+// src/tone_curve.hpp is the same inverse on the CPU - change them together.
 
 const float ACES_A = 2.51, ACES_B = 0.03, ACES_C = 2.43, ACES_D = 0.59, ACES_E = 0.14;
 const float GAMMA = 2.2;
@@ -15,4 +14,20 @@ vec3 light_of_display(vec3 shown) {
     vec3 y = pow(clamp(shown, 0.0, 1.0), vec3(GAMMA));
     vec3 a = y * ACES_C - ACES_A, b = y * ACES_D - ACES_B, c = y * ACES_E;
     return max((-b - sqrt(max(b * b - 4.0 * a * c, 0.0))) / (2.0 * a), 0.0);
+}
+
+// Khronos PBR Neutral. The curve above bends each channel alone, which turns a
+// bright blue towards cyan; this one scales all three together, so a colour
+// keeps its hue until it is so bright that it fades to white.
+vec3 neutral_display_of_light(vec3 color) {
+    const float START = 0.76, ROOM = 1.0 - START, DESATURATION = 0.15;
+    float darkest = min(color.r, min(color.g, color.b));
+    color -= darkest < 0.08 ? darkest - 6.25 * darkest * darkest : 0.04;
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak > START) {
+        float shown = 1.0 - ROOM * ROOM / (peak + ROOM - START);
+        float white = 1.0 - 1.0 / (DESATURATION * (peak - shown) + 1.0);
+        color = mix(color * shown / peak, vec3(shown), white);
+    }
+    return pow(clamp(color, 0.0, 1.0), vec3(1.0 / GAMMA));
 }

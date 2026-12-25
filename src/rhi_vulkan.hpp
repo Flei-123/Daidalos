@@ -483,7 +483,7 @@ Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.
-void vk_display_to_scene(const float display[3], float exposure, float scene[3]);
+void vk_display_to_scene(const dai_renderer *r, const float display[3], float scene[3]);
 
 // ---- shadow maps (src/rhi_vulkan_shadow_maps.cpp) ---------------------------
 bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, ShadowMaps *out);
@@ -569,6 +569,8 @@ bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage
 // Mapped memory that is also `preferred`, plain host memory where there is none.
 bool vk_make_mapped_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
                            VkMemoryPropertyFlags preferred, GpuBuffer *out);
+// Out of a buffer the GPU has finished writing; make it HOST_CACHED, or this crawls.
+void vk_read_buffer(const GpuBuffer &from, void *to, size_t bytes);
 void vk_free_buffer(dai_renderer *r, GpuBuffer *b);
 void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
                 VkImageLayout from, VkImageLayout to,

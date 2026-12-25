@@ -55,7 +55,7 @@ extern "C" dai_result dai_render_material_picture(dai_renderer *r, dai_material 
                       vk_make_mapped_buffer(r, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT, &out);
     if (made) {
         copy_out(r, r->textures[map], small, size, out);
-        std::memcpy(rgba, out.mapped, bytes);
+        vk_read_buffer(out, rgba, bytes);
     }
     vk_free_buffer(r, &out);
     vk_image_destroy(r, &small);
