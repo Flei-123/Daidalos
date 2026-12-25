@@ -180,7 +180,7 @@ VKOBJS=""
 RHI_SOURCES=$(for f in src/rhi_vulkan*.cpp; do
     case "$f" in src/rhi_vulkan_window*) ;; *) basename "$f" .cpp;; esac
 done)
-for f in $RHI_SOURCES rhi_vulkan_window_win32 dai_terrain_lod; do
+for f in $RHI_SOURCES rhi_vulkan_window_win32 dai_terrain_lod dai_glow; do
     $CXX $FLAGS $ARCH -DVK_USE_PLATFORM_WIN32_KHR -DDAI_WINDOW_WIN32 \
         -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     VKOBJS="$VKOBJS $OUT/$f.o"
@@ -234,6 +234,8 @@ done
 # Frame times only mean something on a real GPU, and those are on Windows.
 $CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $LIBS -o "$OUT/hall_shot.exe"
 echo "   ok: $OUT/hall_shot.exe"
+$CXX $FLAGS $ARCH -Iinclude -Isrc tools/lake/*.cpp $LIBS -o "$OUT/lake_shot.exe"
+echo "   ok: $OUT/lake_shot.exe"
 $CXX $FLAGS $ARCH -Iinclude tools/terrain_bench/main.cpp $LIBS -o "$OUT/terrain_bench.exe"
 echo "   ok: $OUT/terrain_bench.exe"
 

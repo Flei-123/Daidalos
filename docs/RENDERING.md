@@ -20,6 +20,15 @@ absent) and draws it as a quadtree of 16x16 grids. Vertices morph towards the
 next coarser grid before a node changes level, so levels meet without cracks
 and without popping. `dai_world_set_terrain` gives physics the same triangles.
 
+### Snowy rock (`dai_render_alpine_ground`, `include/dai_alpine.h`)
+
+From `high` on this replaces the four layers by broken limestone with snow on its
+ledges. Relief, colour and snow are noise in world space: walls of forty metres,
+blocks of ten, weathering down to what a pixel shows. There is no picture, so
+nothing repeats and nothing blurs when the camera comes close. The noise also gives
+its slope, so the normal is exact; differences between pixels would shimmer. `low`
+and `medium` keep the layers, which should have fitting colours.
+
 ## Mesh levels of detail
 
 `dai_render_mesh_create_lods` takes up to `DAI_MAX_LOD_LEVELS` meshes, finest
@@ -30,17 +39,31 @@ renderer's job.
 
 ## Water
 
-`dai_render_water` draws one horizontal lake: two scrolling normal maps,
-Fresnel, depth colour and soft shore taken from the terrain's heightmap, sun
-shadow, a line of foam. `time` comes from the host, so pictures are
-reproducible. One lake at a time; the camera is expected above the surface.
+`dai_render_water` draws one horizontal lake: ripples, Fresnel, depth colour and
+soft shore taken from the terrain's heightmap, sun shadow, a line of foam. `time`
+comes from the host, so pictures are reproducible. One lake at a time; the camera
+is expected above the surface.
+
+`low` and `medium` scroll two normal maps and mirror the sky, `medium` also the
+outline of the terrain. From `high` on there is one way for all reflections: the
+scene is drawn again from under the surface (`rhi_vulkan_reflection.cpp`), with
+glass and everything that glows, and `shaders/include/water_mirror.glsl` looks up
+where a ray off the waves meets it. The depth of that picture says how far away
+the mirrored thing is, so near and far things shift by the right amount. It covers
+what the waves can reach: from the horizon down to well below the edge of the view.
+Rays (`reflections`) do not take part.
+
+The waves (`shaders/include/waves.glsl`) are noise without a repeat; `ripple_size`
+sets their length, `flow` their way, `gusts` how much wind roughens them in patches.
+What is smaller than a pixel scatters the lookups instead, which draws reflections
+out into streaks. A `normal_map` of the host is used instead of them.
 
 ## Quality (`dai_render_quality`)
 
 | | low | medium (default) | high |
 |---|---|---|---|
 | shadow filter | 3x3 | 5x5 | 5x5 |
-| water mirrors | sky | sky and terrain silhouette | the scene, second pass at half size |
+| water mirrors | sky | sky and terrain silhouette | the scene, second pass at half size, full size at `ultra` |
 | terrain detail distance | 1x | 1x | 1.5x |
 | mesh levels | switch at twice the size | as given | as given |
 

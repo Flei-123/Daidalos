@@ -170,6 +170,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   set(DAI_VK_SOURCES
     ${DAI_RHI_SOURCES}
     src/dai_terrain_lod.cpp
+    src/dai_glow.cpp
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp
     src/dai_gltf.cpp src/dai_fracture.cpp
