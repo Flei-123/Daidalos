@@ -11,6 +11,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `area_lamps.glsl` - light and highlight of a glowing rectangle
 - `light_rects.glsl` - where on the light map each mesh lies
 - `rays.glsl`, `ray_surface.glsl`, `ray_sampling.glsl` - what a ray meets, what is there, and where to send it
+- `tone_curve.glsl` - scene light to display colours and back, for `tonemap.frag` and `temporal.frag`
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
 - `pyramid.glsl` - reading the levels of the bloom

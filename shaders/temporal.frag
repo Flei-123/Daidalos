@@ -8,9 +8,14 @@
 //
 // Moving objects have no motion vectors: their old colours are cut back to what
 // the neighbourhood shows now, and dropped where something has left.
+//
+// The pictures come after tone mapping, where edges average best. Rays are
+// another matter: a surface that half of them find bright is half as bright, and
+// the mean of the display colours would show it much darker than that.
 
 #include "include/frame.glsl"
 #include "include/screen_effect.glsl"
+#include "include/tone_curve.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uPicture;
 layout(set = 1, binding = 1) uniform sampler2D uDepth;
@@ -35,6 +40,10 @@ const float KEPT_IN_PLACE = 0.75;
 const float SPARK_WEIGHT = 0.8;     // of a frame that shows one
 const float DULL = 0.005, GLARING = 0.03;   // how much brighter than anything before
 
+bool averages_light() { return F.rays.x > 0.0; }
+vec3 to_average(vec3 shown) { return averages_light() ? light_of_display(shown) : shown; }
+vec3 to_display(vec3 averaged) { return averages_light() ? display_of_light(averaged) : averaged; }
+
 struct Neighbourhood { vec3 now, low, high; };      // YCoCg
 
 vec3 to_ycocg(vec3 c) {
@@ -52,7 +61,7 @@ Neighbourhood look_around(vec2 at) {
     float weights = 0.0;
     for (int i = 0; i < 9; ++i) {
         vec2 step = vec2(i % 3 - 1, i / 3 - 1);
-        vec3 c = to_ycocg(texelFetch(uPicture, ivec2(inside_view(at + step, P.view)), 0).rgb);
+        vec3 c = to_ycocg(to_average(texelFetch(uPicture, ivec2(inside_view(at + step, P.view)), 0).rgb));
         sum += c; squares += c * c;
         n.low = min(n.low, c); n.high = max(n.high, c);
         vec2 off = step - P.settings.yz;        // from the shifted sample to the middle of this pixel
@@ -115,16 +124,19 @@ void main() {
     vec4 before = F.reproject * vec4(ndc_of_pixel(nearest.xy, P.view), nearest.z, 1.0);
     before.xyz /= before.w;
     vec2 from = at + pixel_of_ndc(before.xy, P.view) - nearest.xy;
-    outColor = vec4(from_ycocg(n.now), here);
+    vec3 now = to_display(from_ycocg(n.now));
+    outColor = vec4(now, here);
     if (!in_view(from)) return;
     float stood = texelFetch(uHistory, ivec2(from), 0).a;
     float moved = (1.0 - before.z) / max(1.0 - nearest.z, ALMOST_NOTHING);     // how much nearer it was then
     if (abs(stood) > (1.0 - nearest.z) * moved * (1.0 + GONE) + 2.0 * ALMOST_NOTHING) return;
 
-    vec3 kept = to_ycocg(sharp_history(from)), old = clamp(kept, n.low, n.high);
+    vec3 kept = to_ycocg(to_average(sharp_history(from))), old = clamp(kept, n.low, n.high);
     old = mix(old, kept, KEPT_IN_PLACE * same_place(stood, here, max(abs(here) * moved, ALMOST_NOTHING)));
-    // weighting by brightness keeps a single glaring sample from flickering
-    float weight = weight_of_now(n.now.x, from);
-    float w_now = weight / (1.0 + n.now.x), w_old = (1.0 - weight) / (1.0 + old.x);
-    outColor.rgb = from_ycocg((n.now * w_now + old * w_old) / (w_now + w_old));
+    // weighting by brightness keeps a single glaring sample from flickering, but
+    // darkens what is bright in some samples only
+    float dimmed = averages_light() ? 0.0 : 1.0;
+    float weight = weight_of_now(to_ycocg(now).x, from);
+    float w_now = weight / (1.0 + dimmed * n.now.x), w_old = (1.0 - weight) / (1.0 + dimmed * old.x);
+    outColor.rgb = to_display(from_ycocg((n.now * w_now + old * w_old) / (w_now + w_old)));
 }

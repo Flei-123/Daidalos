@@ -102,17 +102,30 @@ public:
 
     Picture draw(uint32_t patterns = PATTERNS) {
         Picture sum;
-        std::vector<uint8_t> px((size_t)WIDTH * HEIGHT * 4);
         for (uint32_t i = 0; i < patterns; ++i) {
             dai_render_moment(r, i);
-            dai_render_lights(r, lamps.data(), (uint32_t)lamps.size());
-            CHECK(dai_render_frame(r, things.data(), (uint32_t)things.size()) == DAI_OK, "frame: %s",
-                  dai_render_last_error(r));
-            dai_render_readback(r, px.data(), px.size());
-            for (size_t p = 0; p < px.size() / 4; ++p)
-                for (size_t c = 0; c < 3; ++c) sum.px[p * 3 + c] += px[p * 4 + c] / (double)patterns;
+            add_picture(dai_render_frame, 1.0 / patterns, &sum);
         }
         return sum;
+    }
+
+    // As a photo is taken, by the renderer's own average over time.
+    Picture still() {
+        Picture p;
+        dai_render_moment(r, 0);
+        add_picture(dai_render_still, 1, &p);
+        return p;
+    }
+
+private:
+    void add_picture(dai_result (*render)(dai_renderer *, const dai_render_instance *, uint32_t), double weight,
+                     Picture *sum) {
+        dai_render_lights(r, lamps.data(), (uint32_t)lamps.size());
+        CHECK(render(r, things.data(), (uint32_t)things.size()) == DAI_OK, "frame: %s", dai_render_last_error(r));
+        std::vector<uint8_t> px((size_t)WIDTH * HEIGHT * 4);
+        dai_render_readback(r, px.data(), px.size());
+        for (size_t p = 0; p < px.size() / 4; ++p)
+            for (size_t c = 0; c < 3; ++c) sum->px[p * 3 + c] += px[p * 4 + c] * weight;
     }
 };
 

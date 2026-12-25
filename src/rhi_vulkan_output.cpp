@@ -172,7 +172,7 @@ VkFormat vk_pick_hdr_format(VkPhysicalDevice phys) {
 }
 
 void vk_display_to_scene(const float display[3], float exposure, float scene[3]) {
-    // Exact inverse of shaders/tonemap.frag: undo gamma, solve the ACES fit
+    // Exact inverse of shaders/include/tone_curve.glsl: undo gamma, solve the ACES fit
     // (a quadratic in x), undo exposure.
     const float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
     for (int i = 0; i < 3; ++i) {
