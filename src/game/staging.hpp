@@ -33,6 +33,14 @@ void paint_materials();
 bool set_pose(dai_node node, const std::string &clip, float seconds);
 void clear_poses();
 
+// How many seconds after its last tick the game is shown, for what runs on
+// between two ticks (water). Holds until the next call or take.
+void set_moment(double seconds);
+
+// The ground and the water surface at a place of the world. false: none there.
+bool ground_height(float x, float z, float *y);
+bool water_height(float x, float z, float *y);
+
 struct NodeBox {
     dai_vec3 centre{};
     dai_quat rotation{ 0, 0, 0, 1 };

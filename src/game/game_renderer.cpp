@@ -58,6 +58,7 @@ void close_renderer() {
     release_baked_light();
     release_reflections();
     release_sky();
+    release_land();
     release_assets();
     if (g.ui) dai_ui_destroy(g.ui);
     if (g.font) dai_font_free(g.font);
@@ -78,6 +79,9 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     g.sync_changed = false;
     g.times.materials += since_ms(&mark);
     apply_lights();
+    apply_ground();
+    apply_water(alpha);
+    apply_scatters();
     g.times.lights += since_ms(&mark);
     // Shake moves the picture only, never a node: the simulation does not see it.
     const dai_vec3 jolt = shake_offset();

@@ -10,7 +10,7 @@ namespace daifilm {
 namespace {
 
 const float PI = 3.14159265f;
-// Boxes larger than this surround a set (a room, a terrain): being in them is no fault.
+// Boxes larger than this surround a set (a room): being in them is no fault.
 const float LARGEST_OBSTACLE = 3.0f;    // metres, half size
 
 struct V { float x, y, z; };
@@ -46,10 +46,30 @@ std::string camera_in(const daigame::Camera &camera) {
     for (dai_node n : ids) {
         daigame::NodeBox box;
         dai_node_desc r{};
-        if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || !daigame::node_box(n, &box)) continue;
+        if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || dai_node_is_land(&r) ||
+            !daigame::node_box(n, &box)) continue;
         if (std::max({ box.half.x, box.half.y, box.half.z }) > LARGEST_OBSTACLE) continue;
         if (distance_to(box, of(camera.eye)) <= camera.near_plane) return r.name;
     }
+    return "";
+}
+
+std::string camera_under(const daigame::Camera &camera, float aspect) {
+    const V eye = of(camera.eye), forward = unit(of(camera.look) - eye);
+    const V right = unit(cross(forward, of(daigame::camera_up(camera)))), up = cross(right, forward);
+    const float reach = camera.near_plane, tall = reach * std::tan(camera.fov * PI / 360), wide = tall * aspect;
+    std::vector<V> points{ eye };
+    for (int corner = 0; corner < 4; ++corner) {
+        const float x = corner & 1 ? wide : -wide, y = corner & 2 ? tall : -tall;
+        points.push_back({ eye.x + forward.x * reach + right.x * x + up.x * y,
+                           eye.y + forward.y * reach + right.y * x + up.y * y,
+                           eye.z + forward.z * reach + right.z * x + up.z * y });
+    }
+    float surface = 0;
+    for (const V &p : points)
+        if (daigame::ground_height(p.x, p.z, &surface) && p.y < surface) return "the ground";
+    for (const V &p : points)
+        if (daigame::water_height(p.x, p.z, &surface) && p.y < surface) return "the water";
     return "";
 }
 

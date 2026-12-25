@@ -2,6 +2,7 @@
 #include "text_file.hpp"
 
 #include "dai_euler.h"
+#include "dai_node_fields.h"
 
 namespace daiagent {
 namespace {
@@ -22,6 +23,25 @@ const char *motion_name(int motion) {
     return "static";
 }
 
+// The terrain, water or scatter of a node, by the names scene.set takes in props.
+const char *land_kind(const dai_node_desc &r) { return r.terrain ? "terrain" : r.water ? "water" : "scatter"; }
+
+Json land_props(const dai_node_desc &r) {
+    const std::string prefix = std::string(land_kind(r)) + ".";
+    Json out = Json::object();
+    for (const dainode::Field &f : dainode::kFields) {
+        if (std::strncmp(f.property, prefix.c_str(), prefix.size()) != 0) continue;
+        switch (f.kind) {
+        case dainode::Kind::INTEGER: out.set(f.property, *dainode::at<int>(r, f)); break;
+        case dainode::Kind::NUMBER:  out.set(f.property, *dainode::at<float>(r, f)); break;
+        case dainode::Kind::VECTOR:  out.set(f.property, Json::vec3(*dainode::at<dai_vec3>(r, f))); break;
+        case dainode::Kind::TEXT:    out.set(f.property, dainode::at<char>(r, f)); break;
+        }
+    }
+    if (r.terrain) out.set("terrain.layers", r.materials);
+    return out;
+}
+
 void add_detail(Json &out, const dai_node_desc &r) {
     float degrees[3];
     dai_quat_to_euler(r.rotation, degrees);
@@ -38,9 +58,10 @@ void add_detail(Json &out, const dai_node_desc &r) {
     if (r.camera_effects[0]) out.set("effects", r.camera_effects);
     out.set("body", !r.no_body).set("visible", !r.hidden);
     if (r.disabled) out.set("disabled", true);
-    if (r.materials[0]) out.set("material", r.materials);
+    if (r.materials[0] && !r.terrain) out.set("material", r.materials);
     if (r.asset[0]) out.set("asset", r.asset);
     if (r.text_on) out.set("text", r.text);
+    if (dai_node_is_land(&r)) out.set("props", land_props(r));
 }
 
 }  // namespace
@@ -53,10 +74,11 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     if (r.camera) out.set("kind", "camera");
     else if (r.light) out.set("kind", "light");
     else if (r.reflection_box.x > 0) out.set("kind", "reflection").set("size", Json::vec3(r.reflection_box));
+    else if (dai_node_is_land(&r)) out.set("kind", land_kind(r));
     else if (!r.hidden) out.set("kind", shape_name(r.shape));
     else out.set("kind", "empty");
     out.set("pos", Json::vec3(r.position));
-    if (!r.camera && !r.light && !r.hidden)
+    if (!r.camera && !r.light && !r.hidden && !dai_node_is_land(&r))
         out.set("size", Json::vec3(dai_vec3{ r.half_extent.x * 2, r.half_extent.y * 2,
                                              r.half_extent.z * 2 }));
     if (!r.no_body && r.motion != DAI_STATIC) out.set("motion", motion_name(r.motion));

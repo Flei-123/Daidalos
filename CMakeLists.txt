@@ -98,6 +98,7 @@ dai_test(test_deflate  tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.
 dai_test(test_font     tests/test_font.cpp src/dai_font.cpp)
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
+dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp)
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp)
@@ -214,7 +215,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   endif()
   # ---- game session, shipped runtime and agent tool (no editor code) ----------
   if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
-    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/film/*.cpp src/light/*.cpp)
+    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/film/*.cpp src/land/*.cpp src/light/*.cpp)
     add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
       src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp)
     target_include_directories(daidalos_game PUBLIC include src/game src/film PRIVATE src extern/quickjs)

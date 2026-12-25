@@ -16,6 +16,8 @@ const Kind KINDS[] = {
     { "capsule", DAI_SHAPE_CAPSULE, true },   { "cylinder", DAI_SHAPE_CYLINDER, true },
     { "camera", DAI_SHAPE_BOX, false },       { "light", DAI_SHAPE_BOX, false },
     { "empty", DAI_SHAPE_BOX, false },        { "reflection", DAI_SHAPE_BOX, false },
+    { "terrain", DAI_SHAPE_BOX, true },       { "water", DAI_SHAPE_BOX, true },
+    { "scatter", DAI_SHAPE_BOX, true },
 };
 
 const Kind *find_kind(const std::string &name) {
@@ -53,6 +55,16 @@ bool parse_light(const std::string &name, int *out) {
     return true;
 }
 
+// What `size` means depends on what the node is.
+void set_size(const dai_vec3 &v, dai_node_desc *r) {
+    if (r->terrain) r->terrain_size = v.x;
+    else if (r->water) r->water_size = v;
+    else if (r->scatter) r->scatter_size = v;
+    else if (r->reflection_box.x > 0) r->reflection_box = v;
+    else if (r->light == LIGHT_AREA) { r->light_width = v.x; r->light_height = v.y; }
+    else r->half_extent = dai_vec3{ v.x * 0.5f, v.y * 0.5f, v.z * 0.5f };
+}
+
 // The fields scene.add and scene.set share.
 Result apply_fields(const Args &args, const SceneFile &file, dai_node_desc *r) {
     dai_vec3 v{};
@@ -61,11 +73,8 @@ Result apply_fields(const Args &args, const SceneFile &file, dai_node_desc *r) {
     if (args.has("script")) std::snprintf(r->script, sizeof(r->script), "%s", args.str("script").c_str());
     if (args.vec3("position", &v)) r->position = v;
     else if (args.has("position")) return Result::fail(code::BAD_PARAM, "position is [x,y,z]");
-    if (args.vec3("size", &v)) {
-        if (r->reflection_box.x > 0) r->reflection_box = v;
-        else if (r->light == LIGHT_AREA) { r->light_width = v.x; r->light_height = v.y; }
-        else r->half_extent = dai_vec3{ v.x * 0.5f, v.y * 0.5f, v.z * 0.5f };
-    } else if (args.has("size")) return Result::fail(code::BAD_PARAM, "size is [x,y,z]");
+    if (args.vec3("size", &v)) set_size(v, r);
+    else if (args.has("size")) return Result::fail(code::BAD_PARAM, "size is [x,y,z]");
     if (args.vec3("color", &v)) r->color = v;
     if (args.vec3("rotation", &v)) {
         const float degrees[3] = { v.x, v.y, v.z };
@@ -116,6 +125,10 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
         r->camera_fov = 60.0f;
         if (!has_main_camera(file)) std::snprintf(r->tag, sizeof(r->tag), "MainCamera");
     }
+    r->terrain = name == "terrain";
+    r->water = name == "water";
+    r->scatter = name == "scatter";
+    if (dai_node_is_land(r)) r->no_body = 1;
     if (name == "reflection") r->reflection_box = dai_vec3{ 1, 1, 1 };
     if (name == "light") {
         if (!parse_light(args.str("light", "point"), &r->light))
@@ -212,7 +225,7 @@ std::vector<Param> target_params() {
 std::vector<Param> field_params() {
     return { { "position", ARRAY, false, "[x,y,z] metres, Y is up" },
              { "size", ARRAY, false, "[x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; "
-                                     "light=area: [width,height,0]" },
+                                     "light=area: [width,height,0]; terrain, water, scatter: the ground covered" },
              { "rotation", ARRAY, false, "[x,y,z] degrees" },
              { "look_at", ARRAY, false, "[x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands" },
              { "motion", STRING, false, "static, dynamic or kinematic" },
@@ -237,7 +250,8 @@ void register_scene_commands() {
                   join(join(target_params(), {
                            { "name", STRING, true, "node name" },
                            { "kind", STRING, false,
-                             "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), empty" },
+                             "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), "
+                             "terrain, water, scatter (docs/LAND.md: say the rest in props), empty" },
                            { "light", STRING, false, "kind=light: point (default), spot, area (a rectangle), sun" },
                            { "intensity", NUMBER, false, "kind=light: brightness" },
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),

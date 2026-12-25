@@ -173,7 +173,28 @@ dai_node_desc dai_node_desc_default(void) {
     // applied, which is how both meanings fit in one field.
     d.shape = DAI_SHAPE_BOX;
     d.motion = DAI_STATIC;
+
+    d.terrain_high = 100.0f;
+    d.water_color = { 0.060f, 0.130f, 0.105f };
+    d.water_deep_color = { 0.006f, 0.028f, 0.040f };
+    d.water_deep_at = 4.0f;
+    d.water_shore_fade = 0.6f;
+    d.water_wave_size = 9.0f;
+    d.water_wave_strength = 0.045f;
+    d.water_flow = { 0.15f, 0.0f, 0.45f };
+    d.scatter_density = 100.0f;
+    d.scatter_slope = 40.0f;
+    d.scatter_smallest = 0.8f;
+    d.scatter_largest = 1.2f;
+    d.scatter_tint = 0.3f;
+    d.scatter_seed = 1;
     return d;
+}
+
+dai_surface dai_node_surface(const dai_node_desc *r) {
+    dai_surface preset{};
+    if (r->surface[0] && dai_surface_preset(r->surface, &preset)) return preset;
+    return { r->friction, r->friction_kinetic, r->friction_rolling, 0.0f };
 }
 
 dai_doc *dai_doc_create(void) { return new dai_doc(); }

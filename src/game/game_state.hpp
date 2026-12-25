@@ -3,6 +3,7 @@
 #define DAI_GAME_STATE_HPP
 
 #include "game.hpp"
+#include "land_state.hpp"
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
@@ -113,6 +114,7 @@ struct Run {
     double accumulator = 0;
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
+    LandRun land;
 };
 
 struct Feel {
@@ -161,6 +163,8 @@ struct State {
     WornLight baked;
     Reflections reflections;
     WornSky sky;
+    GroundCache ground;
+    std::vector<WornScatter> scatters;
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
     PhaseTimes times;
 
@@ -244,6 +248,22 @@ void light_from_sky(const dailight::PhotoSky &sky, SceneLight *light);
 void release_sky();
 void apply_baked_light(bool entities_changed);
 void release_baked_light();
+
+// The land, see game_land.cpp.
+bool land_record(dai_node node, dai_node_desc *out);    // false: hidden or not one of them
+bool read_land_file(const char *name, std::vector<uint8_t> *out, std::string *error);
+void follow_ground();                   // run.land.ground is where the terrain node is now
+void update_land(double dt);            // after loading and once per tick
+bool water_now(dai_water_desc *out, float alpha = 1.0f);    // false: there is none
+void apply_ground();
+void apply_water(float alpha);
+void apply_scatters();
+void release_scatters();
+void release_land();
+float land_reach(dai_vec3 from);        // metres to its farthest corner, 0 = no terrain
+bool land_box(dai_node node, dai_vec3 *middle, dai_vec3 *half);     // around what the node shows
+bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
+
 void apply_reflections();
 void release_reflections();
 void draw_hud(float width, float height);

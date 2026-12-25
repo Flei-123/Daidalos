@@ -519,6 +519,7 @@ Jwait
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
 # The film file: parser, curves and averaging, without a renderer.
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size}.cpp -o build/test_film
 Jwait
@@ -547,6 +548,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_scatter.cpp src/land/{far_card,card_drawing}.cpp $VKLIBS -o build/test_scatter
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys
@@ -625,8 +627,8 @@ Jwait
 echo "-- diagnostics"
 if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tools/gizmo_shot.cpp $EVKLIBS -o build/gizmo_shot
-    J $CXX $FLAGS $ARCH -Iinclude tools/gorge/gorge_shot.cpp tools/gorge/gorge_scene.cpp \
-        tools/gorge/gorge_meshes.cpp $VKLIBS -o build/gorge_shot
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/gorge/gorge_shot.cpp tools/gorge/gorge_scene.cpp \
+        tools/gorge/gorge_meshes.cpp src/land/{heightmap,scatter_rules}.cpp $VKLIBS -o build/gorge_shot
     # The hall: what the render effects do and cost, tools/hall/README.md.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $VKLIBS -o build/hall_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and

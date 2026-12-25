@@ -96,6 +96,7 @@ bool node_box(dai_node node, NodeBox *out) {
     State &g = state();
     dai_node_desc record{};
     if (!g.doc || dai_doc_get(g.doc, node, &record) != DAI_OK || record.hidden) return false;
+    if (dai_node_is_land(&record)) return land_box(node, &out->centre, &out->half);
     dai_vec3 position{}, scale{ 1, 1, 1 };
     dai_quat rotation{ 0, 0, 0, 1 };
     dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);

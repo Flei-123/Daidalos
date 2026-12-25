@@ -13,7 +13,7 @@
 #include "dai_doc_internal.hpp"
 #include "dai_effects.h"
 #include "dai_environment.h"
-#include "dai_vehicle_fields.h"
+#include "dai_node_fields.h"
 
 #include <cmath>
 #include <cstdarg>
@@ -144,6 +144,30 @@ bool parse_environment(const std::string &text, dai_node_desc *out) {
     return true;
 }
 
+void write_component_fields(std::string &s, const dai_node_desc &r, const dai_node_desc &plain) {
+    using namespace dainode;
+    for (const Field &f : kFields) {
+        if (f.kind == Kind::TEXT) {
+            if (*at<char>(r, f)) put(s, "  %s %s\n", f.key, at<char>(r, f));
+            continue;
+        }
+        if (std::memcmp(at<char>(r, f), at<char>(plain, f), f.size) == 0) continue;
+        if (f.kind == Kind::INTEGER) put(s, "  %s %d\n", f.key, *at<int>(r, f));
+        if (f.kind == Kind::NUMBER) put(s, "  %s %s\n", f.key, fstr(*at<float>(r, f)).c_str());
+        if (f.kind == Kind::VECTOR) write_v3(s, f.key, *at<dai_vec3>(r, f));
+    }
+}
+
+bool parse_component_field(const char *text, const dainode::Field &f, dai_node_desc *r) {
+    using namespace dainode;
+    if (f.kind == Kind::INTEGER) return parse_i32(text, at<int>(*r, f));
+    if (f.kind != Kind::TEXT) return parse_floats(text, at<float>(*r, f), (int)(f.size / sizeof(float)));
+    const std::string value = rest_of_line(text);
+    if (value.size() >= f.size) return false;
+    std::snprintf(at<char>(*r, f), f.size, "%s", value.c_str());
+    return true;
+}
+
 } // namespace
 
 extern "C" {
@@ -205,13 +229,7 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (!feq(r.friction_rolling, def.friction_rolling)) put(s, "  rollingfriction %s\n", fstr(r.friction_rolling).c_str());
         if (r.surface[0])                       put(s, "  surface %s\n", r.surface);
         if (!v3eq(r.torque, def.torque))        write_v3(s, "torque", r.torque);
-        dai_node_desc now = r, plain = def;
-        for (const daivehicle::Field &f : daivehicle::kFields) {
-            if (f.integer && *daivehicle::int_at(now, f) != *daivehicle::int_at(plain, f))
-                put(s, "  %s %d\n", f.key, *daivehicle::int_at(now, f));
-            else if (!f.integer && !feq(*daivehicle::float_at(now, f), *daivehicle::float_at(plain, f)))
-                put(s, "  %s %s\n", f.key, fstr(*daivehicle::float_at(now, f)).c_str());
-        }
+        write_component_fields(s, r, def);
         if (!feq(r.restitution, def.restitution)) put(s, "  restitution %s\n", fstr(r.restitution).c_str());
         if (r.no_sleeping != def.no_sleeping)   put(s, "  nosleep %d\n", r.no_sleeping);
         if (r.no_body != def.no_body)           put(s, "  nobody %d\n", r.no_body);
@@ -464,9 +482,8 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
             ok = dai_surface_preset(v.c_str(), &known) != 0;
             if (ok) std::snprintf(rec.surface, sizeof(rec.surface), "%s", v.c_str()); }
         else if (key == "torque")  { ok = parse_floats(after, &rec.torque.x, 3); }
-        else if (const daivehicle::Field *f = daivehicle::find(key.c_str(), &daivehicle::Field::key)) {
-            ok = f->integer ? parse_i32(after, daivehicle::int_at(rec, *f))
-                            : parse_floats(after, daivehicle::float_at(rec, *f), 1);
+        else if (const dainode::Field *f = dainode::find(key.c_str(), &dainode::Field::key)) {
+            ok = parse_component_field(after, *f, &rec);
         }
         else if (key == "restitution") { ok = parse_floats(after, &rec.restitution, 1); }
         else if (key == "nosleep")     { ok = parse_i32(after, &rec.no_sleeping); }

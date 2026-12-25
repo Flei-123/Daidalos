@@ -27,7 +27,7 @@
 #endif
 
 #include "dai_euler.h"
-#include "dai_vehicle_fields.h"
+#include "dai_node_fields.h"
 #include <string>
 
 namespace {
@@ -76,8 +76,16 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "rigidbody.rollingFriction")) return num(&r.friction_rolling);
     if (!std::strcmp(name, "rigidbody.surface"))    return text(r.surface, sizeof(r.surface));
     if (!std::strcmp(name, "rigidbody.torque"))     return vec(&r.torque);
-    if (const daivehicle::Field *f = daivehicle::find(name, &daivehicle::Field::property))
-        return f->integer ? ival(daivehicle::int_at(r, *f)) : num(daivehicle::float_at(r, *f));
+    /* All slots at once; "material" is the first one alone. */
+    if (!std::strcmp(name, "terrain.layers"))       return text(r.materials, sizeof(r.materials));
+    if (const dainode::Field *f = dainode::find(name, &dainode::Field::property)) {
+        switch (f->kind) {
+        case dainode::Kind::INTEGER: return ival(dainode::at<int>(r, *f));
+        case dainode::Kind::NUMBER:  return num(dainode::at<float>(r, *f));
+        case dainode::Kind::VECTOR:  return vec(dainode::at<dai_vec3>(r, *f));
+        case dainode::Kind::TEXT:    return text(dainode::at<char>(r, *f), f->size);
+        }
+    }
     if (!std::strcmp(name, "rigidbody.restitution"))return num(&r.restitution);
     if (!std::strcmp(name, "rigidbody.motion"))     return ival(&r.motion);
     if (!std::strcmp(name, "rigidbody.trigger"))    return flag(&r.trigger, 0);

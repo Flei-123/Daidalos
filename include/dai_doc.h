@@ -406,7 +406,56 @@ typedef struct dai_node_desc {
     float    wheel_steer;       /* degrees, 0 = not steered  */
     int      wheel_driven;
     int      wheel_handbrake;
+
+    /* ---- Terrain, Water, Scatter: the land (docs/LAND.md). A node with one of
+     * them shows nothing else and has no body of its own. The numbers have real
+     * defaults (dai_node_desc_default), so 0 means 0 unless noted. */
+
+    /* The first enabled terrain node counts. The node stands in the middle of
+     * the ground; its rotation and scale do nothing. `materials` names the
+     * layers ("terrain.layers" in one go): 0 flat ground, 1 steep rock, 2 shore,
+     * 3 patches. `friction` and `surface` are those of the ground. */
+    int      terrain;
+    char     terrain_heights[96];   /* under assets/: a grey .png, best with 16
+                                       bit, or .r32, square rows of floats       */
+    float    terrain_size;          /* metres per side, 0 -> 1 m per sample      */
+    float    terrain_low;           /* .png: metres above the node of black ...  */
+    float    terrain_high;          /* ... and of white. A .r32 holds metres     */
+    char     terrain_weights[96];   /* .png, RGBA = layers 0..3; "" -> by slope,
+                                       height above the water and chance         */
+    float    terrain_detail;        /* metres drawn at full detail, 0 -> auto    */
+
+    /* The first enabled water node counts. Its height is the water level. */
+    int      water;
+    dai_vec3 water_size;            /* x and z in metres, 0 -> all of the terrain */
+    dai_vec3 water_color;           /* linear, at the shore                      */
+    dai_vec3 water_deep_color;
+    float    water_deep_at;         /* metres of depth that reach the deep colour */
+    float    water_shore_fade;      /* metres of depth over which it fades in    */
+    float    water_wave_size;       /* metres per repeat                         */
+    float    water_wave_strength;   /* 0 = a mirror                              */
+    dai_vec3 water_flow;            /* metres per second, x and z                */
+
+    /* Many copies of the model in `asset`: from a file of places, or by rule on
+     * the terrain (without one on the node's own height). */
+    int      scatter;
+    char     scatter_places[96];    /* under assets/: lines "x y z yaw scale",
+                                       relative to the node, yaw in degrees      */
+    float    scatter_density;       /* by rule: copies per hectare (100 x 100 m) */
+    dai_vec3 scatter_size;          /* x and z around the node, 0 -> all of the terrain */
+    float    scatter_slope;         /* degrees, not on steeper ground            */
+    float    scatter_low;           /* world height, not below ...               */
+    float    scatter_high;          /* ... and not above; low == high -> anywhere */
+    float    scatter_smallest;      /* size factors, by chance between the two   */
+    float    scatter_largest;
+    float    scatter_tint;          /* 0..1, how much brightness differs         */
+    int      scatter_seed;
+    float    scatter_far;           /* metres from which a copy is a flat
+                                       picture, 0 -> by its size in the picture  */
 } dai_node_desc;
+
+/* It is ground, water or a forest: nothing at the node itself. */
+static inline int dai_node_is_land(const dai_node_desc *r) { return r->terrain || r->water || r->scatter; }
 
 /* What `blockout` holds. The numbers are the file format, so they never move -
  * a scene written today opens in a build that has learned a sixth shape. */
@@ -430,6 +479,8 @@ typedef enum dai_csg_op {
 } dai_csg_op;
 
 DAI_API dai_node_desc dai_node_desc_default(void);
+/* Friction as the node's `surface` or its own numbers say it. */
+DAI_API dai_surface   dai_node_surface(const dai_node_desc *r);
 
 DAI_API dai_doc *dai_doc_create(void);
 DAI_API void     dai_doc_destroy(dai_doc *d);

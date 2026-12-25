@@ -75,7 +75,7 @@ build_linux() {
     rm -f build/libdaidalos_game.a build/game/*.o build/agent/*.o
     # Globs: a new command module (src/agent/commands/*.cpp) needs no line here.
     . tools/parallel.sh
-    for f in src/game/*.cpp src/film/*.cpp src/light/*.cpp src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp; do
+    for f in src/game/*.cpp src/film/*.cpp src/land/*.cpp src/light/*.cpp src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp; do
         J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -c "$f" -o "build/game/$(basename "$f" .cpp).o"
     done
     for f in src/agent/*.cpp src/agent/commands/*.cpp; do
@@ -186,7 +186,7 @@ build_windows() {
     INCLUDES="-Iinclude -Isrc -Isrc/game -Isrc/film $SCRIPT_INC -I$VKINC"
     mkdir -p "$OUT/game"
     rm -f "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
-    for f in src/game/*.cpp src/film/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_json_write.cpp; do
+    for f in src/game/*.cpp src/film/*.cpp src/land/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_json_write.cpp; do
         $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -c "$f" -o "$OUT/game/$(basename "$f" .cpp).o"
     done
     x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" "$OUT"/game/*.o

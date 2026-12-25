@@ -109,6 +109,7 @@ void after_physics(double dt) {
     run_scripts(dt);
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
+    update_land(dt);
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);
     advance_feel(dt);
@@ -154,6 +155,7 @@ void finish_load() {
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     fix_blockout_extents();
     dai_doc_sync_apply(g.sync);
+    update_land(0);
     log("live: %u entities", dai_scene_count(g.scene));
 }
 

@@ -33,7 +33,7 @@ bool needs_rebuild(const dai_node_desc &a, const dai_node_desc &b) {
     return a.disabled != b.disabled ||
            a.shape != b.shape || a.motion != b.motion || a.no_body != b.no_body ||
            a.no_collider != b.no_collider || a.no_rigidbody != b.no_rigidbody ||
-           a.wheel != b.wheel ||
+           a.wheel != b.wheel || dai_node_is_land(&a) != dai_node_is_land(&b) ||
            a.disabled_comps != b.disabled_comps ||
            a.trigger != b.trigger ||
            a.no_sleeping != b.no_sleeping ||
@@ -41,12 +41,6 @@ bool needs_rebuild(const dai_node_desc &a, const dai_node_desc &b) {
            std::memcmp(&a.half_extent, &b.half_extent, sizeof(dai_vec3)) != 0 ||
            std::memcmp(&a.scale, &b.scale, sizeof(dai_vec3)) != 0 ||
            a.density != b.density || a.restitution != b.restitution;
-}
-
-dai_surface surface_of_record(const dai_node_desc &r) {
-    dai_surface preset{};
-    if (r.surface[0] && dai_surface_preset(r.surface, &preset)) return preset;
-    return { r.friction, r.friction_kinetic, r.friction_rolling, 0.0f };
 }
 
 bool tuning_differs(const dai_node_desc &a, const dai_node_desc &b) {
@@ -151,8 +145,11 @@ bool physicsless(const dai_node_desc &r) {
     // whole point of the tick box - while the inspector keeps showing it.
     bool col_off  = r.no_collider  || (r.disabled_comps & DAI_COMP_COLLIDER);
     bool body_off = r.no_rigidbody || (r.disabled_comps & DAI_COMP_RIGIDBODY);
-    return r.disabled || r.no_body || r.wheel || (col_off && body_off);
+    return r.disabled || r.no_body || r.wheel || dai_node_is_land(&r) || (col_off && body_off);
 }
+
+// The host draws the land (src/game/game_land.cpp), a scattered model included.
+bool invisible(const dai_node_desc &r) { return r.hidden || r.disabled || dai_node_is_land(&r); }
 
 bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     dai_vec3 wp{}, ws{ 1, 1, 1 };
@@ -181,7 +178,7 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     }
     if (nonzero3(r.render_extent)) d.render_scale = render_scale_of(r, ws);
     d.body.density = r.density;
-    const dai_surface surface = surface_of_record(r);
+    const dai_surface surface = dai_node_surface(&r);
     d.body.friction_static = surface.friction_static;
     d.body.friction_kinetic = surface.friction_kinetic;
     d.body.friction_rolling = surface.friction_rolling;
@@ -210,7 +207,7 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     d.roughness = r.roughness;
     d.emissive = r.emissive;
     d.render_flags = r.render_flags;
-    d.invisible = r.hidden || r.disabled;
+    d.invisible = invisible(r);
     d.name = r.name[0] ? r.name : nullptr;
 
     dai_entity e = physicsless(r) ? dai_scene_spawn_render(s->scene, &d)
@@ -370,7 +367,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
             }
             if (!keep_place) dai_scene_set_transform(s->scene, l.entity, wp, wr);
             if (retune && l.body != DAI_INVALID_BODY) {
-                const dai_surface surface = surface_of_record(r);
+                const dai_surface surface = dai_node_surface(&r);
                 dai_body_set_surface(s->world, l.body, &surface);
                 dai_body_set_torque(s->world, l.body, r.torque);
             }
@@ -387,7 +384,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
             // file holding 0,0,0 is applied as one 255th above it.
             if (r.color.x != 0.0f || r.color.y != 0.0f || r.color.z != 0.0f)
                 dai_scene_set_color(s->scene, l.entity, r.color);
-            dai_scene_set_visible(s->scene, l.entity, !(r.hidden || r.disabled));
+            dai_scene_set_visible(s->scene, l.entity, !invisible(r));
             dai_scene_set_render(s->scene, l.entity, r.mesh, r.roughness, r.emissive, r.render_flags);
             dai_scene_set_name(s->scene, l.entity, r.name);
         }

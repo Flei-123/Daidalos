@@ -10,6 +10,9 @@ so both behave the same.
   `game_baked_light.cpp` puts the `.light` file of a scene on,
   `game_sky.cpp` loads a photographed sky, `game_reflections.cpp` has the
   reflection probes taken (docs/LIGHTING.md),
+  `game_land.cpp` which nodes are terrain, water and scatters, and the ground for
+  the physics; `game_ground.cpp`, `game_water.cpp`, `game_scatter.cpp` show them
+  (docs/LAND.md, `src/land/`),
   `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
   capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
@@ -20,5 +23,5 @@ so both behave the same.
   property writes, clip poses, node sizes.
 - `game_state.hpp` is private to this folder.
 - Behaviour API: `docs/GAME_API.md`; ready made parts in `include/kit/`.
-- Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_light.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor
+- Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_land.py`, `agent_light.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor
   symbols); `tools/oddjobs_check.py` plays a full game through the runtime.

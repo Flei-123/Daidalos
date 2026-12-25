@@ -114,6 +114,7 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
         ++ticks_;
     }
     apply(local);
+    daigame::set_moment(simulated(local) - ticks_ * length);
     out->view = film_view(bindings_, local, scene_camera_, node_place);
     out->effects = effects_text(shot, local, out->view.focus);
     return true;

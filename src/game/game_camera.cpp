@@ -54,6 +54,7 @@ Camera framing_camera() {
     const float radius = std::sqrt(rx * rx + ry * ry + rz * rz) * 0.5f + 2.0f;
     cam.eye = dai_vec3{ cam.look.x + radius * 1.1f, cam.look.y + radius * 0.75f,
                         cam.look.z + radius * 1.6f };
+    cam.far_plane = std::fmax(cam.far_plane, land_reach(cam.eye));
     return cam;
 }
 
@@ -68,6 +69,7 @@ Camera game_camera() {
     const dai_vec3 d = rotate(q, dai_vec3{ 0, 0, -1 });
     cam.look = dai_vec3{ cam.eye.x + d.x, cam.eye.y + d.y, cam.eye.z + d.z };
     dai_node_desc node{};
+    cam.far_plane = std::fmax(cam.far_plane, land_reach(cam.eye));
     if (dai_doc_get(g.doc, g.camera, &node) != DAI_OK) return cam;
     // zero in the document means "not said"
     if (node.camera_fov > 0) cam.fov = node.camera_fov;

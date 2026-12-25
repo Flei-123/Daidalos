@@ -11,7 +11,7 @@
 namespace daifilm {
 
 struct Finding {
-    std::string kind;           // "black", "burnt", "inside", "subject", "flicker", "jerk", "beat", "sound", "video"
+    std::string kind;           // "black", "burnt", "inside", "under", "subject", "flicker", "jerk", "beat", "sound", "video"
     std::string shot, message;
     double from = 0, to = 0;    // film seconds
 };

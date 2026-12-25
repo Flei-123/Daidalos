@@ -85,9 +85,12 @@ void judge_picture(const Film &film, const Shot &shot, double time, const Look &
     if (look.burnt > BURNT_PART) report.add("burnt", shot.name, time, "a fifth of the picture is pure white");
     const std::string inside = camera_in(camera);
     if (!inside.empty()) report.add("inside", shot.name, time, "the camera is in or against '" + inside + "'");
+    const float aspect = (float)film.width / film.height;
+    const std::string under = camera_under(camera, aspect);
+    if (!under.empty()) report.add("under", shot.name, time, "the camera is under or cuts into " + under);
     const std::string subject = subject_of(shot);
     if (subject.empty()) return;
-    const Framing framing = framing_of(camera, (float)film.width / film.height, subject);
+    const Framing framing = framing_of(camera, aspect, subject);
     if (framing == Framing::OUT) report.add("subject", shot.name, time, "'" + subject + "' is out of the picture");
     if (framing == Framing::CUT_OFF)
         report.add("subject", shot.name, time, "'" + subject + "' is cut off at the edge");

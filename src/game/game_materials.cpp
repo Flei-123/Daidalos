@@ -110,6 +110,20 @@ void apply_materials(bool entities_changed) {
     }
 }
 
+// A .daimat as a layer of the terrain, which knows a colour with a picture.
+bool material_as_layer(const std::string &name, dai_terrain_layer *layer) {
+    const dai_ext_host h = make_host();
+    if (!dai_matfile_is_file(name.c_str()) || !dai_material_host_for(&h, name)) return false;
+    for (const dai_material_host_entry &known : g_material_host_cache) {
+        if (known.rel != name) continue;
+        layer->color = known.file.color;
+        layer->texture = dai_material_host_load_maps(&h, known.file, nullptr).base;
+        layer->tile = known.file.triplanar_scale;
+        layer->roughness = known.file.roughness;
+    }
+    return true;
+}
+
 // Blockout meshes belong to nodes of the run that is being thrown away.
 void release_blockouts() {
     State &g = state();
