@@ -32,3 +32,6 @@ examples/graphics_target/project/
 # built by examples/valley/build.py and examples/lake/build.py
 examples/valley/project/
 examples/lake/project/
+
+# built by examples/night_watch/build.py
+examples/night_watch/project/

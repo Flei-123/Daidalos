@@ -245,16 +245,18 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## playtest
 
-A bot plays the scene (goal, random, idle): stuck, too hard, too easy, errors, budget.
+A bot plays the scene (goal, random, idle): unreachable, stuck, too hard, too easy, errors, budget. The goal bot walks around walls and uses things.
 
 - `project` (string): project directory
 - `scene` (string): scene inside the project
 - `ticks` (integer): longest run per style (default 3600)
 - `seed` (integer): seed of game and bot (default 1)
 - `styles` (array): of goal, random, idle (default all)
+- `goals` (array): node names to deal with in order (default: game.objective)
 - `out` (string): directory for a picture and a state file per finding
 
 ## project.create
@@ -294,6 +296,7 @@ Several moments of one run in a single contact sheet (480x270 per picture).
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## render.shot
 
@@ -316,6 +319,7 @@ One clean picture (960x540 unless sized), optionally after stepping.
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## scene.add
 
@@ -429,6 +433,7 @@ Runs exactly N ticks (starts the run if needed); a hit stop holds the world for 
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## sim.stop
 

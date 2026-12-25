@@ -31,7 +31,7 @@ R"JS(
     // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
     kit.walk = function (n, opts) {
         var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
-        game.player(n, "walk");
+        game.player(n, "walk", o.facing);
         var x = steerX(), z = steerZ(), tilt = Math.sqrt(x * x + z * z);
         // Never faster diagonally, but a gently tilted stick stays gentle.
         x /= Math.max(1, tilt); z /= Math.max(1, tilt);

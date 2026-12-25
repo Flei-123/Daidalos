@@ -79,9 +79,7 @@ std::string node_name_of_body(dai_body body) {
     if (!body) return "world";
     for (dai_node n : all_nodes(g.doc)) {
         const dai_entity e = dai_doc_sync_entity(g.sync, n);
-        if (!e || dai_scene_body(g.scene, e) != body) continue;
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK) return r.name;
+        if (e && dai_scene_body(g.scene, e) == body) return node_name(n);
     }
     return "?";
 }

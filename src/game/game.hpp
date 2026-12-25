@@ -165,8 +165,21 @@ struct Goal {
     dai_node player = DAI_INVALID_NODE;
     std::string controls;           // "walk" or "fly"; "" = the game did not say
     dai_node objective = DAI_INVALID_NODE;
+    double facing = 0;              // kit.walk's opts.facing: where "w" leads
 };
 const Goal &goal();
+
+// What the playtest bot sees of the kit, game_usables.cpp.
+struct Usable { dai_node node; std::string needs, gives; double hold; };
+std::vector<Usable> usables();
+bool carries(const std::string &item);
+struct Use { uint64_t seq = 0; bool locked = false; };    // seq 0: never
+Use last_use(dai_node node);                               // only of the last ticks
+const std::string &current_scene();
+std::string node_name(dai_node node);
+dai_node node_named(const std::string &name);              // DAI_INVALID_NODE without one
+// Nothing solid between `from` and the node; `self` does not count.
+bool clear_line(dai_vec3 from, dai_node target, dai_node self);
 
 // The walkable ground of the running game, as its behaviours configured it.
 dai_nav *navigation();

@@ -13,6 +13,7 @@ import tempfile
 import zlib
 
 from agent_area_lamp import area_lamp_checks
+from agent_bot import bot_checks
 from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_gamepad import gamepad_checks
@@ -378,6 +379,7 @@ def main():
         use_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
+        bot_checks(dai, check, tmp, DAI)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

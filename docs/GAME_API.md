@@ -20,7 +20,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `game.player(node, "walk"\|"fly")`, `game.objective(node)` | tells the playtest bot what to steer where |
+| `game.player(node, "walk"\|"fly", facing)`, `game.objective(node)` | tells the playtest bot what to steer where; `facing` is kit.walk's |
 | `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
 | `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
 | `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`) |
@@ -198,20 +198,39 @@ state, so replays and rewinds get the same one. From C: `include/dai_nav.h`.
 
 ## Playtest bot
 
-`playtest out=findings/` plays the scene three times: `goal` heads for
-`game.objective`, `random` mashes keys, `idle` does nothing. Findings:
+`playtest out=findings/` plays the scene three times: `goal` heads for the
+goals, `random` mashes keys, `idle` does nothing. Findings:
 
 | kind | means |
 |---|---|
+| `unreachable` | no way to the goal, or a thing does not answer; the message says what is missing |
 | `stuck` | the goal bot does not get away from a spot, detours included |
 | `too_hard` | the goal bot loses or never wins |
 | `too_easy` | random or idle play wins |
 | `script_error` | a behaviour threw |
 | `over_budget` | a limit of the budget was broken |
 
-Each finding has the tick, a picture and a state file for `state.load`. The bot
-steers in a straight line: a level that needs a route (stairs behind a wall)
-reports `stuck` or `too_hard` although a person could solve it.
+Each finding has the tick, a picture and a state file for `state.load`.
+
+**Where the goal bot goes.** `game.objective(node)` in a behaviour (change it as
+the story moves on), or `goals=["Stairs","Exit"]`: node names dealt with in
+order, a usable one is used, any other is walked up to. It walks on the same
+ground as `nav.path`, hops up steps, holds `E` as long as a thing asks and
+follows `game.changeScene`. While the way is shut it uses what it can reach:
+first things that `give` an item (keys), then doors and levers, so a level with
+a key behind a locked door needs no more than the goal behind it.
+
+Make your level testable:
+- `game.player(node, "walk"|"fly")` (`kit.walk` and `kit.fly` do it);
+- things the bot should work are `kit.usable` ones (`kit.door`, `kit.lever`,
+  `kit.pickup` are);
+- a passage (stairs, exit) is a `kind=empty` node with a behaviour that reacts
+  to the player being near.
+
+Limits: it does not sneak or hide from enemies, does not turn a mouse-look
+camera (use `kit.use` without `from`, or expect `unreachable`), does not solve
+puzzles that need a thing used twice, and only walks to named goals in the
+scene it is in.
 
 ## Budget: `<scene>.budget.json`
 

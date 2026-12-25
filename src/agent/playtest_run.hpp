@@ -7,6 +7,7 @@
 
 #include <set>
 #include <string>
+#include <vector>
 
 namespace daiagent {
 
@@ -15,6 +16,7 @@ struct PlaytestSetup {
     uint32_t seed = 1;
     uint64_t max_ticks = 3600;
     std::string out_dir;            // pictures and state files of findings
+    std::vector<std::string> goals; // node names in order; empty: game.objective
 };
 
 // Findings carry kind, style, tick, message and, with out_dir, a picture and a
@@ -36,7 +38,9 @@ struct Playthrough {
     std::string reason;
     double progress = 0;
     uint64_t ticks = 0;
-    bool knows_goal = false;        // the game named a player and an objective
+    bool knows_goal = false;        // there is a player and something to head for
+    size_t goals_reached = 0;
+    bool goals_done = false;        // every named goal dealt with
 };
 
 Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findings, Playthrough *out);

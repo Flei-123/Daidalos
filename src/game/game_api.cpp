@@ -110,6 +110,7 @@ double report_progress(const CallArgs &a) {
 double set_player(const CallArgs &a) {
     state().run.goal.player = (dai_node)(uint32_t)a.at(0);
     state().run.goal.controls = a.text;
+    state().run.goal.facing = a.at(1);
     return 0;
 }
 

@@ -361,7 +361,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         win: function (reason) { call("win", reason || ""); },
         lose: function (reason) { call("lose", reason || ""); },
         progress: function (value) { call("progress", "", value); },
-        player: function (node, controls) { call("player", controls || "walk", id(node)); },
+        player: function (node, controls, facing) { call("player", controls || "walk", id(node), facing || 0); },
         objective: function (node) { call("objective", "", id(node)); },
         freeze: function (ticks) { call("freeze", "", ticks); },
         shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
