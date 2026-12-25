@@ -20,6 +20,8 @@ layout(constant_id = 6) const bool GLASS = false;
 
 const float PI = 3.14159265;
 
+const int RAY_USES = 64;                // numbers of ray_random() per bounce
+
 struct Surface {
     vec3 world;
     vec3 normal;
@@ -67,8 +69,13 @@ vec3 ambient_light(Surface s) {
 }
 
 // How much light from all around leaves a surface towards the camera (B. Karis,
-// "Physically Based Shading on Mobile": a fit of the usual lookup table).
+// "Physically Based Shading on Mobile": a fit of the usual lookup table). A sixth
+// too dark at a low angle: rays, which stand beside area lamps, take the table.
 vec3 reflected_share(vec3 f0, float roughness, float ndv) {
+    if (RAYS) {
+        vec2 share = gloss_share(roughness, ndv);
+        return f0 * (share.x - share.y) + share.y;
+    }
     vec4 r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
     float a004 = min(r.x * r.x, exp2(-9.28 * ndv)) * r.x + r.y;
     vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
@@ -118,11 +125,46 @@ struct LampLight {
     vec3 straight, grazing;     // highlights: times f0, and what Fresnel adds at the edge
 };
 
-// The point of the lamp nearest to where `dir` meets its plane, as lamp_point() takes it.
+// Where `dir` meets the lamp's plane, as lamp_point() takes it: beyond 1 it misses the lamp.
 vec2 lamp_met(Light lg, vec3 from, vec3 dir) {
     float ahead = dot(lg.position - from, lg.direction) / min(dot(dir, lg.direction), -1e-3);
     vec3 at = from + dir * max(ahead, 0.0) - lg.position;
-    return clamp(vec2(dot(at, lg.right) / lg.half_width, dot(at, lg.up) / lg.half_height), -1.0, 1.0);
+    return vec2(dot(at, lg.right) / lg.half_width, dot(at, lg.up) / lg.half_height);
+}
+
+// How much the surface mirrors of one point of the lamp, compared with its others.
+float shine_of_point(Light lg, vec3 from, Surface s, vec3 V, vec2 at) {
+    vec3 way = lamp_point(lg, at) - from;
+    float dist2 = max(dot(way, way), 1e-6);
+    vec3 L = way / sqrt(dist2);
+    float ndl = max(dot(s.normal, L), 0.0), a = s.roughness * s.roughness;
+    return D_GGX(max(dot(s.normal, normalize(L + V)), 0.0), a) * ndl * max(-dot(L, lg.direction), 0.0) / dist2;
+}
+
+const int MIRROR_TRIES = 4, POINT_TRIES = 8;
+const vec2 NEXT_TRY = vec2(0.8566748838, 0.7338918566);     // not the steps of ray_random(): those are the next pictures
+
+// A point of the lamp, each as often as the surface mirrors light of it: mirrored
+// directions as long as they miss, and when the lamp fills too little of the shine
+// for that, one of a few points by weight. Taking the nearest point of the lamp
+// for a miss would send every ray to its edge and draw a hard shadow there.
+vec2 lamp_point_shining(Light lg, vec3 from, Surface s, vec3 V, vec2 u, float pick) {
+    for (int i = 0; i < MIRROR_TRIES; ++i) {
+        vec2 at = lamp_met(lg, from, glossy_direction(s.normal, V, s.roughness, fract(u + float(i) * NEXT_TRY)));
+        if (max(abs(at.x), abs(at.y)) <= 1.0) return at;
+    }
+    vec2 picked = clamp(lamp_met(lg, from, reflect(-V, s.normal)), -1.0, 1.0);
+    float sum = 0.0;
+    for (int i = 0; i < POINT_TRIES; ++i) {
+        vec2 at = fract(u + float(i) * NEXT_TRY) * 2.0 - 1.0;
+        float shine = shine_of_point(lg, from, s, V, at);
+        if (shine <= 0.0) continue;
+        sum += shine;
+        float chance = shine / sum;
+        if (pick < chance) { picked = at; pick /= chance; }
+        else pick = (pick - chance) / max(1.0 - chance, 1e-6);
+    }
+    return picked;
 }
 
 vec2 lamp_seen_by_rays(Light lg, Surface s, vec3 V, bool shines, int use) {
@@ -133,7 +175,7 @@ vec2 lamp_seen_by_rays(Light lg, Surface s, vec3 V, bool shines, int use) {
     if (dot(lamp_point(lg, at) - from, s.normal) <= 0.0) at = -at;
     float lights = ray_reaches(from, lamp_point(lg, at)) ? 1.0 : 0.0;
     if (!shines) return vec2(lights, 0.0);
-    at = lamp_met(lg, from, glossy_direction(s.normal, V, s.roughness, u.yx));
+    at = lamp_point_shining(lg, from, s, V, u.yx, ray_random(use + RAY_USES / 2).x);
     return vec2(lights, ray_reaches(from, lamp_point(lg, at)) ? 1.0 : 0.0);
 }
 
@@ -196,7 +238,6 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
 }
 
 const int BOUNCES = 2;                  // mirrors in mirrors
-const int RAY_USES = 64;                // numbers of ray_random() per bounce
 const float FAINT = 0.01;               // share of the light below which nobody misses a ray
 const float FARTHEST_SUN_BLOCKER = 1000.0;
 

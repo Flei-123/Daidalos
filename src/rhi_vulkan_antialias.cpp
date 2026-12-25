@@ -68,7 +68,10 @@ bool vk_antialias_unfinished(const dai_renderer *r) {
 }
 
 float vk_antialias_noise(const dai_renderer *r) {
-    return (float)((r->scene_effects->averaged + r->moment) % NOISE_PATTERNS);
+    // Only the running average repeats itself, to come to rest: a host that averages
+    // more pictures than there are patterns wants new ones in each of them.
+    const uint32_t averaged = r->scene_effects ? r->scene_effects->averaged : 0;
+    return (float)(averaged % NOISE_PATTERNS + r->moment);
 }
 
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {

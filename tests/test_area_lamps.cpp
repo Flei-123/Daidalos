@@ -8,6 +8,7 @@
 //   [3] the shadow's edge gets softer with the distance to what throws it, with
 //       and without rays
 //   [4] what stands in front of the lamp hides it in a mirror
+//   [5] on a rough floor, partly hidden, it looks like a glowing board that rays find
 
 #include "stage.hpp"
 
@@ -104,6 +105,44 @@ void check_hidden(Stage *s) {
     CHECK(p.at(WIDTH / 2 + 9, HEIGHT / 2).sum() > 300, "beside the ball the lamp is gone too");
 }
 
+// Brightness down the middle of a rough floor that mirrors something bright over a black wall.
+std::vector<double> shine_down_the_floor(Stage *s, bool as_lamp) {
+    const float width = 4, height = 2, radiance = 0.6f;
+    const dai_vec3 place{ 0, 1.5f, -6 };
+    floor_only(s, s->material(0.35f, 1), WHITE);
+    s->look({ 0, 1.2f, 6 }, { 0, 0, 0.5f }, 40);
+    s->add(DAI_MESH_BOX, { 0, 0.4f, -2 }, { 6, 0.4f, 0.02f }, { 0, 0, 0 }, s->material(1, 0));
+    s->lamps.clear();
+    if (as_lamp) s->lamps = { dai_light_area(place, { 0, 0, 1 }, ALONG, width, height, WHITE,
+                                             radiance * width * height / 3.14159265f, 1000) };
+    else s->add(DAI_MESH_BOX, place, { width / 2, height / 2, 0.001f }, { radiance, radiance, radiance }, 0, 1);
+    const Picture p = s->draw(4);
+    std::vector<double> line;
+    for (uint32_t y = HEIGHT / 3; y < HEIGHT; ++y) {
+        double sum = 0;
+        for (uint32_t x = WIDTH / 2 - 8; x < WIDTH / 2 + 8; ++x) sum += p.at(x, y).sum() / 16;
+        line.push_back(sum);
+    }
+    return line;
+}
+
+void check_half_hidden(Stage *s) {
+    std::printf("[5] half hidden on a rough floor\n");
+    // many rays in each picture: pictures are averaged as they look on the screen, where
+    // half bright is less than half the light
+    s->effects(std::string(BY_RAYS) + " reflection_rays=64");
+    const std::vector<double> lamp = shine_down_the_floor(s, true), board = shine_down_the_floor(s, false);
+    double most = 0, off = 0;
+    size_t where = 0;
+    for (size_t i = 0; i < board.size(); ++i) {
+        most = std::max(most, board[i]);
+        if (std::fabs(lamp[i] - board[i]) > off) { off = std::fabs(lamp[i] - board[i]); where = i; }
+    }
+    CHECK(most > 150, "the board does not show: %.0f", most);
+    // the highlight of a lamp is a fit and not exact; rays to the wrong place are off by all of it
+    CHECK(off < 0.2 * most, "%zu rows down the lamp gives %.0f, a glowing board %.0f", where, lamp[where], board[where]);
+}
+
 } // namespace
 
 int main() {
@@ -113,6 +152,7 @@ int main() {
     check_shine(&s);
     check_shadow(&s);
     check_hidden(&s);
+    check_half_hidden(&s);
     dai_render_destroy(s.r);
     return finish("area lamps");
 }

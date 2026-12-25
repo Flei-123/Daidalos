@@ -50,6 +50,17 @@ float covered_share(vec3 corner[4]) {
     return max(sum, 0.0);
 }
 
+// Texel of the table; its axes are the roughness and sqrt(1 - cosine).
+vec2 table_place(float roughness, float ndv) {
+    return vec2(roughness, sqrt(1.0 - ndv)) * (63.0 / 64.0) + 0.5 / 64.0;
+}
+
+// What of evenly bright surroundings a surface reflects: x if it reflects all, y
+// if only what Fresnel adds at the edge.
+vec2 gloss_share(float roughness, float ndv) {
+    return textureLod(uLampTable, vec3(table_place(roughness, ndv), 1.0), 0.0).xy;
+}
+
 AreaShare area_share(Light lg, vec3 world, vec3 N, vec3 V, float ndv, float roughness) {
     vec3 across = V - N * dot(V, N);
     // looking straight down any direction will do
@@ -64,9 +75,8 @@ AreaShare area_share(Light lg, vec3 world, vec3 N, vec3 V, float ndv, float roug
     AreaShare share = AreaShare(covered_share(corner), 0.0, 0.0);
     if (lg.cone_scale < 0.5) return share;      // surfaces do not reflect this one
 
-    vec2 at = vec2(roughness, sqrt(1.0 - ndv)) * (63.0 / 64.0) + 0.5 / 64.0;
-    vec4 m = textureLod(uLampTable, vec3(at, 0.0), 0.0);
-    vec2 size = textureLod(uLampTable, vec3(at, 1.0), 0.0).xy;
+    vec4 m = textureLod(uLampTable, vec3(table_place(roughness, ndv), 0.0), 0.0);
+    vec2 size = gloss_share(roughness, ndv);
     mat3 to_lobe = mat3(vec3(m.x, 0.0, m.y), vec3(0.0, 1.0, 0.0), vec3(m.z, 0.0, m.w));
     for (int i = 0; i < 4; ++i) corner[i] = to_lobe * corner[i];
     float gloss = covered_share(corner);
