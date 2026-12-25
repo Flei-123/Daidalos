@@ -6,7 +6,9 @@
 #include "curve.hpp"
 #include "parse.hpp"
 #include "pixels.hpp"
+#include "screens.hpp"
 #include "time_value.hpp"
+#include "video_time.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -192,6 +194,60 @@ void test_pixels() {
     CHECK(out[0] == 0, "faded out");
 }
 
+const char *const VIDEOS = R"(
+fps 10
+scene s
+video lid.screen rec/a.mp4
+video wall.daimat slides end=loop fps=2 white=0.5 aspect=16:9
+
+shot one 0 2
+shot two 2 4
+  video lid.screen b.mp4 at=0.5 offset=1 speed=2 end=hold
+)";
+
+void test_videos() {
+    Film film;
+    std::string error;
+    CHECK(parse_film(VIDEOS, &film, &error), "videos parse: %s", error.c_str());
+    if (film.shots.size() != 2 || film.videos.size() != 2 || film.shots[1].videos.size() != 1) return;
+    const Video &wall = film.videos[1], &own = film.shots[1].videos[0];
+    CHECK(wall.ending == Ending::LOOP && near(wall.fps, 2) && near(wall.white, 0.5) && near(wall.aspect, 16.0 / 9),
+          "options of a video");
+    CHECK(film.videos[0].ending == Ending::UNSAID && near(film.videos[0].at, 0), "what a video is without options");
+    CHECK(near(own.at, 2.5) && near(own.offset, 1) && near(own.speed, 2), "at= counts from the shot's start");
+
+    const std::vector<const Video *> first = videos_of(film, film.shots[0]), second = videos_of(film, film.shots[1]);
+    CHECK(first.size() == 2 && first[0] == &film.videos[0], "a shot without its own plays the film's");
+    CHECK(second.size() == 2 && second[0] == &own && second[1] == &wall, "a shot's video wins for its material");
+
+    CHECK(video_picture(own, 2.0, 100, 10) == 10, "before at= the picture at offset= stands");
+    CHECK(video_picture(own, 3.0, 100, 10) == 20, "half a second at speed 2 is one of the recording");
+    CHECK(video_picture(own, 60.0, 100, 10) == 99, "hold keeps the last picture");
+    CHECK(video_picture(wall, 3.0, 4, 2) == 2 && video_picture(wall, 5.0, 4, 2) == 2 &&
+          video_picture(wall, 4.0, 4, 2) == 0, "loop starts over");
+    const Video plain;
+    int wrong = 0;
+    for (int i = 0; i < 3000; ++i) wrong += video_picture(plain, i / 30.0, 3000, 30) != i;
+    CHECK(wrong == 0, "at equal rates every film picture has its own recording picture, %d wrong", wrong);
+
+    expect_error("scene s\nvideo a\nshot a 0 1\n", "video <material>");
+    expect_error("scene s\nshot a 0 1\n video m f end=stop\n", "video options");
+    expect_error("scene s\nshot a 0 1\n video m f speed=0\n", "speed=");
+    expect_error("scene s\nshot a 0 1\n video m f\n video m g\n", "already has a video");
+}
+
+void test_display_size() {
+    uint32_t w = 0, h = 0;
+    display_size(1920, 1080, 1.5, &w, &h);
+    CHECK(w == 1920 && h == 1280, "16:9 on 3:2 gets borders above and below, %ux%u", w, h);
+    display_size(1000, 1000, 2.0, &w, &h);
+    CHECK(w == 2000 && h == 1000, "a square on 2:1 gets borders left and right, %ux%u", w, h);
+    display_size(1280, 800, 0, &w, &h);
+    CHECK(w == 1280 && h == 800, "an unknown surface keeps the picture's shape");
+    display_size(1920, 1280, 1.5005, &w, &h);
+    CHECK(w == 1920 && h == 1280, "a hair off is no border, %ux%u", w, h);
+}
+
 }  // namespace
 
 int main() {
@@ -202,6 +258,8 @@ int main() {
     test_marks();
     test_curves();
     test_pixels();
+    test_videos();
+    test_display_size();
     std::printf("film: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

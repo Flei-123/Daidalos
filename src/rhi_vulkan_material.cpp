@@ -124,12 +124,22 @@ void vk_material_forget_texture(dai_renderer *r, dai_texture tex) {
     }
 }
 
+bool vk_material_rebind(dai_renderer *r, MaterialEntry &m) {
+    count_maps(m);
+    return build_material_set(r, m);
+}
+
 extern "C" {
+
+void dai_render_material_shape(dai_renderer *r, dai_material mat, float aspect) {
+    if (r && mat && mat < r->materials.size()) r->materials[mat].shape = aspect;
+}
 
 void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
     if (!r || !mat || mat >= r->materials.size()) return;  // 0 is the default
     MaterialEntry &m = r->materials[mat];
     if (!m.set) return;
+    vk_display_forget_material(r, mat);
     std::fill_n(m.tex, MATERIAL_MAPS, (dai_texture)0);
     m.name[0] = 0;
     // The descriptor set is kept and rewritten on reuse: allocating from the

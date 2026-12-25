@@ -6,6 +6,7 @@
 #include "captions.hpp"
 #include "film.hpp"
 #include "pixels.hpp"
+#include "screens.hpp"
 #include "stage.hpp"
 
 #include <map>
@@ -15,7 +16,8 @@ namespace daifilm {
 
 class Projector {
 public:
-    Projector(const Film &film, Stage &stage) : film_(film), stage_(stage) {}
+    Projector(const Film &film, Stage &stage, const std::string &project)
+        : film_(film), stage_(stage), screens_(film, project) {}
 
     // Picture number `index` as the film shows it.
     bool picture(int index, Picture *out, std::string *error);
@@ -24,7 +26,13 @@ public:
     bool still(const Shot &shot, double time, const std::string &label, Picture *out, std::string *error);
 
     // Before the renderer goes away.
-    void release() { captions_.release(); }
+    void release() {
+        screens_.release();
+        captions_.release();
+    }
+
+    // The film's recordings, to open them early and to ask what they met.
+    Screens &screens() { return screens_; }
 
 private:
     struct Exposure {
@@ -41,6 +49,7 @@ private:
     const Film &film_;
     Stage &stage_;
     Captions captions_;
+    Screens screens_;
     std::map<int, Picture> tail_;      // of the shot that dissolves away
     size_t tail_of_ = (size_t)-1;
 };

@@ -83,9 +83,50 @@ adds to the value and fades away.
 `sound <event> <times | on <mark>> [volume= pitch=]` from the project's sound
 bank (or `bank <file>`).
 
+**Recordings** (a screen, a billboard): `video <material> <file|folder>
+[at= offset= speed= end=hold|loop fps= white= aspect=]`, see below.
+
 **Text**: `say <start> <end> [size=0.05] [y=0.86] [color=r,g,b] words`.
 
 **Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
+
+## Recordings on a material
+
+A screen capture plays on any material: the name a model gives it
+(`book14silver.screen` in the laptop's `.glb`) or a `.daimat` path a node wears.
+
+```
+scene scenes/desk.daidalos
+video book14silver.screen recordings/desktop.mp4 at=1bar end=hold   # before the first shot: runs through the cuts
+shot reveal 0 2bar
+  cam.eye 0,1.4,4 0,1.3,3.2
+  cam.target @Lid
+shot close 2bar 4bar
+  cam.target @Lid
+  cam.lens 85
+  video book14silver.screen recordings/typing.mp4 speed=1.5         # this shot plays another one
+```
+
+- The source is a video file (read through ffmpeg) or a folder of numbered
+  PNG/JPEG pictures (`fps=`, else the film's); the path is relative to the
+  project.
+- `at=` is when it starts (inside a shot: from the shot's start), `offset=`
+  where in the recording, `speed=` how fast. Before `at=` the first picture
+  stands. It follows film time, not `speed=` of a slow motion shot.
+- At its end it holds the last picture; `end=loop` starts over. Without an
+  `end=`, `film.check` reports a recording that runs out before its shot.
+- The screen is its own light: the picture keeps its colours at any
+  `env.exposure` (so fade with `fade_in=`/`fade_out=`, not with the exposure).
+  `white=` (0.9) is how bright its white comes out.
+- Like real glass it still reflects the room: a bright sky lifts its darks by
+  a few of 255 steps. In a dark set the colours are exactly the recording's.
+- The picture keeps its shape: what does not fit the surface is bordered black.
+  A `.glb` tells its surface's shape; give `aspect=16:9` for a `.daimat`, which
+  otherwise stretches the picture over its UVs.
+- Every film picture shows exactly one recording picture, also with `samples=8`:
+  text is never a mix of two. A jump shows what playing shows.
+- For readable small text record at about the size the screen has in the film
+  and get close: a 1920 wide capture on a screen 600 pixels wide is too fine.
 
 ## Craft, short
 

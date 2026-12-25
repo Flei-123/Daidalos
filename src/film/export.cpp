@@ -70,6 +70,8 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     }
     Stage stage(film);
     if (!stage.check_names(error)) return false;
+    Projector projector(film, stage, what.project);
+    if (!projector.screens().open_all(error)) return false;
     Mix mix;
     if (!mix_film(film, what.project, bank_path(film, what.project), &mix, error)) return false;
     const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;
@@ -81,7 +83,6 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     const std::string wav = video ? scratch.path() : what.out + "/audio.wav";
     if (!write_sound(mix, film, first, last, wav, &report->sound_peak, error)) return false;
     if (video && !encoder.open(what.out, format, mix.silent() ? "" : wav, error)) return false;
-    Projector projector(film, stage);
     const bool made = encode(film, projector, encoder, first, last, report, error) && encoder.close(error);
     projector.release();
     report->seconds = since(start);

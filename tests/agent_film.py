@@ -10,6 +10,8 @@ import shutil
 import struct
 import wave
 
+from agent_film_video import video_checks as recording_checks
+
 SCENE = "scenes/main.daidalos"
 
 FILM = """
@@ -245,6 +247,7 @@ def film_checks(dai, check, tmp, png_samples):
     rebuild_checks(dai, check, project, out)
     music_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
+    recording_checks(dai, check, tmp, png_samples)
 
 
 if __name__ == "__main__":

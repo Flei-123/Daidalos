@@ -117,7 +117,8 @@ Result sheet_work(Opened &film, const Args &args) {
     if (!stage.check_names(&error)) return Result::fail(code::BAD_PARAM, error);
     dai_renderer *r = daigame::renderer();
     ContactSheet sheet(dai_render_width(r), dai_render_height(r), film.film.shots.size() * 3, 3);
-    daifilm::Projector projector(film.film, stage);
+    daifilm::Projector projector(film.film, stage, film.ref.project);
+    if (!projector.screens().open_all(&error)) return Result::fail(code::BAD_PARAM, error);
     daifilm::Picture picture;
     std::vector<uint8_t> tile(sheet.tile_bytes(), 255);
     Json shots = Json::array();
@@ -203,7 +204,8 @@ void register_film_commands() {
                                                { "tile", INTEGER, false, "width of one picture (384)" } }),
                   film_sheet, true });
     add_command({ "film.check", "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, "
-                                "jolts, cuts off the beat and sound of the wrong length.",
+                                "jolts, cuts off the beat, sound of the wrong length and recordings that "
+                                "are missing, too short or on no material.",
                   join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1)" } }),
                   film_check, false });
 }
