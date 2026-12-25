@@ -22,7 +22,7 @@ int sidecar_read(const char *uri, const void **out_bytes, size_t *out_size, void
     return 1;
 }
 
-// "model.glb#lid" is one object of the model, "model.glb#lid,box" are two.
+// "model.glb#lid" is one object of the model, or what has that material, "model.glb#lid,box" are two.
 std::string strip_selector(const std::string &path, std::string *node_name) {
     size_t h = path.find('#');
     if (h == std::string::npos) { if (node_name) node_name->clear(); return path; }
@@ -84,7 +84,11 @@ uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, voi
         for (size_t at = 0, end; at <= sel.size(); at = end + 1) {
             end = std::min(sel.find(',', at), sel.size());
             const dai_model_node *nd = dai_model_find(m, sel.substr(at, end - at).c_str());
-            if (!nd) return 0;             // a typo must not draw the wrong object
+            if (!nd) {                     // a typo must not draw the wrong object
+                if (state().failed_assets.insert(path).second)
+                    log("asset '%s': nothing in it is called '%s'", path, sel.substr(at, end - at).c_str());
+                return 0;
+            }
             write(nd, found++);
         }
         return found;

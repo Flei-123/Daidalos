@@ -12,6 +12,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 using namespace daifilm;
@@ -93,6 +95,17 @@ void expect_error(const char *text, const char *part) {
     std::string error;
     CHECK(!parse_film(text, &film, &error) && error.find(part) != std::string::npos, "expected '%s', got '%s'", part,
           error.c_str());
+}
+
+/* What the examples show off has to be written the way this reads it. */
+void test_examples() {
+    for (const char *path : { "examples/lake/lake.film", "examples/valley/valley.film" }) {
+        std::ifstream file(path);
+        const std::string text{ std::istreambuf_iterator<char>(file), {} };
+        Film film;
+        std::string error;
+        CHECK(parse_film(text, &film, &error), "%s: %s", path, error.c_str());
+    }
 }
 
 void test_errors() {
@@ -300,6 +313,7 @@ int main() {
     test_titles();
     test_cuts_and_footage();
     test_errors();
+    test_examples();
     test_short_shots();
     test_marks();
     test_curves();

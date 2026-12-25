@@ -157,6 +157,8 @@ DAI_API void       dai_model_release(dai_renderer *r, dai_model *m);
 DAI_API dai_model_info        dai_model_get_info(const dai_model *m);
 DAI_API uint32_t              dai_model_node_count(const dai_model *m);
 DAI_API const dai_model_node *dai_model_node_at(const dai_model *m, uint32_t index);
+/* By the name of the object, or else of the material: the parts of one mesh, as a
+ * recipe makes them (docs/MODELLING.md), have no other name. */
 DAI_API const dai_model_node *dai_model_find(const dai_model *m, const char *name);
 
 /* ---- animation ---------------------------------------------------------- */

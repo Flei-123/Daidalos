@@ -75,7 +75,7 @@ up also lights water, mist and snow. A track on `<Node>.glow.brightness` animate
 | `glow.front`, `glow.back` | strength of the two lamps, 0 = none |
 | `glow.size`, `glow.range` | side of the lamps (0 = from the area of the front) and how far they reach, metres |
 
-`node.asset` may name several objects of one file, `mark.glb#left,left_core`: one node
+`node.asset` may name several objects or materials of one file, `mark.glb#left,left_core`: one node
 per piece that lights up alone. Reflection probes are taken without glowing nodes.
 Example: `examples/lake`. In C: `dai_glow_map()`, `dai_glow_lamps()` and `emissive_rim`.
 

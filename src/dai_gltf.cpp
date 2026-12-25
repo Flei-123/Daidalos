@@ -64,6 +64,7 @@ struct dai_model {
     std::vector<dai_model_node> nodes;      // drawable pieces
     std::vector<int> node_of_draw;          // which RawNode each piece came from
     std::vector<int> skin_of_draw;          // and which skin, -1 for rigid
+    std::vector<std::string> surface_of_draw;   // the name of its material
     std::vector<RawNode> raw;
     std::vector<Skin> skins;
     std::vector<Animation> anims;
@@ -76,6 +77,7 @@ namespace {
 struct Prim {
     dai_mesh     mesh;
     dai_material material;
+    std::string  surface;               // name of the material
     uint32_t     tris, verts;
     float        lo[3], hi[3];   // local AABB, for real bounds
     daigltf::UvAxes uv;
@@ -301,6 +303,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
                 int mat = plist->at(p)->int_at("material", -1);
                 pr.material = (mat >= 0 && (size_t)mat < materials.size()) ? materials[(size_t)mat] : 0;
+                if (pr.material) pr.surface = ld.root->get("materials")->at((size_t)mat)->str_at("name", "");
                 total_tris += pr.tris;
                 total_verts += pr.verts;
                 prims.push_back(pr);
@@ -452,6 +455,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                     model->nodes.push_back(mn);
                     model->node_of_draw.push_back(index);
                     model->skin_of_draw.push_back(n->int_at("skin", -1));
+                    model->surface_of_draw.push_back(p.surface);
                     // real bounds: transform the mesh AABB corners, not the pivot.
                     // A pivot based box says a 4 m limb is 1 m tall, and every
                     // camera that frames the model then sits inside it.
@@ -565,6 +569,7 @@ const dai_model_node *dai_model_node_at(const dai_model *m, uint32_t i) {
 const dai_model_node *dai_model_find(const dai_model *m, const char *name) {
     if (!m || !name) return nullptr;
     for (const dai_model_node &n : m->nodes) if (!std::strcmp(n.name, name)) return &n;
+    for (size_t i = 0; i < m->nodes.size(); ++i) if (m->surface_of_draw[i] == name) return &m->nodes[i];
     return nullptr;
 }
 
