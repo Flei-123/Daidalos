@@ -12,6 +12,7 @@
 #include "dai_render.h"
 #include "dai_scene.h"
 #include "dai_vfs.h"
+#include "gamepad.hpp"
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
@@ -127,7 +128,11 @@ void attach_window(dai_window *window);   // keys and mouse of a player
 
 // ---- inputs: all of them are recorded, at the current tick ----------------
 bool set_key(const char *name, bool down);          // false: unknown key name
+// What a gamepad reads right now (after shape_pad); recorded when it changed.
+void set_pad(const PadState &pad);
 void set_mouse(double dx, double dy, int buttons);
+// What a gamepad reads right now; recorded only when something changed.
+void set_pad(const PadState &pad);
 // Code typed into the console of a running game: part of the run like a key.
 bool input_code(const std::string &code, std::string *json, std::string *error);
 

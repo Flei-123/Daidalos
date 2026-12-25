@@ -21,6 +21,10 @@ so both behave the same.
   calls and saves, `game_feel.cpp` shake, hit stop and particles.
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
+- `gamepad.*` one pad's state and dead zones; `gamepad_xinput.cpp`,
+  `gamepad_evdev.cpp` read it (tests: `tests/test_gamepad.cpp`,
+  `tests/agent_gamepad.py`). It reaches the game through `game_inputs.cpp`;
+  `game_pad_calls.cpp` answers `input.pad()`.
 - `game_nav.cpp` the walkable ground of the running scene for `nav.*`.
 - `staging.hpp` (`game_staging.cpp`, `game_poses.cpp`, `restart_take` in
   `game_history.cpp`) is how `src/film/` directs a running game: takes,

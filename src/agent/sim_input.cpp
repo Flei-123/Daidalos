@@ -38,6 +38,13 @@ Result InputPlan::parse(const Args &args) {
         mouse_dy_ = mouse->at(1)->num();
         mouse_buttons_ = mouse->size() > 2 ? mouse->at(2)->integer(0) : 0;
     }
+    if (const daijson::Value *pad = args.raw("pad")) {
+        if (pad->size() != daigame::PAD_AXIS_COUNT)
+            return Result::fail(code::BAD_PARAM, "pad is [lx,ly,rx,ry,lt,rt]");
+        has_pad_ = true;
+        for (size_t i = 0; i < pad->size(); ++i) pad_.axes[i] = (float)pad->at(i)->num();
+        pad_.connected = true;
+    }
     return Result();
 }
 
@@ -45,6 +52,8 @@ void InputPlan::before_tick(int offset) const {
     if (offset == 0) {
         for (const std::string &name : hold_) daigame::set_key(name.c_str(), true);
         if (has_mouse_) daigame::set_mouse(mouse_dx_, mouse_dy_, mouse_buttons_);
+        // Shaped like a real reading: dead zones apply. Its buttons go in `hold`.
+        if (has_pad_) daigame::set_pad(daigame::shape_pad(pad_));
     }
     for (const Key &key : keys_)
         if (key.offset == offset) daigame::set_key(key.name.c_str(), key.down);
@@ -53,6 +62,7 @@ void InputPlan::before_tick(int offset) const {
 void InputPlan::finish() const {
     for (const std::string &name : hold_) daigame::set_key(name.c_str(), false);
     if (has_mouse_) daigame::set_mouse(0, 0, 0);
+    if (has_pad_) daigame::set_pad(daigame::PadState());
 }
 
 void InputPlan::run(int from, int to) const {
@@ -77,7 +87,9 @@ std::vector<Param> session_params() {
 std::vector<Param> input_params() {
     return { { "input", ARRAY, false, "[{tick, key, down}] with tick counted from this call" },
              { "hold", ARRAY, false, "keys held down for the whole call, e.g. [\"w\",\"space\"]" },
-             { "mouse", ARRAY, false, "[dx,dy,buttons] mouse movement per tick" } };
+             { "mouse", ARRAY, false, "[dx,dy,buttons] mouse movement per tick" },
+             { "pad", ARRAY, false, "[lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; "
+                                    "buttons go in hold as pad-a, pad-x ..." } };
 }
 
 }  // namespace daiagent

@@ -7,12 +7,18 @@ R"JS(
                (input.key(minus) || input.key(minusArrow) ? 1 : 0);
     }
 
+    // Keys, or a gamepad stick where the keys rest. The pad's x is right, y down.
+    function steerX() { return axis("d", "right", "a", "left") || (input.pad ? input.pad().lx : 0); }
+    function steerZ() { return axis("s", "down", "w", "up") || (input.pad ? input.pad().ly : 0); }
+
     var strides = {};
+    var SLOW_TILT = 0.5;        // a stick pushed less than this sneaks
     var STRIDE_SECONDS = 0.35;
     // Shift runs, C sneaks; how loud the steps are follows.
-    function gait(o) {
+    function gait(o, tilt) {
         if (input.key("shift")) return { speed: o.speed * o.run, noise: 14 };
         if (input.key("c")) return { speed: o.speed * o.sneak, noise: 1.5 };
+        if (tilt < SLOW_TILT) return { speed: o.speed, noise: 1.5 };    // the tilt slows it already
         return { speed: o.speed, noise: 6 };
     }
     function footsteps(n, moving, radius) {
@@ -26,13 +32,13 @@ R"JS(
     kit.walk = function (n, opts) {
         var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
         game.player(n, "walk");
-        var x = axis("d", "right", "a", "left"), z = axis("s", "down", "w", "up");
-        var length = Math.sqrt(x * x + z * z) || 1;
-        x /= length; z /= length;
+        var x = steerX(), z = steerZ(), tilt = Math.sqrt(x * x + z * z);
+        // Never faster diagonally, but a gently tilted stick stays gentle.
+        x /= Math.max(1, tilt); z /= Math.max(1, tilt);
         var c = Math.cos(o.facing), s = Math.sin(o.facing), v = body.getVel(+n);
         var up = kit.pressed("space") && o.jump && body.grounded(+n) ? o.jump : v[1];
         var dx = x * c + z * s, dz = z * c - x * s;
-        var g = gait(o);
+        var g = gait(o, x || z ? Math.min(1, tilt) : 1);
         body.setVel(+n, dx * g.speed, up, dz * g.speed);
         if (x || z) kit.turn(n, Math.atan2(-dx, -dz), 0);
         footsteps(n, x || z, g.noise);
@@ -55,8 +61,8 @@ R"JS(
                                     mouse: 0.003, gravity: 9.81, yaw: 0 });
         game.player(n, "fly");
         var f = flights[+n] || (flights[+n] = { yaw: o.yaw, pitch: 0 }), dt = state.dt;
-        f.yaw -= axis("d", "right", "a", "left") * o.turn * dt + input.mouseDX() * o.mouse;
-        f.pitch += axis("w", "up", "s", "down") * o.climb * dt - input.mouseDY() * o.mouse;
+        f.yaw -= steerX() * o.turn * dt + input.mouseDX() * o.mouse;
+        f.pitch -= steerZ() * o.climb * dt - input.mouseDY() * o.mouse;
         f.pitch = kit.clamp(f.pitch, -o.maxPitch, o.maxPitch);
         var d = kit.forward(f.yaw, f.pitch), speed = input.key("shift") ? o.boost : o.speed;
         // The next physics tick pulls the body down by gravity * dt; give it back.

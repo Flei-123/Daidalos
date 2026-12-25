@@ -145,6 +145,28 @@ game.changeScene("scenes/cellar.daidalos", { spawn: "Entry" });
 - Ticks run on; rewind, saves and replays work across changes.
 - A scene that does not exist is a script error and the run stays where it is.
 
+## Gamepad
+
+The first pad plugged in (XInput on Windows, evdev on Linux) plays every game
+written for the keyboard, because its buttons also count as keys:
+
+| pad | also counts as | in the kit |
+|---|---|---|
+| `pad-a` | `space`, `enter` | jump, choose |
+| `pad-x` | `e` | use |
+| `pad-b` | `c` | sneak |
+| `pad-lb` | `shift` | run, boost |
+| `pad-start` | `escape` | menu |
+| `pad-up/down/left/right` | the arrow keys | walk, menu |
+| `pad-y`, `pad-rb`, `pad-back`, `pad-ls`, `pad-rs`, `pad-lt`, `pad-rt` | nothing | free for the game |
+
+- `input.pad()` is `{connected, lx, ly, rx, ry, lt, rt}`; sticks -1..1 with
+  right and **down** positive, triggers 0..1, dead zones already applied.
+- `kit.walk` and `kit.fly` use the left stick; a gentle tilt walks slowly and
+  quietly. The right stick adds to `input.mouseDX()`/`DY()`.
+- Without a device: `sim.step pad=[lx,ly,rx,ry,lt,rt] hold=["pad-x"]`. Pad
+  input is on the timeline like keys, so replays and saves repeat it.
+
 ## `physics.*`: rays
 
 `physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the

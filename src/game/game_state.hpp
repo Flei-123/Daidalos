@@ -56,6 +56,7 @@ struct Input {
     double mouse_dx = 0, mouse_dy = 0;
     int mouse_buttons = 0;
     int mouse_have = 0, mouse_last_x = 0, mouse_last_y = 0;
+    PadState pad;                   // connected and axes; the buttons are in `held`
     // Window keys that were down while a save loaded: ignored until released,
     // or the key that asked for the load would ask again on the first tick.
     std::set<std::string> held_back;
@@ -237,7 +238,7 @@ const dai_script_audio_host *audio_host();
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
 double tick_seconds();                  // length of one tick
-void sample_window();                   // window keys and mouse become inputs
+void sample_window();                   // window keys, mouse and gamepad become inputs
 void apply_due_inputs();
 
 bool load_run(const std::string &scene, std::string *error);   // a new world with this scene

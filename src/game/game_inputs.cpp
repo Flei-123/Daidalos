@@ -3,6 +3,7 @@
 #include "game_state.hpp"
 #include "key_names.hpp"
 
+#include <algorithm>
 #include <vector>
 
 namespace daigame {
@@ -30,6 +31,12 @@ void apply_mouse(double dx, double dy, int buttons) {
     in.mouse_dx = dx;
     in.mouse_dy = dy;
     in.mouse_buttons = buttons;
+}
+
+void apply_pad(bool connected, const float *axes) {
+    PadState &pad = state().input.pad;
+    pad.connected = connected;
+    std::copy(axes, axes + PAD_AXIS_COUNT, pad.axes);
 }
 
 InputEvent event_now(InputEvent::Kind kind) {
@@ -108,6 +115,23 @@ void set_mouse(double dx, double dy, int buttons) {
     apply_mouse(dx, dy, buttons);
 }
 
+void set_pad(const PadState &pad) {
+    for (int i = 0; i < PAD_BUTTON_COUNT; ++i) {
+        const bool down = (pad.buttons >> i) & 1u;
+        const char *name = PAD_BUTTON_NAMES[i];
+        std::set<std::string> &held_back = state().input.held_back;
+        if (!down) held_back.erase(name);
+        if (!held_back.count(name) && down != key_held(name)) set_key(name, down);
+    }
+    const PadState &now = state().input.pad;
+    if (pad.connected == now.connected && std::equal(pad.axes, pad.axes + PAD_AXIS_COUNT, now.axes)) return;
+    InputEvent event = event_now(InputEvent::PAD);
+    event.connected = pad.connected;
+    std::copy(pad.axes, pad.axes + PAD_AXIS_COUNT, event.axes);
+    state().timeline.record(event);
+    apply_pad(pad.connected, pad.axes);
+}
+
 bool input_code(const std::string &code, std::string *json, std::string *error) {
     InputEvent event = event_now(InputEvent::EVAL);
     event.text = code;
@@ -120,12 +144,17 @@ void hold_back_window_keys() {
     if (!state().input.window) return;
     for (const std::string &name : window_key_names())
         if (sample_key(name.c_str())) state().input.held_back.insert(name);
+    for (const char *name : PAD_BUTTON_NAMES)
+        if (key_held(name)) state().input.held_back.insert(name);
 }
 
 void sample_window() {
     if (!state().input.window) return;
     sample_keys();
     sample_mouse();
+    PadState raw;
+    poll_gamepad(&raw);
+    set_pad(shape_pad(raw));
 }
 
 void apply_due_inputs() {
@@ -133,6 +162,7 @@ void apply_due_inputs() {
     while (const InputEvent *event = g.timeline.take_due(run_tick())) {
         if (event->kind == InputEvent::KEY) apply_key(event->text.c_str(), event->down);
         if (event->kind == InputEvent::MOUSE) apply_mouse(event->dx, event->dy, event->buttons);
+        if (event->kind == InputEvent::PAD) apply_pad(event->connected, event->axes);
         if (event->kind != InputEvent::EVAL) continue;
         std::string json, error;
         eval(event->text, &json, &error);

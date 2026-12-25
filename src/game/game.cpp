@@ -181,6 +181,7 @@ void unload_run() {
     g.input.held.clear();
     g.input.mouse_dx = g.input.mouse_dy = 0;
     g.input.mouse_buttons = 0;
+    g.input.pad = PadState();
     g.gui_cmds.clear();
     g.errors.clear();
     g.events.clear();

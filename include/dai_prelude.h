@@ -374,6 +374,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 // Engine globals that are pure JavaScript over __game/__game_list.
 #include "script/physics.inl"
 #include "script/nav.inl"
+#include "script/pad.inl"
 // The kit parts, core first.
 #include "kit/core.inl"
 #include "kit/motion.inl"

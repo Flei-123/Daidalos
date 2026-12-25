@@ -464,6 +464,11 @@ include("lib/math.js");
 A host that does not bind it (`dai_script_bind_include`) leaves `include`
 undefined.
 
+## Gamepad
+
+`input.key("e")` is also true for the pad button that stands for it, and
+`input.pad()` reads sticks and triggers. Table: `docs/GAME_API.md`, Gamepad.
+
 ## Saving
 
 `store` keeps strings between runs, one file per key:
