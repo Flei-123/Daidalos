@@ -391,9 +391,10 @@ fi
 
 # The agent tool, end to end: a game built from nothing through the CLI and the
 # MCP server, stepped, rendered, replayed and exported. With it the generated
-# API description is compared against the command registry.
+# API description is compared against the command registry. Its pictures of land and
+# film take a software renderer 14 minutes on a busy server.
 if [ -x build/dai ] && command -v python3 >/dev/null 2>&1; then
-    OUT=$(DAI_SHADER_DIR="$PWD/shaders" timeout 600 python3 tests/test_agent.py 2>&1 &&
+    OUT=$(DAI_SHADER_DIR="$PWD/shaders" timeout 1800 python3 tests/test_agent.py 2>&1 &&
           python3 tools/check_actions.py 2>&1)
     RC=$?
     P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ passed' | tail -1 | grep -oE '[0-9]+')

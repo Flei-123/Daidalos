@@ -13,7 +13,7 @@ import zlib
 
 GLASS = {
     "name": "sign",
-    "materials": {"core": {"color": [0, 0, 0]}, "glass": {"color": [0, 0, 0], "transparency": 0.9, "roughness": 0.05}},
+    "materials": {"core": {"color": [0, 0, 0]}, "glass": {"gradient": [[0, 0, 0], [0, 0, 0]], "transparency": 0.9, "roughness": 0.05}},
     "parts": [
         {"name": "core", "material": "core", "shape": {"type": "box", "size": [3, 5, 0.2]}},
         {"name": "shell", "material": "glass", "shape": {"type": "box", "size": [3.4, 5.4, 0.6]}},
@@ -130,9 +130,10 @@ def build(dai, project):
     dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[0, 14, 40], look_at=[0, 0, 0])
 
 
-# What each says when it is off and as build() leaves it.
+# What each says when it is off and as build() leaves it; the second list shows at high quality only.
 LOOKS = [("Sign", "glow.enabled", 0, 1), ("Sign", "glow.brightness", 0, 2), ("Heaven", "sky.clouds", 0, 0.8),
-         ("Lake", "water.gusts", 1, 0), ("Camera", "camera.shift", 0.3, 0)]
+         ("Camera", "camera.shift", 0.3, 0)]
+HIGH_LOOKS = [("Lake", "water.gusts", 1, 0), ("Valley", "terrain.alpine", 1, 0)]
 
 
 def scene_checks(dai, check, project):
@@ -176,14 +177,12 @@ def picture_checks(dai, check, project, out, png_samples):
         dai.ok("scene.set", project=project, node=node, props={"renderer.enabled": 0})
         check(not filecmp.cmp(whole, shot("without_" + node), shallow=False), "%s is part of the picture" % node)
         dai.ok("scene.set", project=project, node=node, props={"renderer.enabled": 1})
-    for node, name, off, on in LOOKS:
-        dai.ok("scene.set", project=project, node=node, props={name: off})
-        check(not filecmp.cmp(whole, shot("no_" + name), shallow=False), "%s is seen" % name)
-        dai.ok("scene.set", project=project, node=node, props={name: on})
-    layers = shot("layers", "quality=high")
-    dai.ok("scene.set", project=project, node="Valley", props={"terrain.alpine": 1})
-    check(not filecmp.cmp(layers, shot("alpine", "quality=high"), shallow=False), "snowy rock is seen at high quality")
-    dai.ok("scene.set", project=project, node="Valley", props={"terrain.alpine": 0})
+    for looks, quality in ((LOOKS, "quality=medium"), (HIGH_LOOKS, "quality=high")):
+        before = shot("before", quality)
+        for node, name, off, on in looks:
+            dai.ok("scene.set", project=project, node=node, props={name: off})
+            check(not filecmp.cmp(before, shot("no_" + name, quality), shallow=False), "%s is seen" % name)
+            dai.ok("scene.set", project=project, node=node, props={name: on})
     check(filecmp.cmp(whole, shot("again"), shallow=False), "switched on again it is the same picture")
 
 
