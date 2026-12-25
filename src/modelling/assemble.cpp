@@ -33,8 +33,9 @@ bool skin_pieces(const Recipe &recipe, std::vector<Piece> &pieces, std::string *
     for (size_t i = 0; i < pieces.size(); ++i) {
         TriMesh &m = pieces[i].low;
         if (recipe.skeleton.empty()) { m.skin.clear(); continue; }
-        if (m.skin.empty()) bind_skin(m, recipe.skeleton, pieces[i].bind);
+        if (m.skin.empty()) bind_skin(m, recipe.skeleton, pieces[i].bind, pieces[i].soften);
         if (!follow_leaders(pieces, i, m, err)) return false;
+        if (pieces[i].fur) stiffen_bodies(m);
     }
     return true;
 }
@@ -133,7 +134,8 @@ bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std:
     check_parts(pieces, out);
     TriMesh everything;
     for (const Piece &p : pieces)
-        if (p.material->transparency <= 0) append(everything, p.low);     /* glass darkens nothing behind it */
+        /* glass darkens nothing behind it; fur would blacken the skin it lies on */
+        if (p.material->transparency <= 0 && !p.fur) append(everything, p.low);
     const Bvh occluders(everything);
     if (!baked_surface(recipe, pieces, occluders, out, err)) return false;
     if (!unbaked_surfaces(recipe, pieces, out, err)) return false;

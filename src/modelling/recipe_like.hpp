@@ -15,9 +15,10 @@ struct RecipeSources {
     std::vector<std::unique_ptr<Json>>              merged;
 };
 
-/* A recipe's "like" names a file beside it. Materials and parts are matched by
- * name: a material is replaced, a part takes over what it does not say itself,
- * new ones are added behind. `*root` then points to the complete recipe. */
+/* A recipe's "like" names a file beside it. Materials, parts and joints are
+ * matched by name: a material is replaced, a part or joint takes over what it
+ * does not say itself, new ones are added behind; "without" names the parts it
+ * does not want. `*root` then points to the complete recipe. */
 bool complete_recipe(const Json **root, const std::string &base_dir, RecipeSources &keep, std::string *err);
 
 /* A part's "like" names an earlier part. */

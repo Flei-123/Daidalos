@@ -24,6 +24,7 @@ struct Recipe {
     int                             texture_size = 1024;
     int                             ao_rays = 16;
     std::vector<double>             lod_ratios;
+    double                          scale = 1, raise = 0; /* of the finished model; raised first */
 };
 
 /* One shape of one part, with its material. */
@@ -34,6 +35,8 @@ struct Piece {
     std::vector<int> bind;        /* joints that may move it, empty = all */
     std::vector<std::string> follow;   /* earlier parts whose skin it sticks to */
     double           reach = 0.1;
+    int              soften = 6;  /* rounds of evening out its skin weights */
+    bool             fur = false;
 };
 
 /* One draw call of the finished model. */

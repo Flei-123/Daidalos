@@ -29,6 +29,9 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     }
     if (out.texture_size < kMinTexture || out.texture_size > kMaxTexture)
         return fail(err, "bake.size must be between 64 and 4096");
+    out.scale = number(root, "scale", 1);
+    if (out.scale <= 0) return fail(err, "scale must be positive");
+    out.raise = number(root, "raise", 0);
     const Json *lods = root.get("lods");
     for (size_t i = 0; lods && i < lods->size(); ++i) {
         const double ratio = lods->at(i)->num();
@@ -40,6 +43,28 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     return true;
 }
 
+namespace {
+
+/* Last of all: textures, masks and budgets were read in the recipe's own metres. */
+void place_model(Model &m, double raise, double scale) {
+    const auto placed = [=](V3 p) { return mul(add(p, v3(0, raise, 0)), scale); };
+    const auto grow = [&](std::vector<Surface> &surfaces) {
+        for (Surface &s : surfaces)
+            for (V3 &p : s.mesh.pos) p = placed(p);
+    };
+    grow(m.surfaces);
+    for (Level &level : m.lods) grow(level.surfaces);
+    for (Joint &j : m.skeleton.joints) { j.pos = placed(j.pos); j.radius *= scale; }
+    for (Clip &c : m.clips)
+        for (Track &t : c.tracks) {
+            if (t.rotation) continue;
+            const double up = m.skeleton.joints[t.joint].parent < 0 ? raise : 0;    /* the others move from their parent */
+            for (size_t i = 0; i < t.values.size(); ++i) t.values[i] = float((t.values[i] + (i % 3 == 1 ? up : 0)) * scale);
+        }
+}
+
+} // namespace
+
 bool build_model(const Json &root, const std::string &base_dir, Model &out, std::string *err) {
     Recipe recipe;
     if (!read_recipe(root, base_dir, recipe, err)) return false;
@@ -48,7 +73,9 @@ bool build_model(const Json &root, const std::string &base_dir, Model &out, std:
     out.name = recipe.name;
     out.skeleton = recipe.skeleton;
     out.clips = recipe.clips;
-    return assemble(recipe, pieces, out, err);
+    if (!assemble(recipe, pieces, out, err)) return false;
+    place_model(out, recipe.raise, recipe.scale);
+    return true;
 }
 
 } // namespace daimodel

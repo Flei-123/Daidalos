@@ -115,6 +115,55 @@ void test_a_plate_with_a_hollow_and_a_round_rim() {
     CHECK(std::fabs(lo.x - 0.1) < 1e-6 && std::fabs(hi.x - 1.9) < 1e-6 && std::fabs(hi.z - 0.1) < 1e-6, "inset or depth is wrong");
 }
 
+/* A ball of radius 1 in fur, with whatever else stands before it. */
+bool furry_ball(const std::string &between, const std::string &fur, std::vector<Piece> &pieces, std::string *err) {
+    static Reading r;
+    pieces.clear();
+    const bool ok = r.read(R"({"materials":{"m":{"gradient":[[1,1,1]]}},"parts":[
+        {"name":"ball","material":"m","shape":{"type":"sdf","cell":0.1,"nodes":[{"shape":"sphere","at":[0,0,0],"radius":1}]}},)" +
+        between + R"({"name":"coat","material":"m","shape":{"type":"fur","count":800,"length":0.2,"width":0.1,"jitter":0.1,)" + fur + "}}]}") &&
+        build_pieces(r.recipe, pieces, &r.err);
+    *err = r.err;
+    return ok && !pieces.empty();
+}
+
+/* Four corners per tuft: base, tip, two sides. */
+void test_fur_lies_the_way_it_is_combed() {
+    std::vector<Piece> pieces;
+    std::string err;
+    CHECK(furry_ball("", R"("on":["ball"],"comb":[0,-1,0],"lift":20)", pieces, &err), "%s", err.c_str());
+    if (pieces.size() != 2) return;
+    const TriMesh &m = pieces[1].low;
+    CHECK(check_mesh(m).clean() && volume(m) > 0, "the tufts are open or inside out");
+    CHECK(m.pos.size() > 4 * 700, "only %zu tufts", m.pos.size() / 4);
+    size_t outside = 0, down = 0, lit = 0, above = 0;
+    for (size_t i = 0; i < m.pos.size(); i += 4) {
+        outside += length(m.pos[i]) < 1 && length(m.pos[i + 1]) > 1;
+        down += m.pos[i + 1].y < m.pos[i].y || std::fabs(m.pos[i].y) > 0.9;
+        lit += dot(m.nrm[i], normalise(m.pos[i])) > 0.95;
+        above += m.pos[i].y > 0;
+    }
+    const size_t tufts = m.pos.size() / 4;
+    CHECK(outside == tufts, "%zu of %zu tufts do not grow out of the skin", tufts - outside, tufts);
+    CHECK(down == tufts, "%zu of %zu tufts stand against the comb", tufts - down, tufts);
+    CHECK(lit == tufts, "%zu of %zu tufts are not lit like the skin", tufts - lit, tufts);
+    CHECK(above * 10 > tufts * 4 && above * 10 < tufts * 6, "%zu of %zu tufts are on the upper half", above, tufts);
+}
+
+void test_fur_keeps_clear_of_other_parts() {
+    std::vector<Piece> pieces;
+    std::string err;
+    const char *cap = R"({"name":"cap","material":"m","at":[0,1.5,0],"shape":{"type":"box","size":[3,2,3]}},)";
+    CHECK(furry_ball(cap, R"("on":["ball"])", pieces, &err), "%s", err.c_str());
+    if (pieces.size() != 3) return;
+    for (V3 p : pieces[2].low.pos)
+        if (p.y > 0.55) { CHECK(false, "a tuft reaches into the cap at y %.2f", p.y); break; }
+    CHECK(!furry_ball("", R"("on":["head"])", pieces, &err), "accepted fur on a part that is not there");
+    CHECK(furry_ball("", R"("on":["ball"],"mask":{"height":[0.2,0.21]})", pieces, &err), "%s", err.c_str());
+    if (pieces.size() == 2)
+        for (V3 p : pieces[1].low.pos) if (p.y < -0.1) { CHECK(false, "the mask is not kept"); break; }
+}
+
 struct Folder {
     std::string path;
     Folder() { char name[] = "/tmp/dai-like-XXXXXX"; path = mkdtemp(name); }
@@ -137,10 +186,24 @@ void test_a_recipe_like_another() {
     CHECK(pieces.size() == 3, "%zu parts, expected 3", pieces.size());
     /* "two" is like "one", which this recipe has moved */
     for (const Piece &p : pieces) CHECK(p.low.pos[0].x > 4, "%s stayed at its old place", p.part.c_str());
-    for (const char *bad : { R"({"like":"loop.json"})", R"({"like":"none.json"})", R"({"like":"../base.json"})" }) {
+    for (const char *bad : { R"({"like":"loop.json"})", R"({"like":"none.json"})", R"({"like":"../base.json"})",
+                             R"({"like":"base.json","without":["three"]})" }) {
         Reading broken;
         CHECK(!broken.read(bad, folder.path) && !broken.err.empty(), "accepted %s", bad);
     }
+}
+
+void test_a_variant_moves_joints_and_drops_parts() {
+    Folder folder;
+    folder.write("base.json", R"({"materials":{"m":{"color":[1,0,0]}},
+        "skeleton":[{"name":"hip","pos":[0,1,0],"radius":0.3},{"name":"knee_l","parent":"hip","pos":[0.1,0.5,0],"radius":0.2}],
+        "parts":[{"name":"leg","material":"m","shape":{"type":"box"}},{"name":"boot","material":"m","shape":{"type":"box"}}]})");
+    Reading r;
+    CHECK(r.read(R"({"like":"base.json","skeleton":[{"name":"knee_l","pos":[0.1,0.2,0]}],"without":["boot"]})", folder.path), "%s", r.err.c_str());
+    const Skeleton &sk = r.recipe.skeleton;
+    CHECK(sk.joints.size() == 3 && sk.joints[sk.find("knee_r")].pos.y == 0.2, "the knees were not moved");
+    CHECK(sk.joints[sk.find("knee_l")].radius == 0.2 && sk.joints[sk.find("knee_l")].parent == 0, "the knee lost what it did not say itself");
+    CHECK(r.recipe.parts && r.recipe.parts->size() == 1, "the boot is still there");
 }
 
 void test_broken_recipes_are_refused() {
@@ -163,7 +226,10 @@ int main() {
     test_a_needle_has_a_sharp_edge();
     test_a_cutout_reaches_the_surface();
     test_a_plate_with_a_hollow_and_a_round_rim();
+    test_fur_lies_the_way_it_is_combed();
+    test_fur_keeps_clear_of_other_parts();
     test_a_recipe_like_another();
+    test_a_variant_moves_joints_and_drops_parts();
     test_broken_recipes_are_refused();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

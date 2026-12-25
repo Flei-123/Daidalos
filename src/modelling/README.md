@@ -22,6 +22,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `shape_sweep.cpp`, `sweep.hpp` | loft and lathe |
 | `shape_cloth.cpp`, `cloth` | cushions and draped cloth, by simulation |
 | `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth, leaves, cards |
+| `shape_fur.cpp` | tufts out of the skin of other parts; `scatter_element` is the needle, leaf or card it shares with `scatter` |
 | `shape_plate.cpp` | a flat outline with depth and a rounded rim |
 | `recipe_like` | recipes and parts that say only what is different |
 | `texture` | a `.daitex` surface projected onto the body; the only source of patterns |
