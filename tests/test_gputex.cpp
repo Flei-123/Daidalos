@@ -136,6 +136,27 @@ void test_mips() {
           odd.levels.back().h == 1, "37 x 5 has %zu levels", odd.levels.size());
 }
 
+double solid_share(const TextureData &t, size_t level) {
+    size_t solid = 0;
+    const size_t bytes = t.levels[level].size;
+    for (size_t i = 3; i < bytes; i += 4) solid += t.level(level)[i] >= 128;
+    return (double)solid * 4 / (double)bytes;
+}
+
+// Needles two pixels wide, more of them to the right.
+void test_leaves_keep_their_coverage() {
+    std::vector<uint8_t> px((size_t)256 * 256 * 4, 90);
+    for (uint32_t y = 0; y < 256; ++y)
+        for (uint32_t x = 0; x < 256; ++x) px[((size_t)y * 256 + x) * 4 + 3] = (x * 7 + y * 3) % 32 < 3 + x / 32 ? 255 : 0;
+    const TextureData leaves = gputex::build_mips(px.data(), 256, 256, Content::COLOUR);
+    for (size_t level = 1; level < 6; ++level)
+        CHECK(std::fabs(solid_share(leaves, level) - solid_share(leaves, 0)) < 0.08, "level %zu covers %.2f instead of %.2f", level,
+              solid_share(leaves, level), solid_share(leaves, 0));
+    for (size_t i = 3; i < px.size(); i += 4) px[i] = (uint8_t)(i / 4 % 256);
+    const TextureData glow = gputex::build_mips(px.data(), 256, 256, Content::COLOUR);
+    CHECK(glow.level(8)[3] >= 126 && glow.level(8)[3] <= 129, "a soft alpha is only averaged, got %d", glow.level(8)[3]);
+}
+
 void test_compress_whole_pictures() {
     const TextureData rgba = gputex::build_mips(picture(130, 66).data(), 130, 66, Content::COLOUR);
     std::vector<uint8_t> first;
@@ -237,6 +258,7 @@ int main() {
     test_bc7_reads_every_mode();
     test_bc5();
     test_mips();
+    test_leaves_keep_their_coverage();
     test_compress_whole_pictures();
     test_ktx2();
     test_pictures();

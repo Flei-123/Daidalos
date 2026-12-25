@@ -60,6 +60,52 @@ void average_normal(const uint8_t *const from[4], uint8_t *to) {
     for (int c = 0; c < 3; ++c) to[c] = to_byte((n[c] / std::sqrt(square) * 0.5f + 0.5f) * 255.0f);
 }
 
+using Histogram = std::array<size_t, 256>;
+
+const int HALF = 128;                 /* where a cutout is cut, unless its material says otherwise */
+
+Histogram alphas(const uint8_t *rgba, size_t bytes) {
+    Histogram count{};
+    for (size_t i = 3; i < bytes; i += 4) ++count[rgba[i]];
+    return count;
+}
+
+/* Leaves are nearly all there or not there; glass and soft glows are not. */
+bool is_cutout(const Histogram &alpha, size_t pixels) {
+    size_t clear = 0, solid = 0;
+    for (int a = 0; a < 32; ++a) { clear += alpha[(size_t)a]; solid += alpha[(size_t)(255 - a)]; }
+    return clear > 0 && solid > 0 && (clear + solid) * 10 >= pixels * 9;
+}
+
+/* The alpha above which about `share` of the pixels lie, 256 for none. */
+int threshold_for(const Histogram &alpha, size_t pixels, double share) {
+    int best = 256;
+    double miss = share;
+    size_t above = 0;
+    for (int a = 255; a > 0; --a) {
+        above += alpha[(size_t)a];
+        const double off = std::fabs((double)above / (double)pixels - share);
+        if (off < miss) { miss = off; best = a; }
+    }
+    return best;
+}
+
+/* Averaging thins narrow leaves out until none of them passes the cut, and a
+ * tree goes bald in the distance. Every level keeps the share of the first. */
+void keep_coverage(TextureData &t) {
+    const size_t pixels = t.levels[0].size / 4;
+    const Histogram full = alphas(t.level(0), t.levels[0].size);
+    if (!is_cutout(full, pixels)) return;
+    size_t solid = 0;
+    for (int a = HALF; a < 256; ++a) solid += full[(size_t)a];
+    for (size_t i = 1; i < t.levels.size(); ++i) {
+        uint8_t *px = t.level(i);
+        const size_t bytes = t.levels[i].size;
+        const int cut = threshold_for(alphas(px, bytes), bytes / 4, (double)solid / (double)pixels);
+        for (size_t k = 3; k < bytes; k += 4) px[k] = (uint8_t)std::min(255, px[k] * HALF / cut);
+    }
+}
+
 } // namespace
 
 TextureData build_mips(const uint8_t *rgba, uint32_t w, uint32_t h, Content content) {
@@ -87,6 +133,7 @@ TextureData build_mips(const uint8_t *rgba, uint32_t w, uint32_t h, Content cont
             }
         }, 32);
     }
+    if (content == Content::COLOUR) keep_coverage(out);
     return out;
 }
 
