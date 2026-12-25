@@ -13,9 +13,9 @@ layout(set = 0, binding = 0) uniform sampler2D uScene;
 
 layout(push_constant) uniform Push {
     vec4 p0;   // y = vignette, z = grain, w = aberration
-    vec4 p1;   // x = scanlines, y = frame_index (as float), zw = unused
+    vec4 p1;   // x = scanlines, y = frame_index (as float), z = gamma, w = lift
     vec4 p2;   // xyz = flash colour, w = flash amount
-    vec4 p3;   // xy = 1/width, 1/height of the destination
+    vec4 p3;   // xy = 1/width, 1/height of the destination, z = contrast, w = saturation
 } P;
 
 // Deterministic hash. The engine's whole contract is
@@ -32,6 +32,16 @@ float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
     return fract((p3.x + p3.y) * p3.z);
+}
+
+// The grade on display colours; every value is a change and 0 does nothing
+// (include/dai_effects.h). The gamma floor keeps the exponent finite.
+vec3 graded(vec3 c) {
+    c = pow(max(c, 0.0), vec3(1.0 / max(1.0 + P.p1.z, 0.1)));
+    c += P.p1.w * (1.0 - c);
+    c = (c - 0.5) * (1.0 + P.p3.z) + 0.5;
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(vec3(luma), c, 1.0 + P.p3.w), 0.0, 1.0);
 }
 
 void main() {
@@ -72,6 +82,9 @@ void main() {
     // Added, because it is light; here rather than after the vignette so that a flash at the edge of the screen is
     // darkened by the lens like everything else.
     color += P.p2.rgb * P.p2.w;
+
+    // before the lens and the sensor: the grade develops the scene, not the grain
+    if (P.p1.zw != vec2(0.0) || P.p3.zw != vec2(0.0)) color = graded(color);
 
     // ---- vignette ---------------------------------------------------------
     // smoothstep from the middle outwards. The inner edge sits at 0.35 so the

@@ -1,4 +1,5 @@
-// "video <material> <file|folder> [at= offset= speed= end= fps= white= aspect=]"
+// Recordings: "video <material> <file|folder> [at= offset= speed= end= fps= white= aspect=]"
+// on a material, "footage <file|folder> [at= offset= speed= end= fps=]" full screen.
 #include "parse_state.hpp"
 
 #include <cstdio>
@@ -58,6 +59,22 @@ bool statement_video(Parsing &p, const Line &line) {
     for (const Video &other : p.lane().videos)
         if (other.material == video.material) return p.fail("'" + video.material + "' already has a video in this block");
     p.lane().videos.push_back(std::move(video));
+    return true;
+}
+
+bool statement_footage(Parsing &p, const Line &line) {
+    if (!p.shot) return p.fail("'footage' belongs into a shot");
+    if (line.words.size() != 1) return p.fail("footage <file or folder> [at= offset= speed= end= fps=]");
+    if (p.shot->footage) return p.fail("the shot already has footage");
+    if (line.options.count("white") || line.options.count("aspect"))
+        return p.fail("white= and aspect= belong to 'video' on a material");
+    Video video;
+    video.file = line.words[0];
+    video.line = line.number;
+    for (const auto &option : line.options)
+        if (!video_option(p, option.first, option.second, &video)) return false;
+    video.at += p.block_start();
+    p.shot->footage = std::move(video);
     return true;
 }
 

@@ -10,6 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The font loader and its parts, compiled into several targets.
+FONT_SRC="src/dai_font.cpp src/font/*.cpp"
+
 # The whole build, on the terminal AND in build/last_run.log. RUN.md quotes
 # lines out of a run - "ok: N checks, 0 failures" from the drone show suite,
 # the scaling table, the screenshot tool's own log - and a quoted number that
@@ -253,7 +256,7 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_fracture.cpp     -o build/dai_fracture.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_gltf_write.cpp   -o build/dai_gltf_write.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_particles.cpp    -o build/dai_particles.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_font.cpp          -o build/dai_font.o
+    for f in $FONT_SRC; do J $CXX $FLAGS $ARCH -Iinclude -Isrc -c $f -o build/font_$(basename $f .cpp).o; done
     # Vector icons: the SVG rasteriser and the atlas it packs. Same reasoning
     # as the TrueType loader next to it - a few hundred lines instead of a
     # dependency, and icons that are sharp at whatever size the display wants.
@@ -299,7 +302,7 @@ Jwait
            build/dai_terrain_lod.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
-           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \
+           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/font_*.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \
            build/dai_native.o build/dai_native_header.o build/dai_tr.o \
            build/dai_strings.o
     ar rs build/libdaidalos_editor.a build/dai_editor_ui.o build/dai_show_ui.o
@@ -507,7 +510,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_droneshow.cpp \
     $ELIBS -o build/test_droneshow
 Jwait
 ./build/test_droneshow
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp src/dai_font.cpp -o build/test_font
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp $FONT_SRC -o build/test_font
 # The SVG rasteriser: no renderer, no font, no window - it turns text into
 # coverage, so the test reads the coverage back.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp \
@@ -520,7 +523,12 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
 # The film file: parser, curves and averaging, without a renderer.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
-    src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size}.cpp -o build/test_film
+    src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size}.cpp \
+    src/film/title/parse_title.cpp -o build/test_film
+# Titles: layout, painting and what film.check says about them.
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_titles.cpp \
+    src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,check_titles}.cpp \
+    src/film/title/{parse_title,font_cache,layout,motion,mask,paint}.cpp $FONT_SRC -o build/test_titles
 Jwait
 ./build/test_thumb
 if [ "$VK_OK" = "1" ]; then
@@ -559,7 +567,7 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_euler.cpp -o build/test_euler
 Jwait
 ./build/test_euler
 # The HUD, measured through the draw list: no GPU, no window, real coordinates.
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_font.cpp \
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp $FONT_SRC \
     src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp src/dai_strings.cpp \
     src/dai_editor_ui.cpp src/dai_dock.cpp src/dai_show_ui.cpp src/hud/*.cpp \
     build/libdaidalos_model.a $ELIBS -o build/test_hud
@@ -584,18 +592,18 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_fo
     DAI_SHADER_DIR=shaders ./build/test_viewport || { rc=$?; [ "$rc" = 77 ] && echo "   (skipped: no Vulkan device)" || exit $rc; }
     # Windows and the solid texel every rectangle in the interface is drawn
     # with. Needs no renderer: it reads the atlas and the vertices.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_window.cpp src/dai_ui.cpp src/dai_font.cpp \
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_window.cpp src/dai_ui.cpp $FONT_SRC \
         src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_ui_window
     # Text fields: selection, caret, Home/End, Escape - and the resize edges.
     # No renderer: input in, vertices out.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_field.cpp src/dai_ui.cpp src/dai_font.cpp \
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_field.cpp src/dai_ui.cpp $FONT_SRC \
         src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_ui_field
 Jwait
     ./build/test_ui_field
     # Docked panels tile and never overlap - the property the whole layout
     # rewrite exists for.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_dock.cpp src/dai_dock.cpp src/dai_ui.cpp \
-        src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_dock
+        $FONT_SRC src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_dock
 Jwait
     ./build/test_dock
     # A folder is a project: creation, validation, settings round trip.

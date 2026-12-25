@@ -121,9 +121,27 @@ bool bind_target(const std::string &target, Binding *b, std::string *why) {
     return bind_node(target, b, why);
 }
 
+bool names_effect(const std::string &target) { return target.compare(0, 3, "fx.") == 0; }
+
+// The film block's tracks on the scene simply do not reach a footage shot; the
+// shot's own would be a mistake.
+bool only_effects(const Shot &shot, std::string *error) {
+    const auto refuse = [&](const std::string &target, int line) {
+        if (names_effect(target)) return false;
+        *error = "line " + std::to_string(line) + ": a footage shot takes only fx.* tracks, not '" + target + "'";
+        return true;
+    };
+    for (const Track &track : shot.tracks)
+        if (refuse(track.target, track.line)) return false;
+    for (const Pulse &pulse : shot.pulses)
+        if (refuse(pulse.target, pulse.line)) return false;
+    return true;
+}
+
 struct Builder {
     std::vector<Binding> *out;
     std::vector<std::string> targets;
+    bool effects_only = false;      // of a footage shot
 
     Binding *find(const std::string &target) {
         for (size_t i = 0; i < targets.size(); ++i)
@@ -146,12 +164,14 @@ struct Builder {
 
     bool add_lane(const Lane &lane, double shift, std::string *error) {
         for (const Track &track : lane.tracks) {
+            if (effects_only && !names_effect(track.target)) continue;
             Binding *b = get(track.target, track.line, error);
             if (!b) return false;
             b->track = &track;
             b->track_shift = shift;
         }
         for (const Pulse &pulse : lane.pulses) {
+            if (effects_only && !names_effect(pulse.target)) continue;
             Binding *b = get(pulse.target, pulse.line, error);
             if (!b) return false;
             // a pulse needs a number to add to
@@ -208,7 +228,8 @@ std::string Binding::word(double time) const {
 bool bind_shot(const Film &film, const Shot &shot, std::vector<Binding> *out, std::string *error) {
     out->clear();
     Builder builder{ out, {} };
-    // film tracks count from the film's start, their pulses too
+    builder.effects_only = shot.footage.has_value();
+    if (builder.effects_only && !only_effects(shot, error)) return false;
     return builder.add_lane(film, shot.start, error) && builder.add_lane(shot, 0, error) &&
            check_values(*out, error);
 }

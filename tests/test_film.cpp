@@ -82,8 +82,9 @@ void test_parse() {
     CHECK(film.shots[0].pulses.size() == 1 && film.shots[0].pulses[0].times.size() == 2, "pulse on a mark");
     CHECK(film.sounds.size() == 2 && near(film.sounds[0].time, 0.5) && near(film.sounds[1].time, 1.5),
           "sounds in film time");
-    CHECK(film.captions.size() == 1 && film.captions[0].text == "Hello = world # not a comment",
-          "subtitle text as typed: '%s'", film.captions.empty() ? "" : film.captions[0].text.c_str());
+    CHECK(film.titles.size() == 1 && film.titles[0].rows.size() == 1 &&
+              film.titles[0].rows[0] == "Hello = world # not a comment",
+          "title text as typed: '%s'", film.titles.empty() ? "" : film.titles[0].rows[0].c_str());
     CHECK(near(film.tracks[0].keys[1].time, 6), "a global track spans the film");
 }
 
@@ -103,6 +104,42 @@ void test_errors() {
     expect_error("scene s\nshot a 0 2\n zoom 3\n", "unknown statement");
     expect_error("scene s\nshot a 0 2 colour=red\n", "shot options");
     expect_error("scene s\nshot a 0 1.01\nshot b 1.01 1.02\n", "at least one picture");
+}
+
+void test_titles() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("scene s\nstyle default font=f/a.ttf shadow=0.3\nstyle big size=0.2 align=left enter=rise,blur\n"
+                     "shot a 0 2\nshot b 2 6\n"
+                     "  say 1 end style=big pace=0.1 x=0.1 y=0.5;0.4 color=1,0,0 Two\\nrows here\n"
+                     "  say 0 1 size=0:0.1;50%:0.2 x<=1 is text\n", &film, &error), "%s", error.c_str());
+    if (film.titles.size() != 2) return;
+    const Title &t = film.titles[0];
+    CHECK(near(t.start, 3) && near(t.end, 6) && t.rows.size() == 2 && t.rows[1] == "rows here", "rows and times");
+    CHECK(t.style.font == "f/a.ttf" && near(t.style.shadow, 0.3) && t.style.align == Align::LEFT &&
+              t.style.enter.rise && t.style.enter.blur && near(t.style.pace, 0.1), "default, style, own options");
+    CHECK(t.style.y.keys.size() == 2 && near(t.style.y.keys[1].time, 3), "two keys span the title");
+    CHECK(film.titles[1].style.size.keys.size() == 2 && near(film.titles[1].style.size.keys[1].time, 0.5),
+          "timed keys count in the title");
+    CHECK(film.titles[1].rows[0] == "x<=1 is text", "no option: '%s'", film.titles[1].rows[0].c_str());
+}
+
+void test_cuts_and_footage() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("shot a 0 2 fade_in=0.5 from=1,1,1 fade_out=1 to=1,0,0\n  footage parts/a.mp4 offset=1 end=hold\n",
+                     &film, &error), "a footage shot needs no scene: %s", error.c_str());
+    if (film.shots.empty()) return;
+    const Shot &shot = film.shots[0];
+    CHECK(near(shot.fade_in_from[2], 1) && near(shot.fade_out_to[0], 1) && near(shot.fade_out_to[1], 0), "fade colours");
+    CHECK(shot.footage && shot.footage->file == "parts/a.mp4" && near(shot.footage->offset, 1) &&
+              shot.footage->ending == Ending::HOLD && shot.scene.empty(), "footage");
+    expect_error("scene s\nshot a 0 2 from=2,0,0\n", "r,g,b");
+    expect_error("scene s\nfootage a.mp4\nshot a 0 2\n", "into a shot");
+    expect_error("shot a 0 2\n footage a.mp4 white=0.5\n", "material");
+    expect_error("scene s\nshot a 0 2\n say 0 1 algin=left Hi\n", "unknown title option");
+    expect_error("scene s\nshot a 0 2\n say 0 1 style=nope Hi\n", "no style");
+    expect_error("scene s\nshot a 0 2\n say 0 1 color=1,1 Hi\n", "number(s)");
 }
 
 // 0.2 - 0.1 is a hair less than one picture at 10 fps.
@@ -190,8 +227,15 @@ void test_pixels() {
     for (uint8_t v : out) mean += v;
     mean /= (double)out.size();
     CHECK(mean > 20.4 && mean < 20.6, "a tone between two bytes survives as a mix of both, got %.2f", mean);
-    fade(&out, 0);
+    const float none[3] = { 0, 0, 0 }, red[3] = { 1, 0, 0 };
+    fade(&out, 0, none);
     CHECK(out[0] == 0, "faded out");
+    Picture grey(6, 100);
+    fade(&grey, 0, red);
+    CHECK(grey[0] == 255 && grey[1] == 0 && grey[5] == 0, "faded to a colour");
+    grey.assign(6, 100);
+    fade(&grey, 0.5f, red);
+    CHECK(grey[0] >= 177 && grey[0] <= 178 && grey[1] == 50, "half way to a colour: %d %d", grey[0], grey[1]);
 }
 
 const char *const VIDEOS = R"(
@@ -253,6 +297,8 @@ void test_display_size() {
 int main() {
     test_times();
     test_parse();
+    test_titles();
+    test_cuts_and_footage();
     test_errors();
     test_short_shots();
     test_marks();

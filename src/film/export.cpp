@@ -71,7 +71,7 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     Stage stage(film);
     if (!stage.check_names(error)) return false;
     Projector projector(film, stage, what.project);
-    if (!projector.screens().open_all(error)) return false;
+    if (!projector.screens().open_all(error) || !projector.titles().open_all(error)) return false;
     Mix mix;
     if (!mix_film(film, what.project, bank_path(film, what.project), &mix, error)) return false;
     const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;

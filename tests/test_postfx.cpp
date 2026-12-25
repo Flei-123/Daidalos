@@ -434,6 +434,37 @@ int main(int argc, char **argv) {
               "reference - something in the chain leaked into the plain path");
     }
 
+    // ---------------------------------------------------------------- [8]
+    // The colour grade: every value is a change, 0 does nothing.
+    {
+        dai_render_instance orange = inst;
+        orange.color = dai_vec3{ 0.8f, 0.3f, 0.1f };
+        dai_render_postfx(r, nullptr);
+        dai_render_frame(r, &orange, 1);
+        const Frame plain = grab(r);
+        const auto graded = [&](float gamma, float lift, float contrast, float saturation) {
+            dai_postfx fx = base_fx();
+            fx.gamma = gamma; fx.lift = lift; fx.contrast = contrast; fx.saturation = saturation;
+            dai_render_postfx(r, &fx);
+            dai_render_frame(r, &orange, 1);
+            return grab(r);
+        };
+        CHECK(digest(graded(0, 0, 0, 0)) == digest(plain), "[8a] a grade of zeros changes nothing");
+        const uint8_t *p = plain.at(320, 180);
+        const Frame grey = graded(0, 0, 0, -1);
+        const uint8_t *g = grey.at(320, 180);
+        CHECK(g[0] == g[1] && g[1] == g[2], "[8b] saturation -1 leaves colour: %d %d %d", g[0], g[1], g[2]);
+        const Frame bright = graded(1, 0, 0, 0);
+        CHECK(bright.at(320, 180)[1] > p[1] + 15 && bright.at(2, 2)[1] == plain.at(2, 2)[1],
+              "[8c] gamma lifts the middle tones and keeps black: %d -> %d", p[1], bright.at(320, 180)[1]);
+        const Frame lifted = graded(0, 0.2f, 0, 0);
+        CHECK(lifted.at(2, 2)[0] >= 50 && lifted.at(2, 2)[0] <= 52, "[8d] lift raises black: %d", lifted.at(2, 2)[0]);
+        const Frame flat = graded(0, 0, -1, 0);
+        CHECK(flat.at(2, 2)[0] >= 127 && flat.at(320, 180)[0] <= 128, "[8e] contrast -1 is middle grey: %d %d",
+              flat.at(2, 2)[0], flat.at(320, 180)[0]);
+        dai_render_postfx(r, nullptr);
+    }
+
     // ---------------------------------------------------------------- cost
     // The number quoted in docs/POSTFX.md. Not a check - the machine this runs
     // on decides it - but a measurement printed where the run can be read, so

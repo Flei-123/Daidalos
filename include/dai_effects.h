@@ -2,8 +2,8 @@
  *
  * Bloom, light shafts, contact occlusion, traced reflections, spot light shadows, edge smoothing,
  * depth of field and night vision. Everything here works on linear scene light
- * BEFORE the one tone mapping pass; grain, vignette, aberration and
- * scanlines work on the finished picture and live in dai_postfx.
+ * BEFORE the one tone mapping pass; grain, vignette, aberration,
+ * colour grade and scanlines work on the finished picture and live in dai_postfx.
  *
  * Off by default: until a host sets `enabled` the picture is the one the
  * renderer drew before these effects existed. Enabled, every effect left at
@@ -81,6 +81,13 @@ typedef struct dai_effects {
     float aberration;          /* 0..0.01, colour fringes towards the corners  */
 
     float night_vision;        /* 0..1, dark parts lose colour and turn blue   */
+
+    /* Colour grade of the finished picture (dai_postfx). All four are changes:
+     * 0 leaves the picture alone, negative values go the other way. */
+    float gamma;               /* -0.9..3, midtones: brightness to 1/(1+gamma) */
+    float lift;                /* -1..1, raises or sinks the blacks            */
+    float contrast;            /* -1..3, spread around the middle grey         */
+    float saturation;          /* -1..3, -1 is black and white                 */
 } dai_effects;
 
 /* What the renderer will do: no AUTO left, every 0 replaced by its default.

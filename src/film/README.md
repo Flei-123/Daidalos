@@ -8,10 +8,13 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 |---|---|
 | `film.hpp` | the film as data |
 | `parse*.cpp`, `words.cpp`, `time_value.cpp` | the file format; new statements go into the table in `parse.cpp` |
+| `track.hpp` | a value that changes over time, for tracks and title options |
 | `curve.cpp` | keys, easing, pulses |
 | `bindings.cpp` | what a target (`cam.`, `fx.`, `env.`, `<node>.<property>`) means in a scene |
 | `stage.cpp`, `looks.cpp`, `rig.cpp` | the game at a moment: takes, ticks, properties, effects, camera |
-| `projector.cpp`, `pixels.cpp`, `captions.cpp` | pictures: sub frames, fades, dissolves, subtitles |
+| `projector.cpp`, `pixels.cpp` | pictures: sub frames, dissolves, fades |
+| `title/` | titles: `say` and `style`, layout, motion, painting |
+| `footage.cpp` | finished videos and pictures over the whole frame |
 | `screens.cpp`, `display_size.cpp` | recordings on materials: which display shows what (GPU side: `src/rhi_vulkan_display.cpp`) |
 | `video_time.cpp` | which recording picture a film time shows |
 | `video_source.cpp`, `video_file.cpp`, `video_folder.cpp` | one picture at a time out of a video (ffmpeg) or a folder |
@@ -25,11 +28,14 @@ Rules that keep a jump to a moment equal to playing up to it:
 - tracks are written before every tick,
 - a recording's picture comes from the picture's film time, the same for all its
   sub frames,
+- titles are a function of the film time alone and are painted onto the finished
+  picture,
 - a picture never reads the history of another one (no TAA; edges come from
   shifted sub frames).
 
 Writing into the running game goes through `src/game/staging.hpp`, so there is
 one property table for `scene.set`, behaviours and films.
 
-Tests: `tests/test_film.cpp` (format, curves, recording times), `tests/agent_film.py`
+Tests: `tests/test_film.cpp` (format, curves, recording times),
+`tests/test_titles.cpp` (titles and their check), `tests/agent_film.py`
 and `tests/agent_film_video.py` (through `build/dai`, part of `tests/test_agent.py`).
