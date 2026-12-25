@@ -1,0 +1,36 @@
+// Scattered copies (include/dai_scatter.h) for the draw list of a frame.
+#ifndef DAI_RHI_VULKAN_SCATTER_HPP
+#define DAI_RHI_VULKAN_SCATTER_HPP
+
+#include "rhi_vulkan_frame.hpp"
+
+struct dai_scatters;
+
+// Copies that become one draw call: one part of one scatter in one mesh.
+struct ScatterBatch {
+    uint32_t scatter, part, mesh;
+    bool behind;                    // moved away from the sun, see Scatter::shadow_shift()
+    std::vector<uint32_t> places;
+};
+struct ScatterPick {
+    std::vector<ScatterBatch> batches;
+    uint32_t instances = 0;         // room they need in the instance buffer
+};
+
+enum class ScatterView {
+    Camera,         // what the picture or a mirror shows
+    Sun,            // casters, also those between the sun and its box
+    Lamp            // casters inside the view
+};
+
+// `frustum` null: the view takes everything.
+ScatterPick vk_scatter_pick(dai_renderer *r, ScatterView view, const Frustum *frustum);
+// The picture's own pick, which the statistics are about.
+ScatterPick vk_scatter_pick_seen(dai_renderer *r, const Frustum *frustum);
+// Writes the instances behind `*written`, one range per batch. `hash` learns
+// what was drawn, for the cached shadow maps.
+void vk_scatter_append(dai_renderer *r, const ScatterPick &pick, std::vector<DrawRange> *ranges, uint32_t *written,
+                       uint64_t *hash = nullptr);
+void vk_scatter_destroy(dai_renderer *r);
+
+#endif

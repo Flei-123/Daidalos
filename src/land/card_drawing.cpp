@@ -1,0 +1,128 @@
+#include "card_drawing.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace dailand {
+namespace {
+
+const uint32_t FINE = 2;                // samples per pixel and side
+const uint32_t SIDE_LENGTH = PICTURE * FINE;
+
+float to_linear(uint8_t c) {
+    const float s = (float)c / 255.0f;
+    return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
+}
+
+uint8_t to_srgb(float c) {
+    c = std::min(std::max(c, 0.0f), 1.0f);
+    const float s = c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f;
+    return (uint8_t)std::lround(s * 255.0f);
+}
+
+uint8_t to_unorm(float n) { return (uint8_t)std::lround((n * 0.5f + 0.5f) * 255.0f); }
+
+dai_vec3 sum(const dai_vec3 &a, const dai_vec3 &b) { return dai_vec3{ a.x + b.x, a.y + b.y, a.z + b.z }; }
+dai_vec3 times(const dai_vec3 &a, float k) { return dai_vec3{ a.x * k, a.y * k, a.z * k }; }
+
+// To the right in the picture, up in the picture, towards the viewer.
+dai_vec3 seen_from(View view, const dai_vec3 &v) {
+    if (view == FRONT) return v;
+    if (view == SIDE) return dai_vec3{ -v.z, v.y, v.x };
+    return dai_vec3{ v.x, -v.z, v.y };
+}
+
+uint32_t texel(float t) { return (uint32_t)((t - std::floor(t)) * (float)SKIN_PICTURE) % SKIN_PICTURE; }
+
+uint32_t first_sample(float v) { return (uint32_t)std::max(0.0f, std::ceil(v - 0.5f)); }
+uint32_t last_sample(float v) { return (uint32_t)std::min((float)SIDE_LENGTH, std::max(0.0f, std::floor(v + 0.5f))); }
+
+}  // namespace
+
+CardDrawing::CardDrawing(const Reach &reach) : reach_(reach), samples_((size_t)SIDE_LENGTH * SIDE_LENGTH * VIEWS) {}
+
+void CardDrawing::triangle(const Corner corners[3], const Skin &skin) {
+    for (int view = 0; view < VIEWS; ++view) fill((View)view, corners, skin);
+}
+
+CardDrawing::Spot CardDrawing::project(View view, const dai_vec3 &p) const {
+    const float side = (float)SIDE_LENGTH, across = 0.5f * side / reach_.wide, middle = 0.5f * side;
+    const dai_vec3 seen = seen_from(view, p);
+    const float down = view == ABOVE ? middle - seen.y * across : (reach_.high - p.y) / reach_.height() * side;
+    return { middle + seen.x * across, down, seen.z };
+}
+
+void CardDrawing::fill(View view, const Corner c[3], const Skin &skin) {
+    const Spot a = project(view, c[0].position), b = project(view, c[1].position), d = project(view, c[2].position);
+    const float area = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
+    if (std::fabs(area) < 1e-6f) return;
+    const uint32_t x0 = first_sample(std::min({ a.x, b.x, d.x })), x1 = last_sample(std::max({ a.x, b.x, d.x }));
+    const uint32_t y0 = first_sample(std::min({ a.y, b.y, d.y })), y1 = last_sample(std::max({ a.y, b.y, d.y }));
+    for (uint32_t y = y0; y < y1; ++y)
+        for (uint32_t x = x0; x < x1; ++x) {
+            const float px = (float)x + 0.5f, py = (float)y + 0.5f;
+            Weights w;
+            w.b = ((px - a.x) * (d.y - a.y) - (py - a.y) * (d.x - a.x)) / area;
+            w.c = ((b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x)) / area;
+            w.a = 1 - w.b - w.c;
+            if (w.a < 0 || w.b < 0 || w.c < 0) continue;
+            Sample &s = samples_[((size_t)view * SIDE_LENGTH + y) * SIDE_LENGTH + x];
+            const float depth = w.a * a.depth + w.b * b.depth + w.c * d.depth;
+            if (depth > s.depth) shade(view, c, w, skin, depth, &s);
+        }
+}
+
+void CardDrawing::shade(View view, const Corner c[3], const Weights &w, const Skin &skin, float depth, Sample *out) {
+    dai_vec3 color = skin.color;
+    if (!skin.picture.empty()) {
+        const float u = w.a * c[0].u + w.b * c[1].u + w.c * c[2].u, v = w.a * c[0].v + w.b * c[1].v + w.c * c[2].v;
+        const uint8_t *p = &skin.picture[((size_t)texel(v) * SKIN_PICTURE + texel(u)) * 4];
+        if (skin.cutout && p[3] < 128) return;
+        color = dai_vec3{ color.x * to_linear(p[0]), color.y * to_linear(p[1]), color.z * to_linear(p[2]) };
+    }
+    dai_vec3 normal = sum(sum(times(c[0].normal, w.a), times(c[1].normal, w.b)), times(c[2].normal, w.c));
+    normal = seen_from(view, normal);
+    if (normal.z < 0) normal = times(normal, -1);       // the back of a leaf
+    *out = { color, normal, depth };
+}
+
+CardDrawing::Sample CardDrawing::average(uint32_t x, uint32_t y, uint32_t *hits) const {
+    const uint32_t view = x / PICTURE, left = (x % PICTURE) * FINE, top = y * FINE;
+    Sample total;
+    *hits = 0;
+    for (uint32_t i = 0; i < FINE * FINE; ++i) {
+        const Sample &s = samples_[((size_t)view * SIDE_LENGTH + top + i / FINE) * SIDE_LENGTH + left + i % FINE];
+        if (s.depth <= NOTHING) continue;
+        total.color = sum(total.color, s.color);
+        total.normal = sum(total.normal, s.normal);
+        ++*hits;
+    }
+    total.color = times(total.color, 1.0f / (float)std::max(*hits, 1u));
+    const float n = std::sqrt(total.normal.x * total.normal.x + total.normal.y * total.normal.y + total.normal.z * total.normal.z);
+    total.normal = n > 0 ? times(total.normal, 1 / n) : dai_vec3{ 0, 0, 1 };
+    return total;
+}
+
+bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *normal) const {
+    dai_vec3 mean{ 0, 0, 0 };
+    size_t hit = 0;
+    for (const Sample &s : samples_) {
+        if (s.depth <= NOTHING) continue;
+        mean = sum(mean, s.color);
+        ++hit;
+    }
+    if (!hit) return false;
+    mean = times(mean, 1.0f / (float)hit);
+    for (uint32_t y = 0; y < PICTURE; ++y)
+        for (uint32_t x = 0; x < PICTURE * VIEWS; ++x) {
+            uint32_t hits = 0;
+            const Sample s = average(x, y, &hits);
+            // Around the model lies its mean colour: filtering at the edge finds no black.
+            const dai_vec3 &c = hits ? s.color : mean;
+            for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), (uint8_t)(255 * hits / (FINE * FINE)) }) color->push_back(v);
+            for (uint8_t v : { to_unorm(s.normal.x), to_unorm(s.normal.y), to_unorm(s.normal.z), (uint8_t)255 }) normal->push_back(v);
+        }
+    return true;
+}
+
+}  // namespace dailand

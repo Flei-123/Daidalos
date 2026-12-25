@@ -224,6 +224,7 @@ dai_result dai_render_material_surface(dai_renderer *r, dai_material mat, dai_ma
         { m.p.emissive[0] * glow[0], m.p.emissive[1] * glow[1], m.p.emissive[2] * glow[2] },
         m.p.scalars[0] * orm[2], m.p.scalars[1] * orm[1], base[3], m.p.base_color[3] > 0.0f,
         m.p.scalars[3],
+        { m.p.base_color[0], m.p.base_color[1], m.p.base_color[2] },
     };
     return DAI_OK;
 }

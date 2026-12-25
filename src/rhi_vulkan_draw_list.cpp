@@ -1,6 +1,6 @@
 // Frustum culling, level of detail and draw call ordering.
 
-#include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_scatter.hpp"
 
 #include <algorithm>
 
@@ -74,17 +74,47 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::
     append(r, inst, drawn, order, ranges, written, hash);
 }
 
+bool draws_shadow_view(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
+    if (view < DAI_SHADOW_CASCADES) return view < r->cascades;
+    return view == DAI_RAIN_VIEW ? shadow.rain : view < DAI_SHADOW_CASCADES + shadow.spots;
+}
+
+// The scattered copies of every section, picked before any is written: the
+// buffer has to hold all of them.
+struct Scattered {
+    ScatterPick shadow[DAI_SHADOW_VIEWS], color, mirror;
+    uint32_t instances = 0;
+};
+
+Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Mat4 *mirror) {
+    Scattered s;
+    if (!r->scatters) return s;
+    for (uint32_t v = 0; r->shadows && v < DAI_SHADOW_VIEWS; ++v) {
+        if (!draws_shadow_view(r, shadow, v)) continue;
+        const Frustum view(shadow.viewproj[v]);
+        s.shadow[v] = vk_scatter_pick(r, v < DAI_SHADOW_CASCADES ? ScatterView::Sun : ScatterView::Lamp, &view);
+        s.instances += s.shadow[v].instances;
+    }
+    const Frustum camera(vk_camera_viewproj(r, vk_view_aspect(r)));
+    s.color = vk_scatter_pick_seen(r, r->culling && !r->view2_active ? &camera : nullptr);
+    if (mirror) {
+        const Frustum mirrored(*mirror);
+        s.mirror = vk_scatter_pick(r, ScatterView::Camera, &mirrored);
+    }
+    s.instances += s.color.instances + s.mirror.instances;
+    return s;
+}
+
 // Each shadow view draws only what can reach it: the near cascade covers a few
 // metres and would otherwise transform the whole forest.
 void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
-                    const std::vector<uint32_t> &casters, const ShadowSetup &shadow, DrawList *out,
-                    uint32_t *written) {
+                    const std::vector<uint32_t> &casters, const ShadowSetup &shadow, const Scattered &scattered,
+                    DrawList *out, uint32_t *written) {
     std::vector<uint32_t> inside;
     inside.reserve(casters.size());
     for (uint32_t v = 0; v < DAI_SHADOW_VIEWS; ++v) {
-        if (v == DAI_RAIN_VIEW ? !shadow.rain : v >= DAI_SHADOW_CASCADES + shadow.spots) continue;
+        if (!draws_shadow_view(r, shadow, v)) continue;
         const bool sun = v < DAI_SHADOW_CASCADES;
-        if (sun && v >= r->cascades) continue;
         const Frustum view(shadow.viewproj[v]);
         inside.clear();
         for (uint32_t i : casters) {
@@ -95,6 +125,7 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
         }
         out->caster_hash[v] = kHashSeed;
         append_sorted(r, inst, drawn, inside, &out->shadow[v], written, &out->caster_hash[v]);
+        vk_scatter_append(r, scattered.shadow[v], &out->shadow[v], written, &out->caster_hash[v]);
     }
 }
 
@@ -105,7 +136,8 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     // The stream holds one section per shadow view, the colour section and
     // the mirrored one - worst case every instance in each of them.
     const uint32_t sections = r->cascades + shadow.spots + (shadow.rain ? 1 : 0) + (mirror ? 2 : 1);
-    const size_t bytes = (size_t)count * sections * sizeof(dai_render_instance);
+    const Scattered scattered = pick_scattered(r, shadow, mirror);
+    const size_t bytes = ((size_t)count * sections + scattered.instances) * sizeof(dai_render_instance);
     if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
 
     std::vector<uint32_t> drawn(count);
@@ -118,13 +150,14 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     casters.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
         if (!(inst[i].flags & DAI_RI_NO_SHADOW) && !is_glass(r, inst[i])) casters.push_back(i);
-    out->casters = (uint32_t)casters.size();
+    out->casters = (uint32_t)casters.size() + scattered.instances;
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
-    if (r->shadows) append_casters(r, inst, drawn, casters, shadow, out, &written);
+    if (r->shadows) append_casters(r, inst, drawn, casters, shadow, scattered, out, &written);
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
     append_sorted(r, inst, drawn, visible, &out->color, &written);
+    vk_scatter_append(r, scattered.color, &out->color, &written);
     append(r, inst, drawn, glass, &out->glass, &written);
     if (!mirror) return true;
     const Frustum frustum(*mirror);
@@ -133,5 +166,6 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
         if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])) && !is_glass(r, inst[i]))
             mirrored.push_back(i);
     append_sorted(r, inst, drawn, mirrored, &out->mirror, &written);
+    vk_scatter_append(r, scattered.mirror, &out->mirror, &written);
     return true;
 }

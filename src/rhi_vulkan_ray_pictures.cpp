@@ -40,14 +40,6 @@ uint32_t room_for(size_t layers) {
     return room;
 }
 
-bool can_copy(const dai_renderer *r, const TextureEntry &t) {
-    if (!t.image) return false;
-    VkFormatProperties p{};
-    vkGetPhysicalDeviceFormatProperties(r->phys, t.format, &p);
-    const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-    return (p.optimalTilingFeatures & need) == need;
-}
-
 bool make_room(dai_renderer *r, dai_ray_pictures *p, uint32_t layers) {
     ImageSpec spec;
     spec.type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
@@ -126,7 +118,7 @@ void vk_ray_pictures_destroy(dai_renderer *r, dai_ray_pictures *p) {
 
 void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, std::vector<dai_texture> wanted) {
     wanted.erase(std::remove_if(wanted.begin(), wanted.end(),
-                                [&](dai_texture t) { return !can_copy(r, r->textures[t]); }), wanted.end());
+                                [&](dai_texture t) { return !vk_can_shrink(r, r->textures[t]); }), wanted.end());
     // Copies are small where they are many. What a reflection shows must not depend on
     // what was drawn before (a film may start anywhere), so with fewer they grow again.
     const uint32_t enough = room_for(wanted.size());

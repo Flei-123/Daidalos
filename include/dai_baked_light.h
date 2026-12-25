@@ -63,8 +63,13 @@ typedef struct dai_material_surface {
     float    coverage;                        /* share that alpha testing leaves  */
     int      cutout;                          /* it is alpha tested               */
     float    transparency;
+    dai_vec3 color;                           /* albedo without its map           */
 } dai_material_surface;
 DAI_API dai_result dai_render_material_surface(dai_renderer *r, dai_material m, dai_material_surface *out);
+/* Its base colour map alone, shrunk to size x size: sRGB, RGBA8, row by row.
+ * DAI_ERR_NOT_FOUND for a material whose colour is not in a picture on the UV
+ * set; dai_render_material_surface knows that one. Waits for the GPU. */
+DAI_API dai_result dai_render_material_picture(dai_renderer *r, dai_material m, uint32_t size, uint8_t *rgba);
 
 #ifdef __cplusplus
 }

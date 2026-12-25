@@ -18,6 +18,8 @@ bool vk_image_create(dai_renderer *r, const ImageSpec &spec, Image *out);
 // Level 0 of every layer, tightly packed. Leaves the image ready to be sampled.
 bool vk_image_fill(dai_renderer *r, const ImageSpec &spec, const Image &image, const void *bytes, size_t size);
 void vk_image_destroy(dai_renderer *r, Image *image);
+// Whether this GPU can blit the texture into an image of another size.
+bool vk_can_shrink(const dai_renderer *r, const TextureEntry &texture);
 // Smooth within and between levels, clamped at the top and bottom edge.
 VkSampler vk_smooth_sampler(dai_renderer *r, VkSamplerAddressMode sideways = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
 

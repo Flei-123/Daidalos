@@ -8,6 +8,7 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
@@ -304,6 +305,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_area_lamps_destroy(r);
         vk_rays_destroy(r);
         vk_terrain_destroy(r);
+        vk_scatter_destroy(r);
         if (r->layout) vkDestroyPipelineLayout(r->dev, r->layout, nullptr);
         vk_frames_destroy(r);
         if (r->dsl) vkDestroyDescriptorSetLayout(r->dev, r->dsl, nullptr);

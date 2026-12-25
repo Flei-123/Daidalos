@@ -69,6 +69,14 @@ void vk_one_shot_submit(dai_renderer *r, VkCommandBuffer cb) {
     vkFreeCommandBuffers(r->dev, r->pool, 1, &cb);
 }
 
+bool vk_can_shrink(const dai_renderer *r, const TextureEntry &texture) {
+    if (!texture.image) return false;
+    VkFormatProperties p{};
+    vkGetPhysicalDeviceFormatProperties(r->phys, texture.format, &p);
+    const VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    return (p.optimalTilingFeatures & need) == need;
+}
+
 // Only used outside a frame, where waiting for everything costs nothing.
 void vk_image_transition(VkCommandBuffer cb, VkImage image, VkImageLayout from, VkImageLayout to) {
     VkImageMemoryBarrier2 b{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };

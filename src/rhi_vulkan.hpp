@@ -186,6 +186,7 @@ struct LitPicture {
 };
 
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
+struct dai_scatters;  // src/rhi_vulkan_scatter.cpp
 struct dai_water;     // src/rhi_vulkan_water.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
 struct dai_scene_effects;   // src/rhi_vulkan_effects.cpp
@@ -337,6 +338,7 @@ struct dai_renderer {
     float    lod_bias = 1.0f;
     int      quality = DAI_QUALITY_MEDIUM;
     dai_terrain *terrain = nullptr;
+    dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
     bool water_on = false;
@@ -512,6 +514,18 @@ void vk_timing_destroy(dai_renderer *r, GpuTimer *timer);
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
 // World space radius of the sphere around the instance's origin that holds it.
 float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
+// How big something is in the first view, and the level of detail that asks for.
+class LodRule {
+public:
+    explicit LodRule(const dai_renderer *r);
+    float distance(const dai_vec3 &at) const;
+    // The share of the view's height a sphere covers from this far away.
+    float share(float radius, float distance) const;
+    uint32_t level(const MeshEntry &mesh, float share) const;       // 0 = the full mesh
+    float bias;                 // shares count as smaller by this factor
+private:
+    float eye_[3], ortho_, tan_half_;
+};
 // The mesh slot to draw for this instance as seen by the first view.
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in);
 

@@ -47,24 +47,35 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
     return mesh_radius(r, in) * (in.joint_count ? kSkinnedRadiusScale : 1.0f);
 }
 
+LodRule::LodRule(const dai_renderer *r)
+    // low quality drops to coarser levels twice as early
+    : bias(r->lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
+      ortho_(r->ortho_size), tan_half_(tanf(r->fov * 3.14159265f / 360.0f)) {}
+
+float LodRule::distance(const dai_vec3 &at) const {
+    const float dx = at.x - eye_[0], dy = at.y - eye_[1], dz = at.z - eye_[2];
+    return sqrtf(dx * dx + dy * dy + dz * dz);
+}
+
+float LodRule::share(float radius, float distance) const {
+    return radius / fmaxf(ortho_ > 0.0f ? ortho_ : distance * tan_half_, 1e-4f);
+}
+
+uint32_t LodRule::level(const MeshEntry &mesh, float share) const {
+    uint32_t level = 0;
+    while (level < mesh.lod_count && share < mesh.lod_screen[level] * bias) ++level;
+    return level;
+}
+
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
-    uint32_t mesh = in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX;
+    const uint32_t mesh = in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX;
     const MeshEntry &e = r->meshes[mesh];
     if (!e.lod_count) return mesh;
-
-    float view_half = r->ortho_size;
-    if (view_half <= 0.0f) {
-        float dx = in.position.x - r->eye[0], dy = in.position.y - r->eye[1], dz = in.position.z - r->eye[2];
-        view_half = sqrtf(dx * dx + dy * dy + dz * dz) * tanf(r->fov * 3.14159265f / 360.0f);
-    }
+    const LodRule rule(r);
     // the rest pose, not the culling radius: that one would keep a skinned
     // mesh at full detail four times too far
-    float screen = mesh_radius(r, in) / fmaxf(view_half, 1e-4f);
-    // low quality drops to coarser levels twice as early
-    float bias = r->lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f);
-    for (uint32_t i = 0; i < e.lod_count && screen < e.lod_screen[i] * bias; ++i)
-        mesh = e.lod_mesh[i];
-    return mesh;
+    const uint32_t level = rule.level(e, rule.share(mesh_radius(r, in), rule.distance(in.position)));
+    return level ? e.lod_mesh[level - 1] : mesh;
 }
 
 extern "C" {
