@@ -16,7 +16,10 @@ MCP), the editor's About panel and the Windows file properties show it.
 2. `tools/release/release.sh candidate` - pushes tag `v<version>`. CI tests,
    builds Windows, packages and creates a GitHub **pre-release**.
 3. Try exactly those files on a Windows machine: start the editor with a scene,
-   `dai.exe render.shot`, update an old editor (below).
+   `dai.exe render.shot`, update an old editor (below). Until step 4 the live
+   server still offers the previous build, so a candidate editor would swap
+   itself back to it: first put `<editor>.version` next to it, holding the live
+   `sha256`.
 4. `tools/release/release.sh publish` - pushes tag `publish-v<version>`; the
    pre-release becomes the latest release.
 5. Within 5 minutes the download host serves it and installed editors update at
