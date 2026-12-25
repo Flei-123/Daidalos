@@ -1,6 +1,9 @@
 #include "card_drawing.hpp"
 
+#include "dai_parallel.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace dailand {
@@ -11,9 +14,17 @@ const uint32_t SIDE_LENGTH = PICTURE * FINE;
 const uint32_t SHOWN = 8;               // samples per side that become one pixel where cards are seen
 const float LEAST_STRAY = 0.05f;        // 0 would mean no foliage
 
+// Looked up: every sample of every leaf asks.
 float to_linear(uint8_t c) {
-    const float s = (float)c / 255.0f;
-    return s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
+    static const std::array<float, 256> TABLE = [] {
+        std::array<float, 256> table{};
+        for (size_t i = 0; i < table.size(); ++i) {
+            const float s = (float)i / 255.0f;
+            table[i] = s <= 0.04045f ? s / 12.92f : std::pow((s + 0.055f) / 1.055f, 2.4f);
+        }
+        return table;
+    }();
+    return TABLE[c];
 }
 
 uint8_t to_srgb(float c) {
@@ -43,8 +54,18 @@ uint32_t last_sample(float v) { return (uint32_t)std::min((float)SIDE_LENGTH, st
 
 CardDrawing::CardDrawing(const Reach &reach) : reach_(reach), samples_((size_t)SIDE_LENGTH * SIDE_LENGTH * VIEWS) {}
 
-void CardDrawing::triangle(const Corner corners[3], const Skin &skin) {
-    for (View view = 0; view < VIEWS; ++view) fill(view, corners, skin);
+void CardDrawing::draw(const std::vector<Piece> &pieces) {
+    daipar::for_rows((int)VIEWS, [&](int view) {
+        for (const Piece &piece : pieces) draw((View)view, piece);
+    }, 1);
+}
+
+void CardDrawing::draw(View view, const Piece &piece) {
+    for (size_t i = 0; i + 2 < piece.indices.size(); i += 3) {
+        const Corner corners[3] = { piece.corners[piece.indices[i]], piece.corners[piece.indices[i + 1]],
+                                    piece.corners[piece.indices[i + 2]] };
+        fill(view, corners, piece.skin);
+    }
 }
 
 CardDrawing::Spot CardDrawing::project(View view, const dai_vec3 &p) const {
@@ -131,7 +152,12 @@ bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *norm
     }
     if (!hit) return false;
     mean = times(mean, 1.0f / (float)hit);
-    for (uint32_t y = 0; y < PICTURE; ++y)
+    const size_t row = (size_t)PICTURE * VIEWS * 4;
+    color->resize(row * PICTURE);
+    normal->resize(row * PICTURE);
+    daipar::for_rows((int)PICTURE, [&](int line) {
+        const uint32_t y = (uint32_t)line;
+        uint8_t *shown = &(*color)[row * y], *facing = &(*normal)[row * y];
         for (uint32_t x = 0; x < PICTURE * VIEWS; ++x) {
             uint32_t hits = 0;
             Sample s = average(x / PICTURE, (x % PICTURE) * FINE, y * FINE, FINE, &hits);
@@ -140,9 +166,10 @@ bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *norm
             // Around the model lies its mean colour: filtering at the edge finds no black.
             const dai_vec3 &c = hits ? s.color : mean;
             const uint8_t there = (uint8_t)(255 * hits / (FINE * FINE));
-            for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), there }) color->push_back(v);
-            for (uint8_t v : { to_unorm(s.normal.x), to_unorm(s.normal.y), to_unorm(s.normal.z), (uint8_t)255 }) normal->push_back(v);
+            for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), there }) *shown++ = v;
+            for (uint8_t v : { to_unorm(s.normal.x), to_unorm(s.normal.y), to_unorm(s.normal.z), (uint8_t)255 }) *facing++ = v;
         }
+    });
     return true;
 }
 

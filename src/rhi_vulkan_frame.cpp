@@ -91,14 +91,18 @@ void begin_scene_pass(dai_renderer *r) {
     vkCmdBeginRendering(r->cmd, &ri);
 }
 
-// What is cut out or fades finds its holes while it is lit, so its depth cannot
-// be known beforehand.
-enum class Part { All, Solid, CutOut };
+// What is cut out or fades has to find its holes before its depth is known. For a
+// card that is cheap and saves lighting every card behind it; the leaves of a tree
+// close by cost more in triangles than they save, those are drawn once.
+enum class Part { All, Solid, Card, CutOut };
+const uint32_t CARD_TRIANGLES = 32;
 
 bool belongs_to(const dai_renderer *r, const DrawRange &g, Part part) {
     const bool cut_out = g.fading || r->materials[g.material].p.base_color[3] > 0.0f ||
                          r->materials[g.material].p.detail[3] > 0.0f;
-    return part == Part::All || cut_out == (part == Part::CutOut);
+    if (part == Part::All) return true;
+    if (!cut_out) return part == Part::Solid;
+    return part == (r->meshes[g.mesh].index_count <= CARD_TRIANGLES * 3 ? Part::Card : Part::CutOut);
 }
 
 // The code a material needs. Without maps the ways to read them mean nothing.
@@ -190,6 +194,7 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         if (!vk_set_view_rect(r, view)) continue;
         bind_view(r, (uint32_t)view * r->ubo_stride);
         draw_meshes(r, r->pipe_depth, draws.color, Part::Solid);
+        draw_meshes(r, r->pipe_holes, draws.color, Part::Card);
     }
     vk_timing_mark(r, "depth");
     for (int view = 0; view < vk_view_count(r); ++view) {
@@ -197,7 +202,8 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         uint32_t dyn = (uint32_t)view * r->ubo_stride;
         vk_terrain_draw(r, TerrainView::Camera, -1, dyn);
         bind_view(r, dyn);
-        draw_meshes(r, r->pipe_solid, draws.color, Part::Solid);
+        draw_meshes(r, r->pipe_known, draws.color, Part::Solid);
+        draw_meshes(r, r->pipe_known, draws.color, Part::Card);
         draw_meshes(r, r->pipe_mesh, draws.color, Part::CutOut);
         draw_sky(r);
         vk_water_draw(r, dyn, mirrored && view == 0);

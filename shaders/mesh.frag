@@ -38,6 +38,7 @@ layout(location = 0) out vec4 outColor;
 #include "include/wet.glsl"
 
 layout(constant_id = 15) const bool PATTERN = false;     // set per pipeline, see ScenePassBits
+layout(constant_id = 16) const bool ONLY_HOLES = false;
 #include "include/fade.glsl"
 
 const uint FLAG_CHECKER = 2u;
@@ -64,6 +65,7 @@ void main() {
     else if (M.base_color.w > 0.0 && base.a < M.base_color.w) discard;
     if (seen == 0) discard;
     gl_SampleMask[0] = seen;
+    if (ONLY_HOLES) return;
     if (MAPS && M.detail.y > 0.0) base.rgb *= TRIPLANAR ? detail_brightness(places) : place.detail.z;
 
     if ((vFlags & FLAG_CHECKER) != 0u) {

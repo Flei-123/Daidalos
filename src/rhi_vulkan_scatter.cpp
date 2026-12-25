@@ -16,7 +16,7 @@ const float SPREAD = 0.3f;
 // What the water shows counts as that much farther away.
 const float MIRROR_COARSER = 2.0f;
 // The far part takes over below this share of the picture's height.
-const float FAR_SCREEN = 0.12f;
+const float FAR_SCREEN = 0.14f;
 // The eye stands between two views of the far part: this share of the way from one to
 // the next both are drawn.
 const float VIEW_FADE = 0.35f;

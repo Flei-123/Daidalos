@@ -63,7 +63,7 @@ def add_dawn(lake):
                     "sky.cloudDrift": [0.012, 0, 0.004], "sky.cloudChange": 0.004,
                     "sky.stars": 1.6, "sky.starsUp": 0.23})
     lake.add("Air", kind="air", position=[0, WATER_LEVEL, 0],
-             props={"air.haze": 0.0001, "air.hazeColor": [0.018, 0.040, 0.130], "air.sunwardColor": [0.130, 0.095, 0.215],
+             props={"air.haze": 0.0001, "air.hazeColor": [0.066, 0.124, 0.278], "air.sunwardColor": [0.248, 0.212, 0.351],
                     "air.toward": [0, 0, -1], "air.banks": 1, "air.bankSize": 77, "air.drift": [1.6, 0, -0.4]})
 
 

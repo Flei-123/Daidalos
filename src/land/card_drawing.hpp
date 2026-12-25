@@ -31,6 +31,12 @@ struct Corner {
     float u, v;
 };
 
+struct Piece {
+    std::vector<Corner> corners;
+    std::vector<uint32_t> indices;      // three per triangle
+    Skin skin;
+};
+
 // Where the model reaches: its height and how far from its axis.
 struct Reach {
     float low = 1e30f, high = -1e30f, wide = 0;
@@ -46,7 +52,7 @@ const uint32_t SLICES = 8;
 class CardDrawing {
 public:
     explicit CardDrawing(const Reach &reach);
-    void triangle(const Corner corners[3], const Skin &skin);
+    void draw(const std::vector<Piece> &pieces);
     // The views side by side, RGBA8: colour (sRGB) whose alpha is the share of a pixel
     // that is covered, and the normals as a tangent space map. false: no sample was hit.
     bool finish(std::vector<uint8_t> *color, std::vector<uint8_t> *normal) const;
@@ -68,6 +74,7 @@ private:
     static constexpr float NOTHING = -1e30f;
 
     Spot project(View view, const dai_vec3 &p) const;
+    void draw(View view, const Piece &piece);
     void fill(View view, const Corner c[3], const Skin &skin);
     static void shade(View view, const Corner c[3], const Weights &w, const Skin &skin, float depth, Sample *out);
     // Of the `side` x `side` samples at x, y; its normal has not the length 1.

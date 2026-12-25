@@ -245,8 +245,9 @@ enum ScenePassBits : uint32_t {
     SCENE_DETAILED_GROUND = 1 << 14,    // broken rock and all maps of the layers (shaders/terrain.frag)
     SCENE_PATTERN      = 1 << 15,   // drawn in a share of the samples: levels of detail that change, foliage
                                     // far away (shaders/include/fade.glsl)
+    SCENE_ONLY_HOLES   = 1 << 16,   // the depth of what is cut out, nothing is lit (shaders/mesh.frag)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 16;
+const uint32_t SCENE_PASS_BIT_COUNT = 17;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -320,10 +321,10 @@ struct dai_renderer {
     VkDescriptorSetLayout dsl = VK_NULL_HANDLE;
     VkDescriptorPool dpool = VK_NULL_HANDLE;
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    // Solid meshes go through depth and solid; mesh does both at once, for what
-    // has holes and for the mirrored view.
-    ScenePipeline *pipe_depth = nullptr, *pipe_solid = nullptr, *pipe_mesh = nullptr, *pipe_glass = nullptr,
-                  *pipe_sky = nullptr, *pipe_particle = nullptr, *pipe_rain = nullptr;
+    // Meshes whose depth goes first pass through depth, or holes when they are cut
+    // out, and then known; mesh does both at once, for the rest and the mirrored view.
+    ScenePipeline *pipe_depth = nullptr, *pipe_holes = nullptr, *pipe_known = nullptr, *pipe_mesh = nullptr,
+                  *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr, *pipe_rain = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE, pipe_shadow_fading = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something

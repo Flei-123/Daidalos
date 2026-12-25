@@ -5,6 +5,7 @@
 #include "dai_gltf.h"
 #include "dai_modelling.h"
 #include "modelling/asset.hpp"
+#include "modelling/levels.hpp"
 #include "modelling/shapes.hpp"
 #include "modelling/simplify.hpp"
 #include "modelling/thin_out.hpp"
@@ -156,6 +157,30 @@ void test_thin_out() {
     size_t at_the_end = 0;
     for (const V3 &p : coarse.pos) at_the_end += p.x > count * 0.09;
     CHECK(at_the_end >= 24, "the small needles at the end are gone: %zu vertices left", at_the_end);
+}
+
+/* Cards of leaves a fifth of the crown long: too large to be needles, too simple to
+ * be collapsed. Coarser levels leave cards out and never grow one past the crown. */
+void test_thin_out_cards() {
+    const int count = 300;
+    TriMesh crown;
+    for (int i = 0; i < count; ++i) {
+        const double turn = i * 2.4, up = 8.0 * i / count;
+        const V3 at = v3(3 * std::cos(turn), up, 3 * std::sin(turn));
+        TriMesh card;
+        card.pos = { at, add(at, v3(1.5, 0, 0)), add(at, v3(1.5, 1.5, 0)), add(at, v3(0, 1.5, 0)) };
+        card.nrm.assign(4, v3(0, 0, 1));
+        card.idx = { 0, 1, 2, 0, 2, 3 };
+        append(crown, card);
+    }
+    const TriMesh coarse = coarser(crown, 60);
+    CHECK(coarse.triangle_count() <= 60 && coarse.triangle_count() >= 56, "%zu triangles kept, wanted 60",
+          coarse.triangle_count());
+    V3 lo, hi, coarse_lo, coarse_hi;
+    bounds(crown, &lo, &hi);
+    bounds(coarse, &coarse_lo, &coarse_hi);
+    const double grown = length(sub(coarse_hi, coarse_lo)) / length(sub(hi, lo));
+    CHECK(grown < 1.35 && grown > 0.9, "the crown changed its size by a factor of %.2f", grown);
 }
 
 /* A quad facing +z whose u or v axis runs upward, baked with a height that
@@ -332,6 +357,7 @@ int main() {
     test_check_finds_defects();
     test_simplify();
     test_thin_out();
+    test_thin_out_cards();
     test_normal_map_convention();
     test_model_skin_and_clips();
     test_same_recipe_same_bytes();

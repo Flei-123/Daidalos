@@ -86,9 +86,14 @@ bool build_world(dai_renderer *r) {
     PipelineSpec depth = mesh;
     depth.frag = nullptr;
     depth.blend = Blend::DepthOnly;
-    PipelineSpec solid = mesh;
-    solid.depth_write = false;
-    solid.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
+    PipelineSpec holes = mesh;
+    holes.blend = Blend::DepthOnly;
+    holes.pass = SCENE_ONLY_HOLES;
+    // Equal, not less: a hole keeps the depth of what is seen through it, and what
+    // is cut out would be lit there after all.
+    PipelineSpec known = mesh;
+    known.depth_write = false;
+    known.depth_op = VK_COMPARE_OP_EQUAL;
 
     PipelineSpec glass = mesh;
     glass.blend = Blend::Premultiplied;
@@ -99,11 +104,12 @@ bool build_world(dai_renderer *r) {
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
                          SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN;
     r->pipe_depth = vk_create_scene_pipeline(r, depth, 0);
-    r->pipe_solid = vk_create_scene_pipeline(r, solid, lit);
+    r->pipe_holes = vk_create_scene_pipeline(r, holes, SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN);
+    r->pipe_known = vk_create_scene_pipeline(r, known, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_AIR);
-    return r->pipe_depth && r->pipe_solid && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
+    return r->pipe_depth && r->pipe_holes && r->pipe_known && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
            vk_build_pipeline(r, shadow, &r->pipe_shadow) && vk_build_pipeline(r, shadow_fading, &r->pipe_shadow_fading);
 }
 

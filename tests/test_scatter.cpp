@@ -8,9 +8,12 @@
 //   [4] the card looks like the model from every side and height: colour and coverage,
 //       with holes smaller than a pixel, alone and in a wood
 //   [5] copies cast shadows, and one that is gone draws nothing
+//   [6] the card is the same however many cores draw it
 
 #include "dai_baked_light.h"
 #include "dai_scatter.h"
+#include "dai_parallel.hpp"
+#include "land/card_drawing.hpp"
 #include "land/far_card.hpp"
 
 #include <algorithm>
@@ -267,7 +270,29 @@ static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &pa
     }
 }
 
+static std::vector<uint8_t> card_drawn_by(unsigned workers) {
+    dailand::Piece piece;
+    for (uint32_t i = 0; i < 300; ++i) {
+        const float turn = (float)i * 2.4f, up = (float)i * 0.01f, x = std::cos(turn), z = std::sin(turn);
+        for (const dai_vec3 &p : { dai_vec3{ x, up, z }, dai_vec3{ x * 0.6f, up, z * 0.6f }, dai_vec3{ x, up + 0.3f, z } }) {
+            piece.indices.push_back((uint32_t)piece.corners.size());
+            piece.corners.push_back({ p, { x, 0, z }, 0, 0 });
+        }
+    }
+    dailand::Reach reach;
+    reach.low = 0; reach.high = 3.3f; reach.wide = 1;
+    daipar::set_workers(workers);
+    dailand::CardDrawing drawing(reach);
+    drawing.draw({ piece });
+    std::vector<uint8_t> color, normal;
+    CHECK(drawing.finish(&color, &normal), "nothing drawn by %u workers", workers);
+    daipar::set_workers(0);
+    color.insert(color.end(), normal.begin(), normal.end());
+    return color;
+}
+
 int main() {
+    CHECK(card_drawn_by(1) == card_drawn_by(8), "the card depends on the number of cores");
     char err[256] = { 0 };
     const dai_render_desc desc{ W, H, 0, 1024, 0, 0 };
     dai_renderer *r = dai_render_create(&desc, err, sizeof(err));

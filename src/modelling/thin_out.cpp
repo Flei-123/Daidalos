@@ -10,6 +10,10 @@ namespace daimodel {
 namespace {
 
 const double kTinyShare = 0.1;      /* of the mesh diagonal */
+/* A folded card of leaves has no edge to collapse either, so it counts as tiny up
+ * to a larger size; grown for a coarser level it may take that share as well. */
+const size_t kCardTriangles = 4;
+const double kCardShare = 0.35;
 /* A level with 1/n of the needles is seen from n times as far, so there they may
  * grow by more than its square root; this only stops odd meshes. */
 const double kMaxEnlargement = 6;
@@ -17,6 +21,7 @@ const double kMaxEnlargement = 6;
 struct Piece {
     std::vector<uint32_t> triangles;
     V3                    lo, hi;
+    double                size = 0;     /* share of the mesh diagonal */
     bool                  tiny = false;
 };
 
@@ -53,8 +58,12 @@ std::vector<Piece> pieces_of(const TriMesh &m) {
     }
     V3 lo, hi;
     bounds(m, &lo, &hi);
-    const double limit = length(sub(hi, lo)) * kTinyShare;
-    for (Piece &p : pieces) p.tiny = length(sub(p.hi, p.lo)) < limit;
+    const double diagonal = length(sub(hi, lo));
+    for (Piece &p : pieces) {
+        const double share = p.triangles.size() <= kCardTriangles ? kCardShare : kTinyShare;
+        p.size = length(sub(p.hi, p.lo)) / diagonal;
+        p.tiny = p.size < share;
+    }
     return pieces;
 }
 
@@ -105,7 +114,7 @@ TriMesh thin_out(const TriMesh &m, size_t target_triangles) {
         due += share;
         if (due < 1) continue;
         due -= 1;
-        add_piece(out, m, p, scale);
+        add_piece(out, m, p, std::min(scale, std::max(1.0, kCardShare / p.size)));
     }
     return out;
 }

@@ -36,12 +36,6 @@ Skin skin_of(dai_renderer *r, dai_material material) {
     return skin;
 }
 
-struct Piece {
-    std::vector<Corner> corners;
-    std::vector<uint32_t> indices;
-    Skin skin;
-};
-
 bool read_piece(dai_renderer *r, const dai_render_part &part, Piece *out) {
     uint32_t vertices = 0, indices = 0;
     if (!dai_render_mesh_read(r, part.mesh, 0, nullptr, &vertices, nullptr, &indices, nullptr)) return false;
@@ -160,12 +154,7 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     CardDrawing drawing(reach);
     float translucency = 0;             // of the leaves: hardly any wood is seen from afar
     for (const Piece &piece : pieces) translucency = std::max(translucency, piece.skin.translucency);
-    for (const Piece &piece : pieces)
-        for (size_t i = 0; i + 2 < piece.indices.size(); i += 3) {
-            const Corner corners[3] = { piece.corners[piece.indices[i]], piece.corners[piece.indices[i + 1]],
-                                        piece.corners[piece.indices[i + 2]] };
-            drawing.triangle(corners, piece.skin);
-        }
+    drawing.draw(pieces);
     std::vector<uint8_t> color, normal;
     Slice slices[SLICES];
     drawing.slices(slices);

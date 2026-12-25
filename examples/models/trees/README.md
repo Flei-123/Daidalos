@@ -12,6 +12,9 @@ The trees of a mountain forest: five spruces, each bare (`spruce_a`) and with sn
 | `spruce_c` | 24 m | old and broad, bare foot | 18344 / 6408 / 1836 / 400 | 26008 / 9088 / 2600 / 552 |
 | `spruce_d` | 7 m | young, boughs down to the ground | 8474 / 2964 / 802 / 158 | 11938 / 4176 / 1150 / 238 |
 | `spruce_e` | 18 m | crooked, with gaps | 9884 / 3456 / 956 / 186 | 13948 / 4880 / 1364 / 266 |
+| `larch` | 22 m | light green, sees through | 10354 / 3632 / 1038 / 262 | |
+| `beech` | 18 m | round crown of cards | 8948 / 3128 / 848 / 152 | |
+| `bush` | 3.5 m | undergrowth of a shore | 3356 / 1172 / 304 / 60 | |
 
 The levels of detail take over at 28, 8 and 1.6 percent of the picture's height.
 

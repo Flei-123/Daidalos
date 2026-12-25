@@ -293,7 +293,7 @@ void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
-        for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_solid, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
+        for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_holes, &r->pipe_known, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
                                   &r->pipe_particle, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         for (VkPipeline pipe : { r->pipe_shadow, r->pipe_shadow_fading })
             if (pipe) vkDestroyPipeline(r->dev, pipe, nullptr);
