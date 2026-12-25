@@ -52,7 +52,12 @@ Result open_film(const Args &args, Opened *out) {
 Result with_renderer(Opened &film, int width, int height, Result (*work)(Opened &, const Args &), const Args &args) {
     film.film.width = width;
     film.film.height = height;
-    film.ref.scene = film.film.shots.front().scene;
+    // footage shots have none; a film of footage alone keeps the project's default scene
+    for (const daifilm::Shot &shot : film.film.shots)
+        if (!shot.scene.empty()) {
+            film.ref.scene = shot.scene;
+            break;
+        }
     Result result = start_session(film.ref, 1, (uint32_t)width, (uint32_t)height);
     if (result.ok && !daigame::renderer()) result = Result::fail(code::RENDER, session().render_error);
     if (result.ok) result = work(film, args);
@@ -62,7 +67,9 @@ Result with_renderer(Opened &film, int width, int height, Result (*work)(Opened 
 
 Json shot_json(const daifilm::Shot &shot) {
     Json out = Json::object();
-    out.set("name", shot.name).set("start", shot.start).set("end", shot.end).set("scene", shot.scene);
+    out.set("name", shot.name).set("start", shot.start).set("end", shot.end);
+    if (shot.footage) out.set("footage", shot.footage->file);
+    else out.set("scene", shot.scene);
     return out;
 }
 
@@ -118,7 +125,8 @@ Result sheet_work(Opened &film, const Args &args) {
     dai_renderer *r = daigame::renderer();
     ContactSheet sheet(dai_render_width(r), dai_render_height(r), film.film.shots.size() * 3, 3);
     daifilm::Projector projector(film.film, stage, film.ref.project);
-    if (!projector.screens().open_all(&error)) return Result::fail(code::BAD_PARAM, error);
+    if (!projector.screens().open_all(&error) || !projector.titles().open_all(&error))
+        return Result::fail(code::BAD_PARAM, error);
     daifilm::Picture picture;
     std::vector<uint8_t> tile(sheet.tile_bytes(), 255);
     Json shots = Json::array();
@@ -204,8 +212,9 @@ void register_film_commands() {
                                                { "tile", INTEGER, false, "width of one picture (384)" } }),
                   film_sheet, true });
     add_command({ "film.check", "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, "
-                                "jolts, cuts off the beat, sound of the wrong length and recordings that "
-                                "are missing, too short or on no material.",
+                                "jolts, cuts off the beat, sound of the wrong length, recordings that "
+                                "are missing, too short or on no material, and titles outside the "
+                                "picture, on top of each other or too short to read.",
                   join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1)" } }),
                   film_check, false });
 }

@@ -89,7 +89,7 @@ mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2
 echo "-- engine"
 CORE="dai_engine dai_constraints dai_surface dai_scene dai_scene_instances dai_input dai_doc dai_doc_text dai_doc_sync dai_doc_sync_follow dai_doc_sync_vehicle \
       dai_meshgen dai_image dai_hdr dai_deflate dai_inflate dai_json dai_gltf dai_gltf_geom \
-      dai_gltf_write dai_fracture dai_particles dai_font dai_svg dai_icons dai_ui dai_project dai_update dai_http dai_zip \
+      dai_gltf_write dai_fracture dai_particles dai_font font/cff font/cmap font/glyf font/kerning font/raster dai_svg dai_icons dai_ui dai_project dai_update dai_http dai_zip \
       dai_material dai_effects dai_environment dai_jpeg dai_thumb dai_native dai_tr dai_strings physics_null"
 # dai_script needs the vendored QuickJS headers; the define lets the editor
 # compile its runner only when scripting is actually linked.
@@ -113,6 +113,7 @@ else
     EXTRA_OBJS=""
 fi
 OBJS=""
+mkdir -p "$OUT/font"
 for f in $CORE; do
     $CXX $FLAGS $ARCH $TALOS_DEFS -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     OBJS="$OBJS $OUT/$f.o"

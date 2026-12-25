@@ -95,14 +95,23 @@ dai_test(test_play     tests/test_play.cpp)
 dai_test(test_cam      tests/test_cam.cpp)
 dai_test(test_image    tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
 dai_test(test_deflate  tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
-dai_test(test_font     tests/test_font.cpp src/dai_font.cpp)
+set(DAI_FONT_SOURCES src/dai_font.cpp src/font/cff.cpp src/font/cmap.cpp src/font/glyf.cpp src/font/kerning.cpp
+    src/font/raster.cpp)
+dai_test(test_font     tests/test_font.cpp ${DAI_FONT_SOURCES})
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
 dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp)
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
-                       src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp)
+                       src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp
+                       src/film/title/parse_title.cpp)
 target_include_directories(test_film PRIVATE src/film)
+dai_test(test_titles   tests/test_titles.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
+                       src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
+                       src/film/pixels.cpp src/film/check_titles.cpp src/film/title/parse_title.cpp
+                       src/film/title/font_cache.cpp src/film/title/layout.cpp src/film/title/motion.cpp
+                       src/film/title/mask.cpp src/film/title/paint.cpp ${DAI_FONT_SOURCES})
+target_include_directories(test_titles PRIVATE src/film)
 foreach(t test_editor test_editor_live test_play test_cam)
   target_link_libraries(${t} PRIVATE daidalos_editor)
 endforeach()
@@ -174,7 +183,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
     src/dai_meshgen.cpp
     src/dai_gltf.cpp src/dai_fracture.cpp
-    src/dai_particles.cpp src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp
+    src/dai_particles.cpp ${DAI_FONT_SOURCES} src/dai_svg.cpp src/dai_icons.cpp
     src/dai_ui.cpp src/dai_update.cpp src/dai_http.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
     src/dai_thumb.cpp ${DAI_HUD_SOURCES})
   if(X11_FOUND)
@@ -215,7 +224,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   endif()
   # ---- game session, shipped runtime and agent tool (no editor code) ----------
   if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
-    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/film/*.cpp src/land/*.cpp src/light/*.cpp)
+    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/light/*.cpp)
     add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
       src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp)
     target_include_directories(daidalos_game PUBLIC include src/game src/film PRIVATE src extern/quickjs)

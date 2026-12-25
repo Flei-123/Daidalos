@@ -31,9 +31,11 @@ VideoSource *Screens::source(const Video &video, std::string *error) {
 bool Screens::open_all(std::string *error) {
     for (const Video &video : film_.videos)
         if (!source(video, error)) return false;
-    for (const Shot &shot : film_.shots)
+    for (const Shot &shot : film_.shots) {
         for (const Video &video : shot.videos)
             if (!source(video, error)) return false;
+        if (shot.footage && !source(*shot.footage, error)) return false;
+    }
     return true;
 }
 
@@ -86,7 +88,7 @@ bool Screens::show(dai_renderer *renderer, const Shot &shot, double time, std::s
 std::vector<const Video *> Screens::unseen() const {
     std::vector<const Video *> out;
     for (const auto &entry : screens_)
-        if (entry.second.source && !entry.second.found) out.push_back(entry.first);
+        if (entry.second.source && !entry.second.found && !entry.first->material.empty()) out.push_back(entry.first);
     return out;
 }
 

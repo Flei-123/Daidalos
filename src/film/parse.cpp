@@ -110,8 +110,18 @@ const struct { const char *keyword; Statement run; } STATEMENTS[] = {
     { "blur", statement_blur },     { "effects", statement_effects }, { "scene", statement_scene },
     { "bank", statement_bank },     { "mark", statement_mark },     { "global", statement_global },
     { "shot", statement_shot },     { "music", statement_music },   { "sound", statement_sound },
-    { "say", statement_say },       { "pulse", statement_pulse }, { "video", statement_video },
+    { "say", statement_say },       { "style", statement_style },   { "pulse", statement_pulse },
+    { "video", statement_video },   { "footage", statement_footage },
 };
+
+bool fade_colour(Parsing &p, const std::string &value, float *out) {
+    std::vector<float> rgb;
+    if (!parse_numbers(value, &rgb) || rgb.size() != 3 ||
+        std::any_of(rgb.begin(), rgb.end(), [](float v) { return v < 0 || v > 1; }))
+        return p.fail("from= and to= take r,g,b of 0..1");
+    std::copy(rgb.begin(), rgb.end(), out);
+    return true;
+}
 
 bool shot_option(Parsing &p, Shot &shot, const std::string &name, const std::string &value, const Clock &clock) {
     if (name == "scene") { shot.scene = value; return true; }
@@ -120,9 +130,10 @@ bool shot_option(Parsing &p, Shot &shot, const std::string &name, const std::str
     const char *names[] = { "fade_in", "fade_out", "dissolve", "warmup" };
     for (int i = 0; i < 4; ++i)
         if (name == names[i]) return p.time(value, clock, times[i]) && (*times[i] >= 0 || p.fail(name + " is below zero"));
+    if (name == "from" || name == "to") return fade_colour(p, value, name == "from" ? shot.fade_in_from : shot.fade_out_to);
     float speed = 0;
     if (name != "speed" || !parse_float(value, &speed) || speed <= 0 || speed > 10)
-        return p.fail("shot options: scene= subject= fade_in= fade_out= dissolve= warmup= speed=");
+        return p.fail("shot options: scene= subject= fade_in= from= fade_out= to= dissolve= warmup= speed=");
     shot.speed = speed;
     return true;
 }
@@ -191,7 +202,8 @@ bool read_frame(Parsing &p, const std::vector<Line> &lines, std::string *error) 
 bool finish(Film &film, std::string *error) {
     for (Shot &shot : film.shots) {
         if (shot.scene.empty()) shot.scene = film.scene;
-        if (shot.scene.empty()) {
+        if (shot.footage) shot.scene.clear();
+        else if (shot.scene.empty()) {
             *error = "shot '" + shot.name + "' has no scene (scene=, or a 'scene' line before the first shot)";
             return false;
         }

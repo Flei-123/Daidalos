@@ -48,7 +48,7 @@ action daidalos.export write "Writes the game as one executable (runtime plus pr
   arg runtime string optional "runtime template (default: next to this program)"
   returns text string "The command's JSON answer"
 
-action daidalos.film_check read "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jolts, cuts off the beat, sound of the wrong length and recordings that are missing, too short or on no material."
+action daidalos.film_check read "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jolts, cuts off the beat, sound of the wrong length, recordings that are missing, too short or on no material, and titles outside the picture, on top of each other or too short to read."
   arg project string optional "project folder"
   arg film string required "film file, relative to the project"
   arg effects string optional "render effects on top of the film's"

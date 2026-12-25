@@ -52,8 +52,8 @@ shot logo 2bar 4bar dissolve=0.5 subject=Logo
 shot they count from its start (`mark` counts from the film's).
 
 **Shots**: `shot <name> <start> <end>`, without gaps; `-` = where the last one
-ended, `+2bar` = that long. Options: `scene=`, `fade_in=`, `fade_out=`,
-`dissolve=`, `subject=<node>`, `warmup=<s>` (simulate before the first picture),
+ended, `+2bar` = that long. Options: `scene=`, `fade_in=` with `from=r,g,b`,
+`fade_out=` with `to=r,g,b`, `dissolve=`, `subject=<node>`, `warmup=<s>` (simulate before the first picture),
 `speed=0.25` (slow motion of physics, particles and clips; the camera keeps its
 speed). Every shot starts its scene fresh.
 
@@ -87,7 +87,11 @@ bank (or `bank <file>`).
 **Recordings** (a screen, a billboard): `video <material> <file|folder>
 [at= offset= speed= end=hold|loop fps= white= aspect=]`, see below.
 
-**Text**: `say <start> <end> [size=0.05] [y=0.86] [color=r,g,b] words`.
+**Titles**: `say <start> <end> [options] words`, `style <name> options`, see below.
+
+**Footage**: `footage <file|folder> [at= offset= speed= end= fps=]` in a shot, see below.
+
+**Colour**: `fx.gamma`, `fx.lift`, `fx.contrast`, `fx.saturation`, see below.
 
 **Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
 
@@ -138,6 +142,87 @@ shot close 2bar 4bar
 - For readable small text record at about the size the screen has in the film
   and get close: a 1920 wide capture on a screen 600 pixels wide is too fine.
 
+## Titles
+
+```
+style default font=fonts/InterDisplay-SemiBold.ttf tracking=-0.035;-0.018 shadow=0.65 enter=rise,blur enter_time=0.7 exit=blur exit_time=0.22
+style head size=0.082 y=0.14
+
+say 1.9 4.4 style=head pace=0.11 Every computer makes you choose.
+say 30.1 31.9 align=right x=0.94 y=0.45 size=0.132 pace=0.07 Runs\nLinux apps.
+say 66 73.2 size=0.19 y=0.16 enter_time=1.8 XoffiOS
+say 67.4 73.2 size=0.061 y=0.33 ground=0.8 pace=0.12 Everything runs here.
+```
+
+A title is drawn onto the finished picture, after grade and motion blur, at the
+picture's own size: it stays sharp in 4K. Its times count like a track's (film
+times before the first shot, shot times inside one). `\n` starts a new row. A
+`style` line names options several titles share; the one called `default` holds
+for every title, `style=` picks another, the line's own options win.
+
+| Option | | default |
+|---|---|---|
+| `font=` | `.ttf` or `.otf` in the project; each weight is a file of its own | the system's UI font |
+| `size=` | font size as a part of the picture height | `0.05` |
+| `x=`, `y=` | place as a part of the picture; `x` is where `align` holds on, `y` the middle of all rows | 6 % margin, `0.86` |
+| `align=` | `left`, `center`, `right` | `center` |
+| `color=` | `r,g,b` of 0..1 | white |
+| `opacity=` | 0..1 | `1` |
+| `tracking=` | extra letter spacing in font sizes, the font's kerning applies anyway | `0` |
+| `leading=` | row height in font sizes | `1.1` |
+| `shadow=`, `soft=` | strength 0..1 and blur (in font sizes) of the shadow | `0.6`, `0.14` |
+| `ground=` | 0..1: a dark band from the text to the nearer picture edge | `0` |
+| `enter=`, `exit=` | `fade`, `rise`, `blur` (comma list, the last two fade too) or `cut` | `fade` |
+| `enter_time=`, `exit_time=` | seconds each word takes to arrive / the title takes to leave | `0.25` |
+| `pace=` | seconds from one word to the next | `0` |
+
+`size`, `x`, `y`, `tracking`, `opacity` and `color` may change while the title
+stands: keys separated by `;`, written like a track's values (`y=0.5;0.45`,
+`opacity=0:0;0.4:1;end:0.6`). Their times count from the title's start.
+
+`film.check` reports titles that reach outside the picture, lie on top of each
+other, or do not stand whole long enough (a quarter second per word, at least
+0.4 s).
+
+## Colour and cuts
+
+```
+shot voice 26 34
+  fx.gamma 0.24                  # brighter midtones for the whole shot
+  fx.contrast 0.12
+  fx.saturation 0:-1 2:0         # comes out of black and white
+shot logo 34 40 fade_in=0.4 from=0.85,0.96,1        # a flash: from a colour
+shot end 40 44 fade_out=0.75 to=0,0,0
+```
+
+`fx.gamma`, `fx.lift` (blacks), `fx.contrast` and `fx.saturation` are changes: `0`
+leaves the picture alone (`saturation -1` is black and white; ffmpeg's
+`eq=gamma=1.24` is `gamma 0.24`). They are render effects like any other, so
+`effects gamma=0.1` in a shot holds for that shot and a track changes inside it;
+the next shot starts from the film's value again. Titles are not graded.
+
+A shot changes with a hard cut, `dissolve=` (the shot before runs on beneath),
+or through a colour: `fade_out= to=` on one side, `fade_in= from=` on the
+other. Fades cover the titles too.
+
+## Footage
+
+```
+shot flight 0 12
+  footage parts/flight.mp4 offset=2 end=hold
+  fx.gamma 0.1
+shot card 12 14 fade_in=0.3
+  footage parts/endcard.png
+  say 0.3 end size=0.06 y=0.8 Coming soon
+```
+
+A shot with `footage` shows a finished video, picture or folder of numbered
+pictures over the whole frame instead of a scene (black bars where the shapes
+differ), so parts made elsewhere are joined in the same film file. It takes
+`fx.*` tracks, titles, fades and dissolves; `at=`, `offset=`, `speed=`, `fps=`
+and `end=` mean the same as for a recording on a material. A video's own sound
+is not taken over: name it with `music <file> at=`.
+
 ## Craft, short
 
 - **One idea per shot.** 1.5-4 s; shorter as the tension rises. Longest shot last.
@@ -159,7 +244,8 @@ shot close 2bar 4bar
 - **Exposure**: 0.45 is normal daylight, not 1. A washed out sheet means lower
   `env.exposure` and `fog`; white text needs a darker background.
 - **Close-ups**: leave `subject=` out when the frame is meant to cut the subject.
-- **Text**: at most one line at a time, on screen at least 1.5 s.
+- **Text**: one title at a time, on screen at least 1.5 s; over a busy or bright
+  picture give it `ground=` or more `shadow=`.
 
 ## Templates
 

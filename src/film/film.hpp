@@ -2,32 +2,15 @@
 #ifndef DAI_FILM_HPP
 #define DAI_FILM_HPP
 
+#include "title/title.hpp"
+#include "track.hpp"
+
 #include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace daifilm {
-
-enum class Ease { SMOOTH, LINEAR, IN, OUT, HOLD };
-
-// One value at one moment: numbers, a word (clip, material), or "@Node+x,y,z".
-struct Value {
-    std::vector<float> numbers;     // for "@Node": the offset
-    std::string word;               // for "@Node": the node's name
-    bool follows_node = false;
-};
-
-struct Key {
-    double time = 0;                // seconds from the start of its block
-    Value value;
-};
-
-struct Track {
-    std::string target;             // "cam.eye", "env.exposure", "Lamp.light.intensity"
-    Ease ease = Ease::SMOOTH;
-    std::vector<Key> keys;          // ascending in time
-    int line = 0;
-};
 
 // Adds `amount` to a value at each moment and lets it fade out again.
 struct Pulse {
@@ -36,14 +19,6 @@ struct Pulse {
     std::vector<double> times;      // seconds from the start of its block
     double decay = 0.2, attack = 0.0;
     int line = 0;
-};
-
-struct Caption {
-    double start = 0, end = 0;      // film seconds
-    std::string text;
-    float size = 0.05f;             // of the picture height
-    float height = 0.86f;           // where the middle of the line sits, 0 = top
-    float color[3] = { 1, 1, 1 };
 };
 
 struct Sound {
@@ -90,9 +65,13 @@ struct Shot : Lane {
     double start = 0, end = 0;      // film seconds
     std::string scene;
     double fade_in = 0, fade_out = 0, dissolve = 0;
+    float fade_in_from[3] = { 0, 0, 0 }, fade_out_to[3] = { 0, 0, 0 };    // white: a flash
     double warmup = 0;              // simulated before the first picture
     double speed = 1;               // of the simulation, below 1 is slow motion
     std::string subject;            // node that has to stay in the picture
+    // A finished picture or video over the whole frame instead of a scene; its
+    // `material` is empty.
+    std::optional<Video> footage;
     int line = 0;
 };
 
@@ -105,7 +84,7 @@ struct Film : Lane {
     int samples = 8;                // pictures averaged into one
     double shutter = 0.5;           // part of a picture's time the shutter is open
     std::vector<Shot> shots;
-    std::vector<Caption> captions;
+    std::vector<Title> titles;
     std::vector<Sound> sounds;
     std::vector<Music> music;
 
@@ -116,6 +95,12 @@ struct Film : Lane {
     // holds. The slack absorbs times like 0.1 that have no exact binary value.
     int picture_at(double seconds) const { return (int)std::ceil(seconds * fps - 1e-6); }
     int pictures() const { return picture_at(duration()); }
+    // Index of the shot that is on screen at `time`.
+    size_t shot_at(double time) const {
+        size_t i = 0;
+        while (i + 1 < shots.size() && time >= shots[i + 1].start - 1e-6) ++i;
+        return i;
+    }
 };
 
 }  // namespace daifilm

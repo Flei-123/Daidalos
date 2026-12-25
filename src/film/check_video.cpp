@@ -9,22 +9,20 @@ namespace {
 
 // The shot a statement belongs to; the film block counts as the first shot.
 const Shot &shot_of(const Film &film, const Video *video) {
-    for (const Shot &shot : film.shots)
+    for (const Shot &shot : film.shots) {
+        if (shot.footage && &*shot.footage == video) return shot;
         for (const Video &own : shot.videos)
             if (&own == video) return shot;
+    }
     return film.shots.front();
 }
 
-bool readable(const Film &film, const std::vector<Video> &videos, Screens &screens, Report &report) {
-    bool all = true;
-    for (const Video &video : videos) {
-        std::string error;
-        if (screens.source(video, &error)) continue;
-        const Shot &shot = shot_of(film, &video);
-        report.add("video", shot.name, shot.start, error);
-        all = false;
-    }
-    return all;
+bool readable(const Film &film, const Video &video, Screens &screens, Report &report) {
+    std::string error;
+    if (screens.source(video, &error)) return true;
+    const Shot &shot = shot_of(film, &video);
+    report.add("video", shot.name, shot.start, error);
+    return false;
 }
 
 // Without an end= the last picture stands still, which is rarely meant.
@@ -32,7 +30,10 @@ void judge_length(const Film &film, const Shot &shot, const Video &video, Screen
     std::string error;
     const VideoSource *source = screens.source(video, &error);
     const double last = (film.picture_at(shot.end) - 1) / (double)film.fps;
-    if (!source || video.ending != Ending::UNSAID || video_step(video, last, source->rate()) < source->count()) return;
+    // a single picture is meant to stand
+    if (!source || source->count() == 1 || video.ending != Ending::UNSAID ||
+        video_step(video, last, source->rate()) < source->count())
+        return;
     const double out = video.at + (source->count() / source->rate() - video.offset) / video.speed;
     char text[320];
     std::snprintf(text, sizeof(text), "the recording %.160s ends at %.2f s, the shot runs on to %.2f s "
@@ -43,11 +44,20 @@ void judge_length(const Film &film, const Shot &shot, const Video &video, Screen
 }  // namespace
 
 bool judge_recordings(const Film &film, Screens &screens, Report &report) {
-    bool all = readable(film, film.videos, screens, report);
-    for (const Shot &shot : film.shots) all = readable(film, shot.videos, screens, report) && all;
+    bool all = true;
+    for (const Video &video : film.videos) all = readable(film, video, screens, report) && all;
+    for (const Shot &shot : film.shots) {
+        for (const Video &video : shot.videos) all = readable(film, video, screens, report) && all;
+        if (shot.footage) all = readable(film, *shot.footage, screens, report) && all;
+    }
     if (!all) return false;
-    for (const Shot &shot : film.shots)
+    for (const Shot &shot : film.shots) {
+        if (shot.footage) {
+            judge_length(film, shot, *shot.footage, screens, report);
+            continue;
+        }
         for (const Video *video : videos_of(film, shot)) judge_length(film, shot, *video, screens, report);
+    }
     return true;
 }
 

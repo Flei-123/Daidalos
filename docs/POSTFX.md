@@ -1,7 +1,8 @@
 # Post processing
 
 The look laid over the finished picture, after the world and the UI are drawn:
-chromatic aberration, vignette, film grain, scanlines and a hit flash.
+chromatic aberration, a colour grade, vignette, film grain, scanlines and a hit
+flash.
 
 ```c
 #include "dai_render.h"
@@ -29,7 +30,13 @@ a film's `effects` line or `fx.<name>` track, and `effects=` on `render.shot`.
 
 ```
 effects quality=high vignette=0.35 grain=0.02 aberration=0.003
+effects gamma=0.24 contrast=0.12 saturation=0.05 lift=0.02
 ```
+
+The four grade values are changes, 0 leaves the picture alone: `gamma` moves the
+midtones (brightness to `1/(1+gamma)`), `lift` the blacks, `contrast` the spread
+around middle grey, `saturation` the colour (`-1` is black and white). Negative
+values go the other way.
 
 A running game merges them with what a script asked for (`hud` flash,
 scanlines) and seeds the grain from the tick, so a replay grains alike.
@@ -67,6 +74,7 @@ The order is the order light actually meets a camera, and it is one pass:
 |---|---|
 | chromatic aberration | the lens bends the colours apart before anything else sees them |
 | flash | light in the scene, so it is darkened by the lens like everything else |
+| grade | develops the scene and the flash, not the vignette or the grain |
 | vignette | the barrel darkens the corners of whatever arrived |
 | grain | the sensor adds noise to the image it captured |
 | scanlines | the display's raster is the last thing in the chain |

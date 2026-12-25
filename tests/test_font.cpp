@@ -26,6 +26,31 @@ static float ink(const uint8_t *atlas, uint32_t aw, const dai_glyph *g, uint32_t
     return n ? (float)(sum / n / 255.0) : 0.0f;
 }
 
+// OpenType with CFF outlines and GPOS kerning; skipped where no such font is installed.
+static void check_opentype(const char *path) {
+    FILE *there = std::fopen(path, "rb");
+    if (!there) { std::printf("  (no %s: OpenType checks skipped)\n", path); return; }
+    std::fclose(there);
+    char err[256] = {0};
+    dai_font *f = dai_font_load(path, 64.0f, nullptr, 0, err, sizeof(err));
+    CHECK(f != nullptr, "loading %s failed: %s", path, err);
+    if (!f) return;
+    uint32_t aw = 0, ah = 0;
+    const uint8_t *atlas = dai_font_atlas(f, &aw, &ah);
+    for (uint32_t cp = 'A'; cp <= 'z'; ++cp) {
+        if (cp > 'Z' && cp < 'a') continue;
+        const float share = ink(atlas, aw, dai_font_glyph(f, cp), ah);
+        CHECK(share > 0.08f && share < 0.85f, "CFF '%c' covers %.3f of its box", (char)cp, share);
+    }
+    const dai_glyph *o = dai_font_glyph(f, 'o');
+    const uint32_t cx = (uint32_t)((o->u0 + o->u1) / 2 * aw), cy = (uint32_t)((o->v0 + o->v1) / 2 * ah);
+    CHECK(atlas[(size_t)cy * aw + cx] < 40, "CFF 'o' has no hole");
+    CHECK(o->y1 - o->y0 > 30 && o->y1 - o->y0 < 44, "CFF 'o' is %.0f px tall at 64 px", o->y1 - o->y0);
+    CHECK(dai_font_kerning(f, 'A', 'V') < -1.0f, "no kerning between A and V: %.2f", dai_font_kerning(f, 'A', 'V'));
+    CHECK(dai_font_kerning(f, 'n', 'n') == 0.0f, "n n is kerned: %.2f", dai_font_kerning(f, 'n', 'n'));
+    dai_font_free(f);
+}
+
 int main(int argc, char **argv) {
     const char *path = argc > 1 ? argv[1] : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
     char err[256] = {0};
@@ -98,6 +123,7 @@ int main(int argc, char **argv) {
     CHECK(same, "rgba expansion does not match the coverage atlas");
 
     dai_font_free(f);
+    check_opentype("/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf");
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

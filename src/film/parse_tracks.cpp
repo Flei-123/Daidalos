@@ -48,18 +48,21 @@ bool statement_track(Parsing &p, const Line &line) {
     track.target = line.keyword;
     track.line = line.number;
     if (!parse_ease(p, line, &track.ease)) return false;
-    const Clock clock = p.block_clock();
-    for (size_t i = 0; i < line.words.size(); ++i) {
-        const double spread = line.words.size() > 1 ? clock.length * (double)i / (double)(line.words.size() - 1) : 0;
-        Key key;
-        if (!parse_key(p, clock, line.words[i], spread, &key)) return false;
-        if (!track.keys.empty() && key.time <= track.keys.back().time)
-            return p.fail("key times must go up");
-        track.keys.push_back(std::move(key));
-    }
+    if (!p.keys(line.words, p.block_clock(), &track.keys)) return false;
     for (const Track &other : p.lane().tracks)
         if (other.target == track.target) return p.fail("'" + track.target + "' already has a track in this block");
     p.lane().tracks.push_back(std::move(track));
+    return true;
+}
+
+bool Parsing::keys(const std::vector<std::string> &texts, const Clock &c, std::vector<Key> *out) {
+    for (size_t i = 0; i < texts.size(); ++i) {
+        const double spread = texts.size() > 1 ? c.length * (double)i / (double)(texts.size() - 1) : 0;
+        Key key;
+        if (!parse_key(*this, c, texts[i], spread, &key)) return false;
+        if (!out->empty() && key.time <= out->back().time) return fail("key times must go up");
+        out->push_back(std::move(key));
+    }
     return true;
 }
 

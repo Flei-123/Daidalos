@@ -2,6 +2,7 @@
 
 #include "audio_mix.hpp"
 #include "check_report.hpp"
+#include "check_titles.hpp"
 #include "check_video.hpp"
 #include "check_view.hpp"
 #include "export.hpp"
@@ -83,6 +84,7 @@ void judge_picture(const Film &film, const Shot &shot, double time, const Look &
                    Report &report) {
     if (look.mean < BLACK_MEAN) report.add("black", shot.name, time, "the picture is nearly black");
     if (look.burnt > BURNT_PART) report.add("burnt", shot.name, time, "a fifth of the picture is pure white");
+    if (shot.footage) return;           // no camera: the rest is about the scene
     const std::string inside = camera_in(camera);
     if (!inside.empty()) report.add("inside", shot.name, time, "the camera is in or against '" + inside + "'");
     const float aspect = (float)film.width / film.height;
@@ -180,7 +182,7 @@ bool check_film(const Film &film, const std::string &project, int every, std::ve
     if (!stage.check_names(error)) return false;
     Report report(findings, every / (double)film.fps);
     judge_cuts(film, report);
-    if (!judge_sound(film, project, report, error)) return false;
+    if (!judge_sound(film, project, report, error) || !judge_titles(film, project, report, error)) return false;
     Projector projector(film, stage, project);
     bool made = true;
     if (judge_recordings(film, projector.screens(), report)) {

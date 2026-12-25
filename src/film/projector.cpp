@@ -9,7 +9,6 @@
 namespace daifilm {
 namespace {
 
-const double CAPTION_FADE = 0.2;    // seconds
 const float PI = 3.14159265f;
 
 float halton(uint32_t index, uint32_t base) {
@@ -27,6 +26,21 @@ float smooth(double x) {
 }
 
 dai_vec3 cross(dai_vec3 a, dai_vec3 b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
+
+// How a picture of the contact sheet is named in its corner.
+Title label_title(const std::string &text) {
+    Title title;
+    title.end = 1;
+    title.rows = { text };
+    title.style.enter.cut = title.style.exit.cut = true;
+    const auto one = [](float a) { return Track{ "", Ease::LINEAR, { { 0, { { a }, "", false } } }, 0 }; };
+    title.style.align = Align::LEFT;    // in the corner, out of the titles' way
+    title.style.size = one(0.075f);
+    title.style.x = one(0.015f);
+    title.style.y = one(0.06f);
+    title.style.color = Track{ "", Ease::LINEAR, { { 0, { { 1.0f, 0.85f, 0.2f }, "", false } } }, 0 };
+    return title;
+}
 
 dai_vec3 unit(dai_vec3 v) {
     const float length = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -49,33 +63,35 @@ daigame::Camera shifted(daigame::Camera camera, float x, float y, uint32_t heigh
 
 }  // namespace
 
-size_t shot_at(const Film &film, double time) {
-    size_t i = 0;
-    while (i + 1 < film.shots.size() && time >= film.shots[i + 1].start - 1e-6) ++i;
-    return i;
+// What has to lie on materials or over the frame before the picture is drawn.
+// By the picture's `time` and not a sub frame's: a recording read between two of
+// its pictures would be a double image.
+bool Projector::sources(const Shot &shot, double time, std::string *error) {
+    dai_renderer *r = daigame::renderer();
+    if (shot.footage) return footage_.show(r, screens_, *shot.footage, time, error);
+    footage_.hide();
+    // after the scene stands, so its materials exist
+    if (!videos_of(film_, shot).empty()) daigame::paint_materials();
+    return screens_.show(r, shot, time, error);
 }
 
-bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, const std::vector<TextLine> &text,
-                       Picture *out, std::string *error) {
+bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, Picture *out, std::string *error) {
     dai_renderer *r = daigame::renderer();
     std::vector<uint8_t> rgba((size_t)dai_render_width(r) * dai_render_height(r) * 4);
     Average average;
     average.start(rgba.size() / 4);
-    if (!captions_.show(r, text, error)) return false;
-    for (int k = 0; k < exposure.samples; ++k) {
-        const double offset = ((k + 0.5) / exposure.samples - 0.5) * exposure.shutter;
+    // footage stands still within a picture and has no edges to smooth
+    const int samples = shot.footage ? 1 : exposure.samples;
+    for (int k = 0; k < samples; ++k) {
+        const double offset = ((k + 0.5) / samples - 0.5) * exposure.shutter;
         Moment moment;
         if (!stage_.show(shot, std::min(exposure.high, std::max(exposure.low, time + offset)), &moment, error))
             return false;
-        // after the scene stands, so its materials exist; `time` and not the
-        // sub frame's: a screen read between two pictures would be a double image
-        if (!videos_of(film_, shot).empty()) daigame::paint_materials();
-        if (!screens_.show(r, shot, time, error)) return false;
-        if (!daigame::override_effects(moment.effects, error)) return false;
+        if (!sources(shot, time, error) || !daigame::override_effects(moment.effects, error)) return false;
         daigame::Camera camera = moment.view.camera;
-        if (exposure.samples > 1)
+        if (samples > 1)
             camera = shifted(camera, halton(k + 1, 2) - 0.5f, halton(k + 1, 3) - 0.5f, dai_render_height(r));
-        if (exposure.samples > 1 && film_.averages_edges()) dai_render_moment(r, k + 1);
+        if (samples > 1 && film_.averages_edges()) dai_render_moment(r, k + 1);
         if (!daigame::render_frame(camera, 1.0f, false, true) ||
             dai_render_readback(r, rgba.data(), rgba.size()) != DAI_OK) {
             *error = dai_render_last_error(r);
@@ -88,19 +104,14 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
     return true;
 }
 
-std::vector<TextLine> Projector::subtitles(double time) const {
-    std::vector<TextLine> lines;
-    for (const Caption &c : film_.captions) {
-        if (time < c.start || time >= c.end) continue;
-        const float alpha = (float)std::min(1.0, std::min(time - c.start, c.end - time) / CAPTION_FADE + 0.15);
-        lines.push_back({ c.text, c.size, c.height, { c.color[0], c.color[1], c.color[2] }, alpha });
-    }
-    return lines;
+bool Projector::add_titles(double time, Picture *picture, std::string *error) {
+    dai_renderer *r = daigame::renderer();
+    return titles_.draw(time, dai_render_width(r), dai_render_height(r), picture, error);
 }
 
 bool Projector::take(const Shot &shot, double time, double high, Picture *out, std::string *error) {
     const Exposure exposure{ film_.samples, film_.shutter / film_.fps, shot.start, high - 1e-4 };
-    return expose(shot, time, exposure, subtitles(time), out, error);
+    return expose(shot, time, exposure, out, error);
 }
 
 // The shot before runs on while the next one fades in. Its pictures are all
@@ -123,7 +134,7 @@ bool Projector::outgoing(size_t shot, int index, Picture *out, std::string *erro
 
 bool Projector::picture(int index, Picture *out, std::string *error) {
     const double time = index / (double)film_.fps;
-    const size_t at = shot_at(film_, time);
+    const size_t at = film_.shot_at(time);
     const Shot &shot = film_.shots[at];
     const double local = time - shot.start, left = shot.end - time, frame = 1.0 / film_.fps;
     Picture under;
@@ -134,19 +145,20 @@ bool Projector::picture(int index, Picture *out, std::string *error) {
         const Picture over = *out;
         crossfade(under, over, smooth((local + frame / 2) / shot.dissolve), out);
     }
-    float level = 1;
-    if (shot.fade_in > 0) level *= smooth(local / shot.fade_in);
-    if (shot.fade_out > 0) level *= smooth((left - frame) / shot.fade_out);
-    fade(out, level);
+    if (!add_titles(time, out, error)) return false;
+    // over the titles too: a fade is the last thing that happens to a picture
+    if (shot.fade_in > 0) fade(out, smooth(local / shot.fade_in), shot.fade_in_from);
+    if (shot.fade_out > 0) fade(out, smooth((left - frame) / shot.fade_out), shot.fade_out_to);
     return true;
 }
 
 bool Projector::still(const Shot &shot, double time, const std::string &label, Picture *out, std::string *error) {
-    // with the film's own text: a sheet or a check has to see what the film shows
-    std::vector<TextLine> text = subtitles(time);
-    if (!label.empty()) text.push_back({ label, 0.085f, 0.07f, { 1.0f, 0.85f, 0.2f }, 1.0f });
     const Exposure exposure{ 1, 0.0, shot.start, shot.end - 1e-4 };
-    return expose(shot, time, exposure, text, out, error);
+    // with the film's own text: a sheet or a check has to see what the film shows
+    if (!expose(shot, time, exposure, out, error) || !add_titles(time, out, error)) return false;
+    if (label.empty()) return true;
+    dai_renderer *r = daigame::renderer();
+    return titles_.draw_one(label_title(label), 0.5, dai_render_width(r), dai_render_height(r), out, error);
 }
 
 }  // namespace daifilm

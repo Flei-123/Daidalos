@@ -754,6 +754,9 @@ typedef struct dai_postfx {
     float aberration;         /* 0..~0.01, radial channel split at the corners */
     float scanlines;          /* 0..1, darkening of every second row. typical 0.1 */
 
+    /* Colour grade, all changes with 0 = none; see dai_effects. */
+    float gamma, lift, contrast, saturation;
+
     /* A hit flash: colour added over the whole frame, scaled by amount. The
      * host drives amount down over a few frames itself - the renderer has no
      * clock and must not grow one. */

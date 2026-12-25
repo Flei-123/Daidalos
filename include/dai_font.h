@@ -7,12 +7,13 @@
  * outline of this glyph and its metrics". That part is a few hundred lines.
  *
  * What this does:
- *   parses cmap (formats 4 and 12), head, hhea, hmtx, maxp, loca, glyf
- *   simple and composite glyphs, quadratic beziers flattened adaptively
+ *   parses cmap (formats 4 and 12), head, hhea, hmtx, maxp, loca, glyf, CFF
+ *   simple and composite glyphs, quadratic and cubic beziers flattened adaptively
+ *   pair kerning from GPOS or the old kern table (dai_font_kerning)
  *   scanline fill with 4x vertical supersampling and exact horizontal coverage
  *   packs the glyphs you ask for into one greyscale atlas, ready to upload
  *
- * What it does not do (yet): hinting, kerning tables (GPOS), colour glyphs,
+ * What it does not do (yet): hinting, colour glyphs, variable font axes,
  * font fallback chains. Advances and cmap lookups are exact.
  */
 #ifndef DAI_FONT_H
@@ -33,7 +34,7 @@ typedef struct dai_glyph {
     float    advance;          /* pen movement, in pixels                     */
 } dai_glyph;
 
-/* Loads a .ttf/.otf(glyf) and rasterises `pixel_height` sized glyphs for the
+/* Loads a .ttf/.otf and rasterises `pixel_height` sized glyphs for the
  * given codepoint ranges into one atlas. Pass ranges = NULL for ASCII 32..126
  * plus the Latin-1 supplement, which covers German, French and Spanish. */
 DAI_API dai_font *dai_font_load(const char *path, float pixel_height,
@@ -50,6 +51,10 @@ DAI_API void      dai_font_free(dai_font *f);
  * and macOS ones. Returns NULL only if none of them exist, and writes the list
  * it tried into err so the failure is actionable. */
 DAI_API dai_font *dai_font_load_ui(float pixel_height, char *err, size_t err_len);
+
+/* The file dai_font_load_ui reads: $DAI_FONT, else the first system font there
+ * is, else NULL. For hosts that need other codepoints than the default set. */
+DAI_API const char *dai_font_ui_path(void);
 
 /* The same font, rasterised for a scaled display. `pixel_height` is the size
  * the LAYOUT wants (13 px of interface); `scale` is the desktop's, so the
@@ -75,6 +80,9 @@ DAI_API const uint8_t *dai_font_atlas(const dai_font *f, uint32_t *width, uint32
 DAI_API const uint8_t *dai_font_atlas_rgba(dai_font *f, uint32_t *width, uint32_t *height);
 
 DAI_API const dai_glyph *dai_font_glyph(const dai_font *f, uint32_t codepoint);
+/* What the font adds to the advance between these two, in pixels (negative: the
+ * pair moves closer). dai_font_measure does not include it. */
+DAI_API float dai_font_kerning(const dai_font *f, uint32_t left, uint32_t right);
 DAI_API float dai_font_line_height(const dai_font *f);
 DAI_API float dai_font_ascent(const dai_font *f);
 /* Width of a UTF-8 string in pixels, and the number of glyphs it needs. */

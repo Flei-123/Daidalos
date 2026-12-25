@@ -23,6 +23,7 @@ struct Field {
     const char *const *names;   // null = a number
     int dai_effects::*choice;
     float dai_effects::*number;
+    float lowest = 0.0f;        // grade values are changes and go below zero
 };
 
 const Field kFields[] = {
@@ -47,6 +48,10 @@ const Field kFields[] = {
     { "vignette", nullptr, nullptr, &dai_effects::vignette },
     { "grain", nullptr, nullptr, &dai_effects::grain },
     { "aberration", nullptr, nullptr, &dai_effects::aberration },
+    { "gamma", nullptr, nullptr, &dai_effects::gamma, -0.9f },
+    { "lift", nullptr, nullptr, &dai_effects::lift, -1.0f },
+    { "contrast", nullptr, nullptr, &dai_effects::contrast, -1.0f },
+    { "saturation", nullptr, nullptr, &dai_effects::saturation, -1.0f },
 };
 const float kMostRays = 64.0f;      // a picture must not keep the graphics card busy for seconds
 const uint32_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
@@ -57,10 +62,10 @@ int index_of(const char *const *names, const char *value) {
     return -1;
 }
 
-bool parse_number(const char *text, float *out) {
+bool parse_number(const char *text, float lowest, float *out) {
     char *end = nullptr;
     const float v = std::strtof(text, &end);
-    if (end == text || *end || !std::isfinite(v) || v < 0.0f) return false;
+    if (end == text || *end || !std::isfinite(v) || v < lowest) return false;
     *out = v;
     return true;
 }
@@ -113,7 +118,7 @@ int dai_effects_set(dai_effects *fx, const char *key, const char *value) {
             const int choice = index_of(f.names, value);
             if (choice < 0) return 0;
             fx->*f.choice = choice;
-        } else if (!parse_number(value, &(fx->*f.number))) {
+        } else if (!parse_number(value, f.lowest, &(fx->*f.number))) {
             return 0;
         }
         if (f.choice != &dai_effects::enabled) fx->enabled = 1;

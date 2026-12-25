@@ -43,13 +43,14 @@ double Stage::simulated(double local) const {
 
 bool Stage::start_take(const Shot &shot, std::string *error) {
     shot_ = nullptr;
-    if (!daigame::restart_take(shot.scene, error)) {
+    // a footage shot keeps whatever scene stands: its picture covers it
+    if (!shot.footage && !daigame::restart_take(shot.scene, error)) {
         *error = "shot '" + shot.name + "': " + *error;
         return false;
     }
     if (!bind_shot(film_, shot, &bindings_, error)) return false;
     environment_ = environment_of(bindings_);
-    scene_camera_ = daigame::game_camera();
+    scene_camera_ = shot.footage ? daigame::Camera{} : daigame::game_camera();
     shot_ = &shot;
     ticks_ = 0;
     return true;
@@ -101,6 +102,12 @@ void Stage::apply(double local) {
 
 bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error) {
     const double local = time - shot.start;
+    if (shot.footage) {
+        if (shot_ != &shot && !start_take(shot, error)) return false;
+        out->view = View{ scene_camera_, 0 };
+        out->effects = effects_text(shot, local, 0);
+        return true;
+    }
     const double length = tick_length();
     const auto ticks_at = [&](double seconds) { return (long)std::floor(seconds / length + 1e-6); };
     const bool other = shot_ != &shot;

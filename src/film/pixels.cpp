@@ -6,7 +6,7 @@
 namespace daifilm {
 namespace {
 
-const uint32_t FINE = 256;       // steps between two bytes, before rounding
+const uint32_t FINE = FINE_STEPS;
 
 struct Tables {
     uint16_t linear[256];
@@ -32,6 +32,8 @@ const Tables &tables() {
     return t;
 }
 
+}  // namespace
+
 // Rounds up or down by chance, in proportion to what lies between two bytes: a
 // plain rounding draws bands into dark gradients. The chance depends on the
 // place alone, so equal pictures stay equal and the noise does not flicker.
@@ -40,8 +42,6 @@ uint8_t to_byte(uint32_t fine, size_t place) {
     chance = (chance ^ (chance >> 15)) * 0x85EBCA77u;
     return (uint8_t)((fine + (chance >> 24)) / FINE);
 }
-
-}  // namespace
 
 void Average::start(size_t pixels) {
     sum_.assign(pixels * 3, 0);
@@ -64,10 +64,13 @@ void Average::finish(Picture *out) const {
     for (size_t i = 0; i < sum_.size(); ++i) (*out)[i] = to_byte(srgb[sum_[i] / std::max(1u, count_)], i);
 }
 
-void fade(Picture *picture, float level) {
+void fade(Picture *picture, float level, const float *colour) {
     const uint32_t scale = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, level)) * FINE);
     if (scale >= FINE) return;
-    for (size_t i = 0; i < picture->size(); ++i) (*picture)[i] = to_byte((*picture)[i] * scale, i);
+    uint32_t mixed[3];
+    for (int c = 0; c < 3; ++c)
+        mixed[c] = (uint32_t)std::lround(std::min(1.0f, std::max(0.0f, colour[c])) * 255) * (FINE - scale);
+    for (size_t i = 0; i < picture->size(); ++i) (*picture)[i] = to_byte((*picture)[i] * scale + mixed[i % 3], i);
 }
 
 void crossfade(const Picture &under, const Picture &over, float weight, Picture *out) {

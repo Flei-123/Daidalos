@@ -143,12 +143,16 @@ VkImage vk_post_record(dai_renderer *r) {
     // one pattern. 4096 distinct patterns is more than the eye can follow and
     // keeps every value exact.
     c.p1[1] = (float)(fx.frame_index & 0xFFFu);
+    c.p1[2] = fx.gamma;
+    c.p1[3] = fx.lift;
     c.p2[0] = fx.flash_color[0];
     c.p2[1] = fx.flash_color[1];
     c.p2[2] = fx.flash_color[2];
     c.p2[3] = fx.flash_amount;
     c.p3[0] = 1.0f / (float)r->width;
     c.p3[1] = 1.0f / (float)r->height;
+    c.p3[2] = fx.contrast;
+    c.p3[3] = fx.saturation;
 
     FullscreenPass pass;
     pass.target = r->post_rt_view;

@@ -48,7 +48,13 @@ void apply_postfx() {
     if (look.vignette > 0.0f) fx.vignette = look.vignette;
     if (look.grain > 0.0f) fx.grain = look.grain;
     if (look.aberration > 0.0f) fx.aberration = look.aberration;
-    const bool wanted = g.fx_on || (look.enabled && (look.vignette > 0.0f || look.grain > 0.0f || look.aberration > 0.0f));
+    fx.gamma = look.gamma;
+    fx.lift = look.lift;
+    fx.contrast = look.contrast;
+    fx.saturation = look.saturation;
+    const bool graded = look.gamma != 0.0f || look.lift != 0.0f || look.contrast != 0.0f || look.saturation != 0.0f;
+    const bool named = look.vignette > 0.0f || look.grain > 0.0f || look.aberration > 0.0f || graded;
+    const bool wanted = g.fx_on || (look.enabled && named);
     fx.enabled = wanted ? 1 : 0;
     // grain is seeded per tick, so a picture at a time is always the same one
     fx.frame_index = g.fx.frame_index + (uint32_t)dai_current_tick(g.world);

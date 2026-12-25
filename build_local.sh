@@ -10,6 +10,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The font loader and its parts, compiled into several targets.
+FONT_SRC="src/dai_font.cpp src/font/*.cpp"
+
 # The whole build, on the terminal AND in build/last_run.log. RUN.md quotes
 # lines out of a run - "ok: N checks, 0 failures" from the drone show suite,
 # the scaling table, the screenshot tool's own log - and a quoted number that
@@ -205,7 +208,7 @@ if [ -f /usr/include/vulkan/vulkan.h ]; then
     g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_fracture.cpp     -o build/dai_fracture.o
     g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_gltf_write.cpp   -o build/dai_gltf_write.o
     g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_particles.cpp    -o build/dai_particles.o
-    g++ $FLAGS $ARCH -Iinclude -Isrc -c src/dai_font.cpp          -o build/dai_font.o
+    for f in $FONT_SRC; do g++ $FLAGS $ARCH -Iinclude -Isrc -c $f -o build/font_$(basename $f .cpp).o; done
     # Vector icons: the SVG rasteriser and the atlas it packs. Same reasoning
     # as the TrueType loader next to it - a few hundred lines instead of a
     # dependency, and icons that are sharp at whatever size the display wants.
@@ -238,7 +241,7 @@ if [ -f /usr/include/vulkan/vulkan.h ]; then
     ar rcs build/libdaidalos_vk.a build/rhi_vulkan.o build/rhi_vulkan_frame.o build/rhi_vulkan_texture.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_dock.o build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
-           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/dai_font.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o \
+           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/font_*.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o \
            build/dai_editor_ui.o build/dai_show_ui.o build/dai_native.o build/dai_native_header.o build/dai_tr.o \
            build/dai_strings.o
     VK_OK=1
@@ -365,7 +368,7 @@ g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_droneshow.cpp \
     tests/droneshow_cases_plan.cpp tests/droneshow_cases_io.cpp tests/droneshow_cases_edit.cpp \
     $LIBS -o build/test_droneshow
 ./build/test_droneshow quick
-g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp src/dai_font.cpp -o build/test_font
+g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp $FONT_SRC -o build/test_font
 # The SVG rasteriser: no renderer, no font, no window - it turns text into
 # coverage, so the test reads the coverage back.
 g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp \
@@ -388,7 +391,7 @@ g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_strings.cpp src/dai_strings.cpp -o b
 g++ $FLAGS $ARCH -Iinclude tests/test_euler.cpp -o build/test_euler
 ./build/test_euler
 # The HUD, measured through the draw list: no GPU, no window, real coordinates.
-g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_font.cpp \
+g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp $FONT_SRC \
     src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp src/dai_strings.cpp \
     src/dai_editor_ui.cpp src/dai_dock.cpp src/dai_show_ui.cpp \
     src/dai_inflate.cpp src/dai_jpeg.cpp $LIBS -o build/test_hud
@@ -410,17 +413,17 @@ g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp src/dai_font.
     DAI_SHADER_DIR=shaders ./build/test_viewport
     # Windows and the solid texel every rectangle in the interface is drawn
     # with. Needs no renderer: it reads the atlas and the vertices.
-    g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_window.cpp src/dai_ui.cpp src/dai_font.cpp \
+    g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_window.cpp src/dai_ui.cpp $FONT_SRC \
         src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_ui_window
     # Text fields: selection, caret, Home/End, Escape - and the resize edges.
     # No renderer: input in, vertices out.
-    g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_field.cpp src/dai_ui.cpp src/dai_font.cpp \
+    g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_ui_field.cpp src/dai_ui.cpp $FONT_SRC \
         src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_ui_field
     ./build/test_ui_field
     # Docked panels tile and never overlap - the property the whole layout
     # rewrite exists for.
     g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_dock.cpp src/dai_dock.cpp src/dai_ui.cpp \
-        src/dai_font.cpp src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_dock
+        $FONT_SRC src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp -o build/test_dock
     ./build/test_dock
     # A folder is a project: creation, validation, settings round trip.
     g++ $FLAGS $ARCH -Iinclude -Isrc tests/test_project.cpp src/dai_project.cpp \

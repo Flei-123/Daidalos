@@ -70,7 +70,7 @@ Writes the game as one executable (runtime plus project archive).
 
 ## film.check
 
-Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jolts, cuts off the beat, sound of the wrong length and recordings that are missing, too short or on no material.
+Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jolts, cuts off the beat, sound of the wrong length, recordings that are missing, too short or on no material, and titles outside the picture, on top of each other or too short to read.
 
 - `project` (string): project folder
 - `film*` (string): film file, relative to the project
