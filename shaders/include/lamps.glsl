@@ -6,7 +6,7 @@ struct Light {
     vec3 color;    float intensity;
     vec3 direction; float cone_scale;     // 1 / (cosine of the full cone - cos_outer)
     float cos_outer; float type;
-    float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow
+    float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow, below 0 = only rays know it
     float baked;          // 1 = its diffuse light is in the light map
     vec3 right; float half_width;       // area lamps only; there cone_scale = 1 when surfaces reflect the lamp
     vec3 up;    float half_height;

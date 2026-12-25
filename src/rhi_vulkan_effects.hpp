@@ -1,8 +1,8 @@
 // Hooks of the screen space effects (include/dai_effects.h) into one frame.
 //
 //   vk_effects_prepare      decides what runs and creates what it needs
-//   scene pass              keeps depth, and fills the surface target if asked
-//   vk_effects_record       occlusion, reflections, lens -> still linear light
+//   scene pass              keeps depth
+//   vk_effects_record       occlusion, shafts, lens -> still linear light
 //   vk_bloom_record         the glow of bright light, for the tone mapping
 //   vk_antialias_record     tone map off screen, smooth edges, keep history
 //   vk_effects_finish       depth is an attachment again
@@ -30,7 +30,6 @@ struct EffectPush {
 
 struct dai_scene_effects {
     Image depth;                    // resolved; unused without multisampling
-    Image surface, surface_ms;      // normal and reflectance of the scene pass
     Image occlusion_raw, occlusion; // half size
     Image shafts_raw, shafts;       // half size
     Image scene;                    // the HDR image the passes swap with r->hdr
@@ -61,7 +60,6 @@ void vk_effects_destroy(dai_renderer *r);
 // The scene's depth, readable from vk_effects_record to vk_effects_finish.
 VkImageView vk_effects_depth(const dai_renderer *r);
 bool vk_effects_need_depth(const dai_renderer *r);
-bool vk_effects_need_surface(const dai_renderer *r);
 
 // The lit scene after all linear light effects, ready to sample.
 const Image *vk_effects_record(dai_renderer *r);

@@ -241,6 +241,7 @@ void vk_reflection_probes_destroy(dai_renderer *r) {
 }
 
 bool vk_reflection_probes_active(const dai_renderer *r) { return r->reflection_probes->count > 0; }
+bool vk_reflection_probes_capturing(const dai_renderer *r) { return r->reflection_probes->capturing; }
 
 void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u) {
     u->reflections[0] = (float)r->reflection_probes->count;

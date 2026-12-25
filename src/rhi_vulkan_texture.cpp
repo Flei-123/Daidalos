@@ -33,12 +33,13 @@ void tex_barrier(VkCommandBuffer cb, VkImage img, uint32_t mip, uint32_t count,
 static TextureEntry create_texture_image(dai_renderer *r, VkFormat fmt, const std::vector<gputex::Level> &levels) {
     TextureEntry t{};
     t.width = levels[0].w; t.height = levels[0].h; t.mips = (uint32_t)levels.size();
+    t.format = fmt;
 
     VkImageCreateInfo ii{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
     ii.imageType = VK_IMAGE_TYPE_2D; ii.format = fmt;
     ii.extent = { t.width, t.height, 1 }; ii.mipLevels = t.mips; ii.arrayLayers = 1;
     ii.samples = VK_SAMPLE_COUNT_1_BIT; ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     if (vkCreateImage(r->dev, &ii, nullptr, &t.image) != VK_SUCCESS) return t;
@@ -100,6 +101,7 @@ dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, 
         std::snprintf(r->err, sizeof(r->err), "texture image failed");
         return 0;
     }
+    t.version = ++r->content_version;
     if (!r->free_textures.empty()) {
         uint32_t slot = r->free_textures.back();
         r->free_textures.pop_back();

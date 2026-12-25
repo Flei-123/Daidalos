@@ -2,6 +2,7 @@
 // rendered with. Flashlights, wall lamps and headlights all go through here.
 
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_rays.hpp"
 
 #include <algorithm>
 
@@ -17,6 +18,8 @@ const float kWidestCone = 160.0f;
 // An area lamp shines over half a sphere. Its shadows are soft, so they stand a
 // coarser map, but the far side of the room should still be on it.
 const float kAreaCone = 140.0f;
+
+const float NO_MAP = -1.0f;         // GpuLight::shadow_map
 
 uint32_t map_size(const dai_renderer *r) { return r->quality >= DAI_QUALITY_ULTRA ? 2048 : 1024; }
 uint32_t map_count(const dai_renderer *r) { return r->quality >= DAI_QUALITY_HIGH ? DAI_MAX_SPOT_SHADOWS : 2; }
@@ -99,6 +102,9 @@ void vk_spot_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out) {
     for (GpuLight &l : r->lights) l.shadow_map = 0.0f;
     out->spots = 0;
     if (!r->shadows || r->active.spot_shadows != DAI_EFFECT_ON) return;
+    if (vk_rays_active(r))
+        for (uint32_t i = 0; i < r->light_count; ++i)
+            if (r->light_list[i].type == DAI_LIGHT_AREA) r->lights[i].shadow_map = NO_MAP;
     const std::vector<uint32_t> chosen = candidates(r, camera);
     if (chosen.empty() || !ensure_maps(r)) return;
     for (uint32_t light : chosen) {

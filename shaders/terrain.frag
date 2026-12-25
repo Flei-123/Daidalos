@@ -18,7 +18,6 @@ layout(set = 1, binding = 5) uniform sampler2D uLayer2;
 layout(set = 1, binding = 6) uniform sampler2D uLayer3;
 
 layout(location = 0) out vec4 outColor;
-#include "include/surface_target.glsl"
 #include "include/wet.glsl"
 
 vec3 terrain_normal(vec2 p) {
@@ -63,7 +62,6 @@ void main() {
 
     make_wet(s, N);
     widen_gloss(s);
-    write_surface(s);
 
     float sh;
     vec3 color = apply_fog(light_surface(s, sh), vWorld, 1.0);

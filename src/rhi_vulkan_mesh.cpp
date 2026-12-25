@@ -22,9 +22,12 @@ bool grow_geometry(dai_renderer *r) {
     const VkDeviceSize need_v = r->vertices.size() * sizeof(dai_vertex), need_i = r->indices.size() * sizeof(uint32_t);
     if (r->vbo.size >= need_v && r->ibo.size >= need_i) return true;
     GpuBuffer nvbo{}, nibo{};
-    if (!vk_make_mapped_buffer(r, doubled_until(r->vbo.size, need_v), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+    // rays read both as plain arrays
+    const VkBufferUsageFlags vertices = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                             indices = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    if (!vk_make_mapped_buffer(r, doubled_until(r->vbo.size, need_v), vertices,
                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &nvbo) ||
-        !vk_make_mapped_buffer(r, doubled_until(r->ibo.size, need_i), VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+        !vk_make_mapped_buffer(r, doubled_until(r->ibo.size, need_i), indices,
                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &nibo)) {
         vk_free_buffer(r, &nvbo); vk_free_buffer(r, &nibo);
         return false;
@@ -38,7 +41,8 @@ bool grow_geometry(dai_renderer *r) {
 }
 
 // The only writer of both buffers and of the copies that answer every read.
-void write_geometry(dai_renderer *r, const MeshEntry &e, const dai_vertex *verts, const uint32_t *indices) {
+void write_geometry(dai_renderer *r, MeshEntry &e, const dai_vertex *verts, const uint32_t *indices) {
+    e.version = ++r->content_version;
     std::copy_n(verts, e.vertex_count, r->vertices.begin() + e.vertex_offset);
     std::copy_n(indices, e.index_count, r->indices.begin() + e.first_index);
     std::memcpy((dai_vertex *)r->vbo.mapped + e.vertex_offset, verts, (size_t)e.vertex_count * sizeof(dai_vertex));

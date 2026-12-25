@@ -81,6 +81,8 @@ struct FrameUBO {
     Mat4  rain_viewproj;    // straight down
     float weather[4];       // x = wetness, y = rain, z = seconds
     Mat4  reproject;        // clip space of this frame -> clip space of the last one
+    float rays[4];          // x = strength of traced reflections, y = 1 when there is a sky,
+                            // z = metres a pixel is wide at one metre
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -91,8 +93,12 @@ struct TextureEntry {
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkImageView view = VK_NULL_HANDLE;
     uint32_t width = 0, height = 0, mips = 1;
+    VkFormat format = VK_FORMAT_UNDEFINED;
     VkDeviceSize bytes = 0;
     float average[4] = { 1, 1, 1, 1 };      // linear, of the whole picture
+    // Another one with every new content. Whoever writes into the image has to
+    // count it up, or reflections go on showing the old picture.
+    uint32_t version = 0;
     // The UI draws by TEXTURE, not by material - a font atlas is a texture that
     // no material ever refers to. Without a set of its own it cannot be bound,
     // and the pass falls back to something else entirely.
@@ -134,7 +140,7 @@ struct GpuLight {
     float color[3];    float intensity;
     float direction[3]; float cone_scale;   // normalised; 1 / (cosine of the full cone - cos_outer)
     float cos_outer;   float type;
-    float shadow_map;  // 1 + layer in the spot shadow array, 0 = none
+    float shadow_map;  // 1 + layer in the spot shadow array, 0 = no shadow, NO_MAP = only rays know it
     float baked;       // 1 = its diffuse light is in the light map
     float right[3];    float half_width;    // area lamps only, both axes normalised
     float up[3];       float half_height;
@@ -152,6 +158,7 @@ struct MeshEntry {
     uint32_t index_cap = 0;
     uint32_t vertex_cap = 0;
     bool     alive = true;
+    uint32_t version = 0;       // another one with every new content, also of other meshes
     // Largest |x|, |y|, |z| over the vertices: culling and LOD selection must
     // not assume a mesh fits the unit cube the built in shapes happen to fit.
     float    extent[3] = { 1, 1, 1 };
@@ -204,7 +211,7 @@ static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds eit
 // drawn, not from the pass.
 enum ScenePassBits : uint32_t {
     SCENE_SPOT_SHADOWS = 1 << 0,    // lamps cast shadows
-    SCENE_SURFACE      = 1 << 1,    // a second attachment (shaders/include/surface_target.glsl)
+    SCENE_RAYS         = 1 << 1,    // surfaces mirror what rays find (shaders/include/rays.glsl)
     SCENE_BAKED_LIGHT  = 1 << 2,    // light map and probes (shaders/include/baked_light.glsl)
     SCENE_REFLECTION_PROBES = 1 << 3,   // shaders/include/reflection_probes.glsl
     SCENE_WET          = 1 << 4,    // shaders/include/wet.glsl
@@ -221,6 +228,7 @@ struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
+struct dai_rays;            // src/rhi_vulkan_rays.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -267,6 +275,7 @@ struct dai_renderer {
     std::vector<dai_vertex> vertices;
     std::vector<uint32_t> indices;
 
+    uint32_t content_version = 0;       // of the last mesh or texture that was filled
     std::vector<MeshEntry> meshes;
     std::vector<uint32_t>  free_meshes;      // slots whose range can be reused
     std::vector<uint32_t>  free_textures;
@@ -275,6 +284,7 @@ struct dai_renderer {
     std::vector<MaterialEntry> materials;
 
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
+    VkDescriptorSetLayout rays_dsl = VK_NULL_HANDLE;
     VkDescriptorPool mat_pool = VK_NULL_HANDLE;
     VkSampler tex_sampler = VK_NULL_HANDLE;     // pictures: anisotropic
     VkSampler data_sampler = VK_NULL_HANDLE;    // measured values such as heights: never anisotropic
@@ -295,6 +305,7 @@ struct dai_renderer {
     dai_probe_pictures *reflection_probes = nullptr;
     dai_sky_image *sky_image = nullptr;
     dai_area_lamps *area_lamps = nullptr;
+    dai_rays *rays = nullptr;       // made by the first frame that traces any
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     std::vector<dai_particle> particles;
     uint32_t particle_count = 0;
@@ -463,6 +474,7 @@ void vk_baked_light_destroy(dai_renderer *r);
 // ---- what smooth surfaces reflect (src/rhi_vulkan_reflection_probes.cpp) -----
 bool vk_reflection_probes_init(dai_renderer *r);
 bool vk_reflection_probes_active(const dai_renderer *r);
+bool vk_reflection_probes_capturing(const dai_renderer *r);     // the frame being drawn is one of their pictures
 void vk_reflection_probes_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_reflection_probes_destroy(dai_renderer *r);
 

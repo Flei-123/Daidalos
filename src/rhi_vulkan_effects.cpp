@@ -1,4 +1,4 @@
-// Contact occlusion, floor reflections, light shafts, depth of field and night vision: what
+// Contact occlusion, light shafts, depth of field and night vision: what
 // happens to the lit scene between the scene pass and tone mapping.
 //
 // Nothing is created until a host switches effects on, and a frame without
@@ -11,11 +11,10 @@
 
 namespace {
 
-const uint32_t kInputs = 5;
+const uint32_t kInputs = 4;
 
 bool has_lens(const dai_effects &fx) { return fx.depth_of_field == DAI_EFFECT_ON || fx.night_vision > 0.0f; }
 bool has_occlusion(const dai_effects &fx) { return fx.occlusion > DAI_OCCLUSION_OFF; }
-bool has_reflections(const dai_effects &fx) { return fx.reflections == DAI_EFFECT_ON; }
 bool has_shafts(const dai_renderer *r) { return r->active.light_shafts == DAI_EFFECT_ON && vk_has_haze(r); }
 bool multisampled(const dai_renderer *r) { return r->samples != VK_SAMPLE_COUNT_1_BIT; }
 
@@ -105,16 +104,14 @@ bool ensure_history(dai_renderer *r) {
 bool ensure_targets(dai_renderer *r) {
     const dai_effects &fx = r->active;
     const VkSampleCountFlagBits one = VK_SAMPLE_COUNT_1_BIT;
-    const bool surface = has_reflections(fx), ms = multisampled(r);
+    const bool ms = multisampled(r);
     const Wanted wanted[] = {
         { &dai_scene_effects::depth, ms && vk_effects_need_depth(r), VK_FORMAT_D32_SFLOAT, 1, one },
-        { &dai_scene_effects::surface, surface, DAI_SURFACE_FORMAT, 1, one },
-        { &dai_scene_effects::surface_ms, surface && ms, DAI_SURFACE_FORMAT, 1, r->samples },
         { &dai_scene_effects::occlusion_raw, has_occlusion(fx), VK_FORMAT_R8_UNORM, 2, one },
         { &dai_scene_effects::occlusion, has_occlusion(fx), VK_FORMAT_R8_UNORM, 2, one },
         { &dai_scene_effects::shafts_raw, has_shafts(r), r->hdr_format, 2, one },
         { &dai_scene_effects::shafts, has_shafts(r), r->hdr_format, 2, one },
-        { &dai_scene_effects::scene, has_occlusion(fx) || surface || has_shafts(r) || has_lens(fx), r->hdr_format, 1, one },
+        { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx), r->hdr_format, 1, one },
         { &dai_scene_effects::picture, fx.antialias >= DAI_ANTIALIAS_FXAA, DAI_DISPLAY_FORMAT, 1, one },
     };
     for (const Wanted &w : wanted)
@@ -212,14 +209,9 @@ EffectRun surface_run(dai_renderer *r) {
         run.inputs[2] = e->occlusion.view;
         run.push.settings[0] = r->active.occlusion_strength;
     }
-    if (has_reflections(r->active)) {
-        run.inputs[3] = e->surface.view;
-        run.push.settings[1] = r->active.reflection_strength;
-        run.push.settings[2] = vk_antialias_noise(r);
-    }
     if (has_shafts(r)) {
-        run.inputs[4] = e->shafts.view;
-        run.push.settings[3] = 1.0f;
+        run.inputs[3] = e->shafts.view;
+        run.push.settings[1] = 1.0f;
     }
     return run;
 }
@@ -264,11 +256,9 @@ VkImageView vk_effects_depth(const dai_renderer *r) {
 }
 
 bool vk_effects_need_depth(const dai_renderer *r) {
-    return has_occlusion(r->active) || has_reflections(r->active) || has_lens(r->active) ||
-           has_shafts(r) || r->active.antialias == DAI_ANTIALIAS_TAA;
+    return has_occlusion(r->active) || has_lens(r->active) || has_shafts(r) ||
+           r->active.antialias == DAI_ANTIALIAS_TAA;
 }
-
-bool vk_effects_need_surface(const dai_renderer *r) { return has_reflections(r->active); }
 
 bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
@@ -305,7 +295,6 @@ const Image *vk_effects_record(dai_renderer *r) {
     vk_color_to_sampled(r, r->hdr.image);
     if (!vk_effects_need_depth(r)) return &r->hdr;
     dai_scene_effects *e = r->scene_effects;
-    if (has_reflections(r->active)) vk_color_to_sampled(r, e->surface.image);
     depth_layout(r, true);
     if (has_occlusion(r->active)) {
         record_occlusion(r);
@@ -325,7 +314,7 @@ const Image *vk_effects_record(dai_renderer *r) {
         lit = run.target;
         vk_timing_mark(r, name);
     };
-    if (has_occlusion(r->active) || has_reflections(r->active) || has_shafts(r)) apply(surface_run(r), "surface");
+    if (has_occlusion(r->active) || has_shafts(r)) apply(surface_run(r), "surface");
     if (has_lens(r->active)) apply(lens_run(r), "lens");
     return lit;
 }
@@ -337,8 +326,8 @@ void vk_effects_finish(dai_renderer *r) {
 void vk_effects_free_targets(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     if (!e) return;
-    for (Image *i : { &e->depth, &e->surface, &e->surface_ms, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts,
-                      &e->scene, &e->picture, &e->history[0], &e->history[1] })
+    for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->scene, &e->picture,
+                      &e->history[0], &e->history[1] })
         free_image(r, i);
     for (Image &i : e->bloom_down) free_image(r, &i);
     for (Image &i : e->bloom_up) free_image(r, &i);

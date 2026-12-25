@@ -3,6 +3,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_water.hpp"
 
 #include <cstdlib>
@@ -59,6 +60,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     vk_baked_light_uniforms(r, &u);
     vk_reflection_probes_uniforms(r, &u);
     vk_sky_uniforms(r, &u);
+    vk_rays_uniforms(r, &u);
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
 }

@@ -3,6 +3,7 @@
 
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_rays.hpp"
 #include "dai_terrain_lod.hpp"
 
 #include <algorithm>
@@ -101,10 +102,10 @@ bool build_descriptors(dai_renderer *r, dai_terrain *t) {
 }
 
 bool build_pipelines(dai_renderer *r, dai_terrain *t) {
-    VkDescriptorSetLayout sets[2] = { r->dsl, t->dsl };
+    VkDescriptorSetLayout sets[3] = { r->dsl, t->dsl, r->rays_dsl };
     VkPushConstantRange pcr{ VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(TerrainPush) };
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 2; plci.pSetLayouts = sets;
+    plci.setLayoutCount = 3; plci.pSetLayouts = sets;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &t->layout) != VK_SUCCESS) return false;
 
@@ -121,7 +122,8 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.attrs = attrs; s.attr_count = 2;
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
-    t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_WET | SCENE_HAZE);
+    t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_WET | SCENE_HAZE |
+                                             SCENE_AREA_LAMPS);
     if (!t->pipe) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;
@@ -266,6 +268,7 @@ void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_
     else if (!vk_bind_scene_pipeline(r, t->pipe)) return;
     VkDescriptorSet sets[2] = { r->frame->dset, t->set[r->slot] };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->layout, 0, 2, sets, 1, &ubo_offset);
+    if (shadow_view < 0 && (r->scene_pass & SCENE_RAYS)) vk_rays_bind(r, t->layout);
     TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)shadow_view }, { daiterrain::kMorphStart, 0, 0, 0 } };
     vkCmdPushConstants(r->cmd, t->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
     VkDeviceSize off[2] = { 0, 0 };

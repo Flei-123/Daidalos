@@ -13,6 +13,7 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -71,29 +72,21 @@ VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r) {
 }
 
 void begin_scene_pass(dai_renderer *r) {
-    const dai_scene_effects *e = r->scene_effects;
-    const bool has_surface = vk_effects_need_surface(r);
-    if (has_surface) r->scene_pass |= SCENE_SURFACE;
     for (const Image *img : { &r->hdr, &r->hdr_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
     attach_target(r, r->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
-    if (vk_effects_need_depth(r)) attach_target(r, e->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
+    if (vk_effects_need_depth(r)) attach_target(r, r->scene_effects->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
 
-    VkRenderingAttachmentInfo color[2] = { color_attachment(r->hdr, r->hdr_ms), {} };
+    VkRenderingAttachmentInfo color = color_attachment(r->hdr, r->hdr_ms);
     float clear[3];
     vk_display_to_scene(r->clear, r->exposure, clear);
-    color[0].clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
-    if (has_surface) {
-        for (const Image *img : { &e->surface, &e->surface_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
-        color[1] = color_attachment(e->surface, e->surface_ms);
-        color[1].clearValue.color = { { 0.5f, 0.5f, 0.5f, 1.0f } };     // reflects nothing
-    }
+    color.clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
     const VkRenderingAttachmentInfo depth = depth_attachment(r);
 
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { r->width, r->height } };
     ri.layerCount = 1;
-    ri.colorAttachmentCount = has_surface ? 2 : 1;
-    ri.pColorAttachments = color;
+    ri.colorAttachmentCount = 1;
+    ri.pColorAttachments = &color;
     ri.pDepthAttachment = &depth;
     vkCmdBeginRendering(r->cmd, &ri);
 }
@@ -164,6 +157,7 @@ void draw_sky(dai_renderer *r) {
 
 void bind_view(dai_renderer *r, uint32_t ubo_offset) {
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &ubo_offset);
+    if (r->scene_pass & SCENE_RAYS) vk_rays_bind(r, r->layout);
 }
 
 // Everything the water mirrors. false = the mirrored targets are unavailable.
@@ -314,12 +308,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0);
+    if (vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vk_frame_begin(r);
+    if (r->scene_pass & SCENE_RAYS) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     vk_timing_mark(r, "shadows");
     if (mirrored) {

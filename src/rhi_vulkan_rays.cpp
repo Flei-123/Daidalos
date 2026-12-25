@@ -1,0 +1,282 @@
+#include "rhi_vulkan_rays.hpp"
+
+#include "dai_vecmath.hpp"
+#include "rhi_vulkan_frame.hpp"
+
+#include <algorithm>
+
+namespace {
+
+using namespace dairays;
+
+// set 2, see shaders/include/rays.glsl
+enum Binding { NODES, TRIANGLES, INSTANCES, MATERIALS, VERTICES, INDICES, PICTURES, BINDINGS };
+
+// One frame in flight. Nodes and triangles that stay are written once, those of
+// the frame behind them.
+struct Slot {
+    GpuBuffer buffers[VERTICES];
+    VkBuffer bound[PICTURES] = {};
+    VkImageView bound_pictures = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    uint32_t round = 0;                 // of Meshes
+    size_t nodes = 0, triangles = 0;    // how many of those that stay are in the buffers
+};
+
+} // namespace
+
+struct dai_rays {
+    Meshes meshes;
+    std::vector<Instance> instances;
+    std::vector<Material> materials;
+    dai_ray_pictures *pictures = nullptr;
+    VkDescriptorPool pool = VK_NULL_HANDLE;
+    Slot slots[FRAMES_IN_FLIGHT];
+};
+
+namespace {
+
+bool create(dai_renderer *r) {
+    dai_rays *s = r->rays = new dai_rays();
+    const VkDescriptorPoolSize sizes[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PICTURES * FRAMES_IN_FLIGHT },
+                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, FRAMES_IN_FLIGHT } };
+    VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    pi.maxSets = FRAMES_IN_FLIGHT; pi.poolSizeCount = 2; pi.pPoolSizes = sizes;
+    if (vkCreateDescriptorPool(r->dev, &pi, nullptr, &s->pool) != VK_SUCCESS) return false;
+    for (Slot &slot : s->slots) {
+        VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+        ai.descriptorPool = s->pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->rays_dsl;
+        if (vkAllocateDescriptorSets(r->dev, &ai, &slot.set) != VK_SUCCESS) return false;
+    }
+    s->pictures = vk_ray_pictures_create(r);
+    return s->pictures != nullptr;
+}
+
+// The inverse of what shaders/mesh.vert does to a vertex: scale, turn, move.
+void set_matrix(const dai_render_instance &in, Instance *out) {
+    const dai_vec3 axes[3] = { daimath::rotate(in.rotation, { 1, 0, 0 }), daimath::rotate(in.rotation, { 0, 1, 0 }),
+                               daimath::rotate(in.rotation, { 0, 0, 1 }) };
+    const float scale[3] = { in.scale.x, in.scale.y, in.scale.z };
+    for (int i = 0; i < 3; ++i) {
+        // something squashed flat still has a place
+        const float size = std::fabs(scale[i]) < 1e-6f ? 1e-6f : scale[i];
+        float *row = out->to_mesh[i];
+        row[0] = axes[i].x / size; row[1] = axes[i].y / size; row[2] = axes[i].z / size;
+        row[3] = -(row[0] * in.position.x + row[1] * in.position.y + row[2] * in.position.z);
+    }
+}
+
+Box world_box(const dai_render_instance &in, const Node &root) {
+    Box box;
+    for (int k = 0; k < 8; ++k) {
+        const dai_vec3 corner{ (k & 1 ? root.hi : root.lo)[0] * in.scale.x, (k & 2 ? root.hi : root.lo)[1] * in.scale.y,
+                               (k & 4 ? root.hi : root.lo)[2] * in.scale.z };
+        const dai_vec3 at = daimath::rotate(in.rotation, corner);
+        const float p[3] = { at.x + in.position.x, at.y + in.position.y, at.z + in.position.z };
+        box.add(p);
+    }
+    return box;
+}
+
+// Rays go through glass: it neither shows in a mirror nor throws a shadow.
+bool is_solid(const dai_renderer *r, uint32_t material) { return r->materials[material].p.scalars[3] <= 0.0f; }
+
+Instance describe(const dai_renderer *r, const dai_render_instance &in, uint32_t material, uint32_t mesh) {
+    Instance out{};
+    set_matrix(in, &out);
+    out.color[0] = in.color.x; out.color[1] = in.color.y; out.color[2] = in.color.z;
+    out.roughness = in.roughness > 0.0f ? in.roughness : 1.0f;
+    out.uv[0] = in.uv_scale.x; out.uv[1] = in.uv_scale.y;
+    out.uv[2] = in.uv_offset.x; out.uv[3] = in.uv_offset.y;
+    out.vertices = (uint32_t)r->meshes[mesh].vertex_offset;
+    out.material = material;
+    out.flags = (in.flags & DAI_RI_NO_SHADOW ? 0 : CASTS_SHADOW) | (in.flags & DAI_RI_CHECKER ? CHECKER : 0) |
+                (in.joint_count ? POSED : 0);
+    out.emissive = in.emissive;
+    out.light_map = in.light_map;
+    return out;
+}
+
+// Fills the instances in the order of the leaves; their tree ends up behind
+// everything else, and instance 0 knows its root.
+void gather(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
+    dai_rays &s = *r->rays;
+    std::vector<Instance> found;
+    std::vector<const Shape *> shapes;
+    std::vector<Box> boxes;
+    s.meshes.begin(r);
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t material = inst[i].material < r->materials.size() ? inst[i].material : 0;
+        if (!is_solid(r, material)) continue;
+        const uint32_t mesh = vk_select_lod(r, inst[i]);
+        const Shape *shape = s.meshes.find(r, inst[i], mesh);
+        if (!shape) continue;
+        found.push_back(describe(r, inst[i], material, mesh));
+        shapes.push_back(shape);
+        boxes.push_back(world_box(inst[i], shape->tree.nodes[0]));
+    }
+    s.meshes.finish();
+    const Tree top = build_tree(boxes, 1);
+    s.instances.clear();
+    for (uint32_t i : top.order) {
+        s.instances.push_back(found[i]);
+        s.instances.back().root = shapes[i]->root;
+    }
+    const uint32_t base = (uint32_t)(s.meshes.nodes.size() + s.meshes.moving_nodes.size());
+    if (s.instances.empty()) s.instances.push_back(Instance{});
+    s.instances[0].scene_root = base;
+    for (Node n : top.nodes) {
+        if (!n.count) n.first += base;
+        s.meshes.moving_nodes.push_back(n);
+    }
+    if (found.empty()) s.meshes.moving_nodes.back() = Node{ { 1, 1, 1 }, 0, { 0, 0, 0 }, 1 };   // no ray enters this
+}
+
+void set_picture(const dai_renderer *r, dai_texture texture, float rgb[3], float *layer) {
+    *layer = vk_ray_pictures_layer(r->rays->pictures, texture);
+    if (*layer >= 0.0f || texture >= r->textures.size()) return;
+    for (int c = 0; c < 3; ++c) rgb[c] *= r->textures[texture].average[c];
+}
+
+void gather_materials(dai_renderer *r) {
+    dai_rays &s = *r->rays;
+    std::vector<bool> used(r->materials.size(), false);
+    for (const Instance &i : s.instances) used[i.material] = true;
+    std::vector<dai_texture> wanted;
+    for (size_t m = 0; m < used.size(); ++m) {
+        if (!used[m]) continue;
+        const MaterialEntry &e = r->materials[m];
+        const bool glows = e.p.emissive[0] + e.p.emissive[1] + e.p.emissive[2] > 0.0f;
+        for (dai_texture t : { e.tex[MAP_BASE_COLOR], glows ? e.tex[MAP_EMISSIVE] : 0 })
+            if (t && t < r->textures.size() && std::find(wanted.begin(), wanted.end(), t) == wanted.end())
+                wanted.push_back(t);
+    }
+    vk_ray_pictures_prepare(r, s.pictures, wanted);
+
+    s.materials.assign(r->materials.size(), Material{});
+    for (size_t m = 0; m < used.size(); ++m) {
+        if (!used[m]) continue;
+        const MaterialEntry &e = r->materials[m];
+        const float *orm = r->textures[e.tex[MAP_ORM] < r->textures.size() ? e.tex[MAP_ORM] : 0].average;
+        Material &out = s.materials[m];
+        std::copy_n(e.p.base_color, 4, out.base);
+        std::copy_n(e.p.emissive, 3, out.emissive);
+        out.surface[0] = e.p.scalars[0] * orm[2];
+        out.surface[1] = e.p.scalars[1] * orm[1];
+        set_picture(r, e.tex[MAP_BASE_COLOR], out.base, &out.surface[2]);
+        set_picture(r, e.tex[MAP_EMISSIVE], out.emissive, &out.emissive[3]);
+        std::copy_n(e.p.uv, 4, out.uv);
+        std::copy_n(e.p.tri, 2, out.projection);
+    }
+}
+
+// A frame may still read the buffer of another slot, never this one.
+bool reserve(dai_renderer *r, GpuBuffer *b, size_t bytes) {
+    if (b->size >= bytes) return true;
+    size_t size = 64 * 1024;
+    while (size < bytes) size *= 2;
+    vk_free_buffer(r, b);
+    return vk_make_mapped_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, b);
+}
+
+// `written` of the first list are there already.
+template <class T>
+bool upload(dai_renderer *r, GpuBuffer *b, const std::vector<T> &stays, const std::vector<T> &moves, size_t *written) {
+    const VkBuffer before = b->buf;
+    if (!reserve(r, b, std::max<size_t>(1, stays.size() + moves.size()) * sizeof(T))) return false;
+    if (b->buf != before) *written = 0;
+    T *to = static_cast<T *>(b->mapped);
+    std::copy(stays.begin() + *written, stays.end(), to + *written);
+    std::copy(moves.begin(), moves.end(), to + stays.size());
+    *written = stays.size();
+    return true;
+}
+
+bool upload_all(dai_renderer *r, Slot *slot) {
+    const dai_rays &s = *r->rays;
+    if (slot->round != s.meshes.round) {
+        slot->round = s.meshes.round;
+        slot->nodes = slot->triangles = 0;
+    }
+    size_t none = 0;
+    return upload(r, &slot->buffers[NODES], s.meshes.nodes, s.meshes.moving_nodes, &slot->nodes) &&
+           upload(r, &slot->buffers[TRIANGLES], s.meshes.triangles, s.meshes.moving_triangles, &slot->triangles) &&
+           upload(r, &slot->buffers[INSTANCES], {}, s.instances, &none) &&
+           upload(r, &slot->buffers[MATERIALS], {}, s.materials, &none);
+}
+
+void write_descriptors(dai_renderer *r, Slot *slot) {
+    VkDescriptorBufferInfo buffers[PICTURES];
+    VkWriteDescriptorSet writes[BINDINGS];
+    uint32_t count = 0;
+    const auto write = [&](uint32_t binding, VkDescriptorType type) -> VkWriteDescriptorSet & {
+        VkWriteDescriptorSet &w = writes[count++];
+        w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        w.dstSet = slot->set; w.dstBinding = binding; w.descriptorCount = 1; w.descriptorType = type;
+        return w;
+    };
+    for (uint32_t b = 0; b < PICTURES; ++b) {
+        const VkBuffer now = b == VERTICES ? r->vbo.buf : b == INDICES ? r->ibo.buf : slot->buffers[b].buf;
+        if (slot->bound[b] == now) continue;
+        slot->bound[b] = now;
+        buffers[b] = { now, 0, VK_WHOLE_SIZE };
+        write(b, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).pBufferInfo = &buffers[b];
+    }
+    const VkDescriptorImageInfo pictures = vk_ray_pictures_binding(r->rays->pictures);
+    if (slot->bound_pictures != pictures.imageView) {
+        slot->bound_pictures = pictures.imageView;
+        write(PICTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER).pImageInfo = &pictures;
+    }
+    if (count) vkUpdateDescriptorSets(r->dev, count, writes, 0, nullptr);
+}
+
+} // namespace
+
+bool vk_rays_init(dai_renderer *r) {
+    VkDescriptorSetLayoutBinding b[BINDINGS]{};
+    for (uint32_t i = 0; i < BINDINGS; ++i)
+        b[i] = { i, i == PICTURES ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
+                 VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
+    li.bindingCount = BINDINGS; li.pBindings = b;
+    return vkCreateDescriptorSetLayout(r->dev, &li, nullptr, &r->rays_dsl) == VK_SUCCESS;
+}
+
+bool vk_rays_active(const dai_renderer *r) {
+    // a probe's picture is taken before there is anything to reflect in it
+    return r->active.reflections == DAI_EFFECT_ON && !vk_reflection_probes_capturing(r);
+}
+
+bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
+    if (!r->rays && !create(r)) { vk_rays_destroy(r); return false; }
+    gather(r, inst, count);
+    gather_materials(r);
+    Slot *slot = &r->rays->slots[r->slot];
+    if (!upload_all(r, slot)) return false;
+    write_descriptors(r, slot);
+    return true;
+}
+
+void vk_rays_record(dai_renderer *r) { vk_ray_pictures_record(r, r->rays->pictures); }
+
+void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout) {
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &r->rays->slots[r->slot].set, 0,
+                            nullptr);
+}
+
+void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u) {
+    u->rays[0] = std::min(r->active.reflection_strength, 1.0f);
+    u->rays[1] = r->sky_enabled ? 1.0f : 0.0f;
+    u->rays[2] = 2.0f * std::tan(r->fov * 0.5f * 3.14159265f / 180.0f) / (float)r->height;
+}
+
+void vk_rays_destroy(dai_renderer *r) {
+    dai_rays *s = r->rays;
+    if (!s) return;
+    vk_ray_pictures_destroy(r, s->pictures);
+    for (Slot &slot : s->slots)
+        for (GpuBuffer &b : slot.buffers) vk_free_buffer(r, &b);
+    if (s->pool) vkDestroyDescriptorPool(r->dev, s->pool, nullptr);
+    delete s;
+    r->rays = nullptr;
+}

@@ -25,8 +25,7 @@ struct PipelineSpec {
     VkCompareOp depth_op = VK_COMPARE_OP_LESS;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment
-    uint32_t pass = 0;                          // ScenePassBits it always has; the surface adds an attachment
-                                                // with the same blending
+    uint32_t pass = 0;                          // ScenePassBits it always has
     VkFormat depth = VK_FORMAT_D32_SFLOAT;      // UNDEFINED = no depth attachment
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;      // a ScenePipeline follows the targets instead
 };
@@ -36,7 +35,6 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &spec, VkPipeline *ou
 // A pipeline that draws into the frame's own targets, with its variants: one per
 // sample count and set of ScenePassBits, each built when a pass first asks for
 // it. Most programs only ever see one or two.
-#define DAI_SURFACE_FORMAT VK_FORMAT_R8G8B8A8_UNORM
 struct ScenePipeline {
     PipelineSpec spec;
     std::vector<VkVertexInputBindingDescription> binds;     // what spec points at

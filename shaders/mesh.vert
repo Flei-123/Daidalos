@@ -50,8 +50,7 @@ layout(push_constant) uniform Mat {
 
 layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
 
-struct LightRect { vec2 scale, offset; vec4 page; };
-layout(std430, set = 0, binding = 8) readonly buffer LightRects { LightRect rect[]; } gLightRects;
+#include "include/light_rects.glsl"
 
 // Linear blend skinning. Four influences, weights normalised by the exporter.
 // A vertex with no weights leaves the matrix at identity, so skinned and rigid

@@ -93,13 +93,13 @@ bool build_world(dai_renderer *r) {
     glass.depth_write = false;
     glass.pass = SCENE_GLASS;
 
-    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_SURFACE | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
+    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS;
-    r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_SURFACE);
+    r->pipe_depth = vk_create_scene_pipeline(r, depth, 0);
     r->pipe_solid = vk_create_scene_pipeline(r, solid, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
-    r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_SURFACE);
+    r->pipe_sky = vk_create_scene_pipeline(r, sky, 0);
     return r->pipe_depth && r->pipe_solid && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
            vk_build_pipeline(r, shadow, &r->pipe_shadow);
 }
@@ -125,7 +125,7 @@ bool build_particles(dai_renderer *r) {
     s.depth_write = false;
     s.blend = Blend::Premultiplied;
     s.color = r->hdr_format;
-    r->pipe_particle = vk_create_scene_pipeline(r, s, SCENE_SURFACE);
+    r->pipe_particle = vk_create_scene_pipeline(r, s, 0);
     return r->pipe_particle != nullptr;
 }
 

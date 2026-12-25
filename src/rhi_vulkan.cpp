@@ -7,6 +7,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
@@ -184,6 +185,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[7].descriptorCount = 3;
     lb[8] = lb[2];
     lb[8].binding = 8;
+    lb[8].stageFlags |= VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[9] = lb[1];
     lb[9].binding = 9;      // reflection probes and their boxes
     lb[10] = lb[3];
@@ -247,13 +249,15 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateSampler(r->dev, &tsi, nullptr, &r->data_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("data sampler failed"); }
 
+    if (!vk_rays_init(r)) { dai_render_destroy(r); return fail("ray descriptor layout failed"); }
+
     // ---- pipelines
-    VkDescriptorSetLayout sets[2] = { r->dsl, r->mat_dsl };
+    VkDescriptorSetLayout sets[3] = { r->dsl, r->mat_dsl, r->rays_dsl };
     VkPushConstantRange pcr{};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     pcr.size = sizeof(MaterialPush);
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 2; plci.pSetLayouts = sets;
+    plci.setLayoutCount = 3; plci.pSetLayouts = sets;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->layout);
 
@@ -297,6 +301,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_reflection_probes_destroy(r);
         vk_sky_destroy(r);
         vk_area_lamps_destroy(r);
+        vk_rays_destroy(r);
         vk_terrain_destroy(r);
         if (r->layout) vkDestroyPipelineLayout(r->dev, r->layout, nullptr);
         vk_frames_destroy(r);
@@ -308,6 +313,7 @@ void dai_render_destroy(dai_renderer *r) {
         if (r->data_sampler) vkDestroySampler(r->dev, r->data_sampler, nullptr);
         if (r->mat_pool) vkDestroyDescriptorPool(r->dev, r->mat_pool, nullptr);
         if (r->mat_dsl) vkDestroyDescriptorSetLayout(r->dev, r->mat_dsl, nullptr);
+        if (r->rays_dsl) vkDestroyDescriptorSetLayout(r->dev, r->rays_dsl, nullptr);
         for (TextureEntry &t : r->textures) {
             if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
             if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
