@@ -78,7 +78,8 @@ bool read_places(const char *text, size_t size, dai_vec3 node, float tint, std::
     int line_number = 0;
     for (size_t at = 0; at < all.size();) {
         const size_t end = std::min(all.find('\n', at), all.size());
-        const std::string line = all.substr(at, std::min(all.find('#', at), end) - at);
+        std::string line = all.substr(at, end - at);
+        line = line.substr(0, line.find('#'));
         at = end + 1;
         ++line_number;
         if (line.find_first_not_of(" \t\r") == std::string::npos) continue;

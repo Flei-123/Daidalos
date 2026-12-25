@@ -1,5 +1,7 @@
 #include "dai_terrain_lod.hpp"
 
+#include "dai_parallel.hpp"
+
 #include <cmath>
 
 namespace daiterrain {
@@ -140,7 +142,8 @@ void select(const Grid &g, const Tree &t, const Selection &s, std::vector<Node> 
 
 std::vector<uint8_t> auto_weights(const Grid &g, float shore_height) {
     std::vector<uint8_t> out((size_t)g.samples * g.samples * 4);
-    for (uint32_t z = 0; z < g.samples; ++z)
+    daipar::for_rows((int)g.samples, [&](int row) {
+        const uint32_t z = (uint32_t)row;
         for (uint32_t x = 0; x < g.samples; ++x) {
             float dx = at(g, x + 1, z) - at(g, (int)x - 1, z), dz = at(g, x, z + 1) - at(g, x, (int)z - 1);
             float slope = std::sqrt(dx * dx + dz * dz) / (2.0f * g.spacing);
@@ -153,6 +156,7 @@ std::vector<uint8_t> auto_weights(const Grid &g, float shore_height) {
             uint8_t *p = &out[((size_t)z * g.samples + x) * 4];
             for (int c = 0; c < 4; ++c) p[c] = (uint8_t)std::lround(std::fmax(w[c], 0.0f) * 255.0f);
         }
+    });
     return out;
 }
 

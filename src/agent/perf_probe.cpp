@@ -9,15 +9,6 @@
 namespace daiagent {
 namespace {
 
-// Upper bound: every instance handed to the renderer, before culling.
-double scene_triangles(dai_renderer *r) {
-    std::vector<dai_render_instance> instances(std::max<size_t>(4096, dai_scene_count(daigame::scene()) * 4));
-    const uint32_t n = dai_scene_instances(daigame::scene(), instances.data(), (uint32_t)instances.size(), 1.0f);
-    double sum = 0;
-    for (uint32_t i = 0; i < n; ++i) sum += dai_render_mesh_tris(r, instances[i].mesh);
-    return sum;
-}
-
 // A CPU rasterizer's "GPU time" follows the load of the machine, not the scene.
 bool software_renderer(dai_renderer *r) {
     const char *name = dai_render_device_name(r);
@@ -37,7 +28,7 @@ bool PerfProbe::frame(const daigame::Camera *camera) {
     dai_renderer *r = daigame::renderer();
     if (!r || !daigame::render_frame(camera ? *camera : daigame::game_camera(), 1.0f, true)) return false;
     const uint64_t tick = current_tick();
-    triangles_.take(scene_triangles(r), tick);
+    triangles_.take(dai_render_last_triangles(r), tick);
     draw_calls_.take(dai_render_last_draws(r), tick);
     texture_mb_.take((double)dai_render_texture_bytes(r) / (1024.0 * 1024.0), tick);
     times_.take(r);
