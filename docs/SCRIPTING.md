@@ -489,6 +489,14 @@ Where the save dir is:
 | runtime | `--save-dir DIR`, else `$DAI_SAVE_DIR`, else `<project dir>/saves`, else `<exe dir>/saves` |
 | editor | `<project>/saves` |
 
+Two prefixes never reach the disk. Behaviours use them to tell each other
+things, and a rewind rebuilds them like the rest of the run:
+
+| key | lives |
+|---|---|
+| `run-...` | as long as the run, across scene changes |
+| `scene-...` | as long as the scene |
+
 The runtime prints `save dir: <path>` once at start-up. The shared
 implementation is `include/dai_store_host.inl`; a host that does not call
 `dai_script_bind_store` leaves `store` undefined.

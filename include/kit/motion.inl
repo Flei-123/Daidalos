@@ -7,9 +7,24 @@ R"JS(
                (input.key(minus) || input.key(minusArrow) ? 1 : 0);
     }
 
+    var strides = {};
+    var STRIDE_SECONDS = 0.35;
+    // Shift runs, C sneaks; how loud the steps are follows.
+    function gait(o) {
+        if (input.key("shift")) return { speed: o.speed * o.run, noise: 14 };
+        if (input.key("c")) return { speed: o.speed * o.sneak, noise: 1.5 };
+        return { speed: o.speed, noise: 6 };
+    }
+    function footsteps(n, moving, radius) {
+        var left = (strides[+n] || 0) - state.dt;
+        if (!moving || !body.grounded(+n)) { strides[+n] = 0; return; }
+        if (left <= 0) { kit.noise(n, radius, "step"); left = STRIDE_SECONDS; }
+        strides[+n] = left;
+    }
+
     // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
     kit.walk = function (n, opts) {
-        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0 });
+        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
         game.player(n, "walk");
         var x = axis("d", "right", "a", "left"), z = axis("s", "down", "w", "up");
         var length = Math.sqrt(x * x + z * z) || 1;
@@ -17,8 +32,10 @@ R"JS(
         var c = Math.cos(o.facing), s = Math.sin(o.facing), v = body.getVel(+n);
         var up = kit.pressed("space") && o.jump && body.grounded(+n) ? o.jump : v[1];
         var dx = x * c + z * s, dz = z * c - x * s;
-        body.setVel(+n, dx * o.speed, up, dz * o.speed);
+        var g = gait(o);
+        body.setVel(+n, dx * g.speed, up, dz * g.speed);
         if (x || z) kit.turn(n, Math.atan2(-dx, -dz), 0);
+        footsteps(n, x || z, g.noise);
     };
 
     var flights = {};

@@ -372,6 +372,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/core.inl"
 #include "kit/motion.inl"
 #include "kit/camera.inl"
+#include "kit/move.inl"
+#include "kit/senses.inl"
 #include "kit/enemy.inl"
 #include "kit/feel.inl"
 #include "kit/menu.inl"

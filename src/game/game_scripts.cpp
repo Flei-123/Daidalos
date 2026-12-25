@@ -3,15 +3,12 @@
 #include "script_params.hpp"
 
 #include "dai_prelude.h"
-#include "dai_store_host.inl"
 
 #include <cstdlib>
 #include <cstring>
 
 namespace daigame {
 namespace {
-
-dai_store_dir g_store_dir;
 
 char *include_read(const char *path, size_t *len, void *) {
     const std::string vpath = std::string("assets/") + path;
@@ -36,9 +33,7 @@ void bind_hosts(dai_script *s) {
     dai_script_bind_fx(s, fx_host());
     dai_script_bind_game(s, game_host());
     dai_script_bind_include(s, &g_include_host);
-    g_store_dir.dir = state().save_dir;
-    const dai_script_store_host store = dai_store_dir_host(&g_store_dir);
-    dai_script_bind_store(s, &store);
+    bind_store(s);
 }
 
 // Math.random and Date.now are the two ways a behaviour can differ between two

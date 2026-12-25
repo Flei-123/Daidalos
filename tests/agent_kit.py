@@ -6,7 +6,8 @@ SCRIPTS = {
     "dragon.js": ('Dragon', 'function frame() { kit.fly(self, {speed: 10}); }'),
     "eye.js": ('Camera', 'function frame() { kit.follow(self, scene.find("Hero"), {smooth: 0}); }'),
     "wolf.js": ('Wolf', 'function frame() {\n'
-                '    if (kit.chase(self, scene.find("Hero"), {speed: 3, sight: 7}) === "reach") {\n'
+                '    var seen = kit.enemy(self, {target: scene.find("Hero"), chaseSpeed: 3, sight: 7, fov: 360});\n'
+                '    if (seen.reached) {\n'
                 '        if (!this.bitten) { kit.hit(scene.find("Hero"), {sound: "bite"}); game.lose("bitten"); }\n'
                 '        this.bitten = true;\n'
                 '    }\n'

@@ -136,6 +136,8 @@ struct Run {
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
     LandRun land;
+    // Store keys that are not written to disk, see game_store.cpp.
+    std::map<std::string, std::string> memory;
     // As the behaviours set them up, see game_nav.cpp.
     dai_nav_settings nav_settings = dai_nav_settings_default();
     std::map<dai_node, dai_nav_role> nav_roles;
@@ -245,6 +247,8 @@ void fast_forward(uint64_t tick);
 
 std::map<std::string, std::string> read_store(const std::string &dir);
 void write_store(const std::string &dir, const std::map<std::string, std::string> &values);
+void bind_store(dai_script *s);
+std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory);
 
 void parse_feel(const std::string &text);
 bool consume_freeze();                  // true: this tick stands still

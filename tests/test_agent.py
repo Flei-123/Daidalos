@@ -13,6 +13,7 @@ import tempfile
 import zlib
 
 from agent_area_lamp import area_lamp_checks
+from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
@@ -370,6 +371,7 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
+        enemy_checks(dai, check, tmp)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

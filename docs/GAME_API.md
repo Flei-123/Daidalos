@@ -33,11 +33,11 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `kit.walk(self, {speed, jump, facing})` | WASD/arrows, space jumps |
+| `kit.walk(self, {speed, jump, facing, run, sneak})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
-| `kit.chase(self, target, {speed, sight, reach})` | returns `idle`, `chase` or `reach` |
-| `kit.patrol(self, [[x,y,z], ...], {speed})` | walks a route |
+| `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
+| `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | keyboard menu, returns the chosen item |
 | `kit.gameMenu(slot)` | escape opens Resume/Save/Load/Restart; does not pause the world |
@@ -51,6 +51,47 @@ function frame() {
     game.objective(scene.find("Ring"));
 }
 ```
+
+## Creatures: senses and behaviour
+
+Call every frame and act on what it returns:
+
+```js
+function frame() {
+    var e = kit.enemy(self, { target: scene.find("Player"), route: [[-6, 0, -4], [6, 0, -4]] });
+    if (e.reached) game.lose("caught");
+}
+```
+
+It returns `{state, changed, sees, reached, spot}`; `spot` is where it thinks
+the target is.
+
+| `state` | what it does | leaves it |
+|---|---|---|
+| `patrol` | walks `route` round and round, stands without one | sight or a noise |
+| `investigate` | walks to what it glimpsed or heard, looks around | `lookTime` of nothing |
+| `chase` | runs after the target | `memory` seconds without sight |
+| `search` | tries spots around the last known one | `searchTime` |
+| `giveup` | walks back to its route (or where it started) | arriving |
+
+| option | default | meaning |
+|---|---|---|
+| `speed`, `chaseSpeed` | 1.8, 3.5 | m/s |
+| `reach` | 1.2 | m at which `reached` is true |
+| `sight`, `fov`, `near` | 12, 110, 1.2 | m, degrees; closer than `near` needs no angle |
+| `eyes` | 0.5 | m above the node's origin |
+| `notice` | 0.25 | s in view before it chases; shorter glimpses are only investigated |
+| `hearing` | 1 | factor on the reach of noises |
+| `memory`, `lookTime`, `searchTime` | 1, 2, 8 | seconds |
+
+| call | does |
+|---|---|
+| `kit.sees(viewer, target, {range, fov, eyes, top, near})` | cone, distance and walls (rays) |
+| `kit.noise(node or [x,y,z], radius, kind)` | something audible within `radius` m: sneaking 1.5, walking 6, running 14 |
+| `kit.hears(listener, ear, {hearing, muffle, eyes})` | loudest new noise `{at, radius, kind, by}` or `null`; `ear` is `{}` kept by the caller; walls halve the reach |
+
+`kit.walk` makes footstep noises by itself. Make your own for doors, thrown
+things or a radio.
 
 ## `physics.*`: rays
 
