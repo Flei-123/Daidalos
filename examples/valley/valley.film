@@ -1,0 +1,15 @@
+# Twelve seconds over the Vorderer Gosausee towards the Dachstein.
+# Terrain: BEV, laser scan of Austria, CC BY 4.0 (README.md).
+size 1920x1080
+fps 30
+scene scenes/valley.daidalos
+effects quality=high
+
+shot flight 0 12 fade_in=0.6 fade_out=0.8
+  cam.eye 30,3,20 240,7,165 470,20,330 720,60,500 ease=smooth
+  cam.target 1500,180,1080 2600,420,1800 3600,640,2500 ease=smooth
+  cam.fov 42
+  cam.near 1
+  Lake.water.waveStrength 0.03 0.07
+  Lake.water.flow 0.3,0,0.2 0.9,0,0.6
+  say 8.5 11.5 Terrain: BEV, CC BY 4.0

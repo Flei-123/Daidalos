@@ -11,7 +11,8 @@ You cannot watch the result, so work like this:
 
 1. `film.info` - does the file parse, how long is it.
 2. `film.sheet out=sheet.png` - first, middle, last picture of every shot. **Look at it.**
-3. `film.check` - black or burnt pictures, camera in objects, lost subjects,
+3. `film.check` - black or burnt pictures, camera in objects or
+   under the ground or water, lost subjects,
    flicker, jolts, cuts off the beat, sound of the wrong length.
 4. `film.render shot=<name>` while working on one shot, the whole film last.
 
@@ -64,7 +65,7 @@ run over the whole film.
 
 | Target | |
 |---|---|
-| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `light.width/height` (area lamps), `renderer.enabled`, `material`, `node.asset` |
+| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `light.width/height` (area lamps), `water.waveStrength/flow/color` (docs/LAND.md), `renderer.enabled`, `material`, `node.asset` |
 | `env.<name>` | the scene's environment: `exposure`, `fog`, `fog_color`, `ground_fog`, `sky_brightness`, `ambient`, `rain`, `wet` |
 | `fx.<name>` | render effects (docs/RENDERING.md): `bloom_strength`, `vignette`, `grain`, `aberration`, `night_vision`, `quality` |
 | `<node>.aim` | a point or `@Node`: turns a lamp (the front of any node) to it |

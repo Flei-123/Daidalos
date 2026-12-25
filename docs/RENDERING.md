@@ -12,6 +12,9 @@ Sun, lamps, surroundings and light that is baked: `docs/LIGHTING.md`.
 
 Blending (particles, water) now happens in linear light.
 
+Terrain, water and forests as parts of a scene or a film: `docs/LAND.md`. The
+sections here are about how they are drawn.
+
 ## Terrain
 
 `dai_render_terrain` takes a square heightmap (up to 4097 samples), four
@@ -27,6 +30,18 @@ first. Each instance picks a level from its projected height as a share of the
 view (`screen_size`, strictly decreasing after level 0); `dai_render_lod_bias`
 shifts all of them. Producing the levels (simplification) is not the
 renderer's job.
+
+## Scattered copies
+
+`dai_render_scatter_create` (dai_scatter.h) takes the places of one model once.
+Per frame and per view (camera, mirror, each shadow map) the renderer drops
+whole cells of about a hundred copies that lie outside, then single ones, and
+gives each copy the level it has the size for. The change distance strays by
+15 % from copy to copy, so no line runs through a forest. Far away a copy is the
+`far_part`, for scenes three crossed pictures of the model
+(`src/land/far_card.cpp`): ten triangles. A shadow map cannot see holes in a
+picture, so there the coarsest level stands in for it, moved away from the sun
+by the width of the model; otherwise it would shade the pictures inside it.
 
 ## Water
 
@@ -236,8 +251,8 @@ within 1 % in all of these scenes and the hall.
 So `ultra` is for films, photos and strong cards; a game that wants its shadows
 without the rays says `quality=ultra reflections=off`.
 
-Rays do not know terrain, water, particles and glass: the first two show up through
-reflection boxes, the others not at all. What they hit is shaded without its normal map.
+Rays do not know terrain, water, scattered copies, particles and glass: the first three
+show up through reflection boxes, the others not at all. What they hit is shaded without its normal map.
 
 ## Never read mapped memory
 

@@ -295,6 +295,18 @@ call; steer 1 is right, throttle -1 reverses once the car stands.
 drives with `script.eval` or with keys held in `sim.step`; `state.query` reports
 speed, gear and every wheel's contact, sliding and load.
 
+## Terrain, water and forests
+
+Their properties (docs/LAND.md) are read and written like all others, by name:
+
+```js
+function frame() {
+    var lake = scene.find("Lake"), storm = node.getNum(lake, "water.waveStrength");
+    node.setNum(lake, "water.waveStrength", Math.min(0.3, storm + 0.02 * state.dt));
+    node.setVec(lake, "water.flow", 1.5, 0, 0.5);
+}
+```
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over

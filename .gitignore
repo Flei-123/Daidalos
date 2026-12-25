@@ -28,3 +28,6 @@ __pycache__/
 
 # built by examples/graphics_target/build.py
 examples/graphics_target/project/
+
+# built by examples/valley/build.py
+examples/valley/project/
