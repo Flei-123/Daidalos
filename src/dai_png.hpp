@@ -16,6 +16,8 @@ struct PngText {
 
 /* 8 bit RGB from tightly packed RGBA rows; alpha is dropped. */
 std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text = nullptr);
+/* The same with its alpha: pictures of leaves, which are cut out along it. */
+std::vector<uint8_t> encode_png_rgba(const uint8_t *rgba, uint32_t w, uint32_t h);
 bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text = nullptr);
 
 /* The note with this key without reading the pixels, or nothing. */

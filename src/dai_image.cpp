@@ -55,13 +55,13 @@ uint8_t predicted(int filter, uint8_t left, uint8_t above, uint8_t corner) {
 
 /* One scanline under each of the five filters; the one with the smallest sum of
  * absolute differences is written, as the PNG specification suggests. */
-void filter_row(const uint8_t *row, const uint8_t *above, size_t stride, uint8_t *out) {
+void filter_row(const uint8_t *row, const uint8_t *above, size_t stride, size_t pixel, uint8_t *out) {
     std::vector<uint8_t> line(stride);
     uint32_t best = 0xFFFFFFFFu;
     for (int filter = 0; filter < 5; ++filter) {
         uint32_t score = 0;
         for (size_t k = 0; k < stride; ++k) {
-            const uint8_t left = k >= 3 ? row[k - 3] : 0, corner = k >= 3 ? above[k - 3] : 0;
+            const uint8_t left = k >= pixel ? row[k - pixel] : 0, corner = k >= pixel ? above[k - pixel] : 0;
             const uint8_t v = (uint8_t)(row[k] - predicted(filter, left, above[k], corner));
             line[k] = v;
             score += v < 128 ? v : 256u - v;
@@ -73,17 +73,18 @@ void filter_row(const uint8_t *row, const uint8_t *above, size_t stride, uint8_t
     }
 }
 
-std::vector<uint8_t> filtered_rows(const uint8_t *rgba, uint32_t w, uint32_t h) {
-    const size_t stride = (size_t)w * 3;
+/* `channels` is 3 to drop the alpha, 4 to keep it. */
+std::vector<uint8_t> filtered_rows(const uint8_t *rgba, uint32_t w, uint32_t h, size_t channels) {
+    const size_t stride = (size_t)w * channels;
     /* a row of zeroes first: what lies above the top row */
-    std::vector<uint8_t> rgb(stride * ((size_t)h + 1), 0), raw((stride + 1) * h);
+    std::vector<uint8_t> rows(stride * ((size_t)h + 1), 0), raw((stride + 1) * h);
     daipar::for_rows((int)h, [&](int y) {
         const uint8_t *from = rgba + (size_t)y * w * 4;
-        uint8_t *to = &rgb[stride * ((size_t)y + 1)];
-        for (uint32_t x = 0; x < w; ++x) std::memcpy(to + x * 3, from + x * 4, 3);
+        uint8_t *to = &rows[stride * ((size_t)y + 1)];
+        for (uint32_t x = 0; x < w; ++x) std::memcpy(to + x * channels, from + x * 4, channels);
     }, 64);
     daipar::for_rows((int)h, [&](int y) {
-        filter_row(&rgb[stride * ((size_t)y + 1)], &rgb[stride * (size_t)y], stride, &raw[(stride + 1) * (size_t)y]);
+        filter_row(&rows[stride * ((size_t)y + 1)], &rows[stride * (size_t)y], stride, channels, &raw[(stride + 1) * (size_t)y]);
     });
     return raw;
 }
@@ -95,20 +96,27 @@ std::vector<uint8_t> text_data(const PngText &text) {
     return data;
 }
 
-} // namespace
-
-std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+std::vector<uint8_t> encode(const uint8_t *rgba, uint32_t w, uint32_t h, size_t channels, const PngText *text) {
     std::vector<uint8_t> png(SIGNATURE, SIGNATURE + 8), header;
     be32(header, w);
     be32(header, h);
-    for (uint8_t v : { 8, 2, 0, 0, 0 }) header.push_back(v);   /* 8 bit, RGB, deflate, filtered, plain */
+    const uint8_t kind = channels == 4 ? 6 : 2;                /* RGBA or RGB */
+    for (uint8_t v : { uint8_t(8), kind, uint8_t(0), uint8_t(0), uint8_t(0) }) header.push_back(v);   /* 8 bit, deflate, filtered, plain */
     chunk(png, "IHDR", header);
     if (text) chunk(png, "tEXt", text_data(*text));
-    const std::vector<uint8_t> raw = filtered_rows(rgba, w, h);
+    const std::vector<uint8_t> raw = filtered_rows(rgba, w, h, channels);
     chunk(png, "IDAT", zlib_compress(raw.data(), raw.size()));
     chunk(png, "IEND", {});
     return png;
 }
+
+} // namespace
+
+std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+    return encode(rgba, w, h, 3, text);
+}
+
+std::vector<uint8_t> encode_png_rgba(const uint8_t *rgba, uint32_t w, uint32_t h) { return encode(rgba, w, h, 4, nullptr); }
 
 bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
     const std::vector<uint8_t> png = encode_png_rgb(rgba, w, h, text);

@@ -27,6 +27,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `bake`, `unwrap` | normal/AO baking, UV atlas |
 | `skin`, `clips` | weights and animation |
 | `simplify`, `check` | triangle budgets, mesh report |
+| `levels` | the coarser version of any surface; imported models use it too |
 | `thin_out` | coarser levels of foliage: fewer, larger pieces |
 
 Rule: the same recipe gives the same bytes. No clock, no unseeded random, no

@@ -12,7 +12,9 @@ namespace daiasset {
 namespace {
 
 const std::string API = "https://api.polyhaven.com/", FILES = "https://dl.polyhaven.org/";
-const int SKY_TYPE = 0, SURFACE_TYPE = 1;
+
+const struct { int type; Kind kind; const char *list; } KINDS[] = {
+    { 0, Kind::SKY, "hdris" }, { 1, Kind::SURFACE, "textures" }, { 2, Kind::MODEL, "models" } };
 
 struct Wanted { const char *key; Role role; };
 /* "arm" is already packed the way the engine wants it. */
@@ -32,10 +34,11 @@ bool describe(const Request &request, const Fetch &fetch, Asset *asset, std::str
     if (!fetch_json(fetch, API + "info/" + request.id, &info, why)) return false;
     const daijson::Value *root = info.root();
     const int type = root->int_at("type", -1);
-    if (type != SKY_TYPE && type != SURFACE_TYPE) return fail(why, request.id + " is neither a surface nor a sky");
+    const auto *known = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const auto &k) { return k.type == type; });
+    if (known == std::end(KINDS)) return fail(why, request.id + " is neither a surface nor a sky nor a model");
     asset->id = request.id;
     asset->name = root->str_at("name", request.id.c_str());
-    asset->kind = type == SKY_TYPE ? Kind::SKY : Kind::SURFACE;
+    asset->kind = known->kind;
     asset->page = "https://polyhaven.com/a/" + request.id;
     if (const daijson::Value *authors = root->get("authors"))
         for (const daijson::Member &m : authors->members) asset->authors += (asset->authors.empty() ? "" : ", ") + m.key;
@@ -47,13 +50,17 @@ bool describe(const Request &request, const Fetch &fetch, Asset *asset, std::str
     return true;
 }
 
+bool fetch_entry(const daijson::Value *entry, const Fetch &fetch, Bytes *file, std::string *why) {
+    if (!fetch_file(fetch, entry->str_at("url"), FILES, file, why)) return false;
+    return file->size() == (size_t)entry->num_at("size", 0) || fail(why, "a file arrived incomplete");
+}
+
 /* True without a file when the asset has no such map. */
 bool add_map(const daijson::Value *entry, Role role, const Fetch &fetch, Asset *asset, std::string *why) {
     if (!entry) return true;
     Map map;
     map.role = role;
-    if (!fetch_file(fetch, entry->str_at("url"), FILES, &map.file, why)) return false;
-    if (map.file.size() != (size_t)entry->num_at("size", 0)) return fail(why, "a map arrived incomplete");
+    if (!fetch_entry(entry, fetch, &map.file, why)) return false;
     asset->maps.push_back(std::move(map));
     return true;
 }
@@ -74,11 +81,45 @@ bool download_surface(const daijson::Value *files, const std::string &size, cons
     return true;
 }
 
+/* "textures/fern_02_diff_2k.jpg" and "fern_02_alpha_2k.jpg" are both of "fern_02". */
+std::string stem_before(const std::string &path, const char *mark) {
+    const size_t name = path.rfind('/') + 1, end = path.rfind(mark);
+    return end == std::string::npos || end < name ? "" : path.substr(name, end - name);
+}
+
+/* The colour pictures of the glTF are JPEGs: what is cut out of them comes as a
+ * picture of its own, which the glTF does not mention. */
+bool add_opacity(const daijson::Value *files, const std::string &size, const Fetch &fetch, ModelFiles *model,
+                 std::string *why) {
+    for (const daijson::Member &map : files->members) {
+        const daijson::Value *entry = descend(map.value, { size.c_str(), "jpg" });
+        if (!entry) continue;
+        const std::string url = entry->str_at("url");
+        const std::string alpha = stem_before(url, "_alpha_"), stem = alpha.empty() ? stem_before(url, "_opacity_") : alpha;
+        if (stem.empty()) continue;
+        for (const auto &file : model->files)
+            if (stem_before(file.first, "_diff_") == stem && !fetch_entry(entry, fetch, &model->opacity[file.first], why)) return false;
+    }
+    return true;
+}
+
+bool download_model(const daijson::Value *files, const std::string &size, const Fetch &fetch, Asset *asset, std::string *why) {
+    const daijson::Value *entry = descend(files, { "gltf", size.c_str(), "gltf" });
+    if (!entry) return fail(why, asset->id + " has no glTF in " + size);
+    if (!fetch_entry(entry, fetch, &asset->model.gltf, why)) return false;
+    const daijson::Value *included = entry->get("include");
+    for (size_t i = 0; included && i < included->members.size(); ++i) {
+        const daijson::Member &file = included->members[i];
+        if (!fetch_entry(file.value, fetch, &asset->model.files[file.key], why)) return false;
+    }
+    return add_opacity(files, size, fetch, &asset->model, why);
+}
+
 bool download(const Request &request, const Fetch &fetch, Asset *asset, std::string *why) {
     daijson::Document files;
     if (!describe(request, fetch, asset, why) || !fetch_json(fetch, API + "files/" + request.id, &files, why)) return false;
-    return (asset->kind == Kind::SKY ? download_sky : download_surface)(files.root(), size_name(request.resolution_k), fetch,
-                                                                        asset, why);
+    const auto get = asset->kind == Kind::SKY ? download_sky : asset->kind == Kind::MODEL ? download_model : download_surface;
+    return get(files.root(), size_name(request.resolution_k), fetch, asset, why);
 }
 
 /* An asset matches when its id, name, tags and categories hold every word. */
@@ -96,7 +137,8 @@ bool matches(const daijson::Member &asset, const std::string &words) {
 
 bool search(Kind kind, const std::string &words, size_t limit, const Fetch &fetch, std::vector<Hit> *hits, std::string *why) {
     daijson::Document list;
-    if (!fetch_json(fetch, API + "assets?type=" + (kind == Kind::SKY ? "hdris" : "textures"), &list, why)) return false;
+    const auto *wanted = std::find_if(std::begin(KINDS), std::end(KINDS), [&](const auto &k) { return k.kind == kind; });
+    if (!fetch_json(fetch, API + "assets?type=" + wanted->list, &list, why)) return false;
     std::vector<const daijson::Member *> found;
     for (const daijson::Member &m : list.root()->members)
         if (id_is_valid(m.key) && matches(m, words)) found.push_back(&m);
@@ -111,6 +153,6 @@ bool search(Kind kind, const std::string &words, size_t limit, const Fetch &fetc
 } // namespace
 
 const Source POLY_HAVEN = { "polyhaven", "Poly Haven", "https://polyhaven.com", "CC0-1.0", "https://polyhaven.com/license",
-                            true, search, download };
+                            true, true, search, download };
 
 } // namespace daiasset

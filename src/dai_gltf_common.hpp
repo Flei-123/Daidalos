@@ -247,9 +247,18 @@ struct Loader {
         if (out_stride) *out_stride = (size_t)v->num_at("byteStride", 0);
         if (buf < 0 || (size_t)buf >= buffers.size()) return nullptr;
         const std::vector<uint8_t> &b = buffers[(size_t)buf];
-        if (off + len > b.size()) return nullptr;
+        if (off > b.size() || len > b.size() - off) return nullptr;
         if (out_size) *out_size = len;
         return b.data() + off;
+    }
+
+    // A file from the net may claim any count; nothing is allocated or read on
+    // its word alone.
+    static constexpr size_t MAX_EMPTY_COUNT = (size_t)1 << 24;
+    static bool fits(const Value &accessor, size_t count, size_t stride, size_t element, size_t size) {
+        const size_t offset = (size_t)accessor.num_at("byteOffset", 0);
+        if (offset > size || size - offset < element) return count == 0;
+        return count == 0 || count - 1 <= (size - offset - element) / stride;
     }
 
     // Reads any accessor as floats, `comps` components per element.
@@ -271,9 +280,12 @@ struct Loader {
         if (!type_comps) return fail("accessor type %s not supported", type.c_str());
 
         int view = a->int_at("bufferView", -1);
-        out.assign(count * (size_t)comps, 0.0f);
         if (count_out) *count_out = count;
-        if (view < 0) return true;      // sparse-free zero filled accessor
+        if (view < 0) {                 // sparse-free zero filled accessor
+            if (count > MAX_EMPTY_COUNT) return fail("accessor %d is too long", index);
+            out.assign(count * (size_t)comps, 0.0f);
+            return true;
+        }
 
         size_t size = 0, stride = 0;
         const uint8_t *base = view_data(view, &size, &stride);
@@ -289,6 +301,8 @@ struct Loader {
         }
         size_t packed = elem * (size_t)type_comps;
         if (!stride) stride = packed;
+        if (!fits(*a, count, stride, packed, size)) return fail("accessor %d reaches past its data", index);
+        out.assign(count * (size_t)comps, 0.0f);
 
         for (size_t i = 0; i < count; ++i) {
             const uint8_t *p = base + i * stride;
@@ -324,6 +338,7 @@ struct Loader {
         base += (size_t)a->num_at("byteOffset", 0);
         size_t elem = ctype == 5125 ? 4 : ctype == 5123 ? 2 : 1;
         if (!stride) stride = elem;
+        if (!fits(*a, count, stride, elem, size)) return fail("index accessor %d reaches past its data", index);
         out.resize(count);
         for (size_t i = 0; i < count; ++i) {
             const uint8_t *p = base + i * stride;

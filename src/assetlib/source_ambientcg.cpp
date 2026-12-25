@@ -89,6 +89,6 @@ bool search(Kind, const std::string &words, size_t limit, const Fetch &fetch, st
 } // namespace
 
 const Source AMBIENT_CG = { "ambientcg", "ambientCG", "https://ambientcg.com", "CC0-1.0",
-                            "https://docs.ambientcg.com/license/", false, search, download };
+                            "https://docs.ambientcg.com/license/", false, false, search, download };
 
 } // namespace daiasset

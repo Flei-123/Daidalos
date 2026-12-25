@@ -1,6 +1,7 @@
 // Model -> glTF: skeleton, skinned meshes with their levels of detail,
 // textures and clips, all in one file.
 #include "asset.hpp"
+#include "levels.hpp"
 
 #include "dai_gltf_scene.hpp"
 #include "dai_png.hpp"
@@ -101,10 +102,6 @@ int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surfa
     scene.nodes.push_back(node);
     return static_cast<int>(scene.nodes.size()) - 1;
 }
-
-/* A level with a fraction of the triangles takes over at about that fraction
- * of the view height; a little later, so that the switch is not seen. */
-const double kScreenPerRatio = 0.8;
 
 void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
     std::vector<int> materials;

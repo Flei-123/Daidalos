@@ -13,6 +13,7 @@ namespace {
 const int DEFAULT_WIDTH = 640, DEFAULT_HEIGHT = 480;
 const int MIN_EDGE = 16, MAX_EDGE = 4096;
 const int MAX_PICTURES = 64;
+const double MAX_AWAY = 100;
 const StageShot DEFAULT_VIEWS[] = { { 30, 12, -1, 0 }, { 100, 5, -1, 0 }, { 200, 18, -1, 0 },
                                     { 320, 8, -1, 0 }, { 45, 55, -1, 0 } };
 const StageShot DEFAULT_CLIP_VIEW = { 15, 10, -1, 0 };
@@ -113,6 +114,9 @@ Result model_render(const Args &args) {
             return Result::fail(code::BAD_PARAM, "focus is [x,y,z] and needs a radius > 0");
         stage.focus(centre, radius);
     }
+    const double away = args.num("away", 1);
+    if (away < 1 || away > MAX_AWAY) return Result::fail(code::BAD_PARAM, "away is 1..100");
+    stage.step_back((float)away);
     if (args.has("clip")) {
         result = clip_shots(args, stage.model(), shots);
         if (!result.ok) return result;
@@ -138,6 +142,7 @@ void register_model_commands() {
                     { "frames", INTEGER, false, "pictures of the clip (default 4)" },
                     { "focus", ARRAY, false, "[x,y,z] to look at a detail" },
                     { "radius", NUMBER, false, "size of the detail in metres" },
+                    { "away", NUMBER, false, "times further off than needed to fill the picture, to see the levels of detail (default 1)" },
                     { "width", INTEGER, false, "pixels per picture (default 640)" },
                     { "height", INTEGER, false, "pixels per picture (default 480)" },
                     { "columns", INTEGER, false, "pictures per row (default 3)" },

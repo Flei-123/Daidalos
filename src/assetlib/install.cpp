@@ -103,6 +103,12 @@ bool sky_files(Asset &asset, Installed *out, std::vector<File> *files, std::stri
     return true;
 }
 
+bool files_of(Asset &asset, const Order &order, Installed *out, std::vector<File> *files, std::string *why) {
+    if (asset.kind == Kind::SKY) return sky_files(asset, out, files, why);
+    if (asset.kind == Kind::MODEL) return make_model(asset, order.triangles, files, &out->models, &out->warnings, why);
+    return surface_files(asset, order, out, files, why);
+}
+
 /* The list is written first: a crash in between leaves missing files, which
  * asset.restore mends, and never a folder without a licence. */
 bool place(Licences &licences, const Entry &entry, const std::vector<File> &files, std::string *why) {
@@ -130,6 +136,7 @@ Order order_of(const Entry &e) {
     order.resolution_k = e.resolution_k;
     order.tile_m = e.tile_m;
     order.relief_m = e.relief_m;
+    order.triangles = e.triangles;
     order.graph = e.graph;
     return order;
 }
@@ -156,11 +163,11 @@ bool install(const std::string &project, const Order &order, const Fetch &fetch,
     entry.page = asset.page;
     entry.kind = asset.kind;
     entry.resolution_k = order.resolution_k;
+    entry.triangles = order.triangles;
     entry.graph = order.graph && asset.kind == Kind::SURFACE;
 
     std::vector<File> files;
-    if (asset.kind == Kind::SKY ? !sky_files(asset, out, &files, why) : !surface_files(asset, order, out, &files, why))
-        return false;
+    if (!files_of(asset, order, out, &files, why)) return false;
     for (const File &f : files) entry.files.push_back(f.name);
     return place(licences, entry, files, why);
 }

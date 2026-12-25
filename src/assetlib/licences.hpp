@@ -10,11 +10,15 @@
 
 namespace daiasset {
 
+/* Enough for a prop that fills the picture; a scan has a hundred times that. */
+const size_t DEFAULT_TRIANGLES = 40000;
+
 struct Entry {
     std::string source, id, name, authors, licence, licence_url, page;
     Kind   kind = Kind::SURFACE;
     int    resolution_k = 2;
     double tile_m = 0, relief_m = 0;
+    size_t triangles = DEFAULT_TRIANGLES;  /* the budget a model was imported with */
     bool   graph = false;                  /* a .daitex was written too */
     std::vector<std::string> files;        /* relative to its folder */
 

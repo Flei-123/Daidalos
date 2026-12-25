@@ -73,7 +73,7 @@ float ModelStage::framing_distance(float yaw, float pitch) const {
 
 bool ModelStage::draw(const StageShot &shot, std::vector<uint8_t> &rgba) {
     const float yaw = radians(shot.yaw), pitch = radians(shot.pitch);
-    const float distance = framing_distance(yaw, pitch);
+    const float distance = framing_distance(yaw, pitch) * away_;
     const dai_vec3 eye{ centre_.x + distance * std::sin(yaw) * std::cos(pitch),
                         centre_.y + distance * std::sin(pitch),
                         centre_.z + distance * std::cos(yaw) * std::cos(pitch) };

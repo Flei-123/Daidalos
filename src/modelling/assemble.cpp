@@ -2,9 +2,8 @@
 // with a procedural material, ramp textures for gradient materials, LODs.
 #include "asset.hpp"
 
-#include "simplify.hpp"
+#include "levels.hpp"
 #include "skin.hpp"
-#include "thin_out.hpp"
 #include "unwrap.hpp"
 
 #include <algorithm>
@@ -136,16 +135,6 @@ void gradient_surfaces(const std::vector<Piece> &pieces, Model &out) {
     }
 }
 
-/* Collapsing edges cannot shrink a cloud of needles, that one is thinned out.
- * Elsewhere whole tiny pieces are dropped when the budget is missed, with a
- * tight error so that the model itself stays. */
-TriMesh level_of(const TriMesh &full, size_t target) {
-    if (is_cloud(full)) return thin_out(full, target);
-    TriMesh reduced = simplify(full, target);
-    if (reduced.triangle_count() > target * 3 / 2) reduced = simplify(reduced, target, true);
-    return reduced;
-}
-
 void build_lods(const std::vector<double> &ratios, Model &out) {
     for (double ratio : ratios) {
         Level level;
@@ -154,9 +143,7 @@ void build_lods(const std::vector<double> &ratios, Model &out) {
             Surface s;
             s.name = full.name;
             const size_t target = std::max<size_t>(4, std::llround(full.mesh.triangle_count() * ratio));
-            s.mesh = level_of(full.mesh, target);
-            /* A surface without triangles is drawn as a stand-in cube. */
-            if (!s.mesh.triangle_count()) s.mesh = full.mesh;
+            s.mesh = coarser(full.mesh, target);
             level.surfaces.push_back(std::move(s));
         }
         out.lods.push_back(std::move(level));
