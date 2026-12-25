@@ -290,13 +290,13 @@ Adds a node and saves the scene. Returns its id.
 - `scene` (string): scene relative to the project
 - `name*` (string): node name
 - `kind` (string): box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), empty
-- `light` (string): kind=light: point (default), spot, sun
+- `light` (string): kind=light: point (default), spot, area (a rectangle), sun
 - `intensity` (number): kind=light: brightness
 - `range` (number): kind=light: reach in metres
 - `position` (array): [x,y,z] metres, Y is up
-- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room
+- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]
 - `rotation` (array): [x,y,z] degrees
-- `look_at` (array): [x,y,z] point a camera or spot faces; for light=sun: where the sun stands
+- `look_at` (array): [x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands
 - `motion` (string): static, dynamic or kinematic
 - `color` (array): [r,g,b] 0..1
 - `tag` (string): free text tag; the camera is MainCamera
@@ -337,9 +337,9 @@ Changes a node and saves the scene.
 - `node*` (any): node name or id
 - `name` (string): new name
 - `position` (array): [x,y,z] metres, Y is up
-- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room
+- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]
 - `rotation` (array): [x,y,z] degrees
-- `look_at` (array): [x,y,z] point a camera or spot faces; for light=sun: where the sun stands
+- `look_at` (array): [x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands
 - `motion` (string): static, dynamic or kinematic
 - `color` (array): [r,g,b] 0..1
 - `tag` (string): free text tag; the camera is MainCamera

@@ -32,6 +32,7 @@ const Field kFields[] = {
     { "occlusion_strength", nullptr, nullptr, &dai_effects::occlusion_strength },
     { "reflections", kSwitchNames, &dai_effects::reflections, nullptr },
     { "reflection_strength", nullptr, nullptr, &dai_effects::reflection_strength },
+    { "reflection_rays", nullptr, nullptr, &dai_effects::reflection_rays },
     { "spot_shadows", kSwitchNames, &dai_effects::spot_shadows, nullptr },
     { "antialias", kAntialiasNames, &dai_effects::antialias, nullptr },
     { "bloom", kSwitchNames, &dai_effects::bloom, nullptr },
@@ -47,6 +48,7 @@ const Field kFields[] = {
     { "grain", nullptr, nullptr, &dai_effects::grain },
     { "aberration", nullptr, nullptr, &dai_effects::aberration },
 };
+const float kMostRays = 64.0f;      // a picture must not keep the graphics card busy for seconds
 const uint32_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 
 int index_of(const char *const *names, const char *value) {
@@ -92,6 +94,8 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     fill(&out.occlusion_radius, 0.5f);
     fill(&out.occlusion_strength, 1.0f);
     fill(&out.reflection_strength, 1.0f);
+    fill(&out.reflection_rays, 1.0f);
+    out.reflection_rays = std::fmin(std::ceil(out.reflection_rays), kMostRays);
     fill(&out.bloom_strength, 1.0f);
     fill(&out.shaft_strength, 1.0f);
     fill(&out.focus_distance, 3.0f);

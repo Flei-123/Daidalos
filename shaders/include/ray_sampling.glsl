@@ -2,13 +2,15 @@
 // pictures averaged with each other (include/history.glsl, docs/FILM.md) see all of
 // a rough reflection or a soft shadow. Needs include/noise.glsl first.
 
-// Two even random numbers per pixel and picture; `use` keeps rays of one pixel
+int ray_turn = 0;                       // which of the F.rays.w rays a pixel sends per picture
+
+// Two even random numbers per pixel, picture and turn; `use` keeps rays of one pixel
 // that serve different ends apart. (M. Roberts, "The Unreasonable Effectiveness
 // of Quasirandom Sequences".)
 vec2 ray_random(int use) {
     vec2 pixel = gl_FragCoord.xy + float(use) * vec2(47.0, 17.0);
     vec2 start = vec2(interleaved_noise(pixel), interleaved_noise(pixel.yx + 31.7));
-    return fract(start + F.quality.w * vec2(0.7548776662, 0.5698402910));
+    return fract(start + (F.quality.w * F.rays.w + float(ray_turn)) * vec2(0.7548776662, 0.5698402910));
 }
 
 // A mirrored direction off one of the facets a surface of that roughness shows

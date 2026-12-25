@@ -64,7 +64,7 @@ run over the whole film.
 
 | Target | |
 |---|---|
-| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `renderer.enabled`, `material`, `node.asset` |
+| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `light.width/height` (area lamps), `renderer.enabled`, `material`, `node.asset` |
 | `env.<name>` | the scene's environment: `exposure`, `fog`, `fog_color`, `ground_fog`, `sky_brightness`, `ambient`, `rain`, `wet` |
 | `fx.<name>` | render effects (docs/RENDERING.md): `bloom_strength`, `vignette`, `grain`, `aberration`, `night_vision`, `quality` |
 | `<node>.aim` | a point or `@Node`: turns a lamp (the front of any node) to it |
@@ -86,6 +86,9 @@ bank (or `bank <file>`).
 **Text**: `say <start> <end> [size=0.05] [y=0.86] [color=r,g,b] words`.
 
 **Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
+
+**Studio light**: area lamps (docs/LIGHTING.md) and `effects quality=ultra reflection_rays=4`. Metal and gloss
+live off what they mirror: a large lamp out of the picture, its edge moving over the product.
 
 ## Craft, short
 

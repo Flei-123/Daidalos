@@ -25,7 +25,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 weather;             // x = wetness, y = rain, z = seconds
     mat4 reproject;           // clip space of this frame -> clip space of the last one
     vec4 rays;                // x = strength of traced reflections, y = 1 when there is a sky,
-                              // z = metres a pixel is wide at one metre
+                              // z = metres a pixel is wide at one metre, w = rays per pixel and picture
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the spots,

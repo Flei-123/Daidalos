@@ -12,6 +12,7 @@ import sys
 import tempfile
 import zlib
 
+from agent_area_lamp import area_lamp_checks
 from agent_film import film_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
@@ -361,6 +362,7 @@ def main():
         history_checks(dai, check, tmp)
         kit_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
+        area_lamp_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
         film_checks(dai, check, tmp, png_samples)

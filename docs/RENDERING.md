@@ -65,7 +65,7 @@ Intel Iris Xe has not been measured.
 
 ## Render effects (`dai_render_effects`)
 
-Bloom, contact occlusion, floor reflections, spot light shadows, edge smoothing,
+Bloom, contact occlusion, traced reflections, spot light shadows, edge smoothing,
 depth of field and night vision. `include/dai_effects.h` is the reference. They are
 off until something asks for them; then every effect that is not named follows
 the quality level:
@@ -73,7 +73,7 @@ the quality level:
 | | low | medium | high | ultra |
 |---|---|---|---|---|
 | `occlusion` | - | SSAO | GTAO | GTAO |
-| `reflections` (floors) | - | - | - | on |
+| `reflections` (traced) | - | - | - | on |
 | `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
 | `antialias` | - | FXAA | TAA | TAA |
 | multisampling | 4x | 4x | TAA instead | TAA instead |
@@ -102,10 +102,9 @@ A frame, in order:
    (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light or
    something in its cone moved)
 2. the depth of all solid meshes, then the scene in linear light, so each pixel
-   is lit once; with floor reflections also normal and reflectance
-   (`shaders/include/surface_target.glsl`)
-3. occlusion and light shafts at half size, blurred; composite of both and
-   reflections; lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
+   is lit once; with `reflections` it follows rays from there
+3. occlusion and light shafts at half size, blurred; composite of both;
+   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
 4. the glow of bright light, six halved pictures laid over each other -
    `rhi_vulkan_bloom.cpp`
 5. tone mapping, which mixes in 4.5 % of that glow, then edge smoothing -
@@ -116,10 +115,7 @@ What to expect:
 
 - Occlusion darkens the whole surface, not only its ambient light: this is a
   forward renderer and the two are no longer separate. Fog fades it out.
-- Reflections show what the camera sees, on smooth and nearly level surfaces
-  only. They replace what the surface shows of its reflection probe there
-  (`docs/LIGHTING.md`), which is what everything else reflects.
-  The lake keeps its own planar mirror and is left out.
+- Reflections and area lamps: see "Traced reflections" below.
 - A spot shadow map covers cones up to 160 degrees. Parts of the lamp itself
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
 - TAA shifts the camera by part of a pixel per frame and averages, also while it
@@ -201,6 +197,28 @@ or not. An optional feature belongs behind a bit of `ScenePassBits`: the bit
 is a specialization constant, so a pipeline without it does not contain the
 code. A branch is not enough - the registers it needs are reserved either way
 and fewer pixels are worked on at once.
+
+## Traced reflections
+
+With `reflections` on, every lit surface sends a ray where it mirrors to, at any
+slope, and shows what the ray meets, lit by the same code: also things behind the
+camera, and mirrors in mirrors (two bounces). The direction is drawn from the
+facets its roughness shows, so reflections blur with roughness and with distance.
+Area lamps (`docs/LIGHTING.md`) send two more rays each: to a point of the lamp for
+the soft shadow, and to where its reflection lies, so things in front hide it.
+
+No ray tracing hardware is needed. Each mesh gets a tree of boxes on the CPU once,
+the drawn things get one per frame; both are plain buffers (`src/rhi_vulkan_rays*`)
+that `shaders/include/rays.glsl` walks. A pipeline without the effect does not
+contain any of it (`SCENE_RAYS` of `ScenePassBits`).
+
+One ray per pixel and picture is grainy on rough things until TAA has averaged
+some. `reflection_rays=4` sends four, at four times the price: for films, on top of
+their `samples`. Where rays find nothing they take the reflection box around the
+place, else the sky.
+
+Rays do not know terrain, water, particles and glass: the first two show up through
+reflection boxes, the others not at all. What they hit is shaded without its normal map.
 
 ## Never read mapped memory
 

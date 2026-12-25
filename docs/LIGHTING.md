@@ -37,6 +37,27 @@ faces -Z); `sky_turn` turns it against the clock seen from above, in degrees,
 a sun in the picture lights the scene from where it stands. A sun node of the
 scene replaces that one.
 
+## Area lamps
+
+    dai scene.add name=Softbox kind=light light=area size=[7,3.4,0] position=[0,6,1] look_at=[0,0,0] \
+        intensity=30 props='{"light.color": [0.96,0.98,1]}'
+
+A glowing rectangle that shines to its front: `size` is width and height in metres,
+later `light.width` and `light.height` (scene, behaviour, film). `intensity` is that
+of any lamp seen from far away; a larger lamp of the same intensity glows less and
+throws softer shadows. Highlights have the lamp's shape, sharp or blurred by
+`roughness`.
+
+- `light.reflected` = 0 keeps the lamp's picture out of what is smooth; it still lights.
+- The lamp itself is not in the picture. Put a glowing box there if it should be.
+- Shadows at medium and high come from one shadow map, blurred by distance
+  (at most as many as spots get). With the effect `reflections` they are traced:
+  exact, for any number of lamps, and what stands in front of a lamp also hides its
+  reflection.
+- From Blender: an area light of P watts there has `intensity` P / (100 pi^2) where
+  a unit here is 10 of its units, P / pi^2 at equal units.
+- `light.bake` samples the whole rectangle.
+
 ## Fog, rain, wet ground
 
     environment: "fog=0.006 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6"
@@ -49,7 +70,7 @@ shadows of what stands in the way.
 `wet` (0..1) darkens what is porous, lays a smooth film over it and lets puddles
 stand on level ground; `rain` (0..1) lets drops fall and draws rings into the
 puddles. Both reach only what has nothing above it. Puddles show a reflection box
-if there is one, and at ultra also what the camera sees. In C: `dai_weather.h`.
+if there is one, and at ultra what rays find. In C: `dai_weather.h`.
 
 ## Baked light
 
@@ -105,8 +126,9 @@ pictures itself once the scene is loaded, a dozen small frames per box: 128, 256
 or 512 pixels a side at low, medium or high. What moves or carries a behaviour is
 not in them. A lamp that is switched later stays as it was in the reflection.
 
-Outside every box a surface reflects the ambient light. On floors the
-`reflections` effect (docs/RENDERING.md) puts what the camera sees on top.
+Outside every box a surface reflects the ambient light. The `reflections` effect
+(at ultra, docs/RENDERING.md) follows rays instead and needs no box, except
+for terrain and water.
 
 ## Units
 
@@ -118,7 +140,8 @@ scale. Then comes `exposure`, then the one tone mapping pass.
 
 `src/light/` (format, baker), `src/game/game_lights.cpp`, `game_baked_light.cpp`,
 `game_reflections.cpp`, `src/agent/light_stage.cpp`, `src/rhi_vulkan_baked_light.cpp`,
-`src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`,
+`src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`, `src/rhi_vulkan_area_lamps.cpp`, `src/rhi_vulkan_rays.cpp`,
 `src/light/photo_sky.cpp`, `src/game/game_sky.cpp`, `src/rhi_vulkan_sky.cpp`,
-`shaders/include/baked_light.glsl`, `reflection_probes.glsl`, `sky.glsl`. Tests: `test_light_bake`, `test_baked_light`, `test_reflection_probes`, `test_sky`,
+`shaders/include/baked_light.glsl`, `reflection_probes.glsl`, `sky.glsl`, `area_lamps.glsl`, `rays.glsl`.
+Tests: `test_light_bake`, `test_area_lamps`, `test_rays`, `test_baked_light`, `test_reflection_probes`, `test_sky`,
 `tests/agent_light.py`.

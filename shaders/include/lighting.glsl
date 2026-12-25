@@ -231,7 +231,7 @@ vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounc
 
 // Linear scene light leaving `s` towards the camera. A surface mirrors its
 // surroundings; with RAYS that is the next surface, which is lit in turn.
-vec3 light_surface(Surface s, out float sun_visibility) {
+vec3 light_along_ray(Surface s, out float sun_visibility) {
     vec3 V = normalize(F.cam_pos.xyz - s.world);
     vec3 color = vec3(0.0), passed = vec3(1.0);     // `passed`: the share that arrives of what comes next
     for (int bounce = 0;; ++bounce) {
@@ -261,6 +261,13 @@ vec3 light_surface(Surface s, out float sun_visibility) {
         color += passed * mix(F.fog_color.rgb, glow, clear);
         passed *= clear * lit;
     }
+}
+
+vec3 light_surface(Surface s, out float sun_visibility) {
+    if (!RAYS) return light_along_ray(s, sun_visibility);
+    vec3 sum = vec3(0.0);
+    for (ray_turn = 0; ray_turn < int(F.rays.w); ++ray_turn) sum += light_along_ray(s, sun_visibility);
+    return sum / F.rays.w;
 }
 
 // `cover` is how much of the pixel the colour stands for, 1 for anything solid.

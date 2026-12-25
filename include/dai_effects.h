@@ -1,6 +1,6 @@
 /* dai_effects.h - screen space effects and spot light shadows of the renderer.
  *
- * Bloom, light shafts, contact occlusion, floor reflections, spot light shadows, edge smoothing,
+ * Bloom, light shafts, contact occlusion, traced reflections, spot light shadows, edge smoothing,
  * depth of field and night vision. Everything here works on linear scene light
  * BEFORE the one tone mapping pass; grain, vignette, aberration and
  * scanlines work on the finished picture and live in dai_postfx.
@@ -9,7 +9,7 @@
  * renderer drew before these effects existed. Enabled, every effect left at
  * AUTO follows dai_render_quality(); naming a mode overrides the level.
  *
- *            occlusion  floor reflections  spot shadows  antialias  bloom  light shafts
+ *            occlusion  traced reflections spot shadows  antialias  bloom  light shafts
  *   LOW      -          -                  -             -          -      -
  *   MEDIUM   SSAO       -                  2             FXAA       yes    -
  *   HIGH     GTAO       -                  4             TAA        yes    yes
@@ -54,8 +54,10 @@ typedef struct dai_effects {
     float occlusion_radius;    /* metres, 0 -> 0.5                             */
     float occlusion_strength;  /* 0 -> 1                                       */
 
-    int   reflections;         /* dai_effect_switch: glossy, level surfaces    */
+    int   reflections;         /* dai_effect_switch: what is around, by rays   */
     float reflection_strength; /* 0 -> 1                                       */
+    float reflection_rays;     /* per pixel and picture, 0 -> 1, up to 64: less
+                                * noise at the full price, for films           */
 
     int   spot_shadows;        /* dai_effect_switch: spots nearest the camera  */
     int   antialias;           /* dai_antialias                                */

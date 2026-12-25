@@ -82,7 +82,7 @@ struct FrameUBO {
     float weather[4];       // x = wetness, y = rain, z = seconds
     Mat4  reproject;        // clip space of this frame -> clip space of the last one
     float rays[4];          // x = strength of traced reflections, y = 1 when there is a sky,
-                            // z = metres a pixel is wide at one metre
+                            // z = metres a pixel is wide at one metre, w = rays per pixel and picture
 };
 
 #define DAI_MAX_MATERIALS 512

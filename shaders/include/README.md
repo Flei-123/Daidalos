@@ -7,6 +7,10 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `frame.glsl` - per frame uniforms, mirrors `FrameUBO` in `src/rhi_vulkan.hpp`
 - `lamps.glsl` - the lamps as the host uploads them, and their reach
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
+- `shadow_maps.glsl`, `area_shadow.glsl` - shadows of sun, spots and area lamps out of their maps
+- `area_lamps.glsl` - light and highlight of a glowing rectangle
+- `light_rects.glsl` - where on the light map each mesh lies
+- `rays.glsl`, `ray_surface.glsl`, `ray_sampling.glsl` - what a ray meets, what is there, and where to send it
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
 - `pyramid.glsl` - reading the levels of the bloom

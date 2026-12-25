@@ -4,6 +4,7 @@
 //
 //   [1] a mirror at any slope shows what stands behind the camera, whole
 //   [2] roughness blurs, and more so the further away the reflected thing is
+//       and more rays per pixel make it less grainy
 //   [3] the reflection follows: places, colours, pictures, a bending figure
 //   [4] a mirror in a mirror, and holes in what is cut out
 //   [5] switched off again nothing of it is left, and an empty scene is no problem
@@ -76,6 +77,25 @@ dai_texture plain_picture(dai_renderer *r, uint8_t red, uint8_t green, uint8_t a
     std::vector<uint8_t> px(8 * 8 * 4);
     for (size_t i = 0; i < px.size(); i += 4) { px[i] = red; px[i + 1] = green; px[i + 2] = 0; px[i + 3] = alpha; }
     return dai_render_texture_create(r, px.data(), 8, 8, DAI_TEXTURE_COLOR_MAP);
+}
+
+// How uneven neighbours are where a rough mirror shows a hard edge, in one picture.
+double grain_of(Stage *s, const char *effects) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 1.5f, 1.5f, 0.02f }, WHITE, s->material(0.5f, 1));
+    s->add(DAI_MESH_BOX, { 20, 0, 3 }, { 20, 20, 0.1f }, RED, 0, 1);
+    s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
+    s->effects(effects);
+    const Picture p = s->draw(1);
+    double sum = 0;
+    for (uint32_t y = HEIGHT / 2 - 20; y < HEIGHT / 2 + 20; ++y)
+        for (uint32_t x = WIDTH / 2 - 20; x < WIDTH / 2 + 20; ++x) sum += std::fabs(p.at(x + 1, y).r - p.at(x, y).r);
+    return sum / 1600;
+}
+
+void check_grain(Stage *s) {
+    const double one = grain_of(s, ON), many = grain_of(s, "reflections=on reflection_rays=16");
+    CHECK(many < one * 0.5, "16 rays per pixel leave %.1f of %.1f grain", many, one);
 }
 
 void check_follows(Stage *s) {
@@ -164,6 +184,7 @@ int main() {
     const Picture before = s.draw(1);
     check_slopes(&s);
     check_blur(&s);
+    check_grain(&s);
     check_follows(&s);
     check_figure(&s);
     check_mirrors_and_holes(&s);
