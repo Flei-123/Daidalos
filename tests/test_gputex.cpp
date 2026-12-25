@@ -152,6 +152,10 @@ void test_leaves_keep_their_coverage() {
     for (size_t level = 1; level < 6; ++level)
         CHECK(std::fabs(solid_share(leaves, level) - solid_share(leaves, 0)) < 0.08, "level %zu covers %.2f instead of %.2f", level,
               solid_share(leaves, level), solid_share(leaves, 0));
+    for (size_t level = 6; level < 9; ++level)
+        CHECK(solid_share(leaves, level) > 0, "level %zu is bald, a far tree vanishes", level);
+    for (uint32_t i = 0; i < 256 * 256; ++i) px[(size_t)i * 4 + 3] = i % 256 < 128 && i / 256 < 128 ? 255 : 0;
+    CHECK(gputex::build_mips(px.data(), 256, 256, Content::COLOUR).level(2)[3] == 255, "a fully covered pixel lost some of it");
     for (size_t i = 3; i < px.size(); i += 4) px[i] = (uint8_t)(i / 4 % 256);
     const TextureData glow = gputex::build_mips(px.data(), 256, 256, Content::COLOUR);
     CHECK(glow.level(8)[3] >= 126 && glow.level(8)[3] <= 129, "a soft alpha is only averaged, got %d", glow.level(8)[3]);

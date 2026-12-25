@@ -77,15 +77,16 @@ bool is_cutout(const Histogram &alpha, size_t pixels) {
     return clear > 0 && solid > 0 && (clear + solid) * 10 >= pixels * 9;
 }
 
-/* The alpha above which about `share` of the pixels lie, 256 for none. */
+/* The alpha above which about `share` of the pixels lie, at least one of them:
+ * the last levels have only a handful, and with none solid a far tree is gone. */
 int threshold_for(const Histogram &alpha, size_t pixels, double share) {
-    int best = 256;
-    double miss = share;
+    int best = 1;
+    double miss = 1;
     size_t above = 0;
     for (int a = 255; a > 0; --a) {
         above += alpha[(size_t)a];
         const double off = std::fabs((double)above / (double)pixels - share);
-        if (off < miss) { miss = off; best = a; }
+        if (above > 0 && off < miss) { miss = off; best = a; }
     }
     return best;
 }
