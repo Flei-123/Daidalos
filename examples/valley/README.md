@@ -19,6 +19,12 @@ of this valley has to say so; `valley.film` does it in its last seconds.
   `ALS_DTM` / `ALS_DSM_CRS3035RES50000mN2700000E4550000.tif` of 15.09.2024.
 - `convert.py` makes the heightmap and the list of trees out of them,
   `build.py` the project, `valley.film` is the flight.
-- `project/` is generated (about 60 MB) and not in git.
+- `project/` is generated (about 35 MB) and not in git.
 - The bed of the lake is made up: the scan ends at the surface.
 - Needs numpy and scipy, only for the conversion.
+
+Measured on an RTX 3060 at 1920x1080 (`dai perf`, 300 ticks, `quality=high`): over
+the lake 6.3 million triangles in 12 draw calls, 19.5 ms GPU; from 60 m above it
+10.9 million, 27.8 ms; `quality=medium` 13.7 ms. The first picture takes 1.4 s
+more, 410 MB of memory, 110 MB of textures. The film: 0.63 s per picture of eight
+samples.
