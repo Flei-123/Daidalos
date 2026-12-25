@@ -167,11 +167,12 @@ struct Shader {
     }
 };
 
-/* Grows every chart outwards so that mip levels never sample the background. */
-void dilate(Maps &maps, std::vector<uint8_t> &covered) {
+} // namespace
+
+void dilate(Maps &maps, std::vector<uint8_t> &covered, int rounds) {
     const int size = maps.size;
     std::vector<uint8_t> *images[] = { &maps.base, &maps.orm, &maps.normal, &maps.emissive };
-    for (int round = 0; round < kDilate; ++round) {
+    for (int round = 0; round < rounds; ++round) {
         std::vector<uint8_t> next = covered;
         for (int y = 0; y < size; ++y)
             for (int x = 0; x < size; ++x) {
@@ -191,8 +192,6 @@ void dilate(Maps &maps, std::vector<uint8_t> &covered) {
         covered = next;
     }
 }
-
-} // namespace
 
 Maps bake(const BakeInput &in) {
     Maps maps;
@@ -214,7 +213,8 @@ Maps bake(const BakeInput &in) {
     });
     std::vector<uint8_t> covered(count);
     for (size_t i = 0; i < count; ++i) covered[i] = texels[i].triangle != kNoTriangle;
-    dilate(maps, covered);
+    /* mip levels must never sample the background */
+    dilate(maps, covered, kDilate);
     return maps;
 }
 

@@ -259,10 +259,8 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
 std::vector<uint8_t> container(const std::string &json, const std::vector<uint8_t> &bin) {
     std::vector<uint8_t> jchunk(json.begin(), json.end());
     pad_to_4(jchunk, ' ');          // JSON pads with spaces, BIN with zeroes
-    std::vector<uint8_t> out;
+    std::vector<uint8_t> out = { 'g', 'l', 'T', 'F' };
     out.reserve(28 + jchunk.size() + bin.size());
-    const char magic[4] = { 'g', 'l', 'T', 'F' };
-    out.insert(out.end(), magic, magic + 4);
     put_u32(out, 2);
     put_u32(out, (uint32_t)(12 + 8 + jchunk.size() + 8 + bin.size()));
     put_u32(out, (uint32_t)jchunk.size());

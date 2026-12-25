@@ -1,0 +1,12 @@
+{
+  "like": "spruce_a.json",
+  "name": "spruce_d",
+  "parts": [
+    {
+      "name": "trunk",
+      "shape": { "type": "loft", "path": [[0, -0.2, 0], [0.02, 2.5, 0.01], [0, 6.8, 0]], "radius": [[0, 0.11], [0.06, 0.075], [0.6, 0.04], [1, 0.006]], "segments": 12, "rings": 40 }
+    },
+    { "name": "boughs", "spiral": { "count": 85, "height": [0.35, 6.3], "scale": [0.62, 0.17], "pitch": [2, -36], "radius": [0.04, 0.01], "jitter": 0.45, "seed": 71 } },
+    { "name": "crown", "at": [0, -11, 0] }
+  ]
+}

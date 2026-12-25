@@ -1,0 +1,34 @@
+{
+  "name": "shore_rock_a",
+  "materials": {
+    "stone": {
+      "layers": [
+        { "texture": "../textures/stone.daitex", "tint": [0.62, 0.64, 0.7] },
+        { "color": [0.13, 0.13, 0.14], "strength": 0.4, "mask": { "noise_scale": 0.6, "noise": [0.45, 0.75] } },
+        { "color": [0.04, 0.045, 0.05], "roughness": 0.25, "strength": 0.75, "mask": { "height": [0.16, 0.05], "noise_scale": 0.3 } },
+        { "color": [0.86, 0.9, 0.96], "roughness": 0.85, "raise": 0.035, "mask": { "up": [0.42, 0.68], "height": [0.14, 0.26] } },
+        { "color": [0.86, 0.9, 0.96], "roughness": 0.85, "raise": 0.01, "strength": 0.85, "mask": { "up": [0.05, 0.3], "height": [0.14, 0.26], "noise_scale": 0.12, "noise": [0.56, 0.66] } }
+      ]
+    }
+  },
+  "parts": [
+    {
+      "name": "rock",
+      "material": "stone",
+      "triangles": 2600,
+      "displace": [
+        { "pattern": "ridged", "scale": 0.7, "amount": 0.12, "octaves": 4, "seed": 3 },
+        { "pattern": "fbm", "scale": 0.17, "amount": 0.04, "octaves": 4, "seed": 8 }
+      ],
+      "shape": { "type": "sdf", "cell": 0.026, "blend": 0.1, "nodes": [
+          { "shape": "ellipsoid", "at": [0, 0.4, 0], "radii": [0.95, 0.62, 0.75] },
+          { "shape": "box", "at": [-0.45, 0.45, 0.1], "half": [0.5, 0.42, 0.45], "rotate": [10, 28, 16], "round": 0.07 },
+          { "shape": "box", "at": [0.5, 0.3, -0.12], "half": [0.46, 0.34, 0.42], "rotate": [-8, 38, -12], "round": 0.07 },
+          { "shape": "box", "at": [1.15, 1.05, 0.3], "half": [0.5, 0.4, 0.7], "rotate": [8, -20, 36], "round": 0.07, "op": "subtract", "smooth": 0.05 },
+          { "shape": "box", "at": [0, -0.55, 0], "half": [3, 0.55, 3], "rotate": [0, 0, 0], "round": 0, "op": "subtract", "smooth": 0.03 }
+      ] }
+    }
+  ],
+  "bake": { "size": 1024, "ao_rays": 24 },
+  "lods": [0.4, 0.15]
+}

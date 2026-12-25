@@ -17,5 +17,7 @@ builds one, `model.render` shows it.
 builds every recipe here and in the folders below, and refuses open or flipped
 meshes: a new recipe is covered as soon as it lies there.
 
+- `spruce/`: five spruces, each bare and with snow.
+- `lake/`: what stands and floats at the lake: the glass X, a rowing boat, shore rocks.
 - `room/`: what furnishes a living room.
 - `street/`: the parts of a house front and what stands on a pavement.

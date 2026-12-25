@@ -22,16 +22,19 @@ struct Element {
     double flatten = 1.0;   /* width across / width along the second axis */
     double bulge = 0.0;     /* 0: cone from the base | else widest at this fraction */
     int    rows = 1;        /* rings between base and tip: a leaf that bends needs a few */
+    bool   card = false;    /* a kite that carries a cutout picture */
     double bend = 0, fold = 0;   /* radians: over its length | each half up from the midrib */
 };
 
 struct Settings {
     double length = 0.1, width = 0.02, flatten = 1.0, bulge = 0.0;
     int    sides = 3, rows = 1;
+    bool   card = false;
     double bend = 0, fold = 0;
     double scale0 = 1, scale1 = 1, angle0 = 60, angle1 = 60, droop = 0, jitter = 0.15;
     bool   fixed_direction = false;
     V3     direction = v3(0, 1, 0);
+    bool   flat = false;    /* left and right of the path in turn, level with it */
     bool   lying = false;   /* flat on the ground, pointing anywhere */
     double stray = 0;       /* metres the base may be from the path, level */
 };
@@ -42,6 +45,7 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     else if (kind == "cone") { s.sides = 8; }
     else if (kind == "leaf") { s.sides = 4; s.flatten = 0.15; s.bulge = 0.4; }
     else if (kind == "blade") { s.sides = 4; s.flatten = 0.04; s.bulge = 0.4; s.rows = 4; s.bend = 50; s.fold = 15; }
+    else if (kind == "card") { s.card = true; s.bulge = 0.32; s.fold = 12; }
     else return fail(err, "unknown scatter element \"" + kind + "\"");
     s.length = number(spec, "length", s.length);
     s.width = number(spec, "width", s.width);
@@ -54,6 +58,7 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     s.fold = number(spec, "fold", s.fold) * kTau / 360;
     s.droop = number(spec, "droop", 0);
     s.jitter = number(spec, "jitter", s.jitter);
+    s.flat = flag(spec, "flat", false);
     s.lying = flag(spec, "lying", false);
     s.stray = number(spec, "stray", 0);
     range(spec, "scale", &s.scale0, &s.scale1);
@@ -81,6 +86,27 @@ Spine spine_at(const Element &e, double t) {
 double breadth(double t, double bulge) {
     const double d = t < bulge ? (bulge - t) / bulge : (t - bulge) / (1 - bulge);
     return std::sqrt(std::max(0.0, 1 - d * d * (0.35 + 0.65 * d)));
+}
+
+/* Four corners: base, tip and one on either side, which hang a little lower, so
+ * that the kite has an upper and a lower side and is a closed body. */
+void emit_card(TriMesh &m, const Element &e, const Weights *w) {
+    const uint32_t first = static_cast<uint32_t>(m.pos.size());
+    const V3 down = normalise(cross(e.dir, e.side)), middle = add(e.base, mul(e.dir, e.length * e.bulge));
+    const double half = 0.5 * e.width;
+    auto put = [&](V3 p, double u, double v) {
+        m.pos.push_back(p);
+        m.uv.push_back(Uv{ { static_cast<float>(u), static_cast<float>(v) } });
+        if (w) m.skin.push_back(*w);
+    };
+    auto wing = [&](double way) {
+        return add(middle, add(mul(e.side, way * half * std::cos(e.fold)), mul(down, half * std::sin(e.fold))));
+    };
+    put(e.base, 0.5, 0);
+    put(add(e.base, mul(e.dir, e.length)), 0.5, 1);
+    put(wing(1), 0, e.bulge);           /* `side` is on the right when looking along `dir`, x of the picture on the left */
+    put(wing(-1), 1, e.bulge);
+    for (uint32_t corner : { 0, 1, 3, 0, 2, 1, 0, 3, 2, 1, 2, 3 }) m.idx.push_back(first + corner);
 }
 
 /* Rings from base to tip. Always closed. */
@@ -148,6 +174,7 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     e.length = s.length * size;
     e.width = s.width * size;
     e.sides = s.sides;
+    e.card = s.card;
     e.flatten = s.flatten;
     e.bulge = s.bulge;
     e.rows = s.rows;
@@ -156,7 +183,7 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     e.shade = hash01(hash3(i, 9, 7, seed));
     const V3 up = std::fabs(tangent.y) > 0.95 ? v3(1, 0, 0) : v3(0, 1, 0);
     const V3 a = normalise(cross(tangent, up)), b = cross(a, tangent);
-    const double roll = (i * kGolden + 40 * s.jitter * rnd(2)) * kTau / 360;
+    const double roll = ((s.flat ? i * 180.0 : i * kGolden) + 40 * s.jitter * rnd(2)) * kTau / 360;
     const V3 around = add(mul(a, std::cos(roll)), mul(b, std::sin(roll)));
     if (s.lying) {
         e.dir = v3(std::cos(roll), 0, std::sin(roll));
@@ -208,7 +235,7 @@ bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std:
             e.base = sub(h.point, mul(s.direction, e.length * 0.12));
         }
         const Weights w = path.weights(spots[i].u);
-        emit(out, e, skinned ? &w : nullptr);
+        (e.card ? emit_card : emit)(out, e, skinned ? &w : nullptr);
     }
     compute_normals(out, 40);
     return true;

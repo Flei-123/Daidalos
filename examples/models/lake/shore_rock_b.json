@@ -1,0 +1,20 @@
+{
+  "like": "shore_rock_a.json",
+  "name": "shore_rock_b",
+  "parts": [
+    {
+      "name": "rock",
+      "displace": [
+        { "pattern": "ridged", "scale": 0.7, "amount": 0.12, "octaves": 4, "seed": 11 },
+        { "pattern": "fbm", "scale": 0.17, "amount": 0.04, "octaves": 4, "seed": 16 }
+      ],
+      "shape": { "type": "sdf", "cell": 0.026, "blend": 0.1, "nodes": [
+          { "shape": "box", "at": [0, 0.3, 0], "half": [1.15, 0.3, 0.62], "rotate": [0, 14, 5], "round": 0.07 },
+          { "shape": "box", "at": [-0.55, 0.42, 0.05], "half": [0.55, 0.26, 0.5], "rotate": [6, -22, 9], "round": 0.07 },
+          { "shape": "box", "at": [0.85, 0.24, 0.25], "half": [0.5, 0.24, 0.42], "rotate": [-6, 35, -10], "round": 0.07 },
+          { "shape": "ellipsoid", "at": [0.1, 0.3, -0.2], "radii": [0.95, 0.36, 0.6] },
+          { "shape": "box", "at": [0, -0.55, 0], "half": [3, 0.55, 3], "rotate": [0, 0, 0], "round": 0, "op": "subtract", "smooth": 0.03 }
+      ] }
+    }
+  ]
+}

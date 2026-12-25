@@ -88,6 +88,13 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
     m.emissive = vector3(j, "emissive", m.emissive);
     const Json *ramp = j.get("gradient");
     for (size_t i = 0; ramp && i < ramp->size(); ++i) m.gradient.push_back(vector3(ramp->at(i), m.color));
+    if (const Json *cutout = j.get("cutout")) {
+        m.cutout = cutout->get("parts");
+        m.cutout_size = integer(*cutout, "size", m.cutout_size);
+        if (!m.cutout || !m.cutout->size() || m.cutout_size < 16 || m.cutout_size > 2048)
+            return fail(err, "material " + m.name + ": a \"cutout\" has \"parts\" and a \"size\" of 16..2048");
+        if (!m.gradient.empty()) return fail(err, "material " + m.name + ": \"cutout\" or \"gradient\", not both");
+    }
     /* baked materials share one atlas and one glTF material, whose emissive
      * factor would make the whole model glow */
     if (m.gradient.empty() && j.get("emissive"))

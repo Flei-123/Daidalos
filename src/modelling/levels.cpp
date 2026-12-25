@@ -31,7 +31,9 @@ TriMesh coarser_cloud(const TriMesh &full, size_t target) {
     const size_t for_stems = std::max<size_t>(1, (size_t)(kStemShare * (double)target));
     if (stems.triangle_count() > for_stems) stems = coarser_body(stems, for_stems);
     append(stems, needles);
-    return thin_out(stems, target);
+    const TriMesh thinned = thin_out(stems, target);
+    /* a handful of larger things looks like a cloud too, but may not vanish */
+    return thinned.empty() ? coarser_body(full, target) : thinned;
 }
 
 } // namespace
