@@ -89,14 +89,17 @@ void rough_mirror(Stage *s, const char *effects) {
     s->effects(effects);
 }
 
-// How uneven neighbours are where a rough mirror shows a hard edge.
-double grain_of(Stage *s, const char *effects, uint32_t pictures = 1) {
-    rough_mirror(s, effects);
-    const Picture p = s->draw(pictures);
+// How uneven neighbours are.
+double grain_of_middle(const Picture &p) {
     double sum = 0;
     for (uint32_t y = HEIGHT / 2 - 20; y < HEIGHT / 2 + 20; ++y)
         for (uint32_t x = WIDTH / 2 - 20; x < WIDTH / 2 + 20; ++x) sum += std::fabs(p.at(x + 1, y).r - p.at(x, y).r);
     return sum / 1600;
+}
+
+double grain_of(Stage *s, const char *effects, uint32_t pictures = 1) {
+    rough_mirror(s, effects);
+    return grain_of_middle(s->draw(pictures));
 }
 
 void check_grain(Stage *s) {
@@ -159,6 +162,22 @@ void check_sparks(Stage *s) {
         for (uint32_t x = 0; x < WIDTH; ++x) brightest = std::max(brightest, p.at(x, y).r);
     CHECK(brightest > 1, "no ray found the lamp");
     CHECK(brightest < 130, "a single ray leaves a dot of %.0f", brightest);
+}
+
+// A polished wall behind the camera throws a lamp's bright spot at a rough mirror:
+// that has to arrive as an even glow, not as dots where a ray happened to find it.
+void check_highlight_in_dull_mirror(Stage *s) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 3, 3, 0.02f }, WHITE, s->material(0.5f, 1));
+    s->add(DAI_MESH_BOX, { 0, 0, 4 }, { 3, 3, 0.02f }, WHITE, s->material(0.1f, 1));
+    s->lamps = { dai_light_spot({ 0, 0, 1 }, { 0, 0, 1 }, WHITE, 20, 20, 30, 40) };
+    s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
+    s->effects(ON);
+    const Picture p = s->draw(8);
+    s->lamps.clear();
+    // sharp highlights leave a mean of 13 and a grain of 0.6 of it
+    const double grain = grain_of_middle(p), mean = mean_of_middle(p);
+    CHECK(mean > 60 && grain < 0.35 * mean, "grain of %.1f in a glow of %.1f", grain, mean);
 }
 
 void check_follows(Stage *s) {
@@ -251,6 +270,7 @@ int main() {
     check_no_weave(&s);
     check_brightness(&s);
     check_sparks(&s);
+    check_highlight_in_dull_mirror(&s);
     check_follows(&s);
     check_figure(&s);
     check_mirrors_and_holes(&s);

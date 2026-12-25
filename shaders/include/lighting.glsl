@@ -299,9 +299,13 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         if (hit.instance == NOBODY) return color + passed * beyond_scene(s.world, dir);
 
         vec3 glow;
-        float lit;
-        float bundle = F.rays.z * distance(F.cam_pos.xyz, s.world) + hit.dist * (F.rays.z + s.roughness * s.roughness);
+        float lit, dull = s.roughness;
+        float bundle = F.rays.z * distance(F.cam_pos.xyz, s.world) + hit.dist * (F.rays.z + dull * dull);
         s = ray_surface(hit, from, dir, bundle, glow, lit);
+        // The bright spot of a lamp on something polished, found by one ray in hundreds,
+        // is a glaring dot in a dull mirror; blurred as the mirror blurs it every ray
+        // finds a little of it (A. Kaplanyan and C. Dachsbacher, "Path Space Regularization").
+        s.roughness = max(s.roughness, dull);
         V = -dir;
         float haze = HAZE ? hit.dist * F.ground_color.w : 0.0, clear = exp(-haze * haze);
         color += passed * mix(F.fog_color.rgb, glow, clear);
