@@ -37,7 +37,7 @@ public:
     Tracer(const Tracer &) = delete;
 
     /* The sun and the lamps the renderer draws itself. Only their echo is baked. */
-    Arriving live_light(const LightPoint &p) const;
+    Arriving live_light(const LightPoint &p, uint32_t seed) const;
     /* Lamps and glowing surfaces the light map has to carry alone. */
     Arriving baked_light(const LightPoint &p, uint32_t seed) const;
     /* Glowing surfaces as seen from the air, per steradian over a full turn. */

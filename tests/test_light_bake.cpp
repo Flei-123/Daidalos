@@ -151,6 +151,33 @@ void test_lamp_kinds() {
     CHECK(std::fabs(middle - 1.0f) < 0.08f, "a lamp one metre above gives %.3f, expected 1", middle);
 }
 
+/* A softbox two metres wide, one metre up. The closed form for the point below the
+ * middle of a rectangle (four corners of a by b at distance 1) says what it gets. */
+void test_area_lamp() {
+    BakeScene scene;
+    add_object(&scene, box(v3(2, 0.1, 2), false), v3(0, 0, 0), 0.5f);
+    BakeLamp lamp;
+    lamp.position = v3(0, 1.1, 0);
+    lamp.direction = v3(0, -1, 0);
+    lamp.area = true;
+    lamp.half_right = v3(1, 0, 0);
+    lamp.half_up = v3(0, 0, 0.5);
+    lamp.color = { 1, 1, 1 };
+    lamp.range = 100;
+    lamp.full = true;
+    scene.lamps.push_back(lamp);
+    const double a = 1, b = 0.5, ra = std::sqrt(1 + a * a), rb = std::sqrt(1 + b * b);
+    const double corner = (a / ra * std::atan(b / ra) + b / rb * std::atan(a / rb)) / (2 * 3.14159265);
+    const double expected = 4 * corner * 3.14159265 / (4 * a * b);
+    const float middle = light_at(baked(scene), 0, 6, 0.5f, 0.0f);
+    CHECK(std::fabs(middle - expected) < 0.05 * expected, "under a softbox: %.3f, expected %.3f", middle, expected);
+    scene.lamps[0].direction = v3(0, 1, 0);
+    CHECK(light_at(baked(scene), 0, 6, 0.5f, 0.0f) < 0.001f, "a softbox shines to its back");
+    const uint64_t key = bake_key(scene);
+    scene.lamps[0].half_up.z = 0.6;
+    CHECK(bake_key(scene) != key, "a larger softbox did not change the key");
+}
+
 /* The floor under a box standing on it must not bleed out as a dark rim. */
 void test_no_dark_rim() {
     BakeScene scene;
@@ -232,6 +259,7 @@ int main() {
     test_open_floor();
     test_shadow_and_echo();
     test_lamp_kinds();
+    test_area_lamp();
     test_no_dark_rim();
     test_even_half_shadow();
     test_same_bytes_everywhere();

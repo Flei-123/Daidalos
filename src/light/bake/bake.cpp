@@ -63,8 +63,9 @@ struct Baker {
 
     void light_directly() {
         each_point([&](size_t i) {
-            live[i] = tracer.live_light(points.points[i]).light;
-            own[i] = tracer.baked_light(points.points[i], scramble((uint32_t)i));
+            const uint32_t seed = scramble((uint32_t)i);
+            live[i] = tracer.live_light(points.points[i], seed).light;
+            own[i] = tracer.baked_light(points.points[i], seed);
         });
     }
 
@@ -187,8 +188,10 @@ uint64_t bake_key(const BakeScene &scene) {
     for (const BakeObject &o : scene.objects)
         d.values(o.shape, o.mapped, o.albedo, o.emission, o.identity.node, o.identity.part, o.identity.position,
                  o.identity.rotation);
-    for (const BakeLamp &l : scene.lamps)
+    for (const BakeLamp &l : scene.lamps) {
         d.values(l.position, l.direction, l.color, l.range, l.spot, l.cos_inner, l.cos_outer, l.full);
+        if (l.area) d.values(l.half_right, l.half_up);      // light baked before there were any stays fresh
+    }
     const BakeSettings &s = scene.settings;
     d.values(scene.to_sun, scene.sun, scene.sky.above, scene.sky.below, s.texels_per_metre, s.samples, s.bounces,
              s.probe_spacing, scene.sky.dome.brightness, scene.sky.dome.turn);

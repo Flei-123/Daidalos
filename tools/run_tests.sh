@@ -102,6 +102,8 @@ test_hdr
 test_effects
 test_baked_light
 test_reflection_probes
+test_rays
+test_area_lamps
 test_glass
 test_bloom
 test_fog

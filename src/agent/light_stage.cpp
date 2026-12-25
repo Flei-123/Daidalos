@@ -126,6 +126,12 @@ private:
         lamp.spot = l.type == DAI_LIGHT_SPOT;
         lamp.cos_inner = std::cos(l.inner_deg * DEGREE);
         lamp.cos_outer = std::cos(l.outer_deg * DEGREE);
+        lamp.area = l.type == DAI_LIGHT_AREA;
+        if (lamp.area) {
+            const dailight::V3 right = vector(l.right);
+            lamp.half_right = dailight::mul(right, l.width * 0.5);
+            lamp.half_up = dailight::mul(dailight::cross(right, lamp.direction), l.height * 0.5);
+        }
         lamp.full = l.baked != 0;
         out_.lamps.push_back(lamp);
     }

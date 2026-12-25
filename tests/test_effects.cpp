@@ -5,7 +5,7 @@
 //   [1] names, levels and texts are understood
 //   [2] switched off, the picture is the one from before the effects existed
 //   [3] occlusion shades corners and leaves open floor alone
-//   [4] reflections show on a smooth floor and not on a rough one
+//   [4] reflections show on a smooth floor and are spread out on a rough one
 //   [5] a spot light casts shadows, and a resting one costs nothing
 //   [6] edges are smoothed at rest and in motion, overlays are not, and a still
 //       picture is repeatable
@@ -182,7 +182,8 @@ void check_reflections(dai_renderer *r, const Room &room) {
     CHECK(gain > 4.0, "the glowing block adds %.1f red to the floor", gain);
     Room rough = room;
     rough.parts[0].material = make_material(r, 0.8f);
-    CHECK(largest_difference(draw_with(r, rough, kNone), draw_with(r, rough, on.c_str())) == 0, "a rough floor reflects");
+    const double spread = mean(draw_with(r, rough, on.c_str()), kFloorAtGlow, 0) - mean(draw_with(r, rough, kNone), kFloorAtGlow, 0);
+    CHECK(spread < 0.5 * gain, "a rough floor gets %.1f red in one place, a smooth one %.1f", spread, gain);
 }
 
 void check_spot_shadow(dai_renderer *r, const Room &room) {

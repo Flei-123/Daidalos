@@ -27,6 +27,8 @@ struct BakeLamp {
     double range = 1;
     bool   spot = false;
     double cos_inner = 1, cos_outer = 0;
+    bool   area = false;        /* a rectangle that shines to its front */
+    V3     half_right, half_up; /* from its middle to its edges */
     bool   full = false;        /* its direct light goes into the map too */
 };
 

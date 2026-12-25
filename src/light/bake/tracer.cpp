@@ -9,7 +9,7 @@ namespace {
 const double FAR_AWAY = 1e6;
 /* A bare bulb: large enough for a shadow with a soft edge. */
 const double LAMP_RADIUS = 0.06;
-const uint32_t LAMP_SAMPLES = 16, GLOW_SAMPLES = 48;
+const uint32_t LAMP_SAMPLES = 16, AREA_SAMPLES = 48, GLOW_SAMPLES = 48;
 /* In half shadow every ray counts, or the soft edge falls apart into blotches. */
 const uint32_t HALF_SHADOW_SAMPLES = 256;
 /* Keeps a texel that touches a neon tube from blowing up. */
@@ -33,11 +33,19 @@ double falloff(const BakeLamp &l, double distance) {
     return window * window / std::max(distance * distance, 0.01);
 }
 
+/* Share of the light that leaves in this direction. A patch of an area lamp
+ * looks smaller from the side. */
 double cone(const BakeLamp &l, V3 away) {
+    if (l.area) return std::max(0.0, dot(away, l.direction));
     if (!l.spot) return 1;
     const double t = (dot(away, l.direction) - l.cos_outer) / std::max(l.cos_inner - l.cos_outer, 1e-4);
     const double held = std::min(1.0, std::max(0.0, t));
     return held * held;
+}
+
+V3 spot_on_lamp(const BakeLamp &l, double u, double v) {
+    if (!l.area) return add(l.position, mul(sphere_direction(u, v), LAMP_RADIUS));
+    return add(l.position, add(mul(l.half_right, 2 * u - 1), mul(l.half_up, 2 * v - 1)));
 }
 
 } // namespace
@@ -99,32 +107,33 @@ Arriving Tracer::lamp(const BakeLamp &l, const LightPoint &p, V3 from) const {
 
 Arriving Tracer::soft_lamp(const BakeLamp &l, const LightPoint &p, uint32_t seed) const {
     Arriving in;
-    if (length(sub(l.position, p.position)) > l.range + LAMP_RADIUS) return in;
+    const double radius = l.area ? length(add(l.half_right, l.half_up)) : LAMP_RADIUS;
+    if (length(sub(l.position, p.position)) > l.range + radius) return in;
     const Pattern pattern(seed);
     uint32_t rays = 0, arrived = 0;
     auto send = [&](uint32_t until) {
         for (; rays < until; ++rays) {
             double u, v;
             pattern.at(rays, &u, &v);
-            const Arriving ray = lamp(l, p, add(l.position, mul(sphere_direction(u, v), LAMP_RADIUS)));
+            const Arriving ray = lamp(l, p, spot_on_lamp(l, u, v));
             arrived += brightness(ray.light) > 0;
             in.add_all(ray);
         }
     };
-    send(LAMP_SAMPLES);
-    if (arrived && arrived < LAMP_SAMPLES) send(HALF_SHADOW_SAMPLES);
+    send(l.area ? AREA_SAMPLES : LAMP_SAMPLES);
+    if (arrived && arrived < rays) send(HALF_SHADOW_SAMPLES);
     in.scale(1.0f / rays);
     return in;
 }
 
-Arriving Tracer::live_light(const LightPoint &p) const {
+Arriving Tracer::live_light(const LightPoint &p, uint32_t seed) const {
     Arriving in;
     const double facing = dot(p.normal, scene_.to_sun);
     if (brightness(scene_.sun) > 0 && facing > 0 && dot(p.face, scene_.to_sun) > 0 &&
         !bvh_.occluded(lifted(p), scene_.to_sun, FAR_AWAY))
         in.add_from(scene_.sun * (float)facing, scene_.to_sun);
     for (const BakeLamp &l : scene_.lamps)
-        if (!l.full) in.add_all(lamp(l, p, l.position));
+        if (!l.full) in.add_all(l.area ? soft_lamp(l, p, seed) : lamp(l, p, l.position));
     return in;
 }
 

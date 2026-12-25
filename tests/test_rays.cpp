@@ -1,0 +1,173 @@
+// Daidalos - reflections by rays (shaders/include/rays.glsl).
+//
+//   DAI_SHADER_DIR=shaders ./build/test_rays
+//
+//   [1] a mirror at any slope shows what stands behind the camera, whole
+//   [2] roughness blurs, and more so the further away the reflected thing is
+//   [3] the reflection follows: places, colours, pictures, a bending figure
+//   [4] a mirror in a mirror, and holes in what is cut out
+//   [5] switched off again nothing of it is left, and an empty scene is no problem
+
+#include "stage.hpp"
+
+#include <cstring>
+
+using namespace stage;
+
+namespace {
+
+const dai_vec3 WHITE{ 1, 1, 1 }, RED{ 1, 0, 0 }, GREEN{ 0, 1, 0 };
+const char *const ON = "reflections=on", *const OFF = "reflections=off";
+
+bool red(const Rgb &c) { return c.r > 120 && c.g < 60 && c.b < 60; }
+bool green(const Rgb &c) { return c.g > 120 && c.r < 60 && c.b < 60; }
+
+// The camera looks along -z at a mirror that leans back by `lean`; the target
+// stands where the mirrored line of sight goes.
+void mirror_and_target(Stage *s, dai_material mirror, float lean, float distance, dai_vec3 color) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 1, 1, 0.02f }, WHITE, mirror).rotation = turn_x(-lean);
+    const float up = std::sin(2 * lean), back = std::cos(2 * lean);
+    s->add(DAI_MESH_BOX, { 0, up * distance, back * distance }, { 0.4f, 0.4f, 0.4f }, color, 0, 1);
+    s->look({ 0, 0, 2 }, { 0, 0, 0 });
+}
+
+void check_slopes(Stage *s) {
+    std::printf("[1] slopes\n");
+    const dai_material mirror = s->material(0.03f, 1);
+    for (float lean : { 0.0f, 0.3f, 0.6f, 0.785f, 1.0f }) {
+        mirror_and_target(s, mirror, lean, 4, RED);
+        s->effects(ON);
+        const Picture on = s->draw(2);
+        CHECK(red(on.middle()), "leaning %.1f shows %.0f %.0f %.0f", lean, on.middle().r, on.middle().g, on.middle().b);
+        int holes = 0;
+        for (uint32_t y = HEIGHT / 2 - 2; y <= HEIGHT / 2 + 2; ++y)
+            for (uint32_t x = WIDTH / 2 - 2; x <= WIDTH / 2 + 2; ++x) holes += !red(on.at(x, y));
+        CHECK(holes == 0, "leaning %.1f: %d holes", lean, holes);
+        s->effects(OFF);
+        CHECK(!red(s->draw(1).middle()), "leaning %.1f reflects without the effect", lean);
+    }
+}
+
+// A red wall behind the camera covers the left half of what the mirror shows.
+double blur_of(Stage *s, float roughness, float distance) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 1.5f, 1.5f, 0.02f }, WHITE, s->material(roughness, 1));
+    s->add(DAI_MESH_BOX, { 20, 0, distance }, { 20, 20, 0.1f }, RED, 0, 1);
+    s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
+    s->effects(ON);
+    const Picture p = s->draw();
+    std::vector<double> line(WIDTH, 0.0);
+    for (uint32_t y = HEIGHT / 2 - 10; y < HEIGHT / 2 + 10; ++y)
+        for (uint32_t x = 0; x < WIDTH; ++x) line[x] += p.at(x, y).r;
+    return edge_width(std::vector<double>(line.begin() + 16, line.end() - 16));
+}
+
+void check_blur(Stage *s) {
+    std::printf("[2] roughness and distance\n");
+    const double smooth = blur_of(s, 0.03f, 4), satin = blur_of(s, 0.25f, 4), rough = blur_of(s, 0.45f, 4);
+    CHECK(smooth <= 2, "a mirror blurs over %.0f pixels", smooth);
+    CHECK(satin > smooth + 3 && rough > satin + 3, "edges of %.0f, %.0f, %.0f pixels", smooth, satin, rough);
+    const double near = blur_of(s, 0.25f, 0.4f);
+    CHECK(near < satin * 0.7, "near the mirror the edge is %.0f pixels wide, far off %.0f", near, satin);
+}
+
+dai_texture plain_picture(dai_renderer *r, uint8_t red, uint8_t green, uint8_t alpha = 255) {
+    std::vector<uint8_t> px(8 * 8 * 4);
+    for (size_t i = 0; i < px.size(); i += 4) { px[i] = red; px[i + 1] = green; px[i + 2] = 0; px[i + 3] = alpha; }
+    return dai_render_texture_create(r, px.data(), 8, 8, DAI_TEXTURE_COLOR_MAP);
+}
+
+void check_follows(Stage *s) {
+    std::printf("[3] changes\n");
+    const dai_material mirror = s->material(0.03f, 1);
+    s->effects(ON);
+    mirror_and_target(s, mirror, 0.4f, 4, RED);
+    CHECK(red(s->draw(1).middle()), "no target to begin with");
+    s->things[1].color = GREEN;
+    CHECK(green(s->draw(1).middle()), "a new colour does not show");
+    s->things[1].position.x += 3;
+    CHECK(s->draw(1).middle().sum() < 30, "the target left, its reflection did not");
+    s->things[1].position.x -= 3;
+
+    const dai_texture first = plain_picture(s->r, 255, 0);
+    s->things[1].color = WHITE;
+    s->things[1].material = s->material(1, 0, 0, first);
+    CHECK(red(s->draw(1).middle()), "the target's picture does not show");
+    dai_render_material_destroy(s->r, s->things[1].material);
+    dai_render_texture_destroy(s->r, first);
+    // takes the freed slot: the same number, other content
+    s->things[1].material = s->material(1, 0, 0, plain_picture(s->r, 0, 255));
+    CHECK(green(s->draw(1).middle()), "the reflection shows a picture that is gone");
+}
+
+// A red board whose vertices hang on one joint.
+void check_figure(Stage *s) {
+    dai_vertex v[4] = {};
+    const float corner[4][2] = { { -0.4f, -0.4f }, { -0.4f, 0.4f }, { 0.4f, 0.4f }, { 0.4f, -0.4f } };
+    for (int i = 0; i < 4; ++i) {
+        v[i].position = { corner[i][0], corner[i][1], 0 };
+        v[i].normal = { 0, 0, -1 };
+        v[i].weights[0] = 1;
+    }
+    const uint32_t faces_mirror[6] = { 0, 1, 2, 0, 2, 3 };
+    const dai_mesh board = dai_render_mesh_create(s->r, v, 4, faces_mirror, 6);
+    mirror_and_target(s, s->material(0.03f, 1), 0, 4, RED);
+    s->things[1].mesh = board;
+    s->things[1].scale = WHITE;
+    s->things[1].joint_count = 1;
+    float pose[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    s->effects(ON);
+    dai_render_joints(s->r, pose, 1);
+    CHECK(red(s->draw(1).middle()), "a figure at rest does not show");
+    pose[12] = 2;
+    dai_render_joints(s->r, pose, 1);
+    CHECK(s->draw(1).middle().sum() < 30, "the figure moved, its reflection did not");
+}
+
+void check_mirrors_and_holes(Stage *s) {
+    std::printf("[4] mirrors in mirrors, holes\n");
+    const dai_material mirror = s->material(0.03f, 1);
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 1, 1, 0.02f }, WHITE, mirror).rotation = turn_x(-0.785398f);
+    s->add(DAI_MESH_BOX, { 0, 3, 0 }, { 1, 1, 0.02f }, WHITE, mirror).rotation = turn_x(0.785398f);
+    s->add(DAI_MESH_BOX, { 0, 3, 5 }, { 1, 1, 0.1f }, GREEN, 0, 1);
+    s->look({ 0, 0, 2 }, { 0, 0, 0 });
+    s->effects(ON);
+    CHECK(green(s->draw(1).middle()), "round two corners nothing is seen");
+
+    mirror_and_target(s, mirror, 0.4f, 4, GREEN);
+    s->add(DAI_MESH_BOX, { 0, std::sin(0.8f) * 2, std::cos(0.8f) * 2 }, { 0.3f, 0.3f, 0.3f }, WHITE,
+           s->material(1, 0, 0.5f, plain_picture(s->r, 255, 0, 0)), 1);
+    CHECK(green(s->draw(1).middle()), "a hole hides what is behind it");
+    s->things[2].material = s->material(1, 0, 0.5f, plain_picture(s->r, 255, 0, 255));
+    CHECK(red(s->draw(1).middle()), "without holes it should hide it");
+}
+
+void check_off(Stage *s, const Picture &before) {
+    std::printf("[5] off and empty\n");
+    mirror_and_target(s, 0, 0.4f, 4, RED);
+    s->effects(OFF);
+    CHECK(s->draw(1).px == before.px, "the picture without rays has changed");
+    s->things.clear();
+    s->effects(ON);
+    CHECK(s->draw(1).middle().sum() < 3, "an empty scene shows something");
+}
+
+} // namespace
+
+int main() {
+    Stage s;
+    if (!s.open()) { std::printf("rays: 0 passed, 0 failed (no device)\n"); return 0; }
+    mirror_and_target(&s, 0, 0.4f, 4, RED);
+    s.effects(OFF);
+    const Picture before = s.draw(1);
+    check_slopes(&s);
+    check_blur(&s);
+    check_follows(&s);
+    check_figure(&s);
+    check_mirrors_and_holes(&s);
+    check_off(&s, before);
+    dai_render_destroy(s.r);
+    return finish("rays");
+}
