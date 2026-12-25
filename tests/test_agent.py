@@ -24,6 +24,7 @@ from agent_nav import nav_checks
 from agent_rays import rays_checks
 from agent_sound import sound_checks
 from agent_tools import tool_checks
+from agent_use import use_checks
 from agent_vehicle import vehicle_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -372,6 +373,7 @@ def main():
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
         enemy_checks(dai, check, tmp)
+        use_checks(dai, check, tmp)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

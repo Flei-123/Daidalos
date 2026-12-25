@@ -93,6 +93,36 @@ the target is.
 `kit.walk` makes footstep noises by itself. Make your own for doors, thrown
 things or a radio.
 
+## Looking at things and using them
+
+The thing says what it is, the player looks. Both halves run every frame:
+
+```js
+// on the door (a kinematic body)
+function frame() { kit.door(self, { needs: "red key", slide: [2.2, 0, 0] }); }
+// on the key
+function frame() { kit.pickup(self, { item: "red key" }); }
+// on the player
+function frame() {
+    kit.walk(self);
+    kit.use(self);              // hint on screen, E uses
+}
+```
+
+| call | does |
+|---|---|
+| `kit.use(player, {from, eyes, range, aim, key, hint})` | returns `{target, text, locked, progress, used}`; `from` is a camera node for first person, else the body looks along its heading |
+| `kit.usable(self, {text, hold, needs, locked, gives})` | makes a thing usable; returns `used`, `locked` or `null` |
+| `kit.forget(node)` | it cannot be used any more |
+| `kit.door(self, {needs, slide, seconds, hold, open, close, locked})` | true while open; unlocking is kept; audible |
+| `kit.lever(self, {flag, on, hold, needs, text})` | true while on; `flag` mirrors it |
+| `kit.pickup(self, {item, text, hold})` | into the inventory, out of the scene |
+| `kit.give(item)`, `kit.has(item)`, `kit.take(item)`, `kit.items()` | the inventory |
+| `kit.flag(name)`, `kit.flag(name, value)` | named states of the run |
+
+The key to use is the nearest thing in the middle of the view within `aim` (25)
+degrees and `range` (2.5) metres that no wall hides. `hold` is in seconds.
+
 ## `physics.*`: rays
 
 `physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the

@@ -172,6 +172,8 @@ void run_scripts(double dt) {
     const double time_ms = (double)dai_current_tick(g.world) * 1000.0 /
                            (g.boot.tick_hz > 0 ? g.boot.tick_hz : 60);
     for (size_t i = 0; i < g.scripts.size(); ++i) {
+        // A destroyed node has no behaviour left, even if it destroyed itself.
+        if (!dai_doc_valid(g.doc, g.scripts[i].node)) continue;
         char err[512] = { 0 };
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.
