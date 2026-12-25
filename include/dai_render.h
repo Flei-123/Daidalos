@@ -244,6 +244,24 @@ DAI_API dai_result        dai_render_material_update(dai_renderer *r, dai_materi
  * the next material that lands in this slot. Material 0 is the default. */
 DAI_API void              dai_render_material_destroy(dai_renderer *r, dai_material mat);
 
+/* ---- displays ------------------------------------------------------------ */
+
+/* A monitor, a billboard: a texture whose picture changes while it is shown.
+ * `white` (0..1) is how bright its white comes out on screen; the picture keeps
+ * its colours whatever the exposure. 0 on failure. Destroy it like any texture. */
+DAI_API dai_texture dai_render_display_create(dai_renderer *r, uint32_t width, uint32_t height, float white);
+/* The next picture: sRGB, 3 bytes per pixel, row by row. It goes up with the
+ * next frame, without waiting for the GPU. */
+DAI_API dai_result dai_render_display_write(dai_renderer *r, dai_texture display, const uint8_t *rgb);
+/* Every material called `material` glows with the display's picture, also ones
+ * created afterwards. display 0 gives them their own look back. */
+DAI_API void dai_render_material_show(dai_renderer *r, const char *material, dai_texture display);
+/* What a loader knows about the surface a material covers: width / height of
+ * the UV square on it. */
+DAI_API void dai_render_material_shape(dai_renderer *r, dai_material mat, float aspect);
+/* That of the materials called `material`: 0 unknown, -1 there is none. */
+DAI_API float dai_render_material_aspect(dai_renderer *r, const char *material);
+
 /* ---- quality ------------------------------------------------------------ */
 
 /* One switch for the costs that matter on integrated graphics:

@@ -1,9 +1,8 @@
 #include "encoder.hpp"
 
 #include "dai_png.hpp"
+#include "ffmpeg.hpp"
 
-#include <csignal>
-#include <cstdlib>
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <direct.h>
@@ -13,27 +12,8 @@ namespace daifilm {
 namespace {
 
 #ifdef _WIN32
-FILE *open_pipe(const std::string &command) {
-    // cmd.exe strips the outer quotes of a line that begins with one
-    return _popen(("\"" + command + "\"").c_str(), "wb");
-}
-int close_pipe(FILE *f) { return _pclose(f); }
-std::string quoted(const std::string &text) { return "\"" + text + "\""; }
-const char *const NO_OUTPUT = " >NUL 2>&1";
 void make_folder(const std::string &path) { _mkdir(path.c_str()); }
 #else
-FILE *open_pipe(const std::string &command) {
-    // an ffmpeg that gives up must end in an error message, not end us
-    std::signal(SIGPIPE, SIG_IGN);
-    return popen(command.c_str(), "w");
-}
-int close_pipe(FILE *f) { return pclose(f); }
-std::string quoted(const std::string &text) {
-    std::string out = "'";
-    for (char c : text) out += c == '\'' ? std::string("'\\''") : std::string(1, c);
-    return out + "'";
-}
-const char *const NO_OUTPUT = " >/dev/null 2>&1";
 void make_folder(const std::string &path) { mkdir(path.c_str(), 0755); }
 #endif
 
@@ -47,8 +27,8 @@ std::string command_line(const std::string &ffmpeg, const std::string &out, cons
     std::snprintf(input, sizeof(input), " -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i -",
                   f.width, f.height, f.fps);
     std::snprintf(length, sizeof(length), " -t %.6f", f.seconds);
-    std::string line = quoted(ffmpeg) + input;
-    if (!wav.empty()) line += " -i " + quoted(wav) + " -c:a aac -b:a 192k";
+    std::string line = shell_quoted(ffmpeg) + input;
+    if (!wav.empty()) line += " -i " + shell_quoted(wav) + " -c:a aac -b:a 192k";
     // the matrix, the range and their tags have to agree or players shift the colours
     line += " -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,"
             // newer ffmpeg takes these from the pictures, not from the output options below
@@ -58,35 +38,18 @@ std::string command_line(const std::string &ffmpeg, const std::string &out, cons
             " -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv";
     // no dates or program versions in the file: the same film gives the same bytes
     line += " -map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart";
-    return line + length + " " + quoted(out) + " 2>" + quoted(log);
+    return line + length + " " + shell_quoted(out) + " 2>" + shell_quoted(log);
 }
 
 }  // namespace
-
-std::string find_ffmpeg() {
-    const char *named = std::getenv("DAI_FFMPEG");
-    const std::string ffmpeg = named && *named ? named : "ffmpeg";
-#ifdef _WIN32
-    const std::string probe = "\"" + quoted(ffmpeg) + " -version" + NO_OUTPUT + "\"";
-#else
-    const std::string probe = quoted(ffmpeg) + " -version" + NO_OUTPUT;
-#endif
-    return std::system(probe.c_str()) == 0 ? ffmpeg : "";
-}
 
 Encoder::~Encoder() {
     if (pipe_) close_pipe(pipe_);
 }
 
 std::string Encoder::failure() const {
-    std::string text = "ffmpeg failed";
-    if (FILE *f = std::fopen(log_.path().c_str(), "rb")) {
-        char buffer[600];
-        const size_t n = std::fread(buffer, 1, sizeof(buffer), f);
-        std::fclose(f);
-        if (n) text += ": " + std::string(buffer, n);
-    }
-    return text;
+    const std::string why = log_text(log_.path());
+    return why.empty() ? "ffmpeg failed" : "ffmpeg failed: " + why;
 }
 
 bool Encoder::open(const std::string &out, const VideoFormat &format, const std::string &wav, std::string *error) {
@@ -101,7 +64,7 @@ bool Encoder::open(const std::string &out, const VideoFormat &format, const std:
         *error = "no ffmpeg for an .mp4 (set DAI_FFMPEG), or give out= a folder for single pictures and audio.wav";
         return false;
     }
-    pipe_ = open_pipe(command_line(ffmpeg, out, format, wav, log_.path()));
+    pipe_ = open_pipe(command_line(ffmpeg, out, format, wav, log_.path()), false);
     if (!pipe_) *error = "cannot start ffmpeg";
     return pipe_ != nullptr;
 }

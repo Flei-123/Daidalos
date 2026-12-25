@@ -110,7 +110,7 @@ const struct { const char *keyword; Statement run; } STATEMENTS[] = {
     { "blur", statement_blur },     { "effects", statement_effects }, { "scene", statement_scene },
     { "bank", statement_bank },     { "mark", statement_mark },     { "global", statement_global },
     { "shot", statement_shot },     { "music", statement_music },   { "sound", statement_sound },
-    { "say", statement_say },       { "pulse", statement_pulse },
+    { "say", statement_say },       { "pulse", statement_pulse }, { "video", statement_video },
 };
 
 bool shot_option(Parsing &p, Shot &shot, const std::string &name, const std::string &value, const Clock &clock) {

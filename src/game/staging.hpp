@@ -25,6 +25,8 @@ void write_property_word(dai_node node, const std::string &path, const std::stri
 // Turns the node's front (-z, where lamps and cameras look) towards a point.
 void aim_node(dai_node node, const float point[3]);
 void show_changes();
+// The .daimat materials of the scene now, not only with the next frame.
+void paint_materials();
 
 // Poses a node's skinned model at a time of one of its clips until
 // clear_poses(). false: the node has no model with a clip of that name.

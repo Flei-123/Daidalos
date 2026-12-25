@@ -90,7 +90,7 @@ struct dai_ray_pictures;
 dai_ray_pictures *vk_ray_pictures_create(dai_renderer *r);
 void vk_ray_pictures_destroy(dai_renderer *r, dai_ray_pictures *p);
 // Makes room for all of `wanted`. Before the frame is recorded.
-void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, const std::vector<dai_texture> &wanted);
+void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, std::vector<dai_texture> wanted);
 // Copies what is new or has changed. Outside of any pass.
 void vk_ray_pictures_record(dai_renderer *r, dai_ray_pictures *p);
 // The layer of a texture, or -1: then its average colour has to do.

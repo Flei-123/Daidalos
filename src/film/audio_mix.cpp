@@ -1,5 +1,7 @@
 #include "audio_mix.hpp"
 
+#include "paths.hpp"
+
 #include "dai_audio.h"
 #include "temp_file.hpp"
 
@@ -29,11 +31,6 @@ std::string json_path(const std::string &path) {
     return out;
 }
 
-std::string absolute(const std::string &project, const std::string &file) {
-    const bool rooted = !file.empty() && (file[0] == '/' || file[0] == '\\' || (file.size() > 1 && file[1] == ':'));
-    return rooted ? file : project + "/" + file;
-}
-
 Mixer open_bank(const std::string &bank, const std::string &root, std::string *error) {
     char why[256] = { 0 };
     Mixer mixer(dai_audio_open(bank.c_str(), root.c_str(), 0, why, sizeof(why)));
@@ -57,7 +54,7 @@ float fade_level(const Music &music, double since, double left) {
 
 // A music file is played as the only event of a bank written for it.
 bool add_music(const Music &music, const std::string &project, Mix *mix, std::string *error) {
-    const std::string file = absolute(project, music.file);
+    const std::string file = in_project(project, music.file);
     if (FILE *f = std::fopen(file.c_str(), "rb")) std::fclose(f);
     else { *error = "music: no file " + file; return false; }
     TempFile bank("film-music.json");

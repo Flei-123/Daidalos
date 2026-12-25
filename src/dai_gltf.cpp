@@ -1,4 +1,5 @@
 #include "dai_gltf_mesh.hpp"
+#include "dai_gltf_shape.hpp"
 
 // ---------------------------------------------------------------- model
 
@@ -71,6 +72,7 @@ struct Prim {
     dai_material material;
     uint32_t     tris, verts;
     float        lo[3], hi[3];   // local AABB, for real bounds
+    daigltf::UvAxes uv;
 };
 
 void measure(const Geometry &g, Prim &out) {
@@ -81,6 +83,7 @@ void measure(const Geometry &g, Prim &out) {
     }
     out.tris = (uint32_t)(g.indices.size() / 3);
     out.verts = (uint32_t)g.vertices.size();
+    out.uv = daigltf::uv_axes(g.vertices.data(), g.indices.data(), g.indices.size());
 }
 
 // Primitive `slot` of a mesh, together with the same primitive of its coarser
@@ -390,6 +393,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     for (size_t i = 0; i < visited.size(); ++i) visited[i] = lods.is_level_node(i);
 
     struct Walker {
+        dai_renderer *r;
         Loader &ld; const Value *nodes; dai_model *model;
         std::vector<std::vector<Prim>> &mesh_prims;
         float *bmin, *bmax;
@@ -427,6 +431,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                     dai_model_node mn{};
                     mn.mesh = p.mesh;
                     mn.material = p.material;
+                    dai_render_material_shape(r, p.material, daigltf::uv_aspect(p.uv, world.m));
                     m4_decompose(world, &mn.position, &mn.rotation, &mn.scale);
                     // Several primitives on one node are siblings, not a chain:
                     // they all sit at the same place and share one parent.
@@ -463,7 +468,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 for (size_t i = 0; i < ch->size(); ++i)
                     walk(ch->at(i)->integer(-1), world, child_parent, child_world);
         }
-    } walker{ ld, nodes, model, mesh_prims, bmin, bmax, visited };
+    } walker{ r, ld, nodes, model, mesh_prims, bmin, bmax, visited };
 
     M4 ident = m4_identity();
     bool walked_any = false;

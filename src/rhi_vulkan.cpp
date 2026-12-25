@@ -295,6 +295,7 @@ void dai_render_destroy(dai_renderer *r) {
         for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_solid, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
                                   &r->pipe_particle, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         if (r->pipe_shadow) vkDestroyPipeline(r->dev, r->pipe_shadow, nullptr);
+        vk_display_destroy(r);
         vk_water_destroy(r);
         vk_weather_destroy(r);
         vk_baked_light_destroy(r);

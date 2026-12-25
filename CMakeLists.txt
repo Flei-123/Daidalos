@@ -99,7 +99,8 @@ dai_test(test_font     tests/test_font.cpp src/dai_font.cpp)
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
-                       src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/curve.cpp src/film/pixels.cpp)
+                       src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
+                       src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp)
 target_include_directories(test_film PRIVATE src/film)
 foreach(t test_editor test_editor_live test_play test_cam)
   target_link_libraries(${t} PRIVATE daidalos_editor)

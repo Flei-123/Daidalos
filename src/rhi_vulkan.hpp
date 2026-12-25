@@ -129,6 +129,7 @@ struct MaterialEntry {
     dai_texture tex[MATERIAL_MAPS] = {};      // in the order of the bindings
     VkDescriptorSet set = VK_NULL_HANDLE;
     char name[48] = {0};
+    float shape = 0;    // width / height of the surface its UV square covers, 0 = unknown
 };
 
 #define DAI_MAX_LIGHTS 256
@@ -225,6 +226,7 @@ enum ScenePassBits : uint32_t {
 };
 const uint32_t SCENE_PASS_BIT_COUNT = 11;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
+struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
@@ -283,6 +285,7 @@ struct dai_renderer {
     std::vector<uint32_t>  free_materials;
     std::vector<TextureEntry> textures;
     std::vector<MaterialEntry> materials;
+    DisplayState *displays = nullptr;   // made by the first display texture
 
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
     VkDescriptorSetLayout rays_dsl = VK_NULL_HANDLE;
@@ -531,6 +534,25 @@ void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
  * of a material - the UI. Built on first use and cached on the entry. */
 VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex);
 void vk_material_forget_texture(dai_renderer *r, dai_texture tex);   // back to the default
+// After a material's maps or numbers changed by hand: its descriptor set again.
+bool vk_material_rebind(dai_renderer *r, MaterialEntry &m);
+
+// ---- textures (src/rhi_vulkan_texture.cpp) --------------------------------
+
+// Sampled, filled on the GPU later; 0 on failure.
+dai_texture vk_texture_create_empty(dai_renderer *r, VkFormat fmt, uint32_t width, uint32_t height, uint32_t mips);
+void vk_mip_barrier(VkCommandBuffer cb, VkImage image, uint32_t mip, uint32_t count,
+                    VkImageLayout from, VkImageLayout to,
+                    VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess,
+                    VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess);
+
+// ---- displays (src/rhi_vulkan_display.cpp) --------------------------------
+
+void vk_display_prepare(dai_renderer *r);   // before the draw list is built
+void vk_display_record(dai_renderer *r);    // the new pictures, first in the frame
+void vk_display_forget_texture(dai_renderer *r, dai_texture tex);
+void vk_display_forget_material(dai_renderer *r, dai_material mat);
+void vk_display_destroy(dai_renderer *r);
 
 // ---- post processing (src/rhi_vulkan_post.cpp) ----------------------------
 

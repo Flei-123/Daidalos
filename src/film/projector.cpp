@@ -1,5 +1,8 @@
 #include "projector.hpp"
 
+#include "staging.hpp"
+#include "video_time.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -64,6 +67,10 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
         Moment moment;
         if (!stage_.show(shot, std::min(exposure.high, std::max(exposure.low, time + offset)), &moment, error))
             return false;
+        // after the scene stands, so its materials exist; `time` and not the
+        // sub frame's: a screen read between two pictures would be a double image
+        if (!videos_of(film_, shot).empty()) daigame::paint_materials();
+        if (!screens_.show(r, shot, time, error)) return false;
         if (!daigame::override_effects(moment.effects, error)) return false;
         daigame::Camera camera = moment.view.camera;
         if (exposure.samples > 1)

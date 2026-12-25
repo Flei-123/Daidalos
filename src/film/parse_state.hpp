@@ -33,6 +33,7 @@ bool statement_pulse(Parsing &p, const Line &line);
 bool statement_say(Parsing &p, const Line &line);
 bool statement_sound(Parsing &p, const Line &line);
 bool statement_music(Parsing &p, const Line &line);
+bool statement_video(Parsing &p, const Line &line);
 
 }  // namespace daifilm
 

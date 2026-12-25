@@ -34,6 +34,12 @@ uint32_t size_for(uint32_t layers) {
     return size;
 }
 
+uint32_t room_for(size_t layers) {
+    uint32_t room = FIRST_ROOM;
+    while (room < layers) room *= 2;
+    return room;
+}
+
 bool can_copy(const dai_renderer *r, const TextureEntry &t) {
     if (!t.image) return false;
     VkFormatProperties p{};
@@ -118,19 +124,27 @@ void vk_ray_pictures_destroy(dai_renderer *r, dai_ray_pictures *p) {
     delete p;
 }
 
-void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, const std::vector<dai_texture> &wanted) {
+void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, std::vector<dai_texture> wanted) {
+    wanted.erase(std::remove_if(wanted.begin(), wanted.end(),
+                                [&](dai_texture t) { return !can_copy(r, r->textures[t]); }), wanted.end());
+    // Copies are small where they are many. What a reflection shows must not depend on
+    // what was drawn before (a film may start anywhere), so with fewer they grow again.
+    const uint32_t enough = room_for(wanted.size());
+    if (size_for(enough) > p->size) {
+        p->layers.clear();
+        make_room(r, p, enough);
+    }
     const auto wants = [&](dai_texture t) { return std::find(wanted.begin(), wanted.end(), t) != wanted.end(); };
     for (dai_ray_pictures::Layer &l : p->layers)
         if (l.texture && !wants(l.texture)) l = {};
     for (dai_texture t : wanted) {
-        if (vk_ray_pictures_layer(p, t) >= 0 || !can_copy(r, r->textures[t])) continue;
+        if (vk_ray_pictures_layer(p, t) >= 0) continue;
         const auto free = std::find_if(p->layers.begin(), p->layers.end(),
                                        [](const dai_ray_pictures::Layer &l) { return !l.texture; });
         if (free != p->layers.end()) *free = { t, 0 };
         else p->layers.push_back({ t, 0 });
     }
-    uint32_t room = p->capacity;
-    while (room < p->layers.size()) room *= 2;
+    const uint32_t room = room_for(p->layers.size());
     // without the memory what does not fit is shown in its average colour
     if (room > p->capacity && !make_room(r, p, room)) p->layers.resize(p->capacity);
 }

@@ -16,8 +16,6 @@ enum Binding { NODES, TRIANGLES, INSTANCES, MATERIALS, VERTICES, INDICES, PICTUR
 // the frame behind them.
 struct Slot {
     GpuBuffer buffers[VERTICES];
-    VkBuffer bound[PICTURES] = {};
-    VkImageView bound_pictures = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
     uint32_t round = 0;                 // of Meshes
     size_t nodes = 0, triangles = 0;    // how many of those that stay are in the buffers
@@ -182,9 +180,9 @@ bool reserve(dai_renderer *r, GpuBuffer *b, size_t bytes) {
 // `written` of the first list are there already.
 template <class T>
 bool upload(dai_renderer *r, GpuBuffer *b, const std::vector<T> &stays, const std::vector<T> &moves, size_t *written) {
-    const VkBuffer before = b->buf;
-    if (!reserve(r, b, std::max<size_t>(1, stays.size() + moves.size()) * sizeof(T))) return false;
-    if (b->buf != before) *written = 0;
+    const size_t bytes = std::max<size_t>(1, stays.size() + moves.size()) * sizeof(T);
+    if (b->size < bytes) *written = 0;      // it is about to be replaced
+    if (!reserve(r, b, bytes)) return false;
     T *to = static_cast<T *>(b->mapped);
     std::copy(stays.begin() + *written, stays.end(), to + *written);
     std::copy(moves.begin(), moves.end(), to + stays.size());
@@ -205,29 +203,22 @@ bool upload_all(dai_renderer *r, Slot *slot) {
            upload(r, &slot->buffers[MATERIALS], {}, s.materials, &none);
 }
 
-void write_descriptors(dai_renderer *r, Slot *slot) {
+// Every frame, not only what is new: a driver gives a new buffer or image the handle
+// of one that is gone, so a known handle does not say that the set still fits.
+void write_descriptors(dai_renderer *r, const Slot &slot) {
     VkDescriptorBufferInfo buffers[PICTURES];
     VkWriteDescriptorSet writes[BINDINGS];
-    uint32_t count = 0;
-    const auto write = [&](uint32_t binding, VkDescriptorType type) -> VkWriteDescriptorSet & {
-        VkWriteDescriptorSet &w = writes[count++];
-        w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        w.dstSet = slot->set; w.dstBinding = binding; w.descriptorCount = 1; w.descriptorType = type;
-        return w;
-    };
-    for (uint32_t b = 0; b < PICTURES; ++b) {
-        const VkBuffer now = b == VERTICES ? r->vbo.buf : b == INDICES ? r->ibo.buf : slot->buffers[b].buf;
-        if (slot->bound[b] == now) continue;
-        slot->bound[b] = now;
-        buffers[b] = { now, 0, VK_WHOLE_SIZE };
-        write(b, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER).pBufferInfo = &buffers[b];
-    }
     const VkDescriptorImageInfo pictures = vk_ray_pictures_binding(r->rays->pictures);
-    if (slot->bound_pictures != pictures.imageView) {
-        slot->bound_pictures = pictures.imageView;
-        write(PICTURES, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER).pImageInfo = &pictures;
+    for (uint32_t b = 0; b < BINDINGS; ++b) {
+        VkWriteDescriptorSet &w = writes[b];
+        w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+        w.dstSet = slot.set; w.dstBinding = b; w.descriptorCount = 1;
+        w.descriptorType = b == PICTURES ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        if (b == PICTURES) { w.pImageInfo = &pictures; continue; }
+        buffers[b] = { b == VERTICES ? r->vbo.buf : b == INDICES ? r->ibo.buf : slot.buffers[b].buf, 0, VK_WHOLE_SIZE };
+        w.pBufferInfo = &buffers[b];
     }
-    if (count) vkUpdateDescriptorSets(r->dev, count, writes, 0, nullptr);
+    vkUpdateDescriptorSets(r->dev, BINDINGS, writes, 0, nullptr);
 }
 
 } // namespace
@@ -253,7 +244,7 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
     gather_materials(r);
     Slot *slot = &r->rays->slots[r->slot];
     if (!upload_all(r, slot)) return false;
-    write_descriptors(r, slot);
+    write_descriptors(r, *slot);
     return true;
 }
 

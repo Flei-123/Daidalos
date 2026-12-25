@@ -59,10 +59,29 @@ struct Music {
     float volume = 1;
 };
 
-// Tracks and pulses of one block: the whole film or one shot.
+// What a recording does when it has run out. UNSAID holds the last picture and
+// is reported by film.check.
+enum class Ending { UNSAID, HOLD, LOOP };
+
+// A recording a material shows as its own light (a screen).
+struct Video {
+    std::string material;           // as the model or a .daimat path names it
+    std::string file;               // a video, or a folder of numbered pictures
+    double at = 0;                  // film seconds at which it starts to play
+    double offset = 0;              // seconds into the recording at that moment
+    double speed = 1;
+    double fps = 0;                 // of a folder; 0 = the film's
+    double aspect = 0;              // width / height of the surface, 0 = as the model's
+    float white = 0.9f;             // how bright its white comes out, 0..1
+    Ending ending = Ending::UNSAID;
+    int line = 0;
+};
+
+// Tracks, pulses and recordings of one block: the whole film or one shot.
 struct Lane {
     std::vector<Track> tracks;
     std::vector<Pulse> pulses;
+    std::vector<Video> videos;
     std::string effects;            // render effects as dai_effects_parse() reads them
 };
 

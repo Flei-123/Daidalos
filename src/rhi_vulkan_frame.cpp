@@ -292,6 +292,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     auto t0 = std::chrono::high_resolution_clock::now();
 
     vk_frame_next(r);
+    vk_display_prepare(r);
 
     const float aspect = vk_view_aspect(r);
     Reflection mirror{};
@@ -315,6 +316,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vk_frame_begin(r);
+    vk_display_record(r);       // first: rays copy the pictures they show
     if (r->scene_pass & SCENE_RAYS) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     vk_timing_mark(r, "shadows");

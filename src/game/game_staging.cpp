@@ -85,6 +85,8 @@ void aim_node(dai_node node, const float point[3]) {
     live_set_transform(node, nullptr, &rotation);
 }
 
+void paint_materials() { apply_materials(state().sync_changed); }
+
 void show_changes() {
     State &g = state();
     if (g.sync && dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;

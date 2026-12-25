@@ -39,9 +39,6 @@ private:
     TempFile log_{ "ffmpeg.log" };
 };
 
-// The ffmpeg to use: $DAI_FFMPEG or "ffmpeg" on the path; "" when neither runs.
-std::string find_ffmpeg();
-
 }  // namespace daifilm
 
 #endif

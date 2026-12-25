@@ -203,6 +203,27 @@ void check_follows(Stage *s) {
     CHECK(green(s->draw(1).middle()), "the reflection shows a picture that is gone");
 }
 
+// Copies of many pictures are smaller. A scene that has few of them again must not
+// show it, or a film that starts in the middle differs from one played up to there.
+void check_starts_over(Stage *s) {
+    const uint32_t side = 1024, many = 40;
+    std::vector<uint8_t> px((size_t)side * side * 4, 255);
+    for (size_t i = 0; i < px.size(); i += 4) px[i] = px[i + 1] = px[i + 2] = (uint8_t)(i / 4 * 2654435761u >> 24);
+    const dai_texture fine = dai_render_texture_create(s->r, px.data(), side, side, DAI_TEXTURE_COLOR_MAP);
+    mirror_and_target(s, s->material(0.03f, 1), 0.4f, 60, WHITE);
+    s->things[1].scale = { 40, 40, 40 };
+    s->things[1].material = s->material(1, 0, 0, fine);
+    s->effects(ON);
+    const Picture before = s->draw(1);
+    for (uint32_t i = 0; i < many; ++i)
+        s->add(DAI_MESH_BOX, { 0, -5, 0 }, { 0.1f, 0.1f, 0.1f }, WHITE,
+               s->material(1, 0, 0, plain_picture(s->r, (uint8_t)i, 0)));
+    const Picture crowded = s->draw(1);
+    s->things.resize(2);
+    CHECK(crowded.px != before.px, "this many pictures should have made their copies smaller");
+    CHECK(s->draw(1).px == before.px, "the reflection remembers what was there before");
+}
+
 // A red board whose vertices hang on one joint.
 void check_figure(Stage *s) {
     dai_vertex v[4] = {};
@@ -272,6 +293,7 @@ int main() {
     check_sparks(&s);
     check_highlight_in_dull_mirror(&s);
     check_follows(&s);
+    check_starts_over(&s);
     check_figure(&s);
     check_mirrors_and_holes(&s);
     check_off(&s, before);
