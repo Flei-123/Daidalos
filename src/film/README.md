@@ -17,7 +17,7 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 | `footage.cpp` | finished videos and pictures over the whole frame |
 | `screens.cpp`, `display_size.cpp` | recordings on materials: which display shows what (GPU side: `src/rhi_vulkan_display.cpp`) |
 | `video_time.cpp` | which recording picture a film time shows |
-| `video_source.cpp`, `video_file.cpp`, `video_folder.cpp` | one picture at a time out of a video (ffmpeg) or a folder |
+| `video_source.cpp`, `video_file.cpp`, `video_pictures.cpp` | one picture at a time out of a video (ffmpeg), a picture or a folder of pictures |
 | `audio_mix.cpp` | music and bank events, mixed offline |
 | `ffmpeg.cpp` | starting ffmpeg and piping to and from it |
 | `encoder.cpp`, `export.cpp` | ffmpeg or PNG + WAV |

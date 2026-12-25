@@ -4,6 +4,7 @@ Part of tests/agent_film.py.
 """
 import filecmp
 import os
+import subprocess
 
 from agent_film_video import pictures, write_png
 
@@ -74,6 +75,12 @@ def title_checks(dai, check, tmp, project, png_samples):
     whole, part = os.path.join(out, "whole"), os.path.join(out, "part")
     dai.ok("film.render", project=project, film="titles.film", out=whole, samples=2)
     pictures_checks(check, whole, png_samples)
+    # a still picture is read by the engine itself: footage of one needs no ffmpeg
+    bare = os.path.join(out, "no-ffmpeg")
+    run = subprocess.run([dai.p.args[0], "film.render", "project=" + project, "film=titles.film", "out=" + bare,
+                          "from=1.6", "to=2", "samples=1"], capture_output=True, text=True, timeout=600,
+                         env=dict(os.environ, DAI_FFMPEG=os.path.join(out, "no-such-ffmpeg")))
+    check(run.returncode == 0 and len(pictures(bare)) == 4, "footage of one picture without ffmpeg: " + run.stdout)
     # halfway into the entrance, and across the cut into footage: a jump shows what playing shows
     dai.ok("film.render", project=project, film="titles.film", out=part, samples=2, **{"from": 0.4, "to": 1.3})
     wanted, got = pictures(whole)[4:13], pictures(part)

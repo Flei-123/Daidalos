@@ -10,7 +10,7 @@ std::unique_ptr<VideoSource> open_video(const std::string &path, double folder_f
         *error = "no recording " + path;
         return nullptr;
     }
-    if ((info.st_mode & S_IFMT) == S_IFDIR) return open_picture_folder(path, folder_fps, error);
+    if ((info.st_mode & S_IFMT) == S_IFDIR || is_picture_name(path)) return open_pictures(path, folder_fps, error);
     return open_video_file(path, error);
 }
 

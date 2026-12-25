@@ -1,4 +1,4 @@
-// A recording as a folder of numbered PNG or JPEG pictures.
+// A recording as PNG or JPEG pictures: a numbered folder, or one still picture.
 #include "video_source.hpp"
 
 #include "gputex/picture.hpp"
@@ -10,14 +10,6 @@
 
 namespace daifilm {
 namespace {
-
-bool is_picture(const std::string &name) {
-    const size_t dot = name.rfind('.');
-    if (dot == std::string::npos) return false;
-    std::string end = name.substr(dot + 1);
-    for (char &c : end) c = (char)std::tolower((unsigned char)c);
-    return end == "png" || end == "jpg" || end == "jpeg";
-}
 
 // Runs of digits compare as numbers, so that f9 comes before f10.
 bool in_reading_order(const std::string &a, const std::string &b) {
@@ -54,17 +46,19 @@ bool read_file(const std::string &path, std::vector<uint8_t> *out) {
     return true;
 }
 
-class PictureFolder : public VideoSource {
+class Pictures : public VideoSource {
 public:
-    bool open(const std::string &folder, double fps, std::string *error) {
-        DIR *dir = opendir(folder.c_str());
+    bool open(const std::string &path, double fps, std::string *error) {
+        DIR *dir = opendir(path.c_str());
         if (dir) {
             for (const dirent *e = readdir(dir); e; e = readdir(dir))
-                if (is_picture(e->d_name)) files_.push_back(folder + "/" + e->d_name);
+                if (is_picture_name(e->d_name)) files_.push_back(path + "/" + e->d_name);
             closedir(dir);
+        } else {
+            files_.push_back(path);
         }
         if (files_.empty()) {
-            *error = "no PNG or JPEG pictures in " + folder;
+            *error = "no PNG or JPEG pictures in " + path;
             return false;
         }
         std::sort(files_.begin(), files_.end(), in_reading_order);
@@ -108,10 +102,18 @@ private:
 
 }  // namespace
 
-std::unique_ptr<VideoSource> open_picture_folder(const std::string &path, double fps, std::string *error) {
-    auto folder = std::make_unique<PictureFolder>();
-    if (!folder->open(path, fps, error)) return nullptr;
-    return folder;
+bool is_picture_name(const std::string &name) {
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos) return false;
+    std::string end = name.substr(dot + 1);
+    for (char &c : end) c = (char)std::tolower((unsigned char)c);
+    return end == "png" || end == "jpg" || end == "jpeg";
+}
+
+std::unique_ptr<VideoSource> open_pictures(const std::string &path, double fps, std::string *error) {
+    auto pictures = std::make_unique<Pictures>();
+    if (!pictures->open(path, fps, error)) return nullptr;
+    return pictures;
 }
 
 }  // namespace daifilm

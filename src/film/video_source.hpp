@@ -1,5 +1,6 @@
 // The pictures of one recording, one at a time: a video through ffmpeg
-// (video_file.cpp) or a folder of numbered pictures (video_folder.cpp).
+// (video_file.cpp), or one picture or a folder of numbered pictures read by the
+// engine itself (video_pictures.cpp).
 #ifndef DAI_FILM_VIDEO_SOURCE_HPP
 #define DAI_FILM_VIDEO_SOURCE_HPP
 
@@ -37,7 +38,10 @@ protected:
 // `folder_fps` is the rate of a folder's pictures. null with a reason.
 std::unique_ptr<VideoSource> open_video(const std::string &path, double folder_fps, std::string *error);
 std::unique_ptr<VideoSource> open_video_file(const std::string &path, std::string *error);
-std::unique_ptr<VideoSource> open_picture_folder(const std::string &path, double fps, std::string *error);
+// `path` is a folder of numbered pictures or a single picture file.
+std::unique_ptr<VideoSource> open_pictures(const std::string &path, double fps, std::string *error);
+// PNG or JPEG by its name: what needs no ffmpeg.
+bool is_picture_name(const std::string &name);
 
 }  // namespace daifilm
 
