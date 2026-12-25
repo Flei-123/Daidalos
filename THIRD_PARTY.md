@@ -13,6 +13,15 @@ meshoptimizer in most game engines), deterministic when run single threaded,
 and replace what would have been the two weakest hand written parts. MIT is
 compatible with the GPL-3.0; the licence files lie next to the code.
 
+One table of numbers is committed as well, converted to half floats:
+
+| Data | Used for | Licence | Source |
+|---|---|---|---|
+| LTC GGX table (`thirdparty/ltc`) | shine of area lamps (`src/rhi_vulkan_area_lamps.cpp`) | BSD style, licence next to it, (c) 2017 Eric Heitz, Jonathan Dupuy, Stephen Hill, David Neubelt | `fit/results/ltc.js` of github.com/selfshadow/ltc_code |
+
+It belongs to the paper "Real-Time Polygonal-Light Shading with Linearly
+Transformed Cosines" (Heitz, Dupuy, Hill, Neubelt, ACM SIGGRAPH 2016).
+
 The other external libraries are fetched at build time and keep their own
 licences:
 
