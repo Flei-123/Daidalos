@@ -46,13 +46,22 @@ view (`screen_size`, strictly decreasing after level 0); `dai_render_lod_bias`
 shifts all of them. Producing the levels (simplification) is not the
 renderer's job.
 
+While one level takes over from the next, from 15 % above its limit to 15 %
+below, both are drawn: each in its share of a fine pattern, so every sample is
+covered exactly once (`src/rhi_vulkan_lod.hpp`, `shaders/include/fade.glsl`). The
+shares follow the distance, not time. In a film the pattern moves from sub-picture to
+sub-picture and averages out. Objects, scattered copies, shadows and mirrors all use
+it; only traced reflections show one level at a time. A film keeps fine levels longer
+with `effects lod_bias=0.5` or a track on `fx.lod_bias`.
+
 ## Scattered copies
 
 `dai_render_scatter_create` (dai_scatter.h) takes the places of one model once.
 Per frame and per view (camera, mirror, each shadow map) the renderer drops
 whole cells of about a hundred copies that lie outside, then single ones, and
 gives each copy the level it has the size for. The change distance strays by
-15 % from copy to copy, so no line runs through a forest. Far away a copy is the
+15 % from copy to copy, so no line runs through a forest, and the levels fade into
+each other as above. Far away a copy is the
 `far_part`, for scenes three crossed pictures of the model
 (`src/land/far_card.cpp`): ten triangles. A shadow map cannot see holes in a
 picture, so there a plain solid of the same outline stands in for it, moved away
@@ -128,8 +137,9 @@ the quality level:
 | `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
 | `vignette`, `grain`, `aberration` | - | - | - | - |
 | `gamma`, `lift`, `contrast`, `saturation` (colour grade) | - | - | - | - |
+| `lod_bias` (levels of detail, see above) | 1 | 1 | 1 | 1 |
 
-The last three rows are a look, so no level switches them on (the last two are
+The rows from `tone_curve` to the grade are a look, so no level switches them on (the last two of them are
 the post chain, `docs/POSTFX.md`). Four ways to ask, all with
 the same names:
 

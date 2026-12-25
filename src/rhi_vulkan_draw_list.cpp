@@ -1,5 +1,6 @@
 // Frustum culling, level of detail and draw call ordering.
 
+#include "rhi_vulkan_lod.hpp"
 #include "rhi_vulkan_scatter.hpp"
 
 #include <algorithm>
@@ -43,20 +44,34 @@ std::vector<uint32_t> take_glass(const dai_renderer *r, const dai_render_instanc
     return glass;
 }
 
-// Writes the instances named by `order` behind `*written`; neighbours that are
-// the same mesh in the same material become one draw call.
-void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
-            const std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
-            uint64_t *hash = nullptr) {
+// One level of detail of one instance.
+struct Drawn {
+    uint32_t instance, mesh, pattern;       // see PatternShare::flags()
+};
+
+std::vector<Drawn> levels_of(const std::vector<uint32_t> &order, const std::vector<LodMeshes> &lods) {
+    std::vector<Drawn> out;
+    out.reserve(order.size());
+    for (uint32_t i : order)
+        for (uint32_t k = 0; k < lods[i].count; ++k) out.push_back({ i, lods[i].mesh[k], lods[i].share[k].flags() });
+    return out;
+}
+
+// Writes `order` behind `*written`; neighbours that are the same mesh in the same
+// material become one draw call.
+void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<Drawn> &order,
+            std::vector<DrawRange> *ranges, uint32_t *written, uint64_t *hash = nullptr) {
     dai_render_instance *dst = (dai_render_instance *)r->frame->instances.mapped;
-    for (uint32_t i : order) {
-        dai_render_instance v = inst[i];
-        v.mesh = drawn[i];
-        v.material = material_of(r, inst[i]);
+    for (const Drawn &d : order) {
+        dai_render_instance v = inst[d.instance];
+        v.mesh = d.mesh;
+        v.material = material_of(r, inst[d.instance]);
+        v.flags = (v.flags & HOST_FLAGS) | d.pattern;
+        const bool fading = d.pattern != 0;
         if (v.roughness <= 0.0f) v.roughness = 1.0f;
-        if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material)
-            ranges->back().count++;
-        else ranges->push_back({ v.mesh, v.material, *written, 1 });
+        if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material &&
+            ranges->back().fading == fading) ranges->back().count++;
+        else ranges->push_back({ v.mesh, v.material, *written, 1, fading });
         // hashed from the CPU copy: the instance buffer is uncached on many GPUs
         // and reading it back costs more than the frame
         if (hash) *hash = vk_hash(&v, sizeof(v), *hash);
@@ -65,13 +80,14 @@ void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<
     }
 }
 
-// Sorted by (material, mesh), so every pair is exactly one draw call.
-void append_sorted(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
-                   std::vector<uint32_t> &order, std::vector<DrawRange> *ranges, uint32_t *written,
-                   uint64_t *hash = nullptr) {
-    auto key = [&](uint32_t i) { return ((uint64_t)material_of(r, inst[i]) << 20) | drawn[i]; };
-    std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return key(a) < key(b); });
-    append(r, inst, drawn, order, ranges, written, hash);
+// Sorted by (material, mesh, fading), so each of these is exactly one draw call.
+void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector<Drawn> order,
+                   std::vector<DrawRange> *ranges, uint32_t *written, uint64_t *hash = nullptr) {
+    auto key = [&](const Drawn &d) {
+        return ((uint64_t)material_of(r, inst[d.instance]) << 32) | (uint64_t)d.mesh << 1 | (d.pattern != 0);
+    };
+    std::stable_sort(order.begin(), order.end(), [&](const Drawn &a, const Drawn &b) { return key(a) < key(b); });
+    append(r, inst, order, ranges, written, hash);
 }
 
 bool draws_shadow_view(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
@@ -107,7 +123,7 @@ Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Mat4 
 
 // Each shadow view draws only what can reach it: the near cascade covers a few
 // metres and would otherwise transform the whole forest.
-void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &drawn,
+void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<LodMeshes> &lods,
                     const std::vector<uint32_t> &casters, const ShadowSetup &shadow, const Scattered &scattered,
                     DrawList *out, uint32_t *written) {
     std::vector<uint32_t> inside;
@@ -124,7 +140,7 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
                 inside.push_back(i);
         }
         out->caster_hash[v] = kHashSeed;
-        append_sorted(r, inst, drawn, inside, &out->shadow[v], written, &out->caster_hash[v]);
+        append_sorted(r, inst, levels_of(inside, lods), &out->shadow[v], written, &out->caster_hash[v]);
         vk_scatter_append(r, scattered.shadow[v], &out->shadow[v], written, &out->caster_hash[v]);
     }
 }
@@ -137,11 +153,11 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     // the mirrored one - worst case every instance in each of them.
     const uint32_t sections = r->cascades + shadow.spots + (shadow.rain ? 1 : 0) + (mirror ? 2 : 1);
     const Scattered scattered = pick_scattered(r, shadow, mirror);
-    const size_t bytes = ((size_t)count * sections + scattered.instances) * sizeof(dai_render_instance);
+    std::vector<LodMeshes> lods(count);
+    size_t levels = 0;
+    for (uint32_t i = 0; i < count; ++i) levels += (lods[i] = vk_select_lods(r, inst[i])).count;
+    const size_t bytes = (levels * sections + scattered.instances) * sizeof(dai_render_instance);
     if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
-
-    std::vector<uint32_t> drawn(count);
-    for (uint32_t i = 0; i < count; ++i) drawn[i] = vk_select_lod(r, inst[i]);
 
     // A caster outside the camera frustum still throws a shadow INTO it, so
     // casters are tested against the shadow views, never against the camera:
@@ -154,11 +170,11 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
-    if (r->shadows) append_casters(r, inst, drawn, casters, shadow, scattered, out, &written);
+    if (r->shadows) append_casters(r, inst, lods, casters, shadow, scattered, out, &written);
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
-    append_sorted(r, inst, drawn, visible, &out->color, &written);
+    append_sorted(r, inst, levels_of(visible, lods), &out->color, &written);
     vk_scatter_append(r, scattered.color, &out->color, &written);
-    append(r, inst, drawn, glass, &out->glass, &written);
+    append(r, inst, levels_of(glass, lods), &out->glass, &written);
     if (!mirror) return true;
     const Frustum frustum(*mirror);
     std::vector<uint32_t> mirrored;
@@ -166,8 +182,8 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
         if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             mirrored.push_back(i);
     const std::vector<uint32_t> mirrored_glass = take_glass(r, inst, &mirrored);
-    append_sorted(r, inst, drawn, mirrored, &out->mirror, &written);
+    append_sorted(r, inst, levels_of(mirrored, lods), &out->mirror, &written);
     vk_scatter_append(r, scattered.mirror, &out->mirror, &written);
-    append(r, inst, drawn, mirrored_glass, &out->mirror_glass, &written);
+    append(r, inst, levels_of(mirrored_glass, lods), &out->mirror_glass, &written);
     return true;
 }

@@ -8,7 +8,8 @@ namespace gputex {
 
 /* What a texel means, and so how four of them become one. */
 enum class Content {
-    COLOUR,      /* sRGB: averaged as light                         */
+    COLOUR,      /* sRGB: averaged as light; leaves keep their coverage */
+    COVERED,     /* likewise, alpha is a share and weighs the colour */
     DATA,        /* averaged as it is                               */
     NORMAL,      /* directions: averaged and made unit length again */
 };

@@ -21,6 +21,8 @@ layout(location = 13) in vec4  iUV;        // unused here, the layout is shared
 
 #include "include/frame.glsl"
 
+layout(location = 0) flat out uint vFlags;     // read by shadow_fading.frag
+
 layout(push_constant) uniform Mat {
     vec4 base_color;
     vec4 emissive;
@@ -54,5 +56,6 @@ void main() {
     vec3 posed = (skin * vec4(inPos, 1.0)).xyz;
     vec3 local = posed * iScale + vec3(0.0, inCap * iMat.x, 0.0);
     vec3 world = rotq(iRot, local) + iPos;
+    vFlags = iFlags;
     gl_Position = shadow_view_matrix(int(M.extra.w + 0.5)) * vec4(world, 1.0);
 }

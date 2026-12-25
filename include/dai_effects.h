@@ -98,6 +98,9 @@ typedef struct dai_effects {
     float lift;                /* -1..1, raises or sinks the blacks            */
     float contrast;            /* -1..3, spread around the middle grey         */
     float saturation;          /* -1..3, -1 is black and white                 */
+
+    float lod_bias;            /* 0 -> 1, times dai_render_lod_bias(): half of it
+                                * keeps every level of detail twice as far     */
 } dai_effects;
 
 /* What the renderer will do: no AUTO left, every 0 replaced by its default.

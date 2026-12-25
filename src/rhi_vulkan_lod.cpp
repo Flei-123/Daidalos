@@ -3,7 +3,7 @@
 // Both answer the same question - how big is this instance - so they live
 // together.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_lod.hpp"
 
 #include <cstdio>
 
@@ -12,6 +12,8 @@ namespace {
 // Skinned meshes are posed by joints the CPU does not track here, so they get
 // a generous radius rather than a wrong one.
 const float kSkinnedRadiusScale = 4.0f;
+// A level gives way to the next from this much above its limit to as much below.
+const float FADE = 0.15f;
 
 bool levels_are_valid(const dai_mesh_lod_level *levels, uint32_t count) {
     if (!levels || !count || count > DAI_MAX_LOD_LEVELS) return false;
@@ -49,7 +51,7 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
 
 LodRule::LodRule(const dai_renderer *r)
     // low quality drops to coarser levels twice as early
-    : bias(r->lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
+    : bias(r->lod_bias * r->active.lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
       ortho_(r->ortho_size), tan_half_(tanf(r->fov * 3.14159265f / 360.0f)) {}
 
 float LodRule::distance(const dai_vec3 &at) const {
@@ -57,25 +59,44 @@ float LodRule::distance(const dai_vec3 &at) const {
     return sqrtf(dx * dx + dy * dy + dz * dz);
 }
 
+float LodRule::bearing(const dai_vec3 &from) const { return atan2f(eye_[0] - from.x, eye_[2] - from.z); }
+float LodRule::rise(const dai_vec3 &from) const { return (eye_[1] - from.y) / fmaxf(distance(from), 1e-4f); }
+
 float LodRule::share(float radius, float distance) const {
     return radius / fmaxf(ortho_ > 0.0f ? ortho_ : distance * tan_half_, 1e-4f);
 }
 
-uint32_t LodRule::level(const MeshEntry &mesh, float share) const {
-    uint32_t level = 0;
-    while (level < mesh.lod_count && share < mesh.lod_screen[level] * bias) ++level;
-    return level;
+float LodRule::past(float limit, float share) const {
+    const float t = (limit * (1 + FADE) - share) / fmaxf(limit * 2 * FADE, 1e-9f);
+    return fminf(fmaxf(t, 0.0f), 1.0f);
 }
 
-uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
+LodPick LodRule::pick(const MeshEntry &mesh, float share) const {
+    for (uint32_t level = 0; level < mesh.lod_count; ++level) {
+        const float gone = past(mesh.lod_screen[level] * bias, share);
+        if (gone < 1.0f) return { level, gone };
+    }
+    return { mesh.lod_count, 0.0f };
+}
+
+LodMeshes vk_select_lods(const dai_renderer *r, const dai_render_instance &in) {
     const uint32_t mesh = in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX;
     const MeshEntry &e = r->meshes[mesh];
-    if (!e.lod_count) return mesh;
+    if (!e.lod_count) return { { mesh, 0 }, {}, 1 };
     const LodRule rule(r);
     // the rest pose, not the culling radius: that one would keep a skinned
     // mesh at full detail four times too far
-    const uint32_t level = rule.level(e, rule.share(mesh_radius(r, in), rule.distance(in.position)));
-    return level ? e.lod_mesh[level - 1] : mesh;
+    const LodPick pick = rule.pick(e, rule.share(mesh_radius(r, in), rule.distance(in.position)));
+    const uint32_t finer = pick.level ? e.lod_mesh[pick.level - 1] : mesh;
+    const PatternShare all, fine = all.above(pick.coarser), coarse = all.below(pick.coarser);
+    if (coarse.nothing()) return { { finer, 0 }, {}, 1 };
+    if (fine.nothing()) return { { e.lod_mesh[pick.level], 0 }, {}, 1 };
+    return { { finer, e.lod_mesh[pick.level] }, { fine, coarse }, 2 };
+}
+
+uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
+    const LodMeshes lods = vk_select_lods(r, in);
+    return lods.mesh[lods.count == 2 && lods.share[1].to > 0.5f ? 1 : 0];
 }
 
 extern "C" {

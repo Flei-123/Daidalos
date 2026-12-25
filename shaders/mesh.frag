@@ -31,16 +31,21 @@ layout(push_constant) uniform Mat {
     vec4 extra;        // occlusion strength, has maps (see MAPS), has_normal_map, shadow view
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
     vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass)
-    vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING)
+    vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING); foliage: how far normals stray
 } M;
 
 layout(location = 0) out vec4 outColor;
 #include "include/wet.glsl"
 
+layout(constant_id = 15) const bool PATTERN = false;     // set per pipeline, see ScenePassBits
+#include "include/fade.glsl"
+
 const uint FLAG_CHECKER = 2u;
 #include "include/surface_maps.glsl"
 
 void main() {
+    int seen = -1;
+    if (PATTERN) seen = samples_in_share(vFlags, fade_pattern(gl_FragCoord.xy, F.quality.w));
     // The geometric normal decides the projection's blend, so it is needed
     // before the normal map - the map must not steer its own projection.
     vec3 gN = normalize(vNormal);
@@ -54,7 +59,11 @@ void main() {
     vec4 base = vec4(M.base_color.rgb * vColor, 1.0);       // w is the cutoff, not an alpha
     if (MAPS)
         base *= TRIPLANAR ? read_map(uBaseColor, places) : read_map(uBaseColor, place);
-    if (M.base_color.w > 0.0 && base.a < M.base_color.w) discard;
+    bool foliage = PATTERN && M.detail.w > 0.0;
+    if (foliage) seen &= samples_covered(base.a, fade_pattern(gl_FragCoord.yx + 47.0, F.quality.w));
+    else if (M.base_color.w > 0.0 && base.a < M.base_color.w) discard;
+    if (seen == 0) discard;
+    gl_SampleMask[0] = seen;
     if (MAPS && M.detail.y > 0.0) base.rgb *= TRIPLANAR ? detail_brightness(places) : place.detail.z;
 
     if ((vFlags & FLAG_CHECKER) != 0u) {
@@ -79,6 +88,7 @@ void main() {
     vec3 N = gN;
     if (MAPS && (M.extra.z > 0.5 || M.detail.y > 0.0))
         N = TRIPLANAR ? tri_normal(gN, places) : uv_normal(gN, vWorld, place);
+    if (foliage) N = stray_normal(N, normalize(F.cam_pos.xyz - vWorld), M.detail.w, gl_FragCoord.xy, F.quality.w);
     Surface s;
     s.world = vWorld;
     s.normal = N;

@@ -10,7 +10,10 @@ struct dai_scatters;
 struct ScatterBatch {
     uint32_t scatter, part, mesh;
     bool behind;                    // moved away from the sun, see Scatter::shadow_shift()
+    bool fading;                    // then each copy has its share in `patterns`
     std::vector<uint32_t> places;
+    std::vector<uint32_t> patterns; // PatternShare::flags()
+    std::vector<uint8_t> views;     // of a far part that turns to the eye: which it shows
 };
 struct ScatterPick {
     std::vector<ScatterBatch> batches;

@@ -6,7 +6,10 @@
 
 // One instanced draw call: `count` instances of a mesh starting at `first` in
 // the instance buffer.
-struct DrawRange { uint32_t mesh, material, first, count; };
+struct DrawRange {
+    uint32_t mesh, material, first, count;
+    bool fading;        // its instances have a PatternShare (rhi_vulkan_lod.hpp)
+};
 
 // Views are numbered as in shaders/include/frame.glsl: cascades, spots, rain.
 struct ShadowSetup {

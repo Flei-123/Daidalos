@@ -2,8 +2,11 @@
 // cascades and the spot lights differ only in who fits the light matrices
 // (rhi_vulkan_shadow.cpp, rhi_vulkan_spot_shadow.cpp).
 
+#include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_terrain.hpp"
+
+#include <algorithm>
 
 namespace {
 
@@ -33,7 +36,6 @@ bool make_memory(dai_renderer *r, ShadowMaps *maps) {
 }
 
 void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32_t view) {
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->pipe_shadow);
     uint32_t dyn0 = 0;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &dyn0);
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
@@ -48,7 +50,11 @@ void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32
     VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
+    VkPipeline bound = VK_NULL_HANDLE;
     for (const DrawRange &g : casters) {
+        const VkPipeline pipe = g.fading ? r->pipe_shadow_fading : r->pipe_shadow;
+        if (pipe != bound) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+        bound = pipe;
         const MeshEntry &me = r->meshes[g.mesh];
         vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
     }
@@ -69,6 +75,15 @@ void record_layer(dai_renderer *r, const ShadowMaps &maps, uint32_t layer, const
         vk_terrain_draw(r, TerrainView::Shadow, (int)view, 0);
     }
     vkCmdEndRendering(r->cmd);
+}
+
+// Changes whenever what is drawn does. The pattern of what fades moves from
+// picture to picture, so a kept layer would not be the one drawn anew.
+uint64_t signature(const dai_renderer *r, const DrawList &draws, uint32_t view) {
+    const std::vector<DrawRange> &casters = draws.shadow[view];
+    const float noise = vk_antialias_noise(r);
+    const bool fading = std::any_of(casters.begin(), casters.end(), [](const DrawRange &g) { return g.fading; });
+    return fading ? vk_hash(&noise, sizeof(noise), draws.caster_hash[view]) : draws.caster_hash[view];
 }
 
 } // namespace
@@ -111,7 +126,7 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
     uint32_t drawn = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t view = first_view + i;
-        const uint64_t hash = draws.caster_hash[view] ^ ground;
+        const uint64_t hash = signature(r, draws, view) ^ ground;
         bool same = maps->filled[i] && hash == maps->last_hash[i];
         for (int k = 0; k < 16 && same; ++k)
             same = fabsf(setup.viewproj[view].m[k] - maps->last_viewproj[i].m[k]) <= 1e-6f;

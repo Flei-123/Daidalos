@@ -33,6 +33,7 @@ const UseInfo &info_of(int use) {
         { "colour", Content::COLOUR, true, Format::BC7 },
         { "data", Content::DATA, true, Format::BC7 },
         { "normal", Content::NORMAL, true, Format::BC5 },
+        { "foliage", Content::COVERED, true, Format::BC7 },
     };
     const int count = (int)(sizeof(uses) / sizeof(uses[0]));
     return uses[use >= 0 && use < count ? use : 0];
@@ -125,7 +126,7 @@ dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, s
     const uint8_t *const file = (const uint8_t *)bytes;
     gputex::TextureData blocks;
     if (gputex::is_ktx2(file, len) && gputex::read_ktx2(file, len, &blocks, nullptr) && ready_for_gpu(r, blocks)) {
-        blocks.srgb = info_of(use).content == Content::COLOUR;      // the slot knows, not the file
+        blocks.srgb = info_of(use).content == Content::COLOUR || info_of(use).content == Content::COVERED;      // the slot knows, not the file
         return upload(r, blocks);
     }
     gputex::Picture picture;

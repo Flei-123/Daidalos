@@ -1,4 +1,5 @@
 #include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_lod.hpp"
 
 #include "dai_vecmath.hpp"
 #include "rhi_vulkan_frame.hpp"

@@ -128,6 +128,9 @@ void test_mips() {
     const int light = gputex::build_mips(halves, 2, 1, Content::COLOUR).level(1)[0];
     CHECK(light == 188, "half the light of white is stored as %d", light);
     const uint8_t leaning[8] = { 255, 128, 128, 255, 128, 128, 255, 255 };    // +x and +z
+    const uint8_t thin[8] = { 200, 200, 200, 255, 0, 0, 0, 0 };
+    const TextureData covered = gputex::build_mips(thin, 2, 1, Content::COVERED);
+    CHECK(covered.level(1)[0] == 200 && covered.level(1)[3] == 128, "what is not there has no colour, but thins the rest");
     const TextureData normal = gputex::build_mips(leaning, 2, 1, Content::NORMAL);
     const float x = normal.level(1)[0] / 127.5f - 1, z = normal.level(1)[2] / 127.5f - 1;
     CHECK(std::fabs(x - 0.707f) < 0.01f && std::fabs(z - 0.707f) < 0.01f, "the mean direction is %f, %f", x, z);

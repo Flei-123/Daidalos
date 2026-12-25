@@ -68,39 +68,27 @@ Reach reach_of(const std::vector<Piece> &pieces) {
     return reach;
 }
 
-struct CardMesh {
-    std::vector<dai_vertex> vertices;
-    std::vector<uint32_t> indices;
-
-    void quad(View view, const dai_vec3 corners[4], const dai_vec3 &normal, bool mirrored = false) {
-        const uint32_t base = (uint32_t)vertices.size();
-        static const float U[4] = { 0, 1, 1, 0 }, V[4] = { 1, 1, 0, 0 };
-        for (int i = 0; i < 4; ++i) {
-            dai_vertex v{};
-            v.position = corners[i];
-            v.normal = normal;
-            const float u = mirrored ? 1 - U[i] : U[i];
-            v.u = ((float)view + 0.5f / PICTURE + u * (1 - 1.0f / PICTURE)) / (float)VIEWS;
-            v.v = V[i];
-            vertices.push_back(v);
-        }
-        for (uint32_t i : { 0u, 1u, 2u, 0u, 2u, 3u }) indices.push_back(base + i);
+// Corners from the lower left one, against the clock.
+dai_mesh make_card(dai_renderer *r, View view, const dai_vec3 corners[4], const dai_vec3 &normal) {
+    static const float U[4] = { 0, 1, 1, 0 }, V[4] = { 1, 1, 0, 0 };
+    dai_vertex vertices[4] = {};
+    for (int i = 0; i < 4; ++i) {
+        vertices[i].position = corners[i];
+        vertices[i].normal = normal;
+        vertices[i].u = ((float)view + 0.5f / PICTURE + U[i] * (1 - 1.0f / PICTURE)) / (float)VIEWS;
+        vertices[i].v = V[i];
     }
+    const uint32_t indices[6] = { 0, 1, 2, 0, 2, 3 };
+    return dai_render_mesh_create(r, vertices, 4, indices, 6);
+}
 
-    explicit CardMesh(const Reach &r) {
-        const float w = r.wide, lo = r.low, hi = r.high, at = lo + ABOVE_AT * r.height();
-        const dai_vec3 front[4] = { { -w, lo, 0 }, { w, lo, 0 }, { w, hi, 0 }, { -w, hi, 0 } };
-        const dai_vec3 back[4] = { front[1], front[0], front[3], front[2] };
-        const dai_vec3 right[4] = { { 0, lo, w }, { 0, lo, -w }, { 0, hi, -w }, { 0, hi, w } };
-        const dai_vec3 left[4] = { right[1], right[0], right[3], right[2] };
-        const dai_vec3 top[4] = { { -w, at, w }, { w, at, w }, { w, at, -w }, { -w, at, -w } };
-        quad(FRONT, front, { 0, 0, 1 });
-        quad(FRONT, back, { 0, 0, -1 }, true);
-        quad(SIDE, right, { 1, 0, 0 });
-        quad(SIDE, left, { -1, 0, 0 }, true);
-        quad(ABOVE, top, { 0, 1, 0 });
-    }
-};
+void make_cards(dai_renderer *r, const Reach &reach, FarCard *out) {
+    const float w = reach.wide, lo = reach.low, hi = reach.high, at = lo + ABOVE_AT * reach.height();
+    const dai_vec3 standing[4] = { { -w, lo, 0 }, { w, lo, 0 }, { w, hi, 0 }, { -w, hi, 0 } };
+    const dai_vec3 lying[4] = { { -w, at, w }, { w, at, w }, { w, at, -w }, { -w, at, -w } };
+    out->side.mesh = make_card(r, 0, standing, { 0, 0, 1 });
+    out->top.mesh = make_card(r, ABOVE, lying, { 0, 1, 0 });
+}
 
 // The slices as rings joined to one closed solid.
 dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLICES]) {
@@ -131,33 +119,32 @@ dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLI
 }
 
 bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &color, const std::vector<uint8_t> &normal,
-            FarCard *out) {
-    const CardMesh card(reach);
-    out->picture = dai_render_texture_create(r, color.data(), PICTURE * VIEWS, PICTURE, DAI_TEXTURE_COLOR_MAP);
+            float stray, FarCard *out) {
+    out->picture = dai_render_texture_create(r, color.data(), PICTURE * VIEWS, PICTURE, DAI_TEXTURE_FOLIAGE_MAP);
     out->normals = dai_render_texture_create(r, normal.data(), PICTURE * VIEWS, PICTURE, DAI_TEXTURE_NORMAL_MAP);
     dai_material_desc look = dai_material_desc_default();
     look.base_color_tex = out->picture;
     look.normal_tex = out->normals;
     look.normal_strength = 1;
-    look.alpha_cutoff = CUT;
+    look.alpha_cutoff = CUT;            // for rays, which know no shares
+    look.foliage = stray;
     look.roughness = ROUGHNESS;
     look.name = "far card";
-    out->material = dai_render_material_create(r, &look);
-    out->mesh = dai_render_mesh_create(r, card.vertices.data(), (uint32_t)card.vertices.size(), card.indices.data(),
-                                       (uint32_t)card.indices.size());
-    if (out->picture && out->normals && out->material && out->mesh && out->caster) return true;
+    out->side.material = out->top.material = dai_render_material_create(r, &look);
+    make_cards(r, reach, out);
+    if (out->picture && out->normals && out->side.material && out->side.mesh && out->top.mesh && out->shadow.mesh) return true;
     release_far_card(r, out);
     return false;
 }
 
 }  // namespace
 
-dai_render_part FarCard::part() const {
-    return dai_render_part{ mesh, material, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
-}
-
-dai_render_part FarCard::shadow() const {
-    return dai_render_part{ caster, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+void FarCard::describe(dai_scatter_desc *out) const {
+    if (!side.mesh) return;
+    out->far_part = &side;
+    out->far_views = SIDES;
+    out->far_top = &top;
+    out->far_caster = &shadow;
 }
 
 bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out) {
@@ -178,14 +165,15 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     std::vector<uint8_t> color, normal;
     Slice slices[SLICES];
     drawing.slices(slices);
-    out->caster = make_caster(r, reach, slices);
-    return drawing.finish(&color, &normal) && upload(r, reach, color, normal, out);
+    out->side = out->top = out->shadow = dai_render_part{ 0, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+    out->shadow.mesh = make_caster(r, reach, slices);
+    return drawing.finish(&color, &normal) && upload(r, reach, color, normal, drawing.stray(), out);
 }
 
 void release_far_card(dai_renderer *r, FarCard *card) {
-    if (card->mesh) dai_render_mesh_destroy(r, card->mesh);
-    if (card->caster) dai_render_mesh_destroy(r, card->caster);
-    if (card->material) dai_render_material_destroy(r, card->material);
+    for (const dai_render_part *part : { &card->side, &card->top, &card->shadow })
+        if (part->mesh) dai_render_mesh_destroy(r, part->mesh);
+    if (card->side.material) dai_render_material_destroy(r, card->side.material);
     if (card->picture) dai_render_texture_destroy(r, card->picture);
     if (card->normals) dai_render_texture_destroy(r, card->normals);
     *card = FarCard();

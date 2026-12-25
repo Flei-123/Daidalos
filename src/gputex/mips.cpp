@@ -45,6 +45,18 @@ void average_colour(const uint8_t *const from[4], uint8_t *to) {
     to[3] = (uint8_t)((from[0][3] + from[1][3] + from[2][3] + from[3][3] + 2) / 4);
 }
 
+void average_covered(const uint8_t *const from[4], uint8_t *to) {
+    const std::array<float, 256> &table = light_table();
+    const int alpha = from[0][3] + from[1][3] + from[2][3] + from[3][3];
+    average_colour(from, to);
+    if (!alpha) return;
+    for (int c = 0; c < 3; ++c) {
+        float sum = 0;
+        for (int i = 0; i < 4; ++i) sum += table[from[i][c]] * (float)from[i][3];
+        to[c] = stored_light(sum / (float)alpha);
+    }
+}
+
 void average_data(const uint8_t *const from[4], uint8_t *to) {
     for (int c = 0; c < 4; ++c) to[c] = (uint8_t)((from[0][c] + from[1][c] + from[2][c] + from[3][c] + 2) / 4);
 }
@@ -118,9 +130,10 @@ void keep_coverage(TextureData &t) {
 
 TextureData build_mips(const uint8_t *rgba, uint32_t w, uint32_t h, Content content) {
     auto *const average = content == Content::COLOUR ? average_colour
+                        : content == Content::COVERED ? average_covered
                         : content == Content::NORMAL ? average_normal : average_data;
     TextureData out;
-    out.srgb = content == Content::COLOUR;
+    out.srgb = content == Content::COLOUR || content == Content::COVERED;
     for (uint32_t lw = w, lh = h; ; lw = std::max(1u, lw / 2), lh = std::max(1u, lh / 2)) {
         out.add_level(lw, lh);
         if (lw == 1 && lh == 1) break;

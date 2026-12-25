@@ -1,5 +1,5 @@
-// Draws triangles from the front, the side and above into one picture: what the
-// far card of a model shows (far_card.cpp).
+// Draws triangles from all sides and from above into one picture: what the far
+// card of a model shows (far_card.cpp).
 #ifndef DAI_LAND_CARD_DRAWING_HPP
 #define DAI_LAND_CARD_DRAWING_HPP
 
@@ -11,7 +11,10 @@
 
 namespace dailand {
 
-enum View { FRONT, SIDE, ABOVE, VIEWS };
+// The first ones look at the model from around it, view i from 360 / SIDES * i degrees:
+// 0 from +z, a quarter turn on from +x. The last one looks down.
+const uint32_t SIDES = 8, ABOVE = SIDES, VIEWS = SIDES + 1;
+typedef uint32_t View;
 const uint32_t PICTURE = 256;           // pixels per view and side
 const uint32_t SKIN_PICTURE = 256;
 
@@ -43,9 +46,11 @@ class CardDrawing {
 public:
     explicit CardDrawing(const Reach &reach);
     void triangle(const Corner corners[3], const Skin &skin);
-    // The views side by side, RGBA8: colour (sRGB) cut out by its alpha, and the
-    // normals as a tangent space map. false: not one sample was hit.
+    // The views side by side, RGBA8: colour (sRGB) whose alpha is the share of a pixel
+    // that is covered, and the normals as a tangent space map. false: no sample was hit.
     bool finish(std::vector<uint8_t> *color, std::vector<uint8_t> *normal) const;
+    // How far the normals of neighbours stray, see dai_material_desc::foliage.
+    float stray() const;
     void slices(Slice out[SLICES]) const;           // from the bottom up
 
 private:
@@ -64,7 +69,8 @@ private:
     Spot project(View view, const dai_vec3 &p) const;
     void fill(View view, const Corner c[3], const Skin &skin);
     static void shade(View view, const Corner c[3], const Weights &w, const Skin &skin, float depth, Sample *out);
-    Sample average(uint32_t x, uint32_t y, uint32_t *hits) const;
+    // Of the `side` x `side` samples at x, y; its normal has not the length 1.
+    Sample average(View view, uint32_t x, uint32_t y, uint32_t side, uint32_t *hits) const;
 
     Reach reach_;
     std::vector<Sample> samples_;       // view by view

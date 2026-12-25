@@ -33,6 +33,13 @@ typedef struct dai_scatter_desc {
     uint32_t                 part_count;
     /* What a copy is far away, NULL -> the parts at any distance. */
     const dai_render_part   *far_part;
+    /* 0 -> the far part stands as the copy does. Otherwise it always turns its +z to the
+     * eye, and its texture has this many views of the model and one more next to each
+     * other, view i from 360 / far_views * i degrees around it: the one that fits is
+     * shown, and gives way to its neighbour as the eye goes round. */
+    uint32_t                 far_views;
+    /* Drawn as well when the eye looks down on it, NULL -> nothing. */
+    const dai_render_part   *far_top;
     /* What casts its shadow then, NULL -> the coarsest levels of the parts. A
      * shadow map sees no holes in a picture, so a cut out far part cannot. */
     const dai_render_part   *far_caster;

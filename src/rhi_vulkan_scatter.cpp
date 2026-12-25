@@ -1,6 +1,7 @@
 // Scattered copies: cells to cull many at once, then a level per copy.
 
 #include "rhi_vulkan_scatter.hpp"
+#include "rhi_vulkan_lod.hpp"
 
 #include "dai_scatter.h"
 
@@ -14,6 +15,11 @@ const uint32_t PLACES_PER_CELL = 96;
 const float SPREAD = 0.3f;
 // The far part takes over below this share of the picture's height.
 const float FAR_SCREEN = 0.12f;
+// The eye stands between two views of the far part: this share of the way from one to
+// the next both are drawn.
+const float VIEW_FADE = 0.35f;
+// Sine of the height of the eye from which the far part is drawn from above as well.
+const float TOP_FROM = 0.04f, TOP_FULL = 0.14f;
 // A sun straight above would push the caster below the ground.
 const float LOWEST_SUN_SHIFT = 0.4f;
 
@@ -32,7 +38,8 @@ struct Scatter {
     std::vector<Cell> cells;
     std::vector<dai_render_part> parts;         // of the model, then those below
     size_t near_parts = 0;
-    size_t far_part = 0, far_caster = 0;        // in `parts`, 0 = there is none
+    size_t far_part = 0, far_top = 0, far_caster = 0;   // in `parts`, 0 = there is none
+    uint32_t far_views = 0;
     float far_distance = 0;
     float radius = 0;               // of the model at scale 1, around its origin
     float wide = 0;                 // likewise, from its axis sideways
@@ -150,38 +157,27 @@ public:
         for (size_t p = 0; p < s.parts.size(); ++p) {
             first_batch_.push_back((uint32_t)batches_.size());
             const MeshEntry &e = r->meshes[mesh_of(p)];
-            batches_.push_back({ slot, (uint32_t)p, mesh_of(p), false, {} });
+            add_batches(slot, p, mesh_of(p), false);
             radius_.push_back(mesh_radius(p));
-            for (uint32_t i = 0; i < e.lod_count; ++i) batches_.push_back({ slot, (uint32_t)p, e.lod_mesh[i], false, {} });
+            for (uint32_t i = 0; i < e.lod_count; ++i) add_batches(slot, p, e.lod_mesh[i], false);
         }
         first_behind_ = (uint32_t)batches_.size();
         if (view != ScatterView::Sun) return;
         for (size_t p = s.far_caster; p < (s.far_caster ? s.far_caster + 1 : s.near_parts); ++p) {
             const MeshEntry &e = r->meshes[mesh_of(p)];
-            batches_.push_back({ slot, (uint32_t)p, e.lod_count ? e.lod_mesh[e.lod_count - 1] : mesh_of(p), true, {} });
+            add_batches(slot, p, e.lod_count ? e.lod_mesh[e.lod_count - 1] : mesh_of(p), true);
         }
     }
 
     void take(uint32_t place) {
         const dai_scatter_place &p = scatter_.places[place];
         const float distance = rule_.distance(p.position) * (1.0f - SPREAD * 0.5f + SPREAD * chance(p));
-        const bool distant = is_far(p, distance);
-        count_.distant += distant;
+        const float gone = far_share(p, distance);
+        count_.distant += gone >= 0.5f;
         ++count_.seen;
-        if (distant && view_ == ScatterView::Camera) {
-            batches_[first_batch_[scatter_.far_part]].places.push_back(place);
-            return;
-        }
-        if (distant && view_ == ScatterView::Sun) {
-            for (size_t b = first_behind_; b < batches_.size(); ++b) batches_[b].places.push_back(place);
-            return;
-        }
-        for (size_t part = 0; part < scatter_.near_parts; ++part) {
-            const MeshEntry &mesh = r_->meshes[mesh_of(part)];
-            const float share = rule_.share(radius_[part] * p.scale, distance);
-            const uint32_t level = distant ? mesh.lod_count : rule_.level(mesh, share);
-            batches_[first_batch_[part] + level].places.push_back(place);
-        }
+        const PatternShare all;
+        if (gone > 0) take_far(place, p, all.below(gone));
+        take_near(place, p, distance, all.above(gone));
     }
 
     void finish(ScatterPick *out, Count *count) {
@@ -195,6 +191,55 @@ public:
     }
 
 private:
+    // Copies that fade are a draw call of their own, right behind the others.
+    void add_batches(uint32_t slot, size_t part, uint32_t mesh, bool behind) {
+        for (const bool fading : { false, true }) batches_.push_back({ slot, (uint32_t)part, mesh, behind, fading, {}, {}, {} });
+    }
+    ScatterBatch *put(uint32_t first_batch, uint32_t level, uint32_t place, const PatternShare &share) {
+        if (share.nothing()) return nullptr;
+        const uint32_t pattern = share.flags();
+        ScatterBatch &b = batches_[first_batch + 2 * level + (pattern != 0)];
+        b.places.push_back(place);
+        if (pattern) b.patterns.push_back(pattern);
+        return &b;
+    }
+    void put_view(uint32_t place, uint32_t view, const PatternShare &share) {
+        if (ScatterBatch *b = put(first_batch_[scatter_.far_part], 0, place, share)) b->views.push_back((uint8_t)view);
+    }
+    void take_far_picture(uint32_t place, const dai_scatter_place &p, const PatternShare &share) {
+        const uint32_t views = scatter_.far_views;
+        if (!views) {
+            put(first_batch_[scatter_.far_part], 0, place, share);
+            return;
+        }
+        const float round = 6.2831853f, at = (rule_.bearing(p.position) - p.yaw) / round * (float)views;
+        const float first = floorf(at), next = (at - first - 0.5f) / VIEW_FADE + 0.5f;
+        const uint32_t view = (uint32_t)((int64_t)first % views + views) % views;
+        const float gone = fminf(fmaxf(next, 0.0f), 1.0f);
+        put_view(place, view, share.above(gone));
+        put_view(place, (view + 1) % views, share.below(gone));
+        if (!scatter_.far_top) return;
+        const float up = (rule_.rise(p.position) - TOP_FROM) / (TOP_FULL - TOP_FROM);
+        put(first_batch_[scatter_.far_top], 0, place, share.below(fminf(fmaxf(up, 0.0f), 1.0f)));
+    }
+    void take_far(uint32_t place, const dai_scatter_place &p, const PatternShare &share) {
+        if (view_ == ScatterView::Camera) {
+            take_far_picture(place, p, share);
+        } else if (view_ == ScatterView::Sun) {
+            for (uint32_t b = first_behind_; b < batches_.size(); b += 2) put(b, 0, place, share);
+        } else {
+            for (size_t part = 0; part < scatter_.near_parts; ++part)
+                put(first_batch_[part], r_->meshes[mesh_of(part)].lod_count, place, share);
+        }
+    }
+    void take_near(uint32_t place, const dai_scatter_place &p, float distance, const PatternShare &share) {
+        if (share.nothing()) return;
+        for (size_t part = 0; part < scatter_.near_parts; ++part) {
+            const LodPick pick = rule_.pick(r_->meshes[mesh_of(part)], rule_.share(radius_[part] * p.scale, distance));
+            put(first_batch_[part], pick.level, place, share.above(pick.coarser));
+            put(first_batch_[part], pick.level + 1, place, share.below(pick.coarser));
+        }
+    }
     uint32_t mesh_of(size_t part) const {
         const uint32_t mesh = scatter_.parts[part].mesh;
         return mesh < r_->meshes.size() ? mesh : (uint32_t)DAI_MESH_BOX;
@@ -205,10 +250,12 @@ private:
         in.scale = scatter_.parts[part].scale;
         return vk_instance_radius(r_, in);
     }
-    bool is_far(const dai_scatter_place &p, float distance) const {
-        if (!scatter_.far_part) return false;
-        if (scatter_.far_distance > 0) return distance > scatter_.far_distance * p.scale;
-        return rule_.share(scatter_.radius * p.scale, distance) < FAR_SCREEN * rule_.bias;
+    // How much the far part has taken over.
+    float far_share(const dai_scatter_place &p, float distance) const {
+        if (!scatter_.far_part) return 0;
+        const float share = rule_.share(scatter_.radius * p.scale, distance);
+        if (scatter_.far_distance <= 0) return rule_.past(FAR_SCREEN * rule_.bias, share);
+        return rule_.past(rule_.share(scatter_.radius, scatter_.far_distance), share);
     }
 
     const dai_renderer *r_;
@@ -217,7 +264,7 @@ private:
     ScatterView view_;
     Count count_;
     std::vector<float> radius_;                 // of each part's mesh at scale 1
-    std::vector<ScatterBatch> batches_;         // part by part, level by level
+    std::vector<ScatterBatch> batches_;         // part by part, level by level, still and fading
     std::vector<uint32_t> first_batch_;         // of each part
     uint32_t first_behind_ = 0;                 // of the far casters, the last ones
 };
@@ -267,22 +314,28 @@ ScatterPick vk_scatter_pick_seen(dai_renderer *r, const Frustum *frustum) {
 void vk_scatter_append(dai_renderer *r, const ScatterPick &pick, std::vector<DrawRange> *ranges, uint32_t *written,
                        uint64_t *hash) {
     dai_render_instance *dst = (dai_render_instance *)r->frame->instances.mapped;
+    const LodRule rule(r);
     for (const ScatterBatch &b : pick.batches) {
         const Scatter &s = r->scatters->slots[b.scatter];
         const dai_render_part &part = s.parts[b.part];
         const uint32_t material = part.material < r->materials.size() ? part.material : 0;
-        ranges->push_back({ b.mesh, material, *written, (uint32_t)b.places.size() });
+        ranges->push_back({ b.mesh, material, *written, (uint32_t)b.places.size(), b.fading });
         const dai_vec3 shift = b.behind ? s.shadow_shift(r->sun_dir) : dai_vec3{ 0, 0, 0 };
-        for (uint32_t place : b.places) {
-            dai_render_instance in = instance_of(r, s.places[place], part, b.mesh);
-            const float scale = s.places[place].scale;
+        for (size_t i = 0; i < b.places.size(); ++i) {
+            dai_scatter_place place = s.places[b.places[i]];
+            if (!b.views.empty()) place.yaw = rule.bearing(place.position);
+            dai_render_instance in = instance_of(r, place, part, b.mesh);
+            if (!b.views.empty()) in.uv_offset.x = (float)b.views[i] / (float)(s.far_views + 1);
+            const float scale = place.scale;
             in.position = dai_vec3{ in.position.x + shift.x * scale, in.position.y + shift.y * scale, in.position.z + shift.z * scale };
+            if (b.fading) in.flags |= b.patterns[i];
             dst[(*written)++] = in;
         }
         if (!hash) continue;
         *hash = vk_hash(&s.version, sizeof(s.version), *hash);
         *hash = vk_hash(&b.mesh, sizeof(b.mesh), *hash);
         *hash = vk_hash(b.places.data(), b.places.size() * sizeof(uint32_t), *hash);
+        *hash = vk_hash(b.patterns.data(), b.patterns.size() * sizeof(uint32_t), *hash);
     }
 }
 
@@ -317,7 +370,9 @@ dai_scatter dai_render_scatter_create(dai_renderer *r, const dai_scatter_desc *d
         return part ? s.parts.size() - 1 : 0;
     };
     s.far_part = add(desc->far_part);
+    s.far_top = add(desc->far_top);
     s.far_caster = add(desc->far_caster);
+    s.far_views = desc->far_part ? desc->far_views : 0;
     s.far_distance = desc->far_distance;
     s.version = ++r->scatters->versions;
     build_cells(&s);

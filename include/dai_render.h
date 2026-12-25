@@ -143,7 +143,9 @@ typedef enum dai_texture_use {
     DAI_TEXTURE_PICTURE    = 1,   /* sRGB, exact: icons, signs in the UI        */
     DAI_TEXTURE_COLOR_MAP  = 2,   /* sRGB surface map: base colour, emissive    */
     DAI_TEXTURE_DATA_MAP   = 3,   /* linear surface map: occlusion/rough/metal  */
-    DAI_TEXTURE_NORMAL_MAP = 4    /* tangent space normals; only x and y are kept */
+    DAI_TEXTURE_NORMAL_MAP = 4,   /* tangent space normals; only x and y are kept */
+    DAI_TEXTURE_FOLIAGE_MAP = 5   /* sRGB, alpha = the share of the pixel that is
+                                   * covered, for dai_material_desc::foliage   */
 } dai_texture_use;
 
 DAI_API dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba,
@@ -220,6 +222,11 @@ typedef struct dai_material_desc {
                                   * emissive that shows only where the surface
                                   * turns away from the eye, as at the bevels of
                                   * edge-lit glass; see dai_glow.h              */
+    float       foliage;         /* above 0 the surface stands for more leaves than
+                                  * a pixel can show, as a far tree does: alpha is
+                                  * the share of the samples it covers instead of
+                                  * a cutout, and normals stray around the map's: 0.5 a
+                                  * little, from 2 on nearly all ways           */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f
@@ -379,6 +386,7 @@ typedef struct dai_render_instance {
 DAI_API void dai_render_joints(dai_renderer *r, const float *matrices4x4, uint32_t count);
 DAI_API uint32_t dai_render_max_joints(dai_renderer *r);
 
+/* The upper 16 bits are the renderer's own. */
 typedef enum dai_render_flags {
     DAI_RI_NO_SHADOW   = 1 << 0,   /* does not cast a shadow                 */
     DAI_RI_CHECKER     = 1 << 1,   /* checkerboard pattern in world XZ       */

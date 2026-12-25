@@ -99,7 +99,7 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
         { projected ? 1.0f : 0.0f, 1.0f / or_default(d.triplanar_scale, 1.0f),
           std::clamp(or_default(d.triplanar_blend, 4.0f), 1.0f, 16.0f),
           std::clamp(d.emissive_rim, 0.0f, 1.0f) },
-        { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, 0.0f },
+        { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, std::clamp(d.foliage, 0.0f, 8.0f) },
     };
     count_maps(m);
     if (d.name) std::snprintf(m.name, sizeof(m.name), "%s", d.name);

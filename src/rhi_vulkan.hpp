@@ -136,7 +136,7 @@ struct MaterialPush {
     float extra[4];        // occlusion, has_maps, has_normal_map, shadow view
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim
-    float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, unused
+    float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, foliage
 };
 
 struct MaterialEntry {
@@ -243,8 +243,10 @@ enum ScenePassBits : uint32_t {
     SCENE_AIR          = 1 << 12,   // haze of landscapes and banks of mist (shaders/include/fog.glsl)
     SCENE_FINE_WATER   = 1 << 13,   // waves over the mirrored pass (shaders/include/water_mirror.glsl)
     SCENE_ALPINE       = 1 << 14,   // snowy rock on the terrain (shaders/include/alpine_ground.glsl)
+    SCENE_PATTERN      = 1 << 15,   // drawn in a share of the samples: levels of detail that change, foliage
+                                    // far away (shaders/include/fade.glsl)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 15;
+const uint32_t SCENE_PASS_BIT_COUNT = 16;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -322,7 +324,7 @@ struct dai_renderer {
     // has holes and for the mirrored view.
     ScenePipeline *pipe_depth = nullptr, *pipe_solid = nullptr, *pipe_mesh = nullptr, *pipe_glass = nullptr,
                   *pipe_sky = nullptr, *pipe_particle = nullptr, *pipe_rain = nullptr;
-    VkPipeline pipe_shadow = VK_NULL_HANDLE;
+    VkPipeline pipe_shadow = VK_NULL_HANDLE, pipe_shadow_fading = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;
@@ -542,24 +544,10 @@ void vk_timing_mark(dai_renderer *r, const char *pass);   // everything since th
 void vk_timing_collect(dai_renderer *r, const GpuTimer &timer);     // after the fence
 void vk_timing_destroy(dai_renderer *r, GpuTimer *timer);
 
-// ---- bounds and levels of detail (src/rhi_vulkan_lod.cpp) ------------------
+// ---- bounds (src/rhi_vulkan_lod.cpp) --------------------------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
 // World space radius of the sphere around the instance's origin that holds it.
 float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
-// How big something is in the first view, and the level of detail that asks for.
-class LodRule {
-public:
-    explicit LodRule(const dai_renderer *r);
-    float distance(const dai_vec3 &at) const;
-    // The share of the view's height a sphere covers from this far away.
-    float share(float radius, float distance) const;
-    uint32_t level(const MeshEntry &mesh, float share) const;       // 0 = the full mesh
-    float bias;                 // shares count as smaller by this factor
-private:
-    float eye_[3], ortho_, tan_half_;
-};
-// The mesh slot to draw for this instance as seen by the first view.
-uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in);
 
 const VkMemoryPropertyFlags HOST_MEMORY = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 

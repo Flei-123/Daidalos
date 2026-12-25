@@ -13,7 +13,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_frames.cpp` | the two frames CPU and GPU work on at the same time, and what each of them owns |
 | `rhi_vulkan_uniforms.cpp` | cameras, light and weather for the shaders |
 | `rhi_vulkan_present.cpp`, `_window*.cpp` | swapchain, one way for all; X11, Win32, Wayland windows |
-| `rhi_vulkan_draw_list.cpp`, `_lod.cpp` | culling per view and shadow cascade, levels of detail, batching |
+| `rhi_vulkan_draw_list.cpp`, `_lod.*` | culling per view and shadow cascade, levels of detail, batching |
 | `rhi_vulkan_baked_light.cpp`, `_image.cpp` | light maps and light probes (docs/LIGHTING.md); images and their upload |
 | `rhi_vulkan_reflection_probes.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
 | `rhi_vulkan_rays.cpp`, `_ray_meshes.cpp`, `_ray_tree.cpp`, `_ray_pictures.cpp` | the scene as shaders walk it with rays: things, triangles, trees over both, pictures |

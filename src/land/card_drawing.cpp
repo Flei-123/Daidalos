@@ -8,6 +8,8 @@ namespace {
 
 const uint32_t FINE = 2;                // samples per pixel and side
 const uint32_t SIDE_LENGTH = PICTURE * FINE;
+const uint32_t SHOWN = 8;               // samples per side that become one pixel where cards are seen
+const float LEAST_STRAY = 0.05f;        // 0 would mean no foliage
 
 float to_linear(uint8_t c) {
     const float s = (float)c / 255.0f;
@@ -27,9 +29,9 @@ dai_vec3 times(const dai_vec3 &a, float k) { return dai_vec3{ a.x * k, a.y * k, 
 
 // To the right in the picture, up in the picture, towards the viewer.
 dai_vec3 seen_from(View view, const dai_vec3 &v) {
-    if (view == FRONT) return v;
-    if (view == SIDE) return dai_vec3{ -v.z, v.y, v.x };
-    return dai_vec3{ v.x, -v.z, v.y };
+    if (view == ABOVE) return dai_vec3{ v.x, -v.z, v.y };
+    const float turn = 6.2831853f / (float)SIDES * (float)view, s = std::sin(turn), c = std::cos(turn);
+    return dai_vec3{ c * v.x - s * v.z, v.y, s * v.x + c * v.z };
 }
 
 uint32_t texel(float t) { return (uint32_t)((t - std::floor(t)) * (float)SKIN_PICTURE) % SKIN_PICTURE; }
@@ -42,7 +44,7 @@ uint32_t last_sample(float v) { return (uint32_t)std::min((float)SIDE_LENGTH, st
 CardDrawing::CardDrawing(const Reach &reach) : reach_(reach), samples_((size_t)SIDE_LENGTH * SIDE_LENGTH * VIEWS) {}
 
 void CardDrawing::triangle(const Corner corners[3], const Skin &skin) {
-    for (int view = 0; view < VIEWS; ++view) fill((View)view, corners, skin);
+    for (View view = 0; view < VIEWS; ++view) fill(view, corners, skin);
 }
 
 CardDrawing::Spot CardDrawing::project(View view, const dai_vec3 &p) const {
@@ -86,21 +88,37 @@ void CardDrawing::shade(View view, const Corner c[3], const Weights &w, const Sk
     *out = { color, normal, depth };
 }
 
-CardDrawing::Sample CardDrawing::average(uint32_t x, uint32_t y, uint32_t *hits) const {
-    const uint32_t view = x / PICTURE, left = (x % PICTURE) * FINE, top = y * FINE;
+CardDrawing::Sample CardDrawing::average(View view, uint32_t x, uint32_t y, uint32_t side, uint32_t *hits) const {
     Sample total;
     *hits = 0;
-    for (uint32_t i = 0; i < FINE * FINE; ++i) {
-        const Sample &s = samples_[((size_t)view * SIDE_LENGTH + top + i / FINE) * SIDE_LENGTH + left + i % FINE];
+    for (uint32_t i = 0; i < side * side; ++i) {
+        const Sample &s = samples_[((size_t)view * SIDE_LENGTH + y + i / side) * SIDE_LENGTH + x + i % side];
         if (s.depth <= NOTHING) continue;
         total.color = sum(total.color, s.color);
         total.normal = sum(total.normal, s.normal);
         ++*hits;
     }
-    total.color = times(total.color, 1.0f / (float)std::max(*hits, 1u));
-    const float n = std::sqrt(total.normal.x * total.normal.x + total.normal.y * total.normal.y + total.normal.z * total.normal.z);
-    total.normal = n > 0 ? times(total.normal, 1 / n) : dai_vec3{ 0, 0, 1 };
+    const float each = 1.0f / (float)std::max(*hits, 1u);
+    total.color = times(total.color, each);
+    total.normal = times(total.normal, each);
     return total;
+}
+
+float CardDrawing::stray() const {
+    double sum = 0, weight = 0;
+    for (View view = 0; view < SIDES; ++view)
+        for (uint32_t y = 0; y < SIDE_LENGTH; y += SHOWN)
+            for (uint32_t x = 0; x < SIDE_LENGTH; x += SHOWN) {
+                uint32_t hits = 0;
+                const dai_vec3 n = average(view, x, y, SHOWN, &hits).normal;
+                sum += hits * std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+                weight += hits;
+            }
+    const float mean = weight > 0 ? (float)(sum / weight) : 1;
+    // stray_normal() in shaders/include/fade.glsl leaves a mean length of 1 - k * k / 3,
+    // from k = 1 on 2 / (3 * k)
+    const float k = mean > 2.0f / 3 ? std::sqrt(3 * std::max(1 - mean, 0.0f)) : 2 / (3 * std::max(mean, 0.1f));
+    return std::max(k, LEAST_STRAY);
 }
 
 bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *normal) const {
@@ -116,11 +134,12 @@ bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *norm
     for (uint32_t y = 0; y < PICTURE; ++y)
         for (uint32_t x = 0; x < PICTURE * VIEWS; ++x) {
             uint32_t hits = 0;
-            const Sample s = average(x, y, &hits);
+            Sample s = average(x / PICTURE, (x % PICTURE) * FINE, y * FINE, FINE, &hits);
+            const float n = std::sqrt(s.normal.x * s.normal.x + s.normal.y * s.normal.y + s.normal.z * s.normal.z);
+            s.normal = n > 0 ? times(s.normal, 1 / n) : dai_vec3{ 0, 0, 1 };
             // Around the model lies its mean colour: filtering at the edge finds no black.
             const dai_vec3 &c = hits ? s.color : mean;
-            // All or nothing: such a picture keeps its coverage when it is made smaller (src/gputex).
-            const uint8_t there = 2 * hits >= FINE * FINE ? 255 : 0;
+            const uint8_t there = (uint8_t)(255 * hits / (FINE * FINE));
             for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), there }) color->push_back(v);
             for (uint8_t v : { to_unorm(s.normal.x), to_unorm(s.normal.y), to_unorm(s.normal.z), (uint8_t)255 }) normal->push_back(v);
         }
@@ -132,7 +151,8 @@ void CardDrawing::slices(Slice out[SLICES]) const {
     const float metres = 2 * reach_.wide / (float)SIDE_LENGTH;
     for (uint32_t i = 0; i < SLICES; ++i) {
         float middle[2] = { 0, 0 }, covered = 0;
-        for (const View view : { FRONT, SIDE }) {
+        for (int way = 0; way < 2; ++way) {        // from +z and from +x
+            const View view = way ? SIDES / 4 : 0;
             float sum = 0, hits = 0;
             for (uint32_t y = (SLICES - 1 - i) * rows; y < (SLICES - i) * rows; ++y)
                 for (uint32_t x = 0; x < SIDE_LENGTH; ++x) {
@@ -140,10 +160,10 @@ void CardDrawing::slices(Slice out[SLICES]) const {
                     sum += (float)x + 0.5f;
                     ++hits;
                 }
-            if (hits > 0) middle[view] = (sum / hits - 0.5f * (float)SIDE_LENGTH) * metres;
+            if (hits > 0) middle[way] = (sum / hits - 0.5f * (float)SIDE_LENGTH) * metres;
             covered += hits / (float)rows * metres;
         }
-        out[i] = { middle[FRONT], -middle[SIDE], covered * 0.25f };    // half of the mean width
+        out[i] = { middle[0], -middle[1], covered * 0.25f };    // half of the mean width
     }
 }
 

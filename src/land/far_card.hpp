@@ -1,23 +1,22 @@
-// The far stage of a scattered model: three crossed pictures of it.
+// The far stage of a scattered model: a picture of it from every side.
 #ifndef DAI_LAND_FAR_CARD_HPP
 #define DAI_LAND_FAR_CARD_HPP
 
-#include "dai_render.h"
+#include "dai_scatter.h"
 
 namespace dailand {
 
 struct FarCard {
-    dai_mesh mesh = 0;              // 0 = there is none
-    dai_material material = 0;
+    dai_render_part side{};         // turned to the eye; mesh 0 = there is no card
+    dai_render_part top{};          // lies, shows the model from above
+    dai_render_part shadow{};       // a solid of the same outline, since a shadow map sees no holes
     dai_texture picture = 0, normals = 0;
-    dai_mesh caster = 0;
-    dai_render_part part() const;
-    // Its shadow: a solid of the same outline, since a shadow map sees no holes.
-    dai_render_part shadow() const;
+    // Makes it the far stage of a scatter; the card has to stay until that is created.
+    void describe(dai_scatter_desc *out) const;
 };
 
-// Draws the model from the front, the side and above into one cut out picture
-// and stands it up as ten triangles. false: nothing of it can be seen.
+// Draws the model from SIDES sides and from above into one picture (card_drawing.hpp).
+// A copy is two of its triangles, or a few more while the eye goes round it. false: nothing of it can be seen.
 bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out);
 void release_far_card(dai_renderer *r, FarCard *card);
 

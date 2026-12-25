@@ -16,6 +16,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `fog.glsl` - haze, ground fog and banks of mist, for `lighting.glsl`, the sky and the effects
 - `air_light.glsl` - what droplets throw towards the eye of sun and lamps, for `light_shafts.frag` and the water
 - `gradient_noise.glsl` - noise without a repeat, with its slope
+- `fade.glsl` - two levels of detail share the samples of a pixel, for `mesh.frag` and `shadow_fading.frag`
 - `pyramid.glsl` - reading the levels of the bloom
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
 - `sky.glsl`, `painted_sky.glsl` - the sky colour (sky pass and reflections); a painted dawn
