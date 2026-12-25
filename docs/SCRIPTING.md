@@ -313,6 +313,12 @@ function frame() {
 `nav.path(from, to)` how to get there on foot. Both are described in
 docs/GAME_API.md.
 
+## Story game parts
+
+`kit.enemy` (patrol, sight, hearing, chase), `kit.use` / `kit.door` /
+`kit.lever` / `kit.pickup` (look and use, inventory) and `game.changeScene` are
+in docs/GAME_API.md; `examples/night_watch/` uses all of them.
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over

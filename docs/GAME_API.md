@@ -3,6 +3,16 @@
 No editor needed: write behaviours, play them with `sim.step`, jump around in
 time, let the bot test them, and hold the scene to a budget and a style.
 
+A complete small story game (doors, key, lever, guard, two scenes, gamepad) with
+nothing but behaviours and `scene.add`: `examples/night_watch/`. The parts:
+creatures, looking and using, changing scenes, gamepad, rays, ways and the
+playtest bot, each in a section below.
+
+Behaviours of different nodes share no variables. They talk through `kit.flag`,
+the inventory and `store` keys starting with `run-` or `scene-`
+(docs/SCRIPTING.md, Saving). `script.eval` and `sim.step` inputs are both
+recorded, so evaluate nothing between two seeks that should replay the same run.
+
 ## The run as data
 
 Every run is deterministic: seed + inputs rebuild any moment of it.
