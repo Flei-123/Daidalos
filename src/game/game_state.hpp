@@ -3,6 +3,7 @@
 #define DAI_GAME_STATE_HPP
 
 #include "game.hpp"
+#include "glow_plate.hpp"
 #include "land_state.hpp"
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
@@ -76,6 +77,8 @@ struct MaterialCache {
 
 struct LightCache {
     std::vector<dai_node> nodes;        // those that carry a light
+    std::vector<dai_node> glows;        // and those that glow
+    SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
     uint64_t frame = 0;
 };
@@ -85,6 +88,23 @@ struct WornLight {
     std::string path;                   // of the file it was looked for in, read once
     dailight::BakedLight light;         // without its pictures once they are on the GPU
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
+};
+
+// One part of a glowing model, see game_glow.cpp.
+struct GlowPiece {
+    bool shell = false;                 // the glass around it, else the core
+    float strength = 0;                 // emissive that shows the map at brightness 1
+    dai_mesh mesh = 0;
+    dai_texture map = 0;
+    dai_material material = 0;
+    dai_material_desc look{};
+};
+struct WornGlow {
+    std::string key;                    // what it was made of
+    dai_node node = DAI_INVALID_NODE;
+    std::vector<dai_render_part> parts; // what the node wears instead of its model
+    std::vector<GlowPiece> pieces;
+    GlowPlate plate;
 };
 
 // The photographed sky, see game_sky.cpp.
@@ -165,6 +185,7 @@ struct State {
     WornSky sky;
     GroundCache ground;
     std::vector<WornScatter> scatters;
+    std::vector<WornGlow> glows;
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
     PhaseTimes times;
 
@@ -190,6 +211,7 @@ bool load_scene(dai_doc *doc, const std::string &vpath, std::string *error);
 void fix_blockout_extents();
 
 uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *user);
+std::vector<dai_render_part> model_parts(const char *asset);
 void release_assets();
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
@@ -243,6 +265,9 @@ void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
 void apply_lights();
+// Dresses the glowing nodes among `nodes` and adds the lamps that carry their light.
+void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lamps);
+void release_glows();
 const dailight::PhotoSky *photo_sky(const dai_environment &env);
 void light_from_sky(const dailight::PhotoSky &sky, SceneLight *light);
 void release_sky();
@@ -257,6 +282,11 @@ void update_land(double dt);            // after loading and once per tick
 bool water_now(dai_water_desc *out, float alpha = 1.0f);    // false: there is none
 void apply_ground();
 void apply_water(float alpha);
+void apply_air(float alpha);            // sky and air; after apply_lights()
+// Seconds from the last tick to the moment on screen; negative in a live game,
+// which draws between the last two ticks.
+double since_tick(float alpha);
+double land_seconds(double late);       // since the run began, `late` ones after the last tick
 void apply_scatters();
 void release_scatters();
 void release_land();

@@ -109,6 +109,7 @@ test_area_lamps
 test_glass
 test_glow
 test_landscape
+test_lod_fade
 test_bloom
 test_fog
 test_weather

@@ -1,8 +1,12 @@
-// The land of the scene (docs/LAND.md): which nodes are terrain, water and
-// scatters, and the ground everything stands on - for the physics here, for the
-// eye in game_ground.cpp, game_water.cpp and game_scatter.cpp.
+// The land of the scene (docs/LAND.md): which nodes are terrain, water, scatters,
+// sky and air, and the ground everything stands on - for the physics here, for the
+// eye in game_ground.cpp, game_water.cpp, game_scatter.cpp and game_air.cpp.
 #include "game_state.hpp"
 #include "staging.hpp"
+
+#include "dai_air.h"
+#include "dai_alpine.h"
+#include "dai_sky.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,13 +26,15 @@ void search_nodes(LandRun *land) {
     const uint64_t revision = dai_doc_revision(state().doc);
     if (land->ticks_since_search++ % SEARCH_TICKS != 0 || land->revision == revision) return;
     land->revision = revision;
-    land->terrain = land->water = DAI_INVALID_NODE;
+    land->terrain = land->water = land->sky = land->air = DAI_INVALID_NODE;
     land->scatters.clear();
     for (dai_node n : all_nodes(state().doc)) {
         dai_node_desc r{};
         if (dai_doc_get(state().doc, n, &r) != DAI_OK || !dai_node_is_land(&r)) continue;
         if (r.terrain) take_first(&land->terrain, n, "terrain");
         else if (r.water) take_first(&land->water, n, "water");
+        else if (r.sky) take_first(&land->sky, n, "sky");
+        else if (r.air) take_first(&land->air, n, "air");
         else land->scatters.push_back(n);
     }
 }
@@ -118,16 +124,24 @@ void update_land(double dt) {
         land.solid.clear();
         dai_world_set_terrain(state().world, nullptr);
     }
-    if (!land_record(land.water, &r)) return;
-    land.drift_x += r.water_flow.x * dt;
-    land.drift_z += r.water_flow.z * dt;
+    if (land_record(land.water, &r)) land.waves.go(r.water_flow, dt);
+    if (land_record(land.air, &r)) land.mist.go(r.air_drift, dt);
+    if (!land_record(land.sky, &r)) return;
+    land.clouds.go(r.sky_cloud_drift, dt);
+    land.cloud_shapes.go(dai_vec3{ r.sky_cloud_change, 0, 0 }, dt);
 }
+
+double since_tick(float alpha) { return state().run.land.moment + (alpha - 1.0) * tick_seconds(); }
+double land_seconds(double late) { return (double)dai_current_tick(state().world) * tick_seconds() + late; }
 
 void release_land() {
     State &g = state();
     if (g.renderer) {
         dai_render_terrain(g.renderer, nullptr);
         dai_render_water(g.renderer, nullptr);
+        dai_render_alpine_ground(g.renderer, nullptr);
+        dai_render_painted_sky(g.renderer, nullptr);
+        dai_render_air(g.renderer, nullptr);
     }
     if (g.renderer) release_scatters();
     g.ground = GroundCache();

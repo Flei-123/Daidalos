@@ -2,6 +2,8 @@
 // no folders to mount and nothing in it ever changes.
 #include "game_state.hpp"
 
+#include <algorithm>
+
 namespace daigame {
 namespace {
 
@@ -20,6 +22,7 @@ int sidecar_read(const char *uri, const void **out_bytes, size_t *out_size, void
     return 1;
 }
 
+// "model.glb#lid" is one object of the model, "model.glb#lid,box" are two.
 std::string strip_selector(const std::string &path, std::string *node_name) {
     size_t h = path.find('#');
     if (h == std::string::npos) { if (node_name) node_name->clear(); return path; }
@@ -77,10 +80,14 @@ uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, voi
         out[at].scale = nd->scale;
     };
     if (!sel.empty()) {
-        const dai_model_node *nd = dai_model_find(m, sel.c_str());
-        if (!nd) return 0;                 // a typo must not draw the wrong object
-        write(nd, 0);
-        return 1;
+        uint32_t found = 0;
+        for (size_t at = 0, end; at <= sel.size(); at = end + 1) {
+            end = std::min(sel.find(',', at), sel.size());
+            const dai_model_node *nd = dai_model_find(m, sel.substr(at, end - at).c_str());
+            if (!nd) return 0;             // a typo must not draw the wrong object
+            write(nd, found++);
+        }
+        return found;
     }
     uint32_t count = dai_model_node_count(m);
     for (uint32_t i = 0; i < count; ++i) {
@@ -88,6 +95,12 @@ uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, voi
         if (nd) write(nd, i);
     }
     return count;
+}
+
+std::vector<dai_render_part> model_parts(const char *asset) {
+    std::vector<dai_render_part> parts(resolve_asset(asset, nullptr, 0, nullptr));
+    if (!parts.empty()) resolve_asset(asset, parts.data(), (uint32_t)parts.size(), nullptr);
+    return parts;
 }
 
 void release_assets() {

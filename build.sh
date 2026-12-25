@@ -525,7 +525,8 @@ Jwait
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
 # The film file: parser, curves and averaging, without a renderer.
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp $LIBS -o build/test_land
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scatter_rules,sky_stops}.cpp \
+    src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size}.cpp \
     src/film/title/parse_title.cpp -o build/test_film
@@ -561,6 +562,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_lod_fade.cpp $VKLIBS -o build/test_lod_fade
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_scatter.cpp src/land/{far_card,card_drawing}.cpp $VKLIBS -o build/test_scatter
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
@@ -644,8 +646,6 @@ if [ "$VK_OK" = "1" ]; then
         tools/gorge/gorge_meshes.cpp src/land/{heightmap,scatter_rules}.cpp $VKLIBS -o build/gorge_shot
     # The hall: what the render effects do and cost, tools/hall/README.md.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $VKLIBS -o build/hall_shot
-    # The lake at dawn: water, mist, glowing glass and snowy rock, tools/lake/README.md.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/lake/*.cpp $VKLIBS -o build/lake_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.

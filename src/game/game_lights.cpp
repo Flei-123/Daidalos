@@ -29,11 +29,13 @@ dai_host_sun default_sun() {
 // themselves are read every frame.
 void rescan(LightCache *cache) {
     cache->nodes.clear();
+    cache->glows.clear();
     cache->surroundings = DAI_INVALID_NODE;
     for (dai_node n : all_nodes(state().doc)) {
         dai_node_desc r{};
         if (dai_doc_get(state().doc, n, &r) != DAI_OK) continue;
         if (r.light) cache->nodes.push_back(n);
+        if (r.glow) cache->glows.push_back(n);
         if (r.environment[0] && cache->surroundings == DAI_INVALID_NODE) cache->surroundings = n;
     }
 }
@@ -62,7 +64,9 @@ void apply_lights() {
     State &g = state();
     if (!g.renderer || !g.doc) return;
     if ((g.lights.frame++ % RESCAN_FRAMES) == 0) rescan(&g.lights);
-    const SceneLight light = read_light(g.lights);
+    SceneLight &light = g.lights.shown;
+    light = read_light(g.lights);
+    apply_glows(g.lights.glows, &light.lamps);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());

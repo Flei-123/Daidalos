@@ -32,9 +32,23 @@ struct WornScatter {
     dai_vec3 lowest{}, highest{};   // around its places, both 0 without any
 };
 
+// How far something that flows has come. The renderer wants one speed since
+// second 0. A speed that changes on the way (a film track, a script) must not
+// move what has already drifted, so it gets the mean of what there was.
+struct Drift {
+    double x = 0, z = 0;
+    void go(const dai_vec3 &speed, double seconds) { x += speed.x * seconds; z += speed.z * seconds; }
+    // `late`: seconds since the last go(), `seconds`: since the start, with them.
+    dai_vec2 mean(const dai_vec3 &speed, double late, double seconds) const {
+        if (seconds <= 0) return dai_vec2{ speed.x, speed.z };
+        return dai_vec2{ (float)((x + speed.x * late) / seconds), (float)((z + speed.z * late) / seconds) };
+    }
+};
+
 // Starts over with every run.
 struct LandRun {
-    dai_node terrain = DAI_INVALID_NODE, water = DAI_INVALID_NODE;   // the first enabled ones
+    // the first enabled ones
+    dai_node terrain = DAI_INVALID_NODE, water = DAI_INVALID_NODE, sky = DAI_INVALID_NODE, air = DAI_INVALID_NODE;
     std::vector<dai_node> scatters;
     uint64_t revision = 0;          // of the document the nodes were looked for in
     uint32_t ticks_since_search = 0;
@@ -42,7 +56,8 @@ struct LandRun {
     dailand::Ground ground;         // map == nullptr: no terrain
     bool has_shore = false;
     float shore = 0;                // the water level the run began with
-    double drift_x = 0, drift_z = 0;    // metres the waves have wandered
+    Drift waves, clouds, cloud_shapes, mist;
+    std::string sky_error;          // already in the log
     double moment = 0;              // seconds after the last tick, see set_moment()
 };
 

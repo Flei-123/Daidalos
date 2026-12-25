@@ -10,9 +10,10 @@ so both behave the same.
   `game_baked_light.cpp` puts the `.light` file of a scene on,
   `game_sky.cpp` loads a photographed sky, `game_reflections.cpp` has the
   reflection probes taken (docs/LIGHTING.md),
-  `game_land.cpp` which nodes are terrain, water and scatters, and the ground for
-  the physics; `game_ground.cpp`, `game_water.cpp`, `game_scatter.cpp` show them
-  (docs/LAND.md, `src/land/`),
+  `game_land.cpp` which nodes are terrain, water, scatters, sky and air, and
+  the ground for the physics; `game_ground.cpp`, `game_water.cpp`,
+  `game_scatter.cpp`, `game_air.cpp` show them (docs/LAND.md, `src/land/`),
+  `game_glow.cpp` edge-lit glass, its shape from `glow_plate.cpp` (docs/LIGHTING.md),
   `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
   capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,

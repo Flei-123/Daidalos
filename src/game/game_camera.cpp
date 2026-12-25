@@ -73,6 +73,7 @@ Camera game_camera() {
     if (dai_doc_get(g.doc, g.camera, &node) != DAI_OK) return cam;
     // zero in the document means "not said"
     if (node.camera_fov > 0) cam.fov = node.camera_fov;
+    cam.shift = node.camera_shift;
     if (node.camera_near > 0) cam.near_plane = node.camera_near;
     if (node.camera_far > 0) cam.far_plane = node.camera_far;
     return cam;

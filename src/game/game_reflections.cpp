@@ -19,8 +19,10 @@ std::vector<dai_reflection_probe> find_probes(const std::vector<dai_node> &nodes
     return out;
 }
 
-// What is carried by something that moves moves as well.
+// What is carried by something that moves moves as well; a glow comes and goes.
 bool stays_in_place(dai_node node) {
+    dai_node_desc shown{};
+    if (dai_doc_get(state().doc, node, &shown) == DAI_OK && shown.glow) return false;
     while (node) {
         dai_node_desc r{};
         if (dai_doc_get(state().doc, node, &r) != DAI_OK) break;

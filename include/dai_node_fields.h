@@ -1,5 +1,5 @@
-/* The fields of the vehicle, wheel, terrain, water and scatter components,
- * listed once: the scene file and the property names of scripts, films and
+/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air and glow
+ * components, listed once: the scene file and the property names of scripts, films and
  * agents all read this table. What the fields mean: dai_doc.h. */
 #ifndef DAI_NODE_FIELDS_H
 #define DAI_NODE_FIELDS_H
@@ -45,6 +45,15 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("terrainhigh", "terrain.high", terrain_high, NUMBER),
     DAI_FIELD("terrainweights", "terrain.weights", terrain_weights, TEXT),
     DAI_FIELD("terraindetail", "terrain.detail", terrain_detail, NUMBER),
+    DAI_FIELD("terrainalpine", "terrain.alpine", terrain_alpine, INTEGER),
+    DAI_FIELD("terrainrocklight", "terrain.rockLight", terrain_rock_light, VECTOR),
+    DAI_FIELD("terrainrockdark", "terrain.rockDark", terrain_rock_dark, VECTOR),
+    DAI_FIELD("terrainsnow", "terrain.snow", terrain_snow, VECTOR),
+    DAI_FIELD("terrainrelief", "terrain.relief", terrain_relief, NUMBER),
+    DAI_FIELD("terrainsnowfrom", "terrain.snowFrom", terrain_snow_from, NUMBER),
+    DAI_FIELD("terrainsnowfull", "terrain.snowFull", terrain_snow_full, NUMBER),
+    DAI_FIELD("terrainlowsnow", "terrain.lowSnow", terrain_low_snow, NUMBER),
+    DAI_FIELD("terrainledge", "terrain.ledge", terrain_ledge, NUMBER),
 
     DAI_FIELD("water", "water.enabled", water, INTEGER),
     DAI_FIELD("watersize", "water.size", water_size, VECTOR),
@@ -55,6 +64,7 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("waterwavesize", "water.waveSize", water_wave_size, NUMBER),
     DAI_FIELD("waterwavestrength", "water.waveStrength", water_wave_strength, NUMBER),
     DAI_FIELD("waterflow", "water.flow", water_flow, VECTOR),
+    DAI_FIELD("watergusts", "water.gusts", water_gusts, NUMBER),
 
     DAI_FIELD("scatter", "scatter.enabled", scatter, INTEGER),
     DAI_FIELD("scatterplaces", "scatter.places", scatter_places, TEXT),
@@ -68,6 +78,46 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("scattertint", "scatter.tint", scatter_tint, NUMBER),
     DAI_FIELD("scatterseed", "scatter.seed", scatter_seed, INTEGER),
     DAI_FIELD("scatterfar", "scatter.far", scatter_far, NUMBER),
+
+    DAI_FIELD("sky", "sky.enabled", sky, INTEGER),
+    DAI_FIELD("skysunward", "sky.sunward", sky_sunward, TEXT),
+    DAI_FIELD("skyaway", "sky.away", sky_away, TEXT),
+    DAI_FIELD("skytoward", "sky.toward", sky_toward, VECTOR),
+    DAI_FIELD("skyglowbegins", "sky.glowBegins", sky_glow_begins, NUMBER),
+    DAI_FIELD("skyglowfull", "sky.glowFull", sky_glow_full, NUMBER),
+    DAI_FIELD("skyclouds", "sky.clouds", sky_clouds, NUMBER),
+    DAI_FIELD("skycloudlow", "sky.cloudLow", sky_cloud_low, VECTOR),
+    DAI_FIELD("skycloudlowup", "sky.cloudLowUp", sky_cloud_low_up, NUMBER),
+    DAI_FIELD("skycloudhigh", "sky.cloudHigh", sky_cloud_high, VECTOR),
+    DAI_FIELD("skycloudhighup", "sky.cloudHighUp", sky_cloud_high_up, NUMBER),
+    DAI_FIELD("skyclouddrift", "sky.cloudDrift", sky_cloud_drift, VECTOR),
+    DAI_FIELD("skycloudchange", "sky.cloudChange", sky_cloud_change, NUMBER),
+    DAI_FIELD("skystars", "sky.stars", sky_stars, NUMBER),
+    DAI_FIELD("skystarsup", "sky.starsUp", sky_stars_up, NUMBER),
+
+    DAI_FIELD("air", "air.enabled", air, INTEGER),
+    DAI_FIELD("airhaze", "air.haze", air_haze, NUMBER),
+    DAI_FIELD("airhazeheight", "air.hazeHeight", air_haze_height, NUMBER),
+    DAI_FIELD("airhazecolor", "air.hazeColor", air_haze_color, VECTOR),
+    DAI_FIELD("airsunwardcolor", "air.sunwardColor", air_sunward_color, VECTOR),
+    DAI_FIELD("airtoward", "air.toward", air_toward, VECTOR),
+    DAI_FIELD("airbanks", "air.banks", air_banks, NUMBER),
+    DAI_FIELD("airbanksize", "air.bankSize", air_bank_size, NUMBER),
+    DAI_FIELD("airdrift", "air.drift", air_drift, VECTOR),
+
+    DAI_FIELD("glow", "glow.enabled", glow, INTEGER),
+    DAI_FIELD("glowbrightness", "glow.brightness", glow_brightness, NUMBER),
+    DAI_FIELD("glowbody", "glow.body", glow_body, VECTOR),
+    DAI_FIELD("glowedge", "glow.edge", glow_edge, VECTOR),
+    DAI_FIELD("glowreach", "glow.reach", glow_reach, NUMBER),
+    DAI_FIELD("glowsheet", "glow.sheet", glow_sheet, NUMBER),
+    DAI_FIELD("glowrim", "glow.rim", glow_rim, NUMBER),
+    DAI_FIELD("glowfront", "glow.front", glow_front, NUMBER),
+    DAI_FIELD("glowback", "glow.back", glow_back, NUMBER),
+    DAI_FIELD("glowsize", "glow.size", glow_size, NUMBER),
+    DAI_FIELD("glowrange", "glow.range", glow_range, NUMBER),
+
+    DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
 };
 #undef DAI_FIELD
 

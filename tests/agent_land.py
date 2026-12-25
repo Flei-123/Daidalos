@@ -1,4 +1,5 @@
-"""Terrain, water and a scattered wood built, played and filmed through build/dai.
+"""Terrain, water, a scattered wood, sky, air and glowing glass built, played and
+filmed through build/dai.
 
 Also leaves its pictures when run on its own:
 
@@ -9,6 +10,15 @@ import json
 import os
 import struct
 import zlib
+
+GLASS = {
+    "name": "sign",
+    "materials": {"core": {"color": [0, 0, 0]}, "glass": {"color": [0, 0, 0], "transparency": 0.9, "roughness": 0.05}},
+    "parts": [
+        {"name": "core", "material": "core", "shape": {"type": "box", "size": [3, 5, 0.2]}},
+        {"name": "shell", "material": "glass", "shape": {"type": "box", "size": [3.4, 5.4, 0.6]}},
+    ],
+}
 
 SAMPLES, SIZE, LOW, HIGH = 65, 128.0, -5.0, 25.0
 
@@ -34,6 +44,21 @@ shot lake 0 1
   cam.target 0,0,0
   Lake.water.flow 2,0,0 0,0,3
   Lake.water.waveStrength 0.1 0.5
+"""
+
+# Nothing moves but what the tracks and the drift of sky and air move.
+DAWN = """
+size 128x72
+fps 12
+scene scenes/main.daidalos
+effects quality=medium tone_curve=neutral
+shot dawn 0 1
+  cam.eye 0,4,24
+  cam.target 0,4,0
+  cam.shift 0 0.4
+  Sign.glow.brightness 0 2
+  Air.air.drift 5,0,0 0,0,9
+  Heaven.sky.clouds 0.3 1
 """
 
 CHECKED = """
@@ -91,15 +116,35 @@ def build(dai, project):
     dai.ok("scene.add", project=project, name="Sky", kind="empty",
            props={"environment": "sky=0.5,0.6,0.8 ground=0.2,0.2,0.2 ambient=0.8 exposure=1"})
     dai.ok("scene.add", project=project, name="Sun", kind="light", light="sun", look_at=[3, 8, 5], intensity=2)
+    with open(os.path.join(project, "sign.json"), "w") as f:
+        json.dump(GLASS, f)
+    dai.ok("model.build", recipe=os.path.join(project, "sign.json"), out=os.path.join(assets, "sign.glb"))
+    dai.ok("scene.add", project=project, name="Heaven", kind="sky",
+           props={"sky.sunward": "0:1.5,0.6,0.2;0.4:0.1,0.2,0.6", "sky.away": "0:0.2,0.2,0.4;0.5:0,0.05,0.2",
+                  "sky.clouds": 0.8, "sky.cloudLow": [2, 1, 0.5], "sky.cloudHigh": [0.5, 0.3, 0.5],
+                  "sky.cloudDrift": [0.3, 0, 0.1], "sky.cloudChange": 0.1})
+    dai.ok("scene.add", project=project, name="Air", kind="air", position=[0, 1, 0],
+           props={"air.haze": 0.01, "air.hazeColor": [0.1, 0.2, 0.5], "air.banks": 1})
+    dai.ok("scene.add", project=project, name="Sign", position=[3, 5, 14],
+           props={"node.asset": "sign.glb", "glow.enabled": 1, "glow.brightness": 2})
     dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[0, 14, 40], look_at=[0, 0, 0])
+
+
+# What each says when it is off and as build() leaves it.
+LOOKS = [("Sign", "glow.enabled", 0, 1), ("Sign", "glow.brightness", 0, 2), ("Heaven", "sky.clouds", 0, 0.8),
+         ("Lake", "water.gusts", 1, 0), ("Camera", "camera.shift", 0.3, 0)]
 
 
 def scene_checks(dai, check, project):
     nodes = {n["name"]: n for n in dai.ok("scene.inspect", project=project, detail=True)["nodes"]}
-    kinds = [nodes[n]["kind"] for n in ("Valley", "Lake", "Wood")]
-    check(kinds == ["terrain", "water", "scatter"], "scene.inspect names the land: %s" % kinds)
+    kinds = [nodes[n]["kind"] for n in ("Valley", "Lake", "Wood", "Heaven", "Air")]
+    check(kinds == ["terrain", "water", "scatter", "sky", "air"], "scene.inspect names the land: %s" % kinds)
     check(nodes["Valley"]["props"]["terrain.heights"] == "bowl.png" and
           nodes["Lake"]["props"]["water.waveSize"] == 3, "and says what it is made of")
+    check(nodes["Heaven"]["props"]["sky.clouds"] == 0.8 and nodes["Air"]["props"]["air.haze"] == 0.01 and
+          nodes["Sign"]["props"]["glow.brightness"] == 2, "also of sky, air and glow")
+    refused = dai.raw("scene.set", project=project, node="Heaven", props={"sky.away": "0.5:1,1,1;0:1,1,1"})
+    check("horizon up" in json.dumps(refused), "colours in the wrong order are refused: %s" % refused)
 
 
 def physics_checks(dai, check, project):
@@ -107,6 +152,11 @@ def physics_checks(dai, check, project):
     dai.ok("sim.step", ticks=240)
     dai.ok("script.eval", code='node.setNum(scene.find("Lake"), "water.waveStrength", 0.25)')
     waves = dai.ok("script.eval", code='node.getNum(scene.find("Lake"), "water.waveStrength")').get("value")
+    dai.ok("script.eval", code='node.setNum(scene.find("Sign"), "glow.brightness", 0.5);'
+                               'node.setVec(scene.find("Air"), "air.hazeColor", 1, 0, 0);'
+                               'node.setStr(scene.find("Heaven"), "sky.away", "0:1,1,1")')
+    glow = dai.ok("script.eval", code='node.getNum(scene.find("Sign"), "glow.brightness")').get("value")
+    check(glow == 0.5, "and the glow, the air and the sky: %s" % glow)
     check(waves == 0.25, "a behaviour reads and writes the water: %s" % waves)
     x, y, z = dai.ok("state.query", nodes=["Ball"])["nodes"][0]["pos"]
     dai.ok("sim.stop")
@@ -115,26 +165,34 @@ def physics_checks(dai, check, project):
 
 
 def picture_checks(dai, check, project, out, png_samples):
-    def shot(name, **args):
+    def shot(name, effects="quality=medium"):
         path = os.path.join(out, name + ".png")
-        dai.ok("render.shot", project=project, out=path, width=192, height=108, **args)
+        dai.ok("render.shot", project=project, out=path, width=192, height=108, effects=effects)
         return path
     whole = shot("land")
     _, _, seen = png_samples(whole)
     check(len(set(seen)) > 300, "the land shows more than a colour: %d" % len(set(seen)))
-    for node in ("Wood", "Lake", "Valley"):
+    for node in ("Wood", "Lake", "Valley", "Heaven", "Air"):
         dai.ok("scene.set", project=project, node=node, props={"renderer.enabled": 0})
         check(not filecmp.cmp(whole, shot("without_" + node), shallow=False), "%s is part of the picture" % node)
         dai.ok("scene.set", project=project, node=node, props={"renderer.enabled": 1})
+    for node, name, off, on in LOOKS:
+        dai.ok("scene.set", project=project, node=node, props={name: off})
+        check(not filecmp.cmp(whole, shot("no_" + name), shallow=False), "%s is seen" % name)
+        dai.ok("scene.set", project=project, node=node, props={name: on})
+    layers = shot("layers", "quality=high")
+    dai.ok("scene.set", project=project, node="Valley", props={"terrain.alpine": 1})
+    check(not filecmp.cmp(layers, shot("alpine", "quality=high"), shallow=False), "snowy rock is seen at high quality")
+    dai.ok("scene.set", project=project, node="Valley", props={"terrain.alpine": 0})
     check(filecmp.cmp(whole, shot("again"), shallow=False), "switched on again it is the same picture")
 
 
 def film_checks(dai, check, project, out):
-    def render(name, **args):
+    def render(name, film="lake.film", **args):
         folder = os.path.join(out, name)
-        dai.ok("film.render", project=project, film="lake.film", out=folder, samples=2, **args)
+        dai.ok("film.render", project=project, film=film, out=folder, samples=2, **args)
         return [os.path.join(folder, n) for n in sorted(os.listdir(folder)) if n.endswith(".png")]
-    for name, text in (("lake.film", FILM), ("checked.film", CHECKED)):
+    for name, text in (("lake.film", FILM), ("dawn.film", DAWN), ("checked.film", CHECKED)):
         with open(os.path.join(project, name), "w") as f:
             f.write(text)
     whole = render("whole")
@@ -142,6 +200,10 @@ def film_checks(dai, check, project, out):
           "the waves move in every picture, also between two ticks")
     part = render("part", **{"from": 0.75, "to": 0.8})
     check(len(part) >= 1 and filecmp.cmp(part[0], whole[18], shallow=False), "a jump shows the waves playing shows")
+    dawn = render("dawn", "dawn.film")
+    check(all(not filecmp.cmp(a, b, shallow=False) for a, b in zip(dawn, dawn[1:])), "tracks move the dawn in every picture")
+    part = render("dawn_part", "dawn.film", **{"from": 0.75, "to": 0.8})
+    check(len(part) >= 1 and filecmp.cmp(part[0], dawn[9], shallow=False), "and a jump into it shows what playing shows")
     found = dai.ok("film.check", project=project, film="checked.film").get("findings", [])
     kinds = {name: [f["kind"] for f in found if f["shot"] == name and f["kind"] in ("under", "inside")]
              for name in ("above", "buried", "sunk")}

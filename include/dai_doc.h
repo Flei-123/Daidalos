@@ -163,6 +163,8 @@ typedef struct dai_node_desc {
     float    camera_fov;        /* perspective: degrees, 0 -> 60                */
     float    camera_size;       /* orthographic: half the visible height in
                                    world units, 0 -> 5                         */
+    float    camera_shift;      /* moves the picture up behind the lens, in halves
+                                 * of its height: a high horizon, upright walls */
     float    camera_near;       /* clip planes in metres, 0 -> 0.1 and 500      */
     float    camera_far;
     char     camera_effects[192];   /* what dai_effects_parse() reads, e.g.
@@ -424,6 +426,17 @@ typedef struct dai_node_desc {
     char     terrain_weights[96];   /* .png, RGBA = layers 0..3; "" -> by slope,
                                        height above the water and chance         */
     float    terrain_detail;        /* metres drawn at full detail, 0 -> auto    */
+    /* Broken rock with snow on its ledges instead of the layers, at high quality
+     * and up (dai_alpine.h, which also says what 0 means here). */
+    int      terrain_alpine;
+    dai_vec3 terrain_rock_light;
+    dai_vec3 terrain_rock_dark;
+    dai_vec3 terrain_snow;
+    float    terrain_relief;
+    float    terrain_snow_from;     /* world height                              */
+    float    terrain_snow_full;
+    float    terrain_low_snow;
+    float    terrain_ledge;
 
     /* The first enabled water node counts. Its height is the water level. */
     int      water;
@@ -435,6 +448,7 @@ typedef struct dai_node_desc {
     float    water_wave_size;       /* metres per repeat                         */
     float    water_wave_strength;   /* 0 = a mirror                              */
     dai_vec3 water_flow;            /* metres per second, x and z                */
+    float    water_gusts;           /* 0..1, wind roughens it in patches          */
 
     /* Many copies of the model in `asset`: from a file of places, or by rule on
      * the terrain (without one on the node's own height). */
@@ -452,10 +466,62 @@ typedef struct dai_node_desc {
     int      scatter_seed;
     float    scatter_far;           /* metres from which a copy is a flat
                                        picture, 0 -> by its size in the picture  */
+
+    /* ---- Sky, Air: what is above and between the land (dai_sky.h, dai_air.h).
+     * The first enabled one of each counts. Both move with the time of the
+     * simulation. */
+
+    /* Colours are lists of "up:r,g,b" with ; between them: the sine of the height
+     * above the horizon, rising, and the radiance there. A photographed sky of
+     * the environment wins over it. */
+    int      sky;
+    char     sky_sunward[256];      /* where the horizon is brightest, "" -> from
+                                       fog_color up to sky of the environment    */
+    char     sky_away[256];         /* everywhere else, "" -> the same           */
+    dai_vec3 sky_toward;            /* where that place is, 0 -> below the sun   */
+    float    sky_glow_begins;       /* degrees beside it, 0 -> 37                */
+    float    sky_glow_full;         /* 0 -> 4                                    */
+    float    sky_clouds;            /* 0..1                                      */
+    dai_vec3 sky_cloud_low;         /* radiance of clouds near the horizon ...   */
+    float    sky_cloud_low_up;      /* ... below this sine of the height         */
+    dai_vec3 sky_cloud_high;
+    float    sky_cloud_high_up;     /* 0 -> 0.31                                 */
+    dai_vec3 sky_cloud_drift;       /* x and z per second, 1 = the clouds' height */
+    float    sky_cloud_change;      /* per second, how fast they change shape    */
+    float    sky_stars;
+    float    sky_stars_up;          /* they begin at this sine of the height     */
+
+    /* The node's height is where the environment's ground_fog begins. */
+    int      air;
+    float    air_haze;              /* per metre at height 0                     */
+    float    air_haze_height;       /* metres, 0 -> 1200                         */
+    dai_vec3 air_haze_color;
+    dai_vec3 air_sunward_color;     /* the same towards the sun, 0 -> one colour */
+    dai_vec3 air_toward;            /* where that is, 0 -> below the sun         */
+    float    air_banks;             /* 0..1, how much the fog lies in patches    */
+    float    air_bank_size;         /* metres, 0 -> 80                           */
+    dai_vec3 air_drift;             /* metres per second, x and z                */
+
+    /* ---- Glow: the node's model is edge-lit glass (dai_glow.h). Its solid parts
+     * glow, its transparent ones carry light at their bevels, and two lamps take
+     * the light into the scene. The model is a flat plate that faces +z. */
+    int      glow;
+    float    glow_brightness;       /* of all three                              */
+    dai_vec3 glow_body;             /* linear colour far from any edge           */
+    dai_vec3 glow_edge;             /* and at the outline; also of the lamps     */
+    float    glow_reach;            /* metres the edge shines in, 0 -> 3 % of it */
+    float    glow_sheet;            /* metres, height of the sheets it is made of */
+    float    glow_rim;              /* share of the brightness at the bevels     */
+    float    glow_front;            /* the lamps, times brighter than the glass  */
+    float    glow_back;
+    float    glow_size;             /* metres, side of a lamp, 0 -> the plate's  */
+    float    glow_range;            /* metres the lamps reach                    */
 } dai_node_desc;
 
-/* It is ground, water or a forest: nothing at the node itself. */
-static inline int dai_node_is_land(const dai_node_desc *r) { return r->terrain || r->water || r->scatter; }
+/* It is ground, water, a forest, the sky or the air: nothing at the node itself. */
+static inline int dai_node_is_land(const dai_node_desc *r) {
+    return r->terrain || r->water || r->scatter || r->sky || r->air;
+}
 
 /* What `blockout` holds. The numbers are the file format, so they never move -
  * a scene written today opens in a build that has learned a sixth shape. */

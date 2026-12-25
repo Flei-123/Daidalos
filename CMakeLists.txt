@@ -100,7 +100,7 @@ set(DAI_FONT_SOURCES src/dai_font.cpp src/font/cff.cpp src/font/cmap.cpp src/fon
 dai_test(test_font     tests/test_font.cpp ${DAI_FONT_SOURCES})
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
-dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp)
+dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatter_rules.cpp src/land/sky_stops.cpp src/game/glow_plate.cpp)
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp

@@ -1,6 +1,6 @@
-# Terrain, water and forests
+# Terrain, water, forests, sky and air
 
-Three kinds of node make a landscape. They are ordinary parts of a scene: the
+Five kinds of node make a landscape. They are ordinary parts of a scene: the
 scene file, `scene.add` / `scene.set`, behaviours (`node.setNum`, `setVec`,
 `setStr`) and film tracks (`<Node>.<property>`) all use the same names.
 
@@ -26,8 +26,8 @@ node 1
 end
 ```
 
-A land node shows nothing else and has no body of its own. The first enabled
-terrain and the first enabled water count, scatters can be many.
+A land node shows nothing else and has no body of its own. Of terrain, water, sky
+and air the first enabled one counts, scatters can be many.
 `renderer.enabled 0` takes one away.
 
 ## Terrain
@@ -42,6 +42,10 @@ The node stands in the middle of a square ground; rotation and scale do nothing.
 | `terrain.layers` | up to four `.daimat`, `;` between them: flat ground, steep rock, shore, patches. Of each count colour, base colour map, roughness and `triplanar_scale` as metres per repeat |
 | `terrain.weights` | RGBA `.png`, one channel per layer; empty = by slope, height above the water and chance |
 | `terrain.detail` | metres drawn at full detail, 0 = 96 samples |
+| `terrain.alpine` | 1 = broken rock with snow on its ledges instead of the layers, at `high` and `ultra` (docs/RENDERING.md) |
+| `terrain.rockLight`, `terrain.rockDark`, `terrain.snow` | its colours, linear; 0 = limestone, slate, white |
+| `terrain.relief`, `terrain.ledge` | how rugged (0 = 1), and how level a ledge must be to hold snow (0 = 0.92) |
+| `terrain.snowFrom`, `terrain.snowFull`, `terrain.lowSnow` | world heights between which the snow grows (both 0 = 180 and 520), and how much lies below, 0..1 |
 | `rigidbody.friction`, `rigidbody.surface` | of the ground |
 
 The physics collides with the triangles that are drawn, from the first tick and
@@ -66,6 +70,7 @@ metres, 0 = all of the terrain) limits it.
 | `water.deepAt`, `water.shoreFade` | metres of depth that reach the deep colour, and over which the shore fades in |
 | `water.waveSize`, `water.waveStrength` | metres per repeat; 0 = a mirror |
 | `water.flow` | `[x,0,z]` metres per second the waves drift |
+| `water.gusts` | 0..1, wind that roughens it in patches |
 
 Depth comes from the terrain below. The waves run on the time of the simulation:
 a film that jumps to a moment shows the waves that playing up to it shows, slow
@@ -103,6 +108,41 @@ from ray traced reflections (`ultra`); the mirror of the water shows them.
 Changing a scatter plants it again, which takes a moment: not for a track,
 except `renderer.enabled`.
 
+## Sky
+
+A sky of any hour with clouds that move, in the background and in reflections.
+`kind=sky`. A photographed sky of the environment (docs/LIGHTING.md) wins over it;
+sun and ambient light are set as usual.
+
+| Property | |
+|---|---|
+| `sky.sunward`, `sky.away` | colours above the brightest part of the horizon and everywhere else: `up:r,g,b;up:r,g,b`, at most ten, `up` the sine of the height above the horizon, rising, the colour linear radiance. Empty = from `fog_color` to `sky` of the environment; `sky.away` empty = the same as `sky.sunward` |
+| `sky.toward` | `[x,0,z]` where that part is, 0 = below the sun |
+| `sky.glowBegins`, `sky.glowFull` | degrees beside it, 0 = 37 and 4 |
+| `sky.clouds` | 0..1, how much of the sky they can cover |
+| `sky.cloudLow`, `sky.cloudLowUp` | colour of clouds near the horizon, below this `up` |
+| `sky.cloudHigh`, `sky.cloudHighUp` | and of the high ones |
+| `sky.cloudDrift`, `sky.cloudChange` | `[x,0,z]` per second, 1 = the clouds' height (0.004 is a calm morning), and how fast they change shape |
+| `sky.stars`, `sky.starsUp` | brightness, and the `up` they begin at |
+
+`sky_brightness` of the environment scales all of it.
+
+## Air
+
+Haze that sets one mountain off from the next, and mist in banks. `kind=air`; the
+height of the node is where the ground fog of the environment begins, so put it on
+the lake.
+
+| Property | |
+|---|---|
+| `air.haze` | per metre: a third of the light is left after 1 / haze metres |
+| `air.hazeHeight` | metres in which it falls to a third, 0 = 1200 |
+| `air.hazeColor`, `air.sunwardColor`, `air.toward` | radiance of haze that fills the view, towards the dawn (0 = the same), and where that is (0 = the sun) |
+| `air.banks`, `air.bankSize` | 0 = the ground fog is even .. 1 = in patches; metres from one to the next, 0 = 80 |
+| `air.drift` | `[x,0,z]` metres per second the banks wander |
+
+Clouds and banks run on the time of the simulation, like the waves.
+
 ## In a film
 
 ```
@@ -120,5 +160,6 @@ never an obstacle (`inside`).
 Example with a real lake, its mountains and 95 000 trees: `examples/valley`.
 
 In C: `dai_render_terrain`, `dai_render_water` (dai_render.h),
-`dai_render_scatter_create` (dai_scatter.h), `dai_world_set_terrain`
+`dai_render_scatter_create` (dai_scatter.h), `dai_render_alpine_ground`
+(dai_alpine.h), `dai_render_painted_sky` (dai_sky.h), `dai_render_air` (dai_air.h), `dai_world_set_terrain`
 (daidalos.h). The game session (`src/game/game_land.cpp`) calls them for a scene.

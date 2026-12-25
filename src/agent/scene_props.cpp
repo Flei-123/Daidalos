@@ -4,6 +4,7 @@
 
 #include "dai_effects.h"
 #include "dai_environment.h"
+#include "land/sky_stops.hpp"
 
 namespace {
 dai_doc *g_prop_doc = nullptr;   // what the table below reads and writes
@@ -19,6 +20,8 @@ Result wrong_type(const std::string &path, const char *expected) {
     return Result::fail(code::BAD_PARAM, "'" + path + "' takes " + expected);
 }
 
+bool is_sky_colors(const std::string &path) { return path == "sky.sunward" || path == "sky.away"; }
+
 // The scene file refuses to load with a text the renderer does not understand.
 Result check_text(const std::string &path, const std::string &text) {
     char error[256] = { 0 };
@@ -26,6 +29,13 @@ Result check_text(const std::string &path, const std::string &text) {
     if (understood && path == "camera.effects") {
         dai_effects effects{};
         understood = dai_effects_parse(text.c_str(), &effects, nullptr, error, sizeof(error));
+    } else if (understood && is_sky_colors(path)) {
+        dai_sky_stop stops[DAI_SKY_STOPS];
+        uint32_t count = 0;
+        std::string why;
+        understood = text.size() < sizeof(dai_node_desc::sky_sunward) &&
+                     dailand::read_sky_stops(text.c_str(), stops, &count, &why);
+        std::snprintf(error, sizeof(error), "%s", why.c_str());
     } else if (understood && path == "environment") {
         dai_environment env{};
         understood = text.size() < sizeof(dai_node_desc::environment) &&
@@ -69,7 +79,7 @@ Result set_property(dai_doc *doc, dai_node node, const std::string &path,
     case P_VEC: return set_vector(node, path, value);
     case P_STR:
         if (value->type != daijson::Value::STRING) return wrong_type(path, "a string");
-        if (path == "camera.effects" || path == "environment" || path == "rigidbody.surface") {
+        if (path == "camera.effects" || path == "environment" || is_sky_colors(path) || path == "rigidbody.surface") {
             Result understood = path == "rigidbody.surface" ? check_surface(value->string())
                                                             : check_text(path, value->string());
             if (!understood.ok) return understood;

@@ -1,6 +1,8 @@
 // The terrain as the renderer wants it.
 #include "game_state.hpp"
 
+#include "dai_alpine.h"
+
 namespace daigame {
 namespace {
 
@@ -52,6 +54,12 @@ void show_ground(const dai_node_desc &r, const LandRun &land) {
         log("terrain: %s", dai_render_last_error(state().renderer));
 }
 
+void show_rock(const dai_node_desc &r) {
+    const dai_alpine_ground rock{ r.terrain_rock_light, r.terrain_rock_dark, r.terrain_snow, r.terrain_relief,
+                                  r.terrain_snow_from, r.terrain_snow_full, r.terrain_low_snow, r.terrain_ledge };
+    dai_render_alpine_ground(state().renderer, r.terrain_alpine ? &rock : nullptr);
+}
+
 }  // namespace
 
 void apply_ground() {
@@ -65,6 +73,7 @@ void apply_ground() {
         g.ground.shown.clear();
         return;
     }
+    show_rock(r);
     const std::string look = look_of(r, land);
     if (g.ground.drawn && g.ground.shown == look) return;
     g.ground.drawn = true;

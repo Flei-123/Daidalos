@@ -60,7 +60,7 @@ std::string camera_under(const daigame::Camera &camera, float aspect) {
     const float reach = camera.near_plane, tall = reach * std::tan(camera.fov * PI / 360), wide = tall * aspect;
     std::vector<V> points{ eye };
     for (int corner = 0; corner < 4; ++corner) {
-        const float x = corner & 1 ? wide : -wide, y = corner & 2 ? tall : -tall;
+        const float x = corner & 1 ? wide : -wide, y = (camera.shift + (corner & 2 ? 1 : -1)) * tall;
         points.push_back({ eye.x + forward.x * reach + right.x * x + up.x * y,
                            eye.y + forward.y * reach + right.y * x + up.y * y,
                            eye.z + forward.z * reach + right.z * x + up.z * y });
@@ -85,7 +85,7 @@ Framing framing_of(const daigame::Camera &camera, float aspect, const std::strin
         const float depth = dot(d, forward);
         if (depth <= camera.near_plane) return false;
         *x = dot(d, right) / (depth * tan_h);
-        *y = dot(d, up) / (depth * tan_v);
+        *y = dot(d, up) / (depth * tan_v) - camera.shift;
         return true;
     };
     float cx = 0, cy = 0, low_x = 1e9f, high_x = -1e9f, low_y = 1e9f, high_y = -1e9f;

@@ -23,11 +23,13 @@ const char *motion_name(int motion) {
     return "static";
 }
 
-// The terrain, water or scatter of a node, by the names scene.set takes in props.
-const char *land_kind(const dai_node_desc &r) { return r.terrain ? "terrain" : r.water ? "water" : "scatter"; }
+const char *land_kind(const dai_node_desc &r) {
+    return r.terrain ? "terrain" : r.water ? "water" : r.sky ? "sky" : r.air ? "air" : "scatter";
+}
 
-Json land_props(const dai_node_desc &r) {
-    const std::string prefix = std::string(land_kind(r)) + ".";
+// One component of a node, by the names scene.set takes in props.
+Json component_props(const dai_node_desc &r, const std::string &component) {
+    const std::string prefix = component + ".";
     Json out = Json::object();
     for (const dainode::Field &f : dainode::kFields) {
         if (std::strncmp(f.property, prefix.c_str(), prefix.size()) != 0) continue;
@@ -52,6 +54,7 @@ void add_detail(Json &out, const dai_node_desc &r) {
         if (r.light_width > 0 || r.light_height > 0) out.set("width", r.light_width).set("height", r.light_height);
     }
     if (r.camera) out.set("fov", r.camera_fov);
+    if (r.camera_shift != 0) out.set("shift", r.camera_shift);
     if (r.camera_near > 0) out.set("near", r.camera_near);
     if (r.camera_far > 0) out.set("far", r.camera_far);
     if (r.environment[0]) out.set("environment", r.environment);
@@ -61,7 +64,8 @@ void add_detail(Json &out, const dai_node_desc &r) {
     if (r.materials[0] && !r.terrain) out.set("material", r.materials);
     if (r.asset[0]) out.set("asset", r.asset);
     if (r.text_on) out.set("text", r.text);
-    if (dai_node_is_land(&r)) out.set("props", land_props(r));
+    if (dai_node_is_land(&r)) out.set("props", component_props(r, land_kind(r)));
+    else if (r.glow) out.set("props", component_props(r, "glow"));
 }
 
 }  // namespace

@@ -188,6 +188,13 @@ dai_node_desc dai_node_desc_default(void) {
     d.scatter_largest = 1.2f;
     d.scatter_tint = 0.3f;
     d.scatter_seed = 1;
+    d.glow_brightness = 1.0f;
+    d.glow_body = { 0.0f, 0.34f, 0.90f };
+    d.glow_edge = { 0.11f, 0.56f, 1.25f };
+    d.glow_rim = 1.0f;
+    d.glow_front = 1.0f;
+    d.glow_back = 1.0f;
+    d.glow_range = 100.0f;
     return d;
 }
 

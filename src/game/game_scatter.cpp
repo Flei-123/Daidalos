@@ -65,12 +65,6 @@ std::vector<dai_scatter_place> places_from_file(const dai_node_desc &r, dai_vec3
     return {};
 }
 
-std::vector<dai_render_part> parts_of(const char *asset) {
-    std::vector<dai_render_part> parts(resolve_asset(asset, nullptr, 0, nullptr));
-    if (!parts.empty()) resolve_asset(asset, parts.data(), (uint32_t)parts.size(), nullptr);
-    return parts;
-}
-
 void measure(const std::vector<dai_scatter_place> &places, WornScatter *worn) {
     if (places.empty()) return;
     worn->lowest = worn->highest = places[0].position;
@@ -88,7 +82,7 @@ void release(WornScatter *worn) {
 }
 
 void dress(const dai_node_desc &r, dai_vec3 at, WornScatter *worn) {
-    const std::vector<dai_render_part> parts = parts_of(r.asset);
+    const std::vector<dai_render_part> parts = model_parts(r.asset);
     if (parts.empty()) {
         log("scatter '%s': no model '%s'", r.name, r.asset);
         return;
@@ -97,10 +91,13 @@ void dress(const dai_node_desc &r, dai_vec3 at, WornScatter *worn) {
     log("scatter '%s': %zu copies of %s", r.name, places.size(), r.asset);
     if (places.empty()) return;
     measure(places, worn);
-    const bool has_card = dailand::make_far_card(state().renderer, parts.data(), (uint32_t)parts.size(), &worn->card);
-    const dai_render_part far_part = worn->card.part(), shadow = worn->card.shadow();
-    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(),
-                              has_card ? &far_part : nullptr, has_card ? &shadow : nullptr, r.scatter_far };
+    dai_scatter_desc d{};
+    d.places = places.data();
+    d.count = (uint32_t)places.size();
+    d.parts = parts.data();
+    d.part_count = (uint32_t)parts.size();
+    d.far_distance = r.scatter_far;
+    if (dailand::make_far_card(state().renderer, parts.data(), (uint32_t)parts.size(), &worn->card)) worn->card.describe(&d);
     worn->handle = dai_render_scatter_create(state().renderer, &d);
     if (!worn->handle) log("scatter '%s': %s", r.name, dai_render_last_error(state().renderer));
 }

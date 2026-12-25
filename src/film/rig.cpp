@@ -107,6 +107,7 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
     if (values.number("lens", &lens) && lens > 0) camera.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / lens) * 180 / PI;
     values.number("fov", &camera.fov);
     values.number("roll", &camera.roll);
+    values.number("shift", &camera.shift);
     values.number("near", &camera.near_plane);
     values.number("far", &camera.far_plane);
     values.number("shake_rate", &rate);

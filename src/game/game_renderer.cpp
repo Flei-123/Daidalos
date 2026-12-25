@@ -59,6 +59,7 @@ void close_renderer() {
     release_reflections();
     release_sky();
     release_land();
+    release_glows();
     release_assets();
     if (g.ui) dai_ui_destroy(g.ui);
     if (g.font) dai_font_free(g.font);
@@ -81,6 +82,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_lights();
     apply_ground();
     apply_water(alpha);
+    apply_air(alpha);
     apply_scatters();
     g.times.lights += since_ms(&mark);
     // Shake moves the picture only, never a node: the simulation does not see it.
@@ -90,6 +92,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     shaken.look = dai_vec3{ camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z };
     dai_render_camera(g.renderer, shaken.eye, shaken.look, camera_up(shaken),
                       shaken.fov, shaken.near_plane, shaken.far_plane);
+    dai_render_lens_shift(g.renderer, 0, shaken.shift);
     // A model asset draws several parts per entity.
     g.instances.resize(std::max<size_t>(4096, dai_scene_count(g.scene) * 4));
     hide_posed_nodes();

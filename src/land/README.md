@@ -3,12 +3,13 @@
 Terrain and scattered models as data: read, asked and made into what the
 renderer takes. No scene, no game state; what the nodes mean is `docs/LAND.md`.
 Callers: `src/game/game_land.cpp` (which nodes, physics), `game_ground.cpp`,
-`game_scatter.cpp`.
+`game_scatter.cpp`, `game_air.cpp`.
 
 | File | |
 |---|---|
 | `heightmap.cpp` | heights and layer weights out of a file; height and steepness of the ground on the triangles that are drawn and collided with |
 | `scatter_rules.cpp` | places by rule or from a file |
+| `sky_stops.cpp` | the colours of a painted sky as text |
 | `far_card.cpp`, `card_drawing.cpp` | the far stage of a model: drawn on the CPU from three sides into one cut out picture with normals, stood up as ten triangles |
 
 Drawing is the renderer's: `src/rhi_vulkan_terrain.cpp`, `rhi_vulkan_water.cpp`,

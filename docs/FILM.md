@@ -75,6 +75,7 @@ run over the whole film.
 | `cam.focus` | metres or `@Node`: that is sharp, the rest blurs |
 | `cam.orbit/angle/radius/height` | circle around a point |
 | `cam.shake`, `cam.shake_rate`, `cam.seed` | hand held, metres |
+| `cam.shift` | moves the picture up behind the lens, in halves of its height: a high horizon with upright walls |
 | `cam.roll`, `cam.near`, `cam.far` | tilt in degrees, clip planes (0.1 / 500) |
 
 **Beats**: `pulse <target> <amount> <times | on <mark> | every=1beat> [decay= attack=]`

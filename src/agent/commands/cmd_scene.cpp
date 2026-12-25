@@ -17,7 +17,8 @@ const Kind KINDS[] = {
     { "camera", DAI_SHAPE_BOX, false },       { "light", DAI_SHAPE_BOX, false },
     { "empty", DAI_SHAPE_BOX, false },        { "reflection", DAI_SHAPE_BOX, false },
     { "terrain", DAI_SHAPE_BOX, true },       { "water", DAI_SHAPE_BOX, true },
-    { "scatter", DAI_SHAPE_BOX, true },
+    { "scatter", DAI_SHAPE_BOX, true },       { "sky", DAI_SHAPE_BOX, true },
+    { "air", DAI_SHAPE_BOX, true },
 };
 
 const Kind *find_kind(const std::string &name) {
@@ -128,6 +129,8 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
     r->terrain = name == "terrain";
     r->water = name == "water";
     r->scatter = name == "scatter";
+    r->sky = name == "sky";
+    r->air = name == "air";
     if (dai_node_is_land(r)) r->no_body = 1;
     if (name == "reflection") r->reflection_box = dai_vec3{ 1, 1, 1 };
     if (name == "light") {
@@ -251,7 +254,7 @@ void register_scene_commands() {
                            { "name", STRING, true, "node name" },
                            { "kind", STRING, false,
                              "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), "
-                             "terrain, water, scatter (docs/LAND.md: say the rest in props), empty" },
+                             "terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), empty" },
                            { "light", STRING, false, "kind=light: point (default), spot, area (a rectangle), sun" },
                            { "intensity", NUMBER, false, "kind=light: brightness" },
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),

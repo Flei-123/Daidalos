@@ -10,7 +10,7 @@
 namespace daifilm {
 namespace {
 
-const char *const CAMERA_NAMES[] = { "eye", "target", "fov", "lens", "roll", "focus", "near", "far",
+const char *const CAMERA_NAMES[] = { "eye", "target", "fov", "lens", "roll", "shift", "focus", "near", "far",
                                      "shake", "shake_rate", "seed", "orbit", "angle", "radius", "height" };
 
 bool one_of(const std::string &name, const char *const *list, size_t n) {

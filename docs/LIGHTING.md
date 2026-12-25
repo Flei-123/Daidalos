@@ -60,16 +60,28 @@ throws softer shadows. Highlights have the lamp's shape, sharp or blurred by
 
 ## Glass that glows (`include/dai_glow.h`)
 
-Edge-lit glass is two meshes: a core with an emissive map from `dai_glow_map()`,
-bright along its outline, and a clear shell around it whose `emissive_rim` lets
-light out where it bends. `dai_glow_lamps()` gives the two area lamps that carry the
-light into the surroundings. They are computed from the same glow the material
-shows, so a piece that lights up also lights water, mist and snow. Update both
-every frame to animate it.
+A node with `glow.enabled 1` wears its model as edge-lit glass. The model is flat
+and faces +z; its solid parts become the glowing cores, bright along their outline,
+its see-through parts the shells that let light out where they bend. Two area lamps
+carry the light in front and behind, from the same brightness: a piece that lights
+up also lights water, mist and snow. A track on `<Node>.glow.brightness` animates it.
+
+| Property | |
+|---|---|
+| `glow.brightness` | 1 = as the colours say, 0 = off |
+| `glow.body`, `glow.edge` | linear colour of the surface and along the outline; the lamps have the latter |
+| `glow.reach`, `glow.sheet` | metres the light of the outline reaches inwards, and width of the sheet of light beside it; 0 = a share of the size |
+| `glow.rim` | the shell's bevels compared to the core |
+| `glow.front`, `glow.back` | strength of the two lamps, 0 = none |
+| `glow.size`, `glow.range` | side of the lamps (0 = from the area of the front) and how far they reach, metres |
+
+`node.asset` may name several objects of one file, `mark.glb#left,left_core`: one node
+per piece that lights up alone. Reflection probes are taken without glowing nodes.
+Example: `examples/lake`. In C: `dai_glow_map()`, `dai_glow_lamps()` and `emissive_rim`.
 
 ## Dawn: painted sky and air (`dai_sky.h`, `dai_air.h`)
 
-`dai_render_painted_sky` paints the sky from colour stops by height, one set towards
+Nodes of the kinds `sky` and `air` (docs/LAND.md). In C, `dai_render_painted_sky` paints the sky from colour stops by height, one set towards
 the sun and one for the rest, with streaks of cloud lit from below and stars.
 `dai_render_air` adds what lies between mountains: haze that is thinner high up and
 warmer towards the sun, and mist that lies in drifting banks from `fog_level` up

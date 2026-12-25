@@ -7,11 +7,15 @@
 //   [3] the ground answers on the triangles the physics collides with
 //   [4] rules give the same places again and keep to slope, height and water
 //   [5] a file of places, and what is wrong with a bad one
+//   [6] the colours of a painted sky as text
+//   [7] the outline of a plate that glows, read from its triangles
 
 #include "daidalos.h"
 #include "dai_node_fields.h"
+#include "game/glow_plate.hpp"
 #include "land/heightmap.hpp"
 #include "land/scatter_rules.hpp"
+#include "land/sky_stops.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -216,12 +220,60 @@ static void check_places() {
     CHECK(!read_places(bad.c_str(), bad.size(), {}, 0, &places, &error) && error.find("line 2") == 0, "%s", error.c_str());
 }
 
+static void check_sky() {
+    std::printf("[6] sky colours\n");
+    dai_sky_stop stops[DAI_SKY_STOPS];
+    uint32_t count = 0;
+    std::string error;
+    CHECK(read_sky_stops("0:1,0.5,0.25;0.3:0,0,2", stops, &count, &error) && count == 2, "%s", error.c_str());
+    CHECK(stops[0].color.y == 0.5f && stops[1].up == 0.3f && stops[1].color.z == 2, "values");
+    CHECK(read_sky_stops("", stops, &count, &error) && count == 0, "nothing is no colour");
+    for (const char *bad : { "0:1,2", "0.4:1,1,1;0.1:1,1,1", "0:1,1,1;blue", "0:1,1,1,1" })
+        CHECK(!read_sky_stops(bad, stops, &count, &error) && !error.empty(), "'%s' was taken", bad);
+    std::string many;
+    for (int i = 0; i <= DAI_SKY_STOPS; ++i) many += (i ? ";0." : "0.") + std::to_string(10 + i) + ":1,1,1";
+    CHECK(!read_sky_stops(many.c_str(), stops, &count, &error), "more colours than fit");
+}
+
+// An L with a hole, 0.5 deep, its front at z = 1: two triangles per cell, no
+// vertex shared.
+static void add_front(float x, float y, float z, bool front, std::vector<dai_vec3> *points, std::vector<uint32_t> *indices) {
+    const dai_vec3 at[4] = { { x, y, z }, { x + 1, y, z }, { x + 1, y + 1, z }, { x, y + 1, z } };
+    for (int k : { 0, 1, 2, 0, 2, 3 }) {
+        indices->push_back((uint32_t)points->size());
+        points->push_back(at[front ? k : 3 - k]);
+    }
+}
+
+static void check_glow_plate() {
+    std::printf("[7] glowing plate\n");
+    std::vector<dai_vec3> points;
+    std::vector<uint32_t> indices;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 3; ++x) {
+            if (x == 1 && y == 1) continue;
+            add_front((float)x, (float)y, 1.0f, true, &points, &indices);
+            add_front((float)x, (float)y, 0.5f, false, &points, &indices);
+        }
+    add_front(3, 0, 1.0f, true, &points, &indices);
+    daigame::GlowPlate plate;
+    CHECK(daigame::read_glow_plate(points, indices, &plate), "not read");
+    CHECK(std::fabs(plate.area - 16) < 1e-3f, "the hole is not part of the outline: area %g", (double)plate.area);
+    CHECK(plate.extent == 5 && plate.depth == 0.5f, "size %g, depth %g", (double)plate.extent, (double)plate.depth);
+    CHECK(plate.middle.x == 2 && plate.middle.y == 2.5f && plate.middle.z == 0.75f, "middle");
+    std::vector<dai_vec3> away = points;
+    for (dai_vec3 &p : away) p = dai_vec3{ p.z, p.y, p.x };
+    CHECK(!daigame::read_glow_plate(away, indices, &plate), "a plate that faces +x has no front here");
+}
+
 int main() {
     check_fields();
     check_heights();
     check_ground();
     check_rules();
     check_places();
+    check_sky();
+    check_glow_plate();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
