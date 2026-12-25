@@ -232,7 +232,7 @@ action daidalos.scene_add write "Adds a node and saves the scene. Returns its id
   arg project string optional "project directory (default: DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
   arg name string required "node name"
-  arg kind string optional "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter (docs/LAND.md: say the rest in props), empty"
+  arg kind string optional "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), empty"
   arg light string optional "kind=light: point (default), spot, area (a rectangle), sun"
   arg intensity string optional "kind=light: brightness (a decimal number)"
   arg range string optional "kind=light: reach in metres (a decimal number)"

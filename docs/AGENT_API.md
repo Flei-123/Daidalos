@@ -291,7 +291,7 @@ Adds a node and saves the scene. Returns its id.
 - `project` (string): project directory (default: DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `name*` (string): node name
-- `kind` (string): box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter (docs/LAND.md: say the rest in props), empty
+- `kind` (string): box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), empty
 - `light` (string): kind=light: point (default), spot, area (a rectangle), sun
 - `intensity` (number): kind=light: brightness
 - `range` (number): kind=light: reach in metres
