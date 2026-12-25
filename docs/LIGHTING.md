@@ -58,6 +58,25 @@ throws softer shadows. Highlights have the lamp's shape, sharp or blurred by
   a unit here is 10 of its units, P / pi^2 at equal units.
 - `light.bake` samples the whole rectangle.
 
+## Glass that glows (`include/dai_glow.h`)
+
+Edge-lit glass is two meshes: a core with an emissive map from `dai_glow_map()`,
+bright along its outline, and a clear shell around it whose `emissive_rim` lets
+light out where it bends. `dai_glow_lamps()` gives the two area lamps that carry the
+light into the surroundings. They are computed from the same glow the material
+shows, so a piece that lights up also lights water, mist and snow. Update both
+every frame to animate it.
+
+## Dawn: painted sky and air (`dai_sky.h`, `dai_air.h`)
+
+`dai_render_painted_sky` paints the sky from colour stops by height, one set towards
+the sun and one for the rest, with streaks of cloud lit from below and stars.
+`dai_render_air` adds what lies between mountains: haze that is thinner high up and
+warmer towards the sun, and mist that lies in drifting banks from `fog_level` up
+(`dai_render_ground_fog` gives its density and height). Lamps light the mist, also in
+what water mirrors. Clouds, mist and waves depend on the `time` they are given and
+nothing else: a film can jump to any moment (`tests/test_landscape.cpp`).
+
 ## Fog, rain, wet ground
 
     environment: "fog=0.006 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6"
@@ -143,5 +162,5 @@ scale. Then comes `exposure`, then the one tone mapping pass.
 `src/rhi_vulkan_reflection_probes.cpp`, `_filter.cpp`, `src/rhi_vulkan_area_lamps.cpp`, `src/rhi_vulkan_rays.cpp`,
 `src/light/photo_sky.cpp`, `src/game/game_sky.cpp`, `src/rhi_vulkan_sky.cpp`,
 `shaders/include/baked_light.glsl`, `reflection_probes.glsl`, `sky.glsl`, `area_lamps.glsl`, `rays.glsl`.
-Tests: `test_light_bake`, `test_area_lamps`, `test_rays`, `test_baked_light`, `test_reflection_probes`, `test_sky`,
+Tests: `test_light_bake`, `test_area_lamps`, `test_glow`, `test_landscape`, `test_rays`, `test_baked_light`, `test_reflection_probes`, `test_sky`,
 `tests/agent_light.py`.

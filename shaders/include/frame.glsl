@@ -1,4 +1,6 @@
 // Per frame, per view uniforms. Mirrors FrameUBO in src/rhi_vulkan.hpp.
+const int SKY_STOPS = 10;     // DAI_SKY_STOPS
+
 layout(set = 0, binding = 0) uniform Frame {
     mat4 viewproj;
     mat4 invviewproj;
@@ -10,7 +12,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 ground_color;    // rgb, w = fog density
     vec4 fog_color;
     vec4 cam_pos;         // xyz, w = shadows enabled (2 = shadow debug)
-    vec4 cam_right;
+    vec4 cam_right;       // xyz, w = height at which the view begins: in a mirrored one that of the water
     vec4 cam_up;
     vec4 quality;         // x = shadow filter radius, y = water ray march steps,
                           // z = 1 when a planar reflection was rendered, w = which of the noise patterns to use
@@ -26,6 +28,20 @@ layout(set = 0, binding = 0) uniform Frame {
     mat4 reproject;           // clip space of this frame -> clip space of the last one
     vec4 rays;                // x = strength of traced reflections, y = 1 when there is a sky,
                               // z = metres a pixel is wide at one metre, w = rays per pixel and picture
+    // include/dai_air.h, read with AIR only
+    vec4 haze;                // rgb, w = density at height 0
+    vec4 haze_sunward;        // rgb towards the bright horizon, w = 1 / metres in which it falls to a third
+    vec4 haze_from;           // xyz = that direction, w = cosine at which its colour begins
+    vec4 mist;                // x = level of the ground fog, y = how much it lies in banks, z = 1 / their size
+    vec4 mist_drift;          // xy = metres moved along x and z, z = how far the banks have changed
+    // dai_render_painted_sky(), read with PAINTED_SKY only
+    vec4 sky_sunward[SKY_STOPS];    // rgb, w = sine of the height above the horizon
+    vec4 sky_away[SKY_STOPS];
+    vec4 sky_glow;            // xz = towards the bright horizon, y, w = cosines at which it begins and is full
+    vec4 sky_stars;           // x = brightness, y = height where they begin, z = 1 / height in which they reach it
+    vec4 cloud_low;           // rgb of clouds at the height w
+    vec4 cloud_high;
+    vec4 cloud_shape;         // x = cover, yz = where the wind has moved them, w = how far they have changed
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the spots,

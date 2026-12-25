@@ -19,12 +19,18 @@ float aspect_of(const dai_renderer *r, const float *clip) {
     return w / h;
 }
 
-void set_camera_fields(FrameUBO *u, const Mat4 &view, const Mat4 &viewproj, const float *eye) {
+const float AT_THE_EYE = -1e9f;
+
+// `begins` is the height at which the view begins: that of the water when the eye is
+// the mirrored one below it.
+void set_camera_fields(FrameUBO *u, const Mat4 &view, const Mat4 &viewproj, const float *eye,
+                       float begins = AT_THE_EYE) {
     u->viewproj = viewproj;
     if (!mat_invert(viewproj, &u->invviewproj)) u->invviewproj = mat_identity();
     for (int i = 0; i < 3; ++i) u->cam_pos[i] = eye[i];
     // billboard basis: the view matrix rows are the camera axes in world space
     u->cam_right[0] = view.m[0]; u->cam_right[1] = view.m[4]; u->cam_right[2] = view.m[8];
+    u->cam_right[3] = begins;
     u->cam_up[0] = view.m[1];    u->cam_up[1] = view.m[5];    u->cam_up[2] = view.m[9];
 }
 
@@ -60,6 +66,8 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     vk_baked_light_uniforms(r, &u);
     vk_reflection_probes_uniforms(r, &u);
     vk_sky_uniforms(r, &u);
+    vk_painted_sky_uniforms(r, &u);
+    vk_air_uniforms(r, &u);
     vk_rays_uniforms(r, &u);
     if (u.cam_pos[3] > 0.0f && std::getenv("DAI_DEBUG_SHADOW")) u.cam_pos[3] = 2.0f;
     return u;
@@ -70,10 +78,14 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
 float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
 
 Mat4 vk_camera_projection(const dai_renderer *r, float aspect) {
-    return r->ortho_size > 0.0f
-        ? mat_ortho(-r->ortho_size * aspect, r->ortho_size * aspect,
-                    -r->ortho_size, r->ortho_size, r->znear, r->zfar)
-        : mat_perspective(r->fov, aspect, r->znear, r->zfar);
+    if (r->ortho_size > 0.0f)
+        return mat_ortho(-r->ortho_size * aspect, r->ortho_size * aspect,
+                         -r->ortho_size, r->ortho_size, r->znear, r->zfar);
+    Mat4 proj = mat_perspective(r->fov, aspect, r->znear, r->zfar);
+    // a view further right moves the picture left; clip space y points down
+    proj.m[8] += r->lens_shift[0];
+    proj.m[9] -= r->lens_shift[1];
+    return proj;
 }
 
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
@@ -92,7 +104,7 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
     std::memcpy(r->frame->ubo.mapped, &u, sizeof(u));
     if (mirror) {
         FrameUBO m = u;
-        set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye);
+        set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye, r->water_desc.level);
         if (!mat_invert(mirror->ray_viewproj, &m.invviewproj)) m.invviewproj = mat_identity();
         std::memcpy((char *)r->frame->ubo.mapped + DAI_UBO_REFLECTION * r->ubo_stride, &m, sizeof(m));
     }

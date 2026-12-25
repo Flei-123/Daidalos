@@ -187,6 +187,7 @@ if [ -f /usr/include/vulkan/vulkan.h ]; then
 Jwait
     echo "-- renderer: vulkan 1.3"
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_terrain_lod.cpp -o build/dai_terrain_lod.o
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_glow.cpp -o build/dai_glow.o
     # Every renderer source except the window backends, of which one is chosen
     # below. build_win.sh and CMakeLists.txt collect them the same way.
     RHI_OBJS=""
@@ -299,7 +300,7 @@ Jwait
 Jwait
     rm -f build/libdaidalos_vk.a
     ar rcs build/libdaidalos_vk.a $RHI_OBJS build/textures/*.o \
-           build/dai_terrain_lod.o \
+           build/dai_terrain_lod.o build/dai_glow.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
            build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/font_*.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \
@@ -549,6 +550,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_rays.cpp $VKLIBS -o build/test_rays
     J $CXX $FLAGS $ARCH -Iinclude tests/test_area_lamps.cpp $VKLIBS -o build/test_area_lamps
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glass.cpp $VKLIBS -o build/test_glass
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_glow.cpp $VKLIBS -o build/test_glow
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
     J $CXX $FLAGS $ARCH -Iinclude tests/test_weather.cpp $VKLIBS -o build/test_weather
@@ -641,6 +644,8 @@ if [ "$VK_OK" = "1" ]; then
         tools/gorge/gorge_meshes.cpp src/land/{heightmap,scatter_rules}.cpp $VKLIBS -o build/gorge_shot
     # The hall: what the render effects do and cost, tools/hall/README.md.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/hall/*.cpp $VKLIBS -o build/hall_shot
+    # The lake at dawn: water, mist, glowing glass and snowy rock, tools/lake/README.md.
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tools/lake/*.cpp $VKLIBS -o build/lake_shot
     # The fracture baker needs no renderer: it reads geometry, cuts it and
     # writes geometry. Linking the Vulkan half in would make a build tool
     # depend on a GPU driver being present.

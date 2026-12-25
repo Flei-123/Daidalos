@@ -163,13 +163,19 @@ void bind_view(dai_renderer *r, uint32_t ubo_offset) {
 // Everything the water mirrors. false = the mirrored targets are unavailable.
 bool record_mirror(dai_renderer *r, const DrawList &draws) {
     if (!vk_reflection_begin(r)) return false;
+    // Mirrors within the mirrored scene are lost in the waves, but there is no depth
+    // pass here: every leaf of a forest would send its rays, seen or not.
+    const uint32_t scene_pass = r->scene_pass;
+    r->scene_pass &= ~SCENE_RAYS;
     uint32_t dyn = DAI_UBO_REFLECTION * r->ubo_stride;
     bind_view(r, dyn);
     vk_terrain_draw(r, TerrainView::Reflection, -1, dyn);
     bind_view(r, dyn);
     draw_meshes(r, r->pipe_mesh, draws.mirror);
     draw_sky(r);
+    draw_meshes(r, r->pipe_glass, draws.mirror_glass);
     draw_particles(r);
+    r->scene_pass = scene_pass;
     vk_reflection_end(r);
     return true;
 }
@@ -308,7 +314,9 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
-                  | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0);
+                  | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
+                  | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
+                  | (vk_alpine_ground_active(r) ? SCENE_ALPINE : 0);
     if (vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
@@ -325,7 +333,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         vk_timing_mark(r, "mirror");
     }
     // after the mirrored targets exist, so the surface can be pointed at them
-    bool water_ready = vk_water_prepare(r);
+    bool water_ready = vk_water_prepare(r, mirrored ? &mirror : nullptr);
     record_scene(r, draws, mirrored);
     vk_timing_mark(r, "scene");
     record_picture(r);

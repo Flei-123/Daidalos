@@ -163,9 +163,11 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     const Frustum frustum(*mirror);
     std::vector<uint32_t> mirrored;
     for (uint32_t i = 0; i < count; ++i)
-        if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])) && !is_glass(r, inst[i]))
+        if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             mirrored.push_back(i);
+    const std::vector<uint32_t> mirrored_glass = take_glass(r, inst, &mirrored);
     append_sorted(r, inst, drawn, mirrored, &out->mirror, &written);
     vk_scatter_append(r, scattered.mirror, &out->mirror, &written);
+    append(r, inst, drawn, mirrored_glass, &out->mirror_glass, &written);
     return true;
 }

@@ -1,8 +1,9 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 // Fresnel blend between the water's own colour and what it mirrors. Depth is
-// read from the terrain's heightmap, so there is no depth buffer read and no
-// extra pass.
+// read from the terrain's heightmap, so there is no depth buffer read. With
+// FINE_WATER it shows the mirrored pass, broken up by waves (include/waves.glsl,
+// include/water_mirror.glsl); without, two scrolling maps and the sky.
 
 layout(location = 0) in vec3 vWorld;
 
@@ -12,14 +13,14 @@ layout(location = 0) in vec3 vWorld;
 #include "include/water.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uRipples;
-layout(set = 1, binding = 1) uniform sampler2D uMirror;
 layout(set = 1, binding = 2) uniform sampler2D uHeight;
 layout(set = 1, binding = 3) uniform sampler2D uWeights;
 
-layout(push_constant) uniform Push {
-    vec4 view;       // viewport x, y, width, height
-    vec4 mirror;     // mirror texture width, height, 1 = sample it
-} P;
+layout(constant_id = 13) const bool FINE_WATER = false;     // set per pipeline, see ScenePassBits
+
+#include "include/air_light.glsl"
+#include "include/waves.glsl"
+#include "include/water_mirror.glsl"
 
 layout(location = 0) out vec4 outColor;
 
@@ -31,16 +32,17 @@ float ground_height(vec2 xz) {
     return textureLod(uHeight, ground_uv(xz), 0.0).r * W.heights.y + W.heights.x;
 }
 
-vec3 ripple_normal(float distance_to_eye) {
+vec2 mapped_slope(float distance_to_eye) {
     vec2 uv = vWorld.xz * W.surface.w;
     vec2 a = texture(uRipples, uv + W.motion.xy).xy * 2.0 - 1.0;
     // motion is kept modulo one repeat, so only whole multiples of it may be used
     vec2 b = texture(uRipples, uv.yx * 0.43 - W.motion.xy + 0.37).xy * 2.0 - 1.0;
     // ripples smaller than a pixel only sparkle: calm them with distance
     float strength = W.motion.z / (1.0 + distance_to_eye * 0.012);
-    vec2 slope = (a + b) * strength;
-    return normalize(vec3(slope.x, 1.0, slope.y));
+    return (a + b) * strength;
 }
+
+vec3 ripple_normal(vec2 slope) { return normalize(vec3(slope.x, 1.0, slope.y)); }
 
 // What the terrain looks like where a mirrored ray meets it.
 vec3 ground_radiance(vec3 at) {
@@ -74,20 +76,27 @@ vec3 march_reflection(vec3 dir) {
     return sky_radiance(dir);
 }
 
-vec3 reflection(vec3 V, vec3 N) {
+// Light the water mirrors towards `V` (rgb), and the share it mirrors of any (a).
+vec4 simple_reflection(vec3 V, vec3 N) {
     vec3 dir = reflect(-V, N);
     dir.y = max(dir.y, 0.015);      // a ripple must not reflect the lake bed
-    if (P.mirror.z < 0.5) return march_reflection(normalize(dir));
-    // the mirrored pass was drawn upside down within the view
-    vec2 local = gl_FragCoord.xy - P.view.xy;
-    vec2 pixel = vec2(local.x, P.view.w - local.y) + P.view.xy + N.xz * vec2(90.0, 60.0);
-    return texture(uMirror, pixel * 0.5 / P.mirror.xy).rgb;
+    float share = F_Schlick(vec3(0.02), max(dot(N, V), 0.0)).x;
+    return vec4(march_reflection(normalize(dir)) * share, share);
+}
+
+vec4 fine_reflection(vec3 V, float away) {
+    if (W.drift.w > 0.5) {      // the host's own ripples
+        Waves mapped = Waves(-mapped_slope(away), vec2(0.0), mat2(1.0));
+        return lake_reflection(V, mapped);
+    }
+    float width = F.rays.z * away;
+    vec2 ahead = normalize(V.xz + vec2(1e-6, 0.0));
+    return lake_reflection(V, waves_at(vWorld.xz, ahead, width, width / max(V.y, 1e-3)));
 }
 
 void main() {
     float away = length(F.cam_pos.xyz - vWorld);
     vec3 V = (F.cam_pos.xyz - vWorld) / away;
-    vec3 N = ripple_normal(away);
 
     float depth = W.shallow.w > 0.5 ? W.surface.x - ground_height(vWorld.xz) : W.surface.y;
     if (depth <= 0.0) discard;
@@ -98,16 +107,15 @@ void main() {
     float shadow = shadow_factor(vWorld, vec3(0.0, 1.0, 0.0), max(normalize(F.sun_dir.xyz).y, 0.0));
     vec3 body = mix(W.shallow.rgb, W.deep.rgb, deepness) * (sun * shadow + F.sky_color.rgb * F.sky_color.w);
 
-    float fresnel = F_Schlick(vec3(0.02), max(dot(N, V), 0.0)).x;
-    vec3 mirrored = reflection(V, N);
-    // the sun's path on the water goes dark inside a shadow
-    mirrored = mix(mirrored, min(mirrored, F.fog_color.rgb), 1.0 - shadow);
+    vec4 mirrored = FINE_WATER ? fine_reflection(V, away) : simple_reflection(V, ripple_normal(mapped_slope(away)));
+    // the sun's path on the water goes dark inside a shadow; a painted sky has no sun
+    if (!PAINTED_SKY) mirrored.rgb = mix(mirrored.rgb, min(mirrored.rgb, F.fog_color.rgb * mirrored.a), 1.0 - shadow);
 
     float edge = smoothstep(0.0, W.surface.z, depth);
     // shallow water lets the bed through; the reflection stays on top
     float body_alpha = edge * mix(0.45, 0.96, deepness);
-    float shine = fresnel * edge;
-    vec3 color = body * body_alpha * (1.0 - shine) + mirrored * shine;
+    float shine = mirrored.a * edge;
+    vec3 color = body * body_alpha * (1.0 - shine) + mirrored.rgb * edge;
     float alpha = 1.0 - (1.0 - body_alpha) * (1.0 - shine);
 
     // a broken line of foam where the water meets the ground

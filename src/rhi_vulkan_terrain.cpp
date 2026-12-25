@@ -22,6 +22,7 @@ struct TerrainUBO {
     float range[4];
     float layer[DAI_TERRAIN_LAYERS][4];
     float tiles[4];
+    AlpineValues alpine;
 };
 
 struct TerrainPush {
@@ -123,7 +124,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
     s.cull = VK_CULL_MODE_BACK_BIT;
     s.color = r->hdr_format;
     t->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_WET | SCENE_HAZE |
-                                             SCENE_AREA_LAMPS);
+                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_ALPINE);
     if (!t->pipe) return false;
     s.frag = nullptr;
     s.cull = VK_CULL_MODE_NONE;
@@ -242,6 +243,7 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
     dai_terrain *t = r->terrain;
     if (!t) return true;
     t->params.range[3] = finest_range(r, t);
+    t->params.alpine = vk_alpine_ground_values(r);
     std::memcpy(t->ubo[r->slot].mapped, &t->params, sizeof(TerrainUBO));
 
     Frustum cam(camera), refl(reflection ? *reflection : camera);

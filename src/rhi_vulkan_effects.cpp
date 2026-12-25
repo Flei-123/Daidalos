@@ -60,6 +60,8 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "bloom_up.frag.spv", r->hdr_format },
         { "light_shafts.frag.spv", r->hdr_format },
         { "noise_blur.frag.spv", r->hdr_format },
+        { "surface_effects.frag.spv", r->hdr_format, SCENE_AIR },
+        { "light_shafts.frag.spv", r->hdr_format, SCENE_AIR },
     };
     for (int i = 0; i < PASS_COUNT; ++i) {
         PipelineSpec s;
@@ -190,7 +192,7 @@ void record_occlusion(dai_renderer *r) {
 
 void record_shafts(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
-    EffectRun trace{ PASS_SHAFTS, &e->shafts_raw };
+    EffectRun trace{ r->air_on ? PASS_SHAFTS_AIR : PASS_SHAFTS, &e->shafts_raw };
     trace.divisor = 2;
     trace.inputs[0] = vk_effects_depth(r);
     trace.push.settings[0] = r->active.shaft_strength;
@@ -205,7 +207,7 @@ void record_shafts(dai_renderer *r) {
 
 EffectRun surface_run(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
-    EffectRun run{ PASS_SURFACE, nullptr };
+    EffectRun run{ r->air_on ? PASS_SURFACE_AIR : PASS_SURFACE, nullptr };
     run.inputs[1] = vk_effects_depth(r);
     if (has_occlusion(r->active)) {
         run.inputs[2] = e->occlusion.view;

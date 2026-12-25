@@ -1,8 +1,11 @@
 #ifndef SKY_GLSL
 #define SKY_GLSL     // lighting.glsl brings it in, and passes without lighting use it too
-// The sky along a view ray, painted or photographed. Shared by the sky pass and everything
+// The sky along a view ray: a plain gradient, painted in detail, or photographed. Shared by the sky pass and everything
 // that reflects it. Needs include/frame.glsl first.
 
+#include "painted_sky.glsl"
+
+layout(constant_id = 11) const bool PAINTED_SKY = false;    // set per pipeline, see ScenePassBits
 layout(set = 0, binding = 11) uniform sampler2D uSkyPicture;    // longitude, latitude
 
 vec3 photographed_sky(vec3 dir, bool with_sun) {
@@ -17,6 +20,7 @@ vec3 photographed_sky(vec3 dir, bool with_sun) {
 // of it already.
 vec3 sky_radiance(vec3 dir, bool with_sun) {
     if (F.sky_picture.x > 0.0) return photographed_sky(dir, with_sun);
+    if (PAINTED_SKY) return painted_sky(dir);
     float up = dir.y;
     vec3 zenith  = F.sky_color.rgb;
     vec3 horizon = F.fog_color.rgb;

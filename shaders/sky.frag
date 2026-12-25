@@ -19,5 +19,6 @@ void main() {
     vec4 near = F.invviewproj * vec4(vNdc, 0.0, 1.0);
     vec3 dir  = normalize(far.xyz / far.w - near.xyz / near.w);
 
-    outColor = vec4(mix(F.fog_color.rgb, sky_radiance(dir), exp(-ground_fog_depth(dir, HORIZON))), 1.0);
+    float clear = exp(-ground_fog_depth(view_begins(F.cam_pos.xyz + dir * HORIZON), dir, HORIZON));
+    outColor = vec4(mix(F.fog_color.rgb, sky_radiance(dir), clear), 1.0);
 }

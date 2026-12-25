@@ -18,7 +18,9 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_reflection_probes.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
 | `rhi_vulkan_rays.cpp`, `_ray_meshes.cpp`, `_ray_tree.cpp`, `_ray_pictures.cpp` | the scene as shaders walk it with rays: things, triangles, trees over both, pictures |
 | `rhi_vulkan_area_lamps.cpp` | the tables for light of glowing rectangles |
-| `rhi_vulkan_sky.cpp` | a photographed sky |
+| `rhi_vulkan_sky.cpp`, `_painted_sky.cpp` | a photographed sky; one painted from colour stops |
+| `rhi_vulkan_air.cpp` | haze between mountains and mist in banks |
+| `dai_glow.cpp` | edge-lit glass: its emissive map and its lamps (no Vulkan) |
 | `rhi_vulkan_shadow_maps.cpp` | shadow map arrays: drawing and reusing them |
 | `rhi_vulkan_shadow.cpp`, `_spot_shadow.cpp` | light cameras of the sun's cascades and of spot lights |
 | `dai_effects.cpp` | names, levels and defaults of the render effects (no Vulkan) |
@@ -29,6 +31,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_terrain.cpp`, `dai_terrain_lod.cpp` | terrain drawing; node selection (no Vulkan) |
 | `rhi_vulkan_scatter.cpp` | thousands of copies of one model: cells, levels, far stage |
 | `rhi_vulkan_texture_read.cpp` | a material's colour map back in memory |
+| `rhi_vulkan_alpine_ground.cpp` | snowy rock instead of the terrain's layers |
 | `rhi_vulkan_water.cpp`, `_reflection.cpp` | water surface; mirrored pass at high quality |
 | `rhi_vulkan_output.cpp` | the one tone mapping pass, lines, UI |
 | `rhi_vulkan_post.cpp` | post effects on the finished picture |

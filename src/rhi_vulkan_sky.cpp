@@ -62,6 +62,8 @@ void vk_sky_destroy(dai_renderer *r) {
     r->sky_image = nullptr;
 }
 
+bool vk_sky_photographed(const dai_renderer *r) { return r->sky_image->shown; }
+
 void vk_sky_uniforms(const dai_renderer *r, FrameUBO *u) {
     if (!r->sky_image->shown) return;
     for (int i = 0; i < 3; ++i) u->sky_picture[i] = r->sky_look[i];

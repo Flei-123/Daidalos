@@ -13,8 +13,13 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `rays.glsl`, `ray_surface.glsl`, `ray_sampling.glsl` - what a ray meets, what is there, and where to send it
 - `tone_curve.glsl` - scene light to display colours and back, for `tonemap.frag` and `temporal.frag`
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
-- `fog.glsl` - haze and ground fog, for `lighting.glsl`, the sky and the effects
+- `fog.glsl` - haze, ground fog and banks of mist, for `lighting.glsl`, the sky and the effects
+- `air_light.glsl` - what droplets throw towards the eye of sun and lamps, for `light_shafts.frag` and the water
+- `gradient_noise.glsl` - noise without a repeat, with its slope
 - `pyramid.glsl` - reading the levels of the bloom
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
-- `sky.glsl` - the procedural sky colour (sky pass and reflections)
+- `sky.glsl`, `painted_sky.glsl` - the sky colour (sky pass and reflections); a painted dawn
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`
+- `alpine_ground.glsl` - broken rock with snow on its ledges, for `terrain.frag`
+- `water.glsl` - water uniforms, mirrors `WaterUBO`
+- `waves.glsl`, `water_mirror.glsl` - waves of a lake, and what they mirror of the scene
