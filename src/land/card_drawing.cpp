@@ -119,10 +119,32 @@ bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *norm
             const Sample s = average(x, y, &hits);
             // Around the model lies its mean colour: filtering at the edge finds no black.
             const dai_vec3 &c = hits ? s.color : mean;
-            for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), (uint8_t)(255 * hits / (FINE * FINE)) }) color->push_back(v);
+            // All or nothing: such a picture keeps its coverage when it is made smaller (src/gputex).
+            const uint8_t there = 2 * hits >= FINE * FINE ? 255 : 0;
+            for (uint8_t v : { to_srgb(c.x), to_srgb(c.y), to_srgb(c.z), there }) color->push_back(v);
             for (uint8_t v : { to_unorm(s.normal.x), to_unorm(s.normal.y), to_unorm(s.normal.z), (uint8_t)255 }) normal->push_back(v);
         }
     return true;
+}
+
+void CardDrawing::slices(Slice out[SLICES]) const {
+    const uint32_t rows = SIDE_LENGTH / SLICES;
+    const float metres = 2 * reach_.wide / (float)SIDE_LENGTH;
+    for (uint32_t i = 0; i < SLICES; ++i) {
+        float middle[2] = { 0, 0 }, covered = 0;
+        for (const View view : { FRONT, SIDE }) {
+            float sum = 0, hits = 0;
+            for (uint32_t y = (SLICES - 1 - i) * rows; y < (SLICES - i) * rows; ++y)
+                for (uint32_t x = 0; x < SIDE_LENGTH; ++x) {
+                    if (samples_[((size_t)view * SIDE_LENGTH + y) * SIDE_LENGTH + x].depth <= NOTHING) continue;
+                    sum += (float)x + 0.5f;
+                    ++hits;
+                }
+            if (hits > 0) middle[view] = (sum / hits - 0.5f * (float)SIDE_LENGTH) * metres;
+            covered += hits / (float)rows * metres;
+        }
+        out[i] = { middle[FRONT], -middle[SIDE], covered * 0.25f };    // half of the mean width
+    }
 }
 
 }  // namespace dailand

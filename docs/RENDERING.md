@@ -40,8 +40,9 @@ gives each copy the level it has the size for. The change distance strays by
 15 % from copy to copy, so no line runs through a forest. Far away a copy is the
 `far_part`, for scenes three crossed pictures of the model
 (`src/land/far_card.cpp`): ten triangles. A shadow map cannot see holes in a
-picture, so there the coarsest level stands in for it, moved away from the sun
-by the width of the model; otherwise it would shade the pictures inside it.
+picture, so there a plain solid of the same outline stands in for it, moved away
+from the sun by the width of the model; otherwise it would shade the pictures
+inside it.
 
 ## Water
 

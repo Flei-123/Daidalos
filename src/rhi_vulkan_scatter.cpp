@@ -13,7 +13,7 @@ const uint32_t PLACES_PER_CELL = 96;
 // Copies change to a coarser level within this share of the distance around it.
 const float SPREAD = 0.3f;
 // The far part takes over below this share of the picture's height.
-const float FAR_SCREEN = 0.05f;
+const float FAR_SCREEN = 0.12f;
 // A sun straight above would push the caster below the ground.
 const float LOWEST_SUN_SHIFT = 0.4f;
 
@@ -30,16 +30,16 @@ struct Count {
 struct Scatter {
     std::vector<dai_scatter_place> places;      // cell by cell
     std::vector<Cell> cells;
-    std::vector<dai_render_part> parts;         // the far one last, if there is one
-    bool has_far = false;
+    std::vector<dai_render_part> parts;         // of the model, then those below
+    size_t near_parts = 0;
+    size_t far_part = 0, far_caster = 0;        // in `parts`, 0 = there is none
     float far_distance = 0;
     float radius = 0;               // of the model at scale 1, around its origin
     float wide = 0;                 // likewise, from its axis sideways
     uint32_t version = 0;           // tells two scatters in the same slot apart
-    size_t near_parts() const { return parts.size() - (has_far ? 1 : 0); }
     // Far away the picture is the far part, the shadow that of the model. The
     // far part stands in the middle of the model and would lie in its shadow,
-    // so the model casts from as far behind it as it is wide: along the ray,
+    // so it casts from as far behind it as it is wide: along the ray,
     // where the shadow on the ground stays the same.
     dai_vec3 shadow_shift(const float sun[3]) const {
         const float sideways = fmaxf(sqrtf(sun[0] * sun[0] + sun[2] * sun[2]), LOWEST_SUN_SHIFT);
@@ -155,7 +155,8 @@ public:
             for (uint32_t i = 0; i < e.lod_count; ++i) batches_.push_back({ slot, (uint32_t)p, e.lod_mesh[i], false, {} });
         }
         first_behind_ = (uint32_t)batches_.size();
-        for (size_t p = 0; view == ScatterView::Sun && p < s.near_parts(); ++p) {
+        if (view != ScatterView::Sun) return;
+        for (size_t p = s.far_caster; p < (s.far_caster ? s.far_caster + 1 : s.near_parts); ++p) {
             const MeshEntry &e = r->meshes[mesh_of(p)];
             batches_.push_back({ slot, (uint32_t)p, e.lod_count ? e.lod_mesh[e.lod_count - 1] : mesh_of(p), true, {} });
         }
@@ -168,14 +169,14 @@ public:
         count_.far += far;
         ++count_.seen;
         if (far && view_ == ScatterView::Camera) {
-            batches_[first_batch_.back()].places.push_back(place);
+            batches_[first_batch_[scatter_.far_part]].places.push_back(place);
             return;
         }
         if (far && view_ == ScatterView::Sun) {
-            for (size_t part = 0; part < scatter_.near_parts(); ++part) batches_[first_behind_ + part].places.push_back(place);
+            for (size_t b = first_behind_; b < batches_.size(); ++b) batches_[b].places.push_back(place);
             return;
         }
-        for (size_t part = 0; part < scatter_.near_parts(); ++part) {
+        for (size_t part = 0; part < scatter_.near_parts; ++part) {
             const MeshEntry &mesh = r_->meshes[mesh_of(part)];
             const float share = rule_.share(radius_[part] * p.scale, distance);
             const uint32_t level = far ? mesh.lod_count : rule_.level(mesh, share);
@@ -205,7 +206,7 @@ private:
         return vk_instance_radius(r_, in);
     }
     bool is_far(const dai_scatter_place &p, float distance) const {
-        if (!scatter_.has_far) return false;
+        if (!scatter_.far_part) return false;
         if (scatter_.far_distance > 0) return distance > scatter_.far_distance * p.scale;
         return rule_.share(scatter_.radius * p.scale, distance) < FAR_SCREEN * rule_.bias;
     }
@@ -218,7 +219,7 @@ private:
     std::vector<float> radius_;                 // of each part's mesh at scale 1
     std::vector<ScatterBatch> batches_;         // part by part, level by level
     std::vector<uint32_t> first_batch_;         // of each part
-    uint32_t first_behind_ = 0;                 // of the far casters, one per part
+    uint32_t first_behind_ = 0;                 // of the far casters, the last ones
 };
 
 ScatterPick pick(dai_renderer *r, ScatterView view, const Frustum *frustum, Count *count) {
@@ -310,8 +311,13 @@ dai_scatter dai_render_scatter_create(dai_renderer *r, const dai_scatter_desc *d
         s.radius = fmaxf(s.radius, part_radius(r, part));
         s.wide = fmaxf(s.wide, part_width(r, part));
     }
-    s.has_far = desc->far_part != nullptr;
-    if (s.has_far) s.parts.push_back(*desc->far_part);
+    s.near_parts = s.parts.size();
+    const auto add = [&](const dai_render_part *part) {
+        if (part) s.parts.push_back(*part);
+        return part ? s.parts.size() - 1 : 0;
+    };
+    s.far_part = add(desc->far_part);
+    s.far_caster = add(desc->far_caster);
     s.far_distance = desc->far_distance;
     s.version = ++r->scatters->versions;
     build_cells(&s);

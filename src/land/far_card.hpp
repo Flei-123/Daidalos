@@ -10,7 +10,10 @@ struct FarCard {
     dai_mesh mesh = 0;              // 0 = there is none
     dai_material material = 0;
     dai_texture picture = 0, normals = 0;
+    dai_mesh caster = 0;
     dai_render_part part() const;
+    // Its shadow: a solid of the same outline, since a shadow map sees no holes.
+    dai_render_part shadow() const;
 };
 
 // Draws the model from the front, the side and above into one cut out picture

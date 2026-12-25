@@ -115,6 +115,8 @@ test_texture_memory
 test_surface_detail
 test_terrain
 test_water
+test_land
+test_scatter
 "
 # The GPU-less HALVES of three suites that are on the GPU list as wholes.
 #

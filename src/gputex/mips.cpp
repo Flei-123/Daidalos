@@ -90,6 +90,13 @@ int threshold_for(const Histogram &alpha, size_t pixels, double share) {
     return best;
 }
 
+/* `cut` goes to HALF, while 0 and 255 stay: a leaf that covers the whole pixel
+ * must not end on the cut itself, where compression makes holes in it. */
+uint8_t moved(int alpha, int cut) {
+    if (alpha < cut) return (uint8_t)(alpha * HALF / cut);
+    return (uint8_t)(255 - (255 - alpha) * (255 - HALF) / std::max(255 - cut, 1));
+}
+
 /* Averaging thins narrow leaves out until none of them passes the cut, and a
  * tree goes bald in the distance. Every level keeps the share of the first. */
 void keep_coverage(TextureData &t) {
@@ -102,7 +109,7 @@ void keep_coverage(TextureData &t) {
         uint8_t *px = t.level(i);
         const size_t bytes = t.levels[i].size;
         const int cut = threshold_for(alphas(px, bytes), bytes / 4, (double)solid / (double)pixels);
-        for (size_t k = 3; k < bytes; k += 4) px[k] = (uint8_t)std::min(255, px[k] * HALF / cut);
+        for (size_t k = 3; k < bytes; k += 4) px[k] = moved(px[k], cut);
     }
 }
 

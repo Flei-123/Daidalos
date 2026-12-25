@@ -86,7 +86,7 @@ Many copies of the model in `node.asset`.
 | `scatter.smallest`, `scatter.largest` | size factors |
 | `scatter.tint` | 0..1, how much the brightness differs, also with a file |
 | `scatter.seed` | another number, another wood |
-| `scatter.far` | metres from which a copy is a flat picture; 0 = when it is about a twentieth of the picture high |
+| `scatter.far` | metres from which a copy is a flat picture; 0 = when it is about a sixteenth of the picture high |
 
 By rule nothing stands under the water, and a copy keeps its place when the area
 grows. At most a million copies per node; the density is lowered beyond that and
@@ -95,8 +95,8 @@ the log says so.
 A copy goes through the levels of detail its `.glb` holds and ends as three
 crossed pictures of itself, which the engine draws when the model loads. So give
 a tree levels (`"lods"`, docs/MODELLING.md): the full model is meant for the ones
-beside the camera. Copies cast shadows, near ones as themselves, far ones as
-their coarsest level; the reach is `shadow_extent` of the environment. They have
+beside the camera. Copies cast shadows, near ones as themselves, far ones as a
+plain solid of the same outline; the reach is `shadow_extent` of the environment. They have
 no body, are not hit by rays of any kind, and are missing from ray traced
 reflections (`ultra`); the mirror of the water shows them.
 

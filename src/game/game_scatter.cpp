@@ -98,9 +98,9 @@ void dress(const dai_node_desc &r, dai_vec3 at, WornScatter *worn) {
     if (places.empty()) return;
     measure(places, worn);
     const bool has_card = dailand::make_far_card(state().renderer, parts.data(), (uint32_t)parts.size(), &worn->card);
-    const dai_render_part far_part = worn->card.part();
+    const dai_render_part far_part = worn->card.part(), shadow = worn->card.shadow();
     const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(),
-                              has_card ? &far_part : nullptr, r.scatter_far };
+                              has_card ? &far_part : nullptr, has_card ? &shadow : nullptr, r.scatter_far };
     worn->handle = dai_render_scatter_create(state().renderer, &d);
     if (!worn->handle) log("scatter '%s': %s", r.name, dai_render_last_error(state().renderer));
 }

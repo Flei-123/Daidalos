@@ -7,7 +7,7 @@
 namespace gputex {
 
 /* Raise it when the encoders or the mips change: cached files are made anew. */
-const uint32_t ENCODER_VERSION = 2;
+const uint32_t ENCODER_VERSION = 3;
 
 /* `rgba` holds RGBA8 levels, `format` is a block format. */
 TextureData compress(const TextureData &rgba, Format format);

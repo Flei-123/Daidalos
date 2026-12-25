@@ -10,12 +10,11 @@
 namespace dailand {
 namespace {
 
-// Below a half: smaller levels of the picture average thin twigs with nothing,
-// and a forest must not thin out with distance.
-const float CUT = 0.35f;
+const float CUT = 0.5f;
 // The picture from above lies where a crown is still wide.
 const float ABOVE_AT = 0.3f;            // of the height
 const float ROUGHNESS = 0.9f;
+const uint32_t CASTER_SIDES = 6;
 
 dai_vec3 turned(const dai_quat &q, const dai_vec3 &v) {
     const dai_vec3 t{ 2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x) };
@@ -103,6 +102,34 @@ struct CardMesh {
     }
 };
 
+// The slices as rings joined to one closed solid.
+dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLICES]) {
+    std::vector<dai_vertex> vertices;
+    std::vector<uint32_t> indices;
+    const auto point = [&](float x, float y, float z) {
+        dai_vertex v{};
+        v.position = dai_vec3{ x, y, z };
+        v.normal = dai_vec3{ 0, 1, 0 };
+        vertices.push_back(v);
+    };
+    point(slices[0].x, reach.low, slices[0].z);
+    for (uint32_t i = 0; i < SLICES; ++i)
+        for (uint32_t s = 0; s < CASTER_SIDES; ++s) {
+            const float turn = 6.2831853f * (float)s / (float)CASTER_SIDES;
+            point(slices[i].x + slices[i].radius * std::cos(turn), reach.low + ((float)i + 0.5f) / SLICES * reach.height(),
+                  slices[i].z - slices[i].radius * std::sin(turn));
+        }
+    point(slices[SLICES - 1].x, reach.high, slices[SLICES - 1].z);
+    const uint32_t top = (uint32_t)vertices.size() - 1;
+    const auto ring = [](uint32_t i, uint32_t s) { return 1 + i * CASTER_SIDES + s % CASTER_SIDES; };
+    for (uint32_t s = 0; s < CASTER_SIDES; ++s) {
+        indices.insert(indices.end(), { 0, ring(0, s + 1), ring(0, s), top, ring(SLICES - 1, s), ring(SLICES - 1, s + 1) });
+        for (uint32_t i = 0; i + 1 < SLICES; ++i)
+            indices.insert(indices.end(), { ring(i, s), ring(i, s + 1), ring(i + 1, s + 1), ring(i, s), ring(i + 1, s + 1), ring(i + 1, s) });
+    }
+    return dai_render_mesh_create(r, vertices.data(), (uint32_t)vertices.size(), indices.data(), (uint32_t)indices.size());
+}
+
 bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &color, const std::vector<uint8_t> &normal,
             FarCard *out) {
     const CardMesh card(reach);
@@ -118,7 +145,7 @@ bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &col
     out->material = dai_render_material_create(r, &look);
     out->mesh = dai_render_mesh_create(r, card.vertices.data(), (uint32_t)card.vertices.size(), card.indices.data(),
                                        (uint32_t)card.indices.size());
-    if (out->picture && out->normals && out->material && out->mesh) return true;
+    if (out->picture && out->normals && out->material && out->mesh && out->caster) return true;
     release_far_card(r, out);
     return false;
 }
@@ -127,6 +154,10 @@ bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &col
 
 dai_render_part FarCard::part() const {
     return dai_render_part{ mesh, material, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+}
+
+dai_render_part FarCard::shadow() const {
+    return dai_render_part{ caster, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
 }
 
 bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out) {
@@ -145,11 +176,15 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
             drawing.triangle(corners, piece.skin);
         }
     std::vector<uint8_t> color, normal;
+    Slice slices[SLICES];
+    drawing.slices(slices);
+    out->caster = make_caster(r, reach, slices);
     return drawing.finish(&color, &normal) && upload(r, reach, color, normal, out);
 }
 
 void release_far_card(dai_renderer *r, FarCard *card) {
     if (card->mesh) dai_render_mesh_destroy(r, card->mesh);
+    if (card->caster) dai_render_mesh_destroy(r, card->caster);
     if (card->material) dai_render_material_destroy(r, card->material);
     if (card->picture) dai_render_texture_destroy(r, card->picture);
     if (card->normals) dai_render_texture_destroy(r, card->normals);

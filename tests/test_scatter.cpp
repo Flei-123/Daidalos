@@ -89,7 +89,7 @@ static void check_same_as_instances(dai_renderer *r, const std::vector<dai_rende
         }
     look(r, { 3, 6, 12 }, { 0, 1, -8 });
     const std::vector<uint8_t> expected = picture(r, one_by_one);
-    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(), nullptr, 0 };
+    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(), nullptr, nullptr, 0 };
     const dai_scatter s = dai_render_scatter_create(r, &d);
     const std::vector<uint8_t> got = picture(r);
     CHECK(s && different(expected, got, 2) == 0, "%d pixels differ", different(expected, got, 2));
@@ -102,7 +102,7 @@ static void check_same_as_instances(dai_renderer *r, const std::vector<dai_rende
 static void check_distance(dai_renderer *r, const std::vector<dai_render_part> &parts, const dai_render_part &card) {
     std::printf("[2, 3] culling and distance\n");
     const std::vector<dai_scatter_place> places = field(100, 6);
-    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(), &card, 0 };
+    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(), &card, nullptr, 0 };
     const dai_scatter s = dai_render_scatter_create(r, &d);
     uint32_t far_ones = 0;
     look(r, { 0, 3, 5 }, { 0, 2, -100 });
@@ -145,8 +145,8 @@ static void check_card(dai_renderer *r, const std::vector<dai_render_part> &part
     for (const dai_vec3 &eye : eyes) {
         look(r, eye, { 0, 2, 0 }, 6);
         const std::vector<uint8_t> none = picture(r);
-        const dai_scatter_desc model{ &one, 1, parts.data(), (uint32_t)parts.size(), nullptr, 0 };
-        const dai_scatter_desc flat{ &one, 1, parts.data(), (uint32_t)parts.size(), &card, 0.001f };
+        const dai_scatter_desc model{ &one, 1, parts.data(), (uint32_t)parts.size(), nullptr, nullptr, 0 };
+        const dai_scatter_desc flat{ &one, 1, parts.data(), (uint32_t)parts.size(), &card, nullptr, 0.001f };
         const dai_scatter a = dai_render_scatter_create(r, &model);
         const Patch real = measure(picture(r), none);
         dai_render_scatter_destroy(r, a);
@@ -160,7 +160,27 @@ static void check_card(dai_renderer *r, const std::vector<dai_render_part> &part
     }
 }
 
-static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &parts, const dai_render_part &card) {
+// A picture made small loses thin twigs, and a forest its far trees.
+static void check_small_cards(dai_renderer *r, const std::vector<dai_render_part> &parts, const dai_render_part &card) {
+    std::vector<dai_scatter_place> places;
+    for (int i = 0; i < 160; ++i) places.push_back({ { -76.0f + 8.0f * (float)(i % 20), 0, -40.0f + 10.0f * (float)(i / 20) }, (float)i, 1, 1 });
+    look(r, { 0, 60, 110 }, { 0, 0, 0 }, 70);
+    const std::vector<uint8_t> none = picture(r);
+    int covered[2];
+    for (const bool flat : { false, true }) {
+        const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), parts.data(), (uint32_t)parts.size(), flat ? &card : nullptr,
+                                  nullptr, flat ? 0.001f : 0.0f };
+        const dai_scatter s = dai_render_scatter_create(r, &d);
+        covered[flat] = measure(picture(r), none).covered;
+        dai_render_scatter_destroy(r, s);
+    }
+    // two crossed pictures are narrower than the model when seen from between them
+    CHECK(covered[0] > 1000 && covered[1] > covered[0] * 11 / 20 && covered[1] < covered[0] * 5 / 4,
+          "small cards cover %d pixels, the models %d", covered[1], covered[0]);
+}
+
+static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &parts, const dailand::FarCard &far) {
+    const dai_render_part card = far.part(), caster = far.shadow();
     std::printf("[5] shadows\n");
     dai_render_instance floor = dai_render_instance_default();
     floor.mesh = DAI_MESH_PLANE;
@@ -169,11 +189,14 @@ static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &pa
     look(r, { 0, 12, 0.1f }, { 0, 0, 0 });
     const std::vector<uint8_t> bright = picture(r, { floor });
     const dai_scatter_place one{ { 9, 0, 0 }, 0, 2, 1 };
-    for (const float far_distance : { 0.0f, 0.001f }) {     // as itself and as a card
-        const dai_scatter_desc d{ &one, 1, parts.data(), (uint32_t)parts.size(), &card, far_distance };
+    int itself = 0;
+    for (const float far_distance : { 1000.0f, 0.001f }) {     // as itself and as a card
+        const dai_scatter_desc d{ &one, 1, parts.data(), (uint32_t)parts.size(), &card, &caster, far_distance };
         const dai_scatter s = dai_render_scatter_create(r, &d);
         const int dark = different(bright, picture(r, { floor }), 20);
         CHECK(dark > 300, "%d pixels in the shadow, far from %g m", dark, far_distance);
+        if (!itself) itself = dark;
+        CHECK(std::abs(dark - itself) < itself / 4, "the far shadow has %d pixels, the near one %d", dark, itself);
         dai_render_scatter_destroy(r, s);
     }
 }
@@ -194,7 +217,8 @@ int main() {
     check_same_as_instances(r, parts);
     check_distance(r, parts, card.part());
     check_card(r, parts, card.part());
-    check_shadow(r, parts, card.part());
+    check_small_cards(r, parts, card.part());
+    check_shadow(r, parts, card);
     dailand::release_far_card(r, &card);
     CHECK(!card.mesh && !card.material && !card.picture, "the card is still held");
     dai_render_destroy(r);

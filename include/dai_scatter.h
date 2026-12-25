@@ -31,9 +31,11 @@ typedef struct dai_scatter_desc {
      * forest where all of them change. */
     const dai_render_part   *parts;
     uint32_t                 part_count;
-    /* What a copy is far away, NULL -> the parts at any distance. It casts no
-     * shadow, the coarsest levels of the parts do that for it. */
+    /* What a copy is far away, NULL -> the parts at any distance. */
     const dai_render_part   *far_part;
+    /* What casts its shadow then, NULL -> the coarsest levels of the parts. A
+     * shadow map sees no holes in a picture, so a cut out far part cannot. */
+    const dai_render_part   *far_caster;
     float                    far_distance;  /* metres from which it is drawn, for a
                                              * copy of scale 1; 0 -> by its size
                                              * in the picture                 */

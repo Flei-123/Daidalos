@@ -33,13 +33,20 @@ struct Reach {
     float height() const { return high - low; }
 };
 
+// A slice of the model across its height: a disc that covers as much.
+struct Slice {
+    float x = 0, z = 0, radius = 0;
+};
+const uint32_t SLICES = 8;
+
 class CardDrawing {
 public:
     explicit CardDrawing(const Reach &reach);
     void triangle(const Corner corners[3], const Skin &skin);
-    // The views side by side, RGBA8: colour (sRGB) with coverage, and the
+    // The views side by side, RGBA8: colour (sRGB) cut out by its alpha, and the
     // normals as a tangent space map. false: not one sample was hit.
     bool finish(std::vector<uint8_t> *color, std::vector<uint8_t> *normal) const;
+    void slices(Slice out[SLICES]) const;           // from the bottom up
 
 private:
     struct Sample {

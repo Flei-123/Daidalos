@@ -51,8 +51,7 @@ void main() {
         else     place = map_place(vUV);
     }
 
-    vec4 base = M.base_color;
-    base.rgb *= vColor;
+    vec4 base = vec4(M.base_color.rgb * vColor, 1.0);       // w is the cutoff, not an alpha
     if (MAPS)
         base *= TRIPLANAR ? read_map(uBaseColor, places) : read_map(uBaseColor, place);
     if (M.base_color.w > 0.0 && base.a < M.base_color.w) discard;

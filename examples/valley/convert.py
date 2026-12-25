@@ -51,11 +51,14 @@ def dig_lake(heights):
     flat = np.abs(heights) < LAKE_TOLERANCE
     label, _ = ndimage.label(ndimage.binary_opening(flat, iterations=2))
     row, column = round((NORTH - LAKE[1]) / spacing), round((LAKE[0] - WEST) / spacing)
-    lake = label == label[row, column]
+    # opening has cut the bays, they come back as far as the surface is flat
+    lake = ndimage.binary_dilation(label == label[row, column], iterations=4, mask=flat)
     shore = ndimage.distance_transform_edt(lake) * spacing
     bed = -BED_DEPTH * (1 - np.exp(-shore * BED_SLOPE / BED_DEPTH))
     print("lake: %.1f ha" % (lake.sum() * spacing ** 2 / 1e4))
-    return np.where(lake, bed, heights)
+    # ground at exactly the level of the water would flicker through it
+    dry = np.where(flat, LAKE_TOLERANCE, heights)
+    return np.where(lake, bed, dry)
 
 
 def on_triangles(heights, x, z):

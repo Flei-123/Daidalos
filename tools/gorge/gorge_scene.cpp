@@ -36,7 +36,7 @@ void plant(dai_renderer *r, const dailand::Ground &ground, dai_mesh mesh, dai_ve
     float density = 0;
     const std::vector<dai_scatter_place> places = dailand::scatter_by_rule(rules, ground, ground.node, &density);
     const dai_render_part part{ mesh, matt(r, color), { 0, lift, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
-    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), &part, 1, nullptr, 0 };
+    const dai_scatter_desc d{ places.data(), (uint32_t)places.size(), &part, 1, nullptr, nullptr, 0 };
     dai_render_scatter_create(r, &d);
 }
 
