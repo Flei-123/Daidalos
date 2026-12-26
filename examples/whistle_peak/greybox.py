@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 from project_builder import ProjectBuilder  # noqa: E402
 
-WALL, DARK, FLOOR, SNOW = [0.52, 0.53, 0.56], [0.3, 0.31, 0.34], [0.36, 0.36, 0.38], [0.66, 0.7, 0.78]
+WALL, DARK, FLOOR = [0.52, 0.53, 0.56], [0.3, 0.31, 0.34], [0.36, 0.36, 0.38]
+SNOW = [1, 1, 1]            # a colour tints the material: any other would set the floors off from the terrain
 WOOD, RED, TEAL, CREAM = [0.42, 0.33, 0.26], [0.62, 0.16, 0.13], [0.13, 0.45, 0.46], [0.8, 0.74, 0.6]
 USE, KEY, HIDE = [0.95, 0.45, 0.08], [1.0, 0.8, 0.1], [0.45, 0.25, 0.6]
 WARM = [1, 0.72, 0.4]
@@ -157,8 +158,8 @@ class Place(ProjectBuilder):
                         "screen.width": 320, "screen.height": 240, "screen.fps": 12, "screen.background": [0.05, 0.06, 0.08],
                         "screen.brightness": 0})
 
-    def bulbs(self, name, start, end, lamp=True, script="lamps.js", **values):
-        """A garland with one real lamp below its middle, asleep until a whistle or a flag."""
+    def bulbs(self, name, start, end, lamp=11, script="lamps.js", **values):
+        """A garland with one real lamp of the brightness `lamp` below its middle, asleep until a whistle or a flag."""
         middle = [(a + b) / 2 for a, b in zip(start, end)]
         turn = math.degrees(math.atan2(start[2] - end[2], end[0] - start[0]))
         scale = math.dist(start, end) / GARLAND
@@ -166,7 +167,7 @@ class Place(ProjectBuilder):
         self.model(name + "Cable", "park_kit/garland_street", middle, turn, scale, part="cable")
         self.lit(name, "garland_street", [0, 0, 0], turn, scale)
         if lamp:
-            self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=11, range=15, parent=name,
+            self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=lamp, range=15, parent=name,
                      props={"light.color": WARM})
 
     def lit(self, group, model, offset, turn=0, scale=1.0, part="bulb", number=0):

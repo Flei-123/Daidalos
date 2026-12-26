@@ -5,7 +5,7 @@ import random
 from dressing import KIT, SHOP_HEIGHT, way_edges
 from dress_square import theatre_house
 from dress_street import EASTERN, WESTERN
-from greybox import WARM
+from greybox import SNOW, WARM
 
 BOATS = ("row_boat_cream", "row_boat", "row_boat_teal")
 SWANS = [(33.5, -17.5, 200, 0), (36.4, -22, 160, 4), (46.2, -18.6, 215, 0), (47.5, -26, 120, -5), (26, -21, 250, 3), (60.5, -18.2, 170, 14)]
@@ -104,6 +104,6 @@ def far_park(lake, moved):
         lake.ornament("FarStreet", [12.6, 0.04, 61], [west, -0.02, south])
         lake.ornament("FarRing", [22, 0.04, 22], [west, -0.015, south - 54], kind="cylinder")
     with lake.wearing({"material": "snow.daimat"}):
-        lake.ornament("FarYards", [29, 0.04, 61], [west, -0.03, south])
-        lake.ornament("FarSquare", [54, 0.04, 58], [west, -0.03, south - 58])
-        lake.ornament("FarForecourt", [50, 0.04, 44], [west, -0.03, south + 52])
+        lake.ornament("FarYards", [29, 0.04, 61], [west, -0.03, south], SNOW)
+        lake.ornament("FarSquare", [54, 0.04, 58], [west, -0.03, south - 58], SNOW)
+        lake.ornament("FarForecourt", [50, 0.04, 44], [west, -0.03, south + 52], SNOW)

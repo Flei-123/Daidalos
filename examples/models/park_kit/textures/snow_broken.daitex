@@ -14,8 +14,8 @@
     { "id": "body", "type": "mix", "in": "blown", "in_b": "backs", "params": { "factor": 0.20 } },
     { "id": "height", "type": "mix", "in": "body", "in_b": "crumbs", "params": { "factor": 0.13 } },
     { "id": "colour", "type": "colorramp", "in": "height", "stops": [
-      { "t": 0.25, "rgb": [ 0.52, 0.57, 0.64 ] },
-      { "t": 0.50, "rgb": [ 0.76, 0.80, 0.86 ] },
+      { "t": 0.25, "rgb": [ 0.62, 0.67, 0.74 ] },
+      { "t": 0.50, "rgb": [ 0.80, 0.84, 0.89 ] },
       { "t": 0.75, "rgb": [ 0.88, 0.91, 0.95 ] } ] },
     { "id": "rough", "type": "levels", "in": "crumbs", "params": { "out_min": 0.55, "out_max": 0.85 } }
   ],

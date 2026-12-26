@@ -50,7 +50,7 @@ def shore(lake):
                    caption="@sound.horn")
     sheds(lake)
     for i, x in enumerate((4, 26, 50, 74)):
-        lake.bulbs("PathLights%d" % i, [x - 5, 3.6, 3.5], [x + 5, 3.6, 3.5])
+        lake.bulbs("PathLights%d" % i, [x - 5, 3.6, 3.5], [x + 5, 3.6, 3.5], lamp=7)
     televisions = [(10, 6, -160), (46, 8, 180), (92, 6, -150)]
     for i, (x, z, turn) in enumerate(televisions):
         lake.television("TV%d" % i, [x, 1.47, z], turn=turn)
@@ -98,7 +98,7 @@ def station(lake):
         lake.block("BreakerWall", [0.3, 2.4, 2], [95.7, 1.2, 7], WALL)
         car = coaster.TRACK[0]
         lake.block("CoasterCar", [1.3, 0.7, 2.6], [car[0], car[1] - 0.1, car[2]], TEAL, motion="kinematic", script="coaster.js")
-    lake.bulbs("StationLights", [95, 3.4, -7], [95, 3.4, 4], flag="coaster")
+    lake.bulbs("StationLights", [95, 3.4, -7], [95, 3.4, 4], lamp=8, flag="coaster")
     lake.lamp("StationLamp", [97, 3.4, 0], 3, 10)
     lake.mark("Checkpoint", [92, 0.45, 2], "checkpoint.js{radius=5}")
     lake.pin(11, [14.6, 0.1, 12.6])
