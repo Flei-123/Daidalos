@@ -3,8 +3,8 @@
 A real landscape as one scene: the Vorderer Gosausee, the Dachstein 10 km behind
 it, 85 000 trees where the laser scan has seen one: spruces on the slopes, larches
 higher up, beeches and birches near the shore, with bushes, reeds, high grass and
-dead wood along it. A day in summer, snow only on the summits. Built with the commands an agent has, filmed with one film file
-(docs/LAND.md, docs/FILM.md).
+dead wood along it. A day in summer, snow only on the summits. Built with the
+commands an agent has, filmed with one film file (docs/LAND.md, docs/FILM.md).
 
 **Terrain and trees: BEV (Bundesamt für Eich- und Vermessungswesen), Airborne
 Laserscanning, 1 m, CC BY 4.0, https://data.bev.gv.at** - whoever shows a picture
