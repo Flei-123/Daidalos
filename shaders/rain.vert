@@ -27,8 +27,8 @@ vec3 scattered_place(uint drop) {
 
 vec3 light_at(vec3 at) {
     vec3 light = mix(F.ground_color.rgb, F.sky_color.rgb, 0.6) * F.sky_color.w;
-    int lamps = int(F.cascade_split.w + 0.5);
-    for (int i = 0; i < lamps; ++i) {
+    int cell = lamp_cell(at);
+    for (int i = next_lamp(cell, 0); i >= 0; i = next_lamp(cell, i + 1)) {
         Light lamp = gLights.items[i];
         vec3 to_lamp = lamp.position - at;
         float dist = length(to_lamp);

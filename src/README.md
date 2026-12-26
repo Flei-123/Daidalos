@@ -41,6 +41,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_mesh.cpp`, `_texture.cpp`, `_state.cpp` | host facing resources and settings |
 | `rhi_vulkan_targets.cpp`, `_resources.cpp` | render targets, buffers, barriers |
 | `rhi_vulkan_caster_trace.cpp` | whether what throws shadows moved enough to draw a map again |
+| `rhi_vulkan_lamp_grid.cpp` | which lamps reach which part of the ground |
 | `rhi_vulkan_upload.cpp` | the one way into graphics memory (geometry, ray data) |
 | `rhi_vulkan_pipeline.cpp`, `_pipelines.cpp` | the shared pipeline builder and its users |
 

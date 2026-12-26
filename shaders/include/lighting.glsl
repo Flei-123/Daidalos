@@ -209,15 +209,13 @@ void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use,
 // each, the one the hardware has 0.1 ms (RTX 3060, 1080p).
 int shadow_blur(Light lg) { return lg.type > 0.5 ? int(F.quality.x) : 0; }
 
-// One loop over all of them - no clustering yet, which is fine up to a few
-// dozen and honest about where the limit is. The count travels in
-// cascade_split.w. Most lamps are out of reach or behind the surface, so that
-// is decided before anything else is read or computed.
+// Of the lamps of a cell many are still out of reach or behind the surface, so that is
+// decided before anything else is read or computed.
 // `use` is the first number of ray_random() that is free.
 LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
     LampLight sum = LampLight(vec3(0.0), vec3(0.0), vec3(0.0));
-    int light_count = int(F.cascade_split.w + 0.5);
-    for (int li = 0; li < light_count; ++li) {
+    int cell = lamp_cell(s.world);
+    for (int li = next_lamp(cell, 0); li >= 0; li = next_lamp(cell, li + 1)) {
         vec3 to_light = gLights.items[li].position - s.world;
         float dist2 = dot(to_light, to_light), range = gLights.items[li].range, facing = dot(s.normal, to_light);
         if (dist2 >= range * range) continue;

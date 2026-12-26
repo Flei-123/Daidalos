@@ -462,6 +462,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_texture_memory.cpp $VKLIBS -o build/test_texture_memory
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_mesh_upload.cpp $VKLIBS -o build/test_mesh_upload
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_lamp_grid.cpp $VKLIBS -o build/test_lamp_grid
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_shadow_kept.cpp $VKLIBS -o build/test_shadow_kept
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain

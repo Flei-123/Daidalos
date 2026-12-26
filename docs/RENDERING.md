@@ -328,6 +328,14 @@ show up through reflection boxes, the others not at all. What they hit is shaded
 Host visible buffers are often uncached: reading the instance buffer back to
 hash it once cost 70 ms of a 90 ms frame. Keep a CPU copy; `build.sh` checks.
 
+## Lamps
+
+Up to 256. A grid of 32 x 32 cells lies over the ground around all of them and knows which
+reach each cell (`src/rhi_vulkan_lamp_grid.hpp`), so a surface, a puff of smoke or a drop of rain looks
+only at the lamps near it (`next_lamp` in `shaders/include/lamps.glsl`). A street with 57
+lamps went from 8.9 to 6.8 ms on an RTX 3060, the picture stayed the same. Light in the air
+crosses many cells and still looks at all of them. What costs is how many lamps overlap: keep `range` short.
+
 ## Graphics memory is written through one door
 
 Whatever the GPU reads more than once - geometry, lights, joints, ray data - lives in memory

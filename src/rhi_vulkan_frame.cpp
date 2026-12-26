@@ -12,6 +12,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_lamp_grid.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
@@ -243,11 +244,19 @@ void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_ma
 } // namespace
 
 // What the host has set since the last frame, into the slot of this one.
+static void upload_lamps(dai_renderer *r, const GpuBuffer &to) {
+    if (!r->light_count) return;
+    LampGrid grid;
+    vk_lamp_grid_fill(r->lights.data(), r->light_count, &grid);
+    vk_upload(r, to, 0, &grid, sizeof(grid));
+    vk_upload(r, to, sizeof(grid), r->lights.data(), r->light_count * sizeof(GpuLight));
+}
+
 bool vk_upload_host_state(dai_renderer *r) {
     FrameSlot &f = *r->frame;
     const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     vk_upload(r, f.joints, 0, r->joints.data(), r->joints.size() * sizeof(float));
-    vk_upload(r, f.lights, 0, r->lights.data(), r->light_count * sizeof(GpuLight));
+    upload_lamps(r, f.lights);
     return vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
            vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
            vk_frame_upload(r, &f.ui_verts, verts, r->ui_verts.data(), (size_t)r->ui_vertex_count * DAI_UI_VERTEX_SIZE);

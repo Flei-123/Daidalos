@@ -67,8 +67,8 @@ Sides light_on(vec3 at, float size, mat3 axes, vec3 to_eye, float onwards) {
         vec3 to_sun = normalize(F.sun_dir.xyz);
         shine(s, axes, to_sun, F.sun_color.rgb * F.sun_dir.w * sun_at(at) * thrown(-to_sun, to_eye, onwards));
     }
-    int lamps = int(F.cascade_split.w + 0.5);
-    for (int i = 0; i < lamps; ++i) {
+    int cell = lamp_cell(at);
+    for (int i = next_lamp(cell, 0); i >= 0; i = next_lamp(cell, i + 1)) {
         Light lg = gLights.items[i];
         vec3 way = lg.position - at;
         float dist = max(length(way), 1e-3);

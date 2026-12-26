@@ -150,7 +150,7 @@ class Place(ProjectBuilder):
         self.model(name + "Cable", "park_kit/garland_street", middle, turn, scale, part="cable")
         self.lit(name, "garland_street", [0, 0, 0], turn, scale)
         if lamp:
-            self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=11, range=17, parent=name,
+            self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=11, range=15, parent=name,
                      props={"light.color": WARM})
 
     def lit(self, group, model, offset, turn=0, scale=1.0, part="bulb", number=0):
@@ -212,8 +212,9 @@ INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=0.7 exposure=1.3 f
 SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
        "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
        "sky.glowBegins": 85, "sky.glowFull": 10}
-VALLEY = DUSK.replace("fog=0.004", "fog=0.0012").replace("shadow_extent=60", "shadow_extent=70").replace("exposure=1.25", "exposure=1.55")
+VALLEY = DUSK.replace("fog=0.004", "fog=0.0003 ground_fog=0.0012 ground_fog_height=30").replace("shadow_extent=60", "shadow_extent=70").replace("exposure=1.25", "exposure=1.55")
 # Mountains hide the horizon: the last light has to reach above them.
 VALLEY_SKY = dict(SKY, **{"sky.sunward": "0:0.40,0.17,0.12;0.25:0.34,0.15,0.13;0.45:0.17,0.11,0.17;0.7:0.05,0.07,0.16;1:0.015,0.025,0.07"})
-LAKE = VALLEY.replace("fog=0.0012", "fog=0.0075").replace("fog_color=0.05,0.07,0.13", "fog_color=0.055,0.075,0.13")
+# The mist lies on the water, the summits stand clear of it.
+LAKE = VALLEY.replace("ground_fog=0.0012 ground_fog_height=30", "ground_fog=0.010 ground_fog_height=14").replace("fog_color=0.05,0.07,0.13", "fog_color=0.055,0.075,0.13")
 LIGHTS = {"lake": (LAKE, VALLEY_SKY), "dusk": (DUSK, SKY), "valley": (VALLEY, VALLEY_SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}

@@ -11,7 +11,33 @@ struct Light {
     float baked;          // 1 = its diffuse light is in the light map
 };
 const float AREA_LAMP = 2.0, UNMIRRORED_AREA_LAMP = 3.0;   // type; 0 = point, 1 = spot
-layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
+const int GRID_SIDE = 32, GRID_WORDS = 8;      // LampGrid in src/rhi_vulkan_lamp_grid.hpp
+layout(std430, set = 0, binding = 3) readonly buffer Lights {
+    vec4 grid;                                          // xy = its corner, zw = cells per metre
+    uint reached_by[GRID_SIDE * GRID_SIDE * GRID_WORDS];      // which lamps reach a cell, a bit for each
+    Light items[];
+} gLights;
+
+// The lamps that may reach a place, by their number:
+//   int cell = lamp_cell(at);
+//   for (int i = next_lamp(cell, 0); i >= 0; i = next_lamp(cell, i + 1))
+int lamp_cell(vec3 at) {
+    ivec2 cell = ivec2(floor((at.xz - gLights.grid.xy) * gLights.grid.zw));
+    if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, ivec2(GRID_SIDE)))) return -1;
+    return cell.y * GRID_SIDE + cell.x;
+}
+
+int next_lamp(int cell, int from) {
+    if (cell < 0) return -1;
+    int count = int(F.cascade_split.w + 0.5);
+    uint unseen = ~0u << (from & 31);
+    for (int word = from >> 5; word * 32 < count; ++word) {
+        uint left = gLights.reached_by[cell * GRID_WORDS + word] & unseen;
+        if (left != 0u) return word * 32 + findLSB(left);
+        unseen = ~0u;
+    }
+    return -1;
+}
 
 // Layer of uLampShadow that shows the way to a place. A point lamp stands in a cube, whose
 // sides are ordered +x -x +y -y +z -z (fit_point in src/rhi_vulkan_lamp_shadow.cpp).

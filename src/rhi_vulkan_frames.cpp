@@ -2,6 +2,7 @@
 // apart).
 
 #include "rhi_vulkan.hpp"
+#include "rhi_vulkan_lamp_grid.hpp"
 
 namespace {
 
@@ -24,10 +25,9 @@ bool create_buffers(dai_renderer *r, FrameSlot *s) {
                         HOST_MEMORY, &s->ubo, true)) return false;
     // identity, so an unskinned draw through a skinned pipeline is harmless
     const std::vector<Mat4> rest(DAI_MAX_JOINTS, mat_identity());
-    const std::vector<GpuLight> dark(DAI_MAX_LIGHTS, GpuLight{});
-    // on the card: every fragment walks through all lights
+    const std::vector<uint8_t> dark(sizeof(LampGrid) + DAI_MAX_LIGHTS * sizeof(GpuLight), 0);
     return vk_make_filled_buffer(r, rest.data(), rest.size() * sizeof(Mat4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &s->joints) &&
-           vk_make_filled_buffer(r, dark.data(), dark.size() * sizeof(GpuLight), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &s->lights);
+           vk_make_filled_buffer(r, dark.data(), dark.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &s->lights);
 }
 
 void write_buffers(dai_renderer *r, const FrameSlot &s) {
