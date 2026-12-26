@@ -2,10 +2,12 @@
 #ifndef DAI_AGENT_PLAYTEST_BOT_HPP
 #define DAI_AGENT_PLAYTEST_BOT_HPP
 
+#include "playtest_caution.hpp"
 #include "playtest_plan.hpp"
 #include "playtest_steer.hpp"
 
 #include <cstdint>
+#include <deque>
 #include <string>
 #include <vector>
 
@@ -33,13 +35,30 @@ public:
     std::string heading_for() const { return daigame::node_name(errand_.node); }
 
 private:
-    Keys wanted();
-    Keys towards_goal();
-    Keys deal_with(dai_vec3 from, dai_quat facing, dai_vec3 target);
-    Keys press(dai_vec3 from, dai_quat facing, dai_vec3 target);
-    void check_press();
-    void plan();
+    // Keys held for a while: what a press, a held switch and a tune are made of.
+    struct Act {
+        Keys keys;
+        int ticks;
+    };
+    struct Body {
+        dai_vec3 from{}, eyes{}, target{};
+        dai_quat facing{ 0, 0, 0, 1 };
+    };
+
+    Hands wanted();
+    Hands towards_goal();
+    Hands deal_with(const Body &body, const Advice &advice);
+    Hands go(const Body &body, const Advice &advice);
+    Hands press(const Body &body);
+    Hands play_tune();
+    Hands sit(dai_node holder, dai_node player);
+    Hands begin(std::deque<Act> acts);
+    Hands carry_on();
+    void check_answer();
+    void plan(const Advice &advice);
+    void take_on(const Errand &errand);
     void follow_scene();
+    bool look_at_itself(Body *body) const;
     Keys at_random();
     uint32_t next();
 
@@ -47,10 +66,14 @@ private:
     uint32_t noise_;
     Planner planner_;
     Walker walker_;
+    Caution caution_;
     Errand errand_;
+    dai_node purpose_ = DAI_INVALID_NODE;   // what it is after, also while it hides
     std::string scene_, problem_;
+    uint64_t visit_ = 0;                // when its scene began
     uint64_t last_tick_ = 0;
     Keys held_, random_;
+    double mouse_x_ = 0, mouse_y_ = 0;
     int until_new_random_ = 0;
     int detour_ = 0;
     bool detour_left_ = false;
@@ -58,9 +81,8 @@ private:
     int until_plan_ = 0;
     int no_closer_ = 0;                 // ticks without getting nearer
     float closest_ = 0;
-    int settle_ = 0;                    // ticks standing still before the key goes down
-    int press_ = 0;                     // ticks the use key is still held
-    bool pressed_ = false;              // waiting for the thing's answer
+    std::deque<Act> acts_;
+    bool acted_ = false;                // waiting for the thing's answer
     int attempts_ = 0;
     uint64_t seen_use_ = 0;
 };

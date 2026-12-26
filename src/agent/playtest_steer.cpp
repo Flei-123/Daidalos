@@ -5,6 +5,7 @@
 namespace daiagent {
 namespace {
 
+const double TURN_STEP = 0.12;          // radians per tick a hand turns the view
 const float AIM_SLACK = 0.06f;          // radians a flyer may be off before it turns
 // A walk key counts when the way leans this much towards it: eight directions.
 const float LEAN = 0.38f;
@@ -46,6 +47,18 @@ Keys fly_keys(dai_vec3 from, dai_quat q, dai_vec3 to) {
     if (climb > AIM_SLACK) keys.insert("w");
     if (climb < -AIM_SLACK) keys.insert("s");
     return keys;
+}
+
+float look_towards(dai_vec3 eyes, dai_vec3 to, const daigame::Goal &goal, Hands *hands) {
+    const float x = to.x - eyes.x, y = to.y - eyes.y, z = to.z - eyes.z;
+    const double yaw = std::remainder(std::atan2(-x, -z) - goal.facing, 6.283185307);
+    const double pitch = std::atan2(y, std::hypot(x, z)) - goal.pitch;
+    if (goal.turn > 0) {
+        const auto pixels = [&](double angle) { return -std::fmax(-TURN_STEP, std::fmin(TURN_STEP, angle)) / goal.turn; };
+        hands->mouse_x = pixels(yaw);
+        hands->mouse_y = pixels(pitch);
+    }
+    return (float)std::hypot(yaw, pitch);
 }
 
 float off_heading(dai_vec3 from, dai_quat rotation, dai_vec3 to) {

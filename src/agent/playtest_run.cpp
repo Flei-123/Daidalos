@@ -69,10 +69,13 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
     PlaytestBot bot(style, setup.seed, setup.goals);
     StuckWatch watch;
     std::set<std::string> reported;
+    bool knows_goal = false;                // every scene says it again, in its first frame
     for (uint64_t frame = 0; frame < setup.max_ticks; ++frame) {
         if (daigame::goal().outcome != daigame::Outcome::RUNNING) break;
         bot.act();
         daigame::step();
+        knows_goal = knows_goal || (daigame::goal().player != DAI_INVALID_NODE &&
+                                    (!setup.goals.empty() || daigame::goal().objective != DAI_INVALID_NODE));
         report_errors(style, findings);
         if (!bot.problem().empty()) {
             findings.add("unreachable", style, bot.problem());
@@ -95,8 +98,7 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
     out->reason = goal.reason;
     out->progress = goal.progress;
     out->ticks = current_tick();
-    out->knows_goal = goal.player != DAI_INVALID_NODE &&
-                      (!setup.goals.empty() || goal.objective != DAI_INVALID_NODE);
+    out->knows_goal = knows_goal;
     out->goals_reached = bot.planner().reached();
     out->goals_done = style == PlayStyle::GOAL && bot.planner().done();
     const bool succeeded = goal.outcome == daigame::Outcome::WON ||

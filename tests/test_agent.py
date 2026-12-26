@@ -17,6 +17,7 @@ from agent_bot import bot_checks
 from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
+from agent_first_person import first_person_checks
 from agent_gamepad import gamepad_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
@@ -28,6 +29,7 @@ from agent_nav import nav_checks
 from agent_rays import rays_checks
 from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
+from agent_story import story_checks
 from agent_texts import text_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
@@ -383,9 +385,11 @@ def main():
         nav_checks(dai, check, tmp)
         enemy_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
+        first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
+        story_checks(dai, check, tmp, png_samples)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

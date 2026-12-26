@@ -12,9 +12,13 @@ const float FLY_ARRIVED = 2.0f;
 const float FACING_SLACK = 0.4f;        // radians; within kit.use's aim, beyond one walk direction
 const int NO_CLOSER_TICKS = 45;
 const int PLAN_TICKS = 15;
+const float LOOK_SLACK = 0.12f;         // the same for eyes that can be aimed
+const float TUNE_DISTANCE = 0.7f;       // of the lock's range
 const int SETTLE_TICKS = 3;             // kit.use wants the key released while it first sees a thing
 const int ANSWER_TICKS = 4;             // the thing runs its behaviour within these
 const int PRESS_ATTEMPTS = 4;
+// The defaults of kit.whistle: a note is long from 0.35 s on, a tune over after 1.2 s.
+const int TUNE_PAUSE_TICKS = 80, SHORT_NOTE_TICKS = 5, LONG_NOTE_TICKS = 32, NOTE_GAP_TICKS = 10;
 const int RANDOM_HOLD_TICKS = 24;
 const int DETOUR_TICKS = 45;
 const char *const RANDOM_KEYS[] = { "w", "a", "s", "d", "space", "shift" };
@@ -48,34 +52,48 @@ Keys PlaytestBot::at_random() {
     return random_;
 }
 
-// A new scene: everything known about the old one is void, and a goal that was
-// being walked up to was the passage.
+// Another visit to a scene: everything known about the last one is void, and a goal that
+// was being walked up to was the passage.
 void PlaytestBot::follow_scene() {
-    if (scene_ == daigame::current_scene()) return;
+    if (scene_ == daigame::current_scene() && visit_ == daigame::scene_began()) return;
     if (!scene_.empty()) {
-        if (errand_.goal && !errand_.use) planner_.goal_reached();
+        if (scene_ != daigame::current_scene() && errand_.goal && !errand_.use) planner_.goal_reached();
         planner_.scene_changed();
     }
     scene_ = daigame::current_scene();
+    visit_ = daigame::scene_began();
     errand_ = Errand();
+    purpose_ = DAI_INVALID_NODE;
     walker_.forget();
-    until_plan_ = press_ = settle_ = attempts_ = 0;
-    pressed_ = false;
+    caution_.forget();
+    acts_.clear();
+    until_plan_ = attempts_ = 0;
+    acted_ = false;
 }
 
-void PlaytestBot::plan() {
+void PlaytestBot::plan(const Advice &advice) {
+    if (advice.hide_in != DAI_INVALID_NODE) {
+        if (errand_.node != advice.hide_in) take_on(Errand{ advice.hide_in, true, false, daigame::Usable() });
+        until_plan_ = 0;
+        return;
+    }
     if (until_plan_-- > 0) return;
     until_plan_ = PLAN_TICKS;
-    const Errand before = errand_;
-    errand_ = planner_.next(daigame::goal().player);
-    if (errand_.node == before.node) return;
-    walker_.forget();
-    closest_ = 1e9f;
-    no_closer_ = settle_ = attempts_ = 0;
+    const Errand next = planner_.next(daigame::goal().player);
+    purpose_ = next.node;
+    if (next.node == errand_.node && next.use == errand_.use) return;
+    take_on(next);
 }
 
-void PlaytestBot::check_press() {
-    pressed_ = false;
+void PlaytestBot::take_on(const Errand &errand) {
+    errand_ = errand;
+    walker_.forget();
+    closest_ = 1e9f;
+    no_closer_ = attempts_ = 0;
+}
+
+void PlaytestBot::check_answer() {
+    acted_ = false;
     const daigame::Use use = daigame::last_use(errand_.node);
     if (use.seq > seen_use_) {
         Errand answered = errand_;
@@ -88,26 +106,68 @@ void PlaytestBot::check_press() {
         closest_ = 1e9f;                // come at it once more
         no_closer_ = 0;
     } else if (problem_.empty()) {
-        problem_ = "cannot use '" + daigame::node_name(errand_.node) + "': pressing e beside it does nothing";
+        problem_ = "cannot use '" + daigame::node_name(errand_.node) + "': " +
+                   (errand_.thing.tune.empty() ? "pressing " + errand_.thing.key + " beside it does nothing"
+                                               : "it does not answer to its tune");
     }
 }
 
-Keys PlaytestBot::press(dai_vec3 from, dai_quat facing, dai_vec3 target) {
-    if (settle_ == 0 && off_heading(from, facing, target) > FACING_SLACK)
-        return walk_keys(from, target, daigame::goal().facing);
-    if (++settle_ <= SETTLE_TICKS) return {};
-    settle_ = 0;
-    seen_use_ = daigame::last_use(errand_.node).seq;
-    press_ = (int)std::ceil(errand_.hold * (float)daigame::boot().tick_hz) + ANSWER_TICKS;
-    return { "e" };
+// What was begun is carried out before anything else is thought about.
+Hands PlaytestBot::carry_on() {
+    Act &now = acts_.front();
+    const Hands hands{ now.keys, 0, 0 };
+    if (--now.ticks <= 0) acts_.pop_front();
+    acted_ = acts_.empty();
+    return hands;
 }
 
-Keys PlaytestBot::deal_with(dai_vec3 from, dai_quat facing, dai_vec3 target) {
-    const float distance = ground_distance(from, target);
+Hands PlaytestBot::begin(std::deque<Act> acts) {
+    acts_ = std::move(acts);
+    seen_use_ = daigame::last_use(errand_.node).seq;
+    return carry_on();
+}
+
+Hands PlaytestBot::press(const Body &body) {
+    const daigame::Goal &goal = daigame::goal();
+    if (goal.controls == "look") {
+        Hands hands;
+        if (look_towards(body.eyes, body.target, goal, &hands) > LOOK_SLACK) return hands;
+    } else if (off_heading(body.from, body.facing, body.target) > FACING_SLACK) {
+        return { walk_keys(body.from, body.target, goal.facing) };
+    }
+    const int held = (int)std::ceil(errand_.thing.hold * daigame::boot().tick_hz) + ANSWER_TICKS;
+    return begin({ { {}, SETTLE_TICKS }, { { errand_.thing.key }, held }, { {}, 1 } });
+}
+
+Hands PlaytestBot::play_tune() {
+    std::deque<Act> acts = { { {}, TUNE_PAUSE_TICKS } };
+    for (char note : errand_.thing.tune) {
+        acts.push_back({ { errand_.thing.key }, note == 'l' ? LONG_NOTE_TICKS : SHORT_NOTE_TICKS });
+        acts.push_back({ {}, NOTE_GAP_TICKS });
+    }
+    return begin(std::move(acts));
+}
+
+Hands PlaytestBot::go(const Body &body, const Advice &advice) {
+    const daigame::Goal &goal = daigame::goal();
+    if (advice.wait) return {};
+    Hands hands{ walker_.towards(body.from, body.target, goal.facing) };
+    if (goal.controls == "look") {      // eyes on the way, level
+        const dai_vec3 ahead = walker_.heading(body.target);
+        look_towards(body.eyes, dai_vec3{ ahead.x, body.eyes.y, ahead.z }, goal, &hands);
+    }
+    if (advice.quiet) hands.keys.insert("c");
+    if (advice.hurry) hands.keys.insert("shift");
+    return hands;
+}
+
+Hands PlaytestBot::deal_with(const Body &body, const Advice &advice) {
+    const float distance = ground_distance(body.from, body.target);
     no_closer_ = distance < closest_ - 0.05f ? 0 : no_closer_ + 1;
     closest_ = std::fmin(closest_, distance);
     const bool stalled = no_closer_ > NO_CLOSER_TICKS && distance < NEAR_ENOUGH;
-    if (errand_.use && (settle_ > 0 || distance < USE_DISTANCE || stalled)) return press(from, facing, target);
+    if (errand_.use && !errand_.thing.tune.empty() && distance < errand_.thing.range * TUNE_DISTANCE) return play_tune();
+    if (errand_.use && errand_.thing.tune.empty() && (distance < USE_DISTANCE || stalled)) return press(body);
     if (!errand_.use && (distance < ARRIVED || stalled)) {
         if (errand_.goal && planner_.follows_names()) {
             planner_.goal_reached();
@@ -116,40 +176,53 @@ Keys PlaytestBot::deal_with(dai_vec3 from, dai_quat facing, dai_vec3 target) {
         }
         return {};
     }
-    return walker_.towards(from, target, daigame::goal().facing);
+    return go(body, advice);
 }
 
-Keys PlaytestBot::towards_goal() {
-    follow_scene();
-    if (press_ > 0) {
-        if (--press_ > 0) return { "e" };
-        pressed_ = true;
-        return {};
+// In a hiding place, or on a ride, which ends by itself.
+Hands PlaytestBot::sit(dai_node holder, dai_node player) {
+    for (const daigame::Usable &thing : daigame::usables()) {
+        if (thing.node != holder || !thing.hides || !caution_.may_come_out(player, purpose_)) continue;
+        errand_ = Errand{ holder, true, false, thing };
+        return begin({ { {}, SETTLE_TICKS }, { { thing.key }, ANSWER_TICKS }, { {}, 1 } });
     }
-    if (pressed_) check_press();
-    plan();
+    return {};
+}
+
+bool PlaytestBot::look_at_itself(Body *body) const {
     const daigame::Goal &goal = daigame::goal();
-    dai_vec3 from{}, to{};
-    dai_quat facing{ 0, 0, 0, 1 };
-    if (!daigame::live_transform(goal.player, &from, &facing) ||
-        !daigame::live_transform(errand_.node, &to, nullptr)) {
+    if (!daigame::live_transform(goal.player, &body->from, &body->facing)) return false;
+    if (goal.eyes == DAI_INVALID_NODE || !daigame::live_transform(goal.eyes, &body->eyes, nullptr)) body->eyes = body->from;
+    return true;
+}
+
+Hands PlaytestBot::towards_goal() {
+    follow_scene();
+    if (!acts_.empty()) return carry_on();
+    if (acted_) check_answer();
+    const daigame::Goal &goal = daigame::goal();
+    if (goal.controls == "held") return sit(daigame::held_by(), goal.player);
+    const Advice advice = caution_.advise(goal.player, purpose_);
+    plan(advice);
+    Body body;
+    if (!look_at_itself(&body) || !daigame::live_transform(errand_.node, &body.target, nullptr)) {
         until_plan_ = 0;
         return {};
     }
     const bool flies = goal.controls == "fly";
-    if (flies && ground_distance(from, to) < FLY_ARRIVED) planner_.goal_reached();
-    Keys keys = flies ? fly_keys(from, facing, to) : deal_with(from, facing, to);
-    if (detour_ > 0 && press_ == 0) {
+    if (flies && ground_distance(body.from, body.target) < FLY_ARRIVED) planner_.goal_reached();
+    Hands hands = flies ? Hands{ fly_keys(body.from, body.facing, body.target) } : deal_with(body, advice);
+    if (detour_ > 0 && acts_.empty()) {
         --detour_;
-        keys = { detour_left_ ? "a" : "d", "space" };
-        if (detour_ > DETOUR_TICKS / 2) keys.insert("s");
+        hands.keys = { detour_left_ ? "a" : "d", "space" };
+        if (detour_ > DETOUR_TICKS / 2) hands.keys.insert("s");
     }
-    return keys;
+    return hands;
 }
 
-Keys PlaytestBot::wanted() {
+Hands PlaytestBot::wanted() {
     if (style_ == PlayStyle::GOAL) return towards_goal();
-    if (style_ == PlayStyle::RANDOM) return at_random();
+    if (style_ == PlayStyle::RANDOM) return { at_random() };
     return {};
 }
 
@@ -168,12 +241,16 @@ void PlaytestBot::act() {
     const uint64_t tick = daigame::run_tick();
     if (tick < last_tick_) held_.clear();
     last_tick_ = tick;
-    const Keys keys = wanted();
+    const Hands hands = wanted();
     for (const std::string &key : held_)
-        if (!keys.count(key)) daigame::set_key(key.c_str(), false);
-    for (const std::string &key : keys)
+        if (!hands.keys.count(key)) daigame::set_key(key.c_str(), false);
+    for (const std::string &key : hands.keys)
         if (!held_.count(key)) daigame::set_key(key.c_str(), true);
-    held_ = keys;
+    held_ = hands.keys;
+    // The movement of a mouse holds until the next one.
+    if (hands.mouse_x != mouse_x_ || hands.mouse_y != mouse_y_) daigame::set_mouse(hands.mouse_x, hands.mouse_y, 0);
+    mouse_x_ = hands.mouse_x;
+    mouse_y_ = hands.mouse_y;
 }
 
 }  // namespace daiagent

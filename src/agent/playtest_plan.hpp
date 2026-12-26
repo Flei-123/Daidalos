@@ -5,7 +5,7 @@
 
 #include "game.hpp"
 
-#include <set>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,7 +15,7 @@ struct Errand {
     dai_node node = DAI_INVALID_NODE;       // DAI_INVALID_NODE: nothing to do
     bool use = false;                       // press the use key there, else walk up to it
     bool goal = false;                      // it is the goal itself
-    float hold = 0;                         // seconds the key must be held
+    daigame::Usable thing;                  // what is known about it, if it can be used
 };
 
 class Planner {
@@ -36,13 +36,15 @@ public:
 
 private:
     dai_node goal_node() const;
-    Errand detour(dai_node player, dai_node goal) const;
+    Errand detour(dai_node player, dai_node goal, int most_uses) const;
     Errand give_up(const std::string &why);
 
     std::vector<std::string> goals_;
     size_t reached_ = 0;
-    // Answered once: using it again would undo it (a door closes, a lever falls back).
-    std::set<dai_node> tried_;
+    // How often each was used in this visit. Once more undoes it (a door closes, a lever
+    // falls back), so that is what the bot tries last.
+    std::map<dai_node, int> uses_;
+    int goal_stands_ = 0;                   // plans since the goal was used, and it still is the goal
     int failures_ = 0;
     std::string problem_;
 };
@@ -50,6 +52,8 @@ private:
 // The walkable way from the player up to a node; false when it ends out of reach
 // of it or behind a wall.
 bool reachable(dai_node player, dai_node node);
+// The same for something to use: a tune lock only has to be in range.
+bool reachable(dai_node player, const daigame::Usable &thing);
 
 }  // namespace daiagent
 
