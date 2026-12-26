@@ -14,7 +14,7 @@ SIZE, SAMPLES = 4400.0, 2049
 WEST, EAST, NORTH, SOUTH = -27.0, 27.0, -88.0, 74.0    # what the park covers
 ROAD_WEST, ROAD_EAST, ROAD_NORTH = -15.0, 15.0, 31.0   # narrower in front of the gate
 SHORE = (18.0, 140.0, -76.0, -44.0)     # the level strip beside the lake: west, east, north, south
-THEATRE = (-30.0, 19.0, -128.0, -60.0)  # nothing of the lake gets nearer to it than its bank
+THEATRE = (-30.0, 19.0, -128.0, -60.0)  # the lake keeps 3 to 13 m away from it
 LAKE = (105.0, -190.0, 190.0, 130.0)    # middle and radii of the water
 LAKE_BED, WATER = -4.0, -0.8
 LAKE_SCENE = (-26.0, 60.0)              # what the lake scene adds to x and z
@@ -79,7 +79,9 @@ def lake(x, z, dice):
     round_ = (1 - np.hypot((x - middle_x) / wide, (z - middle_z) / long)) * long + 9 * hills(x, z, 45.0, dice)[0]
     before_the_path = np.minimum(np.minimum(x - west - 4, east - x), np.minimum(z + 130, north + 2 - z))
     out = np.maximum(np.minimum(round_, north + 2 - z), before_the_path)
-    return np.minimum(out, away_from(x, z, *THEATRE) - 3)
+    # Its own dice: one more draw from the shared ones would move every mountain.
+    bank = 3 + 5 * (1 + hills(x, z, 19.0, np.random.default_rng(SEED + 7))[0])
+    return np.minimum(out, away_from(x, z, *THEATRE) - bank)
 
 
 def cleared(line, ground):
