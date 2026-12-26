@@ -169,6 +169,11 @@ void draw_ui(const UiPicture &ui) {
                   ui.textures.data(), (uint32_t)ui.counts.size());
 }
 
+void set_picture_size(int w, int h) {
+    state().gui_w = (float)w;
+    state().gui_h = (float)h;
+}
+
 const dai_script_gui_host *gui_host() { return &g_gui_host; }
 
 }  // namespace daigame

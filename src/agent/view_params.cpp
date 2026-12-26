@@ -52,6 +52,8 @@ Result size_picture(const Args &args, int width, int height) {
     height = args.integer("height", height);
     if (width < 16 || height < 16 || width > MAX_EDGE || height > MAX_EDGE)
         return Result::fail(code::BAD_PARAM, "width/height must be 16..4096");
+    // Before the ticks: behaviours lay their words out for the picture that is asked for.
+    daigame::set_picture_size(width, height);
     if ((uint32_t)width == dai_render_width(r) && (uint32_t)height == dai_render_height(r)) return Result();
     if (dai_render_resize(r, (uint32_t)width, (uint32_t)height) != DAI_OK)
         return Result::fail(code::RENDER, dai_render_last_error(r));
