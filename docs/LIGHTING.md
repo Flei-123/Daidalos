@@ -167,7 +167,8 @@ for terrain and water.
 ## Units
 
 Irradiance divided by pi: a white matte surface shows the value itself. A lamp of
-intensity 1 gives 1 at one metre, straight on. Glow (`emissive`) is on the same
+intensity 1 gives 1 at one metre, straight on; 0 counts as 1, so switch a lamp with
+`light.enabled`. Glow (`emissive`) is on the same
 scale. Then comes `exposure`, then the one tone mapping pass.
 
 ## Where it lives

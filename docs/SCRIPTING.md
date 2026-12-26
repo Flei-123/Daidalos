@@ -329,7 +329,8 @@ docs/GAME_API.md.
 `kit.lever` / `kit.pickup` (look and use, inventory), `kit.firstPerson`, `kit.hideout`,
 `kit.ride`, `kit.whistle` / `kit.tuneLock`, `kit.caption`, `kit.goal`,
 `kit.checkpoint` and `game.changeScene` are in docs/GAME_API.md;
-`examples/night_watch/` is a small game made of them, seen from above.
+`examples/night_watch/` is a small game made of them, seen from above,
+`examples/whistle_peak/` a whole chapter through the visitor's eyes.
 
 ## Spawning
 

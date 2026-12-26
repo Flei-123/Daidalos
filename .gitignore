@@ -37,3 +37,6 @@ dist/
 
 # built by examples/night_watch/build.py
 examples/night_watch/project/
+
+# built by examples/whistle_peak/build.py
+examples/whistle_peak/project/

@@ -1,0 +1,177 @@
+"""Walls, rooms and working things as plain shapes: what the places of the park are built of.
+
+Metres, Y up, north is -Z. Plain grey is scenery; everything the player can use has a
+colour of its own (USE, KEY, HIDE), so a grey-box can be read without being told."""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+from project_builder import ProjectBuilder  # noqa: E402
+
+WALL, DARK, FLOOR, SNOW = [0.52, 0.53, 0.56], [0.3, 0.31, 0.34], [0.36, 0.36, 0.38], [0.66, 0.7, 0.78]
+WOOD, RED, TEAL, CREAM = [0.42, 0.33, 0.26], [0.62, 0.16, 0.13], [0.13, 0.45, 0.46], [0.8, 0.74, 0.6]
+USE, KEY, HIDE = [0.95, 0.45, 0.08], [1.0, 0.8, 0.1], [0.45, 0.25, 0.6]
+WARM = [1, 0.72, 0.4]
+
+BODY = [0.5, 0.4, 0.5]                  # a capsule, 0.9 m with its ends: no higher than a ducked player
+STAND = 0.45                            # its origin above the floor
+EYES = 1.1
+THICK = 0.3
+
+
+def attach(script, **values):
+    """A behaviour with its fields, as a scene stores it."""
+    fields = ",".join("%s=%s" % (name, value) for name, value in values.items())
+    return script + ("{%s}" % fields if fields else "")
+
+
+class Place(ProjectBuilder):
+    """One scene of the park."""
+
+    # ---- scenery
+
+    def block(self, name, size, position, color=WALL, **more):
+        self.add(name, size=size, position=position, color=color, motion=more.pop("motion", "static"), **more)
+
+    def ornament(self, name, size, position, color=WALL, **more):
+        """Seen, but nobody bumps into it."""
+        self.add(name, size=size, position=position, color=color, props={"rigidbody.enabled": 0, **more.pop("props", {})}, **more)
+
+    def wall(self, name, start, end, height=3.0, gaps=(), color=WALL, base=0.0, lintel=2.2):
+        """A straight wall along x or z. Each gap: (metres from its start, width)."""
+        length = math.dist(start, end)
+        along = [(end[0] - start[0]) / length, (end[1] - start[1]) / length]
+
+        def piece(part, a, b, low, high):
+            if b - a < 0.01 or high - low < 0.01:
+                return
+            middle = (a + b) / 2
+            size = [abs(along[0]) * (b - a) or THICK, high - low, abs(along[1]) * (b - a) or THICK]
+            self.block("%s%s" % (name, part), size, [start[0] + along[0] * middle, base + (low + high) / 2,
+                                                     start[1] + along[1] * middle], color)
+
+        at = 0.0
+        for i, (begin, width) in enumerate(sorted(gaps)):
+            piece("_%d" % i, at, begin, 0, height)
+            piece("_over%d" % i, begin, begin + width, lintel, height)
+            at = begin + width
+        piece("_end", at, length, 0, height)
+
+    def room(self, name, x0, x1, z0, z1, height=3.0, color=WALL, roof=True, **gaps):
+        """Four walls; gaps: north=[(from the west, width)], west=[(from the north, width)] and so on."""
+        self.wall(name + "North", [x0, z0], [x1, z0], height, gaps.get("north", ()), color)
+        self.wall(name + "South", [x0, z1], [x1, z1], height, gaps.get("south", ()), color)
+        self.wall(name + "West", [x0, z0], [x0, z1], height, gaps.get("west", ()), color)
+        self.wall(name + "East", [x1, z0], [x1, z1], height, gaps.get("east", ()), color)
+        if roof:
+            self.block(name + "Roof", [x1 - x0 + THICK, 0.2, z1 - z0 + THICK], [(x0 + x1) / 2, height + 0.1, (z0 + z1) / 2], DARK)
+
+    def floor(self, name, west, east, north, south, color=FLOOR):
+        self.block(name, [east - west, 1, south - north], [(west + east) / 2, -0.5, (north + south) / 2], color)
+
+    # ---- what works
+
+    def mark(self, name, position, script=None):
+        """A named spot without a body."""
+        self.add(name, kind="empty", position=position, **({"script": script} if script else {}))
+
+    def door(self, name, size, position, slide, color=RED, script="door.js", **values):
+        """Slides aside by `slide` metres; the fields are those of the behaviour."""
+        self.block(name, size, position, color, motion="kinematic",
+                   script=attach(script, sx=slide[0], sy=slide[1], sz=slide[2], **values))
+
+    def thing(self, name, size, position, script, color=USE, **values):
+        self.block(name, size, position, color, script=attach(script, **values))
+
+    def hideout(self, name, position, back):
+        """A cupboard with an open front. `back`: which side its rear is on, [x, z]."""
+        x, z = position
+        self.mark(name, [x, STAND, z], attach("hideout.js"))
+        side = [abs(back[1]), abs(back[0])]
+        depth = [abs(back[0]), abs(back[1])]
+        self.block(name + "Rear", [0.1 + side[0] * 0.9, 2.1, 0.1 + side[1] * 0.9],
+                   [x + back[0] * 0.45, 1.05, z + back[1] * 0.45], HIDE)
+        for i in (-1, 1):
+            self.block("%sSide%d" % (name, i), [0.08 + depth[0] * 0.8, 2.1, 0.08 + depth[1] * 0.8],
+                       [x + side[0] * 0.47 * i, 1.05, z + side[1] * 0.47 * i], HIDE)
+        self.ornament(name + "Top", [1.05, 0.08, 1.05], [x, 2.14, z], HIDE)
+
+    def television(self, name, position, turn=0):
+        """A tube television; tilly.js decides which one is on."""
+        self.block(name + "Case", [0.72, 0.62, 0.5], position, WOOD, rotation=[0, turn, 0])
+        away = math.radians(turn)
+        front = [position[0] + math.sin(away) * 0.27, position[1], position[2] + math.cos(away) * 0.27]
+        self.add(name, size=[0.6, 0.46, 0.03], position=front, rotation=[0, turn, 0], color=[0.02, 0.02, 0.03],
+                 tag="television",
+                 props={"rigidbody.enabled": 0, "screen.enabled": 1, "screen.source": "Tilly", "screen.tube": 1,
+                        "screen.width": 320, "screen.height": 240, "screen.fps": 12, "screen.background": [0.05, 0.06, 0.08],
+                        "screen.brightness": 0})
+
+    def bulbs(self, name, start, end, count, lamp=True, script="lamps.js", **values):
+        """A string of bulbs with one real lamp in its middle, asleep until a whistle or a flag."""
+        middle = [(a + b) / 2 for a, b in zip(start, end)]
+        self.mark(name, middle, attach(script, **values))
+        for i in range(count):
+            t = (i + 0.5) / count
+            at = [start[k] + (end[k] - start[k]) * t for k in range(3)]
+            at[1] -= 0.6 * math.sin(math.pi * t)            # it hangs through
+            self.ornament("%sBulb%d" % (name, i), [0.14, 0.14, 0.14], [at[k] - middle[k] for k in range(3)], CREAM,
+                          kind="sphere", parent=name)
+        if lamp:
+            self.add(name + "Lamp", kind="light", position=[0, -0.8, 0], intensity=6, range=16, parent=name,
+                     props={"light.color": WARM})
+
+    def lamp(self, name, position, intensity=5, reach=9, color=WARM, **props):
+        self.add(name, kind="light", position=position, intensity=intensity, range=reach,
+                 props={"light.color": color, **{key.replace("_", "."): value for key, value in props.items()}})
+
+    def pin(self, number, position):
+        """One of the twelve enamel pins."""
+        self.thing("Pin%d" % number, [0.12, 0.12, 0.05], position, "key.js", KEY, item="pin %d" % number, text="@take.pin",
+                   extra="true")
+
+    def note(self, number, position):
+        """One of the six papers; nobody has to read them."""
+        self.thing("Note%d" % number, [0.3, 0.02, 0.22], position, "note.js", CREAM, words="@note.%d" % number)
+
+    # ---- what every scene has
+
+    def inhabitants(self, start, facing=0, light="dusk"):
+        """The player, the camera, the chapter, and the one on the screens, far below the ground."""
+        self.add("Player", kind="capsule", size=BODY, position=[start[0], STAND, start[1]],
+                 rotation=[0, facing, 0], motion="dynamic", script="player.js", props={"renderer.enabled": 0})
+        self.add("Eyes", kind="camera", position=[start[0], STAND + EYES, start[1]], rotation=[0, facing, 0], tag="MainCamera",
+                 props={"camera.fov": 68})
+        self.mark("Chapter", [0, 0, 0], "chapter.js")
+        self.models(["park/tilly"])
+        self.add("Tilly", kind="empty", position=[0, -60, 0], script="tilly.js",
+                 props={"node.asset": "models/tilly.glb", "renderer.enabled": 1})
+        self.lamp("TillyLamp", [0.8, -58.2, 2], 5, 6)
+        surroundings, sky = LIGHTS[light]
+        self.add("Surroundings", kind="empty", props={"environment": surroundings})
+        if sky:
+            self.add("Dusk", kind="light", light="sun", look_at=[-0.5, 0.45, -0.6], intensity=0.35,
+                     props={"light.color": [0.45, 0.6, 1.0]})
+            self.add("Sky", kind="sky", props=sky)
+
+    def parade(self, position, facing=0, **values):
+        """The other one. Its body is a post the walls stop; what is seen hangs below it."""
+        self.models(["park/parade"])
+        self.add("Parade", kind="capsule", size=[0.7, 1.2, 0.7], position=[position[0], 0.95, position[1]],
+                 rotation=[0, facing, 0], motion="dynamic", script=attach("parade.js", **values), props={"renderer.enabled": 0})
+        self.add("ParadeModel", kind="empty", position=[0, -0.95, 0], rotation=[0, 180, 0], parent="Parade",
+                 props={"node.asset": "models/parade.glb", "renderer.enabled": 1})
+        self.add("ParadeLamp", kind="light", position=[0, 1.2, -0.5], intensity=1.2, range=5, parent="Parade",
+                 props={"light.color": WARM, "light.flicker": 0.3})
+
+
+DUSK = ("sky=0.075,0.11,0.21 ground=0.06,0.07,0.11 ambient=0.75 exposure=1.25 fog=0.004 fog_color=0.05,0.07,0.13 "
+        "shadow_extent=60")
+FOGGY = DUSK.replace("fog=0.004", "fog=0.016")
+INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=0.7 exposure=1.3 fog=0 shadow_extent=40"
+SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
+       "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
+       "sky.glowBegins": 85, "sky.glowFull": 10}
+LIGHTS = {"dusk": (DUSK, SKY), "fog": (FOGGY, SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}

@@ -4,7 +4,9 @@ No editor needed: write behaviours, play them with `sim.step`, jump around in
 time, let the bot test them, and hold the scene to a budget and a style.
 
 A complete small story game (doors, key, lever, guard, two scenes, gamepad) with
-nothing but behaviours and `scene.add`: `examples/night_watch/`. The parts:
+nothing but behaviours and `scene.add`: `examples/night_watch/`. A chapter of four
+scenes in first person: `examples/whistle_peak/` (its README warns: reading it spoils
+the story). The parts:
 creatures, looking and using, changing scenes, gamepad, rays, ways and the
 playtest bot, each in a section below.
 

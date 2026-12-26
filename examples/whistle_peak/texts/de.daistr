@@ -1,0 +1,87 @@
+daidalos-strings 1
+lang de
+name Deutsch
+
+goal.gate       Der Park ist zu. Jemand muss einen Schlüssel für das Kassenhaus dagelassen haben.
+goal.lever      Öffne das Tor vom Kassenhaus aus.
+goal.lost       Die Hauptstraße. Das Fundbüro ist offen.
+goal.street     Das Straßentor hat keine Klinke. Sieh dir das Plakat daneben an.
+goal.organ      Hör dir die Orgel am Karussell an.
+goal.theatre    Pfeif dem Theater die Melodie der Orgel vor.
+goal.inside     Geh hinein.
+goal.workshop   Finde den Schlüssel zur Kostümwerkstatt.
+goal.fuse       Die Sicherung muss in der Kostümwerkstatt sein.
+goal.out        Bring die Sicherung durch den Notausgang hinaus.
+goal.generator  Bring den Generator am Ende des Stegs in Gang.
+goal.breaker    Setz die Sicherung in den Schaltkasten der Achterbahn.
+goal.ride       Steig in die Achterbahn.
+goal.tunnel     Folge dem Versorgungstunnel.
+goal.run        Lauf.
+goal.key        Der Studioschlüssel hängt im Personalraum.
+goal.microphone Häng die Pfeife an das Mikrofon.
+
+use.open        Öffnen
+use.close       Schließen
+use.lever       Hebel ziehen
+use.look        Genau ansehen
+use.listen      Zuhören
+use.read        Lesen
+use.hide        Verstecken
+use.leave       Herauskommen
+use.bulkhead    Halten, um das Rad zu drehen
+use.musicbox    Spieluhr aufziehen
+use.horn        Bootshupe drücken
+use.crank       Kurbel drehen
+use.crankAgain  Noch einmal
+use.fuse        Sicherung einsetzen
+use.ride        Einsteigen
+use.microphone  Pfeife aufhängen
+
+take.key        Schlüssel nehmen
+take.whistle    Messingpfeife nehmen
+take.fuse       Sicherung nehmen
+take.pin        Anstecker nehmen
+
+locked            Abgeschlossen
+locked.exit       Nicht ohne die Sicherung
+locked.breaker    Braucht eine Sicherung und einen laufenden Generator
+locked.ride       Kein Strom
+locked.microphone Der Haken ist leer
+
+sound.gate            [Eisen rasselt]
+sound.organ           [Die Orgel spielt eine Melodie]
+sound.poster          [Du summst die Noten auf dem Plakat]
+sound.sign            [Du summst die Noten auf dem Schild]
+sound.carousel        [Das Karussell setzt sich in Bewegung]
+sound.musicbox        [Eine Spieluhr spielt]
+sound.horn            [Eine Bootshupe, weit über den See]
+sound.generatorCoughs [Der Generator hustet und geht aus]
+sound.generatorRuns   [Der Generator läuft, laut]
+sound.coaster         [In der Ferne erwacht die Achterbahn]
+
+voice.0         [Eine warme Stimme] Da bist du ja! Bleib schön bei deinen Eltern.
+voice.1         [Eine warme Stimme] Am Wasser bitte nicht rennen.
+voice.2         [Eine warme Stimme] Hat jemand eine Pfeife verloren?
+voice.3         [Eine warme Stimme] Die Parade beginnt in fünf Minuten.
+voice.found     [Eine warme Stimme, ganz nah] Da bist du ja!
+caught          Für einen Moment wird alles dunkel.
+
+end.thanks      Oh, das ist besser. Danke.
+end.open        [Alle Lautsprecher] Whistle Peak ist geöffnet. Kommt alle nach Hause.
+
+tilly.hello     Du bist zurück!
+tilly.whistle   Das ist MEINE! Behalt sie. Pfeif!
+tilly.throat    Halsweh!
+tilly.fuse      Die Achterbahn braucht eine Sicherung
+tilly.coaster   Da drüben ist es so dunkel
+tilly.power     Ich kann sie hören!
+tilly.ride      Gut festhalten!
+tilly.run       LAUF
+tilly.please    Bitte?
+
+note.1          Dienstanweisung: Das Murmeltierkostüm nicht noch einmal über Nacht im Frost lassen.
+note.2          Saisonkarte 1994. Das Foto fehlt.
+note.3          Eine Kinderzeichnung: zwei Murmeltiere, Hand in Hand. Eines hat keinen Mund.
+note.4          Brief: Wir haben die Stimme dorthin verlegt, wo sie Geld bringt. Die Bildschirme können winken.
+note.5          Bootsverleih, letzter Eintrag 31. Oktober. Jemand hat mit einem Pfotenabdruck unterschrieben.
+note.6          Studioplan: 18:00 Begrüßung, 18:05 Begrüßung, 18:10 Begrüßung.

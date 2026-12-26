@@ -1,0 +1,67 @@
+"""examples/whistle_peak: the playtest bot plays the whole chapter, and says so when a
+key thing is missing. On its own, because a chapter takes minutes, not seconds.
+
+    python3 tests/park_check.py [build/dai]"""
+import glob
+import os
+import subprocess
+import sys
+import tempfile
+
+import test_agent
+from test_agent import DAI, ROOT, check
+
+BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build.py")
+LONGEST = 22000                         # ticks; the bot needs about six minutes of play
+SEEDS = (1, 2, 3)
+KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "Whistle", "Poster"], "scenes/theatre.daidalos": ["Fuse"]}
+
+
+def build(out):
+    subprocess.run([sys.executable, BUILD, out, "--silent"], env=dict(os.environ, DAI_BIN=DAI), check=True,
+                   stdout=subprocess.DEVNULL)
+    # A budget makes the bot draw as it goes, which a software renderer needs hours for.
+    for budget in glob.glob(os.path.join(out, "scenes", "*.budget.json")):
+        os.remove(budget)
+
+
+def play(dai, project, **args):
+    found = dai.ok("playtest", project=project, styles=["goal"], ticks=LONGEST, **args)
+    return found["runs"][0], found["findings"]
+
+
+def plays_to_the_end(dai, project):
+    for seed in SEEDS:
+        run, findings = play(dai, project, seed=seed)
+        check(run["outcome"] == "won" and findings == [], "seed %d: %s %s" % (seed, run, findings))
+
+
+def misses(dai, project, scene, name):
+    """Without this thing nobody gets to the end. The scene is put back afterwards."""
+    path = os.path.join(project, scene)
+    with open(path) as f:
+        whole = f.read()
+    dai.ok("scene.remove", project=project, scene=scene, node=name)
+    run, findings = play(dai, project)
+    kinds = [finding["kind"] for finding in findings]
+    check(run["outcome"] != "won" and "unreachable" in kinds, "without %s: %s %s" % (name, run, findings))
+    with open(path, "w") as f:
+        f.write(whole)
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        project = os.path.join(folder, "Park")
+        build(project)
+        dai = test_agent.Dai()
+        plays_to_the_end(dai, project)
+        for scene, names in KEY_THINGS.items():
+            for name in names:
+                misses(dai, project, scene, name)
+        dai.close()
+    print("%d passed, %d failed" % (test_agent.passed, test_agent.failed))
+    return 1 if test_agent.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

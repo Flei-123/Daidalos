@@ -1,0 +1,87 @@
+daidalos-strings 1
+lang en
+name English
+
+goal.gate       The park is shut. Somebody must have left a key for the ticket booth.
+goal.lever      Open the gate from inside the booth.
+goal.lost       Main street. The lost property office is open.
+goal.street     The street gate has no handle. Look at the poster beside it.
+goal.organ      Listen to the organ of the carousel.
+goal.theatre    Play the organ's tune to the theatre.
+goal.inside     Go inside.
+goal.workshop   Find the key to the costume workshop.
+goal.fuse       The fuse must be in the costume workshop.
+goal.out        Take the fuse out through the fire exit.
+goal.generator  Get the generator at the end of the jetty going.
+goal.breaker    Put the fuse into the breaker box of the coaster.
+goal.ride       Get into the coaster.
+goal.tunnel     Follow the service tunnel.
+goal.run        Run.
+goal.key        The studio key hangs in the staff room.
+goal.microphone Hang the whistle on the microphone.
+
+use.open        Open
+use.close       Close
+use.lever       Pull the lever
+use.look        Look closely
+use.listen      Listen
+use.read        Read
+use.hide        Hide
+use.leave       Get out
+use.bulkhead    Hold to turn the wheel
+use.musicbox    Wind up the music box
+use.horn        Sound the boat horn
+use.crank       Turn the crank
+use.crankAgain  Once more
+use.fuse        Put in the fuse
+use.ride        Get in
+use.microphone  Hang up the whistle
+
+take.key        Take the key
+take.whistle    Take the brass whistle
+take.fuse       Take the fuse
+take.pin        Take the enamel pin
+
+locked            Locked
+locked.exit       Not without the fuse
+locked.breaker    Needs a fuse and a running generator
+locked.ride       No power
+locked.microphone The hook is empty
+
+sound.gate            [Iron rattles]
+sound.organ           [The organ plays a tune]
+sound.poster          [You hum the notes on the poster]
+sound.sign            [You hum the notes on the sign]
+sound.carousel        [The carousel starts to turn]
+sound.musicbox        [A music box plays]
+sound.horn            [A boat horn, far over the lake]
+sound.generatorCoughs [The generator coughs and dies]
+sound.generatorRuns   [The generator runs, loudly]
+sound.coaster         [Far away the coaster wakes up]
+
+voice.0         [A warm voice] There you are! Stay close to your grown-ups.
+voice.1         [A warm voice] No running by the water, please.
+voice.2         [A warm voice] Has anybody lost a whistle?
+voice.3         [A warm voice] The parade starts in five minutes.
+voice.found     [A warm voice, near] There you are!
+caught          Everything goes dark for a moment.
+
+end.thanks      Oh, that's better. Thank you.
+end.open        [Every loudspeaker] Whistle Peak is open. Everybody come home.
+
+tilly.hello     You came back!
+tilly.whistle   That is MINE! Keep it. Blow it!
+tilly.throat    Sore throat!
+tilly.fuse      The coaster needs a fuse
+tilly.coaster   It is so dark over there
+tilly.power     I can hear it!
+tilly.ride      Hold on tight!
+tilly.run       RUN
+tilly.please    Please?
+
+note.1          Staff note: the marmot costume is not to be left in the frost overnight again.
+note.2          Season pass 1994. The photo is missing.
+note.3          A child's drawing: two marmots, holding hands. One of them has no mouth.
+note.4          Letter: we moved the voice where it earns money. The screens can wave.
+note.5          Boat hire log: last entry 31 October. Somebody signed with a paw print.
+note.6          Studio schedule: 18:00 greeting, 18:05 greeting, 18:10 greeting.
