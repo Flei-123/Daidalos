@@ -65,24 +65,34 @@ vec4 smoke() {
     vec3 light = vLight[0] * near.r + vLight[1] * near.g + vLight[2] * near.b
                + vLight[3] * far.r + vLight[4] * far.g + vLight[5] * far.b;
     // it comes apart where the noise is lowest, not everywhere at once
-    float frayed = smoothstep(vAge.x * 0.75 - 0.15, vAge.x * 0.75 + 0.15, far.a);
+    float frayed = smoothstep(vAge.x * 0.75 - 0.10, vAge.x * 0.75 + 0.10, far.a);
     return vec4(vColor.rgb * light, near.a * frayed);
 }
 
-// Soot that glows: dull red where it cools, yellow where it is hottest.
-vec3 glow_of(float heat) {
-    return mix(vec3(1.0, 0.13, 0.008), vec3(1.0, 0.42, 0.09), heat) * heat * heat * (0.3 + 1.5 * heat);
+// Soot that glows: red where the skin of the flame is seen flat, yellow where it folds.
+vec3 glow_of(float light) {
+    return mix(vec3(1.0, 0.10, 0.008), vec3(1.0, 0.36, 0.05), min(light * 1.1, 1.0)) * pow(light, 1.4) * 2.0;
+}
+
+vec4 flame_picture(float number, vec2 place) {
+    return texture(uFlames, cell_of(FLAMES, mod(number, FLAMES.x * FLAMES.y), place));
+}
+
+// Light and gas between two pictures. What burns goes its way from one to the next, or
+// every tongue would be seen twice.
+vec2 burning_at(float now, vec2 place) {
+    vec2 way = (flame_picture(now, place).ba * 2.0 - 1.0) * FLAME_FASTEST / (FLAME_PICTURES_PER_SECOND * FLAME_PIXELS);
+    float gone = fract(now);
+    return mix(flame_picture(now, place - way * gone).rg, flame_picture(now + 1.0, place + way * (1.0 - gone)).rg, gone);
 }
 
 vec4 flame(out float cover) {
     vec2 place = vPlace * 0.5 + 0.5;
-    float side = fract(vAge.z * 7.0) < 0.5 ? 1.0 - place.x : place.x;
-    float pictures = FLAMES.x * FLAMES.y, now = vAge.z * pictures + vAge.y * FLAME_PICTURES_PER_SECOND;
-    vec2 burning = mix(texture(uFlames, cell_of(FLAMES, mod(now, pictures), vec2(side, place.y))).rg,
-                       texture(uFlames, cell_of(FLAMES, mod(now + 1.0, pictures), vec2(side, place.y))).rg, fract(now));
-    float heat = max(burning.r - (1.0 - vColor.a) * 0.5, 0.0);
-    cover = SOOTY * smoothstep(0.0, 0.25, heat);
-    return vec4(vColor.rgb * glow_of(heat), 1.0);
+    if (fract(vAge.z * 7.0) < 0.5) place.x = 1.0 - place.x;
+    vec2 burning = burning_at(vAge.z * FLAMES.x * FLAMES.y + vAge.y * FLAME_PICTURES_PER_SECOND, place);
+    float burnt = (1.0 - vColor.a) * 0.4;       // it goes out from its thin parts on
+    cover = SOOTY * smoothstep(burnt, burnt + 0.10, burning.g);
+    return vec4(vColor.rgb * glow_of(burning.r * smoothstep(burnt, burnt + 0.06, burning.g)), 1.0);
 }
 
 void main() {

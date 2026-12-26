@@ -32,8 +32,8 @@ struct dai_emitter_preset {
 inline constexpr dai_emitter_preset DAI_EMITTER_PRESETS[] = {
     { "smoke", "smoke", { 1, 0, 1 }, 14, 6, 0.2f, 1.0f, 0.3f, 12, -0.03f, 0.35f, { 0, 0.5f, 0 }, 0.45f, 1.6f,
       0.9f, 3.4f, { 0.42f, 0.42f, 0.43f }, { 0.55f, 0.55f, 0.56f }, 0.5f, 0, 0.12f, 1, 0.25f, 0, 0.5f, 0, 0, 6, 0, 1 },
-    { "fire", "flame", { 1, 0, 1 }, 24, 0.95f, 0.25f, 0.6f, 0.35f, 5, -0.06f, 0.5f, { 0, 0, 0 }, 0.15f, 0.8f,
-      1.0f, 0.6f, { 1, 1, 1 }, { 1, 0.8f, 0.7f }, 1, 0, 0.2f, 8, 0, 1.7f, 0.15f, 0, 0, 1, 0.45f, 1 },
+    { "fire", "flame", { 1, 0, 1 }, 9, 0.95f, 0.25f, 0.6f, 0.35f, 5, -0.06f, 0.5f, { 0, 0, 0 }, 0.15f, 0.8f,
+      1.25f, 0.75f, { 1, 1, 1 }, { 1, 0.45f, 0.3f }, 1, 0, 0.2f, 2, 0, 0.6f, 0.15f, 0, 0, 1, 0.45f, 1 },
     { "sparks", "spark", { 1, 0, 1 }, 30, 1.8f, 0.45f, 2.6f, 0.5f, 40, 0.6f, 0.4f, { 0, 1.2f, 0 }, 1.6f, 1.2f,
       0.022f, 0.01f, { 1, 0.42f, 0.1f }, { 1, 0.16f, 0.02f }, 1, 0.4f, 0, 22, 0, 0.03f, 0, 1, 0.35f, 2, 0, 0 },
     { "snow", "flake", { 8, 4, 8 }, 200, 6, 0.3f, 0.2f, 0.5f, 60, 0.02f, 1.2f, { 0.25f, -0.9f, 0 }, 0.45f, 1.8f,
@@ -53,12 +53,13 @@ inline const dai_emitter_preset *dai_emitter_preset_named(const char *name) {
 inline void dai_emitter_preset_apply(const dai_emitter_preset &p, dai_vec3 size, dai_node_desc *r) {
     const float wide = std::fmax(std::fmax(size.x, size.z), 0.05f) / p.box.x;
     const float grown = p.grows ? wide : 1.0f, faster = std::sqrt(grown);
+    const bool drawn_out = p.stretch > 0.1f;                        /* flames get taller, not older */
     const float more = p.grows ? 1.0f : std::fmax(size.x, 0.1f) * std::fmax(size.z, 0.1f) / (p.box.x * p.box.z);
     r->emitter = 1;
     std::snprintf(r->emitter_look, sizeof(r->emitter_look), "%s", p.look);
     r->emitter_box = size;
     r->emitter_rate = p.rate * more;
-    r->emitter_life = p.life * (p.stretch > 1 ? 1.0f : faster);     /* flames get taller, not older */
+    r->emitter_life = p.life * (drawn_out ? 1.0f : faster);
     r->emitter_life_jitter = p.life_jitter;
     r->emitter_speed = p.speed * faster;
     r->emitter_speed_jitter = p.speed_jitter;
@@ -77,11 +78,11 @@ inline void dai_emitter_preset_apply(const dai_emitter_preset &p, dai_vec3 size,
     r->emitter_fade_in = p.fade_in;
     r->emitter_glow = p.glow;
     r->emitter_spin = p.spin / faster;
-    r->emitter_stretch = p.stretch * (p.stretch > 1 ? faster : 1.0f);
+    r->emitter_stretch = p.stretch * (drawn_out ? faster : 1.0f);
     r->emitter_softness = p.softness * grown;
     r->emitter_collide = p.collide;
     r->emitter_bounce = p.bounce;
-    r->emitter_warmup = p.warmup * (p.stretch > 1 ? 1.0f : faster);
+    r->emitter_warmup = p.warmup * (drawn_out ? 1.0f : faster);
     if (p.flicker <= 0) return;
     r->light = 1;
     r->light_color = { 1.0f, 0.42f, 0.13f };

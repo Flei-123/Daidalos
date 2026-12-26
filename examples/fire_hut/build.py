@@ -97,23 +97,24 @@ def add_fire(hut):
 
     # many flames of a man's height, not a few as large as the cabin: their detail is that of flames
     hut.add("Fire", kind="fire", size=[2.8, 1.5, 2.6], position=[1.0, 2.5, 0],
-            props={"emitter.rate": 80, "emitter.life": 1.0, "emitter.glow": 5.0, "emitter.sizeStart": 1.8, "emitter.sizeEnd": 1.5,
+            props={"emitter.rate": 42, "emitter.life": 1.0, "emitter.glow": 1.7, "emitter.sizeStart": 2.8, "emitter.sizeEnd": 2.1,
                    "emitter.speed": 1.8, "emitter.turbulence": 1.6, "emitter.seed": 3, **off("light.enabled")})
     # above the rafters, which would shine if it hung between them
     hut.add("Blaze", kind="light", light="point", position=[1.0, 4.9, 0.4], intensity=58, range=34,
             props={"light.color": [1, 0.35, 0.08], "light.flicker": 0.45})
-    hut.add("Ridge", kind="fire", size=[1.4, 0.2, 1.0], position=[-0.6, 3.3, 0], props=dict(off("light.enabled"), **{"emitter.glow": 3.4, "emitter.rate": 34, "emitter.sizeStart": 1.2, "emitter.sizeEnd": 0.8}))
+    hut.add("Ridge", kind="fire", size=[1.4, 0.2, 1.0], position=[-0.6, 3.3, 0], 
+            props=dict(off("light.enabled"), **{"emitter.glow": 1.6, "emitter.rate": 14, "emitter.sizeStart": 1.6, "emitter.sizeEnd": 0.96}))
     hut.add("Window", kind="fire", size=[0.95, 0.2, 0.25], position=[1.1, 1.15, 2.15],
             props={"emitter.wind": [0, 0.3, 0.7], "light.intensity": 5, "emitter.seed": 5})
     hut.add("Door", kind="fire", size=[0.8, 0.1, 0.5], position=[-1.25, 0.1, 1.5],
             props={"light.intensity": 5, "emitter.seed": 7})
     hut.add("Beam", kind="fire", size=[0.35, 0.05, 0.3], position=[2.3, 0.35, 2.95],
-            props=dict(off("light.enabled"), **{"emitter.seed": 9}))
+            props=dict(off("light.enabled"), **{"emitter.seed": 9, "emitter.rate": 6, "emitter.sizeStart": 0.8}))
     wind = [0.9, 0.9, -0.35]
     hut.add("Smoke", kind="smoke", size=[2.6, 0.4, 2.0], position=[0.9, 4.6, 0],
-            props={"emitter.wind": wind, "emitter.rate": 13, "emitter.life": 9, "emitter.warmup": 10,
-                   "emitter.sizeStart": 1.7, "emitter.sizeEnd": 7.0, "emitter.alphaStart": 0.62,
-                   "emitter.colorStart": [0.045, 0.043, 0.042], "emitter.colorEnd": [0.16, 0.16, 0.17]})
+            props={"emitter.wind": wind, "emitter.rate": 16, "emitter.life": 9, "emitter.warmup": 10, "emitter.turbulence": 1.1,
+                   "emitter.sizeStart": 1.9, "emitter.sizeEnd": 6.5, "emitter.alphaStart": 0.97, "emitter.fadeIn": 0.06,
+                   "emitter.colorStart": [0.025, 0.022, 0.02], "emitter.colorEnd": [0.06, 0.06, 0.065]})
     hut.add("Sparks", kind="sparks", size=[2.4, 0.5, 1.8], position=[1.0, 3.0, 0],
             props={"emitter.rate": 80, "emitter.wind": [0.9, 2.2, -0.35], "emitter.life": 2.6, "emitter.gravity": 0.25})
 
