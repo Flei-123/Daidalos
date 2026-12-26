@@ -7,12 +7,15 @@
 #include "modelling/mask.hpp"
 #include "modelling/shapes.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace daimodel;
@@ -98,7 +101,8 @@ Mask mask(const std::string &text) {
     Mask m;
     std::string err;
     static const Skeleton sk = skeleton();
-    if (parse(doc, text)) CHECK(read_mask(doc.root(), sk, m, &err), "%s: %s", text.c_str(), err.c_str());
+    static TextureCache textures("examples/models/park_kit");
+    if (parse(doc, text)) CHECK(read_mask(doc.root(), sk, textures, m, &err), "%s: %s", text.c_str(), err.c_str());
     return m;
 }
 
@@ -114,6 +118,29 @@ void test_lines_and_regions() {
     const Mask box = mask(R"({"within":[[0,0,0],[1,1,1]],"soft":0.1})");
     CHECK(near(mask_weight(box, v3(0.5, 0.5, 0.5), up), 1, 1e-9) && near(mask_weight(box, v3(2, 0.5, 0.5), up), 0, 1e-9),
           "a region does not end where it says");
+}
+
+/* Old paint: whole flakes are gone, hardly anything is half gone, and the more is
+ * asked for, the more is missing, never the other way round. */
+void test_pieces_come_off_whole() {
+    const std::string flakes = R"("pieces":{"texture":"textures/flakes.daitex","soft":0.02,"share":)";
+    const Mask some = mask("{" + flakes + "0.3}}"), more = mask("{" + flakes + "0.6}}"), none = mask("{" + flakes + "0}}");
+    const int kPerSide = 60;
+    double gone_some = 0, gone_more = 0;
+    int half = 0, grown_back = 0;
+    for (int i = 0; i < kPerSide * kPerSide; ++i) {
+        const V3 p = v3((i % kPerSide) * 0.013, (i / kPerSide) * 0.013, 0), front = v3(0, 0, 1);
+        const double a = mask_weight(some, p, front), b = mask_weight(more, p, front);
+        gone_some += a / (kPerSide * kPerSide);
+        gone_more += b / (kPerSide * kPerSide);
+        half += a > 0.1 && a < 0.9;
+        grown_back += b < a;
+        CHECK(mask_weight(none, p, front) < 0.01, "a flake is gone where none should be");
+    }
+    CHECK(gone_some > 0.04 && gone_some < 0.4, "a share of 0.3 takes %.2f of the paint", gone_some);
+    CHECK(gone_more > gone_some + 0.15, "twice the share takes %.2f instead of %.2f", gone_more, gone_some);
+    CHECK(half < kPerSide * kPerSide * 0.12, "%d places are half gone, flakes have an edge", half);
+    CHECK(grown_back == 0, "%d places lose paint with less wear", grown_back);
 }
 
 /* The path goes forward and then up: along it, both parts are "forward". */
@@ -186,30 +213,42 @@ void test_broken_forms_are_refused() {
     }
 }
 
-/* Every recipe below examples/models gives closed parts, before any baking. */
-void test_the_example_models_are_clean() {
-    size_t seen = 0;
-    for (const auto &entry : std::filesystem::recursive_directory_iterator("examples/models")) {
-        if (entry.path().extension() != ".json") continue;
-        ++seen;
-        const std::string path = entry.path().string();
-        std::ifstream file(path);
-        const std::string recipe_text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        daijson::Document doc;
-        Recipe recipe;
-        std::vector<Piece> made;
-        std::string err;
-        if (!parse(doc, recipe_text)) continue;
-        CHECK(read_recipe(*doc.root(), entry.path().parent_path().string(), recipe, &err) && build_pieces(recipe, made, &err), "%s: %s",
-              path.c_str(), err.c_str());
-        for (const Piece &p : made) {
-            const CheckReport r = check_mesh(p.low);
-            CHECK(r.open_edges == 0 && r.nonmanifold_edges == 0 && r.flipped_edges == 0,
-                  "%s, %s: %zu open, %zu non manifold, %zu flipped", path.c_str(), p.part.c_str(), r.open_edges,
-                  r.nonmanifold_edges, r.flipped_edges);
-        }
+/* What is wrong with one recipe: empty when all its parts are closed. */
+std::string faults_of(const std::filesystem::path &path) {
+    std::ifstream file(path);
+    const std::string recipe_text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    daijson::Document doc;
+    Recipe recipe;
+    std::vector<Piece> made;
+    std::string err;
+    if (!doc.parse(recipe_text.c_str(), recipe_text.size(), &err)) return "not JSON: " + err;
+    if (!read_recipe(*doc.root(), path.parent_path().string(), recipe, &err) || !build_pieces(recipe, made, &err)) return err.empty() ? "refused" : err;
+    std::string faults;
+    for (const Piece &p : made) {
+        const CheckReport r = check_mesh(p.low);
+        if (r.open_edges + r.nonmanifold_edges + r.flipped_edges)
+            faults += p.part + ": " + std::to_string(r.open_edges) + " open, " + std::to_string(r.nonmanifold_edges) + " non manifold, " +
+                      std::to_string(r.flipped_edges) + " flipped; ";
     }
-    CHECK(seen >= 50, "found only %zu recipes in examples/models", seen);
+    return faults;
+}
+
+/* Every recipe below examples/models gives closed parts, before any baking. On
+ * all cores: one after the other the trees and signs alone take minutes. */
+void test_the_example_models_are_clean() {
+    std::vector<std::filesystem::path> paths;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator("examples/models"))
+        if (entry.path().extension() == ".json") paths.push_back(entry.path());
+    CHECK(paths.size() >= 50, "found only %zu recipes in examples/models", paths.size());
+    std::vector<std::string> faults(paths.size());
+    std::atomic<size_t> next{ 0 };
+    std::vector<std::thread> workers;
+    for (unsigned i = 0; i < std::max(2u, std::min(16u, std::thread::hardware_concurrency())); ++i)
+        workers.emplace_back([&] {
+            for (size_t k = next++; k < paths.size(); k = next++) faults[k] = faults_of(paths[k]);
+        });
+    for (std::thread &worker : workers) worker.join();
+    for (size_t k = 0; k < paths.size(); ++k) CHECK(faults[k].empty(), "%s: %s", paths[k].string().c_str(), faults[k].c_str());
 }
 
 } // namespace
@@ -217,6 +256,7 @@ void test_the_example_models_are_clean() {
 int main() {
     test_forms();
     test_lines_and_regions();
+    test_pieces_come_off_whole();
     test_pattern_follows_a_bend();
     test_repeated_parts();
     test_a_loop_laid_on_a_body();

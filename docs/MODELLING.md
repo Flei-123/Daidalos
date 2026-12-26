@@ -155,6 +155,7 @@ says which one and where; there is no other way to draw a pattern.
 | `height` | `[lo,hi]` in metres |
 | `noise_scale`, `noise`, `seed` | patches of that size |
 | `within`, `soft` | a box `[[x,y,z],[x,y,z]]` that fades out over `soft` metres |
+| `pieces` | `{ "texture", "tile", "along", "share", "soft" }`: paint that comes off in flakes instead of fading. The other conditions say how much is gone, the picture (a `.daitex`, its brightness) which pieces go first, the dark ones. `share`: up to which brightness pieces are gone where all conditions are met, 0 = none, 1 = all; how much paint that takes is up to the picture (`park_kit/textures/flakes.daitex`) |
 | `lines` | near lines: `{ paths, width, soft, smooth, mirror, axis }`. With `axis` they are drawn onto the body from that direction (panel gaps), without it they lie in space (a seam, a vein beside a bone) |
 
 A photographed surface works the same way: `asset.import ... graph=true` writes a
@@ -163,6 +164,9 @@ A photographed surface works the same way: `asset.import ... graph=true` writes 
 Textures are projected along the three axes in the bind pose and blended by the
 normal, so there are no seams and no UVs to care about. A graph with an
 `emissive` output gives the model an emissive map.
+
+A gradient material may be named like a `.daimat` of the project (`"snow.daimat"`): the model
+wears that one there and its own colours elsewhere (docs/MATERIALS.md).
 
 `{ "gradient": [colour, ...], "roughness", "emissive" }` is not baked: foliage,
 teeth, eyes, glass. The ramp runs from the base of each element to its tip, or

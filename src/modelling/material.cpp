@@ -83,7 +83,7 @@ bool read_layer(const Json &j, const Skeleton &skeleton, TextureCache &textures,
     l.charred = number(j, "charred", -1);
     if (l.charred > 1) return fail(err, "a layer's \"charred\" is 0..1");
     l.raise = number(j, "raise", 0);
-    return read_mask(j.get("mask"), skeleton, l.mask, err);
+    return read_mask(j.get("mask"), skeleton, textures, l.mask, err);
 }
 
 bool read_pictures(const Json &cutout, std::vector<const Json *> &out) {
@@ -158,7 +158,7 @@ Sample evaluate(const Material &m, V3 p, V3 normal, double texel) {
     s.roughness = m.roughness;
     s.metallic = m.metallic;
     for (const Layer &l : m.layers) {
-        const double w = mask_weight(l.mask, p, normal) * l.strength;
+        const double w = mask_weight(l.mask, p, normal, texel) * l.strength;
         if (w <= 0) continue;
         if (l.texture) apply_along(l, p, normal, texel, w, s);
         apply_values(l, w, s);

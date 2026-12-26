@@ -1,0 +1,21 @@
+{
+  "daitex": 1,
+  "name": "The order in which old paint comes off boards, dark first: chips along the grain, from places where it has begun",
+  "resolution": 1024,
+  "seed": 77,
+  "tiling_m": 1.4,
+
+  "nodes": [
+    { "id": "chips", "type": "cells", "params": { "cells": 46, "cells_y": 13, "seed": 3 } },
+    { "id": "crumbs", "type": "cells", "params": { "cells": 64, "cells_y": 30, "seed": 9 } },
+    { "id": "shift", "type": "noise", "kind": "perlin", "params": { "cells": 24, "octaves": 4, "gain": 0.6, "seed": 6 } },
+    { "id": "large", "type": "warp", "in": "chips", "in_b": "shift", "params": { "strength": 0.03 } },
+    { "id": "small", "type": "warp", "in": "crumbs", "in_b": "shift", "params": { "strength": 0.02 } },
+    { "id": "begun", "type": "noise", "kind": "perlin", "params": { "cells": 12, "cells_y": 3, "octaves": 4, "gain": 0.55, "seed": 21 } },
+    { "id": "places", "type": "levels", "in": "begun", "params": { "in_min": 0.28, "in_max": 0.72 } },
+    { "id": "each", "type": "mix", "in": "large.id", "in_b": "small.id", "params": { "factor": 0.35 } },
+    { "id": "order", "type": "mix", "in": "places", "in_b": "each", "params": { "factor": 0.34 } }
+  ],
+
+  "out": { "base_color": "order", "roughness": 0.8, "metallic": 0 }
+}

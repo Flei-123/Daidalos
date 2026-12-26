@@ -85,11 +85,27 @@ bool read_strokes(const Json &j, const Skeleton &skeleton, Strokes &s, std::stri
     return true;
 }
 
+bool read_pieces(const Json &j, TextureCache &textures, Pieces &pieces, std::string *err) {
+    pieces.texture = textures.load(text(j, "texture"), err);
+    if (!pieces.texture) return false;
+    pieces.projection.tile = number(j, "tile", pieces.texture->levels[0].tiling_m);
+    pieces.projection.along = axis_of(text(j, "along", "y"));
+    pieces.share = number(j, "share", pieces.share);
+    pieces.soft = std::max(1e-5, number(j, "soft", pieces.soft));
+    if (pieces.projection.tile <= 0) return fail(err, "the \"tile\" of \"pieces\" is a length in metres");
+    return pieces.projection.along >= 0 || fail(err, "\"pieces\" lie \"along\" x, y or z");
+}
+
+double pieces_weight(const Pieces &pieces, double gone, V3 p, V3 normal, double texel) {
+    const double order = sample(*pieces.texture, pieces.projection, p, normal, texel).color.x;
+    return smoothstep(order, order + 2 * pieces.soft, gone * pieces.share);
+}
+
 } // namespace
 
 int axis_of(const std::string &name) { return name == "x" ? 0 : name == "y" ? 1 : name == "z" ? 2 : -1; }
 
-double mask_weight(const Mask &m, V3 p, V3 normal) {
+double mask_weight(const Mask &m, V3 p, V3 normal, double texel) {
     double w = 1;
     double wobble = 0;
     if (m.noise) wobble = fbm(mul(p, 1.0 / m.noise_scale), 4, m.seed + 977u);
@@ -98,10 +114,11 @@ double mask_weight(const Mask &m, V3 p, V3 normal) {
     if (m.height) w *= smoothstep(m.y_lo, m.y_hi, p.y + wobble * (m.y_hi - m.y_lo));
     if (m.within) w *= within_weight(m, p);
     if (w > 0 && !m.strokes.lines.empty()) w *= stroke_weight(m.strokes, p, normal);
+    if (w > 0 && m.pieces.texture) w = pieces_weight(m.pieces, w, p, normal, texel);
     return w;
 }
 
-bool read_mask(const Json *j, const Skeleton &skeleton, Mask &m, std::string *err) {
+bool read_mask(const Json *j, const Skeleton &skeleton, TextureCache &textures, Mask &m, std::string *err) {
     if (!j) return true;
     if (j->get("up")) { m.up = true; range(*j, "up", &m.up_lo, &m.up_hi); }
     if (j->get("height")) { m.height = true; range(*j, "height", &m.y_lo, &m.y_hi); }
@@ -116,6 +133,8 @@ bool read_mask(const Json *j, const Skeleton &skeleton, Mask &m, std::string *er
         m.box_hi = vector3(box->at(1), m.box_hi);
         m.box_soft = std::max(1e-5, number(*j, "soft", 0));
     }
+    const Json *pieces = j->get("pieces");
+    if (pieces && !read_pieces(*pieces, textures, m.pieces, err)) return false;
     const Json *lines = j->get("lines");
     return !lines || read_strokes(*lines, skeleton, m.strokes, err);
 }

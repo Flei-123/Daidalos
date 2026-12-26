@@ -32,7 +32,7 @@ struct Root {
     V3 at, normal;
 };
 
-bool read_coat(const Json &spec, const Skeleton &skeleton, Coat &c, std::string *err) {
+bool read_coat(const Json &spec, const Skeleton &skeleton, TextureCache &textures, Coat &c, std::string *err) {
     c.count = std::max(0, integer(spec, "count", c.count));
     c.length = number(spec, "length", c.length);
     c.width = number(spec, "width", c.width);
@@ -46,7 +46,7 @@ bool read_coat(const Json &spec, const Skeleton &skeleton, Coat &c, std::string 
     c.card = element == "card";
     int joint = -1;
     if (c.has_away && !read_point(spec.get("away"), skeleton, &c.away, &joint, err)) return false;
-    return read_mask(spec.get("mask"), skeleton, c.mask, err);
+    return read_mask(spec.get("mask"), skeleton, textures, c.mask, err);
 }
 
 std::vector<double> running_area(const TriMesh &m) {
@@ -109,7 +109,8 @@ Element tuft(const Coat &c, const Root &r, int i) {
 
 bool build_fur(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Coat coat;
-    if (!read_coat(spec, ctx.skeleton, coat, err) || !read_picture_choice(spec, ctx.pictures, coat.pictures, err)) return false;
+    TextureCache textures(ctx.folder);
+    if (!read_coat(spec, ctx.skeleton, textures, coat, err) || !read_picture_choice(spec, ctx.pictures, coat.pictures, err)) return false;
     if (!ctx.surface || !ctx.ground || ctx.ground->empty()) return fail(err, "fur needs \"on\": the names of earlier parts");
     const TriMesh &skin = *ctx.ground;
     const Bvh skin_tree(skin);
