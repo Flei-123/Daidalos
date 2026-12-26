@@ -2,7 +2,7 @@
 import math
 import random
 
-from dressing import KIT, SHOP_HEIGHT
+from dressing import KIT, SHOP_HEIGHT, way_edges
 from dress_square import theatre_house
 from dress_street import EASTERN, WESTERN
 from greybox import WARM
@@ -23,13 +23,10 @@ def dress_shore(lake, shore, boats, televisions, jetty):
     for i in range(36):
         lake.model("ShoreBank%d" % i, KIT + "snow_bank", [-5 + i * 3.4, -0.1, 14.6 + dice.uniform(-0.4, 0.5)], turn=180 * (i % 2) + dice.uniform(-9, 9),
                    scale=dice.uniform(1.1, 1.6))
-        for side in (-1, 1):
-            if dice.random() < 0.85:
-                lake.model("PathDrift%d_%d" % (side, i), KIT + "snow_drift", [-4 + i * 3.2, dice.uniform(-0.2, -0.1), side * dice.uniform(1.65, 2.0)],
-                           turn=180 * (i % 2) + dice.uniform(-6, 6), scale=dice.uniform(0.8, 1.15))
         # the lake freezes from its edge: what lies in the shallow water would shine through
         lake.model("ShoreIce%d" % i, KIT + "ice_floes", [-6 + i * 3.5, WATER_LINE + 0.02, shore - 1.7 - dice.uniform(0, 0.8)], turn=dice.uniform(0, 360),
                    scale=dice.uniform(0.7, 0.95))
+    way_edges(lake, "PathEdge", (0, 0), (100, 0), 1.5)
     dress_sheds(lake)
     lake.dress("Horn", KIT + "fog_horn")
     for i, (x, z, turn) in enumerate(televisions):
@@ -104,8 +101,9 @@ def far_park(lake, moved):
         for i in range(2):
             lake.model("FarWing%d_%d" % (side, i), KIT + "theatre_wing", [west + side * (12.3 + i * 8.5), 0, south - 79.9])
     with lake.wearing({"material": "paving.daimat"}):
-        lake.ornament("FarStreet", [29, 0.04, 61], [west, -0.02, south])
+        lake.ornament("FarStreet", [12.6, 0.04, 61], [west, -0.02, south])
         lake.ornament("FarRing", [22, 0.04, 22], [west, -0.015, south - 54], kind="cylinder")
     with lake.wearing({"material": "snow.daimat"}):
+        lake.ornament("FarYards", [29, 0.04, 61], [west, -0.03, south])
         lake.ornament("FarSquare", [54, 0.04, 58], [west, -0.03, south - 58])
         lake.ornament("FarForecourt", [50, 0.04, 44], [west, -0.03, south + 52])

@@ -7,6 +7,7 @@ KIT = "park_kit/"
 SHOP_WIDTH, SHOP_HEIGHT = 9.8, 3.3          # a ground floor of the kit
 WINDOWS = (-2.8, 2.8)                       # middles of its two shop windows, along the front
 BENCH = 0.87                                # where goods stand
+DRIFT = 3.3                                 # metres of edge one snow_drift covers
 PANEL = 1.5                     # width of the model wainscot
 INSIDE = 0.15                   # from the middle of a wall to its face
 # what plain blocks wear, see GROUNDS in build.py
@@ -66,3 +67,19 @@ def panelling(theatre, name, start, end, turn, gaps=()):
         at = (i + 0.5) * length / count
         if not any(low - PANEL / 2 < at < high + PANEL / 2 for low, high in gaps):
             theatre.model("%sPanel%d" % (name, i), KIT + "wainscot", [start[0] + ahead[0] * at, 0, start[1] + ahead[1] * at], turn)
+
+
+def way_edges(place, name, start, end, half):
+    """Snow that creeps over both edges of a way from `start` to `end`, (x, z) each: its tongues point inwards."""
+    length = math.dist(start, end)
+    ahead = [(end[0] - start[0]) / length, (end[1] - start[1]) / length]
+    count = round(length / DRIFT)
+    for side in (-1, 1):
+        out = [side * ahead[1], -side * ahead[0]]
+        inwards = math.degrees(math.atan2(-out[0], -out[1]))
+        for i in range(count):
+            wander = (i * 5 + side) % 4 - 1.5
+            along, away = (i + 0.5) * length / count + 0.2 * wander, half + 0.38 + 0.08 * wander
+            place.model("%s%d_%d" % (name, side, i), KIT + "snow_drift",
+                        [start[0] + ahead[0] * along + out[0] * away, -0.06 - 0.03 * (i * 3 % 4), start[1] + ahead[1] * along + out[1] * away],
+                        turn=inwards + 5 * wander, scale=0.88 + 0.11 * (i * 7 % 4))

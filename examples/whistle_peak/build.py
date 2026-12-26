@@ -21,7 +21,7 @@ PLACES = [place_park, place_theatre, place_lake, place_station]
 GLOWING = {"bulb": ([1, 0.36, 0.07], 2.4), "bulb_off": ([0.42, 0.38, 0.31], 0), "headlight": ([1, 0.95, 0.8], 30)}
 PLAIN = {"rail": ([0.10, 0.065, 0.05], 0.42, 0.7)}       # colour, roughness, metallic
 # Tiling grounds: name of the material, graph of examples/models/park_kit/textures.
-GROUNDS = {"snow": "snow", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards",
+GROUNDS = {"snow": "snow", "snow_broken": "snow_broken", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards",
            "trestle": "trestle", "paper": "wallpaper", "plaster": "old_plaster", "carpet": "carpet", "concrete": "concrete"}
 SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "engine", "rpm": 900, "length": 3}}
 BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 700, "gpu_ms": 8 }\n'

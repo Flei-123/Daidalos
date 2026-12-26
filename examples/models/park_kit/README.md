@@ -13,7 +13,7 @@ front to +z. Every recipe is `like` `plank.json`, which holds the paints, woods 
 | `poster_*` | 0.7 x 1 m of paper, for walls or `poster_board` |
 | `gate_tower`, `gate_sign`, `park_gate`, `palisade_*`, `ticket_booth`, `street_gate` | the entrance |
 | `garland_*`, `cables`, `bunting`, `icicles_*` | hang from y = 0; `garland_street` is 12 m wide |
-| `snow_bank`, `snow_drift` | cover seams on the ground |
+| `snow_bank`, `snow_drift` | cover seams on the ground; the ragged foot of `snow_drift` points to +z, over the edge of a way (`way_edges` in `dressing.py`) |
 | `panes_*` | the glass of a window of `shopfront_*`: whole, one broken, boarded up |
 | `carousel_*` | base, roof, bulbs and three horses; the ring turns, the base stays |
 | `theatre_front`, `theatre_wing`, `theatre_door`, `theatre_bulbs` | the front, 0.15 m before the wall |
@@ -29,6 +29,7 @@ front to +z. Every recipe is `like` `plank.json`, which holds the paints, woods 
   part and the material `bulb.daimat` shines, with `bulb_off.daimat` it does not. Lamps
   nobody switches have a material of that name in the recipe (`chandelier`).
 - Snow on things is a part with the material `snow.daimat`: it wears the snow of the ground.
+  What was shovelled or blown against a wall wears `snow_broken.daimat`: crumbs and slabs.
 - Old paint comes off in `pieces` (docs/MODELLING.md) of `textures/flakes.daitex`.
 - `textures/`: boards, paint, plaster, tin, wallpaper, carpet, concrete, and the snowy grounds.
 - Signs have no `lods`: thinning out drops whole letters.

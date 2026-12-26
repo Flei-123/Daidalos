@@ -1,9 +1,9 @@
 """What stands along the road, the front of the park and its ticket booth."""
-from dressing import KIT
+from dressing import KIT, way_edges
 from greybox import WARM
 
 HERE_ENDS = 72
-LANE = 3.0               # half the width of the road; the drifts lie on its edge
+LANE = 3.0               # half the width of the road
 
 
 WORN = ((-1, 1), (1, 3))          # stretches of the fence that have lost boards: side, number from the gate on
@@ -30,9 +30,7 @@ def shelter_and_road(park):
             z = 32.5 + i * 3.1
             park.model("Bank%d_%d" % (side, i), KIT + "snow_bank", [side * (13.3 + 0.9 * (i * 5 % 4)), -0.12 - 0.09 * (i * 3 % 4), z],
                        turn=side * 90 + 180 * (i % 2) + 17 * (i * 5 % 5 - 2), scale=1.2 + 0.2 * (i * 7 % 5))
-        for i in range(11):
-            park.model("Verge%d_%d" % (side, i), KIT + "snow_drift", [side * (LANE + 0.35 + 0.1 * (i * 5 % 3)), -0.10, 34 + i * 3.7],
-                       turn=90 + 180 * (i % 2), scale=0.9 + 0.1 * (i * 5 % 4))
+    way_edges(park, "Verge", (0, 32), (0, HERE_ENDS), LANE)
     park.model("RoadEnd", KIT + "palisade_red", [-1.5, -0.4, HERE_ENDS - 0.5], turn=180, scale=0.42)
     park.model("RoadEnd2", KIT + "palisade_red", [1.5, -0.4, HERE_ENDS - 0.5], turn=180, scale=0.42)
     park.model("NoticeBoard", KIT + "poster_board", [8.6, 0, 47.2], turn=-32)

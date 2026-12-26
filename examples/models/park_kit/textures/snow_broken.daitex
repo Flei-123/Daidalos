@@ -1,0 +1,24 @@
+{
+  "daitex": 1,
+  "name": "Shovelled snow, 2 m: crumbs and lumps frozen together, grey in the hollows",
+  "resolution": 1024,
+  "seed": 31,
+  "tiling_m": 2,
+  "relief_m": 0.05,
+
+  "nodes": [
+    { "id": "lumps", "type": "cells", "params": { "cells": 13, "jitter": 0.9 } },
+    { "id": "backs", "type": "levels", "in": "lumps.edge", "params": { "in_min": 0.0, "in_max": 0.55, "gamma": 0.7 } },
+    { "id": "blown", "type": "noise", "kind": "perlin", "params": { "cells": 6, "octaves": 6, "gain": 0.62, "seed": 3 } },
+    { "id": "crumbs", "type": "noise", "kind": "value", "params": { "cells": 72, "octaves": 3, "gain": 0.75, "seed": 5 } },
+    { "id": "body", "type": "mix", "in": "blown", "in_b": "backs", "params": { "factor": 0.20 } },
+    { "id": "height", "type": "mix", "in": "body", "in_b": "crumbs", "params": { "factor": 0.13 } },
+    { "id": "colour", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.25, "rgb": [ 0.52, 0.57, 0.64 ] },
+      { "t": 0.50, "rgb": [ 0.76, 0.80, 0.86 ] },
+      { "t": 0.75, "rgb": [ 0.88, 0.91, 0.95 ] } ] },
+    { "id": "rough", "type": "levels", "in": "crumbs", "params": { "out_min": 0.55, "out_max": 0.85 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "height" }
+}
