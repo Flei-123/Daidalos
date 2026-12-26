@@ -118,7 +118,7 @@ def rewind_repeats(dai, check, project):
 
 
 def use_checks(dai, check, out_dir):
-    project = os.path.join(out_dir, "Hall")
+    project = os.path.join(out_dir, "KeyHall")
     build_hall(dai, project)
     dai.ok("sim.start", project=project)
     dai.ok("sim.step", ticks=10)
