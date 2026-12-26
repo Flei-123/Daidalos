@@ -10,7 +10,7 @@ namespace {
 
 const float REACH = 1.6f;               // metres from a thing at which it can be dealt with
 const float REACH_HEIGHT = 2.0f;
-const float EYE = 0.5f;                 // above the floor the path ends on, plus half a body
+const float HALF_BODY = 0.5f;           // the way ends on the floor, a body has its origin above it
 // Questions in a row without a way before it is believed: doors may be moving.
 const int FAILURES_TO_GIVE_UP = 60;
 // Three times leaves a switch as once does, so what the third time does not open stays shut.
@@ -34,29 +34,34 @@ std::vector<std::string> missing(const daigame::Usable &thing) {
 
 std::string quoted(const std::string &name) { return "'" + name + "'"; }
 
-// Where walking towards it ends. False without any way.
-bool way_end(dai_node player, dai_node node, dai_vec3 *end, dai_vec3 *to) {
+// Where the player can walk to, at most `distance` metres beside it.
+bool way_end(dai_node player, dai_node node, float distance, dai_vec3 *end, dai_vec3 *to) {
     dai_vec3 from{};
-    std::vector<dai_vec3> path;
-    if (!daigame::live_transform(player, &from, nullptr) || !daigame::live_transform(node, to, nullptr) ||
-        daigame::find_path(from, *to, &path) == DAI_NAV_NONE) return false;
-    *end = path.empty() ? from : path.back();
-    return true;
+    return daigame::live_transform(player, &from, nullptr) && daigame::live_transform(node, to, nullptr) &&
+           dai_nav_reach(daigame::navigation(), from, *to, distance, end);
+}
+
+// Whoever looks through a camera sees over a table, a body looks from its middle.
+float eyes_above_floor(dai_node player) {
+    dai_vec3 body{}, eyes{};
+    const dai_node camera = daigame::goal().eyes;
+    if (camera == DAI_INVALID_NODE || !daigame::live_transform(camera, &eyes, nullptr) ||
+        !daigame::live_transform(player, &body, nullptr)) return HALF_BODY;
+    return HALF_BODY + eyes.y - body.y;
 }
 
 }  // namespace
 
 bool reachable(dai_node player, dai_node node) {
     dai_vec3 end{}, to{};
-    if (!way_end(player, node, &end, &to)) return false;
-    if (ground_distance(end, to) > REACH || std::fabs(end.y - to.y) > REACH_HEIGHT) return false;
-    return daigame::clear_line(dai_vec3{ end.x, end.y + EYE, end.z }, node, player);
+    if (!way_end(player, node, REACH, &end, &to) || std::fabs(end.y - to.y) > REACH_HEIGHT) return false;
+    return daigame::clear_line(dai_vec3{ end.x, end.y + eyes_above_floor(player), end.z }, node, player);
 }
 
 bool reachable(dai_node player, const daigame::Usable &thing) {
     if (thing.tune.empty()) return reachable(player, thing.node);
     dai_vec3 end{}, to{};
-    return way_end(player, thing.node, &end, &to) && ground_distance(end, to) < thing.range * TUNE_REACH;
+    return way_end(player, thing.node, (float)thing.range * TUNE_REACH, &end, &to);
 }
 
 dai_node Planner::goal_node() const {
