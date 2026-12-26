@@ -123,6 +123,7 @@ void check_keeps_the_shadows(Stage &s) {
     s.effects("quality=high");
     Studio studio(s);
     dai_side_view views[2] = { studio.view(), studio.view() };
+    views[0].eye = { 47, 3, 5 };                 // no earlier check saw it from here, so its maps are not kept yet
     views[1].number = 1;
     views[1].eye = { 53, 3, 5 };
     uint32_t drawn[2][3] = {};
