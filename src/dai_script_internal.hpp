@@ -10,6 +10,7 @@ extern "C" {
 }
 
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 struct dai_script {
@@ -37,11 +38,21 @@ struct dai_script {
     int has_store = 0;
     dai_script_game_host game{};
     daicreature::Memory creatures;
+    std::unordered_map<const char *, JSAtom> names;   // see atom_of
     std::string last_path;
     uint32_t errors = 0;
 };
 
 inline dai_script *self_of(JSContext *ctx) { return (dai_script *)JS_GetContextOpaque(ctx); }
+
+// The atom of a property name that is read or written every tick: hashing the
+// text each time costs more than the access. `literal` is told apart by its
+// address, so it must be a string literal.
+inline JSAtom atom_of(JSContext *ctx, const char *literal) {
+    JSAtom &atom = self_of(ctx)->names[literal];
+    if (atom == JS_ATOM_NULL) atom = JS_NewAtom(ctx, literal);
+    return atom;
+}
 
 inline double num(JSContext *ctx, JSValueConst v, double def = 0.0) {
     double d = def;

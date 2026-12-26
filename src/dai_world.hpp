@@ -22,6 +22,9 @@ struct dai_world {
     uint64_t           terrain_revision = 0;
 
     std::vector<dai::BodySlot> slots;
+    // One past the highest slot that ever held a body. Slots are handed out from
+    // the bottom, so whoever visits all bodies stops here, not at max_bodies.
+    uint32_t                   slot_end = 0;
     uint32_t                   live_bodies = 0;
 
     // Joints and vehicles share these slots: both are constraints between

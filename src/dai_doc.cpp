@@ -416,6 +416,11 @@ dai_result dai_doc_get(const dai_doc *d, dai_node n, dai_node_desc *out) {
     return DAI_OK;
 }
 
+const dai_node_desc *dai_doc_peek(const dai_doc *d, dai_node n) {
+    const Node *node = find(d, n);
+    return node ? &node->d : nullptr;
+}
+
 dai_result dai_doc_set(dai_doc *d, dai_node n, const dai_node_desc *desc) {
     Node *node = find(d, n);
     if (!node || !desc) return DAI_ERR_NOT_FOUND;

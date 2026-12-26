@@ -151,6 +151,7 @@ dai_script *dai_script_create(char *err, size_t err_len) {
 
 void dai_script_destroy(dai_script *s) {
     if (!s) return;
+    for (const auto &name : s->names) JS_FreeAtom(s->ctx, name.second);
     if (s->ctx) JS_FreeContext(s->ctx);
     if (s->rt) JS_FreeRuntime(s->rt);
     delete s;
@@ -161,7 +162,7 @@ void dai_script_bind_ui(dai_script *s, dai_ui *ui) { if (s) s->ui = ui; }
 void dai_script_set_number(dai_script *s, const char *name, double v) {
     if (!s || !name) return;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JS_SetPropertyStr(s->ctx, st, name, JS_NewFloat64(s->ctx, v));
     JS_FreeValue(s->ctx, st);
     JS_FreeValue(s->ctx, g);
@@ -170,7 +171,7 @@ void dai_script_set_number(dai_script *s, const char *name, double v) {
 void dai_script_set_string(dai_script *s, const char *name, const char *v) {
     if (!s || !name) return;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JS_SetPropertyStr(s->ctx, st, name, JS_NewString(s->ctx, v ? v : ""));
     JS_FreeValue(s->ctx, st);
     JS_FreeValue(s->ctx, g);
@@ -182,7 +183,7 @@ void dai_script_set_string(dai_script *s, const char *name, const char *v) {
 int dai_script_get_string(dai_script *s, const char *name, char *out, size_t out_size) {
     if (!s || !name || !out || out_size < 2) return 0;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     int ok = 0;
     if (!JS_IsUndefined(v) && !JS_IsNull(v)) {
@@ -199,7 +200,7 @@ int dai_script_get_string(dai_script *s, const char *name, char *out, size_t out
 size_t dai_script_get_string_size(dai_script *s, const char *name) {
     if (!s || !name) return 0;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     size_t n = 0;
     if (!JS_IsUndefined(v) && !JS_IsNull(v)) n = str(s->ctx, v).size() + 1;
@@ -212,7 +213,7 @@ size_t dai_script_get_string_size(dai_script *s, const char *name) {
 double dai_script_get_number(dai_script *s, const char *name, double fallback) {
     if (!s || !name) return fallback;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     double out = JS_IsUndefined(v) ? fallback : num(s->ctx, v, fallback);
     JS_FreeValue(s->ctx, v);

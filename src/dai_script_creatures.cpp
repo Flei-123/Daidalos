@@ -13,7 +13,7 @@ struct Property {                       // a property of a script object while i
     JSContext *ctx;
     JSValue value;
     Property(JSContext *c, JSValueConst object, const char *name)
-        : ctx(c), value(JS_IsObject(object) ? JS_GetPropertyStr(c, object, name) : JS_UNDEFINED) {}
+        : ctx(c), value(JS_IsObject(object) ? JS_GetProperty(c, object, atom_of(c, name)) : JS_UNDEFINED) {}
     Property(JSContext *c, JSValueConst list, uint32_t index) : ctx(c), value(JS_GetPropertyUint32(c, list, index)) {}
     ~Property() { JS_FreeValue(ctx, value); }
     Property(const Property &) = delete;
@@ -83,15 +83,15 @@ JSValue js_hears(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     read_options(ctx, argv[1], { { "seq", &ear } });
     Noise noise;
     const bool heard = hears(world_of(self_of(ctx)), num(ctx, argv[0]), &ear, how, &noise);
-    if (JS_IsObject(argv[1])) JS_SetPropertyStr(ctx, argv[1], "seq", JS_NewFloat64(ctx, ear));
+    if (JS_IsObject(argv[1])) JS_SetProperty(ctx, argv[1], atom_of(ctx, "seq"), JS_NewFloat64(ctx, ear));
     if (!heard) return JS_NULL;
     JSValue out = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, out, "seq", JS_NewFloat64(ctx, noise.seq));
-    JS_SetPropertyStr(ctx, out, "tick", JS_NewFloat64(ctx, noise.tick));
-    JS_SetPropertyStr(ctx, out, "at", point_value(ctx, noise.at));
-    JS_SetPropertyStr(ctx, out, "radius", JS_NewFloat64(ctx, noise.radius));
-    JS_SetPropertyStr(ctx, out, "kind", JS_NewStringLen(ctx, noise.kind.data(), noise.kind.size()));
-    JS_SetPropertyStr(ctx, out, "by", JS_NewFloat64(ctx, noise.by));
+    JS_SetProperty(ctx, out, atom_of(ctx, "seq"), JS_NewFloat64(ctx, noise.seq));
+    JS_SetProperty(ctx, out, atom_of(ctx, "tick"), JS_NewFloat64(ctx, noise.tick));
+    JS_SetProperty(ctx, out, atom_of(ctx, "at"), point_value(ctx, noise.at));
+    JS_SetProperty(ctx, out, atom_of(ctx, "radius"), JS_NewFloat64(ctx, noise.radius));
+    JS_SetProperty(ctx, out, atom_of(ctx, "kind"), JS_NewStringLen(ctx, noise.kind.data(), noise.kind.size()));
+    JS_SetProperty(ctx, out, atom_of(ctx, "by"), JS_NewFloat64(ctx, noise.by));
     return out;
 }
 
@@ -139,11 +139,11 @@ JSValue js_enemy(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     if (bad_route) return JS_EXCEPTION;
     const Brain &brain = *outcome.brain;
     JSValue out = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, out, "state", JS_NewString(ctx, mood_name(brain.mood)));
-    JS_SetPropertyStr(ctx, out, "changed", JS_NewBool(ctx, outcome.changed));
-    JS_SetPropertyStr(ctx, out, "sees", JS_NewBool(ctx, outcome.sees));
-    JS_SetPropertyStr(ctx, out, "spot", brain.has_spot ? point_value(ctx, brain.spot) : JS_NULL);
-    JS_SetPropertyStr(ctx, out, "reached", JS_NewBool(ctx, outcome.reached));
+    JS_SetProperty(ctx, out, atom_of(ctx, "state"), JS_NewString(ctx, mood_name(brain.mood)));
+    JS_SetProperty(ctx, out, atom_of(ctx, "changed"), JS_NewBool(ctx, outcome.changed));
+    JS_SetProperty(ctx, out, atom_of(ctx, "sees"), JS_NewBool(ctx, outcome.sees));
+    JS_SetProperty(ctx, out, atom_of(ctx, "spot"), brain.has_spot ? point_value(ctx, brain.spot) : JS_NULL);
+    JS_SetProperty(ctx, out, atom_of(ctx, "reached"), JS_NewBool(ctx, outcome.reached));
     return out;
 }
 

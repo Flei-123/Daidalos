@@ -5,7 +5,7 @@ mesh-checked by `tests/test_modelling_forms.cpp`, language in `docs/MODELLING.md
 
 | recipe | size | triangles (levels) | clips |
 |---|---|---|---|
-| `tilly.json` | 1.1 m with cap | 34 300 / 16 736 / 6 982 | `idle` 5 s, `wave` 2.4 s, `whistle` 2.4 s, `curious` 4 s, `proud` 3.6 s, `sulk` 4.4 s, `startled` 2.4 s, `still` 4 s |
+| `tilly.json` | 1.1 m with cap | 34 332 / 17 168 / 6 870 | `idle` 5 s, `wave` 2.4 s, `whistle` 2.4 s, `curious` 4 s, `proud` 3.6 s, `sulk` 4.4 s, `startled` 2.4 s, `still` 4 s |
 | `parade.json` | 2.3 m with cap | 40 726 / 20 016 / 7 916 | `stand` 8 s, `walk` 2 s, `chase` 0.64 s, `listen` 7 s, `dance` 3.6 s, `collapse` 3.2 s |
 
 `parade.json` is `like` `tilly.json`: it says only what differs. A change to a

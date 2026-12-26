@@ -238,19 +238,19 @@
       "shape": { "type": "sdf", "cell": 0.006, "blend": 0.012, "nodes": [ { "shape": "ellipsoid", "at": [0.118, 0.523, 0.2], "radii": [0.05, 0.042, 0.036], "rotate": [0, 30, 25] } ] }
     },
     {
-      "name": "scarf_ends", "material": "knit",
+      "name": "scarf_ends", "material": "knit", "shades": false,
       "shapes": [
         { "type": "loft", "rings": 18, "segments": 12, "radius": [[0, 0.024, 0.014], [0.3, 0.036, 0.013], [1, 0.046, 0.011]], "path": ["scarf1", "scarf2", "scarf3"] },
         { "type": "loft", "rings": 14, "segments": 12, "radius": [[0, 0.022, 0.014], [0.3, 0.034, 0.012], [1, 0.042, 0.01]], "path": [["scarf1", 0.01, 0, -0.004], ["scarf2", 0.045, 0.03, -0.03], [0.235, 0.335, 0.2]] } ]
     },
     {
-      "name": "scarf_fringe", "material": "wool", "rigid": "scarf3",
+      "name": "scarf_fringe", "material": "wool", "shades": false, "rigid": "scarf3",
       "shapes": [
         { "type": "scatter", "element": "needle", "path": [[0.124, 0.293, 0.268], [0.206, 0.293, 0.268]], "count": 13, "length": 0.042, "width": 0.0085, "direction": [0, -1, 0.05], "jitter": 0.14, "seed": 3 },
         { "type": "scatter", "element": "needle", "path": [[0.2, 0.336, 0.212], [0.27, 0.336, 0.19]], "count": 11, "length": 0.038, "width": 0.0085, "direction": [0.1, -1, 0], "jitter": 0.14, "seed": 4 } ]
     },
     {
-      "name": "whistle", "material": "brass", "rigid": "whistle", "triangles": 900,
+      "name": "whistle", "material": "brass", "shades": false, "rigid": "whistle", "triangles": 900,
       "shape": { "type": "sdf", "cell": 0.0034, "blend": 0.004, "nodes": [
         { "shape": "cylinder", "a": ["whistle", -0.019, -0.026, 0.016], "b": ["whistle", 0.019, -0.026, 0.016], "radius": 0.037, "round": 0.005 },
         { "shape": "box", "at": ["whistle", 0, 0.016, 0.008], "half": [0.019, 0.044, 0.013], "round": 0.004 },
@@ -258,14 +258,14 @@
         { "shape": "cylinder", "a": ["whistle", -0.0225, -0.026, 0.016], "b": ["whistle", 0.0225, -0.026, 0.016], "radius": 0.018, "round": 0.003 } ] }
     },
     {
-      "name": "cord", "material": "cord",
+      "name": "cord", "material": "cord", "shades": false,
       "shape": { "type": "loft", "rings": 40, "segments": 6, "radius": 0.0045, "path": [
         ["chest", 0.13, 0.05, 0.17], ["chest", 0.105, 0.0, 0.23], ["chest", 0.05, -0.07, 0.262], ["whistle", 0.0, 0.056, 0.004],
         ["chest", -0.05, -0.07, 0.262], ["chest", -0.105, 0.0, 0.23], ["chest", -0.13, 0.05, 0.17]] }
     },
 
     {
-      "name": "hands", "material": "paw", "mirror": true, "triangles": 1100, "bind": ["wrist_l"], "follow": ["arms"], "reach": 0.02,
+      "name": "hands", "material": "paw", "shades": false, "mirror": true, "triangles": 1100, "bind": ["wrist_l"], "follow": ["arms"], "reach": 0.02,
       "shape": { "type": "sdf", "cell": 0.0055, "blend": 0.014, "nodes": [
         { "shape": "ellipsoid", "at": ["hand_l", -0.004, 0.01, -0.006], "radii": [0.037, 0.045, 0.042], "rotate": [-25, 0, 12] },
         { "shape": "capsule", "a": ["hand_l", 0.012, -0.012, 0.026], "b": ["hand_l", 0.012, -0.05, 0.05], "radius": 0.0165, "radius_end": 0.0145, "smooth": 0.006 },

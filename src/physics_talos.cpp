@@ -237,6 +237,7 @@ public:
 
         Slot &s = slots[slot];
         s.alive = true; s.id = id;
+        slot_end = std::max(slot_end, slot + 1);
         apply_surface(id, { d.friction_static, d.friction_kinetic, d.friction_rolling, d.tire_grip });
         s.torque = d.torque;
         s.dynamic = (mt == TAL_MOTION_DYNAMIC);
@@ -299,14 +300,16 @@ public:
         // Snapshot what the solver is about to change. Only dynamic bodies
         // matter: a static one contributes neither velocity nor inverse mass
         // to the impulse.
-        for (Slot &s : slots) {
+        for (uint32_t i = 0; i < slot_end; ++i) {
+            Slot &s = slots[i];
             if (!s.alive || !s.dynamic) continue;
             s.prev_pos = D(tal_body_get_position(world, s.id));
             s.prev_lin = D(tal_body_get_linear_velocity(world, s.id));
             s.prev_ang = D(tal_body_get_angular_velocity(world, s.id));
         }
 
-        for (const Slot &slot : slots) {
+        for (uint32_t i = 0; i < slot_end; ++i) {
+            const Slot &slot = slots[i];
             if (!slot.alive || !slot.dynamic || zero(slot.torque)) continue;
             tal_body_activate(world, slot.id);       // Talos forces do not wake a sleeper
             tal_body_add_torque(world, slot.id, T(slot.torque));
@@ -718,6 +721,7 @@ private:
     tal_world *world = nullptr;
     tal_body_id anchor = TAL_INVALID_BODY_ID;   // static sensor, see init()
     std::vector<Slot> slots;
+    uint32_t slot_end = 0;             // one past the highest slot ever used
     Slot ground;              // the terrain's stand in; set_terrain owns its body
     std::vector<JointSlot> joints;
     std::vector<uint32_t> by_id;

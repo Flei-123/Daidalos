@@ -42,7 +42,7 @@ Use use_of(const dai_nav &nav, dai_body id, const dai::BodySlot &body) {
 template <typename Fn>
 void each_body(const dai_nav &nav, Use use, Fn fn) {
     const dai_world &w = *nav.world;
-    for (uint32_t i = 0; i < w.slots.size(); ++i) {
+    for (uint32_t i = 0; i < w.slot_end; ++i) {
         const dai::BodySlot &body = w.slots[i];
         if (body.alive && use_of(nav, daiengine::pack(i, body.generation), body) == use) fn(body);
     }
