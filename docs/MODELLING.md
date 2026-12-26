@@ -33,7 +33,7 @@ UVs are a lookup) and a defect anywhere else.
 ## Top level
 ```json
 { "name": "dragon", "skeleton": [...], "materials": {...}, "parts": [...], "clips": [...],
-  "bake": { "size": 1024, "ao_rays": 16 }, "lods": [0.5, 0.2] }
+  "growths": {...}, "bake": { "size": 1024, "ao_rays": 16 }, "lods": [0.5, 0.2] }
 ```
 `"raise"` (metres, default 0) and `"scale"` (default 1) place the finished
 model with its bones and clips: first up, then larger. Everything inside the
@@ -51,6 +51,8 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `at`, `rotate`, `scale` | placement |
 | `displace` | `[{ "pattern": "fbm"\|"ridged"\|"cells", "scale", "amount", "octaves", "seed" }]` along normals |
 | `spiral` | instances around Y: `count`, `height`, `radius`, `scale`, `pitch` (each `[first,last]`), `angle_step`, `jitter`, `seed` |
+| `keep` | share of the `spiral` that is there, each copy at its height: a lighter version of the same tree |
+| `levels` | `[first, last]` level of detail it is drawn in, 0 = the full model; see Output |
 | `mirror` | adds the twin across x = 0, weights move to the twin joints |
 | `copies` | the part again at other places: `[[x,y,z], { "at", "rotate", "scale" }]` - wheels, table legs; runs after `at`/`rotate` and `spiral` |
 | `like` | name of an earlier part; whatever this part does not say itself comes from there |
@@ -69,8 +71,9 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `sdf` | `cell`, `blend`, `nodes: [{shape, op: union\|subtract\|intersect, smooth, mirror, ...}]`, see below |
 | `body` | like `sdf`, plus a tapered capsule along every bone; `bones` picks joints (the bone ending there), `thickness` scales |
 | `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop`; `fronts`: one entry per panel, `null` or the path its root edge follows (an arm bent at the elbow) |
-| `scatter` | `element: needle\|cone\|leaf\|blade\|card`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `flat` (left and right of the path in turn, level with it: needles on a twig, twigs on a bough), `lying` (flat on the ground, heads any way round: leaves, gravel), `stray` (metres off the path), `span`, `seed`; a `blade` is a leaf seen from close up: `rows` pieces along it, `bulge` (where it is widest), `bend` and `fold` in degrees; a `card` is four triangles that carry a `cutout` material, base at the bottom of its picture, front side up |
-| `fur` | tufts out of the skin of the earlier parts named in `on`: `element: card\|needle`, `count` (over the whole skin, before the mask), `length`, `width`, `lift` (degrees off the skin), `jitter`, `comb` (the way it lies) and/or `away` (a point it is brushed away from), `mask` (where it grows, as in a material), `seed`. Nothing grows below another part or into one; give the part `follow` with the same names |
+| `branches` | the wood of a `growth` as tapering tubes: `thickness` `[from, to]` picks branches by the radius they begin with, `sides` `[thick, thin]`, `ring` (metres). With `load` (metres) it is what lies on that wood instead, only where it is level enough: snow, moss |
+| `scatter` | `element: needle\|cone\|leaf\|blade\|card`, `path`/`paths` or a `growth` with the `thickness` to sit on, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `flat` (left and right of the path in turn, level with it: needles on a twig, twigs on a bough), `lying` (flat on the ground, heads any way round: leaves, gravel), `stray` (metres off the path), `sink` (share of its length an element begins behind the path: large cards that stay inside the crown), `round` (0..1: lit like the crown they make up, not one by one), `picture` (number or list, which picture of the cutout), `span`, `seed`; a `blade` is a leaf seen from close up: `rows` pieces along it, `bulge` (where it is widest), `bend` and `fold` in degrees; a `card` is four triangles that carry a `cutout` material, base at the bottom of its picture, front side up |
+| `fur` | tufts out of the skin of the earlier parts named in `on`: `element: card\|needle`, `count` (over the whole skin, before the mask), `length`, `width`, `lift` (degrees off the skin), `jitter`, `comb` (the way it lies) and/or `away` (a point it is brushed away from), `mask` (where it grows, as in a material), `picture`, `seed`. Nothing grows below another part or into one; give the part `follow` with the same names |
 | `plate` | a flat outline with depth, front to +z: `outline: [[x, y, corner radius], ...]` (hollows allowed, no holes), `depth`, `rim` (radius of its rounded edge), `rim_steps`, `inset` (all sides moved inwards: a gap, a core inside glass) |
 | `cushion` | `size` (the thinnest side is what the filling lifts), `cell`, `fullness` (cloth per metre of size, 1.04), `seam`, `rim`, `fill`, `taper`, `piping` (radius of the welt), `steps`, `seed` |
 | `drape` | `size: [w, l]`, `cell`, `cell_across`, `thickness`, `steps`, `seed`, `floor`, `fullness`, and one of: `folds: {count, depth, jitter}` hangs from y = 0 downwards (a curtain), `on_surface` with `from` and `turn` falls onto the parts built before (a blanket, a table cloth) |
@@ -101,6 +104,33 @@ use the same hull with a negative `inflate` for the glass behind it:
 
 `loft`, `lathe` and the blockout shapes accept `modifiers`: `bevel`,
 `subdivide`, `solidify`, `array`, `mirror` (see `docs/BLOCKOUT.md`).
+
+## Growths
+Branches that grow by themselves towards free places in a crown, for trees,
+bushes, roots and dead wood. A growth is drawn by `branches` and carries a
+`scatter`, so wood, leaves and snow stand on the same skeleton.
+```json
+"growths": { "tree": {
+  "stems": [[[0,-0.4,0], [0.1,5,0], [0,12,0.3]], [[0.05,3,0], [2,6,1]]],
+  "crown": [{ "at": [0,10,0], "radii": [3,3,3] }, { "at": [2,7,1], "radii": [2,2,2] }],
+  "places": 1500, "hollow": 0.5, "gaps": 0.3, "gap_size": 1.7,
+  "step": 0.33, "reach": 5, "clear": 0.6, "bare": 0.2, "lift": 0.12, "crooked": 0.3,
+  "radius": [0.36, 0.005], "flare": 0.7, "seed": 5 } }
+```
+| key | |
+|---|---|
+| `stems` | paths that are given; one that begins at another forks from it |
+| `crown` | balls the branches fill. Several, of different size and height, make the uneven outline; one makes a lollipop |
+| `places`, `hollow` | how many places pull at the wood, and the share of each ball inside that has none |
+| `gaps`, `gap_size` | share of the crown that stays empty, and how large the gaps are in metres |
+| `step`, `reach`, `clear` | metres: a piece of wood, how far a place pulls, how near it counts as taken (not below `step`) |
+| `bare` | share of each stem without branches |
+| `lift`, `crooked` | upwards pull, and how much every step strays |
+| `radius`, `flare` | `[foot, tip]`; between them a branch is as thick as what it carries. `flare` widens the foot |
+
+Another tree of the kind is a recipe `like` the first with other stems, crown and
+seed (`examples/models/trees/beech_b.json`). Its winter takes over that wood by
+file: `"growths": { "tree": { "like": "beech_b.json" } }` (`beech_b_snow.json`).
 
 ## Materials
 `{ "color", "roughness", "metallic", "layers": [...] }`. Layers apply in order.
@@ -149,11 +179,16 @@ it. That is how a tree gets fine needles for few triangles: model one twig with
 every needle, put its picture on some thousand cards
 (`examples/models/trees/spruce_a.json`). Its parts use materials of the same
 table, gradient or layered, but no other cutout.
+`"pictures": [{ "parts": [...] }, ...]` instead of `"parts"` puts several into one
+texture; `picture` of a `scatter` picks among them. A picture may show cards with
+earlier pictures of the same cutout: first a twig, then a bough made of its twigs,
+for the levels further away. Lines of less than a pixel vanish: bare twigs need
+about twice their real thickness.
 
 ## Variants
 A recipe with `"like": "other.json"` (a file beside it) says only what is
-different. Materials and parts are matched by name: a material is replaced, a
-part takes over every key it does not say itself, new ones are added. Joints are
+different. Materials, parts and growths are matched by name: a material is replaced, a
+part or growth takes over every key it does not say itself, new ones are added. Joints are
 matched by name too, so `{ "name": "knee_l", "pos": [...] }` moves one, and
 `"without": ["whistle"]` leaves parts out. A change
 reaches the parts that are `like` the changed one: five spruces differ in
@@ -174,7 +209,17 @@ swing.
 Parts with layered materials share one atlas (one draw call), each gradient
 material is one more. LODs are in the
 same file (glTF extension `MSFT_lod`, same materials) and the engine switches
-between them by itself: up to three, each ratio smaller than the one before.
+between them by itself: up to three, each ratio smaller than the one before. A
+ratio alone takes over at 0.8 times itself of the view height (twice that for a
+model that stands on its origin: the ball around the origin is measured); `[ratio, height]` says when.
+
+Thinning out is good enough for a rock, not for a crown. A part with `levels` is
+drawn as it is in the levels it names and left out of the others, so a tree says
+itself what it is made of far away: hundreds of twigs near by, one card per bough
+further off (`examples/models/trees/spruce_a.json`). Only for gradient and cutout
+materials. Keep outline, covered area and colour the same from level to level and
+look at both at the size where they change:
+`model.render ... "away": 3, "effects": "lod_bias=2"`.
 
 ## Limits
 - A joint turns and moves, it does not scale: there are no blend shapes. A face is made of lids, brows,

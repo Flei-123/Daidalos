@@ -71,6 +71,7 @@ test_euler
 test_modelling
 test_modelling_forms
 test_modelling_foliage
+test_modelling_growth
 test_modelling_soft
 test_modelling_motion
 test_light_bake

@@ -138,8 +138,9 @@ bool fetch_growths(const Json **root, const std::string &base_dir, RecipeSources
 
 bool complete(const Json **root, const std::string &base_dir, RecipeSources &keep, int steps, std::string *err) {
     std::vector<const Json *> chain{ *root };
-    while (chain.back()->type == Json::OBJECT && chain.back()->get("like")) {
-        if (++steps > kMostSteps) return fail(err, "\"like\" goes from recipe to recipe without an end");
+    for (;; ++steps) {
+        if (steps > kMostSteps) return fail(err, "\"like\" goes from recipe to recipe without an end");
+        if (chain.back()->type != Json::OBJECT || !chain.back()->get("like")) break;
         const Json *base = read_beside(text(*chain.back(), "like"), base_dir, keep, err);
         if (!base) return false;
         if (base->type != Json::OBJECT) return fail(err, "a recipe is a JSON object");
