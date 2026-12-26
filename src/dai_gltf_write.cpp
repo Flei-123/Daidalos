@@ -151,6 +151,7 @@ std::string material_json(const daigltf::Material &m) {
     if (m.translucency > 0)
         add_item(extensions, "\"KHR_materials_diffuse_transmission\":{\"diffuseTransmissionFactor\":" + fnum(m.translucency) + "}");
     if (!extensions.empty()) out += ",\"extensions\":{" + extensions + "}";
+    if (m.charred > 0) out += ",\"extras\":{\"charred\":" + fnum(m.charred) + ",\"embers\":" + fnum(m.embers) + "}";
     return out + "}";
 }
 

@@ -1,5 +1,6 @@
 // Per frame, per view uniforms. Mirrors FrameUBO in src/rhi_vulkan.hpp.
 const int SKY_STOPS = 10;     // DAI_SKY_STOPS
+const int CASCADES = 3, LAMP_MAPS = 22;     // DAI_SHADOW_CASCADES, DAI_LAMP_MAPS
 
 layout(set = 0, binding = 0) uniform Frame {
     mat4 viewproj;
@@ -16,8 +17,8 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cam_up;
     vec4 quality;         // x = shadow filter radius, y = water ray march steps,
                           // z = 1 when a planar reflection was rendered, w = which of the noise patterns to use
-    mat4 spot_viewproj[4];    // one per spot light shadow map
-    vec4 spot_texel;          // per map: shadow texel size at one metre
+    mat4 lamp_viewproj[LAMP_MAPS];
+    vec4 lamp_texel[LAMP_MAPS];     // x = shadow texel size at one metre
     vec4 probe_origin;        // corner of the probe volume, w = 1 when there is one
     vec4 probe_scale;         // metres to 0..1 across it, w = metres between probes
     vec4 reflections;         // x = reflection probes, y = their roughest level, z = 1 while one is taken
@@ -46,9 +47,9 @@ layout(set = 0, binding = 0) uniform Frame {
     mat4 smoke_viewproj;      // read with SMOKE_SHADOW only, see include/smoke_shadow.glsl
 } F;
 
-// Every depth only pass has a number: the sun's cascades first, then the spots,
+// Every depth only pass has a number: the sun's cascades first, then the lamps,
 // then what is open to the rain.
 mat4 shadow_view_matrix(int view) {
-    if (view == 7) return F.rain_viewproj;
-    return view < 3 ? F.lightviewproj[view] : F.spot_viewproj[view - 3];
+    if (view == CASCADES + LAMP_MAPS) return F.rain_viewproj;
+    return view < CASCADES ? F.lightviewproj[view] : F.lamp_viewproj[view - CASCADES];
 }

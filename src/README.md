@@ -24,7 +24,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_air.cpp` | haze between mountains and mist in banks |
 | `dai_glow.cpp` | edge-lit glass: its emissive map and its lamps (no Vulkan) |
 | `rhi_vulkan_shadow_maps.cpp` | shadow map arrays: drawing and reusing them |
-| `rhi_vulkan_shadow.cpp`, `_spot_shadow.cpp` | light cameras of the sun's cascades and of spot lights |
+| `rhi_vulkan_shadow.cpp`, `_lamp_shadow.cpp` | light cameras of the sun's cascades and of lamps |
 | `dai_effects.cpp` | names, levels and defaults of the render effects (no Vulkan) |
 | `rhi_vulkan_effects.cpp`, `_antialias.cpp` | render effects between scene and overlays |
 | `rhi_vulkan_fullscreen.cpp` | one fullscreen pass, used by every screen space effect |

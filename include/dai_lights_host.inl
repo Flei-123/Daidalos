@@ -63,12 +63,13 @@ static inline float dai_lights_host_noise(uint32_t seed, double at) {
 
 /* A fire breathes slowly, flutters a few times a second, and now and then ducks. Its
  * middle moves with the flames, which is what makes the shadows around it dance; what
- * is left of a low fire is redder. */
+ * is left of a low fire is redder. A point lamp that throws shadows stays where it is: six
+ * maps that are drawn once cost nothing, drawn for every picture they do. */
 static inline void dai_lights_host_burn(float flicker, uint32_t node, double seconds, dai_light *L) {
     const float breath = dai_lights_host_noise(node, seconds * 1.7), flutter = dai_lights_host_noise(node + 101, seconds * 7.3),
                 shiver = dai_lights_host_noise(node + 202, seconds * 15.1);
     const float low = flicker * (0.50f * breath * breath + 0.35f * flutter + 0.15f * shiver);
-    const float sway = flicker * 0.02f * L->range;
+    const float sway = L->type == DAI_LIGHT_POINT && L->shadow ? 0 : flicker * 0.02f * L->range;
     L->intensity *= 1.0f - low;
     L->color.y *= 1.0f - 0.25f * low;
     L->color.z *= 1.0f - 0.45f * low;
@@ -91,6 +92,7 @@ static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 p
     L.inner_deg = r.light == 2 ? cone * 0.7f : 0.0f;
     L.outer_deg = r.light == 2 ? cone : 0.0f;
     L.baked = r.light_bake != 0;
+    L.shadow = r.light_shadow != 0;
     if (L.type == DAI_LIGHT_AREA) {
         L.right = dai_lights_host_right(rotation);
         L.width = r.light_width > 0.0f ? r.light_width : 1.0f;

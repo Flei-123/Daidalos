@@ -7,7 +7,7 @@
 #ifndef DAI_RHI_VULKAN_LOD_HPP
 #define DAI_RHI_VULKAN_LOD_HPP
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_frame.hpp"
 
 // The part of the pattern something is drawn in, 0..1. What gets there in steps
 // too fine for the flags counts as nothing or everything.
@@ -33,7 +33,10 @@ struct LodPick {
 
 // Decides the level of detail of many instances in one frame.
 struct LodRule {
-    explicit LodRule(const dai_renderer *r);
+    explicit LodRule(const dai_renderer *r);                // for the camera
+    // For the shadow map of a lamp. By its own eye, so the map stays as it is wherever
+    // the camera goes, and one that a screen's view shares is not drawn twice.
+    LodRule(const dai_renderer *r, const LampEye &lamp);
     float distance(const dai_vec3 &at) const;
     float share(float radius, float distance) const;        // of the picture's half height
     // Where the eye stands seen from there: radians around +Y from +Z, and the sine of its height.
@@ -55,7 +58,7 @@ struct LodMeshes {
     PatternShare share[2];
     uint32_t     count;
 };
-LodMeshes vk_select_lods(const dai_renderer *r, const dai_render_instance &in);
+LodMeshes vk_select_lods(const dai_renderer *r, const LodRule &rule, const dai_render_instance &in);
 // For what cannot show two: the one with the larger share.
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in);
 

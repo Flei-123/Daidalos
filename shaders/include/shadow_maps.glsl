@@ -1,8 +1,8 @@
-// The shadows of the sun and the spot lights out of their depth maps. Needs
+// The shadows of the sun and the lamps out of their depth maps. Needs
 // include/frame.glsl and include/smoke_shadow.glsl first.
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
-layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
+layout(set = 0, binding = 4) uniform sampler2DArrayShadow uLampShadow;
 layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline, see ScenePassBits
 
 // A tent filter over 3x3 (radius 1) or 5x5 texels in 4 or 9 fetches: the
@@ -10,6 +10,7 @@ layout(constant_id = 0) const bool SPOT_SHADOWS = false;    // set per pipeline,
 // weighting the fetches between texels covers the same area without reading it
 // again (I. Castano, "Shadow Mapping Summary", as used in The Witness).
 float filtered_shadow(sampler2DArrayShadow map, vec2 uv, float texel, float layer, float ref, int radius) {
+    if (radius < 1) return texture(map, vec4(uv, layer, ref));
     vec2 st = uv / texel;
     vec2 base = floor(st + 0.5);
     vec2 f = st + 0.5 - base;
@@ -116,23 +117,23 @@ float shadow_factor(vec3 world, vec3 N, float ndl) {
     return SMOKE_SHADOW && lit > 0.0 ? lit * smoke_shadow(world) : lit;
 }
 
-// Where a point lies on the map of a spot light. false = nowhere, which is lit.
-bool on_spot_map(vec3 at, int map, out vec3 place) {
-    vec4 lp = F.spot_viewproj[map] * vec4(at, 1.0);
+// Where a point lies on the map of a lamp. false = nowhere, which is lit.
+bool on_lamp_map(vec3 at, int map, out vec3 place) {
+    vec4 lp = F.lamp_viewproj[map] * vec4(at, 1.0);
     place = lp.xyz / lp.w;
     place.xy = place.xy * 0.5 + 0.5;
     return lp.w > 0.0 && all(greaterThanEqual(place, vec3(0.0))) && all(lessThanEqual(place, vec3(1.0)));
 }
 
-// The shadow of a spot light. The receiver is moved instead of the depth: a
+// The shadow of a spot or point lamp. The receiver is moved instead of the depth: a
 // length along the normal and towards the light means the same at any distance,
 // which a constant in perspective depth does not.
-float spot_shadow_factor(vec3 world, vec3 N, float ndl, vec3 to_light, float dist, int map) {
-    float texel_world = F.spot_texel[map] * dist;
+float lamp_shadow_factor(vec3 world, vec3 N, float ndl, vec3 to_light, float dist, int map, int radius) {
+    float texel_world = F.lamp_texel[map].x * dist;
     float slope = clamp(sqrt(max(0.0, 1.0 - ndl * ndl)) / max(ndl, 0.12), 0.0, 3.0);
     vec3 at = world + N * texel_world * (1.0 + slope) + to_light * texel_world;
     vec3 p;
-    if (!on_spot_map(at, map, p)) return 1.0;
-    float texel = 1.0 / float(textureSize(uSpotShadow, 0).x);
-    return filtered_shadow(uSpotShadow, p.xy, texel, float(map), p.z, int(F.quality.x));
+    if (!on_lamp_map(at, map, p)) return 1.0;
+    float texel = 1.0 / float(textureSize(uLampShadow, 0).x);
+    return filtered_shadow(uLampShadow, p.xy, texel, float(map), p.z, radius);
 }

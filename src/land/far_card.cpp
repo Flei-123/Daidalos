@@ -14,7 +14,7 @@ const float CUT = 0.5f;
 // The picture from above lies where a crown is still wide.
 const float ABOVE_AT = 0.3f;            // of the height
 const float ROUGHNESS = 0.9f;
-const uint32_t CASTER_SIDES = 6;
+const uint32_t CASTER_SIDES = 8;
 
 dai_vec3 turned(const dai_quat &q, const dai_vec3 &v) {
     const dai_vec3 t{ 2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x) };
@@ -85,22 +85,27 @@ void make_cards(dai_renderer *r, const Reach &reach, FarCard *out) {
     out->top.mesh = make_card(r, ABOVE, lying, { 0, 1, 0 });
 }
 
-// The slices as rings joined to one closed solid.
+// The slices as rings joined to one closed solid. Up its height v runs over the picture
+// of upload_shares(), bottom first.
 dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLICES]) {
     std::vector<dai_vertex> vertices;
     std::vector<uint32_t> indices;
+    // seen from all around, a polygon is narrower than the circle its corners lie on
+    const float corner = 3.1415927f / (float)CASTER_SIDES, wider = corner / std::sin(corner);
     const auto point = [&](float x, float y, float z) {
         dai_vertex v{};
         v.position = dai_vec3{ x, y, z };
         v.normal = dai_vec3{ 0, 1, 0 };
+        v.u = 0.5f;
+        v.v = std::min(std::max((y - reach.low) / reach.height(), 0.5f / SLICES), 1 - 0.5f / SLICES);
         vertices.push_back(v);
     };
     point(slices[0].x, reach.low, slices[0].z);
     for (uint32_t i = 0; i < SLICES; ++i)
         for (uint32_t s = 0; s < CASTER_SIDES; ++s) {
-            const float turn = 6.2831853f * (float)s / (float)CASTER_SIDES;
-            point(slices[i].x + slices[i].radius * std::cos(turn), reach.low + ((float)i + 0.5f) / SLICES * reach.height(),
-                  slices[i].z - slices[i].radius * std::sin(turn));
+            const float turn = 2 * corner * (float)s, radius = slices[i].radius * wider;
+            point(slices[i].x + radius * std::cos(turn), reach.low + ((float)i + 0.5f) / SLICES * reach.height(),
+                  slices[i].z - radius * std::sin(turn));
         }
     point(slices[SLICES - 1].x, reach.high, slices[SLICES - 1].z);
     const uint32_t top = (uint32_t)vertices.size() - 1;
@@ -111,6 +116,23 @@ dai_mesh make_caster(dai_renderer *r, const Reach &reach, const Slice slices[SLI
             indices.insert(indices.end(), { ring(i, s), ring(i, s + 1), ring(i + 1, s + 1), ring(i, s), ring(i + 1, s + 1), ring(i + 1, s) });
     }
     return dai_render_mesh_create(r, vertices.data(), (uint32_t)vertices.size(), indices.data(), (uint32_t)indices.size());
+}
+
+// So far away the holes of a crown are smaller than what the shadow map can hold: the
+// solid throws the share of a shadow that the model fills of its outline.
+void make_shadow(dai_renderer *r, const Reach &reach, const Slice slices[SLICES], FarCard *out) {
+    uint8_t shares[SLICES * 4];
+    for (uint32_t i = 0; i < SLICES; ++i) {
+        std::fill_n(shares + i * 4, 3, (uint8_t)255);
+        shares[i * 4 + 3] = (uint8_t)std::lround(255 * slices[i].share);
+    }
+    out->shares = dai_render_texture_create(r, shares, 1, SLICES, DAI_TEXTURE_VALUES);
+    dai_material_desc look = dai_material_desc_default();
+    look.base_color_tex = out->shares;
+    look.foliage = LEAST_STRAY;
+    look.name = "far shadow";
+    out->shadow.material = dai_render_material_create(r, &look);
+    out->shadow.mesh = make_caster(r, reach, slices);
 }
 
 bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &color, const std::vector<uint8_t> &normal,
@@ -128,7 +150,8 @@ bool upload(dai_renderer *r, const Reach &reach, const std::vector<uint8_t> &col
     look.name = "far card";
     out->side.material = out->top.material = dai_render_material_create(r, &look);
     make_cards(r, reach, out);
-    if (out->picture && out->normals && out->side.material && out->side.mesh && out->top.mesh && out->shadow.mesh) return true;
+    if (out->picture && out->normals && out->side.material && out->side.mesh && out->top.mesh && out->shadow.mesh &&
+        out->shares && out->shadow.material) return true;
     release_far_card(r, out);
     return false;
 }
@@ -159,16 +182,17 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     Slice slices[SLICES];
     drawing.slices(slices);
     out->side = out->top = out->shadow = dai_render_part{ 0, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
-    out->shadow.mesh = make_caster(r, reach, slices);
+    make_shadow(r, reach, slices, out);
     return drawing.finish(&color, &normal) && upload(r, reach, color, normal, drawing.stray(), translucency, out);
 }
 
 void release_far_card(dai_renderer *r, FarCard *card) {
     for (const dai_render_part *part : { &card->side, &card->top, &card->shadow })
         if (part->mesh) dai_render_mesh_destroy(r, part->mesh);
-    if (card->side.material) dai_render_material_destroy(r, card->side.material);
-    if (card->picture) dai_render_texture_destroy(r, card->picture);
-    if (card->normals) dai_render_texture_destroy(r, card->normals);
+    for (const dai_material material : { card->side.material, card->shadow.material })
+        if (material) dai_render_material_destroy(r, material);
+    for (const dai_texture picture : { card->picture, card->normals, card->shares })
+        if (picture) dai_render_texture_destroy(r, picture);
     *card = FarCard();
 }
 

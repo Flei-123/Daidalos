@@ -11,7 +11,7 @@ deleted. It describes the copy of 2026-10-03; newer changes are not covered.
 |---|---|
 | `10-dai_render-postfx-api` | `dai_effects` + `dai_render_effects()` for everything that needs depth or linear light, the engine's own `dai_postfx` for grain, vignette, aberration |
 | `20-rhi_vulkan-state` | nothing to keep: `src/rhi_vulkan_effects.hpp` |
-| `30-rhi_vulkan-postchain` | `src/rhi_vulkan_effects.cpp`, `_antialias.cpp`, `_spot_shadow.cpp` |
+| `30-rhi_vulkan-postchain` | `src/rhi_vulkan_effects.cpp`, `_antialias.cpp`, `_lamp_shadow.cpp` |
 | `40-rhi_vulkan_frame-passes` | `src/rhi_vulkan_frame.cpp`, `_shadow_maps.cpp` |
 | `50-...-shadow-throttle.optional` | the shadow cache: a map is redrawn only when its light or a caster moved |
 

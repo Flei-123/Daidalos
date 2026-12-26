@@ -101,8 +101,8 @@ the log says so.
 A copy goes through the levels of detail its `.glb` holds and ends as three
 crossed pictures of itself, which the engine draws when the model loads. So give
 a tree levels (`"lods"`, docs/MODELLING.md): the full model is meant for the ones
-beside the camera. Copies cast shadows, near ones as themselves, far ones as a
-plain solid of the same outline; the reach is `shadow_extent` of the
+beside the camera. Copies cast shadows, near ones as themselves with the holes
+of their leaves, far ones as a solid of the same outline that lets as much light through; the reach is `shadow_extent` of the
 environment. They have no body, are not hit by rays of any kind, and are missing
 from ray traced reflections (`ultra`); the mirror of the water shows them.
 

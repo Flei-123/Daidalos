@@ -43,7 +43,7 @@ typedef struct dai_scatter_desc {
     /* Drawn as well when the eye looks down on it, NULL -> nothing. */
     const dai_render_part   *far_top;
     /* What casts its shadow then, NULL -> the coarsest levels of the parts. A
-     * shadow map sees no holes in a picture, so a cut out far part cannot. */
+     * picture that turns to the eye would be a line seen from the sun. */
     const dai_render_part   *far_caster;
     float                    far_distance;  /* metres from which it is drawn, for a
                                              * copy of scale 1; 0 -> by its size

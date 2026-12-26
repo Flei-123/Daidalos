@@ -11,15 +11,16 @@ WINDOW = (0.55, 1.65, 1.0, 1.75)
 EAVE, RIDGE = 2.5, 4.15
 EAVE_OUT = 0.55
 ROOF_LEFT = -0.9                # planks are left up to here
-FORGE = [3.0, 0.42, 0.03]        # what embers send out
+EMBERS = 5                      # brightness of the cracks in charred wood
 
 
 def wood(along):
-    return {"color": [0.3, 0.2, 0.13], "roughness": 0.85, "layers": [
+    return {"color": [0.3, 0.2, 0.13], "roughness": 0.85, "embers": EMBERS, "layers": [
         {"texture": "TEXTURES/oak.daitex", "along": along, "tile": 0.7, "tint": [0.46, 0.42, 0.38], "relief": 2.5},
         {"color": [0.07, 0.05, 0.04], "strength": 0.5, "mask": {"noise_scale": 0.35, "noise": [0.45, 0.75]}},
-        {"color": [0.012, 0.011, 0.011], "roughness": 0.95, "mask": {"height": [1.2, 2.5], "noise_scale": 0.5, "noise": [0.12, 0.45]}},
-        {"color": [0.86, 0.9, 0.96], "roughness": 0.9, "raise": 0.02,
+        {"color": [0.012, 0.011, 0.011], "charred": 0.6, "mask": {"height": [1.0, 2.3], "noise_scale": 0.5, "noise": [0.12, 0.45]}},
+        {"charred": 1, "mask": {"height": [1.5, 2.6], "noise_scale": 0.45, "noise": [0.5, 0.68]}},
+        {"color": [0.86, 0.9, 0.96], "roughness": 0.9, "charred": 0, "raise": 0.02,
          "mask": {"up": [0.55, 0.8], "height": [1.1, 0.6], "noise_scale": 0.3, "noise": [0.3, 0.45]}}]}
 
 
@@ -96,19 +97,6 @@ def planks():
     return shapes
 
 
-def embers():
-    """Thin veins in the wood that is burning."""
-    shapes = []
-    for x in (-0.1, 0.5, 1.2, 1.9, 2.6):
-        for side in (-1, 1):
-            start, end = slope(x, side, -0.05)
-            shapes.append(beam(part_way(start, end, 0.18), part_way(start, end, 0.5), 0.016))
-    shapes += [beam([-0.4, y, HALF_DEPTH - LOG], [2.6, y, HALF_DEPTH - LOG], 0.018) for y in rows(EAVE)[4:]]
-    shapes += [beam([a, y, HALF_DEPTH + 0.05], [b, y, HALF_DEPTH + 0.05], 0.02)
-               for a, b, y in ((0.2, 1.5, EAVE - 0.24), (1.0, 2.5, EAVE - 0.49), (-0.6, 0.5, EAVE - 0.49))]
-    return shapes
-
-
 def recipe(textures):
     across, deep = wood("x"), wood("z")
     for material in (across, deep):
@@ -125,15 +113,15 @@ def recipe(textures):
         "name": "log_cabin",
         "materials": {
             "across": across, "deep": deep,
-            "char": {"color": [0.018, 0.016, 0.015], "roughness": 0.95, "layers": [
-                {"texture": "bark", "tile": 0.5, "tint": [0.10, 0.095, 0.09], "relief": 1.5}]},
+            "char": {"color": [0.018, 0.016, 0.015], "roughness": 0.95, "embers": EMBERS, "layers": [
+                {"texture": "bark", "tile": 0.5, "tint": [0.10, 0.095, 0.09], "relief": 1.5}, {"charred": 0.6},
+                {"charred": 1, "mask": {"noise_scale": 0.35, "noise": [0.45, 0.65]}}]},
             "roof": {"color": [0.1, 0.09, 0.08], "roughness": 0.9, "layers": [
                 {"texture": textures + "/oak.daitex", "along": "x", "tile": 0.9, "tint": [0.2, 0.17, 0.15]},
                 {"color": [0.86, 0.9, 0.96], "roughness": 0.9, "raise": 0.03,
                  "mask": {"up": [0.3, 0.6], "within": [[-4, 2, -3], [-2.3, 4.1, 3]], "soft": 0.7, "noise_scale": 0.6, "noise": [0.25, 0.4]}}]},
             "stone": {"layers": [{"texture": textures + "/stone.daitex", "tint": [0.5, 0.48, 0.46]},
-                                 {"color": [0.02, 0.02, 0.02], "strength": 0.8, "mask": {"height": [3.5, 5.2], "noise_scale": 0.5}}]},
-            "ember": {"gradient": [[0.1, 0.03, 0.01], [0.1, 0.03, 0.01]], "along": "y", "emissive": FORGE, "roughness": 0.9}},
+                                 {"color": [0.02, 0.02, 0.02], "strength": 0.8, "mask": {"height": [3.5, 5.2], "noise_scale": 0.5}}]}},
         "parts": [
             {"name": "front", "material": "across", "shapes": front_wall(), "displace": rough},
             {"name": "back", "material": "across", "shapes": back, "displace": rough},
@@ -144,8 +132,6 @@ def recipe(textures):
             {"name": "fallen", "material": "char", "displace": rough, "shapes": [
                 beam([-0.3, 0.15, 1.2], [2.2, 1.9, -0.6], 0.09), beam([1.9, 0.1, 3.3], [2.7, 1.5, 2.2], 0.075),
                 beam([0.9, 0.06, 3.0], [2.3, 0.1, 3.5], 0.07)]},
-            {"name": "embers", "material": "ember", "shapes": embers(), "displace": [
-                {"pattern": "fbm", "scale": 0.12, "amount": 0.028, "octaves": 3, "seed": 9}]},
             {"name": "chimney", "material": "stone", "shape": {"type": "box", "size": [0.8, 5.1, 0.9], "at": [-3.35, 2.55, 0]},
              "displace": [{"pattern": "cells", "scale": 0.35, "amount": 0.04, "seed": 2}]}],
         "bake": {"size": 2048, "ao_rays": 24}}

@@ -210,7 +210,6 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }
-    vk_spot_shadow_unbind(r);
     if (!vk_baked_light_init(r)) { dai_render_destroy(r); return fail("baked light images failed"); }
     if (!vk_sky_init(r)) { dai_render_destroy(r); return fail("sky image failed"); }
     if (!vk_reflection_probes_init(r)) { dai_render_destroy(r); return fail("reflection probe images failed"); }
@@ -299,10 +298,8 @@ void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
-        for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_holes, &r->pipe_known, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
-                                  &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
-        for (VkPipeline pipe : { r->pipe_shadow, r->pipe_shadow_fading })
-            if (pipe) vkDestroyPipeline(r->dev, pipe, nullptr);
+        for (ScenePipeline **p : { &r->pipe_shadow, &r->pipe_shadow_holes, &r->pipe_depth, &r->pipe_holes, &r->pipe_known,
+                                  &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         vk_display_destroy(r);
         vk_water_destroy(r);
         vk_weather_destroy(r);
@@ -339,7 +336,8 @@ void dai_render_destroy(dai_renderer *r) {
         vk_targets_destroy(r);
         vk_shadow_maps_destroy(r, &r->sun_maps);
         for (ShadowMaps &maps : r->side_sun_maps) vk_shadow_maps_destroy(r, &maps);
-        vk_shadow_maps_destroy(r, &r->spot_maps);
+        vk_shadow_maps_destroy(r, &r->lamp_maps);
+        for (ShadowMaps &maps : r->side_lamp_maps) vk_shadow_maps_destroy(r, &maps);
         if (r->pool) vkDestroyCommandPool(r->dev, r->pool, nullptr);
         vkDestroyDevice(r->dev, nullptr);
     }

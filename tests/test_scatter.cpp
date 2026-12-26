@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 static int g_fail = 0, g_pass = 0;
@@ -250,24 +251,47 @@ static void check_small_cards(dai_renderer *r, const std::vector<dai_render_part
     CHECK(p.model.covered > 1000 && size > 0.85 && size < 1.2, "small cards cover %.2f of the models' %.0f pixels", size, p.model.covered);
 }
 
-static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &parts, const dailand::FarCard &card) {
-    std::printf("[5] shadows\n");
+static void tone_curve(dai_renderer *r, const char *name) {
+    dai_effects fx = {};
+    int quality = DAI_QUALITY_MEDIUM;
+    char err[128] = { 0 };
+    CHECK(dai_effects_parse((std::string("tone_curve=") + name).c_str(), &fx, &quality, err, sizeof(err)), "%s", err);
+    dai_render_effects(r, &fx);
+}
+
+static double light_of(uint8_t shown) {
+    const double v = shown / 255.0;
+    return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+}
+
+// The light that is missing, in pixels of full shadow.
+static double darker(const std::vector<uint8_t> &before, const std::vector<uint8_t> &after) {
+    double sum = 0;
+    for (size_t i = 0; i < before.size(); i += 4)
+        sum += std::max(1 - light_of(after[i]) / light_of(std::max(before[i], (uint8_t)1)), 0.0);
+    return sum;
+}
+
+static void check_shadow(dai_renderer *r, const std::vector<dai_render_part> &parts, const dailand::FarCard &card, const char *name) {
+    std::printf("[5] shadows of the %s\n", name);
     dai_render_instance floor = dai_render_instance_default();
     floor.mesh = DAI_MESH_PLANE;
     floor.scale = { 30, 1, 30 };
-    // the copy stands outside the picture, only its shadow falls into it
+    // the copy stands above the eye, only its shadow falls into the picture
     look(r, { 0, 12, 0.1f }, { 0, 0, 0 });
+    tone_curve(r, "neutral");       // a straight one: a third of a shadow has to count a third
     const std::vector<uint8_t> bright = picture(r, { floor });
-    const dai_scatter_place one{ { 9, 0, 0 }, 0, 2, 1, 1, 0, 0 };
-    int itself = 0;
+    const dai_scatter_place one{ { 18, 13, 2 }, 0.785f, 2, 1, 1, 0, 0 };     // half way between its wide and its narrow side
+    double itself = 0;
     for (const float far_distance : { 1000.0f, 0.001f }) {     // as itself and as a card
         const dai_scatter s = plant(r, { one }, parts, &card, far_distance);
-        const int dark = different(bright, picture(r, { floor }), 20);
-        CHECK(dark > 300, "%d pixels in the shadow, far from %g m", dark, far_distance);
-        if (!itself) itself = dark;
-        CHECK(std::abs(dark - itself) < itself / 4, "the far shadow has %d pixels, the near one %d", dark, itself);
+        const double dark = darker(bright, picture(r, { floor }));
+        CHECK(dark > 50, "a shadow of %.0f pixels, far from %g m", dark, far_distance);
+        if (itself <= 0) itself = dark;
+        CHECK(std::fabs(dark - itself) < itself / 6, "the far shadow is worth %.0f pixels, the near one %.0f", dark, itself);
         dai_render_scatter_destroy(r, s);
     }
+    tone_curve(r, "aces");
 }
 
 static std::vector<uint8_t> card_drawn_by(unsigned workers) {
@@ -308,7 +332,8 @@ int main() {
     CHECK(dailand::make_far_card(r, airy.data(), (uint32_t)airy.size(), &airy_card), "no far card of the airy tree");
     check_same_as_instances(r, parts);
     check_distance(r, parts, card);
-    check_shadow(r, parts, card);
+    check_shadow(r, parts, card, "solid tree");
+    check_shadow(r, airy, airy_card, "airy tree");
     check_card(r, parts, card, "solid tree");
     check_card(r, airy, airy_card, "airy tree");
     check_small_cards(r, airy, airy_card);

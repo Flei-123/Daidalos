@@ -3,7 +3,7 @@
 // descriptor bind and no buffer traffic.
 
 #include "dai_baked_light.h"
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_frame.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -100,6 +100,7 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
           std::clamp(or_default(d.triplanar_blend, 4.0f), 1.0f, 16.0f),
           std::clamp(d.transparency > 0 ? d.emissive_rim : d.translucency, 0.0f, 1.0f) },
         { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, std::clamp(d.foliage, 0.0f, 8.0f) },
+        { std::clamp(d.charred, 0.0f, 1.0f), std::max(d.embers, 0.0f), 0.0f, 0.0f },
     };
     count_maps(m);
     if (d.name) std::snprintf(m.name, sizeof(m.name), "%s", d.name);
@@ -129,6 +130,19 @@ void vk_material_forget_texture(dai_renderer *r, dai_texture tex) {
 bool vk_material_rebind(dai_renderer *r, MaterialEntry &m) {
     count_maps(m);
     return build_material_set(r, m);
+}
+
+bool vk_cut_out(const dai_renderer *r, const DrawRange &g) {
+    const MaterialPush &p = r->materials[g.material].p;
+    return g.fading || p.base_color[3] > 0.0f || p.detail[3] > 0.0f;
+}
+
+// Without maps the ways to read them mean nothing.
+uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
+    const MaterialPush &p = r->materials[g.material].p;
+    const uint32_t looks = (g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (p.burnt[0] > 0 ? SCENE_CHARRED : 0);
+    if (p.extra[1] < 0.5f) return looks;
+    return looks | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
 }
 
 extern "C" {

@@ -33,6 +33,9 @@ layout(location = 3) out vec2 vMat;          // roughness, emissive
 layout(location = 4) flat out uint vFlags;
 layout(location = 5) out vec2 vUV;
 layout(location = 6) out vec3 vLightMap;     // uv and page, page -1 = none
+layout(location = 7) out vec3 vBody;         // metres on the body, however it turns and bends
+
+layout(constant_id = 19) const bool CHARRED = false;    // set per pipeline, see ScenePassBits
 
 // The depth pass and the lighting pass are two pipelines: without this the same
 // vertex may land a rounding error apart, and the surface flickers.
@@ -82,6 +85,7 @@ void main() {
     vNormal = normalize(rotq(iRot, n));
     vColor  = iColor;
     vWorld  = world;
+    vBody   = CHARRED ? inPos * iScale : vec3(0.0);
     vMat    = iMat.yz;
     vFlags  = iFlags;
     // Tiling: the instance wins when it says anything, otherwise the material.

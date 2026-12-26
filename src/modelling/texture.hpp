@@ -18,6 +18,7 @@ struct Sample {
     double roughness = 0.8, metallic = 0, occlusion = 1;
     double height = 0;                    /* metres */
     V3     emissive = v3(0, 0, 0);
+    double charred = 0;
 };
 
 /* The surface at full size and at every half of it, so that a coarse atlas

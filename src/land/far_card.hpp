@@ -9,8 +9,8 @@ namespace dailand {
 struct FarCard {
     dai_render_part side{};         // turned to the eye; mesh 0 = there is no card
     dai_render_part top{};          // lies, shows the model from above
-    dai_render_part shadow{};       // a solid of the same outline, since a shadow map sees no holes
-    dai_texture picture = 0, normals = 0;
+    dai_render_part shadow{};       // a solid of the same outline that lets the light through its holes
+    dai_texture picture = 0, normals = 0, shares = 0;
     // Makes it the far stage of a scatter; the card has to stay until that is created.
     void describe(dai_scatter_desc *out) const;
 };

@@ -102,18 +102,9 @@ enum class Part { All, Solid, Card, CutOut };
 const uint32_t CARD_TRIANGLES = 32;
 
 bool belongs_to(const dai_renderer *r, const DrawRange &g, Part part) {
-    const bool cut_out = g.fading || r->materials[g.material].p.base_color[3] > 0.0f ||
-                         r->materials[g.material].p.detail[3] > 0.0f;
     if (part == Part::All) return true;
-    if (!cut_out) return part == Part::Solid;
+    if (!vk_cut_out(r, g)) return part == Part::Solid;
     return part == (r->meshes[g.mesh].index_count <= CARD_TRIANGLES * 3 ? Part::Card : Part::CutOut);
-}
-
-// The code a material needs. Without maps the ways to read them mean nothing.
-uint32_t material_bits(const MaterialPush &p) {
-    const uint32_t pattern = p.detail[3] > 0 ? SCENE_PATTERN : 0;
-    if (p.extra[1] < 0.5f) return pattern;
-    return pattern | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
 }
 
 void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges, Part part = Part::All) {
@@ -127,7 +118,7 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
     for (const DrawRange &g : ranges) {
         if (!belongs_to(r, g, part)) continue;
         const MaterialEntry &mat = r->materials[g.material];
-        const uint32_t bits = (material_bits(mat.p) | (g.fading ? SCENE_PATTERN : 0)) & pipe->reads;
+        const uint32_t bits = vk_material_bits(r, g) & pipe->reads;
         if (bits != bound_bits && !vk_bind_scene_pipeline(r, pipe, bits)) continue;
         bound_bits = bits;
         if (g.material != bound_material) {
@@ -206,8 +197,8 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
 
 uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
     uint32_t drawn = vk_shadow_maps_record(r, r->sun, 0, r->cascades, draws, shadow);
-    if (shadow.spots)
-        drawn += vk_shadow_maps_record(r, &r->spot_maps, DAI_SHADOW_CASCADES, shadow.spots, draws, shadow);
+    if (shadow.lamps)
+        drawn += vk_shadow_maps_record(r, r->lamps, DAI_SHADOW_CASCADES, shadow.lamps, draws, shadow);
     if (shadow.rain) drawn += vk_shadow_maps_record(r, &r->rain_cover, DAI_RAIN_VIEW, 1, draws, shadow);
     return drawn;
 }
@@ -314,10 +305,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     const Mat4 camera = vk_camera_viewproj(r, aspect);
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
-    vk_spot_shadow_fit(r, camera, &shadow);
+    vk_lamp_shadow_fit(r, camera, &shadow);
     vk_rain_cover_fit(r, &shadow);
     vk_smoke_shadow_fit(r, &shadow);
-    r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
+    r->scene_pass = (shadow.lamps ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)

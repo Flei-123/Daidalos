@@ -52,7 +52,7 @@ public:
 
 private:
     void fill(int number) {
-        const float BUMPS = 2.6f, RAGGED = 1.5f;
+        const float BUMPS = 2.8f, RAGGED = 1.9f;
         for (int z = 0; z < DEEP; ++z)
             for (int y = 0; y < SIDE; ++y)
                 for (int x = 0; x < SIDE; ++x) {
@@ -63,7 +63,7 @@ private:
                     const float n = layered_noise(px * BUMPS + 31.0f * number, py * BUMPS, pz * BUMPS, 5);
                     const float bulge = 1 - std::fabs(2 * n - 1) * 1.6f;
                     const float lobe = layered_noise(px * 1.1f + 7.0f, py * 1.1f + 31.0f * number, pz * 1.1f, 2) - 0.5f;
-                    const float d = (0.68f + lobe * 0.75f - away + (bulge - 0.62f) * 0.5f * RAGGED * (0.35f + away)) * 4.5f;
+                    const float d = (0.68f + lobe * 0.75f - away + (bulge - 0.62f) * 0.5f * RAGGED * (0.35f + away)) * 7;
                     const float rim = std::min((1 - away) * 5, 1.0f);       // never cut off by the square
                     density_[((size_t)z * SIDE + y) * SIDE + x] = std::min(std::max(d, 0.0f), 1.0f) * rim;
                 }

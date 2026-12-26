@@ -6,11 +6,22 @@ struct Light {
     vec3 color;    float intensity;
     vec3 direction; float cone_scale;     // 1 / (cosine of the full cone - cos_outer)
     float cos_outer; float type;          // area lamps keep their rectangle in the cone: area_lamps.glsl
-    float shadow_map;     // 1 + layer of uSpotShadow, 0 = casts no shadow, below 0 = only rays know it
+    float shadow_map;     // 1 + layer of uLampShadow, a point lamp's first of six, 0 = casts no shadow,
+                          // below 0 = only rays know it
     float baked;          // 1 = its diffuse light is in the light map
 };
 const float AREA_LAMP = 2.0, UNMIRRORED_AREA_LAMP = 3.0;   // type; 0 = point, 1 = spot
 layout(std430, set = 0, binding = 3) readonly buffer Lights { Light items[]; } gLights;
+
+// Layer of uLampShadow that shows the way to a place. A point lamp stands in a cube, whose
+// sides are ordered +x -x +y -y +z -z (fit_point in src/rhi_vulkan_lamp_shadow.cpp).
+int lamp_map(Light lg, vec3 to_light) {
+    int first = int(lg.shadow_map) - 1;
+    if (lg.type > 0.5) return first;
+    vec3 way = -to_light, reach = abs(way);
+    int axis = reach.x >= reach.y && reach.x >= reach.z ? 0 : reach.y >= reach.z ? 1 : 2;
+    return first + 2 * axis + (way[axis] < 0.0 ? 1 : 0);
+}
 
 // The light of one lamp at `dist` metres in the direction -to_light, without its
 // shadow. Inverse square with a smooth window, so it ends exactly at its range

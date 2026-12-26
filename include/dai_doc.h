@@ -557,6 +557,7 @@ typedef struct dai_node_desc {
     /* A lamp that burns: 0 steady .. 1 nearly goes out. A function of time and node,
      * so every run and every picture of a film sees the same fire. */
     float    light_flicker;
+    int      light_shadow;          /* point: 1 = throws shadows, too            */
 
     /* ---- Screen: the node shows a live picture (docs/SCREENS.md) and, on top of it,
      * the Text and Image components of the nodes below it. */

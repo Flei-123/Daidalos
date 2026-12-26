@@ -9,8 +9,8 @@ layout(constant_id = 17) const bool OVER_SCENE = false;     // set per pipeline,
 const uint ALPHA = 0u, ADD = 1u, FLAKE = 2u, SMOKE = 3u, FLAME = 4u;
 
 const vec2 PUFFS = vec2(4.0, 2.0);
-const vec2 FLAMES = vec2(8.0, 4.0);
-const float FLAME_PICTURES_PER_SECOND = 24.0;
+const vec2 FLAMES = vec2(8.0, 6.0), FLAME_PIXELS = vec2(160.0, 224.0);
+const float FLAME_PICTURES_PER_SECOND = 24.0, FLAME_FASTEST = 700.0;
 
 layout(push_constant) uniform Push {
     vec4 atlas;     // columns, rows, 1 = there is one

@@ -6,7 +6,7 @@ Shared code is in `include/`.
 
 | files | draws |
 |---|---|
-| `mesh.*`, `shadow.vert`, `shadow_fading.frag` | instanced meshes and their shadow depth; that of levels of detail that change |
+| `mesh.*`, `shadow.vert`, `shadow_holes.frag` | instanced meshes and their shadow depth; that of what is cut out or changes its level of detail |
 | `terrain.*` | heightmap terrain (also its shadow depth) |
 | `water.*` | the lake |
 | `sky.*`, `particle.*`, `rain.*` | sky, particles, falling rain |

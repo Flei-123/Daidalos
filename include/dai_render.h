@@ -232,6 +232,10 @@ typedef struct dai_material_desc {
                                   * Above 0 the surface has next to no gloss, as
                                   * leaves that lie all ways have none. Not for
                                   * glass, see transparency                      */
+    float       charred;         /* 0..1, multiplies orm.a: how far the surface is
+                                  * burnt. It blackens, splits into blocks and gets
+                                  * ash; from 0.6 on its cracks are alight       */
+    float       embers;          /* how bright those cracks are, 0 = burnt out  */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f
@@ -499,6 +503,8 @@ typedef struct dai_light {
     dai_vec3 right;        /* area only: the way its width runs               */
     float    width, height;     /* area only: metres                          */
     uint32_t unmirrored;   /* area only: 1 = surfaces do not reflect it       */
+    uint32_t shadow;       /* point only: 1 = throws shadows. Others always do;
+                            * this one takes six maps, so it has to be asked   */
 } dai_light;
 
 DAI_API dai_light dai_light_point(dai_vec3 position, dai_vec3 color, float intensity, float range);

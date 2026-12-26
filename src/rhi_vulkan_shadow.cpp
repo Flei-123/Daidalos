@@ -7,7 +7,6 @@
 namespace {
 
 const uint32_t BIND_SUN_MAPS = 1;           // set 0, see shaders/include/lighting.glsl
-const uint32_t SIDE_SHARE = 2;              // a picture on a screen is small: its maps have a half of the size
 
 void fit_splits(const dai_renderer *r, float *splits) {
     // The far cascade has to reach where the user looks, not twice a default
@@ -59,7 +58,7 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
 } // namespace
 
 bool vk_sun_shadow_choose(dai_renderer *r) {
-    r->sun = r->side_view ? &r->side_sun_maps[r->side_number % SIDE_SUN_SETS] : &r->sun_maps;
+    r->sun = r->side_view ? &r->side_sun_maps[r->side_number % SIDE_SHADOW_SETS] : &r->sun_maps;
     if (!r->sun->image && !vk_shadow_maps_create(r, std::max(r->sun_maps.size / SIDE_SHARE, 1u), r->cascades, r->sun)) {
         vk_shadow_maps_destroy(r, r->sun);
         return false;

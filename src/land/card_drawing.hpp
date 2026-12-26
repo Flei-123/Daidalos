@@ -17,6 +17,7 @@ const uint32_t SIDES = 8, ABOVE = SIDES, VIEWS = SIDES + 1;
 typedef uint32_t View;
 const uint32_t PICTURE = 256;           // pixels per view and side
 const uint32_t SKIN_PICTURE = 256;
+const float LEAST_STRAY = 0.05f;        // dai_material_desc::foliage: 0 would mean there is none
 
 // What a surface looks like: a colour, times a picture if it has one.
 struct Skin {
@@ -43,9 +44,10 @@ struct Reach {
     float height() const { return high - low; }
 };
 
-// A slice of the model across its height: a disc that covers as much.
+// A slice of the model across its height: a disc as wide as its outline, and the share
+// of the light that it stops.
 struct Slice {
-    float x = 0, z = 0, radius = 0;
+    float x = 0, z = 0, radius = 0, share = 0;
 };
 const uint32_t SLICES = 8;
 
@@ -71,8 +73,13 @@ private:
     struct Weights {
         float a, b, c;
     };
+    struct Band {
+        float middle = 0, width = 0, hits = 0;
+        float share() const { return width > 0 ? hits / width : 0; }
+    };
     static constexpr float NOTHING = -1e30f;
 
+    Band band(View view, uint32_t first, uint32_t end) const;
     Spot project(View view, const dai_vec3 &p) const;
     void draw(View view, const Piece &piece);
     void fill(View view, const Corner c[3], const Skin &skin);

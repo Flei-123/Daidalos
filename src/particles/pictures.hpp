@@ -23,10 +23,11 @@ struct PuffPictures {
 };
 PuffPictures puff_pictures();
 
-// A small fire seen from the side, simulated: hot gas that rises, swirls and cools.
-// Red = heat, green = soot. The pictures follow each other and end where they began.
-const uint32_t FLAME_COLUMNS = 8, FLAME_ROWS = 4, FLAME_WIDTH = 96, FLAME_HEIGHT = 192;
-const float FLAME_PICTURES_PER_SECOND = 24;
+// A small fire seen from the side, simulated: gas that rises, swirls, tears and burns away.
+// Red = light, green = gas that is left, blue and alpha = which way it moves (half = not at
+// all, 0 and 1 = FLAME_FASTEST pixels per second). The last picture leads to the first.
+const uint32_t FLAME_COLUMNS = 8, FLAME_ROWS = 6, FLAME_WIDTH = 160, FLAME_HEIGHT = 224;
+const float FLAME_PICTURES_PER_SECOND = 24, FLAME_FASTEST = 700;
 Picture flame_pictures();
 
 }  // namespace daiparticles
