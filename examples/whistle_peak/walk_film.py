@@ -1,6 +1,6 @@
 """The film walk.film: 15 seconds through the gate and up main street while the lights wake up.
 
-No behaviour runs in a film, so what lamps.js does in the game is written down here as keys."""
+Nobody whistles in a film, so lamps.js keeps the lights off: these keys wake them instead."""
 import os
 import re
 
