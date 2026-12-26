@@ -7,12 +7,15 @@
 #include "modelling/mask.hpp"
 #include "modelling/shapes.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace daimodel;
@@ -186,30 +189,42 @@ void test_broken_forms_are_refused() {
     }
 }
 
-/* Every recipe below examples/models gives closed parts, before any baking. */
-void test_the_example_models_are_clean() {
-    size_t seen = 0;
-    for (const auto &entry : std::filesystem::recursive_directory_iterator("examples/models")) {
-        if (entry.path().extension() != ".json") continue;
-        ++seen;
-        const std::string path = entry.path().string();
-        std::ifstream file(path);
-        const std::string recipe_text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        daijson::Document doc;
-        Recipe recipe;
-        std::vector<Piece> made;
-        std::string err;
-        if (!parse(doc, recipe_text)) continue;
-        CHECK(read_recipe(*doc.root(), entry.path().parent_path().string(), recipe, &err) && build_pieces(recipe, made, &err), "%s: %s",
-              path.c_str(), err.c_str());
-        for (const Piece &p : made) {
-            const CheckReport r = check_mesh(p.low);
-            CHECK(r.open_edges == 0 && r.nonmanifold_edges == 0 && r.flipped_edges == 0,
-                  "%s, %s: %zu open, %zu non manifold, %zu flipped", path.c_str(), p.part.c_str(), r.open_edges,
-                  r.nonmanifold_edges, r.flipped_edges);
-        }
+/* What is wrong with one recipe: empty when all its parts are closed. */
+std::string faults_of(const std::filesystem::path &path) {
+    std::ifstream file(path);
+    const std::string recipe_text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    daijson::Document doc;
+    Recipe recipe;
+    std::vector<Piece> made;
+    std::string err;
+    if (!doc.parse(recipe_text.c_str(), recipe_text.size(), &err)) return "not JSON: " + err;
+    if (!read_recipe(*doc.root(), path.parent_path().string(), recipe, &err) || !build_pieces(recipe, made, &err)) return err.empty() ? "refused" : err;
+    std::string faults;
+    for (const Piece &p : made) {
+        const CheckReport r = check_mesh(p.low);
+        if (r.open_edges + r.nonmanifold_edges + r.flipped_edges)
+            faults += p.part + ": " + std::to_string(r.open_edges) + " open, " + std::to_string(r.nonmanifold_edges) + " non manifold, " +
+                      std::to_string(r.flipped_edges) + " flipped; ";
     }
-    CHECK(seen >= 50, "found only %zu recipes in examples/models", seen);
+    return faults;
+}
+
+/* Every recipe below examples/models gives closed parts, before any baking. On
+ * all cores: one after the other the trees and signs alone take minutes. */
+void test_the_example_models_are_clean() {
+    std::vector<std::filesystem::path> paths;
+    for (const auto &entry : std::filesystem::recursive_directory_iterator("examples/models"))
+        if (entry.path().extension() == ".json") paths.push_back(entry.path());
+    CHECK(paths.size() >= 50, "found only %zu recipes in examples/models", paths.size());
+    std::vector<std::string> faults(paths.size());
+    std::atomic<size_t> next{ 0 };
+    std::vector<std::thread> workers;
+    for (unsigned i = 0; i < std::max(2u, std::min(16u, std::thread::hardware_concurrency())); ++i)
+        workers.emplace_back([&] {
+            for (size_t k = next++; k < paths.size(); k = next++) faults[k] = faults_of(paths[k]);
+        });
+    for (std::thread &worker : workers) worker.join();
+    for (size_t k = 0; k < paths.size(); ++k) CHECK(faults[k].empty(), "%s: %s", paths[k].string().c_str(), faults[k].c_str());
 }
 
 } // namespace
