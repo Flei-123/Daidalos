@@ -44,7 +44,7 @@ def dress_hall(station, west, east, north, south, bend):
         station.dress("HallBench%d" % i, KIT + "station_bench", down=0.45, turn=180 * i)
     station.dress("Clock", KIT + "station_clock")
     station.model("Departures", KIT + "departures", [39.5, 3.1, north + INSIDE + 0.06])
-    station.model("HallSouvenirs", KIT + "sign_souvenirs", [40, 2.8, south - INSIDE - 0.02], turn=180, scale=0.9)
+    station.model("HallSouvenirs", KIT + "sign_souvenirs_dry", [40, 2.8, south - INSIDE - 0.02], turn=180, scale=0.9)
     station.model("HallDesk", KIT + "ticket_desk", [40, 0, south - 1.3], turn=180)
     station.model("HallGoods", KIT + "display_souvenirs", [40, 1.32, south - 0.6], turn=180)
     station.model("HallChandelier", KIT + "chandelier", [44, 3.35, -57])

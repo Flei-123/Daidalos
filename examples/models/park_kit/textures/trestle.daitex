@@ -11,16 +11,16 @@
     { "id": "chips", "type": "cells", "params": { "cells": 44, "cells_y": 12, "seed": 3 } },
     { "id": "shift", "type": "noise", "kind": "perlin", "params": { "cells": 24, "octaves": 4, "gain": 0.6, "seed": 6 } },
     { "id": "torn", "type": "warp", "in": "chips.id", "in_b": "shift", "params": { "strength": 0.03 } },
-    { "id": "begun", "type": "noise", "kind": "perlin", "params": { "cells": 9, "cells_y": 3, "octaves": 4, "gain": 0.55, "seed": 21 } },
+    { "id": "begun", "type": "noise", "kind": "perlin", "params": { "cells": 17, "cells_y": 5, "octaves": 4, "gain": 0.55, "seed": 21 } },
     { "id": "order", "type": "mix", "in": "begun", "in_b": "torn", "params": { "factor": 0.34 } },
-    { "id": "paint", "type": "levels", "in": "order", "params": { "in_min": 0.42, "in_max": 0.45 } },
+    { "id": "paint", "type": "levels", "in": "order", "params": { "in_min": 0.40, "in_max": 0.50 } },
     { "id": "wood", "type": "colorramp", "in": "grain", "stops": [
-      { "t": 0.1, "rgb": [ 0.075, 0.066, 0.058 ] },
-      { "t": 0.9, "rgb": [ 0.21, 0.185, 0.16 ] } ] },
+      { "t": 0.1, "rgb": [ 0.105, 0.095, 0.085 ] },
+      { "t": 0.9, "rgb": [ 0.25, 0.225, 0.20 ] } ] },
     { "id": "clouds", "type": "noise", "kind": "perlin", "params": { "cells": 7, "octaves": 5, "gain": 0.6, "seed": 8 } },
     { "id": "white", "type": "colorramp", "in": "clouds", "stops": [
-      { "t": 0.25, "rgb": [ 0.40, 0.36, 0.30 ] },
-      { "t": 0.7, "rgb": [ 0.70, 0.66, 0.57 ] } ] },
+      { "t": 0.25, "rgb": [ 0.25, 0.23, 0.20 ] },
+      { "t": 0.7, "rgb": [ 0.43, 0.405, 0.355 ] } ] },
     { "id": "colour", "type": "mix", "in": "wood", "in_b": "white", "fac": "paint" },
     { "id": "height", "type": "mix", "in": "grain", "in_b": "paint", "params": { "factor": 0.5 } },
     { "id": "rough", "type": "levels", "in": "paint", "params": { "out_min": 0.9, "out_max": 0.62 } }

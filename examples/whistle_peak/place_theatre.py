@@ -7,6 +7,7 @@ from greybox import CREAM, DARK, HIDE, KEY, RED, TEAL, WALL, WOOD, Place
 WEST, EAST = -15, 15
 FOYER, HALL, STAGE, CORRIDOR, REAR = 10, 0, -18, -26, -29.5      # z of the south side of each
 BACK = -37
+ROWS = 6
 
 
 def build(out):
@@ -21,7 +22,7 @@ def build(out):
         foyer(theatre)
         auditorium(theatre)
     dress_foyer(theatre, WEST, EAST, FOYER)
-    dress_hall(theatre, WEST, EAST, STAGE)
+    dress_hall(theatre, WEST, EAST, STAGE, ROWS)
     dress_backstage(theatre, CORRIDOR, REAR, BACK)
     theatre.parade([-12.5, -34.5], 180, wakes="+fuse", speed=1.0, sight=9)
     for i, (x, z) in enumerate([(-12.5, -31), (-13.5, -27.6), (-13.5, -10), (-13.4, -1.6), (0, -1.6), (13.4, -1.6),
@@ -44,7 +45,7 @@ def foyer(theatre):
     with theatre.wearing(theatre.HIDDEN):
         theatre.block("TicketDesk", [4, 1.1, 1], [-6, 0.55, 5], WOOD)
     theatre.hideout("FoyerCupboard", [-10, 9.2], [0, 1])
-    theatre.lamp("FoyerLamp", [0, 4.5, 5], 7, 13)
+    theatre.lamp("FoyerLamp", [0, 3.9, 5], 14, 17)
     theatre.television("TV0", [6, 1.6, 9.4], turn=180)
     with theatre.wearing(theatre.HIDDEN):
         theatre.block("ScreenShelf0", [1.2, 1.2, 0.8], [6, 0.65, 9.3], WOOD)
@@ -61,7 +62,7 @@ def foyer(theatre):
 
 def auditorium(theatre):
     """Seats a ducked visitor is not seen behind."""
-    for row in range(6):
+    for row in range(ROWS):
         z = -3.6 - row * 1.8
         for side in (-1, 1):
             with theatre.wearing(theatre.HIDDEN):
@@ -79,7 +80,10 @@ def auditorium(theatre):
         theatre.thing("MusicBox", [0.6, 0.5, 0.4], [0, 1.0, -16.2], "musicbox.js")
     with theatre.wearing(BOARDS):
         theatre.block("MusicBoxStand", [0.8, 0.75, 0.6], [0, 0.375, -16.2], WOOD)
-    theatre.lamp("StageLamp", [0, 5, -15], 9, 16)
+    theatre.lamp("StageLamp", [0, 5, -15], 14, 18)
+    theatre.lamp("HallLamp", [-6.2, 4.0, -7.5], 5, 14)
+    # a last footlight: the set behind it can be read from the seats
+    theatre.lamp("Footlight", [-3.4, 1.6, STAGE - 1.2], 5, 9, light_flicker=0.15)
     theatre.television("TV1", [5, 1.55, STAGE - 1], turn=0)
     theatre.pin(6, [-9.4, 1.2, STAGE - 2])
 

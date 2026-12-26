@@ -44,15 +44,14 @@ def shop(front, ground, upper, sign, goods, panes=("panes_whole", "panes_whole")
 
 
 def shop_lights(front, group, middle, number):
-    """Bulbs along the cornice with one lamp for their light, a lamp behind either window, part of the group of lights at `middle`."""
+    """Bulbs along the cornice with one lamp for their light, one behind the windows, part of the group of lights at `middle`."""
     def beside(position):
         return [a - b for a, b in zip(position, middle)]
     place = front.place
     place.model("%sString" % front.name, KIT + "garland_facade", front.at(0, SHOP_HEIGHT - 0.10, 0.33), front.turn, part="cable")
     place.lit(group, "garland_facade", beside(front.at(0, SHOP_HEIGHT - 0.10, 0.33)), front.turn, number=number)
-    for i, along in enumerate(WINDOWS):
-        place.add("%sWindow%d" % (front.name, i), kind="light", position=beside(front.at(along, 2.35, -0.35)), intensity=4, range=4.5,
-                  parent=group, props={"light.color": WARM})
+    place.add("%sWindow" % front.name, kind="light", position=beside(front.at(0, 2.35, -0.3)), intensity=6.5, range=5,
+              parent=group, props={"light.color": WARM})
     place.add("%sFacade" % front.name, kind="light", position=beside(front.at(0, SHOP_HEIGHT - 0.25, 1.3)), intensity=3.2, range=6.5,
               parent=group, props={"light.color": WARM})
 

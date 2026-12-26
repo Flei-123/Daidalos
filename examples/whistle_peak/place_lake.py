@@ -24,7 +24,8 @@ def build(out):
     station(lake)
     for i, point in enumerate(coaster.TRACK):
         lake.mark("Track%d" % i, list(point))
-    lake.floor("RideEnd", 47, 57, 26, 40, FLOOR)
+    with lake.wearing({"material": "snow.daimat"}):
+        lake.floor("RideEnd", 47, 57, 26, 40, SNOW)
     lake.parade([72.5, 11.2], 0, wakes="generator", speed=1.1, sight=12)
     for i, (x, z) in enumerate([(72.5, 4), (60, -4), (46, -10), (44, 2), (64, 6), (82, -8)]):
         lake.mark("Route%d" % i, [x, 0, z])

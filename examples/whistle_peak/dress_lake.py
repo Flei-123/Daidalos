@@ -3,6 +3,7 @@ import math
 import random
 
 from dressing import KIT, SHOP_HEIGHT
+from dress_square import theatre_house
 from dress_street import EASTERN, WESTERN
 from greybox import WARM
 
@@ -22,9 +23,13 @@ def dress_shore(lake, shore, boats, televisions, jetty):
     for i in range(36):
         lake.model("ShoreBank%d" % i, KIT + "snow_bank", [-5 + i * 3.4, -0.1, 14.6 + dice.uniform(-0.4, 0.5)], turn=180 * (i % 2) + dice.uniform(-9, 9),
                    scale=dice.uniform(1.1, 1.6))
-        if i % 4:
-            lake.model("PathDrift%d" % i, KIT + "snow_drift", [-4 + i * 3.2, -0.12, (1.9, -1.9)[i % 2]], turn=180 * (i % 2) + dice.uniform(-6, 6),
-                       scale=dice.uniform(0.8, 1.15))
+        for side in (-1, 1):
+            if dice.random() < 0.85:
+                lake.model("PathDrift%d_%d" % (side, i), KIT + "snow_drift", [-4 + i * 3.2, dice.uniform(-0.2, -0.1), side * dice.uniform(1.65, 2.0)],
+                           turn=180 * (i % 2) + dice.uniform(-6, 6), scale=dice.uniform(0.8, 1.15))
+        # the lake freezes from its edge: what lies in the shallow water would shine through
+        lake.model("ShoreIce%d" % i, KIT + "ice_floes", [-6 + i * 3.5, WATER_LINE + 0.02, shore - 1.7 - dice.uniform(0, 0.8)], turn=dice.uniform(0, 360),
+                   scale=dice.uniform(0.7, 0.95))
     dress_sheds(lake)
     lake.dress("Horn", KIT + "fog_horn")
     for i, (x, z, turn) in enumerate(televisions):
@@ -87,6 +92,7 @@ def far_park(lake, moved):
         lake.model("FarGarland%d" % i, KIT + "garland_street", [west, 5.1, south + 24 - i * 9], part="bulb", props={"material": "bulb.daimat"})
     for i, (x, z, reach) in enumerate([(0, 15, 24), (0, -10, 24), (0, -54, 22), (0, -74, 16), (0, 36, 16)]):
         lake.lamp("FarLamp%d" % i, [west + x, 4.6, south + z], 26, reach, WARM)
+    theatre_house(lake, west, south - 79.8)
     for name, recipe, x, z in (("Base", "carousel_base", 0, -54), ("Roof", "carousel_roof", 0, -54), ("Theatre", "theatre_front", 0, -79.8), ("Arch", "gate_sign", 0, 30.9)):
         lake.model("Far" + name, KIT + recipe, [west + x, 4.15 if name == "Arch" else 0, south + z])
     for name, recipe, x, y, z in (("Ring", "carousel_bulbs", 0, 0, -54), ("Canopy", "theatre_bulbs", 0, 0, -79.8), ("ArchBulbs", "gate_sign", 0, 4.15, 30.9)):

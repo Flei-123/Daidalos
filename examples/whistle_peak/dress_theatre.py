@@ -19,12 +19,15 @@ def dress_foyer(theatre, west, east, south):
     for i, (recipe, x) in enumerate((("poster_dance", -9.5), ("poster_winter", -6.5), ("poster_coaster", 6.5), ("poster_dance", 9.5))):
         theatre.model("FoyerPoster%d" % i, KIT + recipe, [x, 1.5, INSIDE + 0.03], scale=1.7, tilt=-4 if i == 2 else 0)
     theatre.model("FoyerMannequins", KIT + "mannequins", [12.6, 0, 8.6], turn=215)
-    theatre.model("FoyerSign", KIT + "sign_hats", [-6, 3.3, INSIDE + 0.02], scale=0.9)
+    theatre.model("FoyerSign", KIT + "sign_cloakroom", [-6, 3.3, INSIDE + 0.02], scale=0.9)
     theatre.model("ExitBoxes", KIT + "breaker_box", [east + 3.8, 1.1, 5.9], turn=0)
 
 
-def dress_hall(theatre, west, east, front):
-    """`front`: z of the edge of the stage."""
+def dress_hall(theatre, west, east, front, rows):
+    """`front`: z of the edge of the stage. `rows`: how many rows of seats, on both sides of the aisle."""
+    for row in range(rows):
+        for side in (-1, 1):
+            theatre.dress("Seats%d_%d" % (row, side), KIT + "theatre_seats", down=0.52, turn=180)
     for side, x, turn in ((-1, west + INSIDE, 90), (1, east - INSIDE, -90)):
         panelling(theatre, "Hall%d" % side, [x, -INSIDE], [x, front], turn)
     panelling(theatre, "HallBack", [east, -INSIDE], [west, -INSIDE], 180, gaps=[(1, 3), (13.5, 16.5), (27, 29)])

@@ -14,7 +14,7 @@ def dress_road(park, gate):
     front(park, gate)
     # One lamp has outlived the winters, beside the bench with the key. The others wait for the gate.
     for name, x, z in (("BusLamp", -4.0, 47.4), ("RoadLamp", 7.0, 43.6)):
-        park.model(name, KIT + "lamp_post", [x, 0, z], turn=90, part="lamp_post,snow")
+        park.model(name, KIT + "lamp_post", [x, 0, z], turn=90, part="lamp_post,snow.daimat")
     park.model("BusLampGlass", KIT + "lamp_post", [-4.0, 0, 47.4], turn=90, part="bulb", props={"material": "bulb.daimat"})
     park.lamp("BusLampLight", [-4.0, 2.55, 47.8], 5, 13, light_flicker=0.25)
     park.mark("RoadLights", [7.0, 2.6, 43.6], "lamps.js{flag=gate}")
@@ -28,8 +28,8 @@ def shelter_and_road(park):
     for side in (-1, 1):
         for i in range(14):
             z = 32.5 + i * 3.1
-            park.model("Bank%d_%d" % (side, i), KIT + "snow_bank", [side * (13.6 + 0.5 * (i * 5 % 3)), -0.12, z],
-                       turn=side * 90 + 180 * (i % 2), scale=1.15 + 0.25 * (i * 7 % 4) / 3)
+            park.model("Bank%d_%d" % (side, i), KIT + "snow_bank", [side * (13.3 + 0.9 * (i * 5 % 4)), -0.12 - 0.09 * (i * 3 % 4), z],
+                       turn=side * 90 + 180 * (i % 2) + 17 * (i * 5 % 5 - 2), scale=1.2 + 0.2 * (i * 7 % 5))
         for i in range(11):
             park.model("Verge%d_%d" % (side, i), KIT + "snow_drift", [side * (LANE + 0.35 + 0.1 * (i * 5 % 3)), -0.10, 34 + i * 3.7],
                        turn=90 + 180 * (i % 2), scale=0.9 + 0.1 * (i * 5 % 4))
@@ -47,7 +47,7 @@ def front(park, gate):
         for i in range(4):
             park.model("Fence%d_%d" % (side, i), KIT + ("palisade_red_worn" if (side, i) in WORN else "palisade_red"), [side * (4.45 + i * 2.95), 0, gate + 0.17])
         park.model("Tower%d" % side, KIT + "gate_tower", [side * 3.2, 0, gate])
-    park.model("Arch", KIT + "gate_sign", [0, 4.15, gate + 0.9], part="gate_sign,snow")
+    park.model("Arch", KIT + "gate_sign", [0, 4.15, gate + 0.9], part="gate_sign,snow.daimat")
     park.dress("ParkGate", KIT + "park_gate", down=1.4)
     park.dress("BoothKey", KIT + "brass_key", scale=1.3)
     park.dress("GateLever", KIT + "gate_lever")

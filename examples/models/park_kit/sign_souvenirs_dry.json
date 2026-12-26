@@ -1,0 +1,5 @@
+{
+  "like": "sign_souvenirs.json",
+  "name": "sign_souvenirs_dry",
+  "without": ["snow"]
+}

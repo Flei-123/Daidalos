@@ -4,7 +4,7 @@
 // places, `decision` is the one the mark shows (and the playtest bot goes to).
 let decision = "Microphone";
 // Ways are looked for in the park only, not in the kilometres of valley around it.
-var PARK = { min: [-27, -2, -88], max: [27, 6, 74] };
+var PARK = { min: [-27, -2, -88], max: [27, 6, 74] }, LAKE = { min: [-8, -2, -52], max: [114, 6, 16] };
 var SCENES = {
     "scenes/park.daidalos": { end: "TheatreDoorway", ways: PARK, steps: [
         { until: "+booth key", text: "@goal.gate" },
@@ -18,7 +18,7 @@ var SCENES = {
         { until: "+workshop key", text: "@goal.workshop", tilly: ["curious", "@tilly.fuse"] },
         { until: "+fuse", text: "@goal.fuse" },
         { until: "", text: "@goal.out", tilly: ["still", ""] }] },
-    "scenes/lake.daidalos": { end: "CoasterCar", steps: [
+    "scenes/lake.daidalos": { end: "CoasterCar", ways: LAKE, steps: [
         { until: "+generator running", text: "@goal.generator", tilly: ["wave", "@tilly.coaster"] },
         { until: "+coaster power", text: "@goal.breaker", tilly: ["proud", "@tilly.power"] },
         { until: "", text: "@goal.ride", tilly: ["happy", "@tilly.ride"] }] },

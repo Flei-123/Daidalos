@@ -1,12 +1,13 @@
 """The square with the carousel: horses, organ, stalls, the front of the theatre."""
 import math
 
-from dressing import KIT
-from greybox import WARM
+from dressing import BOARDS, KIT, PLASTER, SNOW_SKIN
+from greybox import SNOW, TEAL, WARM
 
 HORSES = ("white", "bay", "black")
 INNER = 3.05                    # radius of the second row, whose horses are smaller
 FENCE = 24.6                    # how far the railing stands from the middle
+RIDGE = 1.5                     # how far the roof of the theatre rises, its front hides it
 PATH = 3.2                      # half the width of what is still swept
 SPRUCE = 7.0                    # metres of the model spruce_d
 
@@ -78,9 +79,31 @@ def stalls(park):
     park.model("TV5Stand", KIT + "tv_stand", [-5, 0.2, -79.4], turn=10)
 
 
+def theatre_house(place, x, z):
+    """What stands behind the front, for the eyes only: porch-high walls, a gabled roof. `z`: the outside of the front."""
+    behind, depth, width, eaves = z - 5.6, 38, 29.6, 6.6
+    with place.wearing(BOARDS):
+        place.ornament("House", [width, eaves, depth], [x, eaves / 2, behind - depth / 2], TEAL)
+        for side in (-1, 1):
+            place.ornament("HouseFlank%d" % side, [width / 2 - 3.4, eaves, 5.4], [x + side * (width / 4 + 1.7), eaves / 2, behind + 2.7], TEAL)
+        place.ornament("HouseOver", [6.8, eaves - 3.3, 5.4], [x, (eaves + 3.3) / 2, behind + 2.7], TEAL)
+    slope = math.degrees(math.atan2(RIDGE, width / 2))
+    with place.wearing(SNOW_SKIN):
+        for side in (-1, 1):
+            place.ornament("HouseRoof%d" % side, [math.hypot(width / 2, RIDGE) + 0.7, 0.35, depth + 6.2],
+                           [x + side * (width / 4 + 0.2), eaves + RIDGE / 2, behind - depth / 2 + 2.6], SNOW, rotation=[0, 0, -side * slope])
+    for side in (-1, 1):
+        for i in range(4):
+            place.model("HouseSide%d_%d" % (side, i), KIT + "theatre_wing", [x + side * (width / 2 + 0.1), 0, behind - 4.5 - i * 8.9], turn=90 * side, scale=1.05)
+    with place.wearing(PLASTER):
+        for i, along in enumerate((-11, -24)):
+            place.ornament("HouseVent%d" % i, [1.1, 1.6, 1.1], [x + 3.5 - 7 * i, eaves + RIDGE, behind + along])
+
+
 def dress_theatre(park, z):
     """`z`: the outside of the theatre's wall."""
     park.model("TheatreFront", KIT + "theatre_front", [0, 0, z])
+    theatre_house(park, 0, z)
     for side in (-1, 1):
         for i in range(2):
             park.model("TheatreWing%d_%d" % (side, i), KIT + "theatre_wing", [side * (12.3 + i * 8.5), 0, z - 0.1], scale=1.0)

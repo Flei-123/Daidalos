@@ -2,6 +2,7 @@
 import coaster
 from dress_road import dress_road, front_lights
 from dress_square import dress_carousel, dress_square, dress_theatre
+from dressing import CARPET, PAPER
 from dress_street import dress_office, dress_street, street_end
 from greybox import CREAM, DARK, FLOOR, KEY, RED, SNOW, TEAL, WALL, WOOD, Place
 from surroundings import LAKE_SCENE, PARK_SNOWFALL, add_surroundings
@@ -127,7 +128,11 @@ def carousel_square(park):
     park.television("TV4", [10.5, 1.47, -46], turn=-150)
     park.television("TV5", [-5, 1.67, SQUARE_END + 0.6], turn=10)
     park.pin(4, [18.2, 0.1, -68.2])
-    park.room("Porch", -3, 3, SQUARE_END - 5, SQUARE_END - 0.4, 3, DARK, south=[(1.4, 3.2)])
+    with park.wearing(PAPER):
+        park.room("Porch", -3, 3, SQUARE_END - 5, SQUARE_END - 0.4, 3, DARK, south=[(1.4, 3.2)])
+    with park.wearing(CARPET):
+        park.ornament("PorchCarpet", [5.7, 0.02, 4.3], [0, 0.012, SQUARE_END - 2.7])
+    park.lamp("PorchLamp", [0, 2.5, SQUARE_END - 3.4], 1.6, 5)
     park.mark("TheatreDoorway", [0, 0.45, SQUARE_END - 3.2], "passage.js{to=theatre,spawn=Foyer,radius=1.5}")
     dress_square(park, SQUARE_END, STREET_END)
     dress_theatre(park, SQUARE_END + 0.16)
@@ -142,4 +147,4 @@ def carousel(park, x, z):
     # wide wet prints, far too large for a visitor
     with park.wearing({"renderer.enabled": 1}):
         for i, (px, pz) in enumerate([(6.2, 1), (5.9, 2.4), (5, 3.6), (3.9, 4.6)]):
-            park.ornament("Print%d" % i, [0.34, 0.02, 0.5], [x + px, 0.11, z + pz], DARK, rotation=[0, -20 * i, 0])
+            park.ornament("Print%d" % i, [0.34, 0.02, 0.5], [x + px, 0.11, z + pz], [0.02, 0.018, 0.018], kind="cylinder", rotation=[0, -20 * i, 0])
