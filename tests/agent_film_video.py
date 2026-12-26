@@ -257,7 +257,7 @@ def mirror_checks(dai, check, project, out, png_samples):
 
 
 def video_checks(dai, check, tmp, png_samples):
-    project, out = os.path.join(tmp, "Screens"), os.path.join(tmp, "screens-out")
+    project, out = os.path.join(tmp, "FilmScreens"), os.path.join(tmp, "screens-out")
     os.makedirs(out, exist_ok=True)
     build(dai, project)
     playback_checks(dai, check, project, out, png_samples)
