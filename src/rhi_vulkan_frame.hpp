@@ -17,12 +17,17 @@ bool vk_cut_out(const dai_renderer *r, const DrawRange &g);
 // The ScenePassBits a material needs, for pipelines that read them.
 uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g);
 
-// Views are numbered as in shaders/include/frame.glsl: cascades, spots, rain.
+// Views are numbered as in shaders/include/frame.glsl: cascades, lamps, rain.
+struct LampEye {
+    dai_vec3 at;
+    float tan_half, lines;      // half the opening of its picture, and the texels along a side
+};
+
 struct ShadowSetup {
     float splits[DAI_SHADOW_CASCADES + 1];
     Mat4  viewproj[DAI_SHADOW_VIEWS];
-    float spot_texel[DAI_MAX_SPOT_SHADOWS];     // texel size at one metre
-    uint32_t spots;                             // how many spot views are used
+    LampEye lamp_eye[DAI_LAMP_MAPS];
+    uint32_t lamps;                             // how many views of lamps are used
     bool rain;                                  // the view from above is used
     bool smoke;                                 // there is any that throws a shadow
     Mat4 smoke_viewproj;
@@ -53,9 +58,9 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
 // src/rhi_vulkan_shadow.cpp
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out);
 
-// src/rhi_vulkan_spot_shadow.cpp: picks the lights and tells the shader which
+// src/rhi_vulkan_lamp_shadow.cpp: picks the lights and tells the shader which
 // map belongs to which.
-void vk_spot_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out);
+void vk_lamp_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out);
 
 // src/rhi_vulkan_weather.cpp: looks down on the scene when it is wet.
 void vk_rain_cover_fit(dai_renderer *r, ShadowSetup *out);

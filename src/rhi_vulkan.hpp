@@ -55,10 +55,13 @@ struct Frustum {
 #define DAI_SHADOW_CASCADES 3
 // uniform slots: view 0, view 1, the water's mirrored camera
 #define DAI_UBO_SLOTS 3
-#define DAI_MAX_SPOT_SHADOWS 4
-// every depth only pass of a frame: the sun's cascades, the spot lights, and the
-// one that finds what is open to the rain
-#define DAI_RAIN_VIEW (DAI_SHADOW_CASCADES + DAI_MAX_SPOT_SHADOWS)
+#define DAI_MAX_SPOT_SHADOWS 4      // spot and area lamps
+#define DAI_MAX_POINT_SHADOWS 3     // point lamps, each with a map for every side of a cube
+#define DAI_CUBE_SIDES 6
+#define DAI_LAMP_MAPS (DAI_MAX_SPOT_SHADOWS + DAI_MAX_POINT_SHADOWS * DAI_CUBE_SIDES)
+// every depth only pass of a frame: the sun's cascades, the lamps, and the one that
+// finds what is open to the rain
+#define DAI_RAIN_VIEW (DAI_SHADOW_CASCADES + DAI_LAMP_MAPS)
 #define DAI_SHADOW_VIEWS (DAI_RAIN_VIEW + 1)
 #define DAI_UBO_REFLECTION 2
 
@@ -77,8 +80,8 @@ struct FrameUBO {
     float cam_up[4];
     float quality[4];       // x = shadow filter radius, y = water march steps, z = unused,
                             // w = which of the noise patterns this picture uses
-    Mat4  spot_viewproj[DAI_MAX_SPOT_SHADOWS];
-    float spot_texel[4];    // per spot map: shadow texel size at one metre
+    Mat4  lamp_viewproj[DAI_LAMP_MAPS];
+    float lamp_texel[DAI_LAMP_MAPS][4];     // x = shadow texel size at one metre
     float probe_origin[4];  // corner of the probe volume; w = 1 when there is one
     float probe_scale[4];   // metres to texture coordinates; w = spacing
     float reflections[4];   // x = reflection probes, y = their roughest level, z = 1 while one is taken
@@ -212,7 +215,8 @@ struct dai_water;     // src/rhi_vulkan_water.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
 struct dai_scene_effects;   // src/rhi_vulkan_effects.cpp
 
-const uint32_t SIDE_SUN_SETS = 4;       // views on displays whose shadows are kept
+const uint32_t SIDE_SHADOW_SETS = 4;    // views on displays whose shadows are kept
+const uint32_t SIDE_SHARE = 2;          // those pictures are small: their maps have a half of the size
 
 // One array image: a view per layer to render into, one over all of them to
 // sample. The rest is the cache that skips layers nothing has changed in.
@@ -220,14 +224,14 @@ struct ShadowMaps {
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
     VkImageView array = VK_NULL_HANDLE;
-    VkImageView layer[DAI_MAX_SPOT_SHADOWS] = {};
+    VkImageView layer[DAI_LAMP_MAPS] = {};
     uint32_t size = 0, layers = 0;
     bool readable = false;      // has been through its first pass
-    bool filled[DAI_MAX_SPOT_SHADOWS] = {};
-    Mat4 last_viewproj[DAI_MAX_SPOT_SHADOWS] = {};
-    uint64_t last_hash[DAI_MAX_SPOT_SHADOWS] = {};
+    bool filled[DAI_LAMP_MAPS] = {};
+    Mat4 last_viewproj[DAI_LAMP_MAPS] = {};
+    uint64_t last_hash[DAI_LAMP_MAPS] = {};
 };
-static_assert(DAI_MAX_SPOT_SHADOWS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
+static_assert(DAI_LAMP_MAPS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
 
 // What the scene pass of this frame has to do, as a set of bits. Pipelines that
 // draw into it exist once per set in use: code for an effect that is off costs
@@ -304,11 +308,13 @@ struct dai_renderer {
     VkSampler output_sampler = VK_NULL_HANDLE;
 
     ShadowMaps sun_maps;        // one layer per cascade
-    // Those of views on displays: the cascades lie around a camera, so in shared maps
-    // each view would wipe out what the other could have kept.
-    ShadowMaps side_sun_maps[SIDE_SUN_SETS];
-    ShadowMaps *sun = &sun_maps;                // of the frame being drawn
-    ShadowMaps spot_maps;       // created with the first spot that casts
+    ShadowMaps lamp_maps;       // created with the first lamp that casts
+    // Those of views on displays: the cascades lie around a camera, and so do the levels
+    // of what a lamp shines on. In shared maps each view would wipe out what the other
+    // could have kept.
+    ShadowMaps side_sun_maps[SIDE_SHADOW_SETS];
+    ShadowMaps side_lamp_maps[SIDE_SHADOW_SETS];
+    ShadowMaps *sun = &sun_maps, *lamps = &lamp_maps;   // of the frame being drawn
     ShadowMaps rain_cover;      // one layer, created with the first rain
     VkSampler shadow_sampler = VK_NULL_HANDLE;  // compares
     VkSampler depth_sampler = VK_NULL_HANDLE;   // reads the same maps
@@ -522,8 +528,6 @@ bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, Shad
 void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
 // Which maps the sun of this frame has. False: no memory for them.
 bool vk_sun_shadow_choose(dai_renderer *r);
-// Points the shader's spot map at an image that always exists.
-void vk_spot_shadow_unbind(dai_renderer *r);
 // src/rhi_vulkan_weather.cpp
 bool vk_weather_init(dai_renderer *r);
 void vk_weather_destroy(dai_renderer *r);

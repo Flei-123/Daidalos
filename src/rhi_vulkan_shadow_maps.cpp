@@ -1,6 +1,6 @@
 // Shadow map arrays: creating them and recording their depth passes. The sun's
-// cascades and the spot lights differ only in who fits the light matrices
-// (rhi_vulkan_shadow.cpp, rhi_vulkan_spot_shadow.cpp).
+// cascades and the lamps differ only in who fits the light matrices
+// (rhi_vulkan_shadow.cpp, rhi_vulkan_lamp_shadow.cpp).
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"

@@ -17,10 +17,9 @@ const float FADE = 0.15f;
 // The limits are shares of a picture with that many lines. One with fewer shows less detail.
 const float FULL_PICTURE_LINES = 1080.0f;
 
-float bias_of(const dai_renderer *r) {
+float bias_of(const dai_renderer *r, float lines) {
     const float early = r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f;    // low quality drops to coarser levels
-    const float few_lines = r->side_view ? fmaxf(FULL_PICTURE_LINES / (float)r->side_lines, 1.0f) : 1.0f;
-    return r->lod_bias * r->active.lod_bias * early * few_lines;
+    return r->lod_bias * r->active.lod_bias * early * fmaxf(FULL_PICTURE_LINES / lines, 1.0f);
 }
 
 bool levels_are_valid(const dai_mesh_lod_level *levels, uint32_t count) {
@@ -58,8 +57,11 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
 }
 
 LodRule::LodRule(const dai_renderer *r)
-    : bias(bias_of(r)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
+    : bias(bias_of(r, r->side_view ? (float)r->side_lines : FULL_PICTURE_LINES)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
       ortho_(r->ortho_size), tan_half_(tanf(r->fov * 3.14159265f / 360.0f)) {}
+
+LodRule::LodRule(const dai_renderer *r, const LampEye &lamp)
+    : bias(bias_of(r, lamp.lines)), eye_{ lamp.at.x, lamp.at.y, lamp.at.z }, ortho_(0.0f), tan_half_(lamp.tan_half) {}
 
 float LodRule::distance(const dai_vec3 &at) const {
     const float dx = at.x - eye_[0], dy = at.y - eye_[1], dz = at.z - eye_[2];
@@ -86,11 +88,10 @@ LodPick LodRule::pick(const MeshEntry &mesh, float share) const {
     return { mesh.lod_count, 0.0f };
 }
 
-LodMeshes vk_select_lods(const dai_renderer *r, const dai_render_instance &in) {
+LodMeshes vk_select_lods(const dai_renderer *r, const LodRule &rule, const dai_render_instance &in) {
     const uint32_t mesh = in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX;
     const MeshEntry &e = r->meshes[mesh];
     if (!e.lod_count) return { { mesh, 0 }, {}, 1 };
-    const LodRule rule(r);
     // the rest pose, not the culling radius: that one would keep a skinned
     // mesh at full detail four times too far
     const LodPick pick = rule.pick(e, rule.share(mesh_radius(r, in), rule.distance(in.position)));
@@ -102,7 +103,7 @@ LodMeshes vk_select_lods(const dai_renderer *r, const dai_render_instance &in) {
 }
 
 uint32_t vk_select_lod(const dai_renderer *r, const dai_render_instance &in) {
-    const LodMeshes lods = vk_select_lods(r, in);
+    const LodMeshes lods = vk_select_lods(r, LodRule(r), in);
     return lods.mesh[lods.count == 2 && lods.share[1].to > 0.5f ? 1 : 0];
 }
 

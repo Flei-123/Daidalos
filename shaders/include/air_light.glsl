@@ -48,9 +48,9 @@ float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
     if (share <= 0.0 || lg.shadow_map < 0.5) return share;
     // the air has no surface that could shadow itself, and the blur that follows
     // is wider than any filter here
-    int map = int(lg.shadow_map) - 1;
+    int map = lamp_map(lg, to_light);
     vec3 p;
-    return on_spot_map(at, map, p) ? share * texture(uSpotShadow, vec4(p.xy, float(map), p.z)) : share;
+    return on_lamp_map(at, map, p) ? share * texture(uLampShadow, vec4(p.xy, float(map), p.z)) : share;
 }
 
 // The samples are spread by the angle seen from the lamp, so most of them fall

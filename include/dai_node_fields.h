@@ -163,6 +163,7 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("screenbackground", "screen.background", screen_background, VECTOR),
 
     DAI_FIELD("lflicker", "light.flicker", light_flicker, NUMBER),
+    DAI_FIELD("lshadow", "light.shadow", light_shadow, INTEGER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
 };
 #undef DAI_FIELD

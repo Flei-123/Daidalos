@@ -40,9 +40,9 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
         u.lightviewproj[c] = shadow.viewproj[c < r->cascades ? c : r->cascades - 1];
         u.cascade_split[c] = shadow.splits[c + 1 <= r->cascades ? c + 1 : r->cascades];
     }
-    for (uint32_t i = 0; i < shadow.spots; ++i) {
-        u.spot_viewproj[i] = shadow.viewproj[DAI_SHADOW_CASCADES + i];
-        u.spot_texel[i] = shadow.spot_texel[i];
+    for (uint32_t i = 0; i < shadow.lamps; ++i) {
+        u.lamp_viewproj[i] = shadow.viewproj[DAI_SHADOW_CASCADES + i];
+        u.lamp_texel[i][0] = 2.0f * shadow.lamp_eye[i].tan_half / shadow.lamp_eye[i].lines;
     }
     u.cascade_split[3] = (float)r->light_count;      // w carries the light count
     for (int i = 0; i < 3; ++i) {

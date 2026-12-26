@@ -61,6 +61,15 @@ throws softer shadows. Highlights have the lamp's shape, sharp or blurred by
 **Fire**: `light.flicker` 0..1 lets any lamp burn unsteadily, the same way in every run;
 `kind=fire` comes with one (docs/EFFECTS.md).
 
+**Shadows of a point lamp**: `light.shadow 1` on a lamp of kind `point` (`dai_light.shadow`
+from C). Without it the lamp shines through walls, which is what a small fill light should
+do; `kind=fire` has it. The lamp looks around with six maps, so the renderer gives them to
+the three such lamps nearest the camera (one at low and medium quality), besides the four
+spots. The maps are drawn once and kept until something near the lamp moves; for that such a
+lamp flickers in brightness only and does not sway. The edges are sharp: a soft shadow is
+what area lamps are for. The first of these lamps takes 24 MB, all three 72 MB (four times
+that at ultra; computed from the size of the maps).
+
 ## Glass that glows (`include/dai_glow.h`)
 
 A node with `glow.enabled 1` wears its model as edge-lit glass. The model is flat

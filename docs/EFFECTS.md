@@ -35,12 +35,20 @@ In a script: `node.setNum(fire, "emitter.rate", 0)`. In a film: `Fire.emitter.ra
 `game.burst()` (docs/GAME_API.md) stays the way for a single puff.
 
 **Light.** A fire is a lamp too: `light.intensity`, `light.range`, `light.color`, and
-`light.flicker` (0 steady, 0.45 a camp fire, 1 nearly goes out), which any lamp can have.
+`light.flicker` (0 steady, 0.45 a camp fire, 1 nearly goes out), which any lamp can have,
+and `light.shadow` 1, so that it does not shine through walls (docs/LIGHTING.md).
 Smoke and flakes take sun, sky, lamps and the shadows on them, more of it when the light
 is behind them: snow in a headlight and smoke over a fire need nothing extra. Smoke throws
 a shadow in the sun. The lamp is a component of its own:
 to put a fire out, bring `emitter.rate` and `light.intensity` to 0. One fire is one lamp of the 256 the renderer takes (`DAI_MAX_LIGHTS`);
-several emitters at one place need `light.enabled` on one of them only.
+several emitters at one place need `light.enabled` on one of them only. Hang that lamp where
+nothing stands close to it: a rafter right beside it shines white and shades half the scene.
+
+**How it looks.** Flames are many of a man's height rather than a few as large as the house:
+a larger emitter wants a higher `rate`, not a larger `sizeStart`. Smoke of burning wood and
+paint is nearly black (`colorStart` 0.02 to 0.05), rolls in puffs with `turbulence` about 1
+and shows its folds where a lamp shines on it. Wood that burns is a matter of its material:
+`charred` and `embers` (docs/MATERIALS.md).
 
 **Time.** Emitters run with the ticks of the game and roll their own dice, so a replay and
 every render of a film show the same fire. Within a picture of a film each exposure sees
@@ -50,7 +58,7 @@ them where they are at its moment, and sparks blur along their way.
 on screen, layer over layer: fewer and larger puffs are cheaper than many. Smoke that takes
 light is drawn after the lit scene and before bloom and lens.
 
-The pictures of smoke and flames take one to two seconds of one core to compute, once per
+The pictures of smoke and flames take two to four seconds of one core to compute, once per
 run of the program. That starts in the background when a scene with such an emitter is
 loaded, also a disabled one. Only one that a script adds later can still make its first
 picture wait: keep a disabled emitter of the same look in the scene.
@@ -67,10 +75,11 @@ desktop in use), milliseconds of GPU time per frame:
 
 Differences below 0.2 are within the noise. Integrated GPUs: not measured.
 
-Limits: smoke does not dim lamps other than the sun, mirrors show it without its soft edge,
+Limits: smoke does not dim lamps other than the sun (it moves in every picture, so each lamp
+would need its maps of it drawn anew every time), mirrors show it without its soft edge,
 rays do not see it, and nothing burns: a fire is where you put it.
 
 Where it lives: `src/game/game_emitters.cpp` (nodes), `src/dai_particles.cpp`,
-`src/particles/` (air, the pictures of puffs and flames), `src/rhi_vulkan_particles.cpp`,
+`src/particles/` (air, burning gas, the pictures of puffs and flames), `src/rhi_vulkan_particles.cpp`,
 `src/rhi_vulkan_smoke_shadow.cpp`, `shaders/particle.*`, `smoke_shadow.*`.
 Tests: `test_particles`, `test_smoke`, `tests/agent_fire.py`.

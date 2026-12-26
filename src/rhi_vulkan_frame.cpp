@@ -197,8 +197,8 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
 
 uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
     uint32_t drawn = vk_shadow_maps_record(r, r->sun, 0, r->cascades, draws, shadow);
-    if (shadow.spots)
-        drawn += vk_shadow_maps_record(r, &r->spot_maps, DAI_SHADOW_CASCADES, shadow.spots, draws, shadow);
+    if (shadow.lamps)
+        drawn += vk_shadow_maps_record(r, r->lamps, DAI_SHADOW_CASCADES, shadow.lamps, draws, shadow);
     if (shadow.rain) drawn += vk_shadow_maps_record(r, &r->rain_cover, DAI_RAIN_VIEW, 1, draws, shadow);
     return drawn;
 }
@@ -305,10 +305,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     const Mat4 camera = vk_camera_viewproj(r, aspect);
     ShadowSetup shadow{};
     vk_shadow_fit(r, aspect, &shadow);
-    vk_spot_shadow_fit(r, camera, &shadow);
+    vk_lamp_shadow_fit(r, camera, &shadow);
     vk_rain_cover_fit(r, &shadow);
     vk_smoke_shadow_fit(r, &shadow);
-    r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
+    r->scene_pass = (shadow.lamps ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)

@@ -171,7 +171,8 @@ of them off, a `quality` alone switches the level's effects on.
 
 A frame, in order:
 
-1. shadow maps: sun cascades, then the spots nearest the camera
+1. shadow maps: sun cascades, then the spots and the point lamps with `light.shadow`
+   nearest the camera, six maps for each of the latter
    (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light or
    something in its cone moved)
 2. the depth of all solid meshes, then the scene in linear light, so each pixel

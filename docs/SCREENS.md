@@ -40,8 +40,8 @@ A picture of `examples/fire_hut` (634 x 480, a forest and a burning cabin) on an
 the frame; two more screens of the same source 0.15 ms each. At 25 pictures per second only
 some frames pay, but those pay all of it. Integrated GPUs: not measured.
 
-What keeps it there: a view has shadow maps of the sun of its own, half the size of the
-frame's, so what stands still is not drawn again; there are four such sets, and sources
+What keeps it there: a view has shadow maps of its own for sun and lamps, half the size of
+the frame's, so what stands still is not drawn again; there are four such sets, and sources
 beyond that push each other out. Meshes are as coarse as the few lines allow.
 At `quality=ultra`, for films, the view is taken at twice the size to smooth its edges.
 

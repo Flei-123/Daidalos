@@ -92,7 +92,7 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector
 
 bool draws_shadow_view(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
     if (view < DAI_SHADOW_CASCADES) return view < r->cascades;
-    return view == DAI_RAIN_VIEW ? shadow.rain : view < DAI_SHADOW_CASCADES + shadow.spots;
+    return view == DAI_RAIN_VIEW ? shadow.rain : view < DAI_SHADOW_CASCADES + shadow.lamps;
 }
 
 // The scattered copies of every section, picked before any is written: the
@@ -121,26 +121,50 @@ Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Mat4 
     return s;
 }
 
-// Each shadow view draws only what can reach it: the near cascade covers a few
-// metres and would otherwise transform the whole forest.
-void append_casters(dai_renderer *r, const dai_render_instance *inst, const std::vector<LodMeshes> &lods,
-                    const std::vector<uint32_t> &casters, const ShadowSetup &shadow, const Scattered &scattered,
-                    DrawList *out, uint32_t *written) {
+// What every shadow view draws, picked before any is written like the scattered copies.
+struct Casters {
+    std::vector<Drawn> view[DAI_SHADOW_VIEWS];
+    size_t instances = 0;
+};
+
+// Each view draws only what can reach it: the near cascade covers a few metres and
+// would otherwise transform the whole forest.
+std::vector<uint32_t> casters_inside(const dai_renderer *r, const dai_render_instance *inst,
+                                     const std::vector<uint32_t> &casters, const Frustum &view, bool sun) {
     std::vector<uint32_t> inside;
-    inside.reserve(casters.size());
+    for (uint32_t i : casters) {
+        const float radius = vk_instance_radius(r, inst[i]);
+        // the sun also shines past what stands between it and the box
+        if (sun ? view.holds_caster(inst[i].position, radius) : view.holds_sphere(inst[i].position, radius))
+            inside.push_back(i);
+    }
+    return inside;
+}
+
+Casters pick_casters(const dai_renderer *r, const dai_render_instance *inst, const std::vector<LodMeshes> &seen,
+                     const std::vector<uint32_t> &casters, const ShadowSetup &shadow) {
+    Casters c;
+    std::vector<LodMeshes> lods = seen;
+    for (uint32_t v = 0; r->shadows && v < DAI_SHADOW_VIEWS; ++v) {
+        if (!draws_shadow_view(r, shadow, v)) continue;
+        const std::vector<uint32_t> inside = casters_inside(r, inst, casters, Frustum(shadow.viewproj[v]), v < DAI_SHADOW_CASCADES);
+        const bool lamp = v >= DAI_SHADOW_CASCADES && v != DAI_RAIN_VIEW;
+        if (lamp) {
+            const LodRule rule(r, shadow.lamp_eye[v - DAI_SHADOW_CASCADES]);
+            for (uint32_t i : inside) lods[i] = vk_select_lods(r, rule, inst[i]);
+        }
+        c.view[v] = levels_of(inside, lamp ? lods : seen);
+        c.instances += c.view[v].size();
+    }
+    return c;
+}
+
+void append_casters(dai_renderer *r, const dai_render_instance *inst, const Casters &casters, const ShadowSetup &shadow,
+                    const Scattered &scattered, DrawList *out, uint32_t *written) {
     for (uint32_t v = 0; v < DAI_SHADOW_VIEWS; ++v) {
         if (!draws_shadow_view(r, shadow, v)) continue;
-        const bool sun = v < DAI_SHADOW_CASCADES;
-        const Frustum view(shadow.viewproj[v]);
-        inside.clear();
-        for (uint32_t i : casters) {
-            const float radius = vk_instance_radius(r, inst[i]);
-            // the sun also shines past what stands between it and the box
-            if (sun ? view.holds_caster(inst[i].position, radius) : view.holds_sphere(inst[i].position, radius))
-                inside.push_back(i);
-        }
         out->caster_hash[v] = kHashSeed;
-        append_sorted(r, inst, levels_of(inside, lods), &out->shadow[v], written, &out->caster_hash[v]);
+        append_sorted(r, inst, casters.view[v], &out->shadow[v], written, &out->caster_hash[v]);
         vk_scatter_append(r, scattered.shadow[v], &out->shadow[v], written, &out->caster_hash[v]);
     }
 }
@@ -149,28 +173,29 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const std:
 
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
                         const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out) {
-    // The stream holds one section per shadow view, the colour section and
-    // the mirrored one - worst case every instance in each of them.
-    const uint32_t sections = r->cascades + shadow.spots + (shadow.rain ? 1 : 0) + (mirror ? 2 : 1);
     const Scattered scattered = pick_scattered(r, shadow, mirror);
     std::vector<LodMeshes> lods(count);
+    const LodRule rule(r);
     size_t levels = 0;
-    for (uint32_t i = 0; i < count; ++i) levels += (lods[i] = vk_select_lods(r, inst[i])).count;
-    const size_t bytes = (levels * sections + scattered.instances) * sizeof(dai_render_instance);
-    if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
+    for (uint32_t i = 0; i < count; ++i) levels += (lods[i] = vk_select_lods(r, rule, inst[i])).count;
 
     // A caster outside the camera frustum still throws a shadow INTO it, so
     // casters are tested against the shadow views, never against the camera:
     // culling them by the view made shadows pop at the frame edge.
-    std::vector<uint32_t> casters;
-    casters.reserve(count);
+    std::vector<uint32_t> throwing;
+    throwing.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
-        if (!(inst[i].flags & DAI_RI_NO_SHADOW) && !is_glass(r, inst[i])) casters.push_back(i);
-    out->casters = (uint32_t)casters.size() + scattered.instances;
+        if (!(inst[i].flags & DAI_RI_NO_SHADOW) && !is_glass(r, inst[i])) throwing.push_back(i);
+    out->casters = (uint32_t)throwing.size() + scattered.instances;
+    const Casters casters = pick_casters(r, inst, lods, throwing, shadow);
+
+    // the camera and the mirror show every instance at worst
+    const size_t bytes = (casters.instances + levels * (mirror ? 2 : 1) + scattered.instances) * sizeof(dai_render_instance);
+    if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
-    if (r->shadows) append_casters(r, inst, lods, casters, shadow, scattered, out, &written);
+    if (r->shadows) append_casters(r, inst, casters, shadow, scattered, out, &written);
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
     append_sorted(r, inst, levels_of(visible, lods), &out->color, &written);
     vk_scatter_append(r, scattered.color, &out->color, &written);

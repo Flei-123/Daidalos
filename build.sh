@@ -443,6 +443,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glass.cpp $VKLIBS -o build/test_glass
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glow.cpp $VKLIBS -o build/test_glow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_smoke.cpp $VKLIBS -o build/test_smoke
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_point_shadow.cpp $VKLIBS -o build/test_point_shadow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_charred.cpp $VKLIBS -o build/test_charred
     J $CXX $FLAGS $ARCH -Iinclude tests/test_shadow_holes.cpp $VKLIBS -o build/test_shadow_holes
     J $CXX $FLAGS $ARCH -Iinclude tests/test_screens.cpp $VKLIBS -o build/test_screens

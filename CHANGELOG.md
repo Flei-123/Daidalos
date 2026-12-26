@@ -7,7 +7,10 @@ notes (`tools/release/package.py`).
 
 - Fire, smoke, sparks, snow and dust as parts of a scene: smoke takes the light and the
   shadows of the scene and throws one, fires light their surroundings, sparks bounce
-  (`docs/EFFECTS.md`). `light.flicker` for any lamp.
+  (`docs/EFFECTS.md`). `light.flicker` for any lamp, `light.shadow` for point lamps that
+  walls shall stop.
+- Leaves, needles and other cut-out surfaces throw shadows with their holes in them.
+- Charred wood with embers in its cracks as a property of a material (`charred`, `embers`).
 - Screens that show a camera, a thing or an interface live, also as a picture tube
   (`docs/SCREENS.md`).
 

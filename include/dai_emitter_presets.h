@@ -89,6 +89,7 @@ inline void dai_emitter_preset_apply(const dai_emitter_preset &p, dai_vec3 size,
     r->light_intensity = 6.0f * wide * wide;
     r->light_range = 14.0f * faster;
     r->light_flicker = p.flicker;
+    r->light_shadow = 1;                                            /* or it shines through walls */
 }
 
 #endif

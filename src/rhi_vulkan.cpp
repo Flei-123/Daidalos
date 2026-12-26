@@ -210,7 +210,6 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }
-    vk_spot_shadow_unbind(r);
     if (!vk_baked_light_init(r)) { dai_render_destroy(r); return fail("baked light images failed"); }
     if (!vk_sky_init(r)) { dai_render_destroy(r); return fail("sky image failed"); }
     if (!vk_reflection_probes_init(r)) { dai_render_destroy(r); return fail("reflection probe images failed"); }
@@ -337,7 +336,8 @@ void dai_render_destroy(dai_renderer *r) {
         vk_targets_destroy(r);
         vk_shadow_maps_destroy(r, &r->sun_maps);
         for (ShadowMaps &maps : r->side_sun_maps) vk_shadow_maps_destroy(r, &maps);
-        vk_shadow_maps_destroy(r, &r->spot_maps);
+        vk_shadow_maps_destroy(r, &r->lamp_maps);
+        for (ShadowMaps &maps : r->side_lamp_maps) vk_shadow_maps_destroy(r, &maps);
         if (r->pool) vkDestroyCommandPool(r->dev, r->pool, nullptr);
         vkDestroyDevice(r->dev, nullptr);
     }

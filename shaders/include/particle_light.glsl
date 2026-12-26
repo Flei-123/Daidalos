@@ -42,9 +42,9 @@ float sun_at(vec3 at) {
 float lamp_at(Light lg, vec3 at, vec3 to_light, float dist, float size) {
     float share = lamp_falloff_in_air(lg, to_light, dist) / (dist * dist + lamp_width2(lg) + 0.25 * size * size);
     if (!SPOT_SHADOWS || share <= 0.0 || lg.shadow_map < 0.5) return share;
-    int map = int(lg.shadow_map) - 1;
+    int map = lamp_map(lg, to_light);
     vec3 p;
-    return on_spot_map(at, map, p) ? share * texture(uSpotShadow, vec4(p.xy, float(map), p.z)) : share;
+    return on_lamp_map(at, map, p) ? share * texture(uLampShadow, vec4(p.xy, float(map), p.z)) : share;
 }
 
 void shine(inout Sides s, mat3 axes, vec3 toward, vec3 light) {

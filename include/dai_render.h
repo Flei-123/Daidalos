@@ -503,6 +503,8 @@ typedef struct dai_light {
     dai_vec3 right;        /* area only: the way its width runs               */
     float    width, height;     /* area only: metres                          */
     uint32_t unmirrored;   /* area only: 1 = surfaces do not reflect it       */
+    uint32_t shadow;       /* point only: 1 = throws shadows. Others always do;
+                            * this one takes six maps, so it has to be asked   */
 } dai_light;
 
 DAI_API dai_light dai_light_point(dai_vec3 position, dai_vec3 color, float intensity, float range);
