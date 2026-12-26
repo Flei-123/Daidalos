@@ -44,6 +44,14 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     return true;
 }
 
+float clip_seconds(dai_node node, const std::string &clip) {
+    dai_node_desc record{};
+    if (!state().doc || dai_doc_get(state().doc, node, &record) != DAI_OK) return 0;
+    const dai_model *model = model_of(record);
+    const int index = model ? clip_of(model, clip) : -1;
+    return index < 0 ? 0 : dai_model_animation_at(model, (uint32_t)index).duration;
+}
+
 void clear_poses() {
     State &g = state();
     for (const auto &pose : g.poses) hide(pose.first, false);

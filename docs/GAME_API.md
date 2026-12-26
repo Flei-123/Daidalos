@@ -30,7 +30,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `game.player(node, "walk"\|"fly", facing)`, `game.objective(node)` | tells the playtest bot what to steer where; `facing` is kit.walk's |
+| `game.player(node, "walk"\|"look"\|"fly"\|"held", facing, look)`, `game.objective(node)` | tells the playtest bot what to steer where; `kit.walk`, `kit.firstPerson` and `kit.fly` call it. `look` = `{pitch, turn, eyes}`: radians it looks up, radians per mouse pixel, the camera |
 | `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
 | `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
 | `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`); what burns or smokes for longer is a node (docs/EFFECTS.md) |
@@ -44,10 +44,12 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | call | does |
 |---|---|
 | `kit.walk(self, {speed, jump, facing, run, sneak})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
+| `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch})` | the player's own eyes (below); `{yaw, pitch, height}` |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
+| `kit.clip(node, name, {once, speed})` | plays a clip of its model; another name starts that one. True when a `once` clip has ended |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | keyboard menu, returns the chosen item |
 | `kit.gameMenu(slot)` | escape opens Resume/Save/Load/Restart; does not pause the world |
@@ -61,6 +63,23 @@ function frame() {
     game.objective(scene.find("Ring"));
 }
 ```
+
+## First person
+
+```js
+function init() { kit.arrive(self); }
+function frame() {
+    var eyes = scene.find("Eyes");              // a camera with the tag MainCamera
+    kit.firstPerson(self, { camera: eyes });
+    kit.use(self, { from: eyes });              // what the eyes look at
+}
+```
+
+Mouse or right stick looks, W goes where it looks, shift runs, C ducks. `eyes` (1.1) and
+`duck` (0.4) are the height of the camera above the body's origin. The body keeps its
+size, so make it no higher than a ducked player: 0.5 x 0.9 x 0.5 m passes under anything
+above 1 m, and the head stays down as long as something is above it. How high the head is
+counts for `kit.enemy`: ducked behind a crate it is not seen.
 
 ## Creatures: senses and behaviour
 
@@ -100,8 +119,19 @@ the target is.
 | `kit.noise(node or [x,y,z], radius, kind)` | something audible within `radius` m: sneaking 1.5, walking 6, running 14 |
 | `kit.hears(listener, ear, {hearing, muffle, eyes})` | loudest new noise `{at, radius, kind, by}` or `null`; `ear` is `{}` kept by the caller; walls halve the reach |
 
-`kit.walk` makes footstep noises by itself. Make your own for doors, thrown
-things or a radio.
+| `kit.posture(node, top, hidden)` | how high its head is above its origin, and whether it is out of sight; `kit.firstPerson` says it |
+| `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
+
+`kit.walk` and `kit.firstPerson` make footstep noises by themselves. Make your own for
+doors, thrown things or a radio.
+
+### Hiding, sitting, riding
+
+| call | does |
+|---|---|
+| `kit.hideout(self, {text, leave, seat})` | on an empty node: used, the player is inside and unseen; used again, out. True while inside |
+| `kit.ride(self, {stops, speed, fall, seat, exit, needs, text})` | used, it takes the player along the points `stops` and lets go at `exit`; `fall` 0..1 is how much of a roller coaster it is. `waiting`, `riding`, `done` |
+| `kit.hold(node, {seat, exit, hidden})`, `kit.letGo()`, `kit.heldBy()` | what both are made of: the player sits at `seat` of the node, looks around, cannot walk |
 
 ## Looking at things and using them
 
@@ -130,8 +160,31 @@ function frame() {
 | `kit.give(item)`, `kit.has(item)`, `kit.take(item)`, `kit.items()` | the inventory |
 | `kit.flag(name)`, `kit.flag(name, value)` | named states of the run |
 
+| `kit.missing(spec)`, `kit.usables()`, `kit.announce(node, spec)` | for a new kind of thing: what is lacking for it, all of them, one more |
+
+`needs` is an item or a list of them. `extra: true` on a pickup says that nothing depends
+on it (a collectable), so the playtest bot leaves it.
+
 The key to use is the nearest thing in the middle of the view within `aim` (25)
 degrees and `range` (2.5) metres that no wall hides. `hold` is in seconds.
+
+## Tunes, captions and the thread of a story
+
+```js
+var blown = kit.whistle(self, { item: "whistle" });                             // player, every frame
+kit.clue(self, { tune: "sls", item: "gate tune", text: "@look" });              // a picture
+kit.tuneLock(self, { tune: "sls", needs: ["whistle", "gate tune"], flag: "gate" });   // the lock
+```
+
+| call | does |
+|---|---|
+| `kit.whistle(self, {key, item, long, pause, quiet, loud, shortSound, longSound, hint})` | a tap of F is a short, quiet note, holding it (0.35 s) a long, loud one; each is a noise. `{note, notes}` |
+| `kit.tuneLock(self, {tune, range, needs, flag})` | opens for good when its tune (`s` and `l`) is blown within `range`. `needs` is not enforced: it tells help and bot what a player must have found out |
+| `kit.clue(self, {tune, item, text})` | used, it shows the notes and gives the knowledge as `item` |
+| `kit.drawTune(x, y, tune, lit)` | notes as dots and bars |
+| `kit.caption(text, {seconds, at, range})`, `kit.captions(self)` | words for what can be heard, `"@key"` for the project's language; the second one, on the player, draws them |
+| `kit.goal(node, text)` | the one thing to do now, for the player as words and for the bot as objective |
+| `kit.checkpoint(self, player, radius)`, `kit.retry()` | an empty node to pass; back to the last one. What was found, opened and learnt stays |
 
 ## Changing scenes
 
@@ -168,7 +221,8 @@ written for the keyboard, because its buttons also count as keys:
 | `pad-lb` | `shift` | run, boost |
 | `pad-start` | `escape` | menu |
 | `pad-up/down/left/right` | the arrow keys | walk, menu |
-| `pad-y`, `pad-rb`, `pad-back`, `pad-ls`, `pad-rs`, `pad-lt`, `pad-rt` | nothing | free for the game |
+| `pad-y` | nothing | whistle |
+| `pad-rb`, `pad-back`, `pad-ls`, `pad-rs`, `pad-lt`, `pad-rt` | nothing | free for the game |
 
 - `input.pad()` is `{connected, lx, ly, rx, ry, lt, rt}`; sticks -1..1 with
   right and **down** positive, triggers 0..1, dead zones already applied.
@@ -228,19 +282,24 @@ order, a usable one is used, any other is walked up to. It walks on the same
 ground as `nav.path`, hops up steps, holds `E` as long as a thing asks and
 follows `game.changeScene`. While the way is shut it uses what it can reach:
 first things that `give` an item (keys), then doors and levers, so a level with
-a key behind a locked door needs no more than the goal behind it.
+a key behind a locked door needs no more than the goal behind it. What did not
+help once it uses again, up to three times, when nothing else is left.
+
+It knows only what a player could: in first person it turns the view and aims at
+what it uses, it blows a tune once it carries what the lock `needs`, and rides to
+the end. It sneaks near creatures that look for the player (`kit.enemy`), waits
+while its way leads into their view, goes from one `kit.hideout` to the next and
+runs when chased. Caught is not the end if the game goes on (`kit.retry`).
 
 Make your level testable:
-- `game.player(node, "walk"|"fly")` (`kit.walk` and `kit.fly` do it);
+- `game.player()` (`kit.walk`, `kit.firstPerson` and `kit.fly` call it);
 - things the bot should work are `kit.usable` ones (`kit.door`, `kit.lever`,
-  `kit.pickup` are);
+  `kit.pickup`, `kit.clue`, `kit.ride` are), tunes `kit.tuneLock`;
 - a passage (stairs, exit) is a `kind=empty` node with a behaviour that reacts
   to the player being near.
 
-Limits: it does not sneak or hide from enemies, does not turn a mouse-look
-camera (use `kit.use` without `from`, or expect `unreachable`), does not solve
-puzzles that need a thing used twice, and only walks to named goals in the
-scene it is in.
+Limits: it does not throw or lure, does not work out an order of switches beyond
+trying them again, does not read, and only walks to named goals in the scene it is in.
 
 ## Budget: `<scene>.budget.json`
 

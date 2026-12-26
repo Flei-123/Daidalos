@@ -1,0 +1,34 @@
+/* kit.goal, kit.checkpoint, kit.retry: the thread through a chapter. Part of
+ * DAI_JS_PRELUDE. */
+R"JS(
+(function () {
+    var kit = globalThis.kit;
+    var CHECKPOINT = "run-checkpoint", TEXT = 24;
+
+    // The one thing to do now: words at the top of the screen, and where the playtest bot
+    // heads for. Call every frame.
+    kit.goal = function (target, text) {
+        if (target !== null && +target > 0) game.objective(target);
+        if (!text) return;
+        var width = gui.textWidth(text, TEXT);
+        gui.text((gui.size()[0] - width) / 2, 24, text, TEXT, 0xE0FFFFFF);
+    };
+
+    // An empty node the player passes: kit.retry comes back to it. True on that tick.
+    kit.checkpoint = function (n, player, radius) {
+        var name = node.getStr(+n, "node.name"), last = kit.shared(CHECKPOINT, null);
+        if (last && last.scene === game.scene() && last.spawn === name) return false;
+        if (kit.distance(n, player) > (radius || 2) || kit.keep(n)) return false;
+        kit.keep(n, true);
+        kit.share(CHECKPOINT, { scene: game.scene(), spawn: name });
+        return true;
+    };
+
+    // Caught: the scene begins again at the last checkpoint. What was found, opened and
+    // learnt stays (kit.keep), creatures are back where they started.
+    kit.retry = function () {
+        var last = kit.shared(CHECKPOINT, null);
+        game.changeScene(last ? last.scene : game.scene(), last ? { spawn: last.spawn } : {});
+    };
+})();
+)JS"

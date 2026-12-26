@@ -111,6 +111,9 @@ double set_player(const CallArgs &a) {
     state().run.goal.player = (dai_node)(uint32_t)a.at(0);
     state().run.goal.controls = a.text;
     state().run.goal.facing = a.at(1);
+    state().run.goal.pitch = a.at(2);
+    state().run.goal.turn = a.at(3);
+    state().run.goal.eyes = (dai_node)(uint32_t)a.at(4);
     return 0;
 }
 
@@ -140,7 +143,7 @@ const NumberCall CALLS[] = {
 };
 
 // Domains register here; see script_calls.hpp.
-CallTable (*const TABLES[])() = { session_calls, query_calls, nav_calls, pad_calls };
+CallTable (*const TABLES[])() = { session_calls, query_calls, nav_calls, pad_calls, pose_calls };
 
 template <typename Entry>
 const Entry *find_call(const Entry *entries, size_t count, const char *name) {

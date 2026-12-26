@@ -362,7 +362,11 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         win: function (reason) { call("win", reason || ""); },
         lose: function (reason) { call("lose", reason || ""); },
         progress: function (value) { call("progress", "", value); },
-        player: function (node, controls, facing) { call("player", controls || "walk", id(node), facing || 0); },
+        // look (first person): {pitch, turn: radians per mouse pixel, eyes: the camera}
+        player: function (node, controls, facing, look) {
+            call("player", controls || "walk", id(node), facing || 0, look ? look.pitch : 0, look ? look.turn : 0,
+                 look ? id(look.eyes) : 0);
+        },
         objective: function (node) { call("objective", "", id(node)); },
         freeze: function (ticks) { call("freeze", "", ticks); },
         shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
@@ -378,12 +382,19 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "script/pad.inl"
 // The kit parts, core first.
 #include "kit/core.inl"
+#include "kit/held.inl"
 #include "kit/motion.inl"
 #include "kit/camera.inl"
+#include "kit/first_person.inl"
 #include "kit/creatures.inl"
+#include "kit/clips.inl"
 #include "kit/inventory.inl"
 #include "kit/use.inl"
 #include "kit/things.inl"
+#include "kit/ride.inl"
+#include "kit/captions.inl"
+#include "kit/tunes.inl"
+#include "kit/story.inl"
 #include "kit/feel.inl"
 #include "kit/menu.inl"
 ;

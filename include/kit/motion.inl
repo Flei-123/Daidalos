@@ -1,4 +1,4 @@
-/* kit.walk and kit.fly: keyboard driven movement. Part of DAI_JS_PRELUDE. */
+/* kit.stride, kit.walk and kit.fly: keyboard driven movement. Part of DAI_JS_PRELUDE. */
 R"JS(
 (function () {
     var kit = globalThis.kit;
@@ -16,8 +16,8 @@ R"JS(
     var STRIDE_SECONDS = 0.35;
     // Shift runs, C sneaks; how loud the steps are follows.
     function gait(o, tilt) {
+        if (input.key("c") || o.low) return { speed: o.speed * o.sneak, noise: 1.5 };
         if (input.key("shift")) return { speed: o.speed * o.run, noise: 14 };
-        if (input.key("c")) return { speed: o.speed * o.sneak, noise: 1.5 };
         if (tilt < SLOW_TILT) return { speed: o.speed, noise: 1.5 };    // the tilt slows it already
         return { speed: o.speed, noise: 6 };
     }
@@ -28,10 +28,9 @@ R"JS(
         strides[+n] = left;
     }
 
-    // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
-    kit.walk = function (n, opts) {
-        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
-        game.player(n, "walk", o.facing);
+    // The legs of kit.walk and kit.firstPerson: moves the body, W along o.facing, and is
+    // heard. o.low: goes slowly whatever the keys say. Answers the way it goes, [x, z].
+    kit.stride = function (n, o) {
         var x = steerX(), z = steerZ(), tilt = Math.sqrt(x * x + z * z);
         // Never faster diagonally, but a gently tilted stick stays gentle.
         x /= Math.max(1, tilt); z /= Math.max(1, tilt);
@@ -40,8 +39,18 @@ R"JS(
         var dx = x * c + z * s, dz = z * c - x * s;
         var g = gait(o, x || z ? Math.min(1, tilt) : 1);
         body.setVel(+n, dx * g.speed, up, dz * g.speed);
-        if (x || z) kit.turn(n, Math.atan2(-dx, -dz), 0);
         footsteps(n, x || z, g.noise);
+        return [dx, dz];
+    };
+
+    // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
+    kit.walk = function (n, opts) {
+        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
+        var held = kit.carried(n);
+        game.player(n, held ? "held" : "walk", o.facing);
+        if (held) return;
+        var way = kit.stride(n, o);
+        if (way[0] || way[1]) kit.turn(n, Math.atan2(-way[0], -way[1]), 0);
     };
 
     // Call in init() of the player: stands where game.changeScene asked for.

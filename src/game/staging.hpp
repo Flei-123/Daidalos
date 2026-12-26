@@ -31,6 +31,8 @@ void paint_materials();
 // Poses a node's skinned model at a time of one of its clips until
 // clear_poses(). false: the node has no model with a clip of that name.
 bool set_pose(dai_node node, const std::string &clip, float seconds);
+// How long that clip is; 0 without one.
+float clip_seconds(dai_node node, const std::string &clip);
 void clear_poses();
 
 // How many seconds after its last tick the game is shown, for what runs on

@@ -62,13 +62,14 @@ R"JS(
     };
 
     // Goes into the inventory as opts.item and leaves the scene. True on that tick.
+    // opts.extra: nothing in the game depends on it (a collectable).
     kit.pickup = function (n, opts) {
-        var o = kit.options(opts, { item: "item", text: null, hold: 0 });
+        var o = kit.options(opts, { item: "item", text: null, hold: 0, extra: false });
         if (kit.keep(n)) {          // taken on an earlier visit
             scene.destroy(+n);
             return false;
         }
-        if (kit.usable(n, { text: o.text || "Take " + o.item, hold: o.hold, gives: o.item }) !== "used")
+        if (kit.usable(n, { text: o.text || "Take " + o.item, hold: o.hold, gives: o.item, extra: o.extra }) !== "used")
             return false;
         kit.give(o.item);
         kit.keep(n, true);

@@ -63,6 +63,18 @@ JSValue js_sees(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     return JS_NewBool(ctx, sees(world_of(self_of(ctx)), num(ctx, argv[0]), num(ctx, argv[1]), view));
 }
 
+// posture(node, top, hidden)
+JSValue js_posture(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    const World world = world_of(self_of(ctx));
+    const double node = num(ctx, argv[0]);
+    Posture posture;
+    posture.top = num(ctx, argv[1]);
+    posture.hidden = JS_ToBool(ctx, argv[2]) > 0;
+    const Posture before = posture_of(world, node);
+    if (before.top != posture.top || before.hidden != posture.hidden) take_posture(world, node, posture);
+    return JS_UNDEFINED;
+}
+
 // noise(at, radius, kind)
 JSValue js_noise(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     Noise noise;
@@ -154,6 +166,7 @@ void install_creatures(JSContext *ctx, JSValue global) {
     static const struct { const char *name; JSCFunction *run; int count; } FUNCTIONS[] = {
         { "sees", js_sees, 3 },  { "noise", js_noise, 3 }, { "hears", js_hears, 3 },
         { "goTo", js_go_to, 3 }, { "halt", js_halt, 1 },   { "enemy", js_enemy, 2 },
+        { "posture", js_posture, 3 },
     };
     JSValue creatures = JS_NewObject(ctx);
     for (const auto &f : FUNCTIONS)

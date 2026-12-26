@@ -23,6 +23,8 @@ uint64_t run_tick() {
     return g.tick_base + dai_current_tick(g.world);
 }
 
+uint64_t scene_began() { return state().tick_base; }
+
 void enter_scene(const std::string &scene) {
     State &g = state();
     g.scene_path = scene;

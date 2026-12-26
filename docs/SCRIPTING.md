@@ -326,8 +326,10 @@ docs/GAME_API.md.
 ## Story game parts
 
 `kit.enemy` (patrol, sight, hearing, chase), `kit.use` / `kit.door` /
-`kit.lever` / `kit.pickup` (look and use, inventory) and `game.changeScene` are
-in docs/GAME_API.md; `examples/night_watch/` uses all of them.
+`kit.lever` / `kit.pickup` (look and use, inventory), `kit.firstPerson`, `kit.hideout`,
+`kit.ride`, `kit.whistle` / `kit.tuneLock`, `kit.caption`, `kit.goal`,
+`kit.checkpoint` and `game.changeScene` are in docs/GAME_API.md;
+`examples/night_watch/` is a small game made of them, seen from above.
 
 ## Spawning
 

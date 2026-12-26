@@ -17,7 +17,17 @@ struct View {
     double eyes = 0.5, top = 0.5;       // height above the node's origin: its eyes, the target's head
     double near = 1.2;                  // closer than this needs no angle
 };
+// What the target says of itself (kit.posture) counts more than view.top.
 bool sees(const World &world, double viewer, double target, const View &view);
+
+// How somebody stands who may be looked for: a head high above the node's origin,
+// out of sight in a hiding place.
+struct Posture {
+    double top = -1;                    // < 0: it never said
+    bool hidden = false;
+};
+Posture posture_of(const World &world, double node);
+void take_posture(const World &world, double node, const Posture &posture);
 
 struct Noise {
     double seq = 0, tick = 0, radius = 0, by = 0;       // by: the node that made it, 0 = none
@@ -93,6 +103,8 @@ struct Outcome {
     const Brain *brain = nullptr;
     bool changed = false, sees = false, reached = false;
 };
+// Also tells the scene of its mood (`scene-creature-<node>`), for whoever has to keep
+// out of its way, the playtest bot for one.
 Outcome think(const World &world, Memory *memory, double node, const Orders &orders);
 
 }  // namespace daicreature

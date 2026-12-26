@@ -165,15 +165,37 @@ struct Goal {
     std::string reason;
     double progress = 0;            // 0..1, as the game sees it
     dai_node player = DAI_INVALID_NODE;
-    std::string controls;           // "walk" or "fly"; "" = the game did not say
+    std::string controls;           // "walk", "look", "fly", "held" (docs/GAME_API.md); "" = the game did not say
     dai_node objective = DAI_INVALID_NODE;
     double facing = 0;              // kit.walk's opts.facing: where "w" leads
+    // "look": what the mouse does. Radians it looks up, radians one pixel turns it.
+    double pitch = 0, turn = 0;
+    dai_node eyes = DAI_INVALID_NODE;   // the camera kit.use looks from
 };
 const Goal &goal();
 
 // What the playtest bot sees of the kit, game_usables.cpp.
-struct Usable { dai_node node; std::string needs, gives; double hold; };
+struct Usable {
+    dai_node node = DAI_INVALID_NODE;
+    std::vector<std::string> needs;     // all of them
+    std::string gives, key = "e";
+    double hold = 0;
+    std::string tune;                   // answers to these notes ('s'hort, 'l'ong), not to a press
+    double range = 0;                   // of the tune, metres
+    bool hides = false;                 // a place creatures do not see into
+    bool extra = false;                 // nobody needs it: a collectable
+};
 std::vector<Usable> usables();
+// A creature as it is known to the scene (kit.enemy).
+struct Creature {
+    dai_node node = DAI_INVALID_NODE, target = DAI_INVALID_NODE;
+    std::string mood;
+    double sight = 0, fov = 0, hearing = 1;     // metres, degrees, factor
+};
+std::vector<Creature> creatures();
+// What holds the player: a hiding place, a ride. DAI_INVALID_NODE: nothing does.
+dai_node held_by();
+uint64_t scene_began();                 // the tick; the same scene entered again is another visit
 bool carries(const std::string &item);
 struct Use { uint64_t seq = 0; bool locked = false; };    // seq 0: never
 Use last_use(dai_node node);                               // only of the last ticks
@@ -182,6 +204,7 @@ std::string node_name(dai_node node);
 dai_node node_named(const std::string &name);              // DAI_INVALID_NODE without one
 // Nothing solid between `from` and the node; `self` does not count.
 bool clear_line(dai_vec3 from, dai_node target, dai_node self);
+bool clear_line(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring);
 
 // The walkable ground of the running game, as its behaviours configured it.
 dai_nav *navigation();

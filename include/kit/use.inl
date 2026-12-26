@@ -8,24 +8,36 @@ R"JS(
     var KEPT_TICKS = 2;             // every thing runs once within that, whatever the script order
     var published = {}, heard = {}, hands = {};
 
-    function post(node, outcome) {
+    // What the scene knows of its things, and one more or a changed one of them. A spec:
+    // text, hold, needs (an item or a list), gives, hides, extra; tune, range, key
+    // (kit.tuneLock).
+    kit.usables = function () { return kit.shared(BOARD, {}); };
+    kit.announce = function (n, spec) {
+        var text = JSON.stringify(spec);
+        if (published[+n] === text) return;
+        published[+n] = text;
+        var board = kit.usables();
+        board[+n] = spec;
+        kit.share(BOARD, board);
+    };
+    // The items a player still lacks for it.
+    kit.missing = function (spec) {
+        return [].concat(spec.needs || []).filter(function (item) { return !kit.has(item); });
+    };
+
+    // Something happened to a thing: "used" or "locked".
+    kit.answer = function (n, outcome) {
         var tick = game.tick(), board = kit.shared(EVENTS, { seq: 0, list: [] });
         board.list = board.list.filter(function (e) { return tick - e.tick <= KEPT_TICKS; });
-        board.list.push({ seq: ++board.seq, tick: tick, node: node, outcome: outcome });
+        board.list.push({ seq: ++board.seq, tick: tick, node: +n, outcome: outcome });
         kit.share(EVENTS, board);
-    }
+    };
 
     // Call every frame on the thing. "used", "locked" (tried without what it
     // needs) on the tick it happens, else null.
     kit.usable = function (n, opts) {
-        var o = kit.options(opts, { text: "Use", hold: 0, needs: null, locked: null, gives: null });
-        var spec = JSON.stringify(o);
-        if (published[+n] !== spec) {
-            published[+n] = spec;
-            var board = kit.shared(BOARD, {});
-            board[+n] = o;
-            kit.share(BOARD, board);
-        }
+        kit.announce(n, kit.options(opts, { text: "Use", hold: 0, needs: null, locked: null, gives: null,
+                                            hides: false, extra: false }));
         var outcome = null;
         kit.shared(EVENTS, { list: [] }).list.forEach(function (e) {
             if (e.node !== +n || e.seq <= (heard[+n] || 0)) return;
@@ -37,15 +49,17 @@ R"JS(
 
     // It can no longer be used (taken, broken, gone).
     kit.forget = function (n) {
-        var board = kit.shared(BOARD, {});
+        var board = kit.usables();
         delete board[+n];
         delete published[+n];
         kit.share(BOARD, board);
     };
 
+    // A tune lock is not worked by hand.
+    function byHand(board, id) { return board[id] && !board[id].tune; }
     // The thing hit by the ray, or the group it belongs to.
     function owner(board, id) {
-        while (id > 0 && !board[id]) id = +scene.parent(id);
+        while (id > 0 && !byHand(board, id)) id = +scene.parent(id);
         return id > 0 ? id : null;
     }
 
@@ -57,6 +71,7 @@ R"JS(
         if (direct !== null) return direct;
         var best = null, closest = Math.cos(o.aim * Math.PI / 180);
         for (var key in board) {
+            if (!byHand(board, key)) continue;
             var p = node.getPos(+key), d = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
             var distance = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) || 1;
             // A body cannot look down: without a camera only the heading counts.
@@ -79,16 +94,19 @@ R"JS(
         if (!locked && (hand.held += state.dt) < spec.hold) return false;
         hand.armed = false;
         hand.held = 0;
-        post(target, locked ? "locked" : "used");
+        kit.answer(target, locked ? "locked" : "used");
         return !locked;
     }
 
     var TEXT = 24, BAR = 200;
     function draw(o, spec, locked, progress) {
         var screen = gui.size(), y = screen[1] * 0.72;
-        var line = locked ? spec.locked || "Locked: needs " + spec.needs
-                          : "[" + o.key.toUpperCase() + "] " + spec.text;
-        gui.text(screen[0] / 2 - line.length * TEXT * 0.25, y, line, TEXT);
+        // Apart, because "@key" stands for words only at the start of a text.
+        var button = locked ? "" : "[" + o.key.toUpperCase() + "] ";
+        var words = locked ? spec.locked || "Locked: needs " + kit.missing(spec).join(", ") : spec.text;
+        var before = button ? gui.textWidth(button, TEXT) : 0, x = (screen[0] - before - gui.textWidth(words, TEXT)) / 2;
+        if (button) gui.text(x, y, button, TEXT);
+        gui.text(x + before, y, words, TEXT);
         if (progress <= 0) return;
         gui.rect((screen[0] - BAR) / 2, y + TEXT + 10, BAR, 8, 0x80101010);
         gui.rect((screen[0] - BAR) / 2, y + TEXT + 10, BAR * progress, 8, 0xFFFFFFFF);
@@ -100,11 +118,12 @@ R"JS(
     kit.use = function (n, opts) {
         var o = kit.options(opts, { from: null, eyes: null, range: 2.5, aim: 25, key: "e", hint: true });
         var from = o.from === null ? +n : +o.from;
-        var eye = node.getPos(from), board = kit.shared(BOARD, {});
+        var eye = node.getPos(from), board = kit.usables(), held = kit.heldBy();
         eye[1] += o.eyes !== null ? o.eyes : o.from === null ? 0.5 : 0;
-        var target = gaze(board, eye, kit.facing(from), o, [+n, from]);
+        // Whoever sits in something can only get out of it.
+        var target = held ? (board[held.by] ? held.by : null) : gaze(board, eye, kit.facing(from), o, [+n, from]);
         var spec = target === null ? null : board[target];
-        var locked = !!(spec && spec.needs && !kit.has(spec.needs));
+        var locked = !!spec && kit.missing(spec).length > 0;
         var hand = hands[+n] || (hands[+n] = { target: null, held: 0, armed: true });
         var used = press(hand, target, input.key(o.key), spec, locked);
         var progress = spec && spec.hold > 0 ? Math.min(1, hand.held / spec.hold) : 0;

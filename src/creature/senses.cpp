@@ -45,7 +45,23 @@ std::vector<Noise> read_noises(const std::string &board) {
     return noises;
 }
 
+std::string posture_key(double node) { return "scene-posture-" + std::to_string((uint32_t)node); }
+
 }  // namespace
+
+Posture posture_of(const World &world, double node) {
+    Posture p;
+    int hidden = 0;
+    const std::string text = world.shared(posture_key(node).c_str());
+    if (std::sscanf(text.c_str(), "%lf %d", &p.top, &hidden) == 2) p.hidden = hidden != 0;
+    return p;
+}
+
+void take_posture(const World &world, double node, const Posture &posture) {
+    char text[64];
+    std::snprintf(text, sizeof(text), "%.17g %d", posture.top, posture.hidden ? 1 : 0);
+    world.share(posture_key(node).c_str(), text);
+}
 
 bool sees(const World &world, double viewer, double target, const View &view) {
     Point eye = world.position(viewer);
@@ -54,13 +70,16 @@ bool sees(const World &world, double viewer, double target, const View &view) {
     const Point d = middle - eye;
     const double distance = length(d);
     if (distance > view.range) return false;
+    const Posture posture = posture_of(world, target);
+    if (posture.hidden) return false;
+    const double top = posture.top < 0 ? view.top : posture.top;
     const Point f = world.facing(viewer);
     double flat = std::sqrt((d.x * d.x + d.z * d.z) * (f.x * f.x + f.z * f.z));
     if (flat == 0) flat = 1;
     if (distance > view.near && (d.x * f.x + d.z * f.z) / flat < std::cos(view.fov * PI / 360)) return false;
     // The head too: peeking over a crate counts.
     return clear(world, eye, middle, viewer, target) ||
-           clear(world, eye, { middle.x, middle.y + view.top, middle.z }, viewer, target);
+           clear(world, eye, { middle.x, middle.y + top, middle.z }, viewer, target);
 }
 
 void make_noise(const World &world, Noise noise) {

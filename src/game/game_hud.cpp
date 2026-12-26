@@ -26,7 +26,7 @@ static uint32_t rt_gui_col(double v) {
 }
 static void rt_gui_text(double x, double y, const char *t, double size, double rgba, void *) {
     GuiCmd c{}; c.kind = 0; c.x = (float)x; c.y = (float)y;
-    c.size = size > 0 ? (float)size : 24.0f; c.color = rt_gui_col(rgba); c.text = t ? t : "";
+    c.size = size > 0 ? (float)size : 24.0f; c.color = rt_gui_col(rgba); c.text = hud_resolve(t ? t : "", nullptr);
     ask_for(c);
 }
 static void rt_gui_rect(double x, double y, double w, double h, double rgba, void *) {
@@ -67,8 +67,10 @@ static int rt_gui_screen(const char *name, void *) {
 }
 static double rt_gui_text_width(const char *t, double size, void *) {
     const double base = state().ui && dai_ui_text_height(state().ui) > 0.0f ? dai_ui_text_height(state().ui) : 13.0;
-    if (!state().ui || !t) return t ? std::strlen(t) * 0.6 * size : 0.0;
-    return dai_ui_text_width(state().ui, t) * size / base;
+    if (!t) return 0.0;
+    const char *words = hud_resolve(t, nullptr);
+    if (!state().ui) return std::strlen(words) * 0.6 * size;
+    return dai_ui_text_width(state().ui, words) * size / base;
 }
 static dai_script_gui_host g_gui_host = {
     rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr, rt_gui_text_width, rt_gui_screen
