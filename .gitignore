@@ -29,7 +29,8 @@ __pycache__/
 # built by examples/graphics_target/build.py
 examples/graphics_target/project/
 
-# built by examples/valley/build.py and examples/lake/build.py
+# built by examples/{valley,lake,fire_hut}/build.py
 examples/valley/project/
 examples/lake/project/
+examples/fire_hut/project/
 dist/

@@ -23,7 +23,7 @@ layout(set = 1, binding = 4) uniform sampler2D uSceneDepth;
 
 layout(location = 0) out vec4 outColor;
 
-const float SOOTY = 0.45;           // how much a flame hides of what is behind it
+const float SOOTY = 0.85;           // how much a flame hides of what is behind it
 
 // Share of the particle that is left in front of the scene.
 float in_front() {
@@ -71,7 +71,7 @@ vec4 smoke() {
 
 // Soot that glows: dull red where it cools, yellow where it is hottest.
 vec3 glow_of(float heat) {
-    return mix(vec3(1.0, 0.105, 0.008), vec3(1.0, 0.40, 0.085), heat) * heat * (0.35 + heat);
+    return mix(vec3(1.0, 0.16, 0.012), vec3(1.0, 0.40, 0.085), heat) * heat * (0.35 + heat);
 }
 
 vec4 flame(out float cover) {

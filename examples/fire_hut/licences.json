@@ -1,0 +1,4 @@
+{ "assets": [
+  {"source": "ambientcg", "id": "Snow010A", "name": "Snow 010 A", "authors": "ambientCG", "licence": "CC0-1.0", "licence_url": "https://docs.ambientcg.com/license/", "page": "https://ambientcg.com/a/Snow010A", "kind": "surface", "resolution_k": 1, "tile_m": 2, "relief_m": 0.0326905, "graph": false, "files": ["color.jpg", "height.jpg", "normal.jpg", "orm.png", "Snow010A.daimat"]},
+  {"source": "polyhaven", "id": "Television_01", "name": "Television 01", "authors": "Gabriel Radić", "licence": "CC0-1.0", "licence_url": "https://polyhaven.com/license", "page": "https://polyhaven.com/a/Television_01", "kind": "model", "resolution_k": 1, "triangles": 40000, "files": ["Television_01.glb"]}
+] }
