@@ -1,0 +1,12 @@
+{
+  "like": "bush_a.json",
+  "name": "bush_a_snow",
+  "parts": [
+    { "name": "limbs", "material": "snowy_bark" },
+    { "name": "load", "material": "powder", "levels": [0, 1], "shape": { "type": "branches", "growth": "tree", "thickness": [0.0065, 9], "load": 0.02, "ring": 0.3, "sides": [5, 3] } },
+    { "name": "sprays", "material": "winter_spray" },
+    { "name": "far_sprays", "material": "winter_spray", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": [0, 1], "sink": 0.25, "count": 430, "length": 0.68, "width": 0.66, "fold": 14, "angle": [65, 25], "droop": 0, "jitter": 0.5, "round": 0.7, "seed": 5 } },
+    { "name": "farther_sprays", "material": "winter_spray", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": [0, 1], "sink": 0.25, "count": 140, "length": 1.05, "width": 1.05, "fold": 14, "angle": [65, 25], "droop": 0, "jitter": 0.4, "round": 0.7, "seed": 5 } },
+    { "name": "farthest_sprays", "material": "winter_spray", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": [0, 1], "sink": 0.25, "count": 42, "length": 1.6, "width": 1.7, "fold": 14, "angle": [65, 25], "droop": 0, "jitter": 0.3, "round": 0.7, "seed": 5 } }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "like": "dead_tree.json",
+  "name": "fallen_tree",
+  "materials": {
+    "bark": { "color": [0.34, 0.31, 0.27], "roughness": 0.9, "layers": [
+      { "texture": "bark", "tile": 0.9, "relief": 0.8, "along": "x", "tint": [0.95, 1.0, 1.0] },
+      { "color": [0.17, 0.24, 0.08], "strength": 0.85, "mask": { "up": [0.0, 0.7], "noise_scale": 0.5, "noise": [0.4, 0.58] } } ] },
+    "snowy_bark": { "color": [0.32, 0.29, 0.26], "roughness": 0.9, "layers": [
+      { "texture": "bark", "tile": 0.9, "relief": 0.8, "along": "x", "tint": [0.85, 0.9, 0.95] },
+      { "color": [0.88, 0.91, 0.96], "mask": { "up": [0.25, 0.45] } } ] },
+    "earth": { "layers": [ { "texture": "forest_soil", "tile": 1.2, "relief": 1 } ] },
+    "snowy_earth": { "layers": [ { "texture": "forest_soil", "tile": 1.2, "relief": 1 }, { "color": [0.88, 0.91, 0.96], "mask": { "up": [0.3, 0.5] } } ] }
+  },
+  "growths": {
+    "tree": {
+      "stems": [
+        [[-0.2, 0.75, 0], [3, 0.55, 0.1], [6.5, 0.4, -0.1], [10, 0.35, 0.2], [12.6, 0.5, 0.3]],
+        [[6.2, 0.42, -0.1], [7.6, 1.1, -0.9], [9.2, 1.9, -1.5]],
+        [[7.4, 0.38, 0], [8.8, 0.9, 1.0], [10.4, 1.2, 1.9]],
+        [[8.6, 0.36, 0.1], [9.8, 1.3, 0.2], [11.2, 2.4, 0.1]]
+      ],
+      "crown": [
+        { "at": [9.6, 1.8, -1.5], "radii": [1.5, 0.9, 1.0] },
+        { "at": [10.8, 1.2, 1.9], "radii": [1.5, 0.8, 1.0] },
+        { "at": [11.6, 2.3, 0.1], "radii": [1.4, 1.0, 1.1] },
+        { "at": [12.8, 0.9, 0.3], "radii": [1.2, 0.7, 1.1] }
+      ],
+      "places": 340, "hollow": 0.2, "step": 0.25, "reach": 2.5, "clear": 0.35, "bare": 0.3, "lift": 0.05, "crooked": 0.6,
+      "radius": [0.3, 0.01], "flare": 0.3, "seed": 5
+    },
+    "roots": {
+      "stems": [
+        [[0.1, 0.75, 0], [-0.4, 1.4, 0.2], [-0.5, 2.1, 0.35]], [[0.1, 0.75, 0], [-0.4, 1.2, -0.6], [-0.6, 1.7, -1.2]],
+        [[0.1, 0.75, 0], [-0.4, 0.8, 0.8], [-0.7, 0.9, 1.6]], [[0.1, 0.75, 0], [-0.5, 0.6, -0.7], [-0.6, 0.4, -1.5]],
+        [[0.1, 0.75, 0], [-0.8, 0.9, 0.1], [-1.4, 1.1, 0.3]], [[0.1, 0.75, 0], [-0.5, 0.3, 0.5], [-0.6, -0.1, 1.0]]
+      ],
+      "crown": [ { "at": [-0.6, 1.0, 0], "radii": [0.5, 1.3, 1.7] } ],
+      "places": 90, "hollow": 0.4, "step": 0.15, "reach": 1.2, "clear": 0.25, "bare": 0.3, "crooked": 0.9,
+      "radius": [0.13, 0.008], "seed": 8
+    }
+  },
+  "without": ["break"],
+  "parts": [
+    { "name": "limbs", "shape": { "type": "branches", "growth": "tree", "thickness": [0.03, 9], "ring": 0.35, "sides": [12, 5] } },
+    { "name": "trunk", "displace": [], "shape": { "type": "branches", "growth": "roots", "thickness": [0.03, 9], "ring": 0.2, "sides": [7, 4] } },
+    { "name": "rootlets", "material": "wood", "shape": { "type": "branches", "growth": "roots", "thickness": [0, 0.03], "ring": 0.25, "sides": [4, 3] } },
+    { "name": "root_plate", "material": "earth", "triangles": 1600, "displace": [ { "scale": 0.45, "amount": 0.16, "seed": 3 }, { "scale": 0.13, "amount": 0.05, "seed": 9 } ],
+      "shape": { "type": "sdf", "cell": 0.07, "nodes": [ { "shape": "ellipsoid", "at": [-0.25, 0.85, 0], "radii": [0.32, 1.05, 1.3] } ] } }
+  ]
+}

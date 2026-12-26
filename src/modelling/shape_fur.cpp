@@ -25,6 +25,7 @@ struct Coat {
     bool     has_away = false, card = true;
     Mask     mask;
     uint32_t seed = 1;
+    std::vector<PictureCell> pictures;
 };
 
 struct Root {
@@ -96,6 +97,7 @@ Element tuft(const Coat &c, const Root &r, int i) {
     e.shade = hash01(hash3(i, 9, 11, c.seed));
     e.card = c.card;
     e.bulge = c.card ? 0.4 : 0;
+    e.picture = c.pictures[hash3(i, 10, 11, c.seed) % c.pictures.size()];
     e.fold = c.card ? 12 * kDegree : 0;
     e.dir = add(mul(along, std::cos(lift)), mul(r.normal, std::sin(lift)));
     e.side = normalise(cross(e.dir, r.normal));       /* a card's front faces away from the skin */
@@ -107,7 +109,7 @@ Element tuft(const Coat &c, const Root &r, int i) {
 
 bool build_fur(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Coat coat;
-    if (!read_coat(spec, ctx.skeleton, coat, err)) return false;
+    if (!read_coat(spec, ctx.skeleton, coat, err) || !read_picture_choice(spec, ctx.pictures, coat.pictures, err)) return false;
     if (!ctx.surface || !ctx.ground || ctx.ground->empty()) return fail(err, "fur needs \"on\": the names of earlier parts");
     const TriMesh &skin = *ctx.ground;
     const Bvh skin_tree(skin);

@@ -34,6 +34,22 @@ Json *merged_materials(const Json &base, const Json &own, RecipeSources &keep) {
     return out;
 }
 
+/* One that is there already takes over what the variant does not say, unless it
+ * is to be like that of another recipe. */
+Json *merged_growths(const Json &base, const Json &own, RecipeSources &keep) {
+    Json *out = keep_copy(base, keep);
+    for (const daijson::Member &m : own.members) {
+        Json *value = m.value;
+        const Json *before = base.get(m.key.c_str());
+        if (before && !value->get("like")) {
+            value = keep_copy(*value, keep);
+            take_missing(*value, *before);
+        }
+        set(*out, m.key.c_str(), value);
+    }
+    return out;
+}
+
 /* Parts and joints alike: matched by name, new ones at the end. */
 Json *merged_by_name(const Json &base, const Json &own, RecipeSources &keep) {
     Json *out = keep_copy(base, keep);
@@ -83,6 +99,7 @@ const Json *merged(const Json &base, const Json &own, RecipeSources &keep, std::
         const Json *before = out->get(m.key.c_str());
         Json *value = m.value;
         if (before && m.key == "materials") value = merged_materials(*before, *value, keep);
+        if (before && m.key == "growths") value = merged_growths(*before, *value, keep);
         if (before && (m.key == "parts" || m.key == "skeleton")) value = merged_by_name(*before, *value, keep);
         if (m.key != "like" && m.key != "without") set(*out, m.key.c_str(), value);
     }
@@ -93,12 +110,36 @@ const Json *merged(const Json &base, const Json &own, RecipeSources &keep, std::
     return out;
 }
 
-} // namespace
+bool complete(const Json **root, const std::string &base_dir, RecipeSources &keep, int steps, std::string *err);
 
-bool complete_recipe(const Json **root, const std::string &base_dir, RecipeSources &keep, std::string *err) {
+/* Growths with a "like" of their own: the wood another recipe has by that name. */
+bool fetch_growths(const Json **root, const std::string &base_dir, RecipeSources &keep, int steps, std::string *err) {
+    const Json *growths = (*root)->get("growths");
+    Json *out = nullptr;
+    for (size_t i = 0; growths && i < growths->members.size(); ++i) {
+        const daijson::Member &m = growths->members[i];
+        if (!m.value->get("like")) continue;
+        const std::string file = text(*m.value, "like");
+        const Json *other = read_beside(file, base_dir, keep, err);
+        if (!other || !complete(&other, base_dir, keep, steps, err)) return false;
+        const Json *theirs = other->get("growths") ? other->get("growths")->get(m.key.c_str()) : nullptr;
+        if (!theirs) return fail(err, file + " has no growth named " + m.key);
+        if (!out) out = keep_copy(*growths, keep);
+        Json *grown = keep_copy(*m.value, keep);
+        take_missing(*grown, *theirs);
+        set(*out, m.key.c_str(), grown);
+    }
+    if (!out) return true;
+    Json *whole = keep_copy(**root, keep);
+    set(*whole, "growths", out);
+    *root = whole;
+    return true;
+}
+
+bool complete(const Json **root, const std::string &base_dir, RecipeSources &keep, int steps, std::string *err) {
     std::vector<const Json *> chain{ *root };
     while (chain.back()->type == Json::OBJECT && chain.back()->get("like")) {
-        if (chain.size() > kMostSteps) return fail(err, "\"like\" goes from recipe to recipe without an end");
+        if (++steps > kMostSteps) return fail(err, "\"like\" goes from recipe to recipe without an end");
         const Json *base = read_beside(text(*chain.back(), "like"), base_dir, keep, err);
         if (!base) return false;
         if (base->type != Json::OBJECT) return fail(err, "a recipe is a JSON object");
@@ -110,7 +151,13 @@ bool complete_recipe(const Json **root, const std::string &base_dir, RecipeSourc
         if (!whole) return false;
     }
     *root = whole;
-    return true;
+    return fetch_growths(root, base_dir, keep, steps + 1, err);
+}
+
+} // namespace
+
+bool complete_recipe(const Json **root, const std::string &base_dir, RecipeSources &keep, std::string *err) {
+    return complete(root, base_dir, keep, 0, err);
 }
 
 bool complete_part(const Json &parts, size_t index, Json &out, std::string *err) {

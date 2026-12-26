@@ -113,7 +113,7 @@ void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
     for (const Level &level : model.lods) {
         const int node = add_level(scene, model, level.surfaces, materials, buffers);
         scene.nodes[full].lods.push_back(node);
-        scene.nodes[full].lod_screen.push_back(static_cast<float>(level.ratio * kScreenPerRatio));
+        scene.nodes[full].lod_screen.push_back(static_cast<float>(level.step.screen));
     }
 }
 

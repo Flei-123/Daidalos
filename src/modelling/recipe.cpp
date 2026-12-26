@@ -1,4 +1,5 @@
 #include "asset.hpp"
+#include "levels.hpp"
 
 #include <algorithm>
 
@@ -7,6 +8,14 @@ namespace daimodel {
 namespace {
 
 const int kMinTexture = 64, kMaxTexture = 4096;
+
+/* A ratio alone says when it takes over as well (kScreenPerRatio). */
+bool read_step(const Json &j, LevelStep &out) {
+    const bool pair = j.type == Json::ARRAY && j.size() == 2;
+    out.ratio = pair ? j.at(0)->num() : j.num();
+    out.screen = pair ? j.at(1)->num() : out.ratio * kScreenPerRatio;
+    return out.ratio > 0 && out.ratio < 1 && out.screen > 0;
+}
 
 } // namespace
 
@@ -21,6 +30,7 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
         if (!read_skeleton(*sk, out.skeleton, err)) return false;
     if (!read_materials(root.get("materials"), base_dir, out.skeleton, out.materials, err)) return false;
     if (!read_clips(root.get("clips"), out.skeleton, out.clips, err)) return false;
+    if (!read_growths(root.get("growths"), out.growths, err)) return false;
     out.parts = root.get("parts");
     if (!out.parts || !out.parts->size()) return fail(err, "the recipe has no parts");
     if (const Json *bake = root.get("bake")) {
@@ -34,11 +44,12 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     out.raise = number(root, "raise", 0);
     const Json *lods = root.get("lods");
     for (size_t i = 0; lods && i < lods->size(); ++i) {
-        const double ratio = lods->at(i)->num();
-        if (ratio <= 0 || ratio >= 1) return fail(err, "lods are triangle ratios between 0 and 1");
-        if (i > 0 && ratio >= out.lod_ratios.back()) return fail(err, "lods must get smaller from level to level");
+        LevelStep step;
+        if (!read_step(*lods->at(i), step)) return fail(err, "lods are triangle ratios between 0 and 1, or [ratio, share of the view height]");
+        if (i > 0 && (step.ratio >= out.lods.back().ratio || step.screen >= out.lods.back().screen))
+            return fail(err, "lods must get smaller from level to level");
         if (i + 1 >= DAI_MAX_LOD_LEVELS) return fail(err, "too many lods, the renderer holds three");
-        out.lod_ratios.push_back(ratio);
+        out.lods.push_back(step);
     }
     return true;
 }

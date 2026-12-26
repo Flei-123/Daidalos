@@ -1,0 +1,10 @@
+{
+  "like": "dead_tree.json",
+  "name": "dead_tree_snow",
+  "parts": [
+    { "name": "limbs", "material": "snowy_bark" },
+    { "name": "trunk", "material": "snowy_bark" },
+    { "name": "load", "material": "powder", "shape": { "type": "branches", "growth": "tree", "thickness": [0.012, 0.3], "load": 0.04, "ring": 0.3, "sides": [6, 3] } },
+    { "name": "cap", "material": "powder", "triangles": 160, "shape": { "type": "sdf", "cell": 0.05, "nodes": [ { "shape": "ellipsoid", "at": [0.03, 8.24, 0.11], "radii": [0.17, 0.13, 0.17] } ] } }
+  ]
+}

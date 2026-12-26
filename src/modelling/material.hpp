@@ -40,11 +40,14 @@ struct Material {
     int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
     double             transparency = 0;   /* glass: gradient materials only */
     double             translucency = 0;   /* leaves: gradient and cutout materials */
-    const Json        *cutout = nullptr;   /* parts to take the picture of, see cutout.hpp */
-    int                cutout_size = 512;
+    /* A cutout: the parts of each picture to take, see cutout.hpp. */
+    std::vector<const Json *> pictures;
+    int                cutout_size = 512;  /* pixels per side of all of them together */
+
+    bool cut() const { return !pictures.empty(); }
 
     /* Baked materials share the atlas, the others keep the generator's UVs. */
-    bool baked() const { return gradient.empty() && !cutout; }
+    bool baked() const { return gradient.empty() && !cut(); }
 
     bool glows() const;
 };

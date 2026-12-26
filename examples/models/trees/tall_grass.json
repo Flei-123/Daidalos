@@ -1,0 +1,35 @@
+{
+  "name": "tall_grass",
+  "materials": {
+    "blade": { "gradient": [[0.13, 0.19, 0.05], [0.25, 0.33, 0.09], [0.42, 0.45, 0.17]], "roughness": 0.75 },
+    "dry_blade": { "gradient": [[0.28, 0.24, 0.11], [0.45, 0.39, 0.20], [0.56, 0.50, 0.30]], "roughness": 0.85 },
+    "ear": { "gradient": [[0.34, 0.28, 0.15], [0.50, 0.43, 0.26]], "roughness": 0.9 },
+    "tuft": {
+      "roughness": 0.8,
+      "translucency": 0.45,
+      "cutout": {
+        "size": 1024,
+        "pictures": [
+          { "parts": [
+            { "name": "blades", "shapes": [
+              { "type": "scatter", "material": "blade", "element": "blade", "paths": [[[-0.03, 0, 0], [-0.03, 0.02, 0]], [[0.03, 0, 0], [0.03, 0.02, 0]]], "count": 24, "direction": [0, 0, 1], "length": 0.8, "width": 0.011, "bend": 30, "jitter": 0.5, "seed": 3 },
+              { "type": "scatter", "material": "dry_blade", "element": "blade", "path": [[0, 0.02, 0], [0, 0.04, 0]], "count": 7, "direction": [0, 0, 1], "length": 0.7, "width": 0.01, "bend": 40, "jitter": 0.6, "seed": 8 } ] },
+            { "name": "ears", "shapes": [
+              { "type": "loft", "material": "dry_blade", "path": [[0, 0.02, 0], [0.01, 0.02, 0.45], [0.04, 0.02, 0.92]], "radius": [[0, 0.0032], [1, 0.0018]], "segments": 4, "rings": 6 },
+              { "type": "scatter", "material": "ear", "element": "needle", "flat": true, "path": [[0.033, 0.02, 0.8], [0.042, 0.02, 0.95]], "count": 24, "length": 0.045, "width": 0.007, "angle": [26, 14], "jitter": 0.6, "seed": 5 } ],
+              "copies": [ { "at": [0.01, 0, 0], "rotate": [0, 1, 0], "scale": 1 }, { "at": [-0.04, 0.01, 0], "rotate": [0, -13, 0], "scale": 0.9 }, { "at": [0.05, 0.01, 0], "rotate": [0, 12, 0], "scale": 0.82 } ] } ] },
+          { "parts": [
+            { "name": "blades", "shapes": [
+              { "type": "scatter", "material": "blade", "element": "blade", "paths": [[[-0.05, 0, 0], [-0.05, 0.02, 0]], [[0, 0, 0], [0, 0.02, 0]], [[0.05, 0, 0], [0.05, 0.02, 0]]], "count": 34, "direction": [0, 0, 1], "length": 0.78, "width": 0.012, "bend": 40, "jitter": 0.55, "seed": 23 },
+              { "type": "scatter", "material": "dry_blade", "element": "blade", "path": [[0, 0.02, 0], [0, 0.04, 0]], "count": 9, "direction": [0, 0, 1], "length": 0.7, "width": 0.01, "bend": 50, "jitter": 0.65, "seed": 28 } ] } ] }
+        ]
+      }
+    }
+  },
+  "parts": [
+    { "name": "tufts", "material": "tuft", "levels": [0, 0], "shape": { "type": "scatter", "element": "card", "picture": [0, 1, 1], "path": [[-0.01, -0.05, 0], [0.01, -0.05, 0]], "stray": 0.42, "direction": [0, 1, 0], "count": 26, "length": 1.15, "width": 1.15, "bulge": 0.62, "fold": 10, "jitter": 0.3, "round": 0.6, "seed": 3 } },
+    { "name": "far_tufts", "material": "tuft", "levels": [1, 1], "shape": { "type": "scatter", "element": "card", "picture": [0, 1, 1], "path": [[-0.01, -0.05, 0], [0.01, -0.05, 0]], "stray": 0.34, "direction": [0, 1, 0], "count": 8, "length": 1.2, "width": 1.5, "bulge": 0.62, "fold": 10, "jitter": 0.2, "round": 0.6, "seed": 3 } },
+    { "name": "farthest_tufts", "material": "tuft", "levels": [2, 2], "shape": { "type": "scatter", "element": "card", "picture": 1, "path": [[-0.01, -0.05, 0], [0.01, -0.05, 0]], "stray": 0.2, "direction": [0, 1, 0], "count": 3, "length": 1.2, "width": 2.0, "bulge": 0.62, "fold": 10, "jitter": 0.1, "round": 0.6, "seed": 4 } }
+  ],
+  "lods": [[0.3, 0.2], [0.1, 0.05]]
+}
