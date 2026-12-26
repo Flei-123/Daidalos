@@ -27,8 +27,8 @@ LAND, SAMPLES = 240.0, 961              # metres per side, heights per side
 TREES = {"spruce_a": (18.0, 70), "spruce_b": (19.0, 70), "spruce_d": (7.0, 40), "spruce_e": (18.0, 60)}
 CLEARING = 17.0                         # metres without trees around the cabin
 
-DUSK = ("sky=0.045,0.075,0.16 ground=0.03,0.04,0.07 ambient=0.55 exposure=1.25 fog=0.006 "
-        "fog_color=0.030,0.042,0.085 ground_fog=0.004 ground_fog_height=3 shadow_extent=45")
+DUSK = ("sky=0.045,0.075,0.16 ground=0.03,0.04,0.07 ambient=0.55 exposure=1.25 fog=0.0025 "
+        "fog_color=0.030,0.042,0.085 ground_fog=0.0015 ground_fog_height=3 shadow_extent=45")
 HORIZON = "0:0.36,0.155,0.095;0.05:0.25,0.13,0.115;0.12:0.105,0.085,0.14;0.25:0.04,0.055,0.13;0.6:0.014,0.026,0.075;1:0.009,0.017,0.052"
 AWAY = "0:0.040,0.048,0.092;0.15:0.032,0.044,0.098;0.4:0.018,0.030,0.080;1:0.009,0.017,0.052"
 
@@ -95,10 +95,14 @@ def add_fire(hut):
     def off(*names):
         return {name: 0 for name in names}
 
-    hut.add("Fire", kind="fire", size=[2.6, 0.6, 2.2], position=[1.0, 2.1, 0],
-            props={"emitter.rate": 42, "emitter.glow": 4.5, "emitter.sizeStart": 3.3, "emitter.sizeEnd": 2.2,
-                   "emitter.speed": 1.7, "light.intensity": 45, "light.range": 34, "emitter.seed": 3})
-    hut.add("Ridge", kind="fire", size=[1.4, 0.2, 1.0], position=[-0.6, 3.3, 0], props=dict(off("light.enabled"), **{"emitter.glow": 5}))
+    # many flames of a man's height, not a few as large as the cabin: their detail is that of flames
+    hut.add("Fire", kind="fire", size=[2.8, 1.5, 2.6], position=[1.0, 2.5, 0],
+            props={"emitter.rate": 80, "emitter.life": 1.0, "emitter.glow": 5.0, "emitter.sizeStart": 1.8, "emitter.sizeEnd": 1.5,
+                   "emitter.speed": 1.8, "emitter.turbulence": 1.6, "emitter.seed": 3, **off("light.enabled")})
+    # above the rafters, which would shine if it hung between them
+    hut.add("Blaze", kind="light", light="point", position=[1.0, 4.9, 0.4], intensity=58, range=34,
+            props={"light.color": [1, 0.35, 0.08], "light.flicker": 0.45})
+    hut.add("Ridge", kind="fire", size=[1.4, 0.2, 1.0], position=[-0.6, 3.3, 0], props=dict(off("light.enabled"), **{"emitter.glow": 3.4, "emitter.rate": 34, "emitter.sizeStart": 1.2, "emitter.sizeEnd": 0.8}))
     hut.add("Window", kind="fire", size=[0.95, 0.2, 0.25], position=[1.1, 1.15, 2.15],
             props={"emitter.wind": [0, 0.3, 0.7], "light.intensity": 5, "emitter.seed": 5})
     hut.add("Door", kind="fire", size=[0.8, 0.1, 0.5], position=[-1.25, 0.1, 1.5],
@@ -147,7 +151,7 @@ def main():
     add_television(hut)
     hut.add("Snowfall", kind="snow", size=[22, 6, 16], position=[0, 5, 6], props={"emitter.rate": 420, "emitter.collide": 0,
                    "emitter.sizeStart": 0.014, "emitter.sizeEnd": 0.014})
-    hut.add("MainCamera", kind="camera", position=[1.6, 1.35, 11.6], look_at=[0.1, 1.75, 0], props={"camera.fov": 42})
+    hut.add("MainCamera", kind="camera", position=[1.9, 1.3, 13.4], look_at=[0.4, 3.1, 0], props={"camera.fov": 48})
     hut.add("SecondCamera", kind="camera", position=[7.2, 2.6, 6.4], look_at=[0.3, 1.9, 0], props={"camera.fov": 46})
     shutil.copy(os.path.join(HERE, "hut.film"), PROJECT)
     hut.stop()

@@ -3,10 +3,10 @@ television, whose single material covers all of it. Its UVs span the picture onc
 import json
 import struct
 
-NEAREST, FARTHEST = 0.13, 0.187         # metres in front of the middle: the glass, not the rim
+NEAREST, FARTHEST = 0.13, 0.195         # metres in front of the middle: the glass, not the rim
 LEFT, RIGHT = -0.27, 0.13               # beside it are the knobs
 FACING = 0.8
-LIFT = 0.0008                           # metres in front of the glass that stays
+LIFT = 0.003                            # metres in front of the glass that stays
 FLOAT, UINT = 5126, 5125
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 CODE = {5126: "f", 5125: "I", 5123: "H"}
