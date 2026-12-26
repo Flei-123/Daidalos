@@ -35,6 +35,11 @@ struct SearchMemory {
 Route find_route(const Grid &grid, const std::vector<uint8_t> &blocked, int start, int goal,
                  SearchMemory *memory);
 
+// 0 for every node that can be walked to from `start`, 1 for all others: goes where
+// nearest_node wants to know what is blocked.
+void mark_out_of_reach(const Grid &grid, const std::vector<uint8_t> &blocked, int start,
+                       std::vector<uint8_t> *out_of_reach);
+
 // The corners of a route: nodes that cannot be skipped by walking straight.
 std::vector<int> straighten(const Grid &grid, const std::vector<uint8_t> &blocked,
                             const std::vector<int> &nodes);

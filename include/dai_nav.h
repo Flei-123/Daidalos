@@ -55,6 +55,12 @@ DAI_API dai_nav_result dai_nav_path(dai_nav *nav, dai_vec3 from, dai_vec3 to,
 /* The walkable, unblocked point nearest to p; 0 if there is none within 2 m. */
 DAI_API int      dai_nav_nearest(dai_nav *nav, dai_vec3 p, dai_vec3 *out);
 
+/* The point nearest to `to`, at most `distance` metres beside it, that can be
+ * walked to from `from`; 0 if there is none. Many questions about one `from`
+ * cost little more than one, unlike dai_nav_path, whose search for a goal that
+ * is shut off looks at everything there is. */
+DAI_API int      dai_nav_reach(dai_nav *nav, dai_vec3 from, dai_vec3 to, float distance, dai_vec3 *out);
+
 DAI_API void     dai_nav_info(dai_nav *nav, dai_nav_stats *out);
 /* Equal for equal ground and equal obstacle positions. */
 DAI_API uint64_t dai_nav_checksum(dai_nav *nav);

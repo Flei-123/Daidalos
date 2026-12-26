@@ -124,6 +124,21 @@ Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, 
     return route;
 }
 
+void mark_out_of_reach(const Grid &g, const std::vector<uint8_t> &blocked, int start, std::vector<uint8_t> *out_of_reach) {
+    out_of_reach->assign(g.nodes.size(), 1);
+    std::vector<int> open{ start };
+    (*out_of_reach)[start] = 0;
+    while (!open.empty()) {
+        const Node &n = g.nodes[open.back()];
+        open.pop_back();
+        for (int next : n.link) {
+            if (next == NO_NODE || blocked[next] || !(*out_of_reach)[next]) continue;
+            (*out_of_reach)[next] = 0;
+            open.push_back(next);
+        }
+    }
+}
+
 std::vector<int> straighten(const Grid &g, const std::vector<uint8_t> &blocked, const std::vector<int> &nodes) {
     if (nodes.size() < 3) return nodes;
     std::vector<int> corners{ nodes.front() };

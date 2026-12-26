@@ -121,6 +121,15 @@ void walls_and_doors() {
     CHECK(path(nav, from, to).result == DAI_NAV_PARTIAL, "the door closes the path again");
     CHECK(dai_nav_checksum(nav) == closed_sum, "the same door position gives the same checksum");
 
+    dai_vec3 end{};
+    CHECK(!dai_nav_reach(nav, from, to, 1.5f, &end), "nothing beside a goal behind the door can be reached");
+    CHECK(dai_nav_reach(nav, from, { -5, 0.9f, 0.5f }, 1.5f, &end) && end.z < 0,
+          "close to the wall it is this side of it: %.2f", end.z);
+    dai_body_set_transform(rooms.w, rooms.door, { 0, 6, 0 }, LEVEL);
+    CHECK(dai_nav_reach(nav, from, to, 1.5f, &end) && std::hypot(end.x - to.x, end.z - to.z) < 0.3f, "through the open one it can");
+    dai_body_set_transform(rooms.w, rooms.door, { 0, 1.25f, 0 }, LEVEL);
+    CHECK(!dai_nav_reach(nav, from, to, 1.5f, &end), "and not once it is shut again");
+
     dai_nav_set_role(nav, rooms.door, DAI_NAV_IGNORE);
     CHECK(path(nav, from, to).result == DAI_NAV_COMPLETE, "an ignored body does not block");
 

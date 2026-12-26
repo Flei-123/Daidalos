@@ -19,6 +19,7 @@ struct dai_nav {
     dainav::Grid grid;
     std::vector<uint8_t> blocked;           // per node
     dainav::SearchMemory memory;
+    std::vector<uint8_t> out_of_reach;      // of the last start dai_nav_reach was asked for
     uint64_t ground_key = 0, obstacle_key = 0;
     uint32_t builds = 0;
     float build_ms = 0;
@@ -126,7 +127,10 @@ void refresh(dai_nav *nav) {
     const bool rebake = !nav->builds || ground.h != nav->ground_key;
     if (rebake) { bake(nav); nav->ground_key = ground.h; }
     const uint64_t obstacles = pose_key(*nav, Use::OBSTACLE);
-    if (rebake || obstacles != nav->obstacle_key) { block(nav); nav->obstacle_key = obstacles; }
+    if (!rebake && obstacles == nav->obstacle_key) return;
+    block(nav);
+    nav->obstacle_key = obstacles;
+    nav->out_of_reach.clear();
 }
 
 int snap(const dai_nav &nav, dai_vec3 p) {
@@ -216,6 +220,20 @@ int dai_nav_nearest(dai_nav *nav, dai_vec3 p, dai_vec3 *out) {
     if (!nav) return 0;
     refresh(nav);
     const int node = snap(*nav, p);
+    if (node == NO_NODE) return 0;
+    if (out) *out = nav->grid.point(node);
+    return 1;
+}
+
+int dai_nav_reach(dai_nav *nav, dai_vec3 from, dai_vec3 to, float distance, dai_vec3 *out) {
+    if (!nav) return 0;
+    refresh(nav);
+    const int start = start_node(*nav, from);
+    if (start == NO_NODE) return 0;
+    // Links go both ways, so whoever stands in the marked part can use the same marks.
+    if (nav->out_of_reach.empty() || nav->out_of_reach[start])
+        dainav::mark_out_of_reach(nav->grid, nav->blocked, start, &nav->out_of_reach);
+    const int node = dainav::nearest_node(nav->grid, &nav->out_of_reach, to, nav->settings.max_step, distance);
     if (node == NO_NODE) return 0;
     if (out) *out = nav->grid.point(node);
     return 1;
