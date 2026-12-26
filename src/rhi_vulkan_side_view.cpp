@@ -96,13 +96,13 @@ bool ensure_picture(dai_renderer *r, dai_side_pass *p) {
                       &p->picture.image, &p->picture.mem, &p->picture.view);
 }
 
-// The size on the frame's targets: smaller than asked for if it has to be, and twice as
-// large where nothing else smooths its edges.
+// The size on the frame's targets: smaller than asked for if it has to be. In films and
+// photos twice as large if nothing else smooths its edges; in a game that costs too much.
 VkExtent2D fit(const dai_renderer *r, const dai_side_view &v) {
     const float share = std::min({ 1.0f, (float)r->width / (float)v.width, (float)r->height / (float)v.height });
     const VkExtent2D size{ std::max(1u, (uint32_t)((float)v.width * share)), std::max(1u, (uint32_t)((float)v.height * share)) };
     const bool smoothed = r->samples != VK_SAMPLE_COUNT_1_BIT || !v.scene;
-    const bool twice = !smoothed && size.width * 2 <= r->width && size.height * 2 <= r->height;
+    const bool twice = r->quality >= DAI_QUALITY_ULTRA && !smoothed && size.width * 2 <= r->width && size.height * 2 <= r->height;
     return twice ? VkExtent2D{ size.width * 2, size.height * 2 } : size;
 }
 
@@ -224,6 +224,8 @@ extern "C" dai_result dai_render_side_view(dai_renderer *r, const dai_side_view 
     p->drawn = fit(r, *view);
     if (!ensure_picture(r, p)) return DAI_ERR_OUT_OF_MEMORY;
     r->side_view = true;
+    r->side_number = view->number;
+    r->side_lines = view->height;
     const dai_result result = draw_view(r, *view, inst, count);
     r->side_view = false;
     r->ui_vertex_count = 0;

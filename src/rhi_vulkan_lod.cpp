@@ -14,6 +14,14 @@ namespace {
 const float kSkinnedRadiusScale = 4.0f;
 // A level gives way to the next from this much above its limit to as much below.
 const float FADE = 0.15f;
+// The limits are shares of a picture with that many lines. One with fewer shows less detail.
+const float FULL_PICTURE_LINES = 1080.0f;
+
+float bias_of(const dai_renderer *r) {
+    const float early = r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f;    // low quality drops to coarser levels
+    const float small = r->side_view ? fmaxf(FULL_PICTURE_LINES / (float)r->side_lines, 1.0f) : 1.0f;
+    return r->lod_bias * r->active.lod_bias * early * small;
+}
 
 bool levels_are_valid(const dai_mesh_lod_level *levels, uint32_t count) {
     if (!levels || !count || count > DAI_MAX_LOD_LEVELS) return false;
@@ -50,8 +58,7 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
 }
 
 LodRule::LodRule(const dai_renderer *r)
-    // low quality drops to coarser levels twice as early
-    : bias(r->lod_bias * r->active.lod_bias * (r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
+    : bias(bias_of(r)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
       ortho_(r->ortho_size), tan_half_(tanf(r->fov * 3.14159265f / 360.0f)) {}
 
 float LodRule::distance(const dai_vec3 &at) const {

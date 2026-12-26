@@ -8,7 +8,7 @@
 namespace {
 
 std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
-    const Frustum frustum(vk_camera_viewproj(r, (float)r->width / (float)r->height));
+    const Frustum frustum(vk_camera_viewproj(r, vk_view_aspect(r)));
     std::vector<uint32_t> visible;
     visible.reserve(count);
     for (uint32_t i = 0; i < count; ++i)

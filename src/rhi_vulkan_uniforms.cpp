@@ -53,7 +53,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
         u.fog_color[i] = r->fog_color[i];
     }
     u.sun_dir[3] = r->sun_intensity;
-    u.sun_color[3] = 1.0f / (float)r->shadow_size;
+    u.sun_color[3] = 1.0f / (float)r->sun->size;
     u.sky_color[3] = r->ambient;
     u.ground_color[3] = r->fog_density;
     u.ground_fog[0] = r->ground_fog;

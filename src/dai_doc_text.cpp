@@ -148,7 +148,7 @@ void write_component_fields(std::string &s, const dai_node_desc &r, const dai_no
     using namespace dainode;
     for (const Field &f : kFields) {
         if (f.kind == Kind::TEXT) {
-            if (*at<char>(r, f)) put(s, "  %s %s\n", f.key, at<char>(r, f));
+            if (std::strcmp(at<char>(r, f), at<char>(plain, f)) != 0) put(s, "  %s %s\n", f.key, at<char>(r, f));
             continue;
         }
         if (std::memcmp(at<char>(r, f), at<char>(plain, f), f.size) == 0) continue;

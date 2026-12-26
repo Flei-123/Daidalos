@@ -9,7 +9,7 @@
 namespace {
 
 // set 0, see shaders/include/lighting.glsl and area_shadow.glsl
-enum { BIND_SUN_MAPS = 1, BIND_SPOT_MAPS = 4, BIND_SPOT_DEPTH = 14 };
+enum { BIND_SPOT_MAPS = 4, BIND_SPOT_DEPTH = 14 };
 
 // Things nearer than this to the bulb belong to the lamp itself.
 const float kNear = 0.05f;
@@ -94,7 +94,6 @@ bool ensure_maps(dai_renderer *r) {
 
 } // namespace
 
-void vk_sun_shadow_bind(dai_renderer *r) { write_descriptor(r, BIND_SUN_MAPS, r->shadow_sampler, r->sun_maps.array); }
 void vk_spot_shadow_unbind(dai_renderer *r) { bind_spot_maps(r, r->sun_maps.array); }
 
 void vk_spot_shadow_fit(dai_renderer *r, const Mat4 &camera, ShadowSetup *out) {

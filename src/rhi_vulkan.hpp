@@ -208,6 +208,8 @@ struct dai_water;     // src/rhi_vulkan_water.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
 struct dai_scene_effects;   // src/rhi_vulkan_effects.cpp
 
+const uint32_t SIDE_SUN_SETS = 4;       // views on displays whose shadows are kept
+
 // One array image: a view per layer to render into, one over all of them to
 // sample. The rest is the cache that skips layers nothing has changed in.
 struct ShadowMaps {
@@ -297,6 +299,10 @@ struct dai_renderer {
     VkSampler output_sampler = VK_NULL_HANDLE;
 
     ShadowMaps sun_maps;        // one layer per cascade
+    // Those of views on displays: the cascades lie around a camera, so in shared maps
+    // each view would wipe out what the other could have kept.
+    ShadowMaps side_sun_maps[SIDE_SUN_SETS];
+    ShadowMaps *sun = &sun_maps;                // of the frame being drawn
     ShadowMaps spot_maps;       // created with the first spot that casts
     ShadowMaps rain_cover;      // one layer, created with the first rain
     VkSampler shadow_sampler = VK_NULL_HANDLE;  // compares
@@ -349,6 +355,7 @@ struct dai_renderer {
     dai_smoke_shadow *smoke_shadow = nullptr;
     dai_side_pass *side_pass = nullptr;         // made by the first view on a screen
     bool side_view = false;                     // the frame being drawn is one
+    uint32_t side_number = 0, side_lines = 0;   // which of them, and its height
     double side_gpu_ms = 0.0;                   // of those since the last frame
 
     ScenePipeline *pipe_ui = nullptr;
@@ -506,7 +513,8 @@ void vk_display_to_scene(const dai_renderer *r, const float display[3], float sc
 // ---- shadow maps (src/rhi_vulkan_shadow_maps.cpp) ---------------------------
 bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, ShadowMaps *out);
 void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps);
-void vk_sun_shadow_bind(dai_renderer *r);
+// Which maps the sun of this frame has. False: no memory for them.
+bool vk_sun_shadow_choose(dai_renderer *r);
 // Points the shader's spot map at an image that always exists.
 void vk_spot_shadow_unbind(dai_renderer *r);
 // src/rhi_vulkan_weather.cpp

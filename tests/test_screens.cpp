@@ -94,6 +94,44 @@ void check_leaves_the_frame_alone(Stage &s) {
     CHECK(greatest_difference(before, after) < 1.5, "a side view changes the frame by %f", greatest_difference(before, after));
 }
 
+void check_wider_than_the_frame(Stage &s) {
+    s.effects("");
+    Studio studio(s);
+    dai_side_view v = studio.view();
+    v.width = VIEW_WIDTH * 4; v.height = VIEW_HEIGHT;
+    const float half_height = 5 * std::tan(v.fov * 0.5f * 3.14159265f / 180);
+    const float beside = half_height * 4 * VIEW_WIDTH / VIEW_HEIGHT * 0.85f;
+    v.eye.x += beside; v.target.x += beside;        // the ball stands near the left edge
+    studio.take(v);
+    const Picture shown = s.draw(1);
+    double reddest = 0;
+    for (uint32_t x = 0; x < WIDTH / 2; ++x) reddest = std::max(reddest, shown.at(x, HEIGHT / 2).r);
+    CHECK(reddest > 60, "what stands at the edge of a wide view is missing: %f", reddest);
+}
+
+// A shadow map drawn anew counts as a draw call.
+void check_keeps_the_shadows(Stage &s) {
+    s.effects("quality=high");
+    Studio studio(s);
+    dai_side_view views[2] = { studio.view(), studio.view() };
+    views[1].number = 1;
+    views[1].eye = { 53, 3, 5 };
+    uint32_t drawn[2][3] = {};
+    for (uint32_t (&round)[3] : drawn) {
+        for (int i = 0; i < 2; ++i) {
+            studio.take(views[i]);
+            round[i] = dai_render_last_draws(s.r);
+        }
+        s.draw(1);
+        round[2] = dai_render_last_draws(s.r);
+    }
+    s.draw(1);
+    CHECK(drawn[1][2] == dai_render_last_draws(s.r), "a side view costs the frame its shadow maps: %u draws, not %u", drawn[1][2],
+          dai_render_last_draws(s.r));
+    for (int i = 0; i < 2; ++i)
+        CHECK(drawn[1][i] < drawn[0][i], "view %d draws its shadow maps again: %u draws after %u", i, drawn[1][i], drawn[0][i]);
+}
+
 void check_alone(Stage &s) {
     Studio studio(s);
     dai_side_view v = studio.view();
@@ -144,6 +182,8 @@ int main() {
     check_shows_its_view(s);
     check_way_up(s);
     check_leaves_the_frame_alone(s);
+    check_wider_than_the_frame(s);
+    check_keeps_the_shadows(s);
     check_alone(s);
     check_interface(s);
     check_tube(s);

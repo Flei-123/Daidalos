@@ -145,7 +145,8 @@ bool same_picture(const Due &a, const Due &b) {
 
 void take_picture(const Due &first, const std::vector<dai_screen_look> &looks, float alpha, uint32_t count) {
     State &g = state();
-    const ScreenView shown = screen_view(first.record);
+    ScreenView shown = screen_view(first.record);
+    shown.view.number = (uint32_t)(first.worn - g.screens.data());
     ++g.times.screen_pictures;
     if (shown.view.scene && !shown.view.alone) draw_particles(shown.camera, alpha);
     draw_ui(first.ui);

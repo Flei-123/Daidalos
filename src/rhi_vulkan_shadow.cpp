@@ -1,8 +1,13 @@
-// Cascaded sun shadows: fitting the cascades to the camera.
+// Cascaded sun shadows: whose maps they are, and fitting the cascades to the camera.
 
 #include "rhi_vulkan_frame.hpp"
 
+#include <algorithm>
+
 namespace {
+
+const uint32_t BIND_SUN_MAPS = 1;           // set 0, see shaders/include/lighting.glsl
+const uint32_t SIDE_SHARE = 2;              // a picture on a screen is small: its maps have a half of the size
 
 void fit_splits(const dai_renderer *r, float *splits) {
     // The far cascade has to reach where the user looks, not twice a default
@@ -45,13 +50,29 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     Mat4 view = mat_look_at(lp, ctr, lup);
     // snap the light space origin to whole texels: without this the shadow
     // edges crawl every time the camera moves a fraction of a texel
-    float texels = (float)r->shadow_size / (2.0f * radius);
+    float texels = (float)r->sun->size / (2.0f * radius);
     view.m[12] = floorf(view.m[12] * texels) / texels;
     view.m[13] = floorf(view.m[13] * texels) / texels;
     return mat_mul(mat_ortho(-radius, radius, -radius, radius, 0.05f, radius * 6.0f), view);
 }
 
 } // namespace
+
+bool vk_sun_shadow_choose(dai_renderer *r) {
+    r->sun = r->side_view ? &r->side_sun_maps[r->side_number % SIDE_SUN_SETS] : &r->sun_maps;
+    if (!r->sun->image && !vk_shadow_maps_create(r, std::max(r->sun_maps.size / SIDE_SHARE, 1u), r->cascades, r->sun)) {
+        vk_shadow_maps_destroy(r, r->sun);
+        return false;
+    }
+    // into the set of this frame alone: the GPU may still read the other one
+    VkDescriptorImageInfo info{ r->shadow_sampler, r->sun->array, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    w.dstSet = r->frame->dset; w.dstBinding = BIND_SUN_MAPS; w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w.pImageInfo = &info;
+    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+    return true;
+}
 
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out) {
     fit_splits(r, out->splits);

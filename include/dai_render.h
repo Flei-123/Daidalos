@@ -864,6 +864,8 @@ typedef struct dai_side_view {
     dai_vec3 eye, target, up;
     float    fov, nearest, farthest;
     float    shift;             /* up, as dai_render_lens_shift                  */
+    uint32_t number;            /* the same for the same camera in every frame:
+                                 * the shadows it sees can then be kept          */
 } dai_side_view;
 
 /* One of the displays that show it. */

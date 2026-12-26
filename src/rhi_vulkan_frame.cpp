@@ -202,7 +202,7 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
 }
 
 uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
-    uint32_t drawn = vk_shadow_maps_record(r, &r->sun_maps, 0, r->cascades, draws, shadow);
+    uint32_t drawn = vk_shadow_maps_record(r, r->sun, 0, r->cascades, draws, shadow);
     if (shadow.spots)
         drawn += vk_shadow_maps_record(r, &r->spot_maps, DAI_SHADOW_CASCADES, shadow.spots, draws, shadow);
     if (shadow.rain) drawn += vk_shadow_maps_record(r, &r->rain_cover, DAI_RAIN_VIEW, 1, draws, shadow);
@@ -298,6 +298,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     auto t0 = std::chrono::high_resolution_clock::now();
 
     vk_frame_next(r);
+    if (!vk_sun_shadow_choose(r)) return DAI_ERR_OUT_OF_MEMORY;
     const bool effects_ready = vk_effects_prepare(r);
     vk_particles_prepare(r);
     vk_display_prepare(r);      // after the effects: its pictures undo their tone curve
