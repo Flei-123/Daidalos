@@ -1,5 +1,5 @@
 """What the build scripts of the example projects share (examples/valley, examples/lake)."""
-import glob
+import json
 import os
 import shutil
 import sys
@@ -7,6 +7,32 @@ import sys
 from dai_mcp import ROOT, Engine
 
 RECIPES = os.path.join(ROOT, "examples", "models")
+
+
+def named_files(value):
+    """Every text in a recipe that names a file: the recipe it is `like`, textures, fonts."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [name for part in value for name in named_files(part)]
+    return [value] if isinstance(value, str) and value.endswith((".json", ".daitex", ".ttf", ".otf")) else []
+
+
+def sources_of(recipe, known=None):
+    """The recipe and all files it is made from, also those of the recipes it is `like`."""
+    known = set() if known is None else known
+    if recipe in known:
+        return known
+    known.add(recipe)
+    with open(recipe) as f:
+        named = named_files(json.load(f))
+    for name in named:
+        path = os.path.normpath(os.path.join(os.path.dirname(recipe), name))
+        if path.endswith(".json"):
+            sources_of(path, known)
+        elif os.path.exists(path):
+            known.add(path)
+    return known
 
 
 class ProjectBuilder:
@@ -37,11 +63,11 @@ class ProjectBuilder:
         return path
 
     def models(self, recipes):
-        """Models stay from one build to the next while no recipe beside theirs changes: it may be `like` one."""
+        """Models stay from one build to the next while none of the files they are made from changes."""
         for recipe in recipes:
             source = os.path.join(RECIPES, recipe + ".json")
             out = os.path.join(self.folder("models"), os.path.basename(recipe) + ".glb")
-            changed = max(os.path.getmtime(path) for path in glob.glob(os.path.join(os.path.dirname(source), "*.json")))
+            changed = max(os.path.getmtime(path) for path in sources_of(source))
             if not os.path.exists(out) or os.path.getmtime(out) < changed:
                 self.order("model.build", recipe=source, out=out)
 
