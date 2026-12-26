@@ -150,6 +150,22 @@ TriMesh tube(const std::vector<V3> &points, bool closed, double radius, int segm
     return from_solid(skin_rings(loft_rings(path, { { 0, radius, radius } }, rings, segments, 0), closed));
 }
 
+TriMesh tapered_tube(const std::vector<V3> &points, const std::vector<double> &radii, double spacing, int segments) {
+    Path path;
+    path.points = points;
+    path.joints.assign(points.size(), -1);
+    const double whole = path.length();
+    std::vector<Section> sections;
+    double along = 0;
+    for (size_t i = 0; i < points.size(); ++i) {
+        if (i) along += length(sub(points[i], points[i - 1]));
+        sections.push_back({ along / whole, radii[i], radii[i] });
+    }
+    sections.back().rx = sections.back().ry = 0;
+    const int rings = std::max(1, static_cast<int>(std::lround(whole / spacing)));
+    return from_solid(skin_rings(loft_rings(path, sections, rings, segments, 0)));
+}
+
 bool build_loft(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
     Path path;
     if (!read_path(spec.get("path"), ctx.skeleton, path, err)) return false;

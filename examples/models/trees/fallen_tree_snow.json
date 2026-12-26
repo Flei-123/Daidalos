@@ -1,0 +1,10 @@
+{
+  "like": "fallen_tree.json",
+  "name": "fallen_tree_snow",
+  "parts": [
+    { "name": "limbs", "material": "snowy_bark" },
+    { "name": "trunk", "material": "snowy_bark" },
+    { "name": "root_plate", "material": "snowy_earth" },
+    { "name": "load", "material": "powder", "shape": { "type": "branches", "growth": "tree", "thickness": [0.012, 9], "load": 0.07, "ring": 0.3, "sides": [9, 3] } }
+  ]
+}

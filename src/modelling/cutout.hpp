@@ -10,8 +10,9 @@ namespace daimodel {
 /* Alpha below this is a hole. */
 const double kCutoff = 0.5;
 
-/* Seen from above: x -0.5..0.5 goes across the picture, z 0..1 up it, from the
- * base of the twig to its tip. */
+/* Seen from above: x -0.5..0.5 goes across a picture, z 0..1 up it, from the
+ * base of the twig to its tip. Several pictures share the texture (picture_cell),
+ * and one may show cards that carry an earlier one: a bough made of its twigs. */
 bool photograph(const Recipe &recipe, const Material &cutout, Maps &out, std::string *err);
 
 } // namespace daimodel

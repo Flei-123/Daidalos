@@ -9,62 +9,77 @@
       "roughness": 0.85,
       "translucency": 0.35,
       "cutout": {
-        "size": 512,
-        "parts": [
-          {
-            "name": "shoot",
-            "shapes": [
-              { "type": "loft", "material": "wood", "path": [[0, 0, 0], [0.012, 0, 0.2], [0, 0, 0.42]], "radius": [[0, 0.004], [1, 0.002]], "segments": 5, "rings": 8 },
-              { "type": "scatter", "material": "needle", "element": "needle", "flat": true,
-                "paths": [[[0, 0, 0], [0.012, 0, 0.2], [0, 0, 0.42]], [[0.008, 0, 0.1], [0.05, 0, 0.17], [0.075, 0, 0.25]], [[0.01, 0, 0.16], [-0.04, 0, 0.23], [-0.06, 0, 0.31]], [[0.006, 0, 0.25], [0.04, 0, 0.32], [0.05, 0, 0.37]]],
-                "count": 250, "length": 0.05, "width": 0.006, "angle": [58, 35], "jitter": 0.45, "seed": 3 }
-            ],
-            "copies": [
-              { "at": [0, 0, 0.02], "rotate": [0, 38, 0], "scale": 0.95 }, { "at": [0, 0, 0.05], "rotate": [0, -40, 0], "scale": 1.0 },
-              { "at": [0, 0, 0.16], "rotate": [0, 40, 0], "scale": 1.05 }, { "at": [0, 0, 0.20], "rotate": [0, -38, 0], "scale": 1.0 },
-              { "at": [0, 0, 0.31], "rotate": [0, 37, 0], "scale": 0.9 }, { "at": [0, 0, 0.35], "rotate": [0, -39, 0], "scale": 0.85 },
-              { "at": [0, 0, 0.46], "rotate": [0, 36, 0], "scale": 0.72 }, { "at": [0, 0, 0.50], "rotate": [0, -35, 0], "scale": 0.68 },
-              { "at": [0, 0, 0.62], "rotate": [0, 33, 0], "scale": 0.5 }, { "at": [0, 0, 0.66], "rotate": [0, -34, 0], "scale": 0.45 }
-            ]
-          },
-          {
-            "name": "leader",
-            "shapes": [
-              { "type": "loft", "material": "wood", "path": [[0, 0, 0], [0, 0, 0.95]], "radius": [[0, 0.007], [1, 0.002]], "segments": 5, "rings": 3 },
-              { "type": "scatter", "material": "needle", "element": "needle", "flat": true, "path": [[0, 0.004, 0], [0, 0.004, 0.94]], "count": 230, "length": 0.055, "width": 0.0065, "angle": [58, 30], "jitter": 0.45, "seed": 4 }
-            ]
-          }
+        "size": 1024,
+        "pictures": [
+          { "parts": [
+            {
+              "name": "shoot",
+              "shapes": [
+                { "type": "loft", "material": "wood", "path": [[0, 0, 0], [0.012, 0, 0.2], [0, 0, 0.42]], "radius": [[0, 0.004], [1, 0.002]], "segments": 5, "rings": 8 },
+                { "type": "scatter", "material": "needle", "element": "needle", "flat": true,
+                  "paths": [[[0, 0, 0], [0.012, 0, 0.2], [0, 0, 0.42]], [[0.008, 0, 0.1], [0.05, 0, 0.17], [0.075, 0, 0.25]], [[0.01, 0, 0.16], [-0.04, 0, 0.23], [-0.06, 0, 0.31]], [[0.006, 0, 0.25], [0.04, 0, 0.32], [0.05, 0, 0.37]]],
+                  "count": 250, "length": 0.05, "width": 0.006, "angle": [58, 35], "jitter": 0.45, "seed": 3 }
+              ],
+              "copies": [
+                { "at": [0, 0, 0.02], "rotate": [0, 38, 0], "scale": 0.95 }, { "at": [0, 0, 0.05], "rotate": [0, -40, 0], "scale": 1.0 },
+                { "at": [0, 0, 0.16], "rotate": [0, 40, 0], "scale": 1.05 }, { "at": [0, 0, 0.20], "rotate": [0, -38, 0], "scale": 1.0 },
+                { "at": [0, 0, 0.31], "rotate": [0, 37, 0], "scale": 0.9 }, { "at": [0, 0, 0.35], "rotate": [0, -39, 0], "scale": 0.85 },
+                { "at": [0, 0, 0.46], "rotate": [0, 36, 0], "scale": 0.72 }, { "at": [0, 0, 0.50], "rotate": [0, -35, 0], "scale": 0.68 },
+                { "at": [0, 0, 0.62], "rotate": [0, 33, 0], "scale": 0.5 }, { "at": [0, 0, 0.66], "rotate": [0, -34, 0], "scale": 0.45 }
+              ]
+            },
+            {
+              "name": "leader",
+              "shapes": [
+                { "type": "loft", "material": "wood", "path": [[0, 0, 0], [0, 0, 0.95]], "radius": [[0, 0.007], [1, 0.002]], "segments": 5, "rings": 3 },
+                { "type": "scatter", "material": "needle", "element": "needle", "flat": true, "path": [[0, 0.004, 0], [0, 0.004, 0.94]], "count": 230, "length": 0.055, "width": 0.0065, "angle": [58, 30], "jitter": 0.45, "seed": 4 }
+              ]
+            }
+          ] },
+          { "parts": [
+            { "name": "bough", "material": "twig", "scale": [0.38, 1, 0.227], "shapes": [
+              { "type": "loft", "material": "wood", "path": [[0, 0, 0], [0, 0, 0.9], [0, 0, 1.9], [0, 0, 2.7]], "radius": [[0, 0.035], [1, 0.006]], "segments": 5, "rings": 4 },
+              { "type": "scatter", "element": "card", "flat": true, "path": [[0, 0.02, 0.3], [0, 0.02, 0.9], [0, 0.02, 1.9], [0, 0.02, 2.6]], "count": 10, "length": 1.18, "width": 0.85, "angle": [62, 30], "scale": [1, 0.75], "jitter": 0.3, "seed": 5 },
+              { "type": "scatter", "element": "card", "path": [[0, 0.04, 2.0], [0, 0.04, 2.7]], "count": 1, "length": 1.1, "width": 0.9, "angle": 0, "jitter": 0.1, "seed": 6 } ] }
+          ] }
         ]
       }
     },
     "snow_twig": {
       "roughness": 0.9,
       "cutout": {
-        "size": 512,
-        "parts": [
-          {
-            "name": "load",
-            "material": "powder",
-            "displace": [ { "scale": 0.045, "amount": 0.034, "seed": 4 } ],
-            "shapes": [
-              { "type": "loft", "path": [[0, 0, 0.03], [0.012, 0, 0.2], [0, 0, 0.4]], "radius": [[0, 0.01], [0.3, 0.03], [0.75, 0.024], [1, 0.006]], "segments": 12, "rings": 40 },
-              { "type": "loft", "path": [[0.008, 0, 0.1], [0.05, 0, 0.17], [0.075, 0, 0.25]], "radius": [[0, 0.01], [0.5, 0.026], [1, 0.006]], "segments": 10, "rings": 20 },
-              { "type": "loft", "path": [[0.01, 0, 0.16], [-0.04, 0, 0.23], [-0.06, 0, 0.31]], "radius": [[0, 0.01], [0.5, 0.026], [1, 0.006]], "segments": 10, "rings": 20 }
-            ],
-            "copies": [
-              { "at": [0, 0, 0.02], "rotate": [0, 38, 0], "scale": 0.95 }, { "at": [0, 0, 0.05], "rotate": [0, -40, 0], "scale": 1.0 },
-              { "at": [0, 0, 0.16], "rotate": [0, 40, 0], "scale": 1.05 }, { "at": [0, 0, 0.20], "rotate": [0, -38, 0], "scale": 1.0 },
-              { "at": [0, 0, 0.31], "rotate": [0, 37, 0], "scale": 0.9 }, { "at": [0, 0, 0.35], "rotate": [0, -39, 0], "scale": 0.85 },
-              { "at": [0, 0, 0.46], "rotate": [0, 36, 0], "scale": 0.72 }, { "at": [0, 0, 0.50], "rotate": [0, -35, 0], "scale": 0.68 },
-              { "at": [0, 0, 0.62], "rotate": [0, 33, 0], "scale": 0.5 }, { "at": [0, 0, 0.66], "rotate": [0, -34, 0], "scale": 0.45 }
-            ]
-          },
-          {
-            "name": "leader_load",
-            "material": "powder",
-            "displace": [ { "scale": 0.05, "amount": 0.034, "seed": 9 } ],
-            "shape": { "type": "loft", "path": [[0, 0.01, 0.05], [0, 0.01, 0.93]], "radius": [[0, 0.012], [0.2, 0.034], [0.8, 0.024], [1, 0.006]], "segments": 12, "rings": 90 }
-          }
+        "size": 1024,
+        "pictures": [
+          { "parts": [
+            {
+              "name": "load",
+              "material": "powder",
+              "displace": [ { "scale": 0.045, "amount": 0.034, "seed": 4 } ],
+              "shapes": [
+                { "type": "loft", "path": [[0, 0, 0.03], [0.012, 0, 0.2], [0, 0, 0.4]], "radius": [[0, 0.01], [0.3, 0.03], [0.75, 0.024], [1, 0.006]], "segments": 12, "rings": 40 },
+                { "type": "loft", "path": [[0.008, 0, 0.1], [0.05, 0, 0.17], [0.075, 0, 0.25]], "radius": [[0, 0.01], [0.5, 0.026], [1, 0.006]], "segments": 10, "rings": 20 },
+                { "type": "loft", "path": [[0.01, 0, 0.16], [-0.04, 0, 0.23], [-0.06, 0, 0.31]], "radius": [[0, 0.01], [0.5, 0.026], [1, 0.006]], "segments": 10, "rings": 20 }
+              ],
+              "copies": [
+                { "at": [0, 0, 0.02], "rotate": [0, 38, 0], "scale": 0.95 }, { "at": [0, 0, 0.05], "rotate": [0, -40, 0], "scale": 1.0 },
+                { "at": [0, 0, 0.16], "rotate": [0, 40, 0], "scale": 1.05 }, { "at": [0, 0, 0.20], "rotate": [0, -38, 0], "scale": 1.0 },
+                { "at": [0, 0, 0.31], "rotate": [0, 37, 0], "scale": 0.9 }, { "at": [0, 0, 0.35], "rotate": [0, -39, 0], "scale": 0.85 },
+                { "at": [0, 0, 0.46], "rotate": [0, 36, 0], "scale": 0.72 }, { "at": [0, 0, 0.50], "rotate": [0, -35, 0], "scale": 0.68 },
+                { "at": [0, 0, 0.62], "rotate": [0, 33, 0], "scale": 0.5 }, { "at": [0, 0, 0.66], "rotate": [0, -34, 0], "scale": 0.45 }
+              ]
+            },
+            {
+              "name": "leader_load",
+              "material": "powder",
+              "displace": [ { "scale": 0.05, "amount": 0.034, "seed": 9 } ],
+              "shape": { "type": "loft", "path": [[0, 0.01, 0.05], [0, 0.01, 0.93]], "radius": [[0, 0.012], [0.2, 0.034], [0.8, 0.024], [1, 0.006]], "segments": 12, "rings": 90 }
+            }
+          ] },
+          { "parts": [
+            { "name": "bough", "material": "snow_twig", "scale": [0.38, 1, 0.227], "shapes": [
+              { "type": "scatter", "element": "card", "flat": true, "path": [[0, 0.02, 0.3], [0, 0.02, 0.9], [0, 0.02, 1.9], [0, 0.02, 2.6]], "count": 10, "length": 1.18, "width": 0.85, "angle": [62, 30], "scale": [1, 0.75], "jitter": 0.3, "seed": 5 },
+              { "type": "scatter", "element": "card", "path": [[0, 0.04, 2.0], [0, 0.04, 2.7]], "count": 1, "length": 1.1, "width": 0.9, "angle": 0, "jitter": 0.1, "seed": 6 } ] }
+          ] }
         ]
       }
     }
@@ -84,6 +99,7 @@
     {
       "name": "boughs",
       "material": "wood",
+      "levels": [0, 0],
       "spiral": { "count": 150, "height": [1.6, 17.2], "scale": [1.05, 0.22], "pitch": [10, -32], "radius": [0.08, 0.01], "jitter": 0.5, "seed": 17 },
       "shape": { "type": "loft", "path": [[0, 0, 0], [0, -0.1, 0.9], [0, -0.42, 1.9], [0, -0.45, 2.7]], "radius": [[0, 0.035], [1, 0.006]], "segments": 3, "rings": 4 }
     },
@@ -91,6 +107,7 @@
       "name": "twigs",
       "like": "boughs",
       "material": "twig",
+      "levels": [0, 0],
       "shapes": [
         { "type": "scatter", "element": "card", "flat": true, "path": [[0, -0.02, 0.3], [0, -0.1, 0.9], [0, -0.42, 1.9], [0, -0.45, 2.6]], "count": 9, "length": 1.25, "width": 0.95, "fold": 32, "angle": [62, 30], "scale": [1, 0.75], "droop": 0.35, "jitter": 0.3, "seed": 5 },
         { "type": "scatter", "element": "card", "path": [[0, -0.43, 2.0], [0, -0.45, 2.7]], "count": 1, "length": 1.1, "width": 0.9, "fold": 32, "angle": 0, "jitter": 0.1, "seed": 6 }
@@ -100,14 +117,46 @@
       "name": "hanging_twigs",
       "like": "boughs",
       "material": "twig",
+      "levels": [0, 0],
       "shape": { "type": "scatter", "element": "card", "flat": true, "path": [[0, -0.06, 0.6], [0, -0.42, 1.9], [0, -0.45, 2.5]], "count": 7, "length": 0.95, "width": 0.8, "fold": 20, "angle": [60, 40], "droop": 1.5, "jitter": 0.5, "seed": 9 }
+    },
+    {
+      "name": "far_boughs",
+      "like": "boughs",
+      "material": "twig",
+      "levels": [1, 1],
+      "shapes": [
+        { "type": "scatter", "element": "card", "picture": 1, "path": [[0, -0.02, 0], [0, -0.62, 4.1]], "span": [0, 0], "count": 1, "length": 4.1, "width": 2.6, "fold": 34, "angle": 0, "jitter": 0 },
+        { "type": "scatter", "element": "card", "flat": true, "path": [[0, -0.1, 0.9], [0, -0.42, 2.0], [0, -0.45, 2.6]], "count": 2, "length": 1.35, "width": 1.35, "fold": 25, "angle": [60, 40], "droop": 1.3, "jitter": 0.4, "seed": 9 }
+      ]
+    },
+    {
+      "name": "farther_boughs",
+      "like": "boughs",
+      "material": "twig",
+      "levels": [2, 2],
+      "shape": { "type": "scatter", "element": "card", "picture": 1, "path": [[0, -0.02, 0], [0, -0.62, 4.1]], "span": [0, 0], "count": 1, "length": 4.1, "width": 3.0, "fold": 42, "angle": 0, "jitter": 0 }
+    },
+    {
+      "name": "farthest_boughs",
+      "like": "farther_boughs",
+      "levels": [3, 3],
+      "keep": 0.4,
+      "shape": { "type": "scatter", "element": "card", "picture": 1, "path": [[0, -0.02, 0], [0, -0.62, 4.1]], "span": [0, 0], "count": 1, "length": 4.3, "width": 4.4, "fold": 45, "angle": 0, "jitter": 0 }
     },
     {
       "name": "crown",
       "material": "twig",
+      "levels": [0, 1],
       "shape": { "type": "scatter", "element": "card", "path": [[0, 16.6, 0], [0, 17.8, 0]], "count": 16, "length": 0.75, "width": 0.5, "angle": [70, 15], "scale": [1, 0.8], "seed": 23 }
+    },
+    {
+      "name": "far_crown",
+      "like": "crown",
+      "levels": [2, 3],
+      "shape": { "type": "scatter", "element": "card", "path": [[0, 16.7, 0], [0, 17.8, 0]], "count": 4, "length": 1.2, "width": 0.8, "angle": [60, 15], "scale": [1, 0.8], "seed": 23 }
     }
   ],
   "bake": { "size": 256, "ao_rays": 16 },
-  "lods": [0.35, 0.1, 0.02]
+  "lods": [[0.2, 0.6], [0.1, 0.28], [0.05, 0.09]]
 }

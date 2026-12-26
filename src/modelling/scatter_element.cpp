@@ -9,6 +9,8 @@ namespace {
 
 const double kTau = 6.28318530717958647692;
 
+int pictures_per_row(int count) { return static_cast<int>(std::ceil(std::sqrt(static_cast<double>(count)))); }
+
 /* Where a leaf's spine is at a fraction of its length, and which way it goes. */
 struct Spine { V3 at, dir, other; };
 
@@ -35,7 +37,8 @@ void emit_card(TriMesh &m, const Element &e, const Weights *w) {
     const double half = 0.5 * e.width;
     auto put = [&](V3 p, double u, double v) {
         m.pos.push_back(p);
-        m.uv.push_back(Uv{ { static_cast<float>(u), static_cast<float>(v) } });
+        const PictureCell &c = e.picture;
+        m.uv.push_back(Uv{ { static_cast<float>(c.u + u * c.size), static_cast<float>(c.v + v * c.size) } });
         if (w) m.skin.push_back(*w);
     };
     auto wing = [&](double way) {
@@ -84,6 +87,27 @@ void emit_solid(TriMesh &m, const Element &e, const Weights *w) {
 }
 
 } // namespace
+
+PictureCell picture_cell(int index, int count) {
+    const int row = pictures_per_row(count);
+    return { double(index % row) / row, double(index / row) / row, 1.0 / row };
+}
+
+int picture_at(double u, double v, int count) {
+    const int row = pictures_per_row(count);
+    return static_cast<int>(v * row) * row + static_cast<int>(u * row);
+}
+
+bool read_picture_choice(const Json &spec, int count, std::vector<PictureCell> &out, std::string *err) {
+    const Json *wish = spec.get("picture");
+    const size_t choices = wish && wish->type == Json::ARRAY ? wish->size() : 1;
+    for (size_t i = 0; i < choices; ++i) {
+        const int index = !wish ? 0 : static_cast<int>((wish->type == Json::ARRAY ? *wish->at(i) : *wish).num());
+        if (index < 0 || index >= count) return fail(err, "\"picture\" " + std::to_string(index) + ": the cutout has " + std::to_string(count));
+        out.push_back(picture_cell(index, count));
+    }
+    return !out.empty() || fail(err, "\"picture\" names none");
+}
 
 void emit(TriMesh &m, const Element &e, const Weights *w) { (e.card ? emit_card : emit_solid)(m, e, w); }
 

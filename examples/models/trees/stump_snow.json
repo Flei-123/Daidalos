@@ -1,0 +1,9 @@
+{
+  "like": "stump.json",
+  "name": "stump_snow",
+  "without": ["cut"],
+  "parts": [
+    { "name": "trunk", "material": "snowy_bark" },
+    { "name": "cap", "material": "powder", "triangles": 260, "shape": { "type": "sdf", "cell": 0.04, "blend": 0.05, "nodes": [ { "shape": "ellipsoid", "at": [0.01, 0.52, 0], "radii": [0.31, 0.17, 0.31] }, { "shape": "ellipsoid", "at": [0.07, 0.6, 0.04], "radii": [0.2, 0.13, 0.21] } ] } }
+  ]
+}

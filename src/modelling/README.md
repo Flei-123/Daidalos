@@ -5,7 +5,7 @@ No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
 
 Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
 Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
-Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`, `tests/test_modelling_foliage.cpp`, `tests/test_modelling_soft.cpp`,
+Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`, `tests/test_modelling_foliage.cpp`, `tests/test_modelling_growth.cpp`, `tests/test_modelling_soft.cpp`,
 `tests/test_modelling_motion.cpp`. Agent commands:
 `src/agent/commands/cmd_model.cpp`, pictures: `src/agent/model_stage.cpp`.
 
@@ -21,6 +21,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `displace` | noise displacement (field or vertices) |
 | `shape_sweep.cpp`, `sweep.hpp` | loft and lathe |
 | `shape_cloth.cpp`, `cloth` | cushions and draped cloth, by simulation |
+| `growth`, `shape_branches.cpp` | branches that grow into a crown; their wood and what lies on it. `scatter` sets leaves on the same growth |
 | `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth, leaves, cards |
 | `shape_fur.cpp` | tufts out of the skin of other parts; `scatter_element` is the needle, leaf or card it shares with `scatter` |
 | `shape_plate.cpp` | a flat outline with depth and a rounded rim |

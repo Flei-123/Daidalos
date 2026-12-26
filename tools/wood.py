@@ -6,9 +6,11 @@ import numpy as np
 # Which model stands for a tree of what height, and how high the model is.
 YOUNG, OLD = 10.0, 27.0
 SPRUCES = {"spruce_a": 18.0, "spruce_b": 19.0, "spruce_c": 24.0, "spruce_d": 7.0, "spruce_e": 18.0}
-LEAFY = {"beech": 15.6, "larch": 20.8}
+LEAFY = {"beech_a": 17.0, "beech_b": 21.5, "beech_c": 14.0, "birch_a": 16.3, "birch_b": 13.0, "larch": 20.8}
 GROWN = ("spruce_a", "spruce_b", "spruce_e")
-BEECHES_UP_TO = 24.0        # metres: higher ones among the light trees are larches
+BROAD = {"beech_a": 0.4, "beech_c": 0.2, "birch_a": 0.2, "birch_b": 0.2}    # chance of each
+TALL_BROAD = 18.0           # metres: from here on a broad tree is the slim beech of a closed wood
+BROAD_UP_TO = 24.0          # higher ones among the light trees are larches
 MISSED = 1.2                # metres: the beams of a scan rarely hit the very tip
 ROOTED = 0.4                # metres the foot stands below the ground, for slopes
 WIDTHS = (0.85, 1.25)       # no two trees of a height are equally broad
@@ -16,14 +18,15 @@ LEAN = 1.4                  # degrees, standard deviation
 
 
 def kinds(height, light, dice):
-    """Name of the model of each tree; `light` = chance of each to be a larch or a beech."""
+    """Name of the model of each tree; `light` = chance of each to be a larch or a broad-leaved one."""
     kind = np.array(GROWN)[dice.integers(0, len(GROWN), len(height))]
     kind[height < YOUNG] = "spruce_d"
     kind[height > OLD] = "spruce_c"
     if light is None:
         return kind
-    larch = (height > BEECHES_UP_TO) | (dice.random(len(height)) < 0.3)
-    return np.where(dice.random(len(height)) < light, np.where(larch, "larch", "beech"), kind)
+    larch = (height > BROAD_UP_TO) | (dice.random(len(height)) < 0.3)
+    broad = np.where(height > TALL_BROAD, "beech_b", dice.choice(list(BROAD), len(height), p=list(BROAD.values())))
+    return np.where(dice.random(len(height)) < light, np.where(larch, "larch", broad), kind)
 
 
 def write_places(folder, x, y, z, height, light=None, seed=5):

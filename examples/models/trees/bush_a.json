@@ -1,0 +1,44 @@
+{
+  "like": "beech_a.json",
+  "name": "bush_a",
+  "materials": {
+    "wood": { "gradient": [[0.13, 0.10, 0.075], [0.19, 0.15, 0.11]], "roughness": 0.95 },
+    "leaf": { "gradient": [[0.09, 0.15, 0.04], [0.18, 0.28, 0.07], [0.27, 0.38, 0.11]], "roughness": 0.8 },
+    "sunny_leaf": { "gradient": [[0.14, 0.21, 0.05], [0.27, 0.38, 0.09], [0.38, 0.48, 0.14]], "roughness": 0.8 }
+  },
+  "growths": {
+    "tree": {
+      "stems": [
+        [[0, -0.2, 0], [0.1, 0.9, 0.06], [0.3, 1.9, 0.1], [0.35, 3.0, 0.25]],
+        [[0.1, -0.2, 0.04], [0.6, 0.8, 0.2], [1.1, 1.6, 0.5], [1.4, 2.4, 0.5]],
+        [[-0.08, -0.2, 0.06], [-0.4, 0.8, 0.4], [-0.9, 1.7, 0.8], [-1.0, 2.6, 1.0]],
+        [[-0.06, -0.2, -0.05], [-0.5, 0.7, -0.4], [-1.1, 1.4, -0.7], [-1.5, 1.9, -0.8]],
+        [[0.06, -0.2, -0.08], [0.3, 0.8, -0.6], [0.5, 1.7, -1.1], [0.6, 2.5, -1.2]],
+        [[0.12, -0.2, -0.02], [0.8, 0.5, -0.2], [1.5, 0.9, -0.4]],
+        [[0, -0.2, 0.1], [0.2, 0.6, 0.8], [0.3, 1.2, 1.4]]
+      ],
+      "crown": [
+        { "at": [0.3, 2.6, 0.2], "radii": [0.8, 0.9, 0.8] },
+        { "at": [1.4, 2.0, 0.5], "radii": [0.8, 0.8, 0.7] },
+        { "at": [-1.0, 2.2, 1.0], "radii": [0.8, 0.8, 0.7] },
+        { "at": [-1.4, 1.5, -0.8], "radii": [0.8, 0.75, 0.7] },
+        { "at": [0.6, 2.0, -1.2], "radii": [0.8, 0.8, 0.7] },
+        { "at": [1.5, 0.9, -0.5], "radii": [0.65, 0.5, 0.6] },
+        { "at": [0.3, 1.0, 1.4], "radii": [0.65, 0.55, 0.6] },
+        { "at": [-0.4, 1.1, 0.2], "radii": [0.7, 0.6, 0.7] }
+      ],
+      "places": 700, "hollow": 0.35, "gaps": 0.2, "gap_size": 0.7,
+      "step": 0.12, "reach": 1.6, "clear": 0.2, "bare": 0.15, "lift": 0.25, "crooked": 0.4,
+      "radius": [0.04, 0.003], "flare": 0.3, "seed": 6
+    }
+  },
+  "parts": [
+    { "name": "limbs", "shape": { "type": "branches", "growth": "tree", "thickness": [0.018, 9], "ring": 0.25, "sides": [7, 4] } },
+    { "name": "branches", "shape": { "type": "branches", "growth": "tree", "thickness": [0.0065, 0.018], "ring": 0.3, "sides": [3, 3] } },
+    { "name": "sprays", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": [0, 0, 1], "count": 1100, "length": 0.48, "width": 0.46, "fold": 14, "angle": [65, 25], "jitter": 0.7, "round": 0.6, "seed": 5 } },
+    { "name": "far_sprays", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": 2, "sink": 0.45, "count": 240, "length": 0.85, "width": 0.95, "fold": 14, "angle": [65, 25], "jitter": 0.6, "round": 0.6, "seed": 5 } },
+    { "name": "farther_sprays", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": 2, "sink": 0.45, "count": 80, "length": 1.2, "width": 1.4, "fold": 14, "angle": [65, 25], "jitter": 0.5, "round": 0.6, "seed": 5 } },
+    { "name": "farthest_sprays", "shape": { "type": "scatter", "growth": "tree", "thickness": [0, 0.009], "element": "card", "picture": 2, "sink": 0.45, "count": 26, "length": 1.7, "width": 2.1, "fold": 14, "angle": [65, 25], "jitter": 0.4, "round": 0.6, "seed": 5 } }
+  ],
+  "bake": { "size": 256, "ao_rays": 8 }
+}

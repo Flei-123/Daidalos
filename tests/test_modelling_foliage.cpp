@@ -181,7 +181,7 @@ void test_a_recipe_like_another() {
         "parts":[{"name":"one","at":[5,0,0]},{"name":"three","like":"two"}]})", folder.path), "%s", r.err.c_str());
     std::vector<Piece> pieces;
     CHECK(build_pieces(r.recipe, pieces, &r.err), "%s", r.err.c_str());
-    CHECK(r.recipe.name == "own" && r.recipe.lod_ratios.size() == 1, "name or lods are wrong");
+    CHECK(r.recipe.name == "own" && r.recipe.lods.size() == 1, "name or lods are wrong");
     CHECK(r.recipe.materials.at("a").color.z == 1 && r.recipe.materials.at("b").color.y == 1, "the materials are not merged");
     CHECK(pieces.size() == 3, "%zu parts, expected 3", pieces.size());
     /* "two" is like "one", which this recipe has moved */

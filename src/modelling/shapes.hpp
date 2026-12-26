@@ -3,6 +3,7 @@
 #ifndef DAI_MODELLING_SHAPES_HPP
 #define DAI_MODELLING_SHAPES_HPP
 
+#include "growth.hpp"
 #include "path.hpp"
 
 #include <string>
@@ -19,6 +20,8 @@ struct ShapeContext {
     /* The parts a shape names with "on", or null. */
     const TriMesh  *ground = nullptr;
     const Json     *displace = nullptr;   /* noise layers, for field shapes */
+    const Growths  *growths = nullptr;    /* of the recipe, for shapes that name one with "growth" */
+    int             pictures = 1;         /* in the cutout material of the shape */
 };
 
 using ShapeBuilder = bool (*)(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
@@ -38,6 +41,7 @@ bool build_cushion(const Json &spec, const ShapeContext &ctx, TriMesh &out, std:
 bool build_drape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_plate(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_branches(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_fur(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 
 /* Turns a polygon shape into triangles after running spec["modifiers"]

@@ -189,7 +189,7 @@ void test_no_level_loses_a_surface() {
     CHECK(model_of(kGlass, model, &err), "%s", err.c_str());
     for (const Level &level : model.lods)
         for (const Surface &s : level.surfaces)
-            CHECK(s.mesh.triangle_count() > 0, "%s has no triangles at ratio %.2f", s.name.c_str(), level.ratio);
+            CHECK(s.mesh.triangle_count() > 0, "%s has no triangles at ratio %.2f", s.name.c_str(), level.step.ratio);
 }
 
 } // namespace

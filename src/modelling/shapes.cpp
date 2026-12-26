@@ -15,6 +15,7 @@ const ShapeEntry kShapes[] = {
     { "lathe", build_lathe },      { "sdf", build_sdf },           { "body", build_body },
     { "membrane", build_membrane }, { "scatter", build_scatter },     { "cushion", build_cushion },
     { "drape", build_drape },       { "plate", build_plate },           { "fur", build_fur },
+    { "branches", build_branches },
 };
 
 } // namespace

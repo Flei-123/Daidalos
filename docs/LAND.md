@@ -9,7 +9,7 @@ dai scene.add project=P name=Valley kind=terrain size='[4000,0,0]' \
   props='{"terrain.heights":"land/heights.png","terrain.low":-40,"terrain.high":1200}'
 dai scene.add project=P name=Lake kind=water position='[0,2,0]'
 dai scene.add project=P name=Forest kind=scatter \
-  props='{"node.asset":"models/conifer.glb","scatter.density":300,"scatter.slope":35,"scatter.high":900}'
+  props='{"node.asset":"models/spruce_a.glb","scatter.density":300,"scatter.slope":35,"scatter.high":900}'
 ```
 
 In the scene file:

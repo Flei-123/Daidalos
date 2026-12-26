@@ -10,14 +10,13 @@ builds one, `model.render` shows it.
 | `coupe.json` | a fastback of our own design | `hull` bodies, a hollow cabin behind glass, trim and panel gaps laid on the body |
 | `dragon.json` | winged, four legs; clips `flap`, `glide` | skeleton, muscles, scales along paths, wing skin on its arm |
 | `explorer.json` | figure in a work suit; clips `walk`, `idle` | the same blocks on two legs, `cycle` and `twin_phase` |
-| `conifer.json` | a spruce | `spiral`, `like`, scattered needles |
 | `mossy_rock.json` | a boulder | displacement, moss by slope |
 
 `textures/` holds the `.daitex` surfaces they share. `tests/test_modelling_forms.cpp`
 builds every recipe here and in the folders below, and refuses open or flipped
 meshes: a new recipe is covered as soon as it lies there.
 
-- `trees/`: five spruces, each bare and with snow, a larch, a beech and a bush.
+- `trees/`: spruces, a larch, beeches, birches, bushes, dead wood, reeds and high grass, for summer and with snow.
 - `lake/`: what stands and floats at the lake: the glass X, a rowing boat, shore rocks.
 - `park/`: the mascot of the amusement park and a tall variant of it, both with a face and clips.
 - `room/`: what furnishes a living room.

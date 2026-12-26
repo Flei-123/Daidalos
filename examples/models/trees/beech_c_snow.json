@@ -1,0 +1,5 @@
+{
+  "like": "beech_a_snow.json",
+  "name": "beech_c_snow",
+  "growths": { "tree": { "like": "beech_c.json" } }
+}

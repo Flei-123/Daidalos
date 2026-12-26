@@ -83,47 +83,85 @@ bool baked_surface(const Recipe &recipe, const std::vector<Piece> &pieces, const
     return true;
 }
 
-bool own_surface(const Recipe &recipe, const Material &m, TriMesh &&mesh, Surface &out, std::string *err) {
-    out.name = m.name;
-    out.mesh = std::move(mesh);
+bool dress(const Recipe &recipe, const Material &m, Surface &out, std::string *err) {
     out.roughness = m.roughness;
     out.metallic = m.metallic;
     out.emissive = m.emissive;
     out.transparency = m.transparency;
     out.translucency = m.translucency;
-    if (!m.cutout) { out.maps = ramp_maps(m); return true; }
+    if (!m.cut()) { out.maps = ramp_maps(m); return true; }
     out.cutoff = kCutoff;
     return photograph(recipe, m, out.maps, err);
 }
 
-/* Gradients and cutouts: one draw call per material. */
-bool unbaked_surfaces(const Recipe &recipe, const std::vector<Piece> &pieces, Model &out, std::string *err) {
-    std::map<std::string, std::pair<const Material *, TriMesh>> groups;
+/* What is drawn with one gradient or cutout: one draw call. */
+struct Group {
+    const Material       *material = nullptr;
+    TriMesh               thinned;      /* in every level, with fewer triangles from one to the next */
+    std::vector<TriMesh>  authored;     /* per level, the parts that name theirs */
+};
+
+using Groups = std::map<std::string, Group>;
+
+Groups unbaked_groups(const std::vector<Piece> &pieces, size_t levels) {
+    Groups groups;
     for (const Piece &p : pieces) {
         if (p.material->baked()) continue;
-        auto &group = groups[p.material->name];
-        group.first = p.material;
-        append(group.second, with_ramp_uv(p.low, *p.material));
+        Group &group = groups[p.material->name];
+        group.material = p.material;
+        group.authored.resize(levels);
+        const TriMesh mesh = with_ramp_uv(p.low, *p.material);
+        if (!p.authored()) { append(group.thinned, mesh); continue; }
+        for (size_t level = 0; level < levels; ++level)
+            if (p.in_level(static_cast<int>(level))) append(group.authored[level], mesh);
     }
-    for (auto &entry : groups) {
-        Surface s;
-        if (!own_surface(recipe, *entry.second.first, std::move(entry.second.second), s, err)) return false;
+    return groups;
+}
+
+TriMesh coarser_by(const TriMesh &full, double ratio) {
+    return coarser(full, std::max<size_t>(4, std::llround(full.triangle_count() * ratio)));
+}
+
+/* The renderer draws a stand-in for a surface without triangles; this one is not seen. */
+TriMesh nothing_to_see() {
+    TriMesh m;
+    m.pos.assign(3, v3(0, 0, 0));
+    m.nrm.assign(3, v3(0, 1, 0));
+    m.uv.assign(3, Uv{ { 0, 0 } });
+    m.idx = { 0, 1, 2 };
+    return m;
+}
+
+Surface group_surface(const Group &group, size_t level, double ratio) {
+    Surface out;
+    out.name = group.material->name;
+    if (!group.thinned.empty()) out.mesh = level ? coarser_by(group.thinned, ratio) : group.thinned;
+    append(out.mesh, group.authored[level]);
+    if (out.mesh.empty()) out.mesh = nothing_to_see();
+    return out;
+}
+
+bool unbaked_surfaces(const Recipe &recipe, const Groups &groups, Model &out, std::string *err) {
+    for (const auto &entry : groups) {
+        Surface s = group_surface(entry.second, 0, 1);
+        if (!dress(recipe, *entry.second.material, s, err)) return false;
         out.surfaces.push_back(std::move(s));
     }
     return true;
 }
 
-void build_lods(const std::vector<double> &ratios, Model &out) {
-    for (double ratio : ratios) {
+/* Same order as the full surfaces: the baked one, if any, then the groups. */
+void build_lods(const Recipe &recipe, const Groups &groups, Model &out) {
+    for (size_t i = 0; i < recipe.lods.size(); ++i) {
         Level level;
-        level.ratio = ratio;
-        for (const Surface &full : out.surfaces) {
+        level.step = recipe.lods[i];
+        if (out.surfaces.size() > groups.size()) {
             Surface s;
-            s.name = full.name;
-            const size_t target = std::max<size_t>(4, std::llround(full.mesh.triangle_count() * ratio));
-            s.mesh = coarser(full.mesh, target);
+            s.name = out.surfaces[0].name;
+            s.mesh = coarser_by(out.surfaces[0].mesh, level.step.ratio);
             level.surfaces.push_back(std::move(s));
         }
+        for (const auto &entry : groups) level.surfaces.push_back(group_surface(entry.second, i + 1, level.step.ratio));
         out.lods.push_back(std::move(level));
     }
 }
@@ -136,11 +174,12 @@ bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std:
     TriMesh everything;
     for (const Piece &p : pieces)
         /* glass darkens nothing behind it; fur would blacken the skin it lies on */
-        if (p.material->transparency <= 0 && !p.fur && p.shades) append(everything, p.low);
+        if (p.material->transparency <= 0 && !p.fur && p.shades && p.in_level(0)) append(everything, p.low);
     const Bvh occluders(everything);
     if (!baked_surface(recipe, pieces, occluders, out, err)) return false;
-    if (!unbaked_surfaces(recipe, pieces, out, err)) return false;
-    build_lods(recipe.lod_ratios, out);
+    const Groups groups = unbaked_groups(pieces, recipe.lods.size() + 1);
+    if (!unbaked_surfaces(recipe, groups, out, err)) return false;
+    build_lods(recipe, groups, out);
     return true;
 }
 

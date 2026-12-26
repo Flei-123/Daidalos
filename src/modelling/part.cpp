@@ -21,8 +21,10 @@ const double kCrease = 50;
 const double kGoldenDegrees = 137.50776405003785;
 
 /* Copies arranged around the Y axis, climbing and shrinking: branches of a
- * conifer, petals, spiral stairs of any part. */
-TriMesh spiral(const TriMesh &source, const Json &spec) {
+ * conifer, petals, spiral stairs of any part. Of those `share` are there, each at
+ * its height among all, but turned as if the others had never been: leaving out
+ * every so many of a spiral leaves whole sides bare. */
+TriMesh spiral(const TriMesh &source, const Json &spec, double share) {
     const int count = std::max(1, std::min(2000, integer(spec, "count", 8)));
     double y0 = 0, y1 = 0, s0 = 1, s1 = 1, p0 = 0, p1 = 0, r0 = 0, r1 = 0;
     range(spec, "height", &y0, &y1);
@@ -32,11 +34,13 @@ TriMesh spiral(const TriMesh &source, const Json &spec) {
     const double step = number(spec, "angle_step", kGoldenDegrees), jitter = number(spec, "jitter", 0);
     const uint32_t seed = static_cast<uint32_t>(integer(spec, "seed", 1));
     TriMesh out;
+    int turn = 0;
     for (int i = 0; i < count; ++i) {
+        if (std::floor((i + 1) * share) == std::floor(i * share)) continue;
         const double t = count > 1 ? static_cast<double>(i) / (count - 1) : 0;
         auto rnd = [&](int k) { return (hash01(hash3(i, k, 3, seed)) * 2 - 1) * jitter; };
         const double size = (s0 + (s1 - s0) * t) * (1 + 0.25 * rnd(1));
-        const double yaw = i * step + 30 * rnd(2);
+        const double yaw = turn++ * step + 30 * rnd(2);
         TriMesh copy = source;
         transform(copy, v3(0, 0, 0), v3(p0 + (p1 - p0) * t + 12 * rnd(3), 0, 0), v3(size, size, size));
         const V3 offset = rotate_euler(v3(0, y0 + (y1 - y0) * t + 0.08 * rnd(4), r0 + (r1 - r0) * t),
@@ -106,6 +110,21 @@ bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::strin
     return true;
 }
 
+/* An atlas is baked for the model at its finest, so its parts are in every level. */
+bool read_levels(const Json &part, const Recipe &recipe, Piece &piece, std::string *err) {
+    const Json *levels = part.get("levels");
+    if (!levels) return true;
+    const int coarsest = static_cast<int>(recipe.lods.size());
+    double first = 0, last = coarsest;
+    range(part, "levels", &first, &last);
+    if (first < 0 || last < first || last > coarsest)
+        return fail(err, piece.part + ": \"levels\" is [first, last] of 0.." + std::to_string(coarsest));
+    if (piece.material->baked()) return fail(err, piece.part + ": \"levels\" needs a gradient or cutout material");
+    piece.first_level = static_cast<int>(first);
+    piece.last_level = static_cast<int>(last);
+    return true;
+}
+
 const Json *displacement_of(const Json &shape, const Json &part) {
     const Json *layers = shape.get("displace") ? shape.get("displace") : part.get("displace");
     return layers && layers->size() ? layers : nullptr;
@@ -121,7 +140,7 @@ bool place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk, 
     for (const Json *spec : { &shape, &part })
         transform(m, vector3(*spec, "at", v3(0, 0, 0)), vector3(*spec, "rotate", v3(0, 0, 0)),
                   vector3(*spec, "scale", v3(1, 1, 1)));
-    if (const Json *s = part.get("spiral")) m = spiral(m, *s);
+    if (const Json *s = part.get("spiral")) m = spiral(m, *s, number(part, "keep", 1));
     const Json *list = part.get("copies");
     if (list && list->size() && !copies(m, *list, err)) return false;
     if (flag(part, "mirror", false)) append(m, mirrored(m, sk));
@@ -142,7 +161,9 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     if (found == recipe.materials.end()) return fail(err, piece.part + ": unknown material " + material);
     piece.material = &found->second;
     piece.fur = text(shape, "type") == "fur";
-    const ShapeContext ctx{ recipe.skeleton, below.surface, below.ground, displacement_of(shape, part) };
+    if (!read_levels(part, recipe, piece, err)) return false;
+    const ShapeContext ctx{ recipe.skeleton, below.surface, below.ground, displacement_of(shape, part), &recipe.growths,
+                            static_cast<int>(std::max<size_t>(1, piece.material->pictures.size())) };
     if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
     if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
     if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;
@@ -189,7 +210,7 @@ bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *er
             if (!ground_of(*shape, out, ground, err)) return false;
             Piece piece;
             if (!build_piece(recipe, part, *shape, { surface.get(), &ground }, piece, err)) return false;
-            append(so_far, piece.high);
+            if (piece.in_level(0)) append(so_far, piece.high);
             out.push_back(std::move(piece));
         }
     }

@@ -27,6 +27,9 @@ struct Settings {
     bool   flat = false;    /* left and right of the path in turn, level with it */
     bool   lying = false;   /* flat on the ground, pointing anywhere */
     double stray = 0;       /* metres the base may be from the path, level */
+    double sink = 0;        /* share of its length an element begins behind the path */
+    double round = 0;       /* 1 = lit like the rounded whole they make up, not one by one */
+    std::vector<PictureCell> pictures;
 };
 
 bool read_settings(const Json &spec, Settings &s, std::string *err) {
@@ -51,6 +54,8 @@ bool read_settings(const Json &spec, Settings &s, std::string *err) {
     s.flat = flag(spec, "flat", false);
     s.lying = flag(spec, "lying", false);
     s.stray = number(spec, "stray", 0);
+    s.sink = number(spec, "sink", 0);
+    s.round = std::max(0.0, std::min(1.0, number(spec, "round", 0)));
     range(spec, "scale", &s.scale0, &s.scale1);
     range(spec, "angle", &s.angle0, &s.angle1);
     if (spec.get("direction")) {
@@ -96,6 +101,7 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
     e.rows = s.rows;
     e.bend = s.bend * (1 + s.jitter * rnd(4));
     e.fold = s.fold;
+    e.picture = s.pictures[hash3(i, 10, 7, seed) % s.pictures.size()];
     e.shade = hash01(hash3(i, 9, 7, seed));
     const V3 up = std::fabs(tangent.y) > 0.95 ? v3(1, 0, 0) : v3(0, 1, 0);
     const V3 a = normalise(cross(tangent, up)), b = cross(a, tangent);
@@ -110,25 +116,69 @@ Element place(const Path &path, const Placement &at, const Settings &s, uint32_t
         e.dir = normalise(add(mul(tangent, std::cos(angle)), mul(around, std::sin(angle))));
     }
     e.dir = normalise(add(e.dir, v3(0, -s.droop, 0)));
+    e.base = sub(e.base, mul(e.dir, s.sink * e.length));
     const V3 ref = std::fabs(e.dir.y) > 0.95 ? v3(1, 0, 0) : v3(0, 1, 0);
     e.side = normalise(cross(e.dir, ref));
+    /* cards that all stand up would all look the same way, and be a line from beside */
+    if (s.card && s.fixed_direction) e.side = add(mul(e.side, std::cos(roll)), mul(cross(e.dir, e.side), std::sin(roll)));
     return e;
 }
 
-} // namespace
+/* Away from the middle of the part of the crown a point belongs to. */
+V3 outwards(V3 p, const std::vector<CrownBall> &crown) {
+    double nearest = 1e30;
+    V3 way = v3(0, 1, 0);
+    for (const CrownBall &b : crown) {
+        const V3 d = sub(p, b.at), inside = v3(d.x / b.radii.x, d.y / b.radii.y, d.z / b.radii.z);
+        if (length(inside) >= nearest) continue;
+        nearest = length(inside);
+        way = v3(inside.x / b.radii.x, inside.y / b.radii.y, inside.z / b.radii.z);
+    }
+    return normalise(way);
+}
 
-bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
-    Settings s;
-    if (!read_settings(spec, s, err)) return false;
-    std::vector<Path> paths;
+CrownBall ball_around(const TriMesh &m) {
+    V3 lo, hi;
+    bounds(m, &lo, &hi);
+    const V3 half = mul(sub(hi, lo), 0.5);
+    return { add(lo, half), v3(std::max(half.x, 1e-3), std::max(half.y, 1e-3), std::max(half.z, 1e-3)) };
+}
+
+/* Single leaves face any way, and a crown of them glitters; the eye wants to see light and shade of the whole. */
+void light_as_a_whole(TriMesh &m, const Growth *growth, double share) {
+    if (share <= 0 || m.empty()) return;
+    const std::vector<CrownBall> crown = growth && !growth->crown.empty() ? growth->crown : std::vector<CrownBall>{ ball_around(m) };
+    for (size_t i = 0; i < m.pos.size(); ++i) m.nrm[i] = normalise(lerp(m.nrm[i], outwards(m.pos[i], crown), share));
+}
+
+/* Listed ones, or the branches of a growth, as thin as "thickness" says. */
+bool read_paths(const Json &spec, const ShapeContext &ctx, const Growth *growth, std::vector<Path> &out, std::string *err) {
+    if (growth) {
+        double lo = 0, hi = 1e9;
+        range(spec, "thickness", &lo, &hi);
+        out = stretches(*growth, lo, hi);
+        return !out.empty() || fail(err, "no branch has a \"thickness\" inside this range");
+    }
     const Json *list = spec.get("paths");
     const size_t n = list ? list->size() : 1;
     for (size_t i = 0; i < n; ++i) {
         Path p;
         if (!read_path(list ? list->at(i) : spec.get("path"), ctx.skeleton, p, err)) return false;
         p.smooth = flag(spec, "smooth", true);
-        paths.push_back(p);
+        out.push_back(p);
     }
+    return true;
+}
+
+} // namespace
+
+bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err) {
+    Settings s;
+    if (!read_settings(spec, s, err) || !read_picture_choice(spec, ctx.pictures, s.pictures, err)) return false;
+    const Growth *growth = nullptr;
+    if (spec.get("growth") && !(growth = growth_of(spec, ctx.growths, err))) return false;
+    std::vector<Path> paths;
+    if (!read_paths(spec, ctx, growth, paths, err)) return false;
     bool skinned = false;
     for (const Path &p : paths)
         for (int j : p.joints) skinned = skinned || j >= 0;
@@ -154,6 +204,7 @@ bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std:
         emit(out, e, skinned ? &w : nullptr);
     }
     compute_normals(out, 40);
+    light_as_a_whole(out, growth, s.round);
     return true;
 }
 

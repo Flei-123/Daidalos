@@ -81,6 +81,17 @@ bool read_layer(const Json &j, const Skeleton &skeleton, TextureCache &textures,
     return read_mask(j.get("mask"), skeleton, l.mask, err);
 }
 
+bool read_pictures(const Json &cutout, std::vector<const Json *> &out) {
+    const Json *several = cutout.get("pictures");
+    const size_t count = several ? several->size() : 1;
+    for (size_t i = 0; i < count; ++i) {
+        const Json *parts = (several ? *several->at(i) : cutout).get("parts");
+        if (!parts || !parts->size()) return false;
+        out.push_back(parts);
+    }
+    return count > 0;
+}
+
 bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textures, Material &m, std::string *err) {
     m.color = vector3(j, "color", m.color);
     m.roughness = number(j, "roughness", m.roughness);
@@ -89,10 +100,11 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
     const Json *ramp = j.get("gradient");
     for (size_t i = 0; ramp && i < ramp->size(); ++i) m.gradient.push_back(vector3(ramp->at(i), m.color));
     if (const Json *cutout = j.get("cutout")) {
-        m.cutout = cutout->get("parts");
+        if (!read_pictures(*cutout, m.pictures))
+            return fail(err, "material " + m.name + ": a \"cutout\" has \"parts\", or \"pictures\" with \"parts\" each");
         m.cutout_size = integer(*cutout, "size", m.cutout_size);
-        if (!m.cutout || !m.cutout->size() || m.cutout_size < 16 || m.cutout_size > 2048)
-            return fail(err, "material " + m.name + ": a \"cutout\" has \"parts\" and a \"size\" of 16..2048");
+        if (m.cutout_size < 16 || m.cutout_size > 2048)
+            return fail(err, "material " + m.name + ": the \"size\" of a \"cutout\" is 16..2048");
         if (!m.gradient.empty()) return fail(err, "material " + m.name + ": \"cutout\" or \"gradient\", not both");
     }
     /* baked materials share one atlas and one glTF material, whose emissive
@@ -109,7 +121,7 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
         return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
     m.translucency = number(j, "translucency", 0);
     if (m.translucency < 0 || m.translucency > 1) return fail(err, "material " + m.name + ": \"translucency\" is 0..1");
-    if (m.gradient.empty() && !m.cutout && m.translucency > 0)
+    if (m.gradient.empty() && !m.cut() && m.translucency > 0)
         return fail(err, "material " + m.name + ": \"translucency\" belongs to \"gradient\" and \"cutout\" materials");
     const Json *layers = j.get("layers");
     for (size_t i = 0; layers && i < layers->size(); ++i) {

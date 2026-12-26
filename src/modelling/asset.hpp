@@ -6,6 +6,7 @@
 #include "bake.hpp"
 #include "check.hpp"
 #include "clips.hpp"
+#include "growth.hpp"
 #include "recipe_like.hpp"
 
 #include <map>
@@ -14,18 +15,27 @@
 
 namespace daimodel {
 
+/* When a coarser version takes over, and how coarse it is. */
+struct LevelStep {
+    double ratio = 1;     /* of the full triangle count */
+    double screen = 0;    /* once the model covers less than this of the view height */
+};
+
 struct Recipe {
     std::string                     name = "model";
     Skeleton                        skeleton;
     std::map<std::string, Material> materials;
     std::vector<Clip>               clips;
+    Growths                         growths;             /* branches that parts name */
     std::shared_ptr<RecipeSources>  sources;             /* what `parts` may point into */
     const Json                     *parts = nullptr;
     int                             texture_size = 1024;
     int                             ao_rays = 16;
-    std::vector<double>             lod_ratios;
+    std::vector<LevelStep>          lods;
     double                          scale = 1, raise = 0; /* of the finished model; raised first */
 };
+
+const int kEveryLevel = 99;
 
 /* One shape of one part, with its material. */
 struct Piece {
@@ -38,6 +48,11 @@ struct Piece {
     int              soften = 6;  /* rounds of evening out its skin weights */
     bool             fur = false;
     bool             shades = true; /* darkens what lies next to it in the bind pose */
+    int              first_level = 0, last_level = kEveryLevel;   /* of detail it is drawn in */
+
+    /* Drawn as it is in the levels it names, instead of being thinned out for the coarser ones. */
+    bool authored() const { return first_level > 0 || last_level < kEveryLevel; }
+    bool in_level(int level) const { return level >= first_level && level <= last_level; }
 };
 
 /* One draw call of the finished model. */
@@ -54,7 +69,7 @@ struct Surface {
 
 /* The model again with fewer triangles; textures come from the full one. */
 struct Level {
-    double               ratio = 1;   /* of the full triangle count */
+    LevelStep            step;
     std::vector<Surface> surfaces;    /* same order as Model::surfaces */
 };
 
