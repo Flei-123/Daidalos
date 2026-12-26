@@ -30,7 +30,7 @@
     { "id": "packed", "type": "mix", "in": "snow", "in_b": "pressed", "fac": "tracks" },
     { "id": "tar", "type": "const", "rgb": [ 0.045, 0.047, 0.052 ] },
     { "id": "colour", "type": "mix", "in": "packed", "in_b": "tar", "fac": "thaw" },
-    { "id": "rough", "type": "levels", "in": "tracks", "params": { "out_min": 0.78, "out_max": 0.36 } }
+    { "id": "rough", "type": "levels", "in": "tracks", "params": { "out_min": 0.78, "out_max": 0.58 } }
   ],
 
   "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "height" }

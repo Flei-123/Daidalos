@@ -35,7 +35,7 @@ def keys(wakes, on, off):
 
 def wake(node, wakes):
     if "light" in node:
-        return "  %s.light.intensity ease=hold %s\n" % (node["name"], keys(wakes, node["lpower"], 0))
+        return "  %s.light.enabled ease=hold %s\n" % (node["name"], keys(wakes, 1, 0))
     return "  %s.material ease=hold %s\n" % (node["name"], keys(wakes, "bulb.daimat", "bulb_off.daimat"))
 
 
