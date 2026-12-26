@@ -38,9 +38,15 @@ function move(state) {
     kit.clip(model, clip, { speed: pace / CLIP_SPEED[clip] });
 }
 
+function face(target) {
+    var p = node.getPos(self), t = node.getPos(target);
+    kit.turn(self, Math.atan2(p[0] - t[0], p[2] - t[2]), 0);
+}
+
 function wait() {
     if (kit.goTo(self, scene.find("Threshold"), { speed: speed, reach: 0.4 }) === "going") return move("patrol");
     kit.halt(self);
+    face(scene.find("Player"));
     kit.clip(model, "listen");
     if (kit.usable(self, { text: "@use.giveBack", needs: "whistle" }) !== "used") return;
     kit.take("whistle");

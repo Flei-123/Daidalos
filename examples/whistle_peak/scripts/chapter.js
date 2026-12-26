@@ -22,12 +22,13 @@ var SCENES = {
         { until: "+generator running", text: "@goal.generator", tilly: ["wave", "@tilly.coaster"] },
         { until: "+coaster power", text: "@goal.breaker", tilly: ["proud", "@tilly.power"] },
         { until: "", text: "@goal.ride", tilly: ["happy", "@tilly.ride"] }] },
-    "scenes/station.daidalos": { end: "", steps: [
+    "scenes/station.daidalos": { end: "Microphone", steps: [
         { until: "tunnel", text: "@goal.tunnel" },
         { until: "station", text: "@goal.run", tilly: ["startled", "@tilly.run"] },
         { until: "+studio key", text: "@goal.key", tilly: ["curious", ""] },
-        { until: "whistle given", text: "@goal.whistle", tilly: ["sulk", "@tilly.please"] },
-        { until: "", text: "" }] }
+        { until: "studio", text: "@goal.whistle", tilly: ["sulk", "@tilly.please"] },
+        { until: "whistle given", text: "@goal.whistle", decides: true },
+        { until: "", text: "", decides: true }] }
 };
 var shown = -1;
 
@@ -40,7 +41,7 @@ function reached(until) { return until[0] === "+" ? kit.has(until.slice(1)) : un
 function frame() {
     var here = SCENES[game.scene()], step = 0;
     while (step < here.steps.length - 1 && reached(here.steps[step].until)) step++;
-    kit.goal(scene.find(here.end || decision), here.steps[step].text);
+    kit.goal(scene.find(here.steps[step].decides ? decision : here.end), here.steps[step].text);
     if (step === shown) return;
     shown = step;
     var tilly = here.steps[step].tilly;

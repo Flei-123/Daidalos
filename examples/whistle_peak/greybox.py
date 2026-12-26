@@ -20,6 +20,8 @@ BODY = [0.5, 0.4, 0.5]                  # a capsule, 0.9 m with its ends: no hig
 STAND = 0.45                            # its origin above the floor
 EYES = 1.1
 THICK = 0.3
+UPRIGHT = 40             # rigidbody.freeze: does not tip over x and z
+LOWEST = -0.85           # the bulbs in the middle of a garland
 GARLAND = 12.0                          # metres of the model
 
 
@@ -147,7 +149,7 @@ class Place(ProjectBuilder):
         self.model(name + "Cable", "park_kit/garland_street", middle, turn, scale, part="cable")
         self.lit(name, "garland_street", [0, 0, 0], turn, scale)
         if lamp:
-            self.add(name + "Lamp", kind="light", position=[0, -1.3, 0], intensity=11, range=17, parent=name,
+            self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=11, range=17, parent=name,
                      props={"light.color": WARM})
 
     def lit(self, group, model, offset, turn=0, scale=1.0, part="bulb", number=0):
@@ -192,7 +194,8 @@ class Place(ProjectBuilder):
         """The other one. Its body is a post the walls stop; what is seen hangs below it."""
         self.models(["park/parade"])
         self.add("Parade", kind="capsule", size=[0.7, 1.2, 0.7], position=[position[0], 0.95, position[1]],
-                 rotation=[0, facing, 0], motion="dynamic", script=attach("parade.js", **values), props={"renderer.enabled": 0})
+                 rotation=[0, facing, 0], motion="dynamic", script=attach("parade.js", **values),
+                 props={"renderer.enabled": 0, "rigidbody.freeze": UPRIGHT})
         self.add("ParadeModel", kind="empty", position=[0, -0.95, 0], rotation=[0, 180, 0], parent="Parade",
                  props={"node.asset": "models/parade.glb", "renderer.enabled": 1})
         self.add("ParadeLamp", kind="light", position=[0, 1.2, -0.5], intensity=1.2, range=5, parent="Parade",

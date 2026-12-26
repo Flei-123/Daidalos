@@ -69,6 +69,16 @@ const MapSlot MAP_SLOTS[] = {
     { "detail_map", &dai_matfile::detail_map },
 };
 
+struct Tint {
+    const char *key;
+    dai_vec3 dai_matfile::*color;
+};
+
+const Tint TINTS[] = {
+    { "color", &dai_matfile::color },
+    { "emissive_color", &dai_matfile::emissive_color },
+};
+
 // A number with its limits, or a switch. Clamped on the way in, not at every
 // use: a negative roughness reaching the renderer is a NaN three functions
 // later.
@@ -113,14 +123,15 @@ void read_field(const Field &f, const char *text, dai_matfile *m) {
     m->*(f.on) = v != 0.0f;
 }
 
+void read_tint(const char *text, dai_vec3 *c) {
+    parse_floats(text, &c->x, 3);
+    for (float *v : { &c->x, &c->y, &c->z }) *v = clamped(*v, 0.0f, 1.0f);
+}
+
 // A key nobody knows is from a newer editor. Skipped, not refused: a file that
 // will not open is worse than a field that is not understood.
 void read_line(const std::string &key, const char *rest, dai_matfile *m) {
-    if (key == "color") {
-        parse_floats(rest, &m->color.x, 3);
-        for (float *v : { &m->color.x, &m->color.y, &m->color.z }) *v = clamped(*v, 0.0f, 1.0f);
-        return;
-    }
+    for (const Tint &tint : TINTS) if (key == tint.key) read_tint(rest, &(m->*(tint.color)));
     for (const MapSlot &slot : MAP_SLOTS)
         if (key == slot.key) std::snprintf(m->*(slot.path), DAI_MATFILE_PATH, "%s", rest_of_line(rest).c_str());
     for (const Field &f : SURFACE_FIELDS) if (key == f.key) read_field(f, rest, m);
@@ -136,13 +147,17 @@ void write_fields(const Field (&fields)[N], const dai_matfile &m, const dai_matf
     }
 }
 
+bool same(const dai_vec3 &a, const dai_vec3 &b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+
 // With `standard` only what differs from it, which keeps the files short and an
 // existing project's diff empty; without it every key.
 std::string file_text(const dai_matfile &m, const dai_matfile *standard) {
     std::string text = std::string(MAGIC) + " " + std::to_string(FORMAT_VERSION) + "\n";
-    const dai_vec3 c = m.color;
-    if (!standard || c.x != standard->color.x || c.y != standard->color.y || c.z != standard->color.z)
-        text += "color " + fstr(c.x) + " " + fstr(c.y) + " " + fstr(c.z) + "\n";
+    for (const Tint &tint : TINTS) {
+        const dai_vec3 c = m.*(tint.color);
+        if (standard && same(c, standard->*(tint.color))) continue;
+        text += std::string(tint.key) + " " + fstr(c.x) + " " + fstr(c.y) + " " + fstr(c.z) + "\n";
+    }
     write_fields(SURFACE_FIELDS, m, standard, &text);
     for (const MapSlot &slot : MAP_SLOTS)
         if (!standard || (m.*(slot.path))[0]) text += std::string(slot.key) + " " + m.*(slot.path) + "\n";
@@ -165,6 +180,7 @@ dai_matfile dai_matfile_default(void) {
     dai_matfile m{};
     m.color = dai_vec3{ 0.8f, 0.8f, 0.8f };
     m.roughness = 0.5f;
+    m.emissive_color = dai_vec3{ 1.0f, 1.0f, 1.0f };
     m.normal_strength = 1.0f;
     m.triplanar_scale = 1.0f;   /* one repeat per metre */
     m.triplanar_blend = 4.0f;

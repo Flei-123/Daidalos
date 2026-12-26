@@ -163,8 +163,9 @@ Hands PlaytestBot::go(const Body &body, const Advice &advice) {
 
 Hands PlaytestBot::deal_with(const Body &body, const Advice &advice) {
     const float distance = ground_distance(body.from, body.target);
-    no_closer_ = distance < closest_ - 0.05f ? 0 : no_closer_ + 1;
-    closest_ = std::fmin(closest_, distance);
+    const bool gained = distance < closest_ - 0.05f;        // since the last gain: one tick of a slow walk is less
+    no_closer_ = gained ? 0 : no_closer_ + 1;
+    if (gained) closest_ = distance;
     const bool stalled = no_closer_ > NO_CLOSER_TICKS && distance < NEAR_ENOUGH;
     if (errand_.use && !errand_.thing.tune.empty() && distance < errand_.thing.range * TUNE_DISTANCE) return play_tune();
     if (errand_.use && errand_.thing.tune.empty() && (distance < USE_DISTANCE || stalled)) return press(body);

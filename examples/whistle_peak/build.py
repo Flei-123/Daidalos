@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the amusement park Whistle Peak as a grey-box: four scenes, playable to the end.
+"""Builds the amusement park Whistle Peak: four scenes, playable to the end, the first two places dressed.
 
     examples/whistle_peak/build.py [OUT]              default: examples/whistle_peak/project
     DAI_BIN=...                                       another build of `dai`
@@ -12,15 +12,17 @@ import place_lake
 import place_park
 import place_station
 import place_theatre
+import walk_film
 from greybox import HERE
 from project_builder import RECIPES
 
 PLACES = [place_park, place_theatre, place_lake, place_station]
-GLOWING = {"bulb": ([1, 0.58, 0.24], 9), "bulb_off": ([0.42, 0.38, 0.31], 0), "headlight": ([1, 0.95, 0.8], 30)}
+# What it reflects and shines in, and how strongly it shines.
+GLOWING = {"bulb": ([1, 0.36, 0.07], 2.4), "bulb_off": ([0.42, 0.38, 0.31], 0), "headlight": ([1, 0.95, 0.8], 30)}
 # Tiling grounds: name of the material, graph of examples/models/park_kit/textures.
 GROUNDS = {"snow": "snow", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards"}
 SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "engine", "rpm": 900, "length": 3}}
-BUDGET = '{ "triangles": 400000, "draw_calls": 700, "texture_mb": 256, "gpu_ms": 8 }\n'
+BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 640, "gpu_ms": 8 }\n'
 
 
 def write_shared(project):
@@ -31,7 +33,7 @@ def write_shared(project):
     shutil.copytree(os.path.join(HERE, "texts"), os.path.join(assets, "Strings"), dirs_exist_ok=True)
     for name, (color, brightness) in GLOWING.items():
         with open(os.path.join(assets, name + ".daimat"), "w") as f:
-            f.write("daidalos-material 1\ncolor %g %g %g\nemissive %g\n" % (*color, brightness))
+            f.write("daidalos-material 1\ncolor %g %g %g\nemissive_color %g %g %g\nemissive %g\n" % (*color, *color, brightness))
     os.makedirs(os.path.join(project, "settings"), exist_ok=True)
     with open(os.path.join(project, "settings", "project.txt"), "w") as f:
         f.write("daidalos-project-settings 1\napp-name Whistle Peak\nlanguage en\ndefault-scene scenes/park.daidalos\n")
@@ -73,6 +75,7 @@ def build(out, sounds=True):
         with open(os.path.join(out, scene.scene.replace(".daidalos", ".budget.json")), "w") as f:
             f.write(BUDGET)
         scene.stop()
+    walk_film.write_film(out)
 
 
 if __name__ == "__main__":

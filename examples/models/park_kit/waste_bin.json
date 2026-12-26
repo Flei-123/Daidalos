@@ -8,6 +8,5 @@
     { "name": "word", "material": "trim", "shape": { "type": "text", "font": "../fonts/OleoScript-Bold.ttf", "text": "Danke!", "height": 0.09, "depth": 0.01, "at": [0, 0.5, 0.232]}},
     { "name": "snow", "material": "snow", "shape": { "type": "sdf", "cell": 0.03, "blend": 0.04, "nodes": [{ "shape": "ellipsoid", "at": [0, 0.84, 0], "radii": [0.23, 0.13, 0.23]}, { "shape": "ellipsoid", "at": [0, 0, 0], "radii": [0.42, 0.12, 0.4]}], "triangles": 260, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.015, "octaves": 3, "seed": 3}]}}
   ],
-  "bake": { "size": 512, "ao_rays": 12},
-  "lods": [0.4, 0.15]
+  "bake": { "size": 512, "ao_rays": 12}
 }

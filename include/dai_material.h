@@ -67,6 +67,7 @@ typedef struct dai_matfile {
                               when it grows one; stored so a file written
                               today does not need rewriting then            */
     float    emissive;     /* 0 = not a light source                         */
+    dai_vec3 emissive_color; /* linear 0..1, what it shines in, default white */
 
     /* The maps, relative to the project's Assets folder. Empty = no map in
      * that slot, which is a complete material, not a broken one. */

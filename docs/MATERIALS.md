@@ -47,6 +47,9 @@ material can therefore be:
 - pure maps,
 - or maps tinted by numbers.
 
+A `.daimat` glows white unless it says `emissive_color R G B` (linear 0..1): `color` is
+only what the surface reflects. A map in `emissive_map` is multiplied by both.
+
 ### Memory
 
 Say what a texture is for (`dai_texture_use` in `include/dai_render.h`) and the

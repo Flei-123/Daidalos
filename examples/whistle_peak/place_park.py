@@ -62,7 +62,7 @@ def lost_property(park, north, south):
                    text="@take.whistle")
     park.note(1, [west + 3.6, 1.02, (north + south) / 2 + 2])
     park.pin(2, [west + 1, 0.1, north + 0.6])
-    park.lamp("OfficeLamp", [west + 4, 2.7, (north + south) / 2], 9, 9)
+    park.lamp("OfficeLamp", [west + 4, 2.45, (north + south) / 2], 9, 9)
     park.television("TV1", [west + 1.1, 1.7, north + 1.4], turn=60)
     dress_office(park, west, north, south)
 

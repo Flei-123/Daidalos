@@ -50,6 +50,43 @@ def turned_controls(dai, check, project):
     check(run["outcome"] == "won" and findings == [], "with turned controls too: %s %s" % (run, findings))
 
 
+EXIT = """
+function frame() {
+    var at = node.getPos(self), who = node.getPos(scene.find("Player"));
+    kit.goal(self, "Out");
+    if (Math.hypot(at[0] - who[0], at[2] - who[2]) < 1.5) game.win("out");
+}
+"""
+RETIRING_GUARD = """
+var time = 0;
+function frame() {
+    time += state.dt;
+    if (time < 3) kit.enemy(self, { target: scene.find("Player"), sight: 20, fov: 360, speed: 0.1, chaseSpeed: 0.1 });
+    else kit.halt(self);
+}
+"""
+
+
+def forgets_the_retired(dai, check, project):
+    """A guard that gave up its trade in the middle of a chase: the bot hides, then comes out again."""
+    dai.ok("project.create", path=project)
+    put_box(dai, project, "Floor", [24, 1, 24], [0, -0.5, 0], "static")
+    dai.ok("scene.add", project=project, name="Closet", kind="empty", position=[3, 0.5, 4])
+    dai.ok("scene.add", project=project, name="Exit", kind="empty", position=[6, 0.5, -8])
+    put_box(dai, project, "Guard", [0.6, 1, 0.6], [0, 0.5, -3], "dynamic")
+    put_box(dai, project, "Player", [0.6, 1, 0.6], [0, 0.5, 6], "dynamic")
+    for name, source in (("Guard", RETIRING_GUARD), ("Closet", "function frame() { kit.hideout(self, { text: 'Hide' }); }"),
+                         ("Player", "function frame() { kit.walk(self, { speed: 3 }); kit.use(self); }"),
+                         ("Exit", EXIT)):
+        dai.ok("script.write", project=project, path=name.lower() + ".js", source=source, attach=name)
+    run, findings = play(dai, project)
+    check(run["outcome"] == "won" and findings == [], "a creature that hunts no more is no danger: %s %s" % (run, findings))
+
+
+def put_box(dai, project, name, size, position, motion):
+    dai.ok("scene.add", project=project, name=name, size=size, position=position, motion=motion, color=[0.5, 0.4, 0.3])
+
+
 def value(dai, code):
     return dai.ok("script.eval", code=code)["value"]
 
@@ -89,6 +126,7 @@ def bot_checks(dai, check, out_dir, dai_bin):
     check(dai.ok("state.errors")["errors"] == [], "no script errors in the example")
     dai.ok("sim.stop")
     turned_controls(dai, check, good)
+    forgets_the_retired(dai, check, os.path.join(out_dir, "Retired"))
 
 
 if __name__ == "__main__":

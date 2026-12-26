@@ -115,10 +115,11 @@ void Turn::give_up() {
     if (walk(back, orders.temper.speed) != Walk::going) become(Mood::patrol);
 }
 
-void tell(const World &world, double node, const Brain &brain, const Orders &orders) {
-    char text[128];
-    std::snprintf(text, sizeof(text), "%s %.0f %g %g %g", mood_name(brain.mood), orders.target, orders.temper.sight,
-                  orders.temper.fov, orders.temper.hearing);
+void tell(const World &world, double node, Brain &brain, const Orders &orders) {
+    brain.told = world.tick();
+    char text[160];
+    std::snprintf(text, sizeof(text), "%s %.0f %g %g %g %.0f", mood_name(brain.mood), orders.target, orders.temper.sight,
+                  orders.temper.fov, orders.temper.hearing, brain.told);
     world.share(("scene-creature-" + std::to_string((uint32_t)node)).c_str(), text);
 }
 
@@ -147,7 +148,7 @@ Outcome think(const World &world, Memory *memory, double node, const Orders &ord
     Outcome out;
     out.brain = brain;
     out.changed = brain->mood != before;
-    if (is_new || out.changed) tell(world, node, *brain, orders);
+    if (is_new || out.changed || world.tick() - brain->told >= TELL_EVERY) tell(world, node, *brain, orders);
     out.sees = turn.sees;
     out.reached = brain->mood == Mood::chase &&
                   length(world.position(node) - world.position(orders.target)) <= orders.temper.reach;

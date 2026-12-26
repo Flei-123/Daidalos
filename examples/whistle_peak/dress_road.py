@@ -3,6 +3,7 @@ from dressing import KIT
 from greybox import WARM
 
 HERE_ENDS = 72
+LANE = 3.0               # half the width of the road; the drifts lie on its edge
 
 
 def dress_road(park, gate):
@@ -27,7 +28,7 @@ def shelter_and_road(park):
             park.model("Bank%d_%d" % (side, i), KIT + "snow_bank", [side * (13.6 + 0.5 * (i * 5 % 3)), -0.12, z],
                        turn=side * 90 + 180 * (i % 2), scale=1.15 + 0.25 * (i * 7 % 4) / 3)
         for i in range(11):
-            park.model("Verge%d_%d" % (side, i), KIT + "snow_drift", [side * (3.9 + 0.35 * (i * 3 % 3)), -0.10, 34 + i * 3.7],
+            park.model("Verge%d_%d" % (side, i), KIT + "snow_drift", [side * (LANE + 0.35 + 0.1 * (i * 5 % 3)), -0.10, 34 + i * 3.7],
                        turn=90 + 180 * (i % 2), scale=0.9 + 0.1 * (i * 5 % 4))
     park.model("RoadEnd", KIT + "palisade_red", [-1.5, -0.4, HERE_ENDS - 0.5], turn=180, scale=0.42)
     park.model("RoadEnd2", KIT + "palisade_red", [1.5, -0.4, HERE_ENDS - 0.5], turn=180, scale=0.42)
@@ -63,5 +64,5 @@ def front_lights(park, gate):
     for side in (-1, 1):
         park.add("ArchLight%d" % side, kind="light", position=[side * 2.4, 0.2, 1.7], intensity=7, range=12, parent="ArchLights",
                  props={"light.color": WARM})
-    park.add("BoothSignLight", kind="light", position=[6.9, -0.6, 4.2], intensity=3.5, range=6, parent="ArchLights",
+    park.add("BoothSignLight", kind="light", position=[6.9, -0.75, 3.3], intensity=2.5, range=6, parent="ArchLights",
              props={"light.color": WARM})

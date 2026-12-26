@@ -11,6 +11,5 @@
     { "name": "words", "material": "trim", "shapes": [{ "type": "text", "font": "../fonts/OleoScript-Bold.ttf", "text": "Tilly", "height": 0.17, "depth": 0.014, "at": [0, 0.62, 0.215]}, { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "SAGT HALLO!", "height": 0.055, "depth": 0.012, "at": [0, 0.47, 0.215], "tracking": 0.05}]},
     { "name": "snow", "material": "snow", "shape": { "type": "sdf", "cell": 0.04, "blend": 0.05, "nodes": [{ "shape": "ellipsoid", "at": [0, 0, 0.05], "radii": [0.55, 0.16, 0.42]}], "triangles": 160, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.25, "amount": 0.02, "octaves": 3, "seed": 4}]}}
   ],
-  "bake": { "size": 512, "ao_rays": 10},
-  "lods": [0.4, 0.15]
+  "bake": { "size": 512, "ao_rays": 10}
 }

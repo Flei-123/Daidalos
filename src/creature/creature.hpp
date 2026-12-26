@@ -83,6 +83,7 @@ struct Brain {
     size_t leg = 0;                     // of the route
     double glimpse = 0, unseen = 0;     // s the target has been in view, out of view
     double ear = 0;
+    double told = 0;                    // tick at which the scene last heard of its mood
 };
 
 struct Orders {
@@ -104,7 +105,9 @@ struct Outcome {
     bool changed = false, sees = false, reached = false;
 };
 // Also tells the scene of its mood (`scene-creature-<node>`), for whoever has to keep
-// out of its way, the playtest bot for one.
+// out of its way, the playtest bot for one. Told again every TELL_EVERY ticks: whoever
+// has not been heard of for longer hunts no more.
+const int TELL_EVERY = 15;
 Outcome think(const World &world, Memory *memory, double node, const Orders &orders);
 
 }  // namespace daicreature

@@ -132,6 +132,15 @@ int main() {
         CHECK(back.normal_strength == 0.75f, "normal_strength came back as %g",
               (double)back.normal_strength);
 
+        // A glow has its own colour, white unless the file says otherwise.
+        const char *amber = "daidalos-material 1\nemissive_color 1 0.4 0.1\nemissive 2\n";
+        dai_matfile bulb{};
+        dai_matfile_from_text(&bulb, amber, std::strlen(amber));
+        CHECK(bulb.emissive == 2.0f && bulb.emissive_color.y == 0.4f && bulb.color.y == d.color.y && d.emissive_color.y == 1.0f,
+              "the colour of the glow was not read");
+        dai_matfile_to_text(&bulb, short_buf, sizeof(short_buf));
+        CHECK(std::strcmp(short_buf, amber) == 0, "the colour of the glow was not written back:\n%s", short_buf);
+
         // The detail map and the hidden repeat, there and back.
         const char *close_up = "daidalos-material 1\ndetail_map textures/grit_detail.png\n"
                                "detail_repeat 12\ndetail_strength 0.5\nanti_tile 1\n";

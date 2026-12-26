@@ -89,7 +89,8 @@ def heights():
     south = smooth(-0.2, 0.9, z / np.maximum(np.hypot(x, z), 1))
     rise = smooth(90, 1300, far) * (1 - 0.72 * south)
     slope = np.maximum(far - 24, 0) * 0.20 * (1 - 0.95 * south) - np.maximum(z - 80, 0) * 0.07
-    bank = 1.5 * smooth(0.5, 5, far) + 0.5 * hills(x, z, 9.0, dice)[0] * smooth(1, 6, far) + 1.8 * hills(x, z, 40.0, dice)[0] * smooth(4, 40, far)
+    bank = 1.5 * smooth(0.5, 5, far) + 0.5 * hills(x, z, 9.0, dice)[0] * smooth(1, 6, far)
+    bank += 1.8 * hills(x, z, 40.0, dice)[0] * smooth(4, 40, far)
     ground = BELOW + bank + slope + rise * PEAKS * (0.42 + 0.62 * ridge)
     ground = settled(ground, line[1] - line[0])
     beside = np.abs(x - road_middle(z))
@@ -125,7 +126,8 @@ def add_surroundings(place):
     place.add("Mountains", kind="terrain", position=[0, 0, 0],
               props={**props, "terrain.heights": "land/heights.png", "terrain.size": SIZE, "terrain.detail": 260,
                      "terrain.layers": place.grounds([("snowfield", (0.80, 0.84, 0.90), 9, 0.8), ("cliff", (0.15, 0.15, 0.17), 21, 0.95)]),
-                     "terrain.relief": 1, "terrain.stains": 0.35, "terrain.rockFrom": 41, "terrain.rockFull": 52,
+                     # no relief and stains: at dusk nobody sees them, and they take 2 ms of the picture
+                     "terrain.rockFrom": 41, "terrain.rockFull": 52,
                      "terrain.snow": 1, "terrain.lowSnow": 1})
     for name in [*SPRUCES, *(tree for tree in LEAFY if tree != "larch")]:
         place.models(["trees/%s_snow" % name])
@@ -133,7 +135,8 @@ def add_surroundings(place):
                   props={"node.asset": "models/%s_snow.glb" % name, "scatter.places": "land/%s.txt" % name, "scatter.tint": 0.3})
     for name, (width, length, z) in SNOWFALL.items():
         place.add("Snowfall" + name, kind="snow", size=[width, 5, length], position=[0, 8, z],
-                  props={"emitter.rate": width * length * 0.45, "emitter.sizeStart": 0.03, "emitter.sizeEnd": 0.03, "emitter.life": 9, "emitter.warmup": 9, "emitter.wind": [0.35, 0, 0.1]})
-    place.add("Air", kind="air", position=[0, 2, 0], props={"air.haze": 0.0002, "air.hazeColor": [0.06, 0.085, 0.17],
-                                                          "air.sunwardColor": [0.22, 0.12, 0.14]})
+                  props={"emitter.rate": width * length * 0.45, "emitter.sizeStart": 0.03, "emitter.sizeEnd": 0.03,
+                         "emitter.life": 9, "emitter.warmup": 9, "emitter.wind": [0.35, 0, 0.1]})
+    place.add("Air", kind="air", position=[0, 2, 0], props={
+        "air.haze": 0.0002, "air.hazeColor": [0.06, 0.085, 0.17], "air.sunwardColor": [0.22, 0.12, 0.14]})
 

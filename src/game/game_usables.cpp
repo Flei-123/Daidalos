@@ -2,6 +2,7 @@
 // announced, what was used, what is carried (store keys of include/kit/use.inl
 // and inventory.inl), and whether one node can be seen from a spot.
 #include "game_state.hpp"
+#include "creature/creature.hpp"
 
 #include "dai_json.hpp"
 #include "dai_query.h"
@@ -86,8 +87,9 @@ std::vector<Creature> creatures() {
     for (auto it = memory.lower_bound(PREFIX); it != memory.end() && !it->first.compare(0, PREFIX.size(), PREFIX); ++it) {
         Creature c;
         char mood[32] = "";
-        double target = 0;
-        if (std::sscanf(it->second.c_str(), "%31s %lf %lf %lf %lf", mood, &target, &c.sight, &c.fov, &c.hearing) != 5) continue;
+        double target = 0, told = 0;
+        if (std::sscanf(it->second.c_str(), "%31s %lf %lf %lf %lf %lf", mood, &target, &c.sight, &c.fov, &c.hearing, &told) != 6) continue;
+        if ((double)run_tick() - told > 2 * daicreature::TELL_EVERY) continue;
         c.node = (dai_node)std::strtoul(it->first.c_str() + PREFIX.size(), nullptr, 10);
         c.target = (dai_node)target;
         c.mood = mood;
