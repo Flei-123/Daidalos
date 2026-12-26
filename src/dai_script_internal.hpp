@@ -1,0 +1,62 @@
+// The script object as the src/dai_script*.cpp files share it.
+#ifndef DAI_SCRIPT_INTERNAL_HPP
+#define DAI_SCRIPT_INTERNAL_HPP
+
+#include "dai_script.h"
+#include "creature/creature.hpp"
+
+extern "C" {
+#include "quickjs.h"
+}
+
+#include <string>
+#include <vector>
+
+struct dai_script {
+    JSRuntime *rt = nullptr;
+    JSContext *ctx = nullptr;
+    dai_ui *ui = nullptr;
+    dai_script_node_host nodes{};
+    dai_script_play_host play{};
+    int has_play = 0;
+    int has_nodes = 0;
+    dai_script_gui_host gui{};
+    int has_gui = 0;
+    dai_script_anim_host anim{};
+    int has_anim = 0;
+    dai_script_editor_host editor{};
+    int has_editor = 0;
+    dai_script_audio_host audio{};
+    int has_audio = 0;
+    dai_script_fx_host fx{};
+    int has_fx = 0;
+    dai_script_include_host inc{};
+    int has_include = 0;
+    std::vector<std::string> included;
+    dai_script_store_host store{};
+    int has_store = 0;
+    dai_script_game_host game{};
+    daicreature::Memory creatures;
+    std::string last_path;
+    uint32_t errors = 0;
+};
+
+inline dai_script *self_of(JSContext *ctx) { return (dai_script *)JS_GetContextOpaque(ctx); }
+
+inline double num(JSContext *ctx, JSValueConst v, double def = 0.0) {
+    double d = def;
+    if (JS_ToFloat64(ctx, &d, v) < 0) return def;
+    return d;
+}
+
+inline std::string str(JSContext *ctx, JSValueConst v) {
+    const char *c = JS_ToCString(ctx, v);
+    std::string out = c ? c : "";
+    if (c) JS_FreeCString(ctx, c);
+    return out;
+}
+
+// dai_script_creatures.cpp: kit.sees, kit.goTo, kit.enemy and what belongs to them.
+void install_creatures(JSContext *ctx, JSValue global);
+
+#endif

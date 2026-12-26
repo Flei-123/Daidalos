@@ -33,11 +33,15 @@ mkdir -p build/web
 # contract either if both are to reach the same numbers.
 FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -ffp-contract=off -DDAI_NO_AUDIO -Iinclude -Isrc"
 
+. tools/parallel.sh
+. tools/sources.sh
+OBJ_DIR=build/web
+CXX=em++
+ARCH=""
 OBJS=""
-for src in dai_engine dai_constraints dai_surface physics_null physics_talos physics_talos_vehicle dai_audio dai_scene dai_scene_instances dai_particles dai_input; do
-    em++ $FLAGS -I"$TALOS/TalC" -c "src/$src.cpp" -o "build/web/$src.o"
-    OBJS="$OBJS build/web/$src.o"
-done
+for group in sim audio particles; do compile $group; done
+compile talos -I"$TALOS/TalC"
+Jwait
 
 # 1. the headless self check: same scenes as the native build
 em++ $FLAGS tools/web_headless.cpp $OBJS "$TALOS_WASM" \

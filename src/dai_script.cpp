@@ -5,60 +5,14 @@
 // the frame down, so every entry point catches, counts and carries on.
 
 #include "dai_script.h"
-
-extern "C" {
-#include "quickjs.h"
-}
+#include "dai_script_internal.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
-struct dai_script {
-    JSRuntime *rt = nullptr;
-    JSContext *ctx = nullptr;
-    dai_ui *ui = nullptr;
-    dai_script_node_host nodes{};
-    dai_script_play_host play{};
-    int has_play = 0;
-    int has_nodes = 0;
-    dai_script_gui_host gui{};
-    int has_gui = 0;
-    dai_script_anim_host anim{};
-    int has_anim = 0;
-    dai_script_editor_host editor{};
-    int has_editor = 0;
-    dai_script_audio_host audio{};
-    int has_audio = 0;
-    dai_script_fx_host fx{};
-    int has_fx = 0;
-    dai_script_include_host inc{};
-    int has_include = 0;
-    std::vector<std::string> included;
-    dai_script_store_host store{};
-    int has_store = 0;
-    dai_script_game_host game{};
-    std::string last_path;
-    uint32_t errors = 0;
-};
-
 namespace {
-
-dai_script *self_of(JSContext *ctx) { return (dai_script *)JS_GetContextOpaque(ctx); }
-
-double num(JSContext *ctx, JSValueConst v, double def = 0.0) {
-    double d = def;
-    if (JS_ToFloat64(ctx, &d, v) < 0) return def;
-    return d;
-}
-
-std::string str(JSContext *ctx, JSValueConst v) {
-    const char *c = JS_ToCString(ctx, v);
-    std::string out = c ? c : "";
-    if (c) JS_FreeCString(ctx, c);
-    return out;
-}
 
 uint32_t colour(JSContext *ctx, JSValueConst v, uint32_t def) {
     if (JS_IsUndefined(v) || JS_IsNull(v)) return def;
@@ -190,6 +144,7 @@ dai_script *dai_script_create(char *err, size_t err_len) {
     JS_SetPropertyStr(s->ctx, global, "ui", ui);
     JS_SetPropertyStr(s->ctx, global, "state", JS_NewObject(s->ctx));
     JS_SetPropertyStr(s->ctx, global, "print", JS_NewCFunction(s->ctx, js_print, "print", 1));
+    install_creatures(s->ctx, global);
     JS_FreeValue(s->ctx, global);
     return s;
 }
@@ -1330,10 +1285,15 @@ JSValue js_store_get(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv)
     std::string key;
     if (!store_key(ctx, argc, argv, key)) return JS_EXCEPTION;
     if (!s->has_store || !s->store.read) return JS_NULL;
-    std::string buf(kStoreMax + 1, '\0');
-    int n = s->store.read(key.c_str(), &buf[0], buf.size(), s->store.user);
+    // A buffer of kStoreMax for every call costs more than the behaviour that
+    // asks: nearly every value fits here, and `read` tells when one does not.
+    char small[1024];
+    const int n = s->store.read(key.c_str(), small, sizeof(small), s->store.user);
     if (n < 0 || (size_t)n > kStoreMax) return JS_NULL;
-    return JS_NewStringLen(ctx, buf.data(), (size_t)n);
+    if ((size_t)n <= sizeof(small)) return JS_NewStringLen(ctx, small, (size_t)n);
+    std::string large((size_t)n, '\0');
+    if (s->store.read(key.c_str(), &large[0], large.size(), s->store.user) != n) return JS_NULL;
+    return JS_NewStringLen(ctx, large.data(), large.size());
 }
 
 JSValue js_store_set(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {

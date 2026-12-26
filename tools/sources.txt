@@ -1,0 +1,55 @@
+# Which source file belongs to which part of the engine. The only list there is:
+# build.sh, build_win.sh, build_web.sh, tools/build_*.sh (through
+# tools/sources.sh) and CMakeLists.txt read it, tools/check_sources.py is the gate.
+#
+#   <group> <file or pattern> ...      a leading ! takes files out again
+#
+# A group shares its compiler flags. It may take several lines.
+
+# simulation: also what the web build consists of
+sim         src/dai_engine.cpp src/dai_constraints.cpp src/dai_surface.cpp src/physics_null.cpp
+sim         src/dai_scene.cpp src/dai_scene_instances.cpp src/dai_input.cpp
+talos       src/physics_talos*.cpp
+audio       src/dai_audio.cpp
+particles   src/dai_particles.cpp
+
+# scene document, project, navigation
+document    src/dai_doc.cpp src/dai_doc_*.cpp src/dai_project.cpp src/dai_effects.cpp src/dai_environment.cpp
+material    src/dai_material.cpp
+nav         src/nav/*.cpp
+
+# renderer, HUD and the files they read
+render      src/rhi_vulkan*.cpp !src/rhi_vulkan_window*.cpp src/dai_terrain_lod.cpp src/dai_glow.cpp
+window_x11      src/rhi_vulkan_window.cpp
+window_wayland  src/rhi_vulkan_window_wayland.cpp
+window_win32    src/rhi_vulkan_window_win32.cpp
+media       src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp src/dai_json.cpp
+media       src/dai_gltf_geom.cpp src/dai_gltf_write.cpp src/dai_http.cpp
+model_view  src/dai_meshgen.cpp src/dai_gltf.cpp src/dai_fracture.cpp src/dai_thumb.cpp
+font        src/dai_font.cpp src/font/*.cpp
+ui          src/dai_svg.cpp src/dai_icons.cpp src/dai_ui.cpp src/hud/*.cpp src/dai_tr.cpp src/dai_strings.cpp
+ui          src/dai_update.cpp src/dai_native.cpp
+assets      src/dai_assets.cpp
+
+# modelling core: recipe -> mesh -> textures -> glTF
+daitex      src/daitex/*.cpp
+gputex      src/gputex/*.cpp
+modelling   src/modelling/*.cpp
+modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
+light       src/light/*.cpp src/light/bake/*.cpp
+assetlib    src/assetlib/*.cpp
+zip         src/dai_zip.cpp
+hdr         src/dai_hdr.cpp
+
+# running game and agent tool
+script      src/dai_script.cpp src/dai_script_*.cpp src/creature/*.cpp
+json_write  src/dai_json_write.cpp
+game        src/game/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/dai_vfs.cpp src/dai_export.cpp
+agent       src/agent/*.cpp src/agent/commands/*.cpp
+
+# in no build: an animation mixer nothing links yet (tests/test_anim.cpp)
+unbuilt     src/dai_anim.cpp src/dai_anim_gltf.cpp
+
+# editor
+editor      src/dai_editor.cpp src/dai_dock.cpp src/dai_show*.cpp !src/dai_show_ui.cpp
+editor_ui   src/dai_editor_ui.cpp src/dai_show_ui.cpp

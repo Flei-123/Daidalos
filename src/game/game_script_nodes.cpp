@@ -12,16 +12,9 @@ namespace daigame {
 namespace {
 
 static double sh_find(const char *name, void *) {
-    if (!name || !*name || !state().doc) return -1.0;
-    uint32_t n = dai_doc_count(state().doc);
-    std::vector<dai_node> all(n);
-    if (n) dai_doc_nodes(state().doc, all.data(), n);
-    for (size_t i = 0; i < all.size(); ++i) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, all[i], &r) == DAI_OK && std::strcmp(r.name, name) == 0)
-            return (double)(uint32_t)all[i];
-    }
-    return -1.0;
+    if (!name || !*name) return -1.0;
+    const dai_node found = dai_doc_find(state().doc, name);
+    return found == DAI_INVALID_NODE ? -1.0 : (double)(uint32_t)found;
 }
 static int sh_get_pos(double id, double *xyz, void *) {
     dai_vec3 p{};

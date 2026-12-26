@@ -25,6 +25,21 @@ option(DAI_WITH_VULKAN "Build the Vulkan renderer, editor and examples" ON)
 set(DAI_FLAGS -fno-rtti -fno-exceptions -ffp-contract=fast -Wall -Wno-unused-parameter
               -mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse)
 find_package(Threads REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# Which files belong to which part: tools/sources.txt, the list the build
+# scripts use as well. dai_sources(<variable> <group>...)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tools/sources.txt)
+function(dai_sources out)
+  execute_process(COMMAND ${Python3_EXECUTABLE} tools/check_sources.py --files ${ARGN}
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR} OUTPUT_VARIABLE files RESULT_VARIABLE failed
+    OUTPUT_STRIP_TRAILING_WHITESPACE)
+  if(failed)
+    message(FATAL_ERROR "tools/check_sources.py --files ${ARGN}")
+  endif()
+  string(REPLACE "\n" ";" files "${files}")
+  set(${out} ${files} PARENT_SCOPE)
+endfunction()
 
 # ---- core: engine + physics backends + scene/editor/document layers -----------
 set(HAVE_TALOS OFF)
@@ -37,13 +52,11 @@ if(EXISTS "${AULOS_DIR}/include" AND EXISTS "${AULOS_DIR}/build/libaulos.a")
 endif()
 message(STATUS "Talos: ${HAVE_TALOS}  Aulos: ${HAVE_AULOS}")
 
-add_library(daidalos STATIC
-  src/dai_engine.cpp src/dai_constraints.cpp src/dai_surface.cpp src/physics_null.cpp src/dai_audio.cpp
-  src/dai_scene.cpp src/dai_scene_instances.cpp src/dai_input.cpp src/dai_project.cpp src/dai_material.cpp src/dai_effects.cpp
-  src/dai_environment.cpp
-  src/nav/nav_solid.cpp src/nav/nav_grid.cpp src/nav/nav_search.cpp src/nav/nav_world.cpp src/nav/nav_paint.cpp
-  src/dai_doc.cpp src/dai_doc_text.cpp src/dai_doc_sync.cpp src/dai_doc_sync_follow.cpp
-  src/dai_doc_sync_vehicle.cpp)
+dai_sources(CORE_SOURCES sim audio document material nav)
+dai_sources(NAV_SOURCES nav)
+# No fused multiply-add: a path is the same on every machine.
+set_source_files_properties(${NAV_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+add_library(daidalos STATIC ${CORE_SOURCES})
 target_include_directories(daidalos PUBLIC include PRIVATE src)
 target_compile_options(daidalos PRIVATE ${DAI_FLAGS})
 target_link_libraries(daidalos PUBLIC Threads::Threads m)
@@ -51,7 +64,8 @@ target_link_libraries(daidalos PUBLIC Threads::Threads m)
 # dai_engine.cpp is compiled WITHOUT the Talos include path on purpose (leak
 # test, see build.sh). Only the backend file sees talos.h.
 if(HAVE_TALOS)
-  add_library(daidalos_talos OBJECT src/physics_talos.cpp src/physics_talos_vehicle.cpp)
+  dai_sources(TALOS_SOURCES talos)
+  add_library(daidalos_talos OBJECT ${TALOS_SOURCES})
   target_include_directories(daidalos_talos PRIVATE include src "${TALOS_DIR}/TalC")
   target_compile_options(daidalos_talos PRIVATE ${DAI_FLAGS})
   target_sources(daidalos PRIVATE $<TARGET_OBJECTS:daidalos_talos>)
@@ -68,10 +82,8 @@ else()
 endif()
 
 # ---- editor: optional, on top of the core; nothing below may reference it ------
-add_library(daidalos_editor STATIC
-  src/dai_editor.cpp src/dai_dock.cpp
-  src/dai_show.cpp src/dai_show_sample.cpp src/dai_show_assign.cpp src/dai_show_plan.cpp
-  src/dai_show_check.cpp src/dai_show_export.cpp src/dai_zip.cpp)
+dai_sources(EDITOR_SOURCES editor zip)
+add_library(daidalos_editor STATIC ${EDITOR_SOURCES})
 target_include_directories(daidalos_editor PUBLIC include PRIVATE src)
 target_compile_options(daidalos_editor PRIVATE ${DAI_FLAGS})
 target_link_libraries(daidalos_editor PUBLIC daidalos)
@@ -95,12 +107,12 @@ target_include_directories(test_gamepad PRIVATE src/game)
 dai_test(test_editor   tests/test_editor.cpp)
 dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)
+dai_test(test_doc_outline tests/test_doc_outline.cpp)
 dai_test(test_play     tests/test_play.cpp)
 dai_test(test_cam      tests/test_cam.cpp)
 dai_test(test_image    tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
 dai_test(test_deflate  tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp)
-set(DAI_FONT_SOURCES src/dai_font.cpp src/font/cff.cpp src/font/cmap.cpp src/font/glyf.cpp src/font/kerning.cpp
-    src/font/raster.cpp)
+dai_sources(DAI_FONT_SOURCES font)
 dai_test(test_font     tests/test_font.cpp ${DAI_FONT_SOURCES})
 dai_test(test_svg      tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp)
 dai_test(test_project  tests/test_project.cpp)
@@ -128,34 +140,22 @@ target_link_libraries(hello_daidalos PRIVATE daidalos)
 target_compile_options(hello_daidalos PRIVATE ${DAI_FLAGS})
 
 # ---- textures: baker and GPU formats, shared by the renderer and the modelling core
-file(GLOB GPUTEX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/gputex/*.cpp)
+dai_sources(GPUTEX_SOURCES gputex)
 add_library(daidalos_gputex OBJECT ${GPUTEX_SOURCES})
 target_include_directories(daidalos_gputex PRIVATE include src)
 target_compile_options(daidalos_gputex PRIVATE ${DAI_FLAGS})
-file(GLOB DAITEX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/daitex/*.cpp)
+dai_sources(DAITEX_SOURCES daitex)
 add_library(daidalos_daitex OBJECT ${DAITEX_SOURCES})
 target_include_directories(daidalos_daitex PRIVATE include src)
 # No fused multiply-add: a graph bakes to the same bits on every machine.
 target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
 
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
-file(GLOB ASSETLIB_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/assetlib/*.cpp)
-file(GLOB LIGHT_SOURCES CONFIGURE_DEPENDS src/light/*.cpp src/light/bake/*.cpp)
+dai_sources(LIGHT_SOURCES light)
 set_source_files_properties(${LIGHT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-add_library(daidalos_model STATIC
-  src/modelling/api.cpp src/modelling/assemble.cpp src/modelling/bake.cpp src/modelling/bvh.cpp
-  src/modelling/check.cpp src/modelling/clips.cpp src/modelling/cloth.cpp src/modelling/displace.cpp src/modelling/export.cpp
-  src/modelling/flow.cpp src/modelling/hull.cpp src/modelling/mask.cpp src/modelling/material.cpp
-  src/modelling/mesh.cpp src/modelling/noise.cpp src/modelling/part.cpp src/modelling/path.cpp
-  src/modelling/polygonise.cpp src/modelling/recipe.cpp src/modelling/report.cpp src/modelling/sdf.cpp
-  src/modelling/shape_blockout.cpp src/modelling/shape_cloth.cpp src/modelling/shape_field.cpp src/modelling/shape_membrane.cpp
-  src/modelling/shape_scatter.cpp src/modelling/shape_sweep.cpp src/modelling/shapes.cpp
-  src/modelling/simplify.cpp src/modelling/skeleton.cpp src/modelling/skin.cpp src/modelling/texture.cpp src/modelling/thin_out.cpp src/modelling/unwrap.cpp
-  ${ASSETLIB_SOURCES} src/dai_http.cpp src/dai_zip.cpp src/dai_hdr.cpp src/dai_material.cpp src/dai_json_write.cpp
-  src/dai_gltf_write.cpp src/dai_gltf_geom.cpp src/dai_json.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp
-  src/dai_jpeg.cpp ${LIGHT_SOURCES}
-  thirdparty/meshoptimizer/allocator.cpp thirdparty/meshoptimizer/simplifier.cpp
-  thirdparty/xatlas/xatlas.cpp $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
+dai_sources(MODEL_SOURCES modelling modelling_vendor light assetlib material media zip hdr json_write)
+add_library(daidalos_model STATIC ${MODEL_SOURCES}
+  $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
 target_include_directories(daidalos_model PUBLIC include
   PRIVATE src thirdparty/meshoptimizer thirdparty/xatlas)
 # xatlas single threaded: its scheduler would make the output depend on timing.
@@ -167,8 +167,7 @@ target_link_libraries(daidalos_model PUBLIC Threads::Threads)
 # ---- renderer, assets, editor, examples (need Vulkan headers) -------------------
 find_package(Vulkan QUIET)
 find_package(X11 QUIET)
-find_package(Python3 COMPONENTS Interpreter QUIET)
-if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
+if(DAI_WITH_VULKAN AND Vulkan_FOUND)
   message(STATUS "Renderer: Vulkan (X11: ${X11_FOUND})")
   add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
@@ -177,22 +176,17 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     DEPENDS tools/embed_shaders.py
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     COMMENT "embedding shaders")
-  file(GLOB DAI_HUD_SOURCES src/hud/*.cpp)
-  # every renderer source except the window backends, of which one is chosen below
-  file(GLOB DAI_RHI_SOURCES src/rhi_vulkan*.cpp)
-  list(FILTER DAI_RHI_SOURCES EXCLUDE REGEX "rhi_vulkan_window")
-  set(DAI_VK_SOURCES
-    ${DAI_RHI_SOURCES}
-    src/dai_terrain_lod.cpp
-    src/dai_glow.cpp
-    ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp
-    src/dai_meshgen.cpp
-    src/dai_gltf.cpp src/dai_fracture.cpp
-    src/dai_particles.cpp ${DAI_FONT_SOURCES} src/dai_svg.cpp src/dai_icons.cpp
-    src/dai_ui.cpp src/dai_update.cpp src/dai_http.cpp src/dai_jpeg.cpp src/dai_tr.cpp src/dai_strings.cpp
-    src/dai_thumb.cpp ${DAI_HUD_SOURCES})
+  dai_sources(DAI_VK_SOURCES render model_view particles font ui)
+  # Native (C++) behaviours carry their header as text.
+  add_custom_command(
+    OUTPUT ${CMAKE_BINARY_DIR}/dai_native_header.cpp
+    COMMAND ${Python3_EXECUTABLE} tools/embed_native.py include/dai_native.h ${CMAKE_BINARY_DIR}/dai_native_header.cpp
+    DEPENDS include/dai_native.h tools/embed_native.py
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  list(APPEND DAI_VK_SOURCES ${CMAKE_BINARY_DIR}/dai_shaders_embed.cpp ${CMAKE_BINARY_DIR}/dai_native_header.cpp)
   if(X11_FOUND)
-    list(APPEND DAI_VK_SOURCES src/rhi_vulkan_window.cpp)
+    dai_sources(WINDOW_SOURCES window_x11)
+    list(APPEND DAI_VK_SOURCES ${WINDOW_SOURCES})
   endif()
   add_library(daidalos_vk STATIC ${DAI_VK_SOURCES})
   target_include_directories(daidalos_vk PUBLIC include PRIVATE src)
@@ -202,16 +196,18 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     target_link_libraries(daidalos_vk PUBLIC X11::X11)
   endif()
 
-  target_sources(daidalos_editor PRIVATE src/dai_editor_ui.cpp src/dai_show_ui.cpp)
+  dai_sources(EDITOR_UI_SOURCES editor_ui)
+  target_sources(daidalos_editor PRIVATE ${EDITOR_UI_SOURCES})
   target_link_libraries(daidalos_editor PUBLIC daidalos_vk)
 
   if(EXISTS "${MNEMOSYNE_DIR}/include/mnemosyne.h")
     message(STATUS "Assets: Mnemosyne at ${MNEMOSYNE_DIR}")
-    add_library(daidalos_assets STATIC src/dai_assets.cpp
+    dai_sources(ASSETS_SOURCES assets)
+    add_library(daidalos_assets STATIC ${ASSETS_SOURCES}
       "${MNEMOSYNE_DIR}/src/mne_path.cpp" "${MNEMOSYNE_DIR}/src/mne_vfs.cpp"
       "${MNEMOSYNE_DIR}/src/mne_pack.cpp" "${MNEMOSYNE_DIR}/src/mne_registry.cpp")
     target_include_directories(daidalos_assets PUBLIC include "${MNEMOSYNE_DIR}/include" PRIVATE src "${MNEMOSYNE_DIR}/src")
-    set_source_files_properties(src/dai_assets.cpp PROPERTIES COMPILE_OPTIONS "${DAI_FLAGS}")
+    set_source_files_properties(${ASSETS_SOURCES} PROPERTIES COMPILE_OPTIONS "${DAI_FLAGS}")
     target_link_libraries(daidalos_assets PUBLIC daidalos_vk)
   endif()
 
@@ -229,9 +225,10 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   endif()
   # ---- game session, shipped runtime and agent tool (no editor code) ----------
   if(EXISTS "${CMAKE_SOURCE_DIR}/extern/quickjs/libquickjs.a")
-    file(GLOB DAI_GAME_SOURCES src/game/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/light/*.cpp)
-    add_library(daidalos_game STATIC ${DAI_GAME_SOURCES}
-      src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp)
+    dai_sources(DAI_GAME_SOURCES game script)
+    dai_sources(DAI_SCRIPT_SOURCES script)
+    set_source_files_properties(${DAI_SCRIPT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+    add_library(daidalos_game STATIC ${DAI_GAME_SOURCES})
     target_include_directories(daidalos_game PUBLIC include src/game src/film PRIVATE src extern/quickjs)
     target_compile_definitions(daidalos_game PUBLIC DAI_WITH_SCRIPT)
     target_compile_options(daidalos_game PRIVATE ${DAI_FLAGS})
@@ -240,7 +237,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     add_executable(daidalos_runtime examples/runtime_main.cpp)
     target_compile_options(daidalos_runtime PRIVATE ${DAI_FLAGS})
     target_link_libraries(daidalos_runtime PRIVATE daidalos_game)
-    file(GLOB DAI_AGENT_SOURCES src/agent/*.cpp src/agent/commands/*.cpp)
+    dai_sources(DAI_AGENT_SOURCES agent)
     add_executable(dai ${DAI_AGENT_SOURCES})
     target_include_directories(dai PRIVATE src src/agent)
     if(HAVE_AULOS)
@@ -256,5 +253,5 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
   target_include_directories(daifracture PRIVATE include src)
   target_compile_options(daifracture PRIVATE ${DAI_FLAGS})
 else()
-  message(STATUS "Renderer: skipped (Vulkan headers or python3 missing, or DAI_WITH_VULKAN=OFF)")
+  message(STATUS "Renderer: skipped (Vulkan headers missing, or DAI_WITH_VULKAN=OFF)")
 endif()

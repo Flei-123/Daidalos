@@ -1,0 +1,162 @@
+// The creatures of src/creature/ as scripts call them: `__creatures`, whose
+// functions the prelude hands on as kit.sees, kit.goTo, kit.enemy ...
+// docs/GAME_API.md documents their options.
+#include "dai_script_internal.hpp"
+
+namespace {
+
+using namespace daicreature;
+
+World world_of(const dai_script *s) { return World(s->nodes, s->play, s->game, s->store); }
+
+struct Property {                       // a property of a script object while in scope
+    JSContext *ctx;
+    JSValue value;
+    Property(JSContext *c, JSValueConst object, const char *name)
+        : ctx(c), value(JS_IsObject(object) ? JS_GetPropertyStr(c, object, name) : JS_UNDEFINED) {}
+    Property(JSContext *c, JSValueConst list, uint32_t index) : ctx(c), value(JS_GetPropertyUint32(c, list, index)) {}
+    ~Property() { JS_FreeValue(ctx, value); }
+    Property(const Property &) = delete;
+    Property &operator=(const Property &) = delete;
+    bool given() const { return !JS_IsUndefined(value); }
+    double number() const { return num(ctx, value); }
+};
+
+struct Option {
+    const char *name;
+    double *value;                      // holds the default
+};
+
+void read_options(JSContext *ctx, JSValueConst given, std::initializer_list<Option> options) {
+    for (const Option &option : options) {
+        const Property property(ctx, given, option.name);
+        if (property.given()) *option.value = property.number();
+    }
+}
+
+// [x, y, z], or where a node is. False with an exception pending.
+bool point_of(JSContext *ctx, JSValueConst v, Point *out) {
+    const World world = world_of(self_of(ctx));
+    if (JS_IsNumber(v)) { *out = world.position(num(ctx, v)); return true; }
+    if (!JS_IsObject(v)) {
+        JS_ThrowTypeError(ctx, "kit: expected a node or [x, y, z]");
+        return false;
+    }
+    const Property node(ctx, v, "__n");
+    if (node.given()) { *out = world.position(node.number()); return true; }
+    *out = { Property(ctx, v, 0u).number(), Property(ctx, v, 1u).number(), Property(ctx, v, 2u).number() };
+    return true;
+}
+
+JSValue point_value(JSContext *ctx, Point p) {
+    JSValue list = JS_NewArray(ctx);
+    const double xyz[3] = { p.x, p.y, p.z };
+    for (uint32_t i = 0; i < 3; ++i) JS_SetPropertyUint32(ctx, list, i, JS_NewFloat64(ctx, xyz[i]));
+    return list;
+}
+
+// sees(viewer, target, options)
+JSValue js_sees(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    View view;
+    read_options(ctx, argv[2], { { "range", &view.range }, { "fov", &view.fov }, { "eyes", &view.eyes },
+                                 { "top", &view.top }, { "near", &view.near } });
+    return JS_NewBool(ctx, sees(world_of(self_of(ctx)), num(ctx, argv[0]), num(ctx, argv[1]), view));
+}
+
+// noise(at, radius, kind)
+JSValue js_noise(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    Noise noise;
+    if (!point_of(ctx, argv[0], &noise.at)) return JS_EXCEPTION;
+    const Property maker(ctx, argv[0], "__n");
+    noise.by = JS_IsNumber(argv[0]) ? num(ctx, argv[0]) : maker.given() ? maker.number() : 0;
+    noise.radius = num(ctx, argv[1]);
+    noise.kind = JS_ToBool(ctx, argv[2]) ? str(ctx, argv[2]) : "noise";
+    make_noise(world_of(self_of(ctx)), noise);
+    return JS_UNDEFINED;
+}
+
+// hears(listener, ear, options): the loudest new noise or null; `ear` keeps what was heard
+JSValue js_hears(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    Hearing how;
+    read_options(ctx, argv[2], { { "hearing", &how.hearing }, { "muffle", &how.muffle }, { "eyes", &how.eyes } });
+    double ear = 0;
+    read_options(ctx, argv[1], { { "seq", &ear } });
+    Noise noise;
+    const bool heard = hears(world_of(self_of(ctx)), num(ctx, argv[0]), &ear, how, &noise);
+    if (JS_IsObject(argv[1])) JS_SetPropertyStr(ctx, argv[1], "seq", JS_NewFloat64(ctx, ear));
+    if (!heard) return JS_NULL;
+    JSValue out = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, out, "seq", JS_NewFloat64(ctx, noise.seq));
+    JS_SetPropertyStr(ctx, out, "tick", JS_NewFloat64(ctx, noise.tick));
+    JS_SetPropertyStr(ctx, out, "at", point_value(ctx, noise.at));
+    JS_SetPropertyStr(ctx, out, "radius", JS_NewFloat64(ctx, noise.radius));
+    JS_SetPropertyStr(ctx, out, "kind", JS_NewStringLen(ctx, noise.kind.data(), noise.kind.size()));
+    JS_SetPropertyStr(ctx, out, "by", JS_NewFloat64(ctx, noise.by));
+    return out;
+}
+
+// goTo(node, target, options)
+JSValue js_go_to(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    Point goal;
+    if (!point_of(ctx, argv[1], &goal)) return JS_EXCEPTION;
+    Pace pace;
+    read_options(ctx, argv[2], { { "speed", &pace.speed }, { "reach", &pace.reach } });
+    const double node = num(ctx, argv[0]);
+    static const char *const names[] = { "going", "there", "blocked" };
+    return JS_NewString(ctx, names[(int)go_to(world_of(s), &s->creatures.trips[(uint32_t)node], node, goal, pace)]);
+}
+
+JSValue js_halt(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    halt(world_of(self_of(ctx)), num(ctx, argv[0]));
+    return JS_UNDEFINED;
+}
+
+void read_temper(JSContext *ctx, JSValueConst given, Temper *t) {
+    read_options(ctx, given, {
+        { "speed", &t->speed }, { "chaseSpeed", &t->chase_speed }, { "reach", &t->reach },
+        { "sight", &t->sight }, { "fov", &t->fov }, { "eyes", &t->eyes }, { "near", &t->near },
+        { "hearing", &t->hearing }, { "notice", &t->notice }, { "memory", &t->memory },
+        { "lookTime", &t->look_time }, { "searchTime", &t->search_time } });
+}
+
+// enemy(node, options)
+JSValue js_enemy(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    const Property target(ctx, argv[1], "target"), route(ctx, argv[1], "route");
+    Orders orders;
+    if (target.given()) orders.target = target.number();
+    if (JS_IsObject(route.value)) orders.route_points = (size_t)Property(ctx, route.value, "length").number();
+    bool bad_route = false;
+    orders.route = [&](size_t leg) {
+        Point point;
+        if (!point_of(ctx, Property(ctx, route.value, (uint32_t)leg).value, &point)) bad_route = true;
+        return point;
+    };
+    read_temper(ctx, argv[1], &orders.temper);
+    orders.dt = dai_script_get_number(s, "dt", 0);
+    const Outcome outcome = think(world_of(s), &s->creatures, num(ctx, argv[0]), orders);
+    if (bad_route) return JS_EXCEPTION;
+    const Brain &brain = *outcome.brain;
+    JSValue out = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, out, "state", JS_NewString(ctx, mood_name(brain.mood)));
+    JS_SetPropertyStr(ctx, out, "changed", JS_NewBool(ctx, outcome.changed));
+    JS_SetPropertyStr(ctx, out, "sees", JS_NewBool(ctx, outcome.sees));
+    JS_SetPropertyStr(ctx, out, "spot", brain.has_spot ? point_value(ctx, brain.spot) : JS_NULL);
+    JS_SetPropertyStr(ctx, out, "reached", JS_NewBool(ctx, outcome.reached));
+    return out;
+}
+
+}  // namespace
+
+void install_creatures(JSContext *ctx, JSValue global) {
+    // The counts matter: QuickJS fills missing arguments up to them.
+    static const struct { const char *name; JSCFunction *run; int count; } FUNCTIONS[] = {
+        { "sees", js_sees, 3 },  { "noise", js_noise, 3 }, { "hears", js_hears, 3 },
+        { "goTo", js_go_to, 3 }, { "halt", js_halt, 1 },   { "enemy", js_enemy, 2 },
+    };
+    JSValue creatures = JS_NewObject(ctx);
+    for (const auto &f : FUNCTIONS)
+        JS_SetPropertyStr(ctx, creatures, f.name, JS_NewCFunction(ctx, f.run, f.name, f.count));
+    JS_SetPropertyStr(ctx, global, "__creatures", creatures);
+}

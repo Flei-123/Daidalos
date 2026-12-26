@@ -12,11 +12,16 @@ namespace {
 
 const int STRAIGHT = 100, DIAGONAL = 141;
 
+struct Place { int x, z, height; };     // cells and mm
+
+Place place_of(const Grid &g, int node) {
+    const Node &n = g.nodes[node];
+    return { n.column % g.frame.nx, n.column / g.frame.nx, n.height };
+}
+
 // Octile distance in cells plus the height difference.
-int estimate(const Grid &g, int a, int b) {
-    const int w = g.frame.nx;
-    const Node &from = g.nodes[a], &to = g.nodes[b];
-    const int dx = std::abs(from.column % w - to.column % w), dz = std::abs(from.column / w - to.column / w);
+int estimate(const Place &from, const Place &to) {
+    const int dx = std::abs(from.x - to.x), dz = std::abs(from.z - to.z);
     return STRAIGHT * std::max(dx, dz) + (DIAGONAL - STRAIGHT) * std::min(dx, dz) +
            std::abs(from.height - to.height) / 10;
 }
@@ -44,7 +49,7 @@ bool walks_straight(const Grid &g, const std::vector<uint8_t> &blocked, int from
 
 }  // namespace
 
-int nearest_node(const Grid &g, const std::vector<uint8_t> &blocked, dai_vec3 p, float max_step, float reach) {
+int nearest_node(const Grid &g, const std::vector<uint8_t> *blocked, dai_vec3 p, float max_step, float reach) {
     if (g.nodes.empty()) return NO_NODE;
     const int cx = g.frame.cell_x(p.x), cz = g.frame.cell_z(p.z);
     const int radius = (int)std::ceil(reach / g.frame.cell);
@@ -56,7 +61,7 @@ int nearest_node(const Grid &g, const std::vector<uint8_t> &blocked, dai_vec3 p,
             const int column = g.frame.column(x, z);
             for (uint32_t i = g.first[column]; i < g.first[column + 1]; ++i) {
                 const dai_vec3 at = g.point((int)i);
-                if (blocked[i] || at.y > p.y + max_step) continue;
+                if ((blocked && (*blocked)[i]) || at.y > p.y + max_step) continue;
                 const float flat = std::hypot(at.x - p.x, at.z - p.z);
                 const float score = flat + 0.5f * (p.y - at.y > 0 ? p.y - at.y : at.y - p.y);
                 if (flat <= reach && score < best_score) { best = (int)i; best_score = score; }
@@ -65,7 +70,15 @@ int nearest_node(const Grid &g, const std::vector<uint8_t> &blocked, dai_vec3 p,
     return best;
 }
 
-Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, int goal) {
+void SearchMemory::begin(size_t nodes) {
+    if (entries.size() != nodes || search == UINT32_MAX) {
+        entries.assign(nodes, Entry());
+        search = 0;
+    }
+    ++search;
+}
+
+Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, int goal, SearchMemory *memory) {
     // (estimate through the node, estimate to the goal, node): ties are settled
     // by those numbers alone.
     struct Open {
@@ -76,33 +89,36 @@ Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, 
             return node > o.node;
         }
     };
-    std::vector<int> cost(g.nodes.size(), INT32_MAX), parent(g.nodes.size(), NO_NODE);
+    SearchMemory &m = *memory;
+    m.begin(g.nodes.size());
     std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
-    cost[start] = 0;
-    open.push({ estimate(g, start, goal), estimate(g, start, goal), start });
-    int closest = start, closest_left = estimate(g, start, goal);
+    m.entries[start] = { m.search, 0, NO_NODE };
+    const Place target = place_of(g, goal);
+    int closest = start, closest_left = estimate(place_of(g, start), target);
+    open.push({ closest_left, closest_left, start });
     while (!open.empty()) {
         const Open at = open.top();
         open.pop();
-        if (at.total - at.left > cost[at.node]) continue;
+        const int so_far = m.cost(at.node);
+        if (at.total - at.left > so_far) continue;
         if (at.left < closest_left) { closest = at.node; closest_left = at.left; }
         if (at.node == goal) break;
         const Node &n = g.nodes[at.node];
+        const Place here = place_of(g, at.node);
         for (int d = 0; d < DIRECTIONS; ++d) {
             const int next = n.link[d];
             if (next == NO_NODE || blocked[next]) continue;
-            const int step = cost[at.node] + (d < 4 ? STRAIGHT : DIAGONAL) +
-                             std::abs(g.nodes[next].height - n.height) / 10;
-            if (step >= cost[next]) continue;
-            cost[next] = step;
-            parent[next] = at.node;
-            const int left = estimate(g, next, goal);
+            const Place there{ here.x + STEP_X[d], here.z + STEP_Z[d], g.nodes[next].height };
+            const int step = so_far + (d < 4 ? STRAIGHT : DIAGONAL) + std::abs(there.height - here.height) / 10;
+            if (step >= m.cost(next)) continue;
+            m.entries[next] = { m.search, step, at.node };
+            const int left = estimate(there, target);
             open.push({ step + left, left, next });
         }
     }
     Route route;
-    route.complete = cost[goal] != INT32_MAX;
-    for (int node = route.complete ? goal : closest; node != NO_NODE; node = parent[node])
+    route.complete = m.cost(goal) != INT32_MAX;
+    for (int node = route.complete ? goal : closest; node != NO_NODE; node = m.entries[node].parent)
         route.nodes.push_back(node);
     std::reverse(route.nodes.begin(), route.nodes.end());
     return route;

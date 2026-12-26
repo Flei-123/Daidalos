@@ -123,6 +123,10 @@ def enemy_checks(dai, check, out_dir):
     dai.ok("sim.start", project=dai.enemy_project)
     check(value(dai, "typeof kit.chase + ' ' + typeof kit.patrol") == "undefined undefined",
           "kit.enemy is the only enemy")
+    # As JavaScript, every enemy ran its own cold copy: 20 of them cost several ms a tick.
+    check(value(dai, "['sees', 'noise', 'hears', 'goTo', 'halt', 'enemy'].every("
+                     "function (part) { return ('' + kit[part]).indexOf('[native code]') > 0; })") is True,
+          "creatures are native (src/creature/)")
     patrols_unaware(dai, check)
     hears_and_looks(dai, check)
     sees_chases_and_gives_up(dai, check)

@@ -64,8 +64,7 @@ void bump_subtree(dai_doc *d, dai_node n) {
     Node *node = find(d, n);
     if (!node) return;
     node->rev = ++d->rev_counter;
-    for (auto &kv : d->nodes)
-        if (kv.second.alive && kv.second.d.parent == n) bump_subtree(d, kv.first);
+    for (dai_node child : children_of(d, n)) bump_subtree(d, child);
 }
 
 bool is_descendant(const dai_doc *d, dai_node candidate, dai_node of) {
@@ -82,6 +81,7 @@ bool is_descendant(const dai_doc *d, dai_node candidate, dai_node of) {
 }
 
 void apply_record(dai_doc *d, dai_node id, bool exists, const dai_node_desc &rec) {
+    structure_changed(d);
     if (exists) {
         Node &n = d->nodes[id];
         n.d = rec;
@@ -156,6 +156,7 @@ uint32_t dai_doc_state_restore(dai_doc *d, const dai_doc_state *s) {
         kv.second.rev = ++d->rev_counter;
         ++changed;
     }
+    if (changed) structure_changed(d);
     return changed;
 }
 
@@ -210,6 +211,7 @@ void dai_doc_destroy(dai_doc *d) { delete d; }
 void dai_doc_clear(dai_doc *d) {
     if (!d) return;
     d->nodes.clear();
+    structure_changed(d);
     d->undo.clear();
     d->redo.clear();
     d->tx_changes.clear();
@@ -380,6 +382,7 @@ dai_node dai_doc_add(dai_doc *d, const dai_node_desc *desc) {
     n.alive = true;
     n.rev = ++d->rev_counter;
     d->nodes[id] = n;
+    structure_changed(d);
     return id;
 }
 
@@ -390,11 +393,11 @@ dai_result dai_doc_remove(dai_doc *d, dai_node n) {
     // Collect the subtree first; deleting while walking children invalidates
     // the walk, and a child left behind would be an orphan pointing at a dead
     // parent - which is exactly the kind of thing undo cannot repair later.
-    std::vector<dai_node> doomed;
-    doomed.push_back(n);
-    for (size_t i = 0; i < doomed.size(); ++i)
-        for (auto &kv : d->nodes)
-            if (kv.second.alive && kv.second.d.parent == doomed[i]) doomed.push_back(kv.first);
+    std::vector<dai_node> doomed{ n };
+    for (size_t i = 0; i < doomed.size(); ++i) {
+        const std::vector<dai_node> &children = children_of(d, doomed[i]);
+        doomed.insert(doomed.end(), children.begin(), children.end());
+    }
 
     for (dai_node id : doomed) {
         touch(d, id);
@@ -402,6 +405,7 @@ dai_result dai_doc_remove(dai_doc *d, dai_node n) {
         node.alive = false;
         node.rev = ++d->rev_counter;
     }
+    structure_changed(d);
     return DAI_OK;
 }
 
@@ -438,9 +442,10 @@ dai_result dai_doc_set(dai_doc *d, dai_node n, const dai_node_desc *desc) {
 
     AutoTx tx(d, "Edit");
     touch(d, n);
+    fixed.name[DAI_NODE_NAME_MAX - 1] = 0;
+    fixed.asset[sizeof(fixed.asset) - 1] = 0;
+    if (fixed.parent != node->d.parent || std::strcmp(fixed.name, node->d.name) != 0) structure_changed(d);
     node->d = fixed;
-    node->d.name[DAI_NODE_NAME_MAX - 1] = 0;
-    node->d.asset[sizeof(node->d.asset) - 1] = 0;
     bump_subtree(d, n);
     return DAI_OK;
 }
@@ -455,63 +460,6 @@ dai_result dai_doc_set_parent(dai_doc *d, dai_node n, dai_node parent) {
 }
 
 int dai_doc_valid(const dai_doc *d, dai_node n) { return find(d, n) != nullptr; }
-
-uint32_t dai_doc_count(const dai_doc *d) {
-    if (!d) return 0;
-    uint32_t c = 0;
-    for (const auto &kv : d->nodes) if (kv.second.alive) ++c;
-    return c;
-}
-
-uint32_t dai_doc_children(const dai_doc *d, dai_node parent, dai_node *out, uint32_t max) {
-    if (!d) return 0;
-    std::vector<dai_node> ids;
-    for (const auto &kv : d->nodes)
-        if (kv.second.alive && kv.second.d.parent == parent) ids.push_back(kv.first);
-    std::sort(ids.begin(), ids.end());
-    uint32_t w = 0;
-    for (dai_node id : ids) { if (out && w < max) out[w] = id; ++w; }
-    return out ? std::min(w, max) : w;
-}
-
-uint32_t dai_doc_nodes(const dai_doc *d, dai_node *out, uint32_t max) {
-    if (!d) return 0;
-    // Parents before children, ids ascending: a stable order means saved files
-    // and test expectations do not shuffle between runs of an unordered_map.
-    std::vector<dai_node> roots;
-    std::unordered_map<dai_node, std::vector<dai_node>> kids;
-    for (const auto &kv : d->nodes) {
-        if (!kv.second.alive) continue;
-        if (!find(d, kv.second.d.parent)) roots.push_back(kv.first);   // parentless = root
-        else kids[kv.second.d.parent].push_back(kv.first);
-    }
-    std::sort(roots.begin(), roots.end());
-    for (auto &kv : kids) std::sort(kv.second.begin(), kv.second.end());
-
-    std::vector<dai_node> order;
-    order.reserve(d->nodes.size());
-    for (size_t i = 0; i < roots.size(); ++i) order.push_back(roots[i]);
-    for (size_t i = 0; i < order.size(); ++i) {
-        auto it = kids.find(order[i]);
-        if (it == kids.end()) continue;
-        for (dai_node k : it->second) order.push_back(k);
-    }
-    uint32_t w = 0;
-    for (dai_node id : order) { if (out && w < max) out[w] = id; ++w; }
-    return out ? std::min(w, max) : w;
-}
-
-dai_node dai_doc_find(const dai_doc *d, const char *name) {
-    if (!d || !name) return DAI_INVALID_NODE;
-    std::vector<dai_node> ids((size_t)dai_doc_count(d));
-    if (ids.empty()) return DAI_INVALID_NODE;
-    dai_doc_nodes(d, ids.data(), (uint32_t)ids.size());
-    for (dai_node id : ids) {
-        const Node *n = find(d, id);
-        if (n && std::strcmp(n->d.name, name) == 0) return id;
-    }
-    return DAI_INVALID_NODE;
-}
 
 // -------------------------------------------------------------- transforms
 

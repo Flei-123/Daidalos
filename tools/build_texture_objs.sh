@@ -15,14 +15,11 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 . tools/parallel.sh
+. tools/sources.sh
+OBJ_DIR=$OUT
+OBJS=""
 
-for f in src/daitex/*.cpp; do
-    # No fused multiply-add: a graph bakes to the same bits on every machine.
-    # shellcheck disable=SC2086
-    J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c "$f" -o "$OUT/daitex_$(basename "$f" .cpp).o"
-done
-for f in src/gputex/*.cpp; do
-    # shellcheck disable=SC2086
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$OUT/gputex_$(basename "$f" .cpp).o"
-done
+# No fused multiply-add: a graph bakes to the same bits on every machine.
+compile daitex -ffp-contract=off
+compile gputex
 Jwait

@@ -10,9 +10,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-# The font loader and its parts, compiled into several targets.
-FONT_SRC="src/dai_font.cpp src/font/*.cpp"
-
 # The whole build, on the terminal AND in build/last_run.log. RUN.md quotes
 # lines out of a run - "ok: N checks, 0 failures" from the drone show suite,
 # the scaling table, the screenshot tool's own log - and a quoted number that
@@ -59,6 +56,10 @@ command -v ccache >/dev/null 2>&1 && CXX="ccache $CXX"
 # wherever an artefact is consumed. See tools/parallel.sh for why this and not
 # a generated ninja file.
 . "$(dirname "$0")/tools/parallel.sh"
+# Which files belong to which part: tools/sources.txt. compile <group> [flags].
+. "$(dirname "$0")/tools/sources.sh"
+OBJ_DIR=build
+FONT_SRC=$(sources font)      # linked into several tests
 
 AUDIO_FLAGS="-I$AULOS/include"
 AUDIO_LIB="$AULOS/build/libaulos.a"
@@ -83,26 +84,18 @@ fi
 
 Jwait
 echo "-- engine core (no Talos include path - this is the leak test)"
-J $CXX $FLAGS $ARCH $ENGINE_DEFS -Iinclude -Isrc -c src/dai_engine.cpp -o build/dai_engine.o
-J $CXX $FLAGS $ARCH -Iinclude -c src/dai_surface.cpp -o build/dai_surface.o
-J $CXX $FLAGS $ARCH $ENGINE_DEFS -Iinclude -Isrc -c src/dai_constraints.cpp -o build/dai_constraints.o
-
-Jwait
-echo "-- physics backend: null"
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/physics_null.cpp -o build/physics_null.o
+OBJS=""
+compile sim $ENGINE_DEFS
 
 Jwait
 # Real backend: Talos through its C API. Optional the same way audio is
 # - without it the engine still builds and DAI_PHYSICS_TALOS is refused rather
 # than silently answered by another backend.
-TALOS_OBJ=""
 TALOS_LIB=""
 if [ -f "$TALOS/TalC/talos.h" ] && [ -f "$TALOS/build/libtalos.a" ]; then
 Jwait
     echo "-- physics backend: talos ($TALOS)"
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos.cpp -o build/physics_talos.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$TALOS/TalC" -c src/physics_talos_vehicle.cpp -o build/physics_talos_vehicle.o
-    TALOS_OBJ="build/physics_talos.o build/physics_talos_vehicle.o"
+    compile talos -I"$TALOS/TalC"
     TALOS_LIB="$TALOS/build/libtalos.a"
 else
 Jwait
@@ -111,40 +104,23 @@ fi
 
 Jwait
 echo "-- audio"
-J $CXX $FLAGS $ARCH $AUDIO_FLAGS -Iinclude -Isrc -c src/dai_audio.cpp -o build/dai_audio.o
+compile audio $AUDIO_FLAGS
 
 Jwait
-echo "-- scene layer"
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_scene.cpp -o build/dai_scene.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_scene_instances.cpp -o build/dai_scene_instances.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_input.cpp -o build/dai_input.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor.cpp -o build/dai_editor.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_dock.cpp -o build/dai_dock.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_project.cpp -o build/dai_project.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_material.cpp -o build/dai_material.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_effects.cpp -o build/dai_effects.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_environment.cpp -o build/dai_environment.o
-for f in nav_solid nav_grid nav_search nav_world nav_paint; do
-    J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc -c src/nav/$f.cpp -o build/$f.o
-done
+echo "-- scene document and navigation"
+compile document
+compile material
+compile nav -ffp-contract=off
+CORE_OBJS=$OBJS
 
-# The drone show pipeline. Arithmetic on points and time: no renderer, no
-# window, no physics backend - which is why it sits in the plain archive next
-# to the engine and why build/test_droneshow runs on a machine with no GPU.
-# The panels that drive it are a different file and live with the editor UI.
+# The drone show pipeline is arithmetic on points and time: no renderer, no
+# window, no physics backend. Its panels are in the group editor_ui.
 Jwait
-echo "-- drone show (sampling, assignment, layering, validation, export)"
-for f in dai_show dai_show_sample dai_show_assign dai_show_plan dai_show_check dai_show_export dai_zip; do
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "src/$f.cpp" -o "build/$f.o"
-done
-
-Jwait
-echo "-- scene document (editor truth: stable ids, generic undo)"
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc.cpp -o build/dai_doc.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_text.cpp -o build/dai_doc_text.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync.cpp -o build/dai_doc_sync.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync_follow.cpp -o build/dai_doc_sync_follow.o
-J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_doc_sync_vehicle.cpp -o build/dai_doc_sync_vehicle.o
+echo "-- editor (documents, docking, drone show)"
+OBJS=""
+compile editor
+compile zip
+EDITOR_OBJS=$OBJS
 Jwait
 
 # The texture baker goes into two archives, so its objects come first.
@@ -154,14 +130,8 @@ CXX="$CXX" FLAGS="$FLAGS" ARCH="$ARCH" bash tools/build_texture_objs.sh
 # separate archive on top that nothing below it may know about
 # (tools/check_core_headless.sh). Removed first: `ar` keeps old members.
 rm -f build/libdaidalos.a build/libdaidalos_vk.a build/libdaidalos_editor.a
-ar rcs build/libdaidalos.a build/dai_engine.o build/dai_constraints.o build/dai_surface.o build/physics_null.o ${TALOS_OBJ} \
-       build/dai_audio.o build/dai_scene.o build/dai_scene_instances.o build/dai_input.o \
-       build/dai_doc.o build/dai_doc_text.o build/dai_doc_sync.o build/dai_doc_sync_follow.o build/dai_doc_sync_vehicle.o build/dai_project.o \
-       build/dai_material.o build/dai_effects.o build/dai_environment.o \
-       build/nav_solid.o build/nav_grid.o build/nav_search.o build/nav_world.o build/nav_paint.o
-ar rcs build/libdaidalos_editor.a build/dai_editor.o build/dai_dock.o \
-       build/dai_show.o build/dai_show_sample.o build/dai_show_assign.o \
-       build/dai_show_plan.o build/dai_show_check.o build/dai_show_export.o build/dai_zip.o
+ar rcs build/libdaidalos.a $CORE_OBJS
+ar rcs build/libdaidalos_editor.a $EDITOR_OBJS
 
 Jwait
 tools/build_shaders.sh
@@ -170,21 +140,11 @@ VK_OK=0
 if [ -f /usr/include/vulkan/vulkan.h ]; then
 Jwait
     echo "-- renderer: vulkan 1.3"
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_terrain_lod.cpp -o build/dai_terrain_lod.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_glow.cpp -o build/dai_glow.o
-    # Every renderer source except the window backends, of which one is chosen
-    # below. build_win.sh and CMakeLists.txt collect them the same way.
-    RHI_OBJS=""
-    for f in src/rhi_vulkan*.cpp; do
-        case "$f" in src/rhi_vulkan_window*) continue;; esac
-        o="build/$(basename "$f" .cpp).o"
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
-        RHI_OBJS="$RHI_OBJS $o"
-    done
+    OBJS=""
+    compile render
     # Window backend: DAI_WINDOW=x11|wayland|none (default: x11 if available).
     # Exactly one is linked - they define the same four entry points, which is
     # the same "one .cpp per platform" rule the renderer itself follows.
-    WINDOW_OBJ=""
     X11_LIB=""
     DAI_WINDOW=${DAI_WINDOW:-auto}
     if [ "$DAI_WINDOW" = "auto" ]; then
@@ -194,87 +154,25 @@ Jwait
     x11)
 Jwait
         echo "-- window backend: X11"
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_window.cpp -o build/rhi_vulkan_window.o
-        WINDOW_OBJ=build/rhi_vulkan_window.o
+        compile window_x11
         X11_LIB="-lX11"
         ;;
     wayland)
 Jwait
         echo "-- window backend: Wayland"
         gcc $ARCH -O2 -Iinclude -Isrc -c src/generated/xdg-shell-protocol.c -o build/xdg-shell-protocol.o
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/rhi_vulkan_window_wayland.cpp -o build/rhi_vulkan_window.o
-        WINDOW_OBJ="build/rhi_vulkan_window.o build/xdg-shell-protocol.o"
+        compile window_wayland
+        OBJS="$OBJS build/xdg-shell-protocol.o"
         X11_LIB="-lwayland-client"
-        ;;
-    win32)
-        # Cross compiled with mingw-w64 to prove it BUILDS; it has not been run
-        # on Windows from here. Produces an object file, not a linked binary.
-Jwait
-        echo "-- window backend: win32 (cross compile check only)"
-        mkdir -p build/vkinc && cp -r /usr/include/vulkan build/vkinc/ 2>/dev/null || true
-Jwait
-        x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
-            -Iinclude -Isrc -Ibuild/vkinc -c src/rhi_vulkan_window_win32.cpp -o build/rhi_vulkan_window_win32.o
-        # The updater's Windows half (the rename trick) and WinHTTP are only
-        # compiled on this path, so check it here rather than discover it on
-        # the first Windows build.
-Jwait
-        x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
-            -Iinclude -Isrc -c src/dai_update.cpp -o build/dai_update_win32.o
-        x86_64-w64-mingw32-g++ -std=c++17 -O2 -fno-rtti -fno-exceptions \
-            -Iinclude -Isrc -c src/dai_http.cpp -o build/dai_http_win32.o
-        echo "   ok: build/rhi_vulkan_window_win32.o, build/dai_update_win32.o"
         ;;
     *)
 Jwait
         echo "-- window backend: none (headless only)"
         ;;
     esac
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_meshgen.cpp      -o build/dai_meshgen.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_image.cpp        -o build/dai_image.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_deflate.cpp      -o build/dai_deflate.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_inflate.cpp      -o build/dai_inflate.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_jpeg.cpp         -o build/dai_jpeg.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_json.cpp         -o build/dai_json.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_gltf.cpp         -o build/dai_gltf.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_gltf_geom.cpp    -o build/dai_gltf_geom.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_fracture.cpp     -o build/dai_fracture.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_gltf_write.cpp   -o build/dai_gltf_write.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_particles.cpp    -o build/dai_particles.o
-    for f in $FONT_SRC; do J $CXX $FLAGS $ARCH -Iinclude -Isrc -c $f -o build/font_$(basename $f .cpp).o; done
-    # Vector icons: the SVG rasteriser and the atlas it packs. Same reasoning
-    # as the TrueType loader next to it - a few hundred lines instead of a
-    # dependency, and icons that are sharp at whatever size the display wants.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_svg.cpp           -o build/dai_svg.o
-    # Asset thumbnails: a mesh rasterised into a 64 px icon. No GPU on
-    # purpose - see include/dai_thumb.h - so it sits with the other things
-    # that turn data into pixels rather than with the renderer.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_thumb.cpp         -o build/dai_thumb.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_icons.cpp         -o build/dai_icons.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_ui.cpp            -o build/dai_ui.o
-    # The in-game HUD: engine side, the editor only calls it.
-    HUD_OBJS=""
-    for f in src/hud/*.cpp; do
-        o="build/$(basename "$f" .cpp).o"
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "$o"
-        HUD_OBJS="$HUD_OBJS $o"
-    done
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_update.cpp       -o build/dai_update.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_http.cpp         -o build/dai_http.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_editor_ui.cpp     -o build/dai_editor_ui.o
-    # The drone show panels. With the editor UI rather than with the pipeline,
-    # because this is the one file that knows about both dai_show and dai_ui -
-    # the same split dai_editor / dai_editor_ui exists for.
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_show_ui.cpp       -o build/dai_show_ui.o
-    # Native (C++) behaviours: compiles a .cpp in the project to a shared
-    # library and dlopen()s it. Lives with the editor because only the editor
-    # has a compiler on hand and a reason to rebuild while running.
-Jwait
+    for group in media model_view particles font ui; do compile $group; done
+    # Native (C++) behaviours carry their header as text.
     python3 tools/embed_native.py include/dai_native.h build/dai_native_header.cpp
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_native.cpp        -o build/dai_native.o
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_tr.cpp            -o build/dai_tr.o
-    # The GAME's string tables (dai_strings) - not the editor's own (dai_tr).
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_strings.cpp       -o build/dai_strings.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_native_header.cpp -o build/dai_native_header.o
     # The shaders are also linked IN - the editor runs as one file anywhere,
     # and a shaders/ dir (or DAI_SHADER_DIR) still overrides when present.
@@ -283,14 +181,11 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c build/dai_shaders_embed.cpp -o build/dai_shaders_embed.o
 Jwait
     rm -f build/libdaidalos_vk.a
-    ar rcs build/libdaidalos_vk.a $RHI_OBJS build/textures/*.o \
-           build/dai_terrain_lod.o build/dai_glow.o \
-           build/dai_shaders_embed.o \
-           $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
-           build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/font_*.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \
-           build/dai_native.o build/dai_native_header.o build/dai_tr.o \
-           build/dai_strings.o
-    ar rs build/libdaidalos_editor.a build/dai_editor_ui.o build/dai_show_ui.o
+    ar rcs build/libdaidalos_vk.a $OBJS build/textures/*.o build/dai_shaders_embed.o build/dai_native_header.o
+    OBJS=""
+    compile editor_ui
+    Jwait
+    ar rs build/libdaidalos_editor.a $OBJS
     VK_OK=1
 else
 Jwait
@@ -311,9 +206,10 @@ Jwait
     for f in mne_path mne_vfs mne_pack mne_registry; do
         J $CXX $MNE_FLAGS -I"$MNEMOSYNE/include" -I"$MNEMOSYNE/src" -c "$MNEMOSYNE/src/$f.cpp" -o "build/$f.o"
     done
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$MNEMOSYNE/include" -c src/dai_assets.cpp -o build/dai_assets.o
+    OBJS=""
+    compile assets -I"$MNEMOSYNE/include"
 Jwait
-    ar rcs build/libdaidalos_assets.a build/dai_assets.o \
+    ar rcs build/libdaidalos_assets.a $OBJS \
            build/mne_path.o build/mne_vfs.o build/mne_pack.o build/mne_registry.o
     ASSETS_LIB="build/libdaidalos_assets.a"
 else
@@ -331,6 +227,8 @@ EVKLIBS="build/libdaidalos_editor.a $VKLIBS"
 # Same idea as the physics one, for the renderer: the RHI must be swappable for
 # D3D12/Metal/an emitter into someone else's engine by replacing rhi_*.cpp.
 Jwait
+echo "-- every source file is in tools/sources.txt, and only there"
+python3 tools/check_sources.py
 echo "-- leak test: no talos.h outside src/physics_talos*"
 if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then
     echo "   !! a Talos type escaped the backend (files listed above)"; exit 1
@@ -414,8 +312,12 @@ QJS=extern/quickjs
 if [ -f "$QJS/libquickjs.a" ]; then
 Jwait
     echo "-- scripting: quickjs"
-    J $CXX $FLAGS $ARCH -Iinclude -Isrc -I"$QJS" -c src/dai_script.cpp -o build/dai_script.o
-    SCRIPT_LIB="build/dai_script.o $QJS/libquickjs.a"
+    OBJS=""
+    compile script -I"$QJS" -ffp-contract=off   # creatures act the same on every machine
+    Jwait
+    rm -f build/libdaidalos_script.a
+    ar rcs build/libdaidalos_script.a $OBJS
+    SCRIPT_LIB="build/libdaidalos_script.a $QJS/libquickjs.a"
 else
 Jwait
     echo "-- scripting: skipped (extern/quickjs not built)"
@@ -461,6 +363,7 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_editor_live.cpp $ELIBS -o build/test_ed
 Jwait
 ./build/test_editor_live
 J $CXX $FLAGS $ARCH -Iinclude tests/test_doc.cpp $LIBS -o build/test_doc
+J $CXX $FLAGS $ARCH -Iinclude tests/test_doc_outline.cpp $LIBS -o build/test_doc_outline
 J $CXX $FLAGS $ARCH -Iinclude tests/test_play.cpp $ELIBS -o build/test_play
 J $CXX $FLAGS $ARCH -Iinclude tests/test_cam.cpp $ELIBS -o build/test_cam
 if [ -n "${TALOS_LIB:-}" ]; then

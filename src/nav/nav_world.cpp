@@ -18,6 +18,7 @@ struct dai_nav {
     std::map<dai_body, dai_nav_role> roles;
     dainav::Grid grid;
     std::vector<uint8_t> blocked;           // per node
+    dainav::SearchMemory memory;
     uint64_t ground_key = 0, obstacle_key = 0;
     uint32_t builds = 0;
     float build_ms = 0;
@@ -129,13 +130,12 @@ void refresh(dai_nav *nav) {
 }
 
 int snap(const dai_nav &nav, dai_vec3 p) {
-    return dainav::nearest_node(nav.grid, nav.blocked, p, nav.settings.max_step, SNAP_REACH);
+    return dainav::nearest_node(nav.grid, &nav.blocked, p, nav.settings.max_step, SNAP_REACH);
 }
 
 // An agent may stand where an obstacle has just closed in; it must get out.
 int start_node(const dai_nav &nav, dai_vec3 from) {
-    const std::vector<uint8_t> open(nav.grid.nodes.size(), 0);
-    return dainav::nearest_node(nav.grid, open, from, nav.settings.max_step, SNAP_REACH);
+    return dainav::nearest_node(nav.grid, nullptr, from, nav.settings.max_step, SNAP_REACH);
 }
 
 }  // namespace
@@ -188,11 +188,10 @@ dai_nav_result dai_nav_path(dai_nav *nav, dai_vec3 from, dai_vec3 to, dai_vec3 *
     // A goal off the mesh is still walked towards, from the node nearest to it.
     int towards = goal;
     if (towards == NO_NODE) {
-        const std::vector<uint8_t> open(nav->grid.nodes.size(), 0);
-        towards = dainav::nearest_node(nav->grid, open, to, 1e9f, 16.0f);
+        towards = dainav::nearest_node(nav->grid, nullptr, to, 1e9f, 16.0f);
         if (towards == NO_NODE) towards = start;
     }
-    const dainav::Route route = dainav::find_route(nav->grid, nav->blocked, start, towards);
+    const dainav::Route route = dainav::find_route(nav->grid, nav->blocked, start, towards, &nav->memory);
     const std::vector<int> corners = dainav::straighten(nav->grid, nav->blocked, route.nodes);
     const bool complete = route.complete && goal != NO_NODE;
     std::vector<dai_vec3> way;

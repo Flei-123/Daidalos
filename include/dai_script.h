@@ -381,6 +381,8 @@ typedef struct dai_script_include_host {
 } dai_script_include_host;
 DAI_API void dai_script_bind_include(dai_script *s, const dai_script_include_host *host);
 
+/* read fills at most `cap` bytes and returns the length of the whole value,
+ * which may be more than that; -1 for a key that is not there. */
 typedef struct dai_script_store_host {
     int  (*read)(const char *key, char *out, size_t cap, void *user);
     int  (*write)(const char *key, const char *value, size_t len, void *user);
