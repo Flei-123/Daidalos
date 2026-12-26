@@ -53,6 +53,14 @@ static float translucency_of(const Value &material) {
     return leaf ? (float)leaf->num_at("diffuseTransmissionFactor", 0.0) : 0.0f;
 }
 
+// No extension knows burnt wood; `extras` is where glTF leaves room for one's own.
+static void read_charring(const Value &material, dai_material_desc *d) {
+    const Value *extras = material.get("extras");
+    if (!extras) return;
+    d->charred = (float)extras->num_at("charred", 0.0);
+    d->embers = (float)extras->num_at("embers", 0.0);
+}
+
 struct dai_model {
     // Everything this import created inside the renderer. Nothing else uses
     // these handles, so the model can give them all back - which is what
@@ -281,6 +289,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);
             d.translucency = translucency_of(*m);
+            read_charring(*m, &d);
 
             dai_material created = dai_render_material_create(r, &d);
             materials.push_back(created);

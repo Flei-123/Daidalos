@@ -148,6 +148,10 @@ dai_ui_label(ui, "Maps");
         mat_number_row("Detail Strength", "detail_strength", 1.0f, 0.02f, 0.0f, 4.0f);
     }
     mat_switch_row("Hide the repeat", "anti_tile");
+    mat_number_row("Charred", "charred", 0.0f, 0.01f, 0.0f, 1.0f);
+    dai_ui_help(ui, "how far it is burnt; from 0.6 on its cracks are alight");
+    if (!mat_line_value("charred").empty())
+        mat_number_row("Embers", "embers", 0.0f, 0.05f, 0.0f, 100.0f);
     dai_ui_help(ui, "for soil, rock, rust - not for bricks or tiles; costs twice the samples");
 }
 

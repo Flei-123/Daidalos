@@ -40,6 +40,8 @@
  *     detail_repeat 8
  *     detail_strength 1
  *     anti_tile 1
+ *     charred 0.8
+ *     embers 4
  *
  * The maps are paths relative to the project's Assets folder, exactly like
  * every other asset reference in the document - never a handle, so the file
@@ -89,6 +91,10 @@ typedef struct dai_matfile {
     float    detail_repeat;                      /* default 8                */
     float    detail_strength;                    /* 0 = off, default 1       */
     int      anti_tile;                          /* 0 = plain repeat         */
+
+    /* Burnt wood: 0..1, black blocks with ash; its cracks glow from 0.6 on. */
+    float    charred;
+    float    embers;                             /* brightness, 0 = burnt out */
 } dai_matfile;
 
 DAI_API dai_matfile dai_matfile_default(void);

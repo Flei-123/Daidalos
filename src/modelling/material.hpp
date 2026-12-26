@@ -22,7 +22,7 @@ struct Layer {
     V3         tint = v3(1, 1, 1);        /* times the texture's colour    */
     bool       has_color = false;
     V3         color = v3(1, 1, 1);
-    double     roughness = -1, metallic = -1;   /* -1 = leave as it is     */
+    double     roughness = -1, metallic = -1, charred = -1;   /* -1 = leave as it is */
     double     raise = 0;                 /* metres; negative digs in      */
     double     strength = 1;
     Mask       mask;
@@ -40,6 +40,7 @@ struct Material {
     int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
     double             transparency = 0;   /* glass: gradient materials only */
     double             translucency = 0;   /* leaves: gradient and cutout materials */
+    double             embers = 0;         /* how bright charred layers glow */
     /* A cutout: the parts of each picture to take, see cutout.hpp. */
     std::vector<const Json *> pictures;
     int                cutout_size = 512;  /* pixels per side of all of them together */
@@ -50,6 +51,7 @@ struct Material {
     bool baked() const { return gradient.empty() && !cut(); }
 
     bool glows() const;
+    bool burns() const;                    /* some layer is charred */
 };
 
 Sample evaluate(const Material &m, V3 p, V3 normal, double texel);

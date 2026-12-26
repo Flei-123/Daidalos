@@ -162,6 +162,7 @@ struct Shader {
                               : 1.0;
         put(maps.base, index, s.color.x, s.color.y, s.color.z);
         put(maps.orm, index, ao * s.occlusion, s.roughness, s.metallic);
+        maps.orm[index * 4 + 3] = to_byte(s.charred);
         if (!maps.emissive.empty()) put(maps.emissive, index, s.emissive.x, s.emissive.y, s.emissive.z);
         put(maps.normal, index, ts.x * 0.5 + 0.5, ts.y * 0.5 + 0.5, ts.z * 0.5 + 0.5);
     }

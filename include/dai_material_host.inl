@@ -148,6 +148,8 @@ static dai_material_desc dai_material_host_desc(const dai_matfile &m, const char
     d.detail_tex = maps.detail;
     d.detail_repeat = m.detail_repeat;
     d.detail_strength = m.detail_strength;
+    d.charred = m.charred;
+    d.embers = m.embers;
     d.flags = (m.triplanar ? (uint32_t)DAI_MAT_TRIPLANAR : 0u) | (m.anti_tile ? (uint32_t)DAI_MAT_ANTI_TILE : 0u);
     d.triplanar_scale = m.triplanar_scale;
     d.triplanar_blend = m.triplanar_blend;

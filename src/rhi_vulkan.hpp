@@ -140,7 +140,10 @@ struct MaterialPush {
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim (glass) or translucency
     float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, foliage
+    float burnt[4];        // charred, embers, unused
 };
+
+static_assert(sizeof(MaterialPush) <= 128, "more than every Vulkan device takes");
 
 struct MaterialEntry {
     MaterialPush p{};
@@ -253,8 +256,9 @@ enum ScenePassBits : uint32_t {
     SCENE_ONLY_HOLES   = 1 << 16,   // the depth of what is cut out, nothing is lit (shaders/mesh.frag)
     SCENE_OVER_PICTURE = 1 << 17,   // after the scene, whose depth is a picture then (shaders/particle.frag)
     SCENE_SMOKE_SHADOW = 1 << 18,   // shaders/include/smoke_shadow.glsl
+    SCENE_CHARRED      = 1 << 19,   // shaders/include/charred.glsl
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 19;
+const uint32_t SCENE_PASS_BIT_COUNT = 20;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp

@@ -14,4 +14,5 @@ layout(push_constant) uniform Mat {
     vec4 uv;           // tiling xy, offset zw - applied in the vertex stage
     vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass) or translucency (the rest)
     vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING); foliage: how far normals stray
+    vec4 burnt;        // charred 0..1, brightness of the embers, unused
 } M;

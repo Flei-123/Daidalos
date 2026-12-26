@@ -22,6 +22,7 @@ struct Material {
     float alpha_cutoff = 0;      /* above 0: cut out where the base map's alpha is lower */
     float transparency = 0;      /* above 0: glass, KHR_materials_transmission */
     float translucency = 0;      /* above 0: leaves, KHR_materials_diffuse_transmission */
+    float charred = 0, embers = 0;   /* burnt wood; the alpha of the ORM map says where */
     bool double_sided = false;
 };
 

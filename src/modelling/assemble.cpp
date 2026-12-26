@@ -68,6 +68,8 @@ bool baked_surface(const Recipe &recipe, const std::vector<Piece> &pieces, const
         trees.emplace_back(new Bvh(p.high));
         sources.push_back({ trees.back().get(), p.material });
         append(surface.mesh, p.low);
+        if (p.material->burns()) surface.charred = 1;       /* the map says where and how far */
+        surface.embers = std::max(surface.embers, p.material->embers);
     }
     if (sources.empty()) return true;
     if (!unwrap(surface.mesh, recipe.texture_size, err)) return false;

@@ -103,7 +103,7 @@ bool build_world(dai_renderer *r) {
 
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
-                         SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW;
+                         SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW | SCENE_CHARRED;
     const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN;
     r->pipe_shadow = vk_create_scene_pipeline(r, shadow, 0);
     r->pipe_shadow_holes = vk_create_scene_pipeline(r, shadow_holes, cut);

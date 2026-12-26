@@ -145,6 +145,7 @@ says which one and where; there is no other way to draw a pattern.
 | `relief` | times the depth of the graph |
 | `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer |
 | `raise` | metres this layer lies higher, negative digs in (a panel gap, a seam); goes to the normal map |
+| `charred` | 0..1, how far the wood is burnt there: blocks, ash, from 0.6 on alight; 0 keeps a layer on top, like snow, clean. How bright the cracks glow is the material's `"embers"`, one number for all layered materials of a model (docs/MATERIALS.md) |
 | `strength`, `mask` | how much and where; all conditions of a mask multiply |
 
 | mask key | |

@@ -232,6 +232,10 @@ typedef struct dai_material_desc {
                                   * Above 0 the surface has next to no gloss, as
                                   * leaves that lie all ways have none. Not for
                                   * glass, see transparency                      */
+    float       charred;         /* 0..1, multiplies orm.a: how far the surface is
+                                  * burnt. It blackens, splits into blocks and gets
+                                  * ash; from 0.6 on its cracks are alight       */
+    float       embers;          /* how bright those cracks are, 0 = burnt out  */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f

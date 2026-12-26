@@ -75,6 +75,14 @@ scattered light comes out on the other side, so a wood against the sun glows
 instead of turning black. The surface stays solid, casts its shadow and has next
 to no gloss. Lamps and rays light the front only.
 
+`charred` (0..1, times the alpha of the ORM map, so a map can say where) is burnt wood:
+sound wood scorches brown, turns black, splits into blocks of about four centimetres and
+gets ash. From 0.6 on `embers` (a brightness, 0 = burnt out) glow in the cracks and breathe
+with the time of the run. The blocks are computed, not a picture: they lie on the body in
+metres and move along with it. Both stand in `.daimat`, in `dai_material_desc` and in the
+`extras` of a glTF material; recipes have them per layer (docs/MODELLING.md). Embers are no
+lamp, and reflections by rays and `light.bake` see the plain material.
+
 A mirror is `metallic` 1 with a `roughness` below 0.1. What it reflects comes from the
 scene, see `docs/LIGHTING.md`. `mirror` in an older file is ignored.
 

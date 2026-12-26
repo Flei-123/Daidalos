@@ -14,6 +14,7 @@ layout(location = 3) in vec2 vMat;            // instance roughness, instance em
 layout(location = 4) flat in uint vFlags;
 layout(location = 5) in vec2 vUV;
 layout(location = 6) in vec3 vLightMap;       // uv and page, or NO_LIGHT_MAP
+layout(location = 7) in vec3 vBody;           // metres on the body, if CHARRED
 
 #include "include/frame.glsl"
 #include "include/lighting.glsl"
@@ -21,6 +22,7 @@ layout(location = 6) in vec3 vLightMap;       // uv and page, or NO_LIGHT_MAP
 #include "include/material.glsl"
 
 layout(location = 0) out vec4 outColor;
+#include "include/charred.glsl"
 #include "include/wet.glsl"
 
 layout(constant_id = 16) const bool ONLY_HOLES = false;     // set per pipeline, see ScenePassBits
@@ -59,8 +61,10 @@ void main() {
     float metallic  = M.scalars.x;
     float roughness = M.scalars.y * clamp(vMat.x, 0.02, 4.0);
     float occlusion = 1.0;
+    float charred = M.burnt.x;
     if (MAPS) {
-        vec3 orm = (TRIPLANAR ? read_map(uORM, places) : read_map(uORM, place)).rgb;
+        vec4 orm = TRIPLANAR ? read_map(uORM, places) : read_map(uORM, place);
+        charred *= orm.a;
         occlusion = mix(1.0, orm.r, M.extra.x);
         roughness *= orm.g;
         metallic  *= orm.b;
@@ -82,6 +86,7 @@ void main() {
     s.light_map = vLightMap;
     s.transparency = M.scalars.w;
     s.translucency = GLASS ? 0.0 : M.tri.w;
+    vec3 embers = char_surface(s, vBody, charred);
     make_wet(s, gN);
     widen_gloss(s);
     float sh;
@@ -95,7 +100,7 @@ void main() {
         float facing = dot(gN, normalize(F.cam_pos.xyz - vWorld));
         emissive *= mix(1.0, 1.0 - facing * facing, M.tri.w);
     }
-    color += emissive;
+    color += emissive + embers;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 
     float cover = 1.0 - passing_light(s);

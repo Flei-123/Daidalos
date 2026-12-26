@@ -86,6 +86,8 @@ const Field SURFACE_FIELDS[] = {
     { "metallic", &dai_matfile::metallic, 0.0f, 1.0f, nullptr },
     { "transparency", &dai_matfile::transparency, 0.0f, 1.0f, nullptr },
     { "emissive", &dai_matfile::emissive, 0.0f, NO_LIMIT, nullptr },
+    { "charred", &dai_matfile::charred, 0.0f, 1.0f, nullptr },
+    { "embers", &dai_matfile::embers, 0.0f, NO_LIMIT, nullptr },
 };
 
 // How the maps are read; written below them.

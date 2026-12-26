@@ -114,6 +114,7 @@ test_glass
 test_glow
 test_smoke
 test_shadow_holes
+test_charred
 test_screens
 test_landscape
 test_lod_fade
