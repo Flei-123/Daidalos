@@ -124,6 +124,9 @@ DAI_API dai_mesh dai_render_mesh_create_lods(dai_renderer *r, const dai_mesh_lod
 DAI_API void     dai_render_lod_bias(dai_renderer *r, float bias);
 /* Triangles submitted by the last frame, shadow passes excluded. */
 DAI_API uint32_t dai_render_last_triangles(dai_renderer *r);
+/* Triangles of objects and scattered copies in the shadow maps the last frame drew;
+ * a map that still held true counts nothing. */
+DAI_API uint32_t dai_render_last_shadow_triangles(dai_renderer *r);
 
 /* ---- textures and materials -------------------------------------------- */
 

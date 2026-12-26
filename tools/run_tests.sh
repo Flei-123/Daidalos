@@ -128,6 +128,8 @@ test_titles
 test_sky
 test_normal_map
 test_texture_memory
+test_mesh_upload
+test_shadow_kept
 test_surface_detail
 test_terrain
 test_water

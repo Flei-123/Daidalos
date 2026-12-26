@@ -1,0 +1,29 @@
+// The one way into buffers that live in graphics memory.
+//
+// Memory that is both on the card and mapped is not used for them: many cards
+// have 256 MB of it, and what does not fit ends up in host memory without a
+// word - every vertex of every pass then crosses the bus.
+#ifndef DAI_RHI_VULKAN_UPLOAD_HPP
+#define DAI_RHI_VULKAN_UPLOAD_HPP
+
+#include "rhi_vulkan_frames.hpp"
+
+#include <vector>
+
+struct PendingUpload {
+    VkBuffer to = VK_NULL_HANDLE;
+    VkDeviceSize at = 0;
+    std::vector<uint8_t> bytes;
+};
+
+// Graphics memory for vk_upload(); not mapped.
+bool vk_make_card_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage, GpuBuffer *out);
+// Takes a copy of `data`. It is in the buffer before anything of the next frame
+// reads it, and after the frames before that are done with the old contents.
+void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes);
+bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBufferUsageFlags usage, GpuBuffer *out);
+
+void vk_uploads_record(dai_renderer *r);                    // by vk_frame_begin()
+void vk_uploads_forget(dai_renderer *r, VkBuffer buffer);   // by vk_free_buffer()
+
+#endif

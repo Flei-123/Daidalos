@@ -168,8 +168,8 @@ void build_cells(Scatter *s) {
 // What the copies of one scatter are drawn as, collected batch by batch.
 class Picker {
 public:
-    Picker(const dai_renderer *r, const Scatter &s, uint32_t slot, ScatterView view)
-        : r_(r), scatter_(s), rule_(r), view_(view) {
+    Picker(const dai_renderer *r, const Scatter &s, uint32_t slot, ScatterView view, const LodRule &rule)
+        : r_(r), scatter_(s), rule_(rule), view_(view) {
         for (size_t p = 0; p < s.parts.size(); ++p) {
             first_batch_.push_back((uint32_t)batches_.size());
             const MeshEntry &e = r->meshes[mesh_of(p)];
@@ -252,7 +252,7 @@ private:
     void take_near(uint32_t place, const dai_scatter_place &p, float distance, const PatternShare &share) {
         if (share.nothing()) return;
         for (size_t part = 0; part < scatter_.near_parts; ++part) {
-            const LodPick pick = rule_.pick(r_->meshes[mesh_of(part)], rule_.share(radius_[part] * p.scale, distance));
+            const LodPick pick = rule_.pick(r_->meshes[mesh_of(part)], rule_.detail(radius_[part] * p.scale, distance));
             put(first_batch_[part], pick.level, place, share.above(pick.coarser));
             put(first_batch_[part], pick.level + 1, place, share.below(pick.coarser));
         }
@@ -286,21 +286,19 @@ private:
     uint32_t first_behind_ = 0;                 // of the far casters, the last ones
 };
 
-ScatterPick pick(dai_renderer *r, ScatterView view, const Frustum *frustum, Count *count) {
+ScatterPick pick(dai_renderer *r, ScatterView view, const ViewVolume &volume, const LodRule &rule, Count *count) {
     ScatterPick out;
     if (!r->scatters) return out;
-    const auto holds = [&](const dai_vec3 &at, float radius) {
-        if (!frustum) return true;
-        return view == ScatterView::Sun ? frustum->holds_caster(at, radius) : frustum->holds_sphere(at, radius);
-    };
     for (uint32_t slot = 0; slot < r->scatters->slots.size(); ++slot) {
         const Scatter &s = r->scatters->slots[slot];
         if (s.places.empty()) continue;
-        Picker picker(r, s, slot, view);
+        Picker picker(r, s, slot, view, rule);
         for (const Cell &cell : s.cells) {
-            if (!holds(cell.middle, cell.radius)) continue;
-            for (uint32_t i = cell.first; i < cell.first + cell.count; ++i)
-                if (holds(s.places[i].position, s.radius * reach_of(s.places[i]))) picker.take(i);
+            if (!volume.holds(cell.middle, cell.radius)) continue;
+            for (uint32_t i = cell.first; i < cell.first + cell.count; ++i) {
+                const float radius = s.radius * reach_of(s.places[i]);
+                if (rule.leaves_a_mark(radius) && volume.holds(s.places[i].position, radius)) picker.take(i);
+            }
         }
         picker.finish(&out, count);
     }
@@ -318,15 +316,15 @@ bool sound(const dai_scatter_desc *d) {
 
 } // namespace
 
-ScatterPick vk_scatter_pick(dai_renderer *r, ScatterView view, const Frustum *frustum) {
+ScatterPick vk_scatter_pick(dai_renderer *r, ScatterView view, const ViewVolume &volume, const LodRule &rule) {
     Count nobody_asks;
-    return pick(r, view, frustum, &nobody_asks);
+    return pick(r, view, volume, rule, &nobody_asks);
 }
 
-ScatterPick vk_scatter_pick_seen(dai_renderer *r, const Frustum *frustum) {
+ScatterPick vk_scatter_pick_seen(dai_renderer *r, const ViewVolume &volume) {
     if (!r->scatters) return {};
     r->scatters->seen = Count();
-    return pick(r, ScatterView::Camera, frustum, &r->scatters->seen);
+    return pick(r, ScatterView::Camera, volume, LodRule(r), &r->scatters->seen);
 }
 
 void vk_scatter_append(dai_renderer *r, const ScatterPick &pick, std::vector<DrawRange> *ranges, uint32_t *written,

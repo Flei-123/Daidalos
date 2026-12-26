@@ -4,6 +4,8 @@
 
 #include "rhi_vulkan.hpp"
 
+#include <cmath>
+
 // One instanced draw call: `count` instances of a mesh starting at `first` in
 // the instance buffer.
 struct DrawRange {
@@ -25,12 +27,24 @@ struct LampEye {
 
 struct ShadowSetup {
     float splits[DAI_SHADOW_CASCADES + 1];
+    float sun_half[DAI_SHADOW_CASCADES];        // metres from the middle of a cascade to its side
     Mat4  viewproj[DAI_SHADOW_VIEWS];
     LampEye lamp_eye[DAI_LAMP_MAPS];
     uint32_t lamps;                             // how many views of lamps are used
     bool rain;                                  // the view from above is used
     bool smoke;                                 // there is any that throws a shadow
     Mat4 smoke_viewproj;
+};
+
+// What a view of the frame has room for. Without a box it takes everything.
+struct ViewVolume {
+    std::vector<Frustum> box;           // none or one
+    bool sun = false;                   // a map of the sun: also what stands between the sun and the box
+    struct Eye { Frustum sees; dai_vec3 at; };
+    std::vector<Eye> eyes;              // for a map of the sun: only what shades something one of these sees; none = all
+    float reach = INFINITY;             // and that is no farther from it, in metres
+    float sun_dir[3] = {};
+    bool holds(const dai_vec3 &at, float radius) const;
 };
 
 struct DrawList {
@@ -40,7 +54,7 @@ struct DrawList {
     std::vector<DrawRange> mirror;   // what the water mirrors
     std::vector<DrawRange> mirror_glass;
     uint32_t casters = 0;            // instances that cast at all
-    uint64_t caster_hash[DAI_SHADOW_VIEWS] = {};       // tells the cache whether any moved
+    CasterTrace casts[DAI_SHADOW_VIEWS];                // tells the cache whether any moved
 };
 
 // src/rhi_vulkan_uniforms.cpp. The aspect of the rectangle the first view is
@@ -53,7 +67,7 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
 // instance buffer.
 // `mirror` is the reflected camera, null when nothing is mirrored.
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
-                        const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out);
+                        const ShadowSetup &shadow, const Reflection *mirror, DrawList *out);
 
 // src/rhi_vulkan_shadow.cpp
 void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out);
@@ -68,7 +82,7 @@ void vk_rain_cover_fit(dai_renderer *r, ShadowSetup *out);
 // src/rhi_vulkan_shadow_maps.cpp: records every layer that changed and returns
 // how many those were. Layer i shows shadow view `first_view + i`.
 uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first_view, uint32_t count,
-                               const DrawList &draws, const ShadowSetup &setup);
+                               DrawList &draws, const ShadowSetup &setup);
 
 // What the host has set since the last frame, into the slot of this one.
 bool vk_upload_host_state(dai_renderer *r);

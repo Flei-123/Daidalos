@@ -263,6 +263,12 @@ if grep -nE "vkMapMemory|memcpy\([^,]*, *[^,]*mapped" src/rhi_vulkan*.cpp | grep
     echo "   !! map in vk_make_buffer, read back with vk_read_buffer (lines above)"; exit 1
 fi
 Jwait
+echo "-- leak test: graphics memory is filled through vk_upload only"
+# Cards map 256 MB of it at most; what does not fit lands in host memory unnoticed.
+if grep -nE "HOST_MEMORY *\|.*DEVICE_LOCAL|vk_make_mapped_buffer\(.*DEVICE_LOCAL" src/rhi_vulkan*.cpp; then
+    echo "   !! make it with vk_make_card_buffer (lines above)"; exit 1
+fi
+Jwait
 echo "-- leak test: the host waits for the GPU only where the frames are counted"
 if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(frames|present|image)\.cpp"; then
     echo "   !! submit through vk_frame_submit, wait with vk_frames_wait (lines above)"; exit 1
@@ -455,6 +461,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sky.cpp build/libdaidalos_model.a $VKLIBS -o build/test_sky
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_texture_memory.cpp $VKLIBS -o build/test_texture_memory
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_mesh_upload.cpp $VKLIBS -o build/test_mesh_upload
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_shadow_kept.cpp $VKLIBS -o build/test_shadow_kept
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water

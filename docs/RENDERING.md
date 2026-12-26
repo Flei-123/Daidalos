@@ -84,6 +84,16 @@ as the picture does (`include/cut_out.glsl`). Where a leaf is smaller than a
 texel of the map, the share it covers becomes a pattern of texels that stands
 still in the world. Solid casters keep the pass without a fragment shader.
 
+## What a map of the sun draws
+
+Only what can show in it (`ViewVolume` and `LodRule` in `src/rhi_vulkan_draw_list.cpp`):
+casters whose shadow reaches a place that the camera or the water's mirror sees, no farther away
+than the cascade is read, in the level its texels can show; nothing smaller than a
+texel. A map is drawn again once a point of a caster has moved a quarter of a texel since
+the last time (`src/rhi_vulkan_caster_trace.hpp`), so a merry-go-round two hundred
+metres away costs one redraw in several frames. Colours and glow do not count. `perf` reports
+`shadow_triangles`, the most a frame put into its maps.
+
 ## Water
 
 `dai_render_water` draws one horizontal lake: ripples, Fresnel, depth colour and
@@ -173,8 +183,8 @@ A frame, in order:
 
 1. shadow maps: sun cascades, then the spots and the point lamps with `light.shadow`
    nearest the camera, six maps for each of the latter
-   (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light or
-   something in its cone moved)
+   (`rhi_vulkan_shadow_maps.cpp`; a map is only redrawn when its light moved or
+   something in it moved visibly)
 2. the depth of all solid meshes, then the scene in linear light, so each pixel
    is lit once; with `reflections` it follows rays from there
 3. occlusion and light shafts at half size, blurred; composite of both;
@@ -317,6 +327,15 @@ show up through reflection boxes, the others not at all. What they hit is shaded
 
 Host visible buffers are often uncached: reading the instance buffer back to
 hash it once cost 70 ms of a 90 ms frame. Keep a CPU copy; `build.sh` checks.
+
+## Graphics memory is written through one door
+
+Whatever the GPU reads more than once - geometry, lights, joints, ray data - lives in memory
+of the card that is not mapped, and `vk_upload` (`src/rhi_vulkan_upload.hpp`) copies it
+there at the start of the next frame. Memory that is both mapped and on the card looks
+simpler, but many cards have 256 MB of it. Once a level had more geometry than that,
+the buffer landed in host memory without an error and every vertex crossed the bus: 11.8
+instead of 4.9 ms on an RTX 3060. `build.sh` checks.
 
 ## Looking at it
 

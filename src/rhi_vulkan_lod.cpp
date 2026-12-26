@@ -63,6 +63,11 @@ LodRule::LodRule(const dai_renderer *r)
 LodRule::LodRule(const dai_renderer *r, const LampEye &lamp)
     : bias(bias_of(r, lamp.lines)), eye_{ lamp.at.x, lamp.at.y, lamp.at.z }, ortho_(0.0f), tan_half_(lamp.tan_half) {}
 
+LodRule::LodRule(const dai_renderer *r, float map_half, uint32_t map_lines) : LodRule(r) {
+    map_half_ = map_half * FULL_PICTURE_LINES / (float)map_lines;
+    texel_half_ = map_half / (float)map_lines;
+}
+
 float LodRule::distance(const dai_vec3 &at) const {
     const float dx = at.x - eye_[0], dy = at.y - eye_[1], dz = at.z - eye_[2];
     return sqrtf(dx * dx + dy * dy + dz * dz);
@@ -73,6 +78,11 @@ float LodRule::rise(const dai_vec3 &from) const { return (eye_[1] - from.y) / fm
 
 float LodRule::share(float radius, float distance) const {
     return radius / fmaxf(ortho_ > 0.0f ? ortho_ : distance * tan_half_, 1e-4f);
+}
+
+float LodRule::detail(float radius, float distance) const {
+    const float seen = share(radius, distance);
+    return map_half_ > 0.0f ? fminf(seen, radius / map_half_) : seen;
 }
 
 float LodRule::past(float limit, float share) const {
@@ -94,7 +104,7 @@ LodMeshes vk_select_lods(const dai_renderer *r, const LodRule &rule, const dai_r
     if (!e.lod_count) return { { mesh, 0 }, {}, 1 };
     // the rest pose, not the culling radius: that one would keep a skinned
     // mesh at full detail four times too far
-    const LodPick pick = rule.pick(e, rule.share(mesh_radius(r, in), rule.distance(in.position)));
+    const LodPick pick = rule.pick(e, rule.detail(mesh_radius(r, in), rule.distance(in.position)));
     const uint32_t finer = pick.level ? e.lod_mesh[pick.level - 1] : mesh;
     const PatternShare all, fine = all.above(pick.coarser), coarse = all.below(pick.coarser);
     if (coarse.nothing()) return { { finer, 0 }, {}, 1 };
@@ -141,5 +151,6 @@ void dai_render_quality(dai_renderer *r, int quality) {
 }
 
 uint32_t dai_render_last_triangles(dai_renderer *r) { return r ? r->last_triangles : 0; }
+uint32_t dai_render_last_shadow_triangles(dai_renderer *r) { return r ? r->last_shadow_triangles : 0; }
 
 } // extern "C"

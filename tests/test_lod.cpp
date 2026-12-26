@@ -10,6 +10,8 @@
 //       also when only its pose moves
 //   [6] a caster far towards the sun is not culled out of the shadow maps
 //   [7] levels inside a .glb arrive as levels, not as extra meshes
+//   [8] a map of the sun shows nothing finer than its texels, and still a shadow
+//   [9] a caster behind the camera is drawn when its shadow falls into the picture, not otherwise
 
 #include "daidalos.h"
 #include "dai_render.h"
@@ -167,7 +169,7 @@ static void check_shadow_cache() {
         return dai_render_last_draws(r);    // counts the redrawn cascades too
     };
     uint32_t first = draws(), still = draws();
-    inst.position.x += 0.5f;
+    inst.position.x += 5.0f;     // more than a texel of the widest map
     uint32_t moved = draws();
     CHECK(still < first, "shadow maps redrawn although nothing moved: %u, %u", first, still);
     CHECK(moved == first, "a moved caster kept the old shadow: %u, expected %u", moved, first);
@@ -175,12 +177,64 @@ static void check_shadow_cache() {
     inst.joint_count = 1;
     dai_render_joints(r, pose, 1);
     first = draws(), still = draws();
-    pose[12] = 0.5f;
+    pose[12] = 5.0f;
     dai_render_joints(r, pose, 1);
     moved = draws();
     CHECK(still < first, "shadow maps redrawn although the pose rests: %u, %u", first, still);
     CHECK(moved == first, "a new pose kept the old shadow: %u, expected %u", moved, first);
     check_high_caster(r);
+    dai_render_destroy(r);
+}
+
+// Triangles in the maps of the sun when one plate stands before the camera and the maps
+// reach `extent` metres.
+static uint32_t shadow_triangles(float size, float extent) {
+    dai_render_desc desc = {};
+    desc.width = 160; desc.height = 90; desc.msaa = 1; desc.shadow_size = 1024;
+    dai_renderer *r = dai_render_create(&desc, nullptr, 0);
+    const Grid fine = make_grid(16, 1.0f), coarse = make_grid(2, 1.0f);
+    const dai_mesh_lod_level levels[2] = { level_of(fine, 0), level_of(coarse, 0.1f) };
+    dai_render_sun(r, { 0.2f, 1.0f, 0.3f }, { 1, 1, 1 }, 1.0f);
+    dai_render_shadow_extent(r, extent);
+    dai_render_instance inst = dai_render_instance_default();
+    inst.mesh = dai_render_mesh_create_lods(r, levels, 2);
+    inst.scale = { size, size, size };
+    dai_render_camera(r, { 0, 0, 3 * size }, { 0, 0, 0 }, { 0, 1, 0 }, 60.0f, 0.01f, 10.0f);
+    dai_render_frame(r, &inst, 1);
+    const uint32_t seen = dai_render_last_triangles(r), cast = dai_render_last_shadow_triangles(r);
+    CHECK(seen == 2 * 16 * 16, "the picture itself lost detail: %u triangles", seen);
+    dai_render_destroy(r);
+    return cast;
+}
+
+static void check_shadow_detail() {
+    const uint32_t FINE = 2 * 16 * 16, COARSE = 2 * 2 * 2;
+    const uint32_t MAPS = 2;    // the nearest one ends before the plate and leaves it out
+    const uint32_t near_maps = shadow_triangles(1.0f, 2.0f);
+    CHECK(near_maps == MAPS * FINE, "the close maps show the plate otherwise than the picture: %u triangles", near_maps);
+    const uint32_t wide_maps = shadow_triangles(1.0f, 60.0f);
+    CHECK(wide_maps >= COARSE && wide_maps < FINE, "maps with coarse texels draw %u triangles", wide_maps);
+    const uint32_t speck = shadow_triangles(0.02f, 120.0f);
+    CHECK(speck == 0, "something smaller than a texel is drawn into the maps: %u", speck);
+}
+
+// Triangles in the maps of the sun for a box ten metres behind the camera.
+static uint32_t from_behind(dai_renderer *r, dai_vec3 sun) {
+    dai_render_sun(r, sun, { 1, 1, 1 }, 1.0f);
+    dai_render_instance inst = dai_render_instance_default();
+    inst.position = { 0, 4, 10 };
+    dai_render_camera(r, { 0, 2, 0 }, { 0, 2, -1 }, { 0, 1, 0 }, 60.0f, 0.1f, 100.0f);
+    dai_render_frame(r, &inst, 1);
+    return dai_render_last_shadow_triangles(r);
+}
+
+static void check_shadow_receivers() {
+    dai_render_desc desc = {};
+    desc.width = 160; desc.height = 90; desc.msaa = 1; desc.shadow_size = 1024;
+    dai_renderer *r = dai_render_create(&desc, nullptr, 0);
+    const uint32_t into = from_behind(r, { 0, 0.3f, 1 }), away = from_behind(r, { 0, 0.3f, -1 });
+    CHECK(into > 0, "a shadow that falls into the picture has no caster");
+    CHECK(away == 0, "a caster whose shadow leads away is drawn: %u triangles", away);
     dai_render_destroy(r);
 }
 
@@ -198,6 +252,8 @@ int main() {
     check_levels_from_file(r);
     dai_render_destroy(r);
     check_shadow_cache();
+    check_shadow_detail();
+    check_shadow_receivers();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

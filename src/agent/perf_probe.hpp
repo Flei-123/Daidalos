@@ -34,7 +34,7 @@ public:
 private:
     Json verdict() const;
 
-    Peak triangles_, draw_calls_, texture_mb_;
+    Peak triangles_, shadow_triangles_, draw_calls_, texture_mb_;
     FrameTimes times_;
     bool has_budget_ = false;
     double max_triangles_ = 0, max_draw_calls_ = 0, max_texture_mb_ = 0, max_gpu_ms_ = 0;

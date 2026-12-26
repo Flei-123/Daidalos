@@ -21,15 +21,13 @@ bool create_buffers(dai_renderer *r, FrameSlot *s) {
     // Several cameras in one buffer: the descriptor is DYNAMIC, so each view
     // binds its part by offset and the shader never changes.
     if (!vk_make_buffer(r, (VkDeviceSize)r->ubo_stride * DAI_UBO_SLOTS, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                        HOST_MEMORY, &s->ubo, true) ||
-        !vk_make_buffer(r, DAI_MAX_JOINTS * sizeof(Mat4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, HOST_MEMORY,
-                        &s->joints, true) ||
-        !vk_make_buffer(r, DAI_MAX_LIGHTS * sizeof(GpuLight), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, HOST_MEMORY,
-                        &s->lights, true)) return false;
+                        HOST_MEMORY, &s->ubo, true)) return false;
     // identity, so an unskinned draw through a skinned pipeline is harmless
-    for (uint32_t i = 0; i < DAI_MAX_JOINTS; ++i) static_cast<Mat4 *>(s->joints.mapped)[i] = mat_identity();
-    std::memset(s->lights.mapped, 0, (size_t)s->lights.size);
-    return true;
+    const std::vector<Mat4> rest(DAI_MAX_JOINTS, mat_identity());
+    const std::vector<GpuLight> dark(DAI_MAX_LIGHTS, GpuLight{});
+    // on the card: every fragment walks through all lights
+    return vk_make_filled_buffer(r, rest.data(), rest.size() * sizeof(Mat4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &s->joints) &&
+           vk_make_filled_buffer(r, dark.data(), dark.size() * sizeof(GpuLight), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &s->lights);
 }
 
 void write_buffers(dai_renderer *r, const FrameSlot &s) {
@@ -87,7 +85,7 @@ bool vk_frames_create(dai_renderer *r) {
 
 void vk_frames_destroy(dai_renderer *r) {
     for (FrameSlot &s : r->slots) {
-        for (GpuBuffer *b : { &s.ubo, &s.joints, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines })
+        for (GpuBuffer *b : { &s.ubo, &s.joints, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines, &s.staging })
             vk_free_buffer(r, b);
         vk_timing_destroy(r, &s.timer);
         vk_sight_destroy(r, &s.sight);
@@ -122,6 +120,7 @@ void vk_frame_begin(dai_renderer *r) {
     VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     d.memoryBarrierCount = 1; d.pMemoryBarriers = &all;
     vkCmdPipelineBarrier2(r->cmd, &d);
+    vk_uploads_record(r);
     vk_sight_begin(r);
     vk_timing_begin(r);     // behind the barrier, or the frame before would count as well
 }

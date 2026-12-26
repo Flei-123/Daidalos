@@ -15,28 +15,25 @@ VkDeviceSize doubled_until(VkDeviceSize size, VkDeviceSize need) {
     return size;
 }
 
-// Room for everything in r->vertices and r->indices. The buffers prefer
-// graphics memory: a card behind a bus would otherwise fetch every vertex of
-// every pass across it.
-bool grow_geometry(dai_renderer *r) {
+// Room for everything in r->vertices and r->indices. Growing hands the contents
+// so far to the new buffers.
+bool grow_geometry(dai_renderer *r, size_t vertices_so_far, size_t indices_so_far) {
     const VkDeviceSize need_v = r->vertices.size() * sizeof(dai_vertex), need_i = r->indices.size() * sizeof(uint32_t);
     if (r->vbo.size >= need_v && r->ibo.size >= need_i) return true;
     GpuBuffer nvbo{}, nibo{};
     // rays read both as plain arrays
-    const VkBufferUsageFlags vertices = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                             indices = VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    if (!vk_make_mapped_buffer(r, doubled_until(r->vbo.size, need_v), vertices,
-                               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &nvbo) ||
-        !vk_make_mapped_buffer(r, doubled_until(r->ibo.size, need_i), indices,
-                               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &nibo)) {
+    if (!vk_make_card_buffer(r, doubled_until(r->vbo.size, need_v),
+                             VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &nvbo) ||
+        !vk_make_card_buffer(r, doubled_until(r->ibo.size, need_i),
+                             VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &nibo)) {
         vk_free_buffer(r, &nvbo); vk_free_buffer(r, &nibo);
         return false;
     }
-    std::memcpy(nvbo.mapped, r->vertices.data(), (size_t)need_v);
-    std::memcpy(nibo.mapped, r->indices.data(), (size_t)need_i);
     vk_frames_wait(r);
     vk_free_buffer(r, &r->vbo); vk_free_buffer(r, &r->ibo);
     r->vbo = nvbo; r->ibo = nibo;
+    vk_upload(r, r->vbo, 0, r->vertices.data(), vertices_so_far * sizeof(dai_vertex));
+    vk_upload(r, r->ibo, 0, r->indices.data(), indices_so_far * sizeof(uint32_t));
     return true;
 }
 
@@ -45,8 +42,8 @@ void write_geometry(dai_renderer *r, MeshEntry &e, const dai_vertex *verts, cons
     e.version = ++r->content_version;
     std::copy_n(verts, e.vertex_count, r->vertices.begin() + e.vertex_offset);
     std::copy_n(indices, e.index_count, r->indices.begin() + e.first_index);
-    std::memcpy((dai_vertex *)r->vbo.mapped + e.vertex_offset, verts, (size_t)e.vertex_count * sizeof(dai_vertex));
-    std::memcpy((uint32_t *)r->ibo.mapped + e.first_index, indices, (size_t)e.index_count * sizeof(uint32_t));
+    vk_upload(r, r->vbo, e.vertex_offset * sizeof(dai_vertex), verts, e.vertex_count * sizeof(dai_vertex));
+    vk_upload(r, r->ibo, e.first_index * sizeof(uint32_t), indices, e.index_count * sizeof(uint32_t));
 }
 
 } // namespace
@@ -80,7 +77,6 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
         MeshEntry &e = r->meshes[slot];
         e.index_count = icount;
         e.vertex_count = vcount;
-        vk_frames_wait(r);      // one of them may still draw what was here
         write_geometry(r, e, verts, indices);
         e.alive = true;
         e.lod_count = 0;
@@ -95,7 +91,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     e.vertex_count = e.vertex_cap = vcount;
     r->vertices.resize(r->vertices.size() + vcount);
     r->indices.resize(r->indices.size() + icount);
-    if (!grow_geometry(r)) {
+    if (!grow_geometry(r, e.vertex_offset, e.first_index)) {
         r->vertices.resize(e.vertex_offset);
         r->indices.resize(e.first_index);
         std::snprintf(r->err, sizeof(r->err), "out of geometry memory");

@@ -29,7 +29,7 @@ void fit_splits(const dai_renderer *r, float *splits) {
 // Light space box around the bounding sphere of one slice of the view. The
 // sphere (rather than the frustum corners) keeps the box size constant as the
 // camera turns, so the shadow edges do not shimmer.
-Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n, float f) {
+Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n, float f, float *half) {
     float t = tanf(r->fov * 3.14159265f / 360.0f);
     float rn = n * t * sqrtf(1.0f + aspect * aspect);
     float rf = f * t * sqrtf(1.0f + aspect * aspect);
@@ -39,6 +39,7 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     float centre_d = mid + (rf * rf - rn * rn) / (4.0f * fmaxf(mid - n, 1e-3f));
     if (centre_d < n) centre_d = mid;
     radius = fmaxf(radius, 1.0f);
+    *half = radius;
 
     float ctr[3], lp[3], lup[3] = { 0, 1, 0 };
     if (fabsf(r->sun_dir[1]) > 0.98f) { lup[1] = 0; lup[2] = 1; }
@@ -79,5 +80,5 @@ void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out) {
     float l = sqrtf(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
     if (l > 1e-6f) { fwd[0] /= l; fwd[1] /= l; fwd[2] /= l; }
     for (uint32_t c = 0; c < r->cascades; ++c)
-        out->viewproj[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1]);
+        out->viewproj[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1], &out->sun_half[c]);
 }

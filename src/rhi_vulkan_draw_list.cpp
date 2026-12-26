@@ -2,10 +2,14 @@
 
 #include "rhi_vulkan_lod.hpp"
 #include "rhi_vulkan_scatter.hpp"
+#include "rhi_vulkan_water.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
+
+const float BESIDE_A_SURFACE = 10.0f;   // texels: its normal offset and the filter of shadow_maps.glsl
 
 std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     const Frustum frustum(vk_camera_viewproj(r, vk_view_aspect(r)));
@@ -60,7 +64,7 @@ std::vector<Drawn> levels_of(const std::vector<uint32_t> &order, const std::vect
 // Writes `order` behind `*written`; neighbours that are the same mesh in the same
 // material become one draw call.
 void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<Drawn> &order,
-            std::vector<DrawRange> *ranges, uint32_t *written, uint64_t *hash = nullptr) {
+            std::vector<DrawRange> *ranges, uint32_t *written, CasterTrace *trace = nullptr) {
     dai_render_instance *dst = (dai_render_instance *)r->frame->instances.mapped;
     for (const Drawn &d : order) {
         dai_render_instance v = inst[d.instance];
@@ -72,27 +76,46 @@ void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<
         if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material &&
             ranges->back().fading == fading) ranges->back().count++;
         else ranges->push_back({ v.mesh, v.material, *written, 1, fading });
-        // hashed from the CPU copy: the instance buffer is uncached on many GPUs
-        // and reading it back costs more than the frame
-        if (hash) *hash = vk_hash(&v, sizeof(v), *hash);
-        if (hash && v.joint_count) *hash ^= r->joint_hash;
+        if (trace) vk_trace_caster(trace, v, vk_instance_radius(r, inst[d.instance]), r->joints.data(), r->joints.size());
         dst[(*written)++] = v;
     }
 }
 
 // Sorted by (material, mesh, fading), so each of these is exactly one draw call.
 void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector<Drawn> order,
-                   std::vector<DrawRange> *ranges, uint32_t *written, uint64_t *hash = nullptr) {
+                   std::vector<DrawRange> *ranges, uint32_t *written, CasterTrace *trace = nullptr) {
     auto key = [&](const Drawn &d) {
         return ((uint64_t)material_of(r, inst[d.instance]) << 32) | (uint64_t)d.mesh << 1 | (d.pattern != 0);
     };
     std::stable_sort(order.begin(), order.end(), [&](const Drawn &a, const Drawn &b) { return key(a) < key(b); });
-    append(r, inst, order, ranges, written, hash);
+    append(r, inst, order, ranges, written, trace);
 }
 
 bool draws_shadow_view(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
     if (view < DAI_SHADOW_CASCADES) return view < r->cascades;
     return view == DAI_RAIN_VIEW ? shadow.rain : view < DAI_SHADOW_CASCADES + shadow.lamps;
+}
+
+// How fine a shadow view shows things.
+LodRule rule_of(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
+    if (view < DAI_SHADOW_CASCADES) return LodRule(r, shadow.sun_half[view], r->sun->size);
+    if (view == DAI_RAIN_VIEW) return LodRule(r);
+    return LodRule(r, shadow.lamp_eye[view - DAI_SHADOW_CASCADES]);
+}
+
+// `mirror`: the camera of the water, null = there is none.
+ViewVolume volume_of(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view, const Reflection *mirror) {
+    ViewVolume v;
+    v.box.push_back(Frustum(shadow.viewproj[view]));
+    v.sun = view < DAI_SHADOW_CASCADES;
+    if (!v.sun || !r->culling || r->view2_active) return v;
+    std::copy(r->sun_dir, r->sun_dir + 3, v.sun_dir);
+    // solid_shadow() reads a cascade up to its split, some texels to the side of a surface
+    const float texel = 2.0f * shadow.sun_half[view] / (float)r->sun->size;
+    v.reach = view + 1 < r->cascades ? shadow.splits[view + 1] + BESIDE_A_SURFACE * texel : INFINITY;
+    v.eyes.push_back({ Frustum(vk_camera_viewproj(r, vk_view_aspect(r))), { r->eye[0], r->eye[1], r->eye[2] } });
+    if (mirror) v.eyes.push_back({ Frustum(mirror->viewproj), { mirror->eye[0], mirror->eye[1], mirror->eye[2] } });
+    return v;
 }
 
 // The scattered copies of every section, picked before any is written: the
@@ -102,20 +125,21 @@ struct Scattered {
     uint32_t instances = 0;
 };
 
-Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Mat4 *mirror) {
+Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Reflection *mirror) {
     Scattered s;
     if (!r->scatters) return s;
     for (uint32_t v = 0; r->shadows && v < DAI_SHADOW_VIEWS; ++v) {
         if (!draws_shadow_view(r, shadow, v)) continue;
-        const Frustum view(shadow.viewproj[v]);
-        s.shadow[v] = vk_scatter_pick(r, v < DAI_SHADOW_CASCADES ? ScatterView::Sun : ScatterView::Lamp, &view);
+        const ViewVolume volume = volume_of(r, shadow, v, mirror);
+        s.shadow[v] = vk_scatter_pick(r, volume.sun ? ScatterView::Sun : ScatterView::Lamp, volume, volume.sun ? rule_of(r, shadow, v) : LodRule(r));
         s.instances += s.shadow[v].instances;
     }
-    const Frustum camera(vk_camera_viewproj(r, vk_view_aspect(r)));
-    s.color = vk_scatter_pick_seen(r, r->culling && !r->view2_active ? &camera : nullptr);
+    ViewVolume camera, mirrored;
+    if (r->culling && !r->view2_active) camera.box.push_back(Frustum(vk_camera_viewproj(r, vk_view_aspect(r))));
+    s.color = vk_scatter_pick_seen(r, camera);
     if (mirror) {
-        const Frustum mirrored(*mirror);
-        s.mirror = vk_scatter_pick(r, ScatterView::Mirror, &mirrored);
+        mirrored.box.push_back(Frustum(mirror->viewproj));
+        s.mirror = vk_scatter_pick(r, ScatterView::Mirror, mirrored, LodRule(r));
     }
     s.instances += s.color.instances + s.mirror.instances;
     return s;
@@ -130,30 +154,25 @@ struct Casters {
 // Each view draws only what can reach it: the near cascade covers a few metres and
 // would otherwise transform the whole forest.
 std::vector<uint32_t> casters_inside(const dai_renderer *r, const dai_render_instance *inst,
-                                     const std::vector<uint32_t> &casters, const Frustum &view, bool sun) {
+                                     const std::vector<uint32_t> &casters, const ViewVolume &volume, const LodRule &rule) {
     std::vector<uint32_t> inside;
     for (uint32_t i : casters) {
         const float radius = vk_instance_radius(r, inst[i]);
-        // the sun also shines past what stands between it and the box
-        if (sun ? view.holds_caster(inst[i].position, radius) : view.holds_sphere(inst[i].position, radius))
-            inside.push_back(i);
+        if (rule.leaves_a_mark(radius) && volume.holds(inst[i].position, radius)) inside.push_back(i);
     }
     return inside;
 }
 
-Casters pick_casters(const dai_renderer *r, const dai_render_instance *inst, const std::vector<LodMeshes> &seen,
-                     const std::vector<uint32_t> &casters, const ShadowSetup &shadow) {
+Casters pick_casters(const dai_renderer *r, const dai_render_instance *inst, uint32_t count,
+                     const std::vector<uint32_t> &casters, const ShadowSetup &shadow, const Reflection *mirror) {
     Casters c;
-    std::vector<LodMeshes> lods = seen;
+    std::vector<LodMeshes> lods(count);
     for (uint32_t v = 0; r->shadows && v < DAI_SHADOW_VIEWS; ++v) {
         if (!draws_shadow_view(r, shadow, v)) continue;
-        const std::vector<uint32_t> inside = casters_inside(r, inst, casters, Frustum(shadow.viewproj[v]), v < DAI_SHADOW_CASCADES);
-        const bool lamp = v >= DAI_SHADOW_CASCADES && v != DAI_RAIN_VIEW;
-        if (lamp) {
-            const LodRule rule(r, shadow.lamp_eye[v - DAI_SHADOW_CASCADES]);
-            for (uint32_t i : inside) lods[i] = vk_select_lods(r, rule, inst[i]);
-        }
-        c.view[v] = levels_of(inside, lamp ? lods : seen);
+        const LodRule rule = rule_of(r, shadow, v);
+        const std::vector<uint32_t> inside = casters_inside(r, inst, casters, volume_of(r, shadow, v, mirror), rule);
+        for (uint32_t i : inside) lods[i] = vk_select_lods(r, rule, inst[i]);
+        c.view[v] = levels_of(inside, lods);
         c.instances += c.view[v].size();
     }
     return c;
@@ -163,31 +182,50 @@ void append_casters(dai_renderer *r, const dai_render_instance *inst, const Cast
                     const Scattered &scattered, DrawList *out, uint32_t *written) {
     for (uint32_t v = 0; v < DAI_SHADOW_VIEWS; ++v) {
         if (!draws_shadow_view(r, shadow, v)) continue;
-        out->caster_hash[v] = kHashSeed;
-        append_sorted(r, inst, casters.view[v], &out->shadow[v], written, &out->caster_hash[v]);
-        vk_scatter_append(r, scattered.shadow[v], &out->shadow[v], written, &out->caster_hash[v]);
+        out->casts[v].exact = kHashSeed;
+        append_sorted(r, inst, casters.view[v], &out->shadow[v], written, &out->casts[v]);
+        vk_scatter_append(r, scattered.shadow[v], &out->shadow[v], written, &out->casts[v].exact);
     }
 }
 
 } // namespace
 
+// Does the shadow of what is at `at` come that near to the eye?
+static bool passes_near(const dai_vec3 &eye, const dai_vec3 &at, const float sun[3], float distance) {
+    if (std::isinf(distance)) return true;
+    const float d[3] = { at.x - eye.x, at.y - eye.y, at.z - eye.z };
+    const float along = std::max(0.0f, d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]);
+    float squared = 0;
+    for (int i = 0; i < 3; ++i) squared += (d[i] - sun[i] * along) * (d[i] - sun[i] * along);
+    return squared <= distance * distance;
+}
+
+bool ViewVolume::holds(const dai_vec3 &at, float radius) const {
+    for (const Frustum &b : box)
+        if (!(sun ? b.holds_caster(at, radius) : b.holds_sphere(at, radius))) return false;
+    if (eyes.empty()) return true;
+    return std::any_of(eyes.begin(), eyes.end(), [&](const Eye &eye) {
+        return eye.sees.shaded_by(at, radius, sun_dir) && passes_near(eye.at, at, sun_dir, reach + radius);
+    });
+}
+
 bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32_t count,
-                        const ShadowSetup &shadow, const Mat4 *mirror, DrawList *out) {
+                        const ShadowSetup &shadow, const Reflection *mirror, DrawList *out) {
     const Scattered scattered = pick_scattered(r, shadow, mirror);
     std::vector<LodMeshes> lods(count);
     const LodRule rule(r);
     size_t levels = 0;
     for (uint32_t i = 0; i < count; ++i) levels += (lods[i] = vk_select_lods(r, rule, inst[i])).count;
 
-    // A caster outside the camera frustum still throws a shadow INTO it, so
-    // casters are tested against the shadow views, never against the camera:
-    // culling them by the view made shadows pop at the frame edge.
+    // A caster outside the camera frustum still throws a shadow INTO it, so these
+    // are tested against the shadow views and along the light, never against the
+    // camera alone: that made shadows pop at the frame edge.
     std::vector<uint32_t> throwing;
     throwing.reserve(count);
     for (uint32_t i = 0; i < count; ++i)
         if (!(inst[i].flags & DAI_RI_NO_SHADOW) && !is_glass(r, inst[i])) throwing.push_back(i);
     out->casters = (uint32_t)throwing.size() + scattered.instances;
-    const Casters casters = pick_casters(r, inst, lods, throwing, shadow);
+    const Casters casters = pick_casters(r, inst, count, throwing, shadow, mirror);
 
     // the camera and the mirror show every instance at worst
     const size_t bytes = (casters.instances + levels * (mirror ? 2 : 1) + scattered.instances) * sizeof(dai_render_instance);
@@ -201,7 +239,7 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     vk_scatter_append(r, scattered.color, &out->color, &written);
     append(r, inst, levels_of(glass, lods), &out->glass, &written);
     if (!mirror) return true;
-    const Frustum frustum(*mirror);
+    const Frustum frustum(mirror->viewproj);
     std::vector<uint32_t> mirrored;
     for (uint32_t i = 0; i < count; ++i)
         if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))

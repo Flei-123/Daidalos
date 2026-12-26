@@ -3,7 +3,9 @@
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
+#include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_frames.hpp"
+#include "rhi_vulkan_upload.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
 #include "dai_ground.h"
@@ -46,6 +48,8 @@ struct Frustum {
     // For a light's box: open towards the light, because depth clamping lets a
     // caster in front of the near plane still write the map.
     bool holds_caster(const dai_vec3 &at, float radius) const;
+    // Whether the shadow of something there can fall in here. `sun`: where the light comes from.
+    bool shaded_by(const dai_vec3 &at, float radius, const float sun[3]) const;
 };
 
 // ---------------------------------------------------------------- gpu data
@@ -229,7 +233,7 @@ struct ShadowMaps {
     bool readable = false;      // has been through its first pass
     bool filled[DAI_LAMP_MAPS] = {};
     Mat4 last_viewproj[DAI_LAMP_MAPS] = {};
-    uint64_t last_hash[DAI_LAMP_MAPS] = {};
+    CasterTrace drawn[DAI_LAMP_MAPS];
 };
 static_assert(DAI_LAMP_MAPS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
 
@@ -321,7 +325,8 @@ struct dai_renderer {
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
     GpuBuffer vbo, ibo, readback;
-    // What vbo and ibo hold: mapped graphics memory is far too slow to read.
+    std::vector<PendingUpload> uploads;
+    // What vbo and ibo hold: nothing can read graphics memory.
     std::vector<dai_vertex> vertices;
     std::vector<uint32_t> indices;
 
@@ -408,9 +413,10 @@ struct dai_renderer {
     std::vector<GpuPassTime> last_passes;
     std::set<dai_texture> hidden_displays;      // drawn by the newest finished frame, and not a pixel to be seen
     uint32_t last_triangles = 0;
+    uint32_t last_shadow_triangles = 0;
 
     std::vector<float> joints;  // mat4 each, all characters
-    uint64_t joint_hash = 0;    // of the pose, for the shadow map cache
+    uint64_t joint_hash = 0;    // of the pose, for what rays meet
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };
@@ -597,7 +603,8 @@ const VkMemoryPropertyFlags HOST_MEMORY = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | 
 uint32_t vk_find_mem(VkPhysicalDevice p, uint32_t bits, VkMemoryPropertyFlags want);
 bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
                     VkMemoryPropertyFlags props, GpuBuffer *out, bool map);
-// Mapped memory that is also `preferred`, plain host memory where there is none.
+// Mapped memory that is also `preferred`, plain host memory where there is none. Not
+// for graphics memory: vk_upload() is the way there.
 bool vk_make_mapped_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage,
                            VkMemoryPropertyFlags preferred, GpuBuffer *out);
 // Out of a buffer the GPU has finished writing; make it HOST_CACHED, or this crawls.

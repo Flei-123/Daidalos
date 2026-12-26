@@ -60,6 +60,7 @@ struct FrameSlot {
     VkDescriptorSet dset = VK_NULL_HANDLE;                      // set 0 of every scene shader
     GpuBuffer ubo, joints, lights;                              // fixed size: `dset` points at them
     GpuBuffer instances, terrain, particles, ui_verts, lines;   // grow on demand
+    GpuBuffer staging;                                          // what vk_upload() was given
     GpuTimer timer;
     SightQueries sight;
 };

@@ -75,13 +75,10 @@ bool build_grid_mesh(dai_renderer *r, dai_terrain *t) {
             for (uint32_t i : { a, c, b, b, c, d }) idx.push_back(i);
         }
     t->grid_indices = (uint32_t)idx.size();
-    if (!vk_make_buffer(r, verts.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, HOST_MEMORY,
-                        &t->grid_vbo, true)) return false;
-    if (!vk_make_buffer(r, idx.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT, HOST_MEMORY,
-                        &t->grid_ibo, true)) return false;
-    std::memcpy(t->grid_vbo.mapped, verts.data(), verts.size() * sizeof(float));
-    std::memcpy(t->grid_ibo.mapped, idx.data(), idx.size() * sizeof(uint32_t));
-    return true;
+    return vk_make_filled_buffer(r, verts.data(), verts.size() * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                                 &t->grid_vbo) &&
+           vk_make_filled_buffer(r, idx.data(), idx.size() * sizeof(uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+                                 &t->grid_ibo);
 }
 
 bool build_descriptors(dai_renderer *r, dai_terrain *t) {

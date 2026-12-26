@@ -58,12 +58,8 @@ bool make_probes(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b)
 }
 
 bool make_rects(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
-    const size_t size = l.rect_count * sizeof(dai_light_rect);
-    if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        HOST_MEMORY, &b->rects, true))
-        return false;
-    std::memcpy(b->rects.mapped, l.rects, size);
-    return true;
+    return vk_make_filled_buffer(r, l.rects, l.rect_count * sizeof(dai_light_rect), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                 &b->rects);
 }
 
 // What stands in for the half that is missing, so every descriptor is valid.

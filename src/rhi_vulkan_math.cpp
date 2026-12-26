@@ -83,6 +83,14 @@ bool Frustum::holds_caster(const dai_vec3 &at, float radius) const {
     return true;
 }
 
+bool Frustum::shaded_by(const dai_vec3 &at, float radius, const float sun[3]) const {
+    for (const auto &p : planes) {
+        const bool leads_inside = p[0] * sun[0] + p[1] * sun[1] + p[2] * sun[2] < 0;
+        if (!leads_inside && p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
+    }
+    return true;
+}
+
 bool mat_invert(const Mat4 &in, Mat4 *out) {
     const float *m = in.m; float inv[16];
     inv[0]  =  m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];

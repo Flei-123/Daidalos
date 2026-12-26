@@ -95,13 +95,11 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size)
     const size_t bytes = boxes.size() * sizeof(GpuBox);
     p->sampler = vk_smooth_sampler(r);
     if (!p->sampler || !vk_image_create(r, s, &p->pictures) ||
-        !vk_make_buffer(r, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        HOST_MEMORY, &p->boxes, true)) {
+        !vk_make_filled_buffer(r, boxes.data(), bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &p->boxes)) {
         release(r, p);
         std::snprintf(r->err, sizeof(r->err), "no memory for the reflection probes");
         return false;
     }
-    std::memcpy(p->boxes.mapped, boxes.data(), bytes);
     {
         OutsideFrame commands(r);
         vk_image_transition(r->cmd, p->pictures.image, VK_IMAGE_LAYOUT_UNDEFINED,

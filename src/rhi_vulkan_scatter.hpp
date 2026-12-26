@@ -3,6 +3,7 @@
 #define DAI_RHI_VULKAN_SCATTER_HPP
 
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_lod.hpp"
 
 struct dai_scatters;
 
@@ -27,10 +28,10 @@ enum class ScatterView {
     Lamp            // casters inside the view
 };
 
-// `frustum` null: the view takes everything.
-ScatterPick vk_scatter_pick(dai_renderer *r, ScatterView view, const Frustum *frustum);
+// `rule`: how fine this view shows things.
+ScatterPick vk_scatter_pick(dai_renderer *r, ScatterView view, const ViewVolume &volume, const LodRule &rule);
 // The picture's own pick, which the statistics are about.
-ScatterPick vk_scatter_pick_seen(dai_renderer *r, const Frustum *frustum);
+ScatterPick vk_scatter_pick_seen(dai_renderer *r, const ViewVolume &volume);
 // Writes the instances behind `*written`, one range per batch. `hash` learns
 // what was drawn, for the cached shadow maps.
 void vk_scatter_append(dai_renderer *r, const ScatterPick &pick, std::vector<DrawRange> *ranges, uint32_t *written,

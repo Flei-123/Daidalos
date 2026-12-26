@@ -37,8 +37,14 @@ struct LodRule {
     // For the shadow map of a lamp. By its own eye, so the map stays as it is wherever
     // the camera goes, and one that a screen's view shares is not drawn twice.
     LodRule(const dai_renderer *r, const LampEye &lamp);
+    // For a map of the sun that reaches `map_half` metres to each side. The camera decides,
+    // but nothing is drawn finer than such a map can show.
+    LodRule(const dai_renderer *r, float map_half, uint32_t map_lines);
     float distance(const dai_vec3 &at) const;
     float share(float radius, float distance) const;        // of the picture's half height
+    float detail(float radius, float distance) const;       // the share that picks the level
+    // Whether something of that size covers as much as one texel of the sun's map.
+    bool leaves_a_mark(float radius) const { return radius >= texel_half_; }
     // Where the eye stands seen from there: radians around +Y from +Z, and the sine of its height.
     float bearing(const dai_vec3 &from) const;
     float rise(const dai_vec3 &from) const;
@@ -50,6 +56,7 @@ struct LodRule {
 
 private:
     float eye_[3], ortho_, tan_half_;
+    float map_half_ = 0, texel_half_ = 0;       // 0 = no map of the sun; map_half_ as for a full picture
 };
 
 // What an instance is drawn as: one mesh, or two that share the pattern.

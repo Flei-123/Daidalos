@@ -195,7 +195,8 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
     vkCmdEndRendering(r->cmd);
 }
 
-uint32_t record_shadows(dai_renderer *r, const DrawList &draws, const ShadowSetup &shadow) {
+uint32_t record_shadows(dai_renderer *r, DrawList &draws, const ShadowSetup &shadow) {
+    r->last_shadow_triangles = 0;
     uint32_t drawn = vk_shadow_maps_record(r, r->sun, 0, r->cascades, draws, shadow);
     if (shadow.lamps)
         drawn += vk_shadow_maps_record(r, r->lamps, DAI_SHADOW_CASCADES, shadow.lamps, draws, shadow);
@@ -244,10 +245,10 @@ void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_ma
 // What the host has set since the last frame, into the slot of this one.
 bool vk_upload_host_state(dai_renderer *r) {
     FrameSlot &f = *r->frame;
-    const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    return vk_frame_upload(r, &f.joints, storage, r->joints.data(), r->joints.size() * sizeof(float)) &&
-           vk_frame_upload(r, &f.lights, storage, r->lights.data(), r->light_count * sizeof(GpuLight)) &&
-           vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
+    const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    vk_upload(r, f.joints, 0, r->joints.data(), r->joints.size() * sizeof(float));
+    vk_upload(r, f.lights, 0, r->lights.data(), r->light_count * sizeof(GpuLight));
+    return vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
            vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
            vk_frame_upload(r, &f.ui_verts, verts, r->ui_verts.data(), (size_t)r->ui_vertex_count * DAI_UI_VERTEX_SIZE);
 }
@@ -317,7 +318,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
     if (!r->side_view && vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
-    if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
+    if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 

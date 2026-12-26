@@ -45,6 +45,7 @@ void vk_read_buffer(const GpuBuffer &from, void *to, size_t bytes) { std::memcpy
 
 void vk_free_buffer(dai_renderer *r, GpuBuffer *b) {
     if (!b->buf) return;
+    vk_uploads_forget(r, b->buf);
     if (b->mapped) { vkUnmapMemory(r->dev, b->mem); b->mapped = nullptr; }
     vkDestroyBuffer(r->dev, b->buf, nullptr);
     if (b->mem) vkFreeMemory(r->dev, b->mem, nullptr);

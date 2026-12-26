@@ -7,7 +7,18 @@
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_terrain.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace {
+
+// In texels of a map of the sun. The bias that hides self shadowing (shadow_maps.glsl)
+// starts at one, so a caster this far from its place in the map does not shade itself.
+const float UNSEEN_MOVE = 0.25f;
+
+bool same_view(const Mat4 &a, const Mat4 &b) {
+    return std::equal(a.m, a.m + 16, b.m, [](float x, float y) { return std::fabs(x - y) <= 1e-6f; });
+}
 
 bool make_view(dai_renderer *r, const ShadowMaps &maps, VkImageViewType type, uint32_t first, uint32_t count,
                VkImageView *out) {
@@ -64,6 +75,7 @@ void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32
         bound_material = material;
         const MeshEntry &me = r->meshes[g.mesh];
         vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
+        r->last_shadow_triangles += me.index_count / 3 * g.count;
     }
 }
 
@@ -105,7 +117,7 @@ void vk_shadow_maps_destroy(dai_renderer *r, ShadowMaps *maps) {
 }
 
 uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first_view, uint32_t count,
-                               const DrawList &draws, const ShadowSetup &setup) {
+                               DrawList &draws, const ShadowSetup &setup) {
     // DEPTH_READ_ONLY -> DEPTH_ATTACHMENT (not UNDEFINED): the layers we skip
     // this frame must keep their contents. The pass always runs, so the image
     // ends up in the layout the descriptor set expects even with nothing drawn.
@@ -115,23 +127,21 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                maps->layers);
-    // A layer may only be reused if NOTHING that casts into it moved. The
-    // distant cascades cover tens of metres and their light matrix is texel
-    // snapped, so it only changes when the camera has actually moved far
-    // enough, and a wall lamp never moves. In a fixed camera shot this is ALL
-    // of the shadow cost.
+    // The light matrix of a distant cascade is texel snapped, so it only changes when
+    // the camera has moved far enough, and a wall lamp never moves.
     const uint64_t ground = vk_terrain_signature(r);
     uint32_t drawn = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t view = first_view + i;
-        const uint64_t hash = draws.caster_hash[view] ^ ground;
-        bool same = maps->filled[i] && hash == maps->last_hash[i];
-        for (int k = 0; k < 16 && same; ++k)
-            same = fabsf(setup.viewproj[view].m[k] - maps->last_viewproj[i].m[k]) <= 1e-6f;
+        CasterTrace &now = draws.casts[view];
+        now.exact ^= ground;
+        const float slack = view < DAI_SHADOW_CASCADES ? UNSEEN_MOVE * 2.0f * setup.sun_half[view] / (float)maps->size : 0;
+        if (maps->filled[i] && same_view(setup.viewproj[view], maps->last_viewproj[i]) &&
+            vk_same_casters(maps->drawn[i], now, slack)) continue;
+        // only here: many small moves have to add up to one that shows
         maps->last_viewproj[i] = setup.viewproj[view];
-        maps->last_hash[i] = hash;
+        maps->drawn[i] = std::move(now);
         maps->filled[i] = true;
-        if (same) continue;
         ++drawn;
         record_layer(r, *maps, i, draws, view);
     }

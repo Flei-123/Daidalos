@@ -175,7 +175,7 @@ bool reserve(dai_renderer *r, GpuBuffer *b, size_t bytes) {
     size_t size = 64 * 1024;
     while (size < bytes) size *= 2;
     vk_free_buffer(r, b);
-    return vk_make_mapped_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, b);
+    return vk_make_card_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, b);
 }
 
 // `written` of the first list are there already.
@@ -184,9 +184,8 @@ bool upload(dai_renderer *r, GpuBuffer *b, const std::vector<T> &stays, const st
     const size_t bytes = std::max<size_t>(1, stays.size() + moves.size()) * sizeof(T);
     if (b->size < bytes) *written = 0;      // it is about to be replaced
     if (!reserve(r, b, bytes)) return false;
-    T *to = static_cast<T *>(b->mapped);
-    std::copy(stays.begin() + *written, stays.end(), to + *written);
-    std::copy(moves.begin(), moves.end(), to + stays.size());
+    vk_upload(r, *b, *written * sizeof(T), stays.data() + *written, (stays.size() - *written) * sizeof(T));
+    vk_upload(r, *b, stays.size() * sizeof(T), moves.data(), moves.size() * sizeof(T));
     *written = stays.size();
     return true;
 }
