@@ -19,8 +19,8 @@ const float FULL_PICTURE_LINES = 1080.0f;
 
 float bias_of(const dai_renderer *r) {
     const float early = r->quality == DAI_QUALITY_LOW ? 2.0f : 1.0f;    // low quality drops to coarser levels
-    const float small = r->side_view ? fmaxf(FULL_PICTURE_LINES / (float)r->side_lines, 1.0f) : 1.0f;
-    return r->lod_bias * r->active.lod_bias * early * small;
+    const float few_lines = r->side_view ? fmaxf(FULL_PICTURE_LINES / (float)r->side_lines, 1.0f) : 1.0f;
+    return r->lod_bias * r->active.lod_bias * early * few_lines;
 }
 
 bool levels_are_valid(const dai_mesh_lod_level *levels, uint32_t count) {

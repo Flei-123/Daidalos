@@ -33,6 +33,16 @@ source, size and background and without an interface share one picture, however 
 are. `dai perf` counts them (`screen_pictures`) and lists their time as the pass `screens`.
 Cheaper: a lower `fps`, then fewer pixels.
 
+A picture of `examples/fire_hut` (634 x 480, a forest and a burning cabin) on an RTX 3060 at
+`quality=high` (26.12.2026, medians of 5 runs): 3.0 ms for each source, whatever the size of
+the frame; two more screens of the same source 0.15 ms each. At 25 pictures per second only
+some frames pay, but those pay all of it. Integrated GPUs: not measured.
+
+What keeps it there: a view has shadow maps of the sun of its own, half the size of the
+frame's, so what stands still is not drawn again; there are four such sets, and sources
+beyond that push each other out. Meshes are as coarse as the few lines allow.
+At `quality=ultra`, for films, the view is taken at twice the size to smooth its edges.
+
 A screen in its own picture shows the picture before, as a filmed monitor does. In a film
 the exposures of one picture all see the same screen.
 

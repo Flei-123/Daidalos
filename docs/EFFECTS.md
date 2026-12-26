@@ -50,6 +50,18 @@ them where they are at its moment, and sparks blur along their way.
 on screen, layer over layer: fewer and larger puffs are cheaper than many. Smoke that takes
 light is drawn after the lit scene and before bloom and lens.
 
+`examples/fire_hut` on an RTX 3060 (26.12.2026, `quality=high`, medians of 5 and 3 runs, the
+desktop in use), milliseconds of GPU time per frame:
+
+| | 1920x1080 | 1280x720 |
+|---|---|---|
+| without emitters | 9.1 | 5.7 |
+| smoke | +0.2 | +0.1 |
+| five fires | +0.3 | +0.1 |
+| all: fires, smoke, sparks, snowfall | +0.5 | +0.2 |
+
+Differences below 0.2 are within the noise. Integrated GPUs: not measured.
+
 Limits: smoke does not dim lamps other than the sun, mirrors show it without its soft edge,
 rays do not see it, and nothing burns: a fire is where you put it.
 
