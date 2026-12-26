@@ -89,7 +89,7 @@ typedef struct dai_config {
     int      backend;           /* dai_physics_backend, default TALOS */
     uint32_t tick_hz;           /* 0 -> 60. The sim only ever advances by 1/tick_hz.  */
     uint32_t max_bodies;        /* 0 -> 8192                                          */
-    uint32_t physics_threads;   /* 0 -> hardware_concurrency-1, 1 -> single threaded  */
+    uint32_t physics_threads;   /* 0 -> one per core, at most 8, 1 -> single threaded */
     uint32_t snapshot_ring;     /* 0 -> 64. How many ticks back a rollback can reach. */
     uint64_t seed;              /* seeds the deterministic RNG                        */
     uint32_t velocity_steps;    /* 0 -> 10 velocity iterations                        */
