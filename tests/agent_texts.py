@@ -20,7 +20,30 @@ def write_project(dai, project, words, language):
         f.write("daidalos-project-settings 1\n" + ("language %s\n" % language if language else "") + "gravity 0 2 0\n")
 
 
+FIELDS_JS = """let speed = 1;
+let greeting = "none";
+let loud = false;
+const FIXED = 3;
+function init() { store.set("run-fields", JSON.stringify([speed, greeting, loud, FIXED, params.speed])); }
+"""
+
+
+def field_checks(dai, check, tmp):
+    """`thing.js{speed=2.5}` on a node lands in the variable the behaviour declares."""
+    project = os.path.join(tmp, "Fields")
+    dai.ok("project.create", path=project)
+    dai.ok("script.write", project=project, path="thing.js", source=FIELDS_JS)
+    dai.ok("scene.add", project=project, name="Thing", kind="empty",
+           script="thing.js{speed=2.5,greeting=good morning,loud=true,FIXED=9}")
+    dai.ok("sim.start", project=project)
+    seen = dai.ok("script.eval", code="kit.shared('run-fields', null)")["value"]
+    check(seen == [2.5, "good morning", True, 3, 2.5], "fields reach their variables, constants stay: %s" % seen)
+    dai.ok("sim.stop")
+
+
 def text_checks(dai, check, tmp):
+    field_checks(dai, check, tmp)
+
     def picture(name, words, language):
         project, out = os.path.join(tmp, "Texts-" + name), os.path.join(tmp, "texts-%s.png" % name)
         write_project(dai, project, words, language)

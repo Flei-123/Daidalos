@@ -2,8 +2,10 @@
 // types the behaviour itself declares.
 #include "script_params.hpp"
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 #include <vector>
 
 namespace daigame {
@@ -98,24 +100,42 @@ std::string script_param_js(const std::string &val, const std::string &type) {
     return quoted();
 }
 
+bool identifier(const std::string &name) {
+    if (name.empty() || std::isdigit((unsigned char)name[0])) return false;
+    for (char c : name)
+        if (!std::isalnum((unsigned char)c) && c != '_' && c != '$') return false;
+    return true;
+}
+
+// "a=1,b=x" as pairs.
+std::vector<std::pair<std::string, std::string>> fields_of(const std::string &inner) {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (size_t pos = 0; pos < inner.size();) {
+        size_t comma = inner.find(',', pos);
+        if (comma == std::string::npos) comma = inner.size();
+        const std::string field = inner.substr(pos, comma - pos);
+        const size_t eq = field.find('=');
+        if (eq != std::string::npos && eq > 0) out.emplace_back(field.substr(0, eq), field.substr(eq + 1));
+        pos = comma + 1;
+    }
+    return out;
+}
+
 }  // namespace
 
 std::string script_params_js(const char *code, size_t len, const std::string &inner) {
     if (inner.empty()) return std::string();
     std::string js = "var params = {";
-    size_t pos = 0;
-    while (pos < inner.size()) {
-        size_t comma = inner.find(',', pos);
-        std::string kv = inner.substr(pos, comma == std::string::npos ? comma : comma - pos);
-        size_t eq = kv.find('=');
-        if (eq != std::string::npos && eq > 0) {
-            std::string key = kv.substr(0, eq), val = kv.substr(eq + 1);
-            js += "\"" + key + "\":" + script_param_js(val, script_param_type(code, len, key)) + ",";
-        }
-        if (comma == std::string::npos) break;
-        pos = comma + 1;
-    }
+    for (const auto &[key, value] : fields_of(inner))
+        js += "\"" + key + "\":" + script_param_js(value, script_param_type(code, len, key)) + ",";
     return js + "};";
+}
+
+std::string script_fields_js(const std::string &inner) {
+    std::string js;
+    for (const auto &field : fields_of(inner))
+        if (identifier(field.first)) js += "try{" + field.first + "=params." + field.first + ";}catch(e){}";
+    return js;
 }
 
 }  // namespace daigame

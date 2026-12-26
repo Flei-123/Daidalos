@@ -112,6 +112,9 @@ void start_one(dai_node node, const std::string &entry) {
         dai_script_destroy(s);
         return;
     }
+    const std::string fields = script_fields_js(inner);
+    if (!fields.empty() && dai_script_eval(s, fields.c_str(), "fields", err, sizeof(err)) != DAI_OK)
+        record_script_error(path, "params", err);
     initialise(s, node, path);
     g.scripts.push_back(RunningScript{ s, path, node });
 }
