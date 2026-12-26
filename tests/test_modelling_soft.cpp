@@ -124,6 +124,31 @@ void test_broken_cloth_is_refused() {
     }
 }
 
+/* Darkest baked occlusion of a floor with a block standing in it. */
+int darkest_floor(const char *block_says) {
+    static Recipe recipe;
+    std::vector<Piece> made;
+    Model model;
+    std::string err;
+    const bool ok = read(std::string(R"({"materials":{"floor":{"color":[0.5,0.5,0.5]},
+        "block":{"gradient":[[1,1,1],[1,1,1]],"along":"y"}},"parts":[
+        {"material":"floor","shape":{"type":"box","size":[2,0.1,2]}},
+        {"material":"block",)") + block_says + R"("shape":{"type":"box","size":[0.5,1,0.5]}}],
+        "bake":{"size":64,"ao_rays":16}})", recipe, &err)
+        && build_pieces(recipe, made, &err) && assemble(recipe, made, model, &err);
+    CHECK(ok && !model.surfaces.empty(), "%s", err.c_str());
+    int darkest = 255;
+    for (size_t i = 0; ok && i < model.surfaces[0].maps.orm.size(); i += 4)
+        darkest = std::min(darkest, int(model.surfaces[0].maps.orm[i]));
+    return darkest;
+}
+
+void test_a_part_that_swings_away_leaves_no_shadow() {
+    const int usual = darkest_floor(""), without = darkest_floor(R"("shades":false,)");
+    CHECK(usual < 100, "a block darkens the floor under it to %d only", usual);
+    CHECK(without > usual + 100, "a part that shades nothing still darkens the floor to %d", without);
+}
+
 bool model_of(const std::string &materials, Model &out, std::string *err) {
     static Recipe recipe;
     std::vector<Piece> made;
@@ -177,6 +202,7 @@ int main() {
     test_fallen_leaves_lie_flat();
     test_broken_cloth_is_refused();
     test_glass_is_seen_through();
+    test_a_part_that_swings_away_leaves_no_shadow();
     test_leaves_let_light_through();
     test_no_level_loses_a_surface();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

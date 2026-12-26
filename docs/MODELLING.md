@@ -57,6 +57,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `triangles` | budget; the detail stays in the normal map |
 | `bind` / `rigid` | joints that may move it (twins included) / one joint it follows |
 | `soften` | rounds of evening out the skin weights, default 6; each carries them about one triangle further, so a short limb of a coarse mesh wants 1 to 3 |
+| `shades` | `false`: darkens nothing in the baked occlusion. For a limb that swings away from the body it rests on, or its shadow stays behind on the body as a black patch |
 | `follow`, `reach` | names of earlier parts: where this one touches them (within `reach` metres, default 0.1) it takes over their skin weights, so no gap opens in motion - a wing's skin on its arm, claws on toes |
 
 ## Shapes

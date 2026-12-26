@@ -37,6 +37,7 @@ struct Piece {
     double           reach = 0.1;
     int              soften = 6;  /* rounds of evening out its skin weights */
     bool             fur = false;
+    bool             shades = true; /* darkens what lies next to it in the bind pose */
 };
 
 /* One draw call of the finished model. */

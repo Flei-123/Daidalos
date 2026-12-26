@@ -92,6 +92,7 @@ bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::strin
     for (size_t i = 0; leaders && i < leaders->size(); ++i) piece.follow.push_back(leaders->at(i)->string());
     piece.reach = number(part, "reach", piece.reach);
     piece.soften = std::max(0, integer(part, "soften", piece.soften));
+    piece.shades = flag(part, "shades", piece.shades);
     const Json *bind = part.get("bind");
     for (size_t i = 0; bind && i < bind->size(); ++i) {
         const std::string name = bind->at(i)->string();

@@ -88,7 +88,7 @@
   "parts": [
     {
       "name": "body", "material": "fur", "triangles": 4300, "soften": 2,
-      "bind": ["hips", "spine", "chest", "head", "shoulder_l", "hip_l", "knee_l", "tail1", "tail2", "tail3"],
+      "bind": ["hips", "spine", "chest", "head", "hip_l", "knee_l", "tail1", "tail2", "tail3"],
       "shape": {
         "type": "sdf", "cell": 0.0085, "blend": 0.03,
         "nodes": [
@@ -98,7 +98,7 @@
           { "shape": "ellipsoid", "at": [0.125, 0.675, 0.065], "radii": [0.115, 0.095, 0.115], "smooth": 0.06, "mirror": true },
           { "shape": "ellipsoid", "at": [0, 0.7, 0.13], "radii": [0.07, 0.07, 0.08], "smooth": 0.05 },
           { "shape": "ellipsoid", "at": [0.07, 0.848, 0.1], "radii": [0.08, 0.034, 0.062], "rotate": [0, 25, -8], "smooth": 0.03, "mirror": true },
-          { "shape": "capsule", "a": ["shoulder_l", -0.04, 0.01, 0], "b": ["shoulder_l", 0.025, -0.022, 0.006], "radius": 0.066, "radius_end": 0.058, "smooth": 0.045, "mirror": true },
+          { "shape": "capsule", "a": ["shoulder_l", -0.06, 0.01, 0], "b": ["shoulder_l", -0.015, -0.012, 0.003], "radius": 0.066, "radius_end": 0.06, "smooth": 0.045, "mirror": true },
           { "shape": "capsule", "a": "hip_l", "b": ["ankle_l", 0, 0.03, 0], "radius": 0.115, "radius_end": 0.075, "smooth": 0.05, "mirror": true },
           { "shape": "capsule", "a": "tail1", "b": "tail2", "radius": 0.05, "radius_end": 0.06, "smooth": 0.05 },
           { "shape": "capsule", "a": "tail2", "b": "tail3", "radius": 0.06, "radius_end": 0.055, "smooth": 0.03 },
@@ -108,7 +108,7 @@
       }
     },
     {
-      "name": "arms", "material": "fur", "mirror": true, "triangles": 900, "soften": 2, "bind": ["shoulder_l", "elbow_l"],
+      "name": "arms", "material": "fur", "mirror": true, "triangles": 900, "soften": 2, "shades": false, "bind": ["shoulder_l", "elbow_l"],
       "shape": { "type": "sdf", "cell": 0.0085, "nodes": [
         { "shape": "capsule", "a": "shoulder_l", "b": "elbow_l", "radius": 0.063, "radius_end": 0.054 },
         { "shape": "capsule", "a": "elbow_l", "b": "wrist_l", "radius": 0.054, "radius_end": 0.044, "smooth": 0.02 } ] }

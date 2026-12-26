@@ -136,7 +136,7 @@ bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std:
     TriMesh everything;
     for (const Piece &p : pieces)
         /* glass darkens nothing behind it; fur would blacken the skin it lies on */
-        if (p.material->transparency <= 0 && !p.fur) append(everything, p.low);
+        if (p.material->transparency <= 0 && !p.fur && p.shades) append(everything, p.low);
     const Bvh occluders(everything);
     if (!baked_surface(recipe, pieces, occluders, out, err)) return false;
     if (!unbaked_surfaces(recipe, pieces, out, err)) return false;
