@@ -24,11 +24,13 @@ R"JS(
         return true;
     };
 
-    // Caught: the scene begins again at the last checkpoint. What was found, opened and
+    // Caught: the scene begins again at its last checkpoint or where it was entered. What was found, opened and
     // learnt stays (kit.keep), creatures are back where they started.
     kit.retry = function () {
-        var last = kit.shared(CHECKPOINT, null);
-        game.changeScene(last ? last.scene : game.scene(), last ? { spawn: last.spawn } : {});
+        var last = kit.shared(CHECKPOINT, null), here = game.scene();
+        // A checkpoint of the scene before does not count: the way back may be shut.
+        var spawn = last && last.scene === here ? last.spawn : game.spawn();
+        game.changeScene(here, spawn ? { spawn: spawn } : {});
     };
 })();
 )JS"

@@ -16,7 +16,7 @@ dai scene.add name=TV kind=box size='[1.2,0.9,0.05]' position='[0,1,0]' \
 | `fps` | pictures per second, 25; 0 = one for every picture of the game |
 | `brightness` | 0 is off |
 | `tube` | 0..1: a picture tube with its bulge, lines, phosphor, late colours and hum |
-| `background` | 0..1, behind a thing that is shown alone |
+| `background` | `[r,g,b]`, behind a thing that is shown alone |
 
 **An interface on it.** Text and Image components of nodes below the screen are on the
 screen instead of the player's picture, in its pixels. A script draws there after
