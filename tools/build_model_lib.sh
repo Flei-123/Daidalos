@@ -26,6 +26,6 @@ OBJS=""
 for group in modelling assetlib material media json_write zip hdr; do compile $group $THIRD; done
 compile modelling_vendor -w $THIRD
 # No fused multiply-add: the same scene has to give the same light everywhere.
-compile light -ffp-contract=off
+for group in light light_bake; do compile $group -ffp-contract=off; done
 Jwait
 ar rcs build/libdaidalos_model.a "$OUT"/*.o build/textures/*.o

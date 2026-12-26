@@ -151,9 +151,9 @@ target_include_directories(daidalos_daitex PRIVATE include src)
 target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
 
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
-dai_sources(LIGHT_SOURCES light)
+dai_sources(LIGHT_SOURCES light light_bake)
 set_source_files_properties(${LIGHT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-dai_sources(MODEL_SOURCES modelling modelling_vendor light assetlib material media zip hdr json_write)
+dai_sources(MODEL_SOURCES modelling modelling_vendor light light_bake assetlib material media zip hdr json_write)
 add_library(daidalos_model STATIC ${MODEL_SOURCES}
   $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
 target_include_directories(daidalos_model PUBLIC include

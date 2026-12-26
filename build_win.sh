@@ -108,7 +108,7 @@ compile sim $TALOS_DEFS
 compile audio $AUDIO_FLAGS_WIN
 for group in document material particles media model_view font ui zip hdr gputex; do compile $group; done
 # No fused multiply-add where the same input has to give the same bits everywhere.
-for group in nav daitex light; do compile $group -ffp-contract=off; done
+for group in nav daitex light light_bake; do compile $group -ffp-contract=off; done
 # The define of dai_script lets the editor compile its runner only when
 # scripting is actually linked.
 compile script -Iextern/quickjs -ffp-contract=off

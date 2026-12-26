@@ -36,7 +36,8 @@ daitex      src/daitex/*.cpp
 gputex      src/gputex/*.cpp
 modelling   src/modelling/*.cpp
 modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
-light       src/light/*.cpp src/light/bake/*.cpp
+light       src/light/*.cpp
+light_bake  src/light/bake/*.cpp
 assetlib    src/assetlib/*.cpp
 zip         src/dai_zip.cpp
 hdr         src/dai_hdr.cpp
