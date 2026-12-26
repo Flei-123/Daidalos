@@ -1,4 +1,5 @@
 """The ready made parts (kit.*) and the hit feedback, driven through build/dai."""
+import math
 import os
 
 SCRIPTS = {
@@ -23,6 +24,9 @@ def build_arena(dai, project):
            motion="dynamic", color=[0.9, 0.3, 0.2])
     dai.ok("scene.add", project=project, name="Wolf", size=[1, 1, 1], position=[10, 0.5, 0],
            motion="dynamic", color=[0.3, 0.3, 0.3])
+    # A figure with a model below it: turning the body must not put it back to its start.
+    dai.ok("scene.add", project=project, name="Muzzle", parent="Wolf", size=[0.3, 0.3, 0.5],
+           position=[0, 0.2, -0.7], color=[0.2, 0.2, 0.2], props={"rigidbody.enabled": False})
     dai.ok("scene.add", project=project, name="Dragon", size=[1, 1, 2], position=[-10, 6, 0],
            motion="dynamic", color=[0.2, 0.6, 0.3])
     dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[0, 4, 8],
@@ -64,6 +68,8 @@ def chase_and_hit(dai, check, project):
     check(abs(where(dai, "Wolf")[0] - 10) < 0.2, "the wolf waits out of sight")
     answer = dai.ok("sim.step", ticks=200, hold=["d"])
     check(answer.get("goal", {}).get("outcome") == "lost", "the wolf reaches the hero: %s" % answer)
+    wolf, muzzle = where(dai, "Wolf"), where(dai, "Muzzle")
+    check(math.dist(wolf, muzzle) < 0.9, "what hangs below the wolf came along: %s %s" % (wolf, muzzle))
     sounds = dai.ok("state.events", kind="audio")["events"]
     check(len(sounds) == 1, "kit.hit asks for its sound once: %s" % sounds)
 

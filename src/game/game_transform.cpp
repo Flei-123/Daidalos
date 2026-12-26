@@ -48,6 +48,19 @@ int live_transform(dai_node n, dai_vec3 *pos, dai_quat *rot) {
     return 1;
 }
 
+// The whole pose, also the part that was not given: the document still holds
+// the place where the run began, and the next sync puts the body wherever the
+// document says. Turning alone would throw a walking figure back to its start.
+static void write_live_pose(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
+    dai_vec3 place{};
+    dai_quat turn{ 0, 0, 0, 1 };
+    if (!live_transform(n, &place, &turn)) return;
+    dai_doc_begin(state().doc, "script");
+    dai_doc_set_world_position(state().doc, n, pos ? *pos : place);
+    dai_doc_set_world_rotation(state().doc, n, rot ? *rot : turn);
+    dai_doc_commit(state().doc);
+}
+
 void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     if (!state().doc || (!pos && !rot)) return;
     dai_entity ent = state().sync ? dai_doc_sync_entity(state().sync, n) : 0;
@@ -69,16 +82,7 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     // moved. The document is the only place the hierarchy is resolved from,
     // so a parent goes there as well.
     dai_node kids[1];
-    if (dai_doc_children(state().doc, n, kids, 1) > 0) {
-        dai_node_desc rec{};
-        if (dai_doc_get(state().doc, n, &rec) == DAI_OK) {
-            dai_doc_begin(state().doc, "script");
-            if (pos) rec.position = *pos;
-            if (rot) rec.rotation = *rot;
-            dai_doc_set(state().doc, n, &rec);
-            dai_doc_commit(state().doc);
-        }
-    }
+    if (dai_doc_children(state().doc, n, kids, 1) > 0) write_live_pose(n, pos, rot);
     dai_transform t{};
     if (dai_body_get(state().world, b, &t) != DAI_OK) return;
     if (rot) t.rotation = *rot;
