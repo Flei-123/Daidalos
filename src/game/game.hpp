@@ -110,6 +110,9 @@ bool stands_still(const dai_node_desc &node);
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
+// While held, the screens in the scene keep their pictures: the exposures that make
+// one picture of a film all see the same one.
+void hold_screens(bool held);
 
 // ---- the running session, valid between start() and stop() -----------------
 dai_world *world();

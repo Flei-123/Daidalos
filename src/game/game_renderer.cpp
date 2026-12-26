@@ -80,6 +80,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     g.sync_changed = false;
     g.times.materials += since_ms(&mark);
     apply_lights(alpha);
+    dress_screens();
     apply_ground();
     apply_water(alpha);
     apply_air(alpha);
@@ -98,12 +99,13 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     hide_posed_nodes();
     const uint32_t n = add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
                                                             (uint32_t)g.instances.size(), alpha));
-    if (with_hud)
-        draw_hud((float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer));
     apply_effects();
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
+    refresh_screens(shaken, alpha, n);
     draw_particles(shaken, alpha);
+    if (with_hud)
+        draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);

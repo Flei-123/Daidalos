@@ -190,7 +190,7 @@ typedef struct dai_material_desc {
     float       transparency;    /* 0..1, how much light from behind gets
                                   * through; >0 draws it after everything solid
                                   * and without a shadow. Reflections stay      */
-    dai_vec2    uv_scale;        /* tiling per axis, 0 -> 1                    */
+    dai_vec2    uv_scale;        /* tiling per axis, 0 -> 1, below 0 mirrored    */
     dai_vec2    uv_offset;       /* scrolling; the sampler repeats, so any      *
                                   * value works and 1.0 is one full wrap        */
     dai_texture base_color_tex;
@@ -277,6 +277,8 @@ DAI_API void dai_render_material_show(dai_renderer *r, const char *material, dai
 DAI_API void dai_render_material_shape(dai_renderer *r, dai_material mat, float aspect);
 /* That of the materials called `material`: 0 unknown, -1 there is none. */
 DAI_API float dai_render_material_aspect(dai_renderer *r, const char *material);
+/* "" for one without a name, or that does not exist. */
+DAI_API const char *dai_render_material_name(dai_renderer *r, dai_material mat);
 
 /* ---- quality ------------------------------------------------------------ */
 
@@ -861,6 +863,7 @@ typedef struct dai_side_view {
     dai_vec3 background;        /* as it is displayed, 0..1                      */
     dai_vec3 eye, target, up;
     float    fov, nearest, farthest;
+    float    shift;             /* up, as dai_render_lens_shift                  */
 } dai_side_view;
 
 /* One of the displays that show it. */

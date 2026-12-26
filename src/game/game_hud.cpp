@@ -1,5 +1,6 @@
 // gui.* calls of behaviours plus the document's HUD, drawn after the world.
 #include "game_state.hpp"
+#include "screen_views.hpp"
 #include "dai_hud.h"
 
 #include <cstdio>
@@ -13,6 +14,11 @@ static const char *hud_resolve(const char *text, void *) {
     return dai_strings_resolve(state().strings, text, buf, sizeof(buf));
 }
 
+static void ask_for(GuiCmd c) {
+    c.screen = state().gui_screen;
+    state().gui_cmds.push_back(c);
+}
+
 static uint32_t rt_gui_col(double v) {
     if (!(v >= 0.0)) return 0xFFFFFFFFu;
     if (v > 4294967295.0) return 0xFFFFFFFFu;
@@ -21,25 +27,43 @@ static uint32_t rt_gui_col(double v) {
 static void rt_gui_text(double x, double y, const char *t, double size, double rgba, void *) {
     GuiCmd c{}; c.kind = 0; c.x = (float)x; c.y = (float)y;
     c.size = size > 0 ? (float)size : 24.0f; c.color = rt_gui_col(rgba); c.text = t ? t : "";
-    state().gui_cmds.push_back(c);
+    ask_for(c);
 }
 static void rt_gui_rect(double x, double y, double w, double h, double rgba, void *) {
     GuiCmd c{}; c.kind = 1; c.x = (float)x; c.y = (float)y; c.w = (float)w; c.h = (float)h;
     c.color = rt_gui_col(rgba);
-    state().gui_cmds.push_back(c);
+    ask_for(c);
 }
 static void rt_gui_image(double x, double y, double w, double h, const char *path,
                          double rgba, void *) {
     GuiCmd c{}; c.kind = 2; c.x = (float)x; c.y = (float)y; c.w = (float)w; c.h = (float)h;
     c.color = rt_gui_col(rgba); c.text = path ? path : "";
-    state().gui_cmds.push_back(c);
+    ask_for(c);
 }
 static int rt_gui_button(double, double, double, double, const char *, void *) {
     return 0;   /* a game reads the mouse itself; no pointer UI in the runtime */
 }
 static void rt_gui_size(double *w, double *h, void *) {
-    if (w) *w = state().gui_w;
-    if (h) *h = state().gui_h;
+    float width = state().gui_w, height = state().gui_h;
+    dai_node_desc r{};
+    if (state().gui_screen != DAI_INVALID_NODE && dai_doc_get(state().doc, state().gui_screen, &r) == DAI_OK) {
+        uint32_t across = 0, down = 0;
+        screen_size(r, &across, &down);
+        width = (float)across;
+        height = (float)down;
+    }
+    if (w) *w = width;
+    if (h) *h = height;
+}
+static int rt_gui_screen(const char *name, void *) {
+    State &g = state();
+    g.gui_screen = DAI_INVALID_NODE;
+    if (!name || !name[0]) return 1;
+    dai_node_desc r{};
+    const dai_node node = dai_doc_find(g.doc, name);
+    if (node == DAI_INVALID_NODE || dai_doc_get(g.doc, node, &r) != DAI_OK || !r.screen) return 0;
+    g.gui_screen = node;
+    return 1;
 }
 static double rt_gui_text_width(const char *t, double size, void *) {
     const double base = state().ui && dai_ui_text_height(state().ui) > 0.0f ? dai_ui_text_height(state().ui) : 13.0;
@@ -47,7 +71,7 @@ static double rt_gui_text_width(const char *t, double size, void *) {
     return dai_ui_text_width(state().ui, t) * size / base;
 }
 static dai_script_gui_host g_gui_host = {
-    rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr, rt_gui_text_width
+    rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr, rt_gui_text_width, rt_gui_screen
 };
 
 }  // namespace
@@ -72,43 +96,58 @@ void load_strings(const char *lang) {
         log("language %s: %u entries", lang, (unsigned)dai_strings_count(state().strings));
 }
 
-void draw_hud(float w, float h) {
-    dai_renderer *r = state().renderer;
-    if (!state().ui || !r || !state().doc) return;
-    dai_ui_input uin{};      // no pointer, no keys: a HUD is drawn, not operated
-    state().gui_w = w; state().gui_h = h;
-    dai_ui_begin(state().ui, w, h, &uin);
-    dai_hud_draw(state().ui, state().doc, 0.0f, 0.0f, w, h, 1.0f, hud_resolve, nullptr);
-    // ...and what the behaviours asked for, on top of it.
-    if (!state().gui_cmds.empty()) {
-        const float base = dai_ui_text_height(state().ui) > 0.0f ? dai_ui_text_height(state().ui) : 13.0f;
-        for (const GuiCmd &c : state().gui_cmds) {
-            if (c.kind == 1) {
-                dai_ui_rect(state().ui, c.x, c.y, c.w, c.h, c.color);
-            } else if (c.kind == 0) {
-                float k = c.size / base;
-                /* the shadow first: white text on a bright wall is unreadable
-                 * without it, and a HUD that cannot be read is not a HUD */
-                dai_ui_text_scaled(state().ui, c.x + 1.0f, c.y + 1.0f, c.text.c_str(), 0xB0000000u, k);
-                dai_ui_text_scaled(state().ui, c.x, c.y, c.text.c_str(), c.color, k);
-            }
+namespace {
+
+void draw_asked_for(dai_ui *ui, dai_node screen) {
+    const float base = dai_ui_text_height(ui) > 0.0f ? dai_ui_text_height(ui) : 13.0f;
+    for (const GuiCmd &c : state().gui_cmds) {
+        if (c.screen != screen) continue;
+        if (c.kind == 1) {
+            dai_ui_rect(ui, c.x, c.y, c.w, c.h, c.color);
+        } else if (c.kind == 0) {
+            const float k = c.size / base;
+            // the shadow first: white text on a bright wall is unreadable without it
+            dai_ui_text_scaled(ui, c.x + 1.0f, c.y + 1.0f, c.text.c_str(), 0xB0000000u, k);
+            dai_ui_text_scaled(ui, c.x, c.y, c.text.c_str(), c.color, k);
         }
     }
-    dai_ui_end(state().ui);
+}
+
+UiPicture copy_of(dai_ui *ui) {
+    UiPicture out;
     const dai_ui_draw *draws = nullptr;
-    uint32_t nb = dai_ui_draws(state().ui, &draws);
-    std::vector<dai_ui_vertex> verts;
-    std::vector<uint32_t> counts;
-    std::vector<dai_texture> texes;
-    for (uint32_t i = 0; i < nb; ++i) {
+    const uint32_t count = dai_ui_draws(ui, &draws);
+    for (uint32_t i = 0; i < count; ++i) {
         if (!draws[i].vertices || !draws[i].count) continue;
-        verts.insert(verts.end(), draws[i].vertices, draws[i].vertices + draws[i].count);
-        counts.push_back(draws[i].count);
-        texes.push_back(draws[i].texture);
+        out.vertices.insert(out.vertices.end(), draws[i].vertices, draws[i].vertices + draws[i].count);
+        out.counts.push_back(draws[i].count);
+        out.textures.push_back(draws[i].texture);
     }
-    if (!counts.empty())
-        dai_render_ui(r, verts.data(), (uint32_t)verts.size(),
-                      counts.data(), texes.data(), (uint32_t)counts.size());
+    return out;
+}
+
+}  // namespace
+
+UiPicture lay_out_ui(dai_node screen, float w, float h) {
+    State &g = state();
+    if (!g.ui || !g.renderer || !g.doc) return UiPicture();
+    const dai_ui_input nobody{};      // no pointer, no keys: a HUD is drawn, not operated
+    dai_ui_begin(g.ui, w, h, &nobody);
+    if (screen == DAI_INVALID_NODE) {
+        g.gui_w = w; g.gui_h = h;
+        dai_hud_draw(g.ui, g.doc, 0.0f, 0.0f, w, h, 1.0f, hud_resolve, nullptr);
+    } else {
+        dai_hud_draw_screen(g.ui, g.doc, screen, w, h, hud_resolve, nullptr);
+    }
+    draw_asked_for(g.ui, screen);
+    dai_ui_end(g.ui);
+    return copy_of(g.ui);
+}
+
+void draw_ui(const UiPicture &ui) {
+    if (ui.counts.empty()) return;
+    dai_render_ui(state().renderer, ui.vertices.data(), (uint32_t)ui.vertices.size(), ui.counts.data(),
+                  ui.textures.data(), (uint32_t)ui.counts.size());
 }
 
 const dai_script_gui_host *gui_host() { return &g_gui_host; }

@@ -24,18 +24,20 @@ dai_host_sun default_sun() {
     return sun;
 }
 
-// Which nodes say something about light changes rarely and finding out means
+// Which nodes say something about light, or show a picture, changes rarely and finding out means
 // reading every node, so that is refreshed only now and then; the lights
 // themselves are read every frame.
 void rescan(LightCache *cache) {
     cache->nodes.clear();
     cache->glows.clear();
+    cache->screens.clear();
     cache->surroundings = DAI_INVALID_NODE;
     for (dai_node n : all_nodes(state().doc)) {
         dai_node_desc r{};
         if (dai_doc_get(state().doc, n, &r) != DAI_OK) continue;
         if (r.light) cache->nodes.push_back(n);
         if (r.glow) cache->glows.push_back(n);
+        if (r.screen) cache->screens.push_back(n);
         if (r.environment[0] && cache->surroundings == DAI_INVALID_NODE) cache->surroundings = n;
     }
 }

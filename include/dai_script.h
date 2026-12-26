@@ -265,6 +265,9 @@ typedef struct dai_script_gui_host {
     void (*size)(double *w, double *h, void *user);
     void *user;
     double (*text_width)(const char *utf8, double size, void *user);
+    /* Where the calls above draw from now on: the node of a screen in the scene, by
+     * name, "" the player's picture. Returns 0 when there is no such screen. */
+    int    (*screen)(const char *name, void *user);
 } dai_script_gui_host;
 DAI_API void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host);
 

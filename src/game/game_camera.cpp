@@ -14,7 +14,7 @@ dai_node find_camera_node() {
     std::vector<dai_node> nodes = all_nodes(doc);
     for (dai_node n : nodes) {
         dai_node_desc r{};
-        if (dai_doc_get(doc, n, &r) == DAI_OK && std::strcmp(r.tag, CAMERA_TAG) == 0) return n;
+        if (dai_doc_get(doc, n, &r) == DAI_OK && is_main_camera(r)) return n;
     }
     // Scenes written before the format carried `tag` lost it on save; the
     // camera's name survived.
@@ -30,6 +30,8 @@ dai_node find_camera_node() {
 }
 
 }  // namespace
+
+bool is_main_camera(const dai_node_desc &node) { return std::strcmp(node.tag, CAMERA_TAG) == 0; }
 
 // A shipped game showing a black window tells the player nothing, so without a
 // camera the scene is framed from its bounds.
@@ -62,15 +64,18 @@ Camera game_camera() {
     State &g = state();
     if (g.camera == DAI_INVALID_NODE || !dai_doc_valid(g.doc, g.camera))
         g.camera = find_camera_node();
-    if (g.camera == DAI_INVALID_NODE) return framing_camera();
+    return g.camera == DAI_INVALID_NODE ? framing_camera() : camera_of(g.camera);
+}
+
+Camera camera_of(dai_node camera) {
     Camera cam;
     dai_quat q{ 0, 0, 0, 1 };
-    live_transform(g.camera, &cam.eye, &q);
+    live_transform(camera, &cam.eye, &q);
     const dai_vec3 d = rotate(q, dai_vec3{ 0, 0, -1 });
     cam.look = dai_vec3{ cam.eye.x + d.x, cam.eye.y + d.y, cam.eye.z + d.z };
     dai_node_desc node{};
     cam.far_plane = std::fmax(cam.far_plane, land_reach(cam.eye));
-    if (dai_doc_get(g.doc, g.camera, &node) != DAI_OK) return cam;
+    if (dai_doc_get(state().doc, camera, &node) != DAI_OK) return cam;
     // zero in the document means "not said"
     if (node.camera_fov > 0) cam.fov = node.camera_fov;
     cam.shift = node.camera_shift;

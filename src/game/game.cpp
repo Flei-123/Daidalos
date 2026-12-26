@@ -193,6 +193,7 @@ void unload_run() {
     g.poses.clear();
     g.sync_changed = true;
     release_emitters();
+    release_screens();
     g.run = Run();
 }
 

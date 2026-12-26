@@ -67,6 +67,7 @@ void add_detail(Json &out, const dai_node_desc &r) {
     if (dai_node_is_land(&r)) out.set("props", component_props(r, land_kind(r)));
     else if (r.glow) out.set("props", component_props(r, "glow"));
     else if (r.emitter) out.set("props", component_props(r, "emitter"));
+    else if (r.screen) out.set("props", component_props(r, "screen"));
     if (r.light_flicker > 0) out.set("flicker", r.light_flicker);
 }
 

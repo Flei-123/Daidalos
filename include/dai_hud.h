@@ -71,9 +71,13 @@ DAI_API void dai_hud_vars(dai_hud_var_fn fn, void *user);
 
 /* The buttons clicked since the last call, and forgets them. */
 DAI_API uint32_t dai_hud_take_clicks(dai_node *out, uint32_t max);
+/* Everything but what is on a screen in the scene (docs/SCREENS.md)... */
 DAI_API void dai_hud_draw(struct dai_ui *ui, struct dai_doc *doc,
                           float x, float y, float w, float h, float scale,
                           dai_hud_resolve_fn resolve, void *user);
+/* ...and what is on one: the components of the nodes below `screen`. */
+DAI_API void dai_hud_draw_screen(struct dai_ui *ui, struct dai_doc *doc, dai_node screen,
+                                 float w, float h, dai_hud_resolve_fn resolve, void *user);
 
 #ifdef __cplusplus
 }

@@ -346,4 +346,8 @@ float dai_render_material_aspect(dai_renderer *r, const char *material) {
     return aspect;
 }
 
+const char *dai_render_material_name(dai_renderer *r, dai_material mat) {
+    return r && mat < r->materials.size() && r->materials[mat].set != VK_NULL_HANDLE ? r->materials[mat].name : "";
+}
+
 } // extern "C"

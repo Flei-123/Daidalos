@@ -581,6 +581,12 @@ JSValue js_gui_text(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) 
                     s->gui.user);
     return JS_UNDEFINED;
 }
+JSValue js_gui_screen(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    const std::string name = argc >= 1 ? str(ctx, argv[0]) : std::string();
+    if (!s->has_gui || !s->gui.screen || s->gui.screen(name.c_str(), s->gui.user)) return JS_UNDEFINED;
+    return JS_ThrowReferenceError(ctx, "gui.screen: no node '%s' with screen.enabled", name.c_str());
+}
 JSValue js_gui_rect(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
     if (s->has_gui && s->gui.rect && argc >= 4)
@@ -820,6 +826,7 @@ void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host) {
     JS_SetPropertyStr(s->ctx, gui, "image", JS_NewCFunction(s->ctx, js_gui_image, "image", 6));
     JS_SetPropertyStr(s->ctx, gui, "button", JS_NewCFunction(s->ctx, js_gui_button, "button", 5));
     JS_SetPropertyStr(s->ctx, gui, "size", JS_NewCFunction(s->ctx, js_gui_size, "size", 0));
+    JS_SetPropertyStr(s->ctx, gui, "screen", JS_NewCFunction(s->ctx, js_gui_screen, "screen", 1));
     JS_SetPropertyStr(s->ctx, gui, "textWidth", JS_NewCFunction(s->ctx, js_gui_text_width, "textWidth", 2));
     JS_SetPropertyStr(s->ctx, global, "gui", gui);
     JS_FreeValue(s->ctx, global);

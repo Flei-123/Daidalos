@@ -33,6 +33,14 @@ struct GuiCmd {
     float x, y, w, h, size;
     uint32_t color;
     std::string text;
+    dai_node screen;                // in the scene, DAI_INVALID_NODE = the player's
+};
+
+// What one of the two kinds of picture shows of the UI, ready to draw.
+struct UiPicture {
+    std::vector<dai_ui_vertex> vertices;
+    std::vector<uint32_t> counts;
+    std::vector<dai_texture> textures;
 };
 
 // Who asked for which render effects, see game_effects.cpp.
@@ -45,8 +53,9 @@ struct EffectLayers {
 
 // A skinned model's node and the moment of the clip it is shown in.
 struct ScenePose {
-    int clip;
-    float seconds;
+    int clip = 0;
+    float seconds = 0;
+    uint32_t first = 0, count = 0;      // its pieces among State::instances
 };
 
 struct Input {
@@ -78,6 +87,7 @@ struct MaterialCache {
 struct LightCache {
     std::vector<dai_node> nodes;        // those that carry a light
     std::vector<dai_node> glows;        // and those that glow
+    std::vector<dai_node> screens;      // and those that show a picture
     SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
     uint64_t frame = 0;
@@ -112,6 +122,24 @@ struct WornSky {
     std::string path;                   // read once, also when that failed
     bool loaded = false;
     dailight::PhotoSky sky;
+};
+
+// The nodes that show a live picture, see game_screens.cpp.
+struct ScreenFace {
+    bool known = false;
+    dai_vec3 middle{};
+    float radius = 0;
+    dai_vec3 front{};                   // 0 = seen from all sides
+};
+struct WornScreen {
+    std::string key;                    // what it was made of
+    dai_node node = DAI_INVALID_NODE;
+    std::string name;                   // of its material, which no other screen has
+    std::vector<dai_render_part> parts; // what the node wears instead of its model, none for a shape
+    dai_material material = 0;
+    dai_texture display = 0;
+    ScreenFace face;
+    long long shown = -1;               // the picture it shows, counted from the start of the run
 };
 
 // Whether the pictures for smooth surfaces are taken, see game_reflections.cpp.
@@ -167,7 +195,8 @@ struct State {
     dai_font *font = nullptr;
     dai_strings *strings = nullptr;
     std::vector<GuiCmd> gui_cmds;
-    float gui_w = 0, gui_h = 0;
+    float gui_w = 0, gui_h = 0;             // of the player's picture
+    dai_node gui_screen = DAI_INVALID_NODE; // where the running behaviour draws, gui.screen()
 
     Input input;
     std::vector<RunningScript> scripts;
@@ -193,6 +222,8 @@ struct State {
     GroundCache ground;
     std::vector<WornScatter> scatters;
     std::vector<WornGlow> glows;
+    std::vector<WornScreen> screens;
+    bool screens_held = false;          // hold_screens()
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
     PhaseTimes times;
 
@@ -309,7 +340,17 @@ bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
 
 void apply_reflections();
 void release_reflections();
-void draw_hud(float width, float height);
+// The document's UI and what the behaviours asked for, on one screen of the scene
+// or, with DAI_INVALID_NODE, over the player's picture.
+UiPicture lay_out_ui(dai_node screen, float width, float height);
+void draw_ui(const UiPicture &ui);
+Camera camera_of(dai_node node);
+bool is_main_camera(const dai_node_desc &node);
+void dress_screens();   // after apply_lights(), before the instances are collected
+// Takes the pictures that are due on screens `camera` sees, of the scene as it is set
+// up by now; `count` instances of it are in State::instances.
+void refresh_screens(const Camera &camera, float alpha, uint32_t count);
+void release_screens();
 void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.

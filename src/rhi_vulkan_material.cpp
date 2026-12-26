@@ -95,7 +95,7 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
         { d.metallic, or_default(d.roughness, 1.0f), d.normal_strength,
           std::clamp(d.transparency, 0.0f, 1.0f) },
         { d.occlusion, 0.0f, 0.0f, 0.0f },
-        { or_default(d.uv_scale.x, 1.0f), or_default(d.uv_scale.y, 1.0f), d.uv_offset.x, d.uv_offset.y },
+        { d.uv_scale.x != 0.0f ? d.uv_scale.x : 1.0f, d.uv_scale.y != 0.0f ? d.uv_scale.y : 1.0f, d.uv_offset.x, d.uv_offset.y },
         { projected ? 1.0f : 0.0f, 1.0f / or_default(d.triplanar_scale, 1.0f),
           std::clamp(or_default(d.triplanar_blend, 4.0f), 1.0f, 16.0f),
           std::clamp(d.transparency > 0 ? d.emissive_rim : d.translucency, 0.0f, 1.0f) },

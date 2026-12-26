@@ -181,6 +181,7 @@ void run_scripts(double dt) {
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.
         dai_script_set_number(g.scripts[i].script, "dt", dt);
+        g.gui_screen = DAI_INVALID_NODE;        // each begins on the player's screen
         dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
         const dai_result called = dai_script_call(g.scripts[i].script, "frame", err, sizeof(err));
         if (called != DAI_OK && called != DAI_ERR_NOT_FOUND && err[0])

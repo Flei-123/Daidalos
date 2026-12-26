@@ -557,6 +557,19 @@ typedef struct dai_node_desc {
     /* A lamp that burns: 0 steady .. 1 nearly goes out. A function of time and node,
      * so every run and every picture of a film sees the same fire. */
     float    light_flicker;
+
+    /* ---- Screen: the node shows a live picture (docs/SCREENS.md) and, on top of it,
+     * the Text and Image components of the nodes below it. */
+    int      screen;
+    char     screen_material[64];   /* of the model, empty = all of it           */
+    char     screen_source[64];     /* a node: what a camera sees, or the thing
+                                       itself; empty = `background`              */
+    int      screen_width;          /* pixels of the picture                     */
+    int      screen_height;
+    float    screen_fps;            /* pictures per second, 0 = every frame's    */
+    float    screen_brightness;
+    float    screen_tube;           /* 0..1, how much of a picture tube it is    */
+    dai_vec3 screen_background;     /* 0..1, behind a thing or where nothing is  */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */

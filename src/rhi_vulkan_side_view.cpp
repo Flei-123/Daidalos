@@ -188,6 +188,7 @@ dai_result draw_view(dai_renderer *r, const dai_side_view &v, const dai_render_i
     if (!v.scene) return draw_interface(r);
     if (v.alone) only_the_instances(r, v.background);
     dai_render_camera(r, v.eye, v.target, v.up, v.fov, v.nearest, v.farthest);
+    dai_render_lens_shift(r, 0, v.shift);
     return dai_render_frame(r, inst, count);
 }
 

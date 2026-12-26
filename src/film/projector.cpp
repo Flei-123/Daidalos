@@ -92,6 +92,7 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
         if (samples > 1)
             camera = shifted(camera, halton(k + 1, 2) - 0.5f, halton(k + 1, 3) - 0.5f, dai_render_height(r));
         if (samples > 1 && film_.averages_edges()) dai_render_moment(r, k + 1);
+        daigame::hold_screens(k > 0);
         if (!daigame::render_frame(camera, 1.0f, false, true) ||
             dai_render_readback(r, rgba.data(), rgba.size()) != DAI_OK) {
             *error = dai_render_last_error(r);

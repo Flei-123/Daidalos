@@ -38,7 +38,9 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     dai_model *model = model_of(record);
     const int index = model ? clip_of(model, clip) : -1;
     if (index < 0 || !dai_model_get_info(model).joints) return false;
-    g.poses[node] = ScenePose{ index, seconds };
+    ScenePose &pose = g.poses[node];
+    pose.clip = index;
+    pose.seconds = seconds;
     return true;
 }
 
@@ -56,7 +58,8 @@ uint32_t add_posed_models(uint32_t count) {
     State &g = state();
     if (g.poses.empty()) return count;
     std::vector<float> joints;
-    for (const auto &pose : g.poses) {
+    for (auto &pose : g.poses) {
+        pose.second.count = 0;
         dai_node_desc record{};
         if (dai_doc_get(g.doc, pose.first, &record) != DAI_OK || record.hidden) continue;
         dai_model *model = model_of(record);
@@ -73,6 +76,8 @@ uint32_t add_posed_models(uint32_t count) {
         const uint32_t n = dai_model_instances(model, parts, MAX_PARTS, position, rotation, scale.x);
         for (uint32_t i = 0; i < n; ++i)
             if (parts[i].joint_count) parts[i].joint_offset += base;
+        pose.second.first = count;
+        pose.second.count = n;
         count += n;
     }
     if (!joints.empty()) dai_render_joints(g.renderer, joints.data(), (uint32_t)joints.size() / 16);

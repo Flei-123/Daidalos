@@ -227,26 +227,46 @@ void draw_label(dai_ui *ui, dai_node id, const dai_node_desc &r, int btn,
     }
 }
 
+// The screen a node lies on, itself or the nearest above it; DAI_INVALID_NODE: the player's.
+dai_node screen_of(const dai_doc *doc, dai_node id, const dai_node_desc &record) {
+    dai_node_desc r = record;
+    while (!r.screen) {
+        id = r.parent;
+        if (id == DAI_INVALID_NODE || dai_doc_get(doc, id, &r) != DAI_OK) return DAI_INVALID_NODE;
+    }
+    return id;
+}
+
+struct Area { float x, y, w, h, scale; };
+
+void draw_on(dai_ui *ui, dai_doc *doc, dai_node screen, const Area &a, dai_hud_resolve_fn resolve, void *user) {
+    std::vector<dai_node> ids(dai_doc_count(doc));
+    const uint32_t n = ids.empty() ? 0 : dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
+    if (!n) return;
+    begin_draw();
+    dai_ui_clip_begin(ui, a.x, a.y, a.w, a.h);
+    for (uint32_t i = 0; i < n; ++i) {
+        dai_node_desc r{};
+        if (dai_doc_get(doc, ids[i], &r) != DAI_OK || !(r.image_on || r.text_on)) continue;
+        if (screen_of(doc, ids[i], r) != screen) continue;
+        // Image first, so a label on a panel is on the panel and not behind it.
+        const int btn = draw_image(ui, ids[i], r, a.x, a.y, a.w, a.h, a.scale);
+        draw_label(ui, ids[i], r, btn, a.x, a.y, a.w, a.h, a.scale, resolve, user);
+    }
+    dai_ui_clip_end(ui);
+}
+
 }  // namespace
 }  // namespace daihud
 
 void dai_hud_draw(dai_ui *ui, dai_doc *doc, float x, float y, float w, float h,
                   float scale, dai_hud_resolve_fn resolve, void *user) {
     if (!ui || !doc || w <= 0.0f || h <= 0.0f) return;
-    if (!(scale > 0.0f)) scale = 1.0f;
+    daihud::draw_on(ui, doc, DAI_INVALID_NODE, { x, y, w, h, scale > 0.0f ? scale : 1.0f }, resolve, user);
+}
 
-    std::vector<dai_node> ids(dai_doc_count(doc));
-    uint32_t n = ids.empty() ? 0 : dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
-    if (!n) return;
-
-    daihud::begin_draw();
-    dai_ui_clip_begin(ui, x, y, w, h);
-    for (uint32_t i = 0; i < n; ++i) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, ids[i], &r) != DAI_OK) continue;
-        // Image first, so a label on a panel is on the panel and not behind it.
-        int btn = daihud::draw_image(ui, ids[i], r, x, y, w, h, scale);
-        daihud::draw_label(ui, ids[i], r, btn, x, y, w, h, scale, resolve, user);
-    }
-    dai_ui_clip_end(ui);
+void dai_hud_draw_screen(dai_ui *ui, dai_doc *doc, dai_node screen, float w, float h, dai_hud_resolve_fn resolve,
+                         void *user) {
+    if (!ui || !doc || screen == DAI_INVALID_NODE || w <= 0.0f || h <= 0.0f) return;
+    daihud::draw_on(ui, doc, screen, { 0, 0, w, h, 1.0f }, resolve, user);
 }

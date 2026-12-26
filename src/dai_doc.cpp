@@ -199,6 +199,10 @@ dai_node_desc dai_node_desc_default(void) {
     dai_emitter_preset_apply(DAI_EMITTER_PRESETS[0], DAI_EMITTER_PRESETS[0].box, &d);
     d.emitter = 0;
     d.emitter_seed = 1;
+    d.screen_width = 640;
+    d.screen_height = 480;
+    d.screen_fps = 25.0f;
+    d.screen_brightness = 1.0f;
     return d;
 }
 

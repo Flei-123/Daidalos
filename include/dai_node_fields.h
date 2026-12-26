@@ -152,6 +152,16 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("emitterwarmup", "emitter.warmup", emitter_warmup, NUMBER),
     DAI_FIELD("emitterseed", "emitter.seed", emitter_seed, INTEGER),
 
+    DAI_FIELD("screen", "screen.enabled", screen, INTEGER),
+    DAI_FIELD("screenmaterial", "screen.material", screen_material, TEXT),
+    DAI_FIELD("screensource", "screen.source", screen_source, TEXT),
+    DAI_FIELD("screenwidth", "screen.width", screen_width, INTEGER),
+    DAI_FIELD("screenheight", "screen.height", screen_height, INTEGER),
+    DAI_FIELD("screenfps", "screen.fps", screen_fps, NUMBER),
+    DAI_FIELD("screenbrightness", "screen.brightness", screen_brightness, NUMBER),
+    DAI_FIELD("screentube", "screen.tube", screen_tube, NUMBER),
+    DAI_FIELD("screenbackground", "screen.background", screen_background, VECTOR),
+
     DAI_FIELD("lflicker", "light.flicker", light_flicker, NUMBER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
 };
