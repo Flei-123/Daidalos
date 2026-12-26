@@ -125,8 +125,9 @@ def build(dai, project):
                   "sky.cloudDrift": [0.3, 0, 0.1], "sky.cloudChange": 0.1, "sky.heaps": 0.5})
     dai.ok("scene.add", project=project, name="Air", kind="air", position=[0, 1, 0],
            props={"air.haze": 0.01, "air.hazeColor": [0.1, 0.2, 0.5], "air.banks": 1})
+    # Plain colours share one piece under the model's name, glass keeps its own.
     dai.ok("scene.add", project=project, name="Sign", position=[3, 5, 14],
-           props={"node.asset": "sign.glb#glass,core", "glow.enabled": 1, "glow.brightness": 2})
+           props={"node.asset": "sign.glb#sign,glass", "glow.enabled": 1, "glow.brightness": 2})
     dai.ok("scene.add", project=project, name="Camera", kind="camera", position=[0, 14, 40], look_at=[0, 0, 0])
 
 
