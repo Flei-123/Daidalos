@@ -727,6 +727,26 @@ else
     MISSING="$MISSING oddjobs_check"
 fi
 
+# examples/whistle_peak: the playtest bot plays a whole chapter in first person, and
+# reports it when a key thing is missing.
+if [ -x build/dai ] && command -v python3 >/dev/null 2>&1; then
+    OUT=$(DAI_SHADER_DIR=shaders timeout 2400 python3 tests/park_check.py 2>&1)
+    RC=$?
+    P=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ passed' | tail -1 | grep -oE '[0-9]+')
+    F=$(printf '%s\n' "$OUT" | grep -oE '[0-9]+ failed' | tail -1 | grep -oE '[0-9]+')
+    TOTAL_PASS=$((TOTAL_PASS + ${P:-0}))
+    TOTAL_FAIL=$((TOTAL_FAIL + ${F:-0}))
+    if [ "$RC" = "0" ] && [ "${P:-0}" != "0" ]; then
+        printf '%-20s %3s/%-3s  ok\n' "park_check" "$P" "0"
+    else
+        FAILED="$FAILED park_check"
+        printf '%-20s %3s/%-3s  rc=%s  FAIL\n' "park_check" "${P:-0}" "${F:-0}" "$RC"
+        printf '%s\n' "$OUT" | tail -12 | sed 's/^/    /'
+    fi
+else
+    MISSING="$MISSING park_check"
+fi
+
 # ...and photographed: the seven states of job 1 at 1280x720 and 1920x1080.
 if [ -x build/daidalos_runtime ] && command -v python3 >/dev/null 2>&1; then
     OUT=$(DAI_SHADER_DIR=shaders timeout 2400 python3 tools/oddjobs_shots.py --out "$SHOTS" 2>&1)
