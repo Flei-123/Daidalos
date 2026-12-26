@@ -24,6 +24,7 @@
 
 #include "dai_physics.hpp"
 
+#include "dai_parallel.hpp"
 #include "physics_talos_vehicle.hpp"
 #include "talos.h"
 
@@ -31,7 +32,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <thread>
 #include <vector>
 
 #define TAL_STRINGIZE_(x) #x
@@ -41,6 +41,10 @@
 
 namespace dai {
 namespace {
+
+// Measured on 64 cores with 1000 to 2000 bodies: 16 threads are no faster than
+// 8 and 64 are slower than one, they only burn CPU time.
+const unsigned MAX_DEFAULT_PHYSICS_THREADS = 8;
 
 inline tal_vec3 T(const dai_vec3 &v) { return tal_vec3{ v.x, v.y, v.z }; }
 inline dai_vec3 D(const tal_vec3 &v) { return dai_vec3{ v.x, v.y, v.z }; }
@@ -139,15 +143,11 @@ public:
         tal_world_settings ws{};
         tal_world_settings_init(&ws);
         ws.max_bodies = cfg.max_bodies ? cfg.max_bodies : 8192;
-        // dai_config semantics: 0 = hardware_concurrency - 1, 1 = single
-        // threaded. Talos counts WORKER threads, where 0 means "do it on the
-        // calling thread".
-        if (cfg.physics_threads == 0) {
-            unsigned hw = std::thread::hardware_concurrency();
-            ws.num_threads = hw > 1 ? hw - 1 : 0;
-        } else {
-            ws.num_threads = cfg.physics_threads - 1;
-        }
+        // Talos counts WORKER threads, where 0 means "do it on the calling thread".
+        const unsigned threads = cfg.physics_threads
+            ? cfg.physics_threads
+            : std::min(daipar::workers(), MAX_DEFAULT_PHYSICS_THREADS);
+        ws.num_threads = threads - 1;
         ws.num_position_steps = cfg.position_steps;
         // dai_engine already mapped 0 -> 10 (the Jolt default). It matters:
         // with the solver default a dropped box sank visibly into the ground
