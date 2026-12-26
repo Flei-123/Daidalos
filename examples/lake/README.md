@@ -23,6 +23,7 @@ has to say so.
 
 Measured on an RTX 3060, `quality=ultra` and eight samples: the whole film (528
 pictures of 2580x1080) 25 min, 2.9 s per picture; at 3440x1440 2.7 s in the flight and
-5.7 s in the closing picture. One frame of 2580x1080 takes 193 ms GPU, half of it the
-lit scene with its wood, 43 percent the mirrored one. 1920x1080 for a quick look:
+5.7 s in the closing picture (with the heavier spruces of before). One frame of
+2580x1080 takes 153 ms GPU (191 with those), 41 percent of it the lit scene with its
+wood, half of it the mirrored one. 1920x1080 for a quick look:
 0.45 to 0.63 s per picture (`effects=quality=medium samples=2`).
