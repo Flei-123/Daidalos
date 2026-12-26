@@ -53,11 +53,12 @@ struct Drawn {
     uint32_t instance, mesh, pattern;       // see PatternShare::flags()
 };
 
-std::vector<Drawn> levels_of(const std::vector<uint32_t> &order, const std::vector<LodMeshes> &lods) {
+std::vector<Drawn> levels_of(const dai_renderer *r, const std::vector<uint32_t> &order, const std::vector<LodMeshes> &lods) {
     std::vector<Drawn> out;
     out.reserve(order.size());
     for (uint32_t i : order)
-        for (uint32_t k = 0; k < lods[i].count; ++k) out.push_back({ i, lods[i].mesh[k], lods[i].share[k].flags() });
+        for (uint32_t k = 0; k < lods[i].count; ++k)
+            if (!r->meshes[lods[i].mesh[k]].nothing_to_draw()) out.push_back({ i, lods[i].mesh[k], lods[i].share[k].flags() });
     return out;
 }
 
@@ -172,7 +173,7 @@ Casters pick_casters(const dai_renderer *r, const dai_render_instance *inst, uin
         const LodRule rule = rule_of(r, shadow, v);
         const std::vector<uint32_t> inside = casters_inside(r, inst, casters, volume_of(r, shadow, v, mirror), rule);
         for (uint32_t i : inside) lods[i] = vk_select_lods(r, rule, inst[i]);
-        c.view[v] = levels_of(inside, lods);
+        c.view[v] = levels_of(r, inside, lods);
         c.instances += c.view[v].size();
     }
     return c;
@@ -240,9 +241,9 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     uint32_t written = 0;
     if (r->shadows) append_casters(r, inst, casters, shadow, scattered, out, &written);
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
-    append_sorted(r, inst, levels_of(visible, lods), &out->color, &written);
+    append_sorted(r, inst, levels_of(r, visible, lods), &out->color, &written);
     vk_scatter_append(r, scattered.color, &out->color, &written);
-    append(r, inst, levels_of(glass, lods), &out->glass, &written);
+    append(r, inst, levels_of(r, glass, lods), &out->glass, &written);
     if (!mirror) return true;
     const Frustum frustum(mirror->viewproj);
     std::vector<uint32_t> mirrored;
@@ -250,8 +251,8 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
         if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             mirrored.push_back(i);
     const std::vector<uint32_t> mirrored_glass = take_glass(r, inst, &mirrored);
-    append_sorted(r, inst, levels_of(mirrored, mirrored_lods), &out->mirror, &written);
+    append_sorted(r, inst, levels_of(r, mirrored, mirrored_lods), &out->mirror, &written);
     vk_scatter_append(r, scattered.mirror, &out->mirror, &written);
-    append(r, inst, levels_of(mirrored_glass, mirrored_lods), &out->mirror_glass, &written);
+    append(r, inst, levels_of(r, mirrored_glass, mirrored_lods), &out->mirror_glass, &written);
     return true;
 }

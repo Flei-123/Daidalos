@@ -199,7 +199,7 @@ public:
 
     void finish(ScatterPick *out, Count *count) {
         for (ScatterBatch &b : batches_) {
-            if (b.places.empty()) continue;
+            if (b.places.empty() || r_->meshes[b.mesh].nothing_to_draw()) continue;
             out->instances += (uint32_t)b.places.size();
             out->batches.push_back(std::move(b));
         }

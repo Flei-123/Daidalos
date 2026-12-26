@@ -13,9 +13,11 @@
 //   [8] a map of the sun shows nothing finer than its texels, and still a shadow
 //   [9] a caster behind the camera is drawn when its shadow falls into the picture, not otherwise
 //  [10] the mirror of the water is as coarse as its smaller picture allows
+//  [11] a level where a part is gone costs no draw call, single or scattered
 
 #include "daidalos.h"
 #include "dai_render.h"
+#include "dai_scatter.h"
 
 #include "dai_gltf_scene.hpp"
 
@@ -91,6 +93,37 @@ static void check_selection(dai_renderer *r) {
 
     dai_render_mesh_destroy(r, m);
     CHECK(dai_render_mesh_live(r) == live, "levels leaked: %u live, expected %u", dai_render_mesh_live(r), live);
+}
+
+// Draw calls of the picture alone: the first frame of a view may also redraw maps of the sun.
+static uint32_t resting_draws(dai_renderer *r, const dai_render_instance *inst, uint32_t count, float distance) {
+    dai_render_camera(r, { 0, 0, distance }, { 0, 0, 0 }, { 0, 1, 0 }, 60.0f, 0.1f, 500.0f);
+    for (int i = 0; i < 2; ++i) dai_render_frame(r, inst, count);
+    return dai_render_last_draws(r);
+}
+
+static void check_vanished_level(dai_renderer *r) {
+    const Grid twigs = make_grid(4, 1.0f), gone = make_grid(1, 0.0f);
+    const dai_mesh_lod_level levels[2] = { level_of(twigs, 0), level_of(gone, 0.05f) };
+    dai_render_part part{};
+    part.mesh = dai_render_mesh_create_lods(r, levels, 2);
+    part.rotation = { 0, 0, 0, 1 };
+    part.scale = { 1, 1, 1 };
+    dai_render_instance single = dai_render_instance_default();
+    single.mesh = part.mesh;
+    dai_scatter_place place{};
+    place.scale = place.width = 1;
+    dai_scatter_desc wood{};
+    wood.places = &place; wood.count = 1;
+    wood.parts = &part;   wood.part_count = 1;
+
+    const float close = 4.0f, away = 80.0f;
+    const uint32_t empty = resting_draws(r, nullptr, 0, close);
+    CHECK(resting_draws(r, &single, 1, close) == empty + 1, "close: %u draws, empty %u", dai_render_last_draws(r), empty);
+    CHECK(resting_draws(r, &single, 1, away) == empty, "gone: %u draws, empty %u", dai_render_last_draws(r), empty);
+    dai_render_scatter_create(r, &wood);
+    CHECK(resting_draws(r, nullptr, 0, close) == empty + 1, "scattered, close: %u draws, empty %u", dai_render_last_draws(r), empty);
+    CHECK(resting_draws(r, nullptr, 0, away) == empty, "scattered, gone: %u draws, empty %u", dai_render_last_draws(r), empty);
 }
 
 static void check_large_mesh_bounds(dai_renderer *r) {
@@ -277,6 +310,7 @@ int main() {
     check_selection(r);
     check_large_mesh_bounds(r);
     check_levels_from_file(r);
+    check_vanished_level(r);
     dai_render_destroy(r);
     check_shadow_cache();
     check_shadow_detail();

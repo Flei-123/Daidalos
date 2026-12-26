@@ -54,7 +54,7 @@ out the relief.
 first. Each instance picks a level from its projected height as a share of the
 view (`screen_size`, strictly decreasing after level 0); `dai_render_lod_bias`
 shifts all of them. Producing the levels (simplification) is not the
-renderer's job.
+renderer's job. A level without any size, like the twigs of a far tree, costs no draw call.
 
 While one level takes over from the next, from 15 % above its limit to 15 %
 below, both are drawn: each in its share of a fine pattern, so every sample is

@@ -196,6 +196,10 @@ struct MeshEntry {
     uint32_t lod_count = 0;
     uint32_t lod_mesh[DAI_MAX_LOD_LEVELS - 1] = {};
     float    lod_screen[DAI_MAX_LOD_LEVELS - 1] = {};
+
+    // A part that is gone at a coarse level (the twigs of a far tree) keeps a
+    // triangle without size there: a file has no empty meshes. Nothing to draw.
+    bool nothing_to_draw() const { return extent[0] == 0 && extent[1] == 0 && extent[2] == 0; }
 };
 
 // What the finished frame is stored in; the HDR format is picked per device.
