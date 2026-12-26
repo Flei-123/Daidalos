@@ -143,7 +143,7 @@ void start_emitters() {
 void update_emitters(double dt) {
     State &g = state();
     if (!g.feel.particles) return;
-    const bool due = dai_current_tick(g.world) % RESCAN_TICKS == 0 || g.emitters_seen_among != dai_doc_count(g.doc);
+    const bool due = run_tick() % RESCAN_TICKS == 0 || g.emitters_seen_among != dai_doc_count(g.doc);
     if (due) look_for_emitters();
     if (!g.emitters.empty()) follow_all();
     if (g.particles) dai_particles_update(g.particles, (float)dt);
