@@ -2,6 +2,8 @@
 #include "game_state.hpp"
 #include "key_names.hpp"
 
+#include "dai_project.h"
+
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
@@ -42,6 +44,11 @@ void read_boot_config() {
         dai_vfs_free(text);
     } else {
         // Not an error: running straight out of the editor's project folder.
+        char err[256] = { 0 };
+        dai_project *project = dai_project_open(g.options.project_dir.c_str(), err, sizeof(err));
+        if (!project) log("project settings: %s - using the defaults", err);
+        g.boot = dai_project_boot_config(project);
+        dai_project_close(project);
         log("no %s - starting %s at %dx%d", DAI_PACK_BOOT_PATH, g.boot.scene,
             g.boot.width, g.boot.height);
     }

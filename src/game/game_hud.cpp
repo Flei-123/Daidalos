@@ -50,26 +50,43 @@ static dai_script_gui_host g_gui_host = {
     rt_gui_text, rt_gui_rect, rt_gui_image, rt_gui_button, rt_gui_size, nullptr, rt_gui_text_width
 };
 
+// Under assets/, where the exporter puts everything from the project's asset
+// folder - the same prefix the script loader uses.
+const std::string STRINGS_FOLDER = "assets/Strings/", STRINGS_ENDING = ".daistr";
+
+// The table of a project that never picked a language, "" without any: the
+// first one, the same rule as the editor's preview.
+std::string first_string_table() {
+    const uint32_t STRIDE = DAI_VFS_PATH_MAX, count = dai_vfs_list(nullptr, 0, STRIDE);
+    std::vector<char> paths((size_t)count * STRIDE);
+    dai_vfs_list(paths.data(), count, STRIDE);
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::string path = &paths[(size_t)i * STRIDE];
+        const size_t ending = path.rfind(STRINGS_ENDING);
+        if (path.compare(0, STRINGS_FOLDER.size(), STRINGS_FOLDER) == 0 && ending != std::string::npos &&
+            ending + STRINGS_ENDING.size() == path.size()) return path;
+    }
+    return std::string();
+}
+
 }  // namespace
 
 // The exported game reads its string table out of the pack, like everything
 // else: dai_vfs, not the file system. A game that looks for Assets/Strings on
 // the player's disk is a game that has no strings on the player's disk.
-void load_strings(const char *lang) {
+void load_strings(const std::string &language) {
     if (!state().strings) state().strings = dai_strings_create();
-    if (!lang || !lang[0]) return;
-    char vpath[128];
-    // Under assets/, where the exporter puts everything from the project's
-    // asset folder - the same prefix the script loader uses.
-    std::snprintf(vpath, sizeof(vpath), "assets/Strings/%s.daistr", lang);
+    const std::string path = language.empty() ? first_string_table() : STRINGS_FOLDER + language + STRINGS_ENDING;
+    if (path.empty()) return;
     size_t n = 0;
-    const void *bytes = dai_vfs_read(vpath, &n);
-    if (!bytes || !n) { log("no string table %s", vpath); return; }
+    void *bytes = dai_vfs_read(path.c_str(), &n);
+    if (!bytes || !n) { log("no string table %s", path.c_str()); return; }
     char err[256] = { 0 };
     if (dai_strings_parse(state().strings, (const char *)bytes, n, err, sizeof(err)) != DAI_OK)
-        log("string table %s: %s", vpath, err);
+        log("string table %s: %s", path.c_str(), err);
     else
-        log("language %s: %u entries", lang, (unsigned)dai_strings_count(state().strings));
+        log("string table %s: %u entries", path.c_str(), (unsigned)dai_strings_count(state().strings));
+    dai_vfs_free(bytes);
 }
 
 void draw_hud(float w, float h) {

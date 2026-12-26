@@ -320,7 +320,7 @@ void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
 uint32_t add_posed_models(uint32_t count);
-void load_strings(const char *language);
+void load_strings(const std::string &language);
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);
 void clear_script_effects();

@@ -159,18 +159,12 @@ uint32_t dai_pack_build_from_dir(const char *project_dir, const char *out_path,
     return n;
 }
 
-dai_result dai_project_export(dai_project *project, const char *out_path,
-                              const char *runtime_template, char *err, size_t err_len) {
-    if (err && err_len) err[0] = 0;
-    if (!project || !out_path || !*out_path) {
-        set_err(err, err_len, "dai_project_export: no project or no output path");
-        return DAI_ERR_INVALID_ARG;
-    }
-
+dai_boot_config dai_project_boot_config(dai_project *project) {
+    dai_boot_config cfg = dai_boot_config_default();
+    if (!project) return cfg;
     dai_project_settings s = dai_project_settings_default();
     dai_project_settings_load(project, &s);
 
-    dai_boot_config cfg = dai_boot_config_default();
     // The startup scene, as the project itself defines it - the same rule
     // dai_project_scene_path uses, so the export opens what the editor opens.
     std::snprintf(cfg.scene, sizeof(cfg.scene), "%s",
@@ -190,7 +184,19 @@ dai_result dai_project_export(dai_project *project, const char *out_path,
     cfg.gravity[0] = s.gravity[0];
     cfg.gravity[1] = s.gravity[1];
     cfg.gravity[2] = s.gravity[2];
+    std::snprintf(cfg.language, sizeof(cfg.language), "%s", s.language);
+    return cfg;
+}
 
+dai_result dai_project_export(dai_project *project, const char *out_path,
+                              const char *runtime_template, char *err, size_t err_len) {
+    if (err && err_len) err[0] = 0;
+    if (!project || !out_path || !*out_path) {
+        set_err(err, err_len, "dai_project_export: no project or no output path");
+        return DAI_ERR_INVALID_ARG;
+    }
+
+    const dai_boot_config cfg = dai_project_boot_config(project);
     const char *tmpl = runtime_template;
     if (!tmpl || !*tmpl) {
         set_err(err, err_len, "dai_project_export: no runtime template given "

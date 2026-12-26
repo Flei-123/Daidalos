@@ -26,6 +26,7 @@ from agent_nav import nav_checks
 from agent_rays import rays_checks
 from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
+from agent_texts import text_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_vehicle import vehicle_checks
@@ -372,6 +373,7 @@ def main():
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
+        text_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)

@@ -131,8 +131,6 @@ bool set_key(const char *name, bool down);          // false: unknown key name
 // What a gamepad reads right now (after shape_pad); recorded when it changed.
 void set_pad(const PadState &pad);
 void set_mouse(double dx, double dy, int buttons);
-// What a gamepad reads right now; recorded only when something changed.
-void set_pad(const PadState &pad);
 // Code typed into the console of a running game: part of the run like a key.
 bool input_code(const std::string &code, std::string *json, std::string *error);
 
