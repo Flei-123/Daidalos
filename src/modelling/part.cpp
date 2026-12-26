@@ -163,7 +163,7 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     piece.fur = text(shape, "type") == "fur";
     if (!read_levels(part, recipe, piece, err)) return false;
     const ShapeContext ctx{ recipe.skeleton, below.surface, below.ground, displacement_of(shape, part), &recipe.growths,
-                            static_cast<int>(std::max<size_t>(1, piece.material->pictures.size())) };
+                            static_cast<int>(std::max<size_t>(1, piece.material->pictures.size())), recipe.folder };
     if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
     if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
     if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;

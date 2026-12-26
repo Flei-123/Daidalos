@@ -75,6 +75,10 @@ scattered light comes out on the other side, so a wood against the sun glows
 instead of turning black. The surface stays solid, casts its shadow and has next
 to no gloss. Lamps and rays light the front only.
 
+The `material` of a node covers the whole object, also a model with materials of its
+own. `node.setStr(id, "material", "bulb.daimat")` changes it while the game runs; a part of
+a model (`node.asset` `lamp.glb#glass`) is its own node for that.
+
 A mirror is `metallic` 1 with a `roughness` below 0.1. What it reflects comes from the
 scene, see `docs/LIGHTING.md`. `mirror` in an older file is ignored.
 

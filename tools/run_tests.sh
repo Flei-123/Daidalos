@@ -74,6 +74,7 @@ test_modelling_foliage
 test_modelling_growth
 test_modelling_soft
 test_modelling_motion
+test_modelling_text
 test_light_bake
 test_fracture
 test_update

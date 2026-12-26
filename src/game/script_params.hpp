@@ -9,9 +9,9 @@ namespace daigame {
 // "a=1,b=x" -> "var params = {...};", or "" when there is nothing to set.
 std::string script_params_js(const char *code, size_t len, const std::string &inner);
 
-// The same values for the variables the behaviour declares (`let speed = 5`), to be run
-// after its file, which installs the defaults, and before init(). A const refuses quietly.
-std::string script_fields_js(const std::string &inner);
+// The same values for the variables the behaviour declares as fields (`let speed = 5`), to
+// be run after its file, which installs the defaults, and before init().
+std::string script_fields_js(const char *code, size_t len, const std::string &inner);
 
 }  // namespace daigame
 

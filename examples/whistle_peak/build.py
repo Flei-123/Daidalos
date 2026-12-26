@@ -13,9 +13,12 @@ import place_park
 import place_station
 import place_theatre
 from greybox import HERE
+from project_builder import RECIPES
 
 PLACES = [place_park, place_theatre, place_lake, place_station]
-GLOWING = {"bulb": ([1, 0.75, 0.42], 5), "headlight": ([1, 0.95, 0.8], 30)}
+GLOWING = {"bulb": ([1, 0.58, 0.24], 9), "bulb_off": ([0.42, 0.38, 0.31], 0), "headlight": ([1, 0.95, 0.8], 30)}
+# Tiling grounds: name of the material, graph of examples/models/park_kit/textures.
+GROUNDS = {"snow": "snow", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards"}
 SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "engine", "rpm": 900, "length": 3}}
 BUDGET = '{ "triangles": 400000, "draw_calls": 700, "texture_mb": 256, "gpu_ms": 8 }\n'
 
@@ -32,6 +35,14 @@ def write_shared(project):
     os.makedirs(os.path.join(project, "settings"), exist_ok=True)
     with open(os.path.join(project, "settings", "project.txt"), "w") as f:
         f.write("daidalos-project-settings 1\napp-name Whistle Peak\nlanguage en\ndefault-scene scenes/park.daidalos\n")
+
+
+def add_grounds(place):
+    textures = os.path.join(RECIPES, "park_kit", "textures")
+    place.folder("ground")
+    for name, graph in GROUNDS.items():
+        place.order("texture.bake", texture=os.path.join(textures, graph + ".daitex"),
+                    out=os.path.join(place.folder("ground"), name), material=os.path.join(place.project, "assets", name + ".daimat"))
 
 
 def tone(length, start, end):
@@ -56,6 +67,7 @@ def build(out, sounds=True):
         scene = place.build(out)
         if number == 0:
             write_shared(out)
+            add_grounds(scene)
             if sounds:
                 add_sounds(scene)
         with open(os.path.join(out, scene.scene.replace(".daidalos", ".budget.json")), "w") as f:

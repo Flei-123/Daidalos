@@ -83,6 +83,7 @@ DAI_API dai_result dai_scene_set_visible(dai_scene *s, dai_entity e, int visible
  * keeps the current mesh. */
 DAI_API dai_result dai_scene_set_render(dai_scene *s, dai_entity e, uint32_t mesh,
                                         float roughness, float emissive, uint32_t flags);
+/* The surface of the whole object, all its pieces included; 0 leaves those their own. */
 DAI_API dai_result dai_scene_set_material(dai_scene *s, dai_entity e, uint32_t material);
 DAI_API dai_result dai_scene_set_name(dai_scene *s, dai_entity e, const char *name);
 

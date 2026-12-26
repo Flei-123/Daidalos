@@ -22,6 +22,15 @@ One table of numbers is committed as well, converted to half floats:
 It belongs to the paper "Real-Time Polygonal-Light Shading with Linearly
 Transformed Cosines" (Heitz, Dupuy, Hill, Neubelt, ACM SIGGRAPH 2016).
 
+Three fonts for the signs of the example park lie in `examples/models/fonts`, unmodified,
+under the SIL Open Font License 1.1 (licence next to each):
+
+| Font | Author |
+|---|---|
+| Chango | Fontstage |
+| Oleo Script | Soytutype |
+| Righteous | Astigmatic |
+
 The other external libraries are fetched at build time and keep their own
 licences:
 

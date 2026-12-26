@@ -1,0 +1,49 @@
+"""Houses put together from the parts of examples/models/park_kit."""
+import math
+
+from greybox import WARM
+
+KIT = "park_kit/"
+SHOP_WIDTH, SHOP_HEIGHT = 9.8, 3.3          # a ground floor of the kit
+WINDOWS = (-2.8, 2.8)                       # middles of its two shop windows, along the front
+BENCH = 0.87                                # where goods stand
+
+
+class Front:
+    """The front of a house. `along` runs to the right as seen from the street, `out` towards it."""
+
+    def __init__(self, place, name, foot, turn):
+        self.place, self.name, self.foot, self.turn, self.parts = place, name, foot, turn, 0
+
+    def at(self, along, y=0.0, out=0.0):
+        angle = math.radians(self.turn)
+        return [self.foot[0] + along * math.cos(angle) + out * math.sin(angle), y,
+                self.foot[1] - along * math.sin(angle) + out * math.cos(angle)]
+
+    def put(self, recipe, along=0.0, y=0.0, out=0.0, scale=1.0, turn=0, **more):
+        self.parts += 1
+        self.place.model("%s_%d" % (self.name, self.parts), KIT + recipe, self.at(along, y, out), self.turn + turn, scale, **more)
+
+
+def shop(front, ground, upper, sign, goods, ice="icicles_a", sign_scale=1.0, sign_up=0.10):
+    front.put(ground)
+    front.put(upper, y=SHOP_HEIGHT)
+    front.put(sign, y=SHOP_HEIGHT + sign_up, out=0.06, scale=sign_scale)
+    for along, wares in zip(WINDOWS, goods):
+        front.put(wares, along, BENCH, -0.16)
+    for i in range(4):
+        front.put(ice if i % 2 else "icicles_b", -3.65 + i * 2.43, SHOP_HEIGHT - 0.04, 0.26, turn=180 * (i % 2))
+
+
+def shop_lights(front, group, middle, number):
+    """Bulbs along the cornice with one lamp for their light, a lamp behind either window, part of the group of lights at `middle`."""
+    def beside(position):
+        return [a - b for a, b in zip(position, middle)]
+    place = front.place
+    place.model("%sString" % front.name, KIT + "garland_facade", front.at(0, SHOP_HEIGHT - 0.10, 0.33), front.turn, part="cable")
+    place.lit(group, "garland_facade", beside(front.at(0, SHOP_HEIGHT - 0.10, 0.33)), front.turn, number=number)
+    for i, along in enumerate(WINDOWS):
+        place.add("%sWindow%d" % (front.name, i), kind="light", position=beside(front.at(along, 2.35, -0.35)), intensity=4, range=4.5,
+                  parent=group, props={"light.color": WARM})
+    place.add("%sFacade" % front.name, kind="light", position=beside(front.at(0, SHOP_HEIGHT - 0.25, 1.3)), intensity=3.2, range=6.5,
+              parent=group, props={"light.color": WARM})

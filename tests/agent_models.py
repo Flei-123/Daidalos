@@ -32,7 +32,28 @@ def placed_model(dai, check, out_dir, glb, png_samples):
     check(pictures[0] != pictures[1], "a placed model is drawn, not its placeholder")
 
 
-def model_checks(dai, check, out_dir, png_samples):
+def painted_model(dai, check, out_dir, glb, mean_colour):
+    """The material of a node covers its model, and a script can change it while the game runs."""
+    project = os.path.join(out_dir, "painted")
+    dai.ok("project.create", path=project)
+    shutil.copy(glb, os.path.join(project, "assets", "flapper.glb"))
+    for name, color in (("red", "1 0 0"), ("blue", "0 0 1")):
+        with open(os.path.join(project, "assets", name + ".daimat"), "w") as f:
+            f.write("daidalos-material 1\ncolor %s\n" % color)
+    dai.ok("scene.add", project=project, name="Flapper", position=[0, 0, 0], motion="static",
+           props={"node.asset": "flapper.glb", "material": "red.daimat"})
+    dai.ok("sim.start", project=project)
+    colours = []
+    for name in ("red", "blue"):
+        out = os.path.join(out_dir, "painted_%s.png" % name)
+        dai.ok("script.eval", code="node.setStr(scene.find('Flapper'), 'material', '%s.daimat')" % name)
+        dai.ok("render.shot", out=out, eye=[0, 0.6, 1.2], target=[0, 0.6, 0], width=96, height=72, ticks=2)
+        colours.append(mean_colour(out))
+    dai.ok("sim.stop")
+    check(colours[0][0] > colours[0][2] and colours[1][2] > colours[1][0], "a node's material covers its model: %s" % colours)
+
+
+def model_checks(dai, check, out_dir, png_samples, mean_colour):
     recipe = os.path.join(out_dir, "flapper.json")
     with open(recipe, "w") as f:
         json.dump(FLAPPER, f)
@@ -60,6 +81,7 @@ def model_checks(dai, check, out_dir, png_samples):
               "effects change the picture of a model")
         dai.error("E_BAD_PARAM", "model.render", model=glb, out=sheet, effects="quality=lots")
         placed_model(dai, check, out_dir, glb, png_samples)
+        painted_model(dai, check, out_dir, glb, mean_colour)
     else:
         check(False, "model.render -> %s" % drawn.get("error"))
     with open(recipe, "w") as f:

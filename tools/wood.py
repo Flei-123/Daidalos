@@ -17,8 +17,9 @@ WIDTHS = (0.85, 1.25)       # no two trees of a height are equally broad
 LEAN = 1.4                  # degrees, standard deviation
 
 
-def kinds(height, light, dice):
-    """Name of the model of each tree; `light` = chance of each to be a larch or a broad-leaved one."""
+def kinds(height, light, dice, winter=False):
+    """Name of the model of each tree; `light` = chance of each to be a larch or a broad-leaved one.
+    Larches have no winter model, there the slim beech takes their place."""
     kind = np.array(GROWN)[dice.integers(0, len(GROWN), len(height))]
     kind[height < YOUNG] = "spruce_d"
     kind[height > OLD] = "spruce_c"
@@ -26,14 +27,14 @@ def kinds(height, light, dice):
         return kind
     larch = (height > BROAD_UP_TO) | (dice.random(len(height)) < 0.3)
     broad = np.where(height > TALL_BROAD, "beech_b", dice.choice(list(BROAD), len(height), p=list(BROAD.values())))
-    return np.where(dice.random(len(height)) < light, np.where(larch, "larch", broad), kind)
+    return np.where(dice.random(len(height)) < light, np.where(larch, "beech_b" if winter else "larch", broad), kind)
 
 
-def write_places(folder, x, y, z, height, light=None, seed=5):
+def write_places(folder, x, y, z, height, light=None, seed=5, winter=False):
     """One file of places per model; `y` is the ground, `height` what the scan saw above it."""
     dice, count = np.random.default_rng(seed), len(x)
     yaw = dice.uniform(0, 360, count)
-    kind = kinds(height, light, dice)
+    kind = kinds(height, light, dice, winter)
     width, lean = dice.uniform(*WIDTHS, count), dice.normal(0, LEAN, (2, count))
     for name, tall in dict(SPRUCES, **({} if light is None else LEAFY)).items():
         some = kind == name

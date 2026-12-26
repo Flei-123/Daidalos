@@ -1,5 +1,8 @@
 """Places 1 to 3: the road and the gate, main street, the carousel. South to north."""
+from dress_road import dress_road, front_lights
+from dress_street import dress_office, dress_street, street_end
 from greybox import CREAM, DARK, FLOOR, KEY, RED, SNOW, TEAL, WALL, WOOD, Place
+from surroundings import add_surroundings
 
 GATE, STREET_END, SQUARE_END = 30, -30, -80     # z of the three fronts
 HALF_STREET = 6
@@ -11,92 +14,92 @@ def build(out):
     road_and_gate(park)
     main_street(park)
     carousel_square(park)
-    park.inhabitants([0, 60])
+    park.inhabitants([0, 60], light="valley")
+    add_surroundings(park)
     return park
 
 
 def road_and_gate(park):
-    park.ornament("Mountain", [500, 0.2, 500], [0, -0.6, 0], SNOW)
-    park.floor("Road", -20, 20, GATE, 72, SNOW)
-    park.block("Asphalt", [6, 0.02, 42], [0, 0.01, 51], FLOOR)
-    for side in (-1, 1):
-        park.wall("Bank%d" % side, [side * 14, GATE], [side * 14, 72], 2.5, color=SNOW)
-    park.wall("RoadBlock", [-14, 72], [14, 72], 2.5, color=DARK)
-    park.block("BusStop", [3, 0.1, 1.4], [-6.5, 2.4, 50], TEAL)
-    park.block("BusStopBack", [3, 2.4, 0.1], [-6.5, 1.2, 49.3], TEAL)
-    park.block("Bench", [2, 0.45, 0.5], [-6.5, 0.22, 49.7], WOOD)
-    park.thing("BoothKey", [0.25, 0.06, 0.12], [-6.1, 0.48, 49.7], "key.js", KEY, item="booth key")
-    # front of the park, the gate in its middle
-    park.wall("Front", [-14, GATE], [14, GATE], 3.2, gaps=[(11.8, 4.4)], color=RED, lintel=3.2)
-    park.block("Arch", [9, 1.2, 0.5], [0, 4.6, GATE], TEAL)
-    for x in (-3.2, 3.2):
-        park.block("ArchPost%+d" % x, [0.8, 5, 0.8], [x, 2.5, GATE], RED)
-    park.door("ParkGate", [4.4, 2.8, 0.15], [0, 1.4, GATE - 0.4], [-4.3, 0, 0], DARK, "gate.js", flag="gate")
-    park.bulbs("ArchLights", [-4.2, 5.6, GATE + 0.5], [4.2, 5.6, GATE + 0.5], 9, flag="gate")
-    # ticket booth: the door looks to the road, the television out of the side window
-    park.room("Booth", 5.2, 8.6, GATE + 0.3, GATE + 3.7, 2.7, RED, south=[(0.5, 1.1)])
-    park.door("BoothDoor", [1.1, 2.2, 0.12], [6.25, 1.1, GATE + 3.95], [1.2, 0, 0], WOOD, needs="booth key")
-    park.thing("GateLever", [0.15, 0.5, 0.2], [7, 1.1, GATE + 0.65], "lever.js", flag="gate")
-    park.television("TV0", [4.6, 1.5, GATE + 2.6], turn=20)
+    with park.wearing({"material": "snow.daimat"}):
+        park.floor("Road", -20, 20, GATE, 72, SNOW)
+    with park.wearing({"material": "road.daimat"}):
+        park.ornament("Asphalt", [6, 0.02, 42], [0, 0.01, 51], FLOOR)
+    with park.wearing(park.HIDDEN):
+        for side in (-1, 1):
+            park.wall("Bank%d" % side, [side * 14, GATE], [side * 14, 72], 2.5, color=SNOW)
+        park.wall("RoadBlock", [-14, 72], [14, 72], 2.5, color=DARK)
+        park.block("BusStopBack", [3, 2.4, 0.1], [-6.5, 1.2, 49.3], TEAL)
+        park.block("Bench", [2, 0.45, 0.5], [-6.5, 0.22, 49.7], WOOD)
+        park.thing("BoothKey", [0.25, 0.06, 0.12], [-6.1, 0.48, 49.7], "key.js", KEY, item="booth key")
+        # front of the park, the gate in its middle
+        park.wall("Front", [-14, GATE], [14, GATE], 3.2, gaps=[(11.8, 4.4)], color=RED, lintel=3.2)
+        for x in (-3.2, 3.2):
+            park.block("ArchPost%+d" % x, [1.3, 5, 1.3], [x, 2.5, GATE], RED)
+        park.door("ParkGate", [4.4, 2.8, 0.15], [0, 1.4, GATE - 0.4], [-4.3, 0, 0], DARK, "gate.js", flag="gate")
+        # ticket booth: the door looks to the road, the television stands on its counter
+        park.room("Booth", 5.2, 8.6, GATE + 0.3, GATE + 3.7, 2.7, RED, south=[(0.5, 1.1)])
+        park.door("BoothDoor", [1.1, 2.2, 0.12], [6.25, 1.1, GATE + 3.95], [1.2, 0, 0], WOOD, needs="booth key")
+        park.thing("GateLever", [0.15, 0.5, 0.2], [7, 1.1, GATE + 0.65], "lever.js", flag="gate")
+    park.television("TV0", [4.72, 1.45, GATE + 1.6], turn=-30)
     park.note(2, [8, 0.95, GATE + 1.2])
-    park.block("BoothDesk", [0.9, 0.9, 1.6], [8, 0.45, GATE + 1.5], WOOD)
-    park.pin(1, [8.3, 0.1, GATE + 5])
-
-
-def shop_front(park, side, number, middle):
-    """A front with a window, its house behind it as one block."""
-    x = side * HALF_STREET
-    color = [RED, CREAM, TEAL][number % 3]
-    height = 5.5 + (number * 7 % 3) * 0.8
-    park.block("Shop%d_%d" % (side, number), [8, height, 9.8], [x + side * 4, height / 2, middle], WALL)
-    park.ornament("Awning%d_%d" % (side, number), [1, 0.12, 7], [x - side * 0.5, 2.7, middle], color)
-    park.ornament("Window%d_%d" % (side, number), [0.06, 1.6, 6], [x - side * 0.02, 1.5, middle], DARK)
+    park.pin(1, [9.2, 0.1, GATE + 0.7])
+    park.lamp("BoothLamp", [6.9, 2.4, GATE + 2], 2.2, 4.5)
+    dress_road(park, GATE)
+    front_lights(park, GATE)
 
 
 def lost_property(park, north, south):
     """The one shop with an inside: a counter, shelves, the whistle."""
     west, east = -HALF_STREET - 8, -HALF_STREET
-    park.room("Office", west, east, north + 0.2, south - 0.2, 3.2, CREAM, east=[(4, 1.4)])
-    park.door("OfficeDoor", [0.12, 2.2, 1.4], [east + 0.25, 1.1, north + 4.9], [0, 0, 1.5], TEAL)
-    park.block("Counter", [0.8, 1, 5], [west + 3.6, 0.5, (north + south) / 2 + 1], WOOD)
-    park.block("Shelf", [0.5, 2.2, 8], [west + 0.5, 1.1, (north + south) / 2], WOOD)
-    park.thing("Whistle", [0.2, 0.1, 0.1], [west + 3.8, 1.06, (north + south) / 2], "key.js", KEY, item="whistle",
-               text="@take.whistle")
+    with park.wearing({"material": "timber.daimat"}):
+        park.ornament("OfficeFloor", [7.4, 0.04, 9.2], [west + 3.9, 0.01, (north + south) / 2], WOOD)
+        park.room("Office", west, east - 0.3, north + 0.2, south - 0.2, 3.2, CREAM, east=[(4, 1.4)])
+        park.block("Counter", [0.8, 1, 5], [west + 3.6, 0.5, (north + south) / 2 + 1], WOOD)
+        park.block("Shelf", [0.5, 2.2, 8], [west + 0.25, 1.1, (north + south) / 2], WOOD)
+    with park.wearing(park.HIDDEN):
+        park.door("OfficeDoor", [0.12, 2.2, 1.4], [east - 0.16, 1.1, north + 4.9], [0, 0, 1.5], TEAL)
+        park.thing("Whistle", [0.2, 0.1, 0.1], [west + 3.8, 1.06, (north + south) / 2], "key.js", KEY, item="whistle",
+                   text="@take.whistle")
     park.note(1, [west + 3.6, 1.02, (north + south) / 2 + 2])
     park.pin(2, [west + 1, 0.1, north + 0.6])
-    park.lamp("OfficeLamp", [west + 4, 2.7, (north + south) / 2], 4, 8)
+    park.lamp("OfficeLamp", [west + 4, 2.7, (north + south) / 2], 9, 9)
     park.television("TV1", [west + 1.1, 1.7, north + 1.4], turn=60)
+    dress_office(park, west, north, south)
 
 
 def main_street(park):
-    park.floor("Street", -HALF_STREET - 8.5, HALF_STREET + 8.5, STREET_END, GATE, FLOOR)
+    with park.wearing({"material": "paving.daimat"}):
+        park.floor("Street", -HALF_STREET - 8.5, HALF_STREET + 8.5, STREET_END, GATE, FLOOR)
     for number in range(SHOPS):
         south = GATE - number * 10
-        shop_front(park, 1, number, south - 5)
-        if number == 3:
-            lost_property(park, south - 10, south)
-        else:
-            shop_front(park, -1, number, south - 5)
-    park.television("TV2", [HALF_STREET - 0.35, 1.5, 14], turn=-90)
-    park.television("TV3", [HALF_STREET - 0.35, 1.5, -16], turn=-90)
+        for side in (-1, 1):
+            if side < 0 and number == 3:
+                lost_property(park, south - 10, south)
+                continue
+            with park.wearing(park.HIDDEN):
+                park.block("Shop%d_%d" % (side, number), [8, 5.5, 9.8], [side * (HALF_STREET + 4), 2.75, south - 5])
+    park.television("TV2", [HALF_STREET - 0.45, 1.47, 14], turn=-90)
+    park.television("TV3", [HALF_STREET - 0.45, 1.47, -16], turn=-90)
     # from the office on, the light runs down the street
-    for i, z in enumerate((-4, -14, -24)):
-        after = {"after": "StreetLights%d" % (i - 1)} if i else {}
-        park.bulbs("StreetLights%d" % i, [-HALF_STREET, 4.6, z], [HALF_STREET, 4.6, z], 9, **after)
-    for i, z in enumerate((6, 16)):
-        park.bulbs("StreetLights%d" % (3 + i), [-HALF_STREET, 4.6, z], [HALF_STREET, 4.6, z], 9,
-                   after="StreetLights%d" % (0 if i == 0 else 3))
-    park.lamp("DimLantern", [-3, 3.4, 20], 3, 12)
-    park.block("Cart", [1.6, 1.1, 2.4], [3.6, 0.55, 3], WOOD)
-    park.block("Benches", [0.5, 0.45, 3], [4.8, 0.22, -8], WOOD)
+    garlands = {}
+    for name, z, after in (("StreetLights0", -4, None), ("StreetLights1", -14, "StreetLights0"), ("StreetLights2", -24, "StreetLights1"),
+                           ("StreetLights3", 6, "StreetLights0"), ("StreetLights4", 16, "StreetLights3")):
+        park.bulbs(name, [-HALF_STREET, 5.1, z], [HALF_STREET, 5.1, z], **({"after": after} if after else {}))
+        garlands[name] = (name, [0, 5.1, z])
+    dress_street(park, HALF_STREET, GATE, [garlands["StreetLights%d" % i] for i in (4, 4, 3, 0, 1, 2)])
+    park.lamp("DimLantern", [-4.2, 2.6, 21], 3, 12, light_flicker=0.2)
+    with park.wearing(park.HIDDEN):
+        park.block("Cart", [1.6, 1.1, 2.4], [3.6, 0.55, 3], WOOD)
+        park.block("Benches", [0.5, 0.45, 3.6], [4.9, 0.22, -8], WOOD)
+        # the street gate: no handle, a poster beside it
+        park.wall("StreetWall", [-14, STREET_END], [14, STREET_END], 4, gaps=[(12, 4)], color=TEAL, lintel=3)
+        park.door("StreetGate", [4, 3, 0.15], [0, 1.5, STREET_END + 0.3], [4.1, 0, 0], DARK, "gate.js", flag="street")
+        park.thing("StreetLock", [0.4, 0.4, 0.2], [2.6, 1.6, STREET_END + 0.45], "lock.js", tune="sl", knows="street tune",
+                   flag="street")
+        park.thing("Poster", [1, 1.4, 0.06], [-3.6, 1.6, STREET_END + 0.4], "clue.js", tune="sl", item="street tune",
+                   text="@use.look", sound="poster")
     park.pin(3, [3.6, 1.16, 3])
-    # the street gate: no handle, a poster beside it
-    park.wall("StreetWall", [-14, STREET_END], [14, STREET_END], 4, gaps=[(12, 4)], color=TEAL, lintel=3)
-    park.door("StreetGate", [4, 3, 0.15], [0, 1.5, STREET_END + 0.3], [4.1, 0, 0], DARK, "gate.js", flag="street")
-    park.thing("StreetLock", [0.4, 0.4, 0.2], [2.6, 1.6, STREET_END + 0.25], "lock.js", tune="sl", knows="street tune",
-               flag="street")
-    park.thing("Poster", [1, 1.4, 0.06], [-3.6, 1.6, STREET_END + 0.2], "clue.js", tune="sl", item="street tune",
-               text="@use.look", sound="poster")
+    street_end(park, STREET_END)
 
 
 def carousel_square(park):
@@ -126,7 +129,7 @@ def carousel_square(park):
                flag="theatre")
     park.room("Porch", -3, 3, SQUARE_END - 5, SQUARE_END - 0.4, 3, DARK, south=[(1.4, 3.2)])
     park.mark("TheatreDoorway", [0, 0.45, SQUARE_END - 3.2], "passage.js{to=theatre,spawn=Foyer,radius=1.5}")
-    park.bulbs("TheatreLights", [-4, 5.4, SQUARE_END + 0.8], [4, 5.4, SQUARE_END + 0.8], 9, flag="theatre")
+    park.bulbs("TheatreLights", [-4, 5.4, SQUARE_END + 0.8], [4, 5.4, SQUARE_END + 0.8], flag="theatre")
 
 
 def carousel(park, x, z):
@@ -142,4 +145,4 @@ def carousel(park, x, z):
     # wide wet prints, far too large for a visitor
     for i, (px, pz) in enumerate([(6.2, 1), (5.9, 2.4), (5, 3.6), (3.9, 4.6)]):
         park.ornament("Print%d" % i, [0.34, 0.02, 0.5], [x + px, 0.11, z + pz], DARK, rotation=[0, -20 * i, 0])
-    park.bulbs("CarouselLights", [x - 6, 4.4, z + 5], [x + 6, 4.4, z + 5], 11, flag="theatre")
+    park.bulbs("CarouselLights", [x - 6, 4.4, z + 5], [x + 6, 4.4, z + 5], flag="theatre")

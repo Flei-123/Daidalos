@@ -2,6 +2,7 @@
 
 Metres, Y up, north is -Z. Plain grey is scenery; everything the player can use has a
 colour of its own (USE, KEY, HIDE), so a grey-box can be read without being told."""
+import contextlib
 import math
 import os
 import sys
@@ -19,6 +20,7 @@ BODY = [0.5, 0.4, 0.5]                  # a capsule, 0.9 m with its ends: no hig
 STAND = 0.45                            # its origin above the floor
 EYES = 1.1
 THICK = 0.3
+GARLAND = 12.0                          # metres of the model
 
 
 def attach(script, **values):
@@ -30,14 +32,40 @@ def attach(script, **values):
 class Place(ProjectBuilder):
     """One scene of the park."""
 
+    HIDDEN = {"renderer.enabled": 0}
+
+    def __init__(self, project, scene):
+        super().__init__(project, scene)
+        self.skin = {}                  # what blocks wear at the moment
+
+    @contextlib.contextmanager
+    def wearing(self, props):
+        """Blocks made inside get these props: a material, or HIDDEN where models stand around the plain shape."""
+        before, self.skin = self.skin, props
+        yield
+        self.skin = before
+
     # ---- scenery
 
     def block(self, name, size, position, color=WALL, **more):
-        self.add(name, size=size, position=position, color=color, motion=more.pop("motion", "static"), **more)
+        self.add(name, size=size, position=position, color=color, motion=more.pop("motion", "static"),
+                 props={**self.skin, **more.pop("props", {})}, **more)
 
     def ornament(self, name, size, position, color=WALL, **more):
         """Seen, but nobody bumps into it."""
-        self.add(name, size=size, position=position, color=color, props={"rigidbody.enabled": 0, **more.pop("props", {})}, **more)
+        self.add(name, size=size, position=position, color=color,
+                 props={"rigidbody.enabled": 0, **self.skin, **more.pop("props", {})}, **more)
+
+    def model(self, name, recipe, position, turn=0, scale=1.0, part="", tilt=0, **more):
+        """A model of examples/models without a body; `part` names some of its materials."""
+        self.models([recipe])
+        asset = "models/%s.glb%s" % (recipe.split("/")[-1], "#" + part if part else "")
+        self.add(name, size=[scale] * 3, position=position, rotation=[0, turn, tilt],
+                 props={"node.asset": asset, "rigidbody.enabled": 0, "renderer.enabled": 1, **more.pop("props", {})}, **more)
+
+    def dress(self, name, recipe, down=0.0, turn=0, scale=1.0):
+        """A model in the place of a hidden block, `down` metres below its middle."""
+        self.model(name + "Model", recipe, [0, -down, 0], turn, scale, parent=name)
 
     def wall(self, name, start, end, height=3.0, gaps=(), color=WALL, base=0.0, lintel=2.2):
         """A straight wall along x or z. Each gap: (metres from its start, width)."""
@@ -100,7 +128,8 @@ class Place(ProjectBuilder):
 
     def television(self, name, position, turn=0):
         """A tube television; tilly.js decides which one is on."""
-        self.block(name + "Case", [0.72, 0.62, 0.5], position, WOOD, rotation=[0, turn, 0])
+        self.block(name + "Case", [0.72, 0.62, 0.5], position, WOOD, rotation=[0, turn, 0], props=self.HIDDEN)
+        self.dress(name + "Case", "park_kit/tube_television")
         away = math.radians(turn)
         front = [position[0] + math.sin(away) * 0.27, position[1], position[2] + math.cos(away) * 0.27]
         self.add(name, size=[0.6, 0.46, 0.03], position=front, rotation=[0, turn, 0], color=[0.02, 0.02, 0.03],
@@ -109,19 +138,22 @@ class Place(ProjectBuilder):
                         "screen.width": 320, "screen.height": 240, "screen.fps": 12, "screen.background": [0.05, 0.06, 0.08],
                         "screen.brightness": 0})
 
-    def bulbs(self, name, start, end, count, lamp=True, script="lamps.js", **values):
-        """A string of bulbs with one real lamp in its middle, asleep until a whistle or a flag."""
+    def bulbs(self, name, start, end, lamp=True, script="lamps.js", **values):
+        """A garland with one real lamp below its middle, asleep until a whistle or a flag."""
         middle = [(a + b) / 2 for a, b in zip(start, end)]
+        turn = math.degrees(math.atan2(start[2] - end[2], end[0] - start[0]))
+        scale = math.dist(start, end) / GARLAND
         self.mark(name, middle, attach(script, **values))
-        for i in range(count):
-            t = (i + 0.5) / count
-            at = [start[k] + (end[k] - start[k]) * t for k in range(3)]
-            at[1] -= 0.6 * math.sin(math.pi * t)            # it hangs through
-            self.ornament("%sBulb%d" % (name, i), [0.14, 0.14, 0.14], [at[k] - middle[k] for k in range(3)], CREAM,
-                          kind="sphere", parent=name)
+        self.model(name + "Cable", "park_kit/garland_street", middle, turn, scale, part="cable")
+        self.lit(name, "garland_street", [0, 0, 0], turn, scale)
         if lamp:
-            self.add(name + "Lamp", kind="light", position=[0, -0.8, 0], intensity=6, range=16, parent=name,
+            self.add(name + "Lamp", kind="light", position=[0, -1.3, 0], intensity=11, range=17, parent=name,
                      props={"light.color": WARM})
+
+    def lit(self, group, model, offset, turn=0, scale=1.0, part="bulb", number=0):
+        """The glass of a model's lamps, which `group` (a mark with lamps.js) switches."""
+        self.model("%sGlass%d" % (group, number), "park_kit/" + model, offset, turn, scale, part=part, parent=group,
+                   props={"material": "bulb.daimat"})
 
     def lamp(self, name, position, intensity=5, reach=9, color=WARM, **props):
         self.add(name, kind="light", position=position, intensity=intensity, range=reach,
@@ -174,4 +206,7 @@ INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=0.7 exposure=1.3 f
 SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
        "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
        "sky.glowBegins": 85, "sky.glowFull": 10}
-LIGHTS = {"dusk": (DUSK, SKY), "fog": (FOGGY, SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}
+VALLEY = DUSK.replace("fog=0.004", "fog=0.0012").replace("shadow_extent=60", "shadow_extent=70").replace("exposure=1.25", "exposure=1.55")
+# Mountains hide the horizon: the last light has to reach above them.
+VALLEY_SKY = dict(SKY, **{"sky.sunward": "0:0.40,0.17,0.12;0.25:0.34,0.15,0.13;0.45:0.17,0.11,0.17;0.7:0.05,0.07,0.16;1:0.015,0.025,0.07"})
+LIGHTS = {"dusk": (DUSK, SKY), "valley": (VALLEY, VALLEY_SKY), "fog": (FOGGY, SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}

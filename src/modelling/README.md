@@ -25,6 +25,8 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `shape_membrane.cpp`, `shape_scatter.cpp` | wings; needles, spikes, teeth, leaves, cards |
 | `shape_fur.cpp` | tufts out of the skin of other parts; `scatter_element` is the needle, leaf or card it shares with `scatter` |
 | `shape_plate.cpp` | a flat outline with depth and a rounded rim |
+| `shape_text.cpp` | words as solid letters from a font file |
+| `flat.hpp` | outlines with holes to a body with depth, for both |
 | `recipe_like` | recipes and parts that say only what is different |
 | `texture` | a `.daitex` surface projected onto the body; the only source of patterns |
 | `material`, `mask`, `flow` | layers, where they belong, patterns that follow a bent body |

@@ -34,12 +34,12 @@ bool load_outlines(dai_font *f) {
     return cff && daifont::cff_open(f->r, cff, &f->cff);
 }
 
-void contours_of(const dai_font *f, uint32_t gid, std::vector<Contour> &out) {
-    if (f->glyf) daifont::glyf_contours(f, gid, out);
-    else daifont::cff_contours(f->r, f->cff, gid, out);
-}
-
 } // namespace
+
+void daifont::contours_of(const dai_font *f, uint32_t gid, std::vector<Contour> &out) {
+    if (f->glyf) glyf_contours(f, gid, out);
+    else cff_contours(f->r, f->cff, gid, out);
+}
 
 extern "C" {
 
@@ -114,7 +114,7 @@ dai_font *dai_font_load(const char *path, float pixel_height,
         for (uint32_t cp = ranges[rp * 2]; cp <= ranges[rp * 2 + 1]; ++cp) {
             uint32_t gid = daifont::glyph_index(f, cp);
             std::vector<Contour> contours;
-            contours_of(f, gid, contours);
+            daifont::contours_of(f, gid, contours);
             float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
             for (Contour &c : contours)
                 for (Point &p : c.pts) {

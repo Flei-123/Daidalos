@@ -23,6 +23,7 @@ struct LevelStep {
 
 struct Recipe {
     std::string                     name = "model";
+    std::string                     folder;              /* where relative paths start */
     Skeleton                        skeleton;
     std::map<std::string, Material> materials;
     std::vector<Clip>               clips;

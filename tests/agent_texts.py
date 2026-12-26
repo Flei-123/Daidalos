@@ -24,7 +24,9 @@ FIELDS_JS = """let speed = 1;
 let greeting = "none";
 let loud = false;
 const FIXED = 3;
-function init() { store.set("run-fields", JSON.stringify([speed, greeting, loud, FIXED, params.speed])); }
+var kept = [];
+function check(limit) { return limit; }
+function init() { store.set("run-fields", JSON.stringify([speed, greeting, loud, FIXED, params.speed, params.check && check(4), kept.length])); }
 """
 
 
@@ -34,10 +36,10 @@ def field_checks(dai, check, tmp):
     dai.ok("project.create", path=project)
     dai.ok("script.write", project=project, path="thing.js", source=FIELDS_JS)
     dai.ok("scene.add", project=project, name="Thing", kind="empty",
-           script="thing.js{speed=2.5,greeting=good morning,loud=true,FIXED=9}")
+           script="thing.js{speed=2.5,greeting=good morning,loud=true,FIXED=9,check=true,kept=7}")
     dai.ok("sim.start", project=project)
     seen = dai.ok("script.eval", code="kit.shared('run-fields', null)")["value"]
-    check(seen == [2.5, "good morning", True, 3, 2.5], "fields reach their variables, constants stay: %s" % seen)
+    check(seen == [2.5, "good morning", True, 3, 2.5, 4, 0], "fields reach their variables, everything else of the name stays: %s" % seen)
     dai.ok("sim.stop")
 
 

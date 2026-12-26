@@ -1,0 +1,12 @@
+{
+  "like": "sign_souvenirs.json",
+  "name": "sign_ski",
+  "materials": {
+    "board": { "layers": [{ "texture": "../textures/oiled_wood.daitex", "tint": [0.95, 1.0, 1.1]}, { "color": [0.76, 0.665, 0.49], "roughness": 0.55, "raise": 0.0004}, { "color": [0.4712, 0.4123, 0.3038], "roughness": 0.7, "strength": 0.55, "mask": { "noise_scale": 0.22, "noise": [0.45, 0.8]}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.1, 1.25, 1.5], "strength": 0.7, "mask": { "noise_scale": 0.028, "noise": [0.81, 0.85], "seed": 5}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.0, 1.15, 1.35], "strength": 0.8, "mask": { "height": [0.22, 0.0], "noise_scale": 0.05, "noise": [0.6, 0.68]}}]},
+    "letters": { "layers": [{ "texture": "../textures/oiled_wood.daitex", "tint": [0.95, 1.0, 1.1]}, { "color": [0.04, 0.235, 0.25], "roughness": 0.55, "raise": 0.0004}, { "color": [0.0248, 0.1457, 0.155], "roughness": 0.7, "strength": 0.55, "mask": { "noise_scale": 0.22, "noise": [0.45, 0.8]}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.1, 1.25, 1.5], "strength": 0.7, "mask": { "noise_scale": 0.028, "noise": [0.81, 0.85], "seed": 5}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.0, 1.15, 1.35], "strength": 0.8, "mask": { "height": [0.22, 0.0], "noise_scale": 0.05, "noise": [0.6, 0.68]}}]}
+  },
+  "parts": [
+    { "name": "words", "material": "letters", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "SKIVERLEIH", "height": 0.34, "depth": 0.03, "at": [0, 0.31, 0.085], "rim": 0.004, "rim_steps": 1, "tracking": 0.03}},
+    { "name": "small_words", "material": "letters", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "SKI HIRE", "height": 0.095, "depth": 0.014, "at": [0, 0.115, 0.078], "tracking": 0.12}}
+  ]
+}

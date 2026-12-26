@@ -30,7 +30,7 @@ function write(tv, words) {
 }
 
 function frame() {
-    var player = scene.find("Player"), tv = kit.flag("gate") ? nearest(player) : null;
+    var player = scene.find("Player"), tv = kit.flag("gate") && !kit.flag("screens off") ? nearest(player) : null;
     if (+tv !== +on) {
         if (on) node.setNum(+on, "screen.brightness", 0);
         if (tv) node.setNum(+tv, "screen.brightness", 1.1);

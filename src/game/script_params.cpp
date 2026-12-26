@@ -2,7 +2,6 @@
 // types the behaviour itself declares.
 #include "script_params.hpp"
 
-#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -10,6 +9,24 @@
 
 namespace daigame {
 namespace {
+
+// "let name = <literal>" - the declaration IS the field. Its type, "" for anything else:
+// a function or a `var` of the same name belongs to the script alone.
+std::string declared_type(const std::string &src, const std::string &name) {
+    const std::string want = "let " + name;
+    size_t v = std::string::npos;
+    for (size_t at = src.find(want); at != std::string::npos; at = src.find(want, at + 1)) {
+        const size_t sign = src.find_first_not_of(" \t", at + want.size());
+        if (sign == std::string::npos || src[sign] != '=') continue;    // `let speedUp` is not `speed`
+        v = src.find_first_not_of(" \t", sign + 1);
+        break;
+    }
+    if (v == std::string::npos) return std::string();
+    if (src[v] == '"' || src[v] == '\'') return "string";
+    if (!src.compare(v, 4, "true") || !src.compare(v, 5, "false")) return "bool";
+    if ((src[v] >= '0' && src[v] <= '9') || src[v] == '-' || src[v] == '.') return "float";
+    return std::string();
+}
 
 // ---- an inspector value, with the TYPE the script declared ----------------
 //
@@ -47,23 +64,7 @@ std::string script_param_type(const char *code, size_t len,
         if (tok.size() >= 2 && tok[1] == name) return tok[0];
         if (tok.size() == 1 && tok[0] == name) return std::string();
     }
-    // "let name = <literal>" - the declaration IS the field.
-    std::string want = "let " + name;
-    size_t d = src.find(want);
-    if (d != std::string::npos) {
-        size_t eq = src.find('=', d);
-        size_t eol = src.find('\n', d);
-        if (eq != std::string::npos && (eol == std::string::npos || eq < eol)) {
-            size_t v = eq + 1;
-            while (v < src.size() && (src[v] == ' ' || src[v] == '\t')) ++v;
-            if (v < src.size()) {
-                if (src[v] == '"' || src[v] == '\'') return "string";
-                if (!src.compare(v, 4, "true") || !src.compare(v, 5, "false")) return "bool";
-                if ((src[v] >= '0' && src[v] <= '9') || src[v] == '-' || src[v] == '.') return "float";
-            }
-        }
-    }
-    return std::string();
+    return declared_type(src, name);
 }
 
 // The value, spelled as JavaScript. A string is quoted (and its quotes and
@@ -100,13 +101,6 @@ std::string script_param_js(const std::string &val, const std::string &type) {
     return quoted();
 }
 
-bool identifier(const std::string &name) {
-    if (name.empty() || std::isdigit((unsigned char)name[0])) return false;
-    for (char c : name)
-        if (!std::isalnum((unsigned char)c) && c != '_' && c != '$') return false;
-    return true;
-}
-
 // "a=1,b=x" as pairs.
 std::vector<std::pair<std::string, std::string>> fields_of(const std::string &inner) {
     std::vector<std::pair<std::string, std::string>> out;
@@ -131,10 +125,11 @@ std::string script_params_js(const char *code, size_t len, const std::string &in
     return js + "};";
 }
 
-std::string script_fields_js(const std::string &inner) {
+std::string script_fields_js(const char *code, size_t len, const std::string &inner) {
+    const std::string src(code ? code : "", code ? len : 0);
     std::string js;
     for (const auto &field : fields_of(inner))
-        if (identifier(field.first)) js += "try{" + field.first + "=params." + field.first + ";}catch(e){}";
+        if (!declared_type(src, field.first).empty()) js += field.first + "=params." + field.first + ";";
     return js;
 }
 

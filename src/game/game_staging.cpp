@@ -62,6 +62,7 @@ void write_property(dai_node node, const std::string &path, const float value[3]
 
 void write_property_word(dai_node node, const std::string &path, const std::string &word) {
     comp_set_str(node, path.c_str(), word.c_str());
+    if (path == "material") state().materials.stale = true;
 }
 
 void aim_node(dai_node node, const float point[3]) {

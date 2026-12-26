@@ -1,7 +1,8 @@
 # src/font
 
 Reading font files for `src/dai_font.cpp` (API: `include/dai_font.h`), used by
-the UI, the HUD and the titles of films.
+the UI, the HUD and the titles of films, and for the letters of models
+(`src/modelling/shape_text.cpp`, by `contours_of`).
 
 | File | |
 |---|---|

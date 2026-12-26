@@ -1,6 +1,8 @@
 // Has no handle: opens for good when its flag is set.
 let flag = "";
-let sx = 0, sy = 0, sz = 0;
+let sx = 0;
+let sy = 0;
+let sz = 0;
 let seconds = 2;
 var shut, at = 0;
 

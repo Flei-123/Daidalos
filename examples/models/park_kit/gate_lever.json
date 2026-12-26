@@ -1,0 +1,16 @@
+{
+  "like": "plank.json",
+  "name": "gate_lever",
+  "without": ["plank"],
+  "materials": {
+    "bright": { "gradient": [[0.62, 0.42, 0.12], [0.85, 0.62, 0.22]], "roughness": 0.28},
+    "tag": { "gradient": [[0.62, 0.05, 0.03], [0.75, 0.07, 0.04]], "roughness": 0.35}
+  },
+  "parts": [
+    { "name": "plate", "material": "iron", "shape": { "type": "box", "size": [0.17, 0.52, 0.03], "at": [0, 0, -0.09], "modifiers": [{ "type": "bevel", "width": 0.008}]}},
+    { "name": "arm", "material": "bright", "shape": { "type": "loft", "path": [[0, -0.12, -0.07], [0, 0.14, 0.07]], "radius": 0.014, "segments": 10, "rings": 1}},
+    { "name": "knob", "material": "tag", "shape": { "type": "lathe", "profile": [[0.0, 0.0], [0.0172, 0.0034], [0.0318, 0.0132], [0.0416, 0.0278], [0.045, 0.045], [0.0416, 0.0622], [0.0318, 0.0768], [0.0172, 0.0866], [0.0, 0.09]], "segments": 18, "at": [0, 0.12, 0.075]}},
+    { "name": "words", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "TOR", "height": 0.045, "depth": 0.008, "at": [0, -0.21, -0.073]}}
+  ],
+  "bake": { "size": 256, "ao_rays": 8}
+}

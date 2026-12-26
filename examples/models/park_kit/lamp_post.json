@@ -1,0 +1,19 @@
+{
+  "like": "plank.json",
+  "name": "lamp_post",
+  "without": ["plank"],
+  "materials": {
+    "bulb": { "gradient": [[0.55, 0.5, 0.4], [0.65, 0.6, 0.5]], "roughness": 0.35}
+  },
+  "parts": [
+    { "name": "post", "material": "iron", "shape": { "type": "lathe", "profile": [[0, 0], [0.17, 0], [0.17, 0.06], [0.13, 0.1], [0.12, 0.42], [0.085, 0.5], [0.06, 0.6], [0.05, 1.4], [0.066, 1.45], [0.05, 1.5], [0.042, 2.9], [0.07, 2.96], [0.05, 3.02], [0, 3.04]], "segments": 14}},
+    { "name": "arms", "material": "iron", "mirror": true, "shapes": [{ "type": "loft", "path": [[0, 2.75, 0], [0.22, 2.98, 0], [0.44, 2.98, 0], [0.52, 2.84, 0]], "radius": 0.017, "segments": 7, "rings": 16}, { "type": "loft", "path": [[0, 2.45, 0], [0.16, 2.55, 0], [0.24, 2.72, 0], [0.2, 2.9, 0]], "radius": 0.012, "segments": 6, "rings": 14}]},
+    { "name": "caps", "material": "tin", "copies": [[0.52, 2.82, 0], [-0.52, 2.82, 0]], "shape": { "type": "lathe", "profile": [[0, 0.15], [0.03, 0.14], [0.05, 0.06], [0.2, -0.04], [0.2, -0.055], [0, -0.05]], "segments": 18}},
+    { "name": "cages", "material": "iron", "copies": [[0.52, 2.82, 0], [-0.52, 2.82, 0]], "shape": { "type": "loft", "closed": true, "path": [[0.115, -0.3, 0.0], [0.0813, -0.3, 0.0813], [0.0, -0.3, 0.115], [-0.0813, -0.3, 0.0813], [-0.115, -0.3, 0.0], [-0.0813, -0.3, -0.0813], [-0.0, -0.3, -0.115], [0.0813, -0.3, -0.0813]], "radius": 0.012, "segments": 6, "rings": 24}},
+    { "name": "globes", "material": "bulb", "copies": [[0.52, 2.82, 0], [-0.52, 2.82, 0]], "shape": { "type": "lathe", "profile": [[0, -0.06], [0.1, -0.07], [0.14, -0.16], [0.12, -0.28], [0.05, -0.335], [0, -0.34]], "segments": 18}},
+    { "name": "ring", "material": "brass", "shape": { "type": "lathe", "profile": [[0, 3.02], [0.045, 3.05], [0.02, 3.1], [0.06, 3.17], [0.02, 3.24], [0, 3.36]], "segments": 14}},
+    { "name": "snow", "material": "snow", "shape": { "type": "sdf", "cell": 0.03, "blend": 0.04, "nodes": [{ "shape": "ellipsoid", "at": [0.52, 2.97, 0], "radii": [0.17, 0.09, 0.17]}, { "shape": "ellipsoid", "at": [-0.52, 2.97, 0], "radii": [0.17, 0.075, 0.17]}, { "shape": "ellipsoid", "at": [0.05, 0, 0.05], "radii": [0.38, 0.16, 0.36]}], "triangles": 420, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.015, "octaves": 3, "seed": 3}]}}
+  ],
+  "bake": { "size": 512, "ao_rays": 12},
+  "lods": [0.4, 0.15]
+}

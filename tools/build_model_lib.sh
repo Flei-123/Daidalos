@@ -23,7 +23,7 @@ mkdir -p "$OUT"
 OBJ_DIR=$OUT
 OBJS=""
 
-for group in modelling assetlib material media json_write zip hdr; do compile $group $THIRD; done
+for group in modelling assetlib material media json_write zip hdr font; do compile $group $THIRD; done
 compile modelling_vendor -w $THIRD
 # No fused multiply-add: the same scene has to give the same light everywhere.
 for group in light light_bake; do compile $group -ffp-contract=off; done

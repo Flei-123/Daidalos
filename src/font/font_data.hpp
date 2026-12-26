@@ -34,6 +34,7 @@ struct dai_font {
 namespace daifont {
 
 // One glyph's contours in font units, whichever way the font stores them.
+void contours_of(const dai_font *f, uint32_t gid, std::vector<Contour> &out);
 bool glyf_contours(const dai_font *f, uint32_t gid, std::vector<Contour> &out);
 uint32_t glyph_index(const dai_font *f, uint32_t codepoint);
 // In font units, 0 without a pair.

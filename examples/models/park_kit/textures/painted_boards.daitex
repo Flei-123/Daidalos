@@ -1,0 +1,31 @@
+{
+  "daitex": 1,
+  "name": "The same boards under old paint, pale grey: a recipe tints it",
+  "resolution": 1024,
+  "seed": 58,
+  "tiling_m": 1.4,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "stripes", "type": "checker", "params": { "rows": 1, "cols": 8 } },
+    { "id": "joints", "type": "edges", "kind": "both", "in": "stripes", "params": { "size": 0.004, "strength": 8 } },
+    { "id": "fibres", "type": "noise", "kind": "ridged", "params": { "cells": 38, "cells_y": 1, "octaves": 3, "gain": 0.5 } },
+    { "id": "boards", "type": "noise", "kind": "value", "params": { "cells": 8, "cells_y": 1, "seed": 3 } },
+    { "id": "soft", "type": "blur", "in": "fibres", "params": { "size": 0.002 } },
+    { "id": "level", "type": "mix", "in": "soft", "in_b": "boards", "params": { "factor": 0.6 } },
+    { "id": "height", "type": "mix", "kind": "sub", "in": "level", "in_b": "joints", "params": { "factor": 1 } },
+    { "id": "runs", "type": "noise", "kind": "perlin", "params": { "cells": 26, "cells_y": 2, "octaves": 5, "gain": 0.6, "seed": 5 } },
+    { "id": "clouds", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 5, "gain": 0.6, "seed": 8 } },
+    { "id": "fade", "type": "mix", "in": "runs", "in_b": "clouds", "params": { "factor": 0.5 } },
+    { "id": "each", "type": "mix", "in": "fade", "in_b": "boards", "params": { "factor": 0.35 } },
+    { "id": "paint", "type": "colorramp", "in": "each", "stops": [
+      { "t": 0.15, "rgb": [ 0.42, 0.40, 0.37 ] },
+      { "t": 0.45, "rgb": [ 0.72, 0.71, 0.69 ] },
+      { "t": 0.85, "rgb": [ 0.96, 0.96, 0.95 ] } ] },
+    { "id": "gap", "type": "const", "rgb": [ 0.05, 0.045, 0.04 ] },
+    { "id": "colour", "type": "mix", "in": "paint", "in_b": "gap", "fac": "joints" },
+    { "id": "rough", "type": "levels", "in": "fade", "params": { "out_min": 0.78, "out_max": 0.52 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "height" }
+}

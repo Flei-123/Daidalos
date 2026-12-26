@@ -18,7 +18,7 @@ goal.ride       Steig in die Achterbahn.
 goal.tunnel     Folge dem Versorgungstunnel.
 goal.run        Lauf.
 goal.key        Der Studioschlüssel hängt im Personalraum.
-goal.microphone Häng die Pfeife an das Mikrofon.
+goal.whistle    Entscheide, wer die Pfeife bekommt.
 
 use.open        Öffnen
 use.close       Schließen
@@ -36,6 +36,7 @@ use.crankAgain  Noch einmal
 use.fuse        Sicherung einsetzen
 use.ride        Einsteigen
 use.microphone  Pfeife aufhängen
+use.giveBack    Pfeife zurückgeben
 
 take.key        Schlüssel nehmen
 take.whistle    Messingpfeife nehmen
@@ -68,6 +69,9 @@ caught          Für einen Moment wird alles dunkel.
 
 end.thanks      Oh, das ist besser. Danke.
 end.open        [Alle Lautsprecher] Whistle Peak ist geöffnet. Kommt alle nach Hause.
+end.whistles    [Eine Blechpfeife, ganz leise. Sie kann noch die ganze Melodie]
+end.goodNight   [Eine warme Stimme] Danke für deinen Besuch. Komm gut nach Hause.
+end.closed      [Nacheinander gehen die Lichter aus]
 
 tilly.hello     Du bist zurück!
 tilly.whistle   Das ist MEINE! Behalt sie. Pfeif!
@@ -78,6 +82,7 @@ tilly.power     Ich kann sie hören!
 tilly.ride      Gut festhalten!
 tilly.run       LAUF
 tilly.please    Bitte?
+tilly.alone     Und wer winkt jetzt?
 
 note.1          Dienstanweisung: Das Murmeltierkostüm nicht noch einmal über Nacht im Frost lassen.
 note.2          Saisonkarte 1994. Das Foto fehlt.

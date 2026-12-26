@@ -1,0 +1,5 @@
+{
+  "like": "shopfront_cream.json",
+  "name": "shopfront_open",
+  "without": ["door_leaf", "door_panel", "door_glass", "push_bar", "closed_card", "closed_words", "inside", "behind_door", "step"]
+}

@@ -1,0 +1,14 @@
+{
+  "like": "plank.json",
+  "name": "brass_key",
+  "without": ["plank"],
+  "materials": {
+    "bright": { "gradient": [[0.62, 0.42, 0.12], [0.85, 0.62, 0.22]], "roughness": 0.28},
+    "tag": { "gradient": [[0.5, 0.06, 0.04], [0.6, 0.08, 0.05]], "roughness": 0.5}
+  },
+  "parts": [
+    { "name": "bow", "material": "bright", "shape": { "type": "loft", "closed": true, "path": [[-0.045, 0, 0.0], [-0.0582, 0, 0.0318], [-0.09, 0, 0.045], [-0.1218, 0, 0.0318], [-0.135, 0, 0.0], [-0.1218, 0, -0.0318], [-0.09, 0, -0.045], [-0.0582, 0, -0.0318]], "radius": 0.01, "segments": 8, "rings": 26}},
+    { "name": "shaft", "material": "bright", "shapes": [{ "type": "loft", "path": [[-0.045, 0, 0], [0.13, 0, 0]], "radius": 0.009, "segments": 8, "rings": 1}, { "type": "box", "size": [0.018, 0.012, 0.045], "at": [0.115, 0, 0.026], "modifiers": [{ "type": "bevel", "width": 0.002}]}, { "type": "box", "size": [0.018, 0.012, 0.035], "at": [0.085, 0, 0.022], "modifiers": [{ "type": "bevel", "width": 0.002}]}]},
+    { "name": "tag", "material": "tag", "shape": { "type": "box", "size": [0.075, 0.008, 0.05], "at": [-0.19, -0.004, 0.01], "rotate": [0, 20, 0], "modifiers": [{ "type": "bevel", "width": 0.004}]}}
+  ]
+}

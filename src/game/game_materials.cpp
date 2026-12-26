@@ -56,6 +56,7 @@ void rebuild(const dai_ext_host &h, uint32_t node_count) {
     cache.nodes = node_count;
     cache.blockout_dirty = true;
     cache.painted.clear();
+    cache.stale = false;
     std::map<std::string, dai_material> seen;
     for (dai_node n : all_nodes(g.doc)) {
         dai_node_desc d{};
@@ -99,7 +100,7 @@ void apply_materials(bool entities_changed) {
         cache.cached_count = dai_doc_count(g.doc);
     const bool resized = cache.cached_count != cache.nodes &&
                          (cache.frame % REBUILD_SPACING_FRAMES) == 0;
-    if (cache.painted.empty() || resized) rebuild(h, cache.cached_count);
+    if (cache.stale || resized) rebuild(h, cache.cached_count);
     else if (entities_changed) reapply();
     ++cache.frame;
     // Blockout meshes depend on the shape, which a game does not change while

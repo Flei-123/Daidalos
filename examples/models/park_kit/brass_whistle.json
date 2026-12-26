@@ -1,0 +1,13 @@
+{
+  "like": "plank.json",
+  "name": "brass_whistle",
+  "without": ["plank"],
+  "materials": {
+    "bright": { "gradient": [[0.62, 0.42, 0.12], [0.9, 0.66, 0.24]], "roughness": 0.22},
+    "tag": { "gradient": [[0.5, 0.06, 0.04], [0.6, 0.08, 0.05]], "roughness": 0.8}
+  },
+  "parts": [
+    { "name": "body", "material": "bright", "shapes": [{ "type": "cylinder", "size": [0.075, 0.05, 0.075], "segments": 24, "rotate": [90, 0, 0]}, { "type": "box", "size": [0.1, 0.03, 0.042], "at": [0.062, 0.022, 0], "modifiers": [{ "type": "bevel", "width": 0.006}]}, { "type": "loft", "closed": true, "path": [[-0.038, 0.0, 0], [-0.045, 0.0121, 0], [-0.059, 0.0121, 0], [-0.066, 0.0, 0], [-0.059, -0.0121, 0], [-0.045, -0.0121, 0]], "radius": 0.003, "segments": 6, "rings": 16}]},
+    { "name": "cord", "material": "tag", "shape": { "type": "loft", "path": [[-0.064, 0, 0], [-0.11, -0.03, 0.03], [-0.13, -0.046, 0.09], [-0.05, -0.046, 0.12], [0.05, -0.046, 0.09], [0.1, -0.046, 0.1]], "radius": 0.004, "segments": 6, "rings": 40}}
+  ]
+}

@@ -48,7 +48,7 @@ def shore(lake):
                caption="@sound.horn")
     lake.block("HornPost", [0.15, 1.5, 0.15], [16, 0.75, 3], DARK)
     for i, x in enumerate((4, 26, 50, 74)):
-        lake.bulbs("PathLights%d" % i, [x - 5, 3.6, 3.5], [x + 5, 3.6, 3.5], 7)
+        lake.bulbs("PathLights%d" % i, [x - 5, 3.6, 3.5], [x + 5, 3.6, 3.5])
     for i, (x, z, turn) in enumerate([(10, 6, -160), (46, 8, 180), (92, 6, -150)]):
         lake.block("ScreenPost%d" % i, [0.3, 1.4, 0.3], [x, 0.7, z], DARK)
         lake.television("TV%d" % i, [x, 1.7, z], turn=turn)
@@ -89,7 +89,7 @@ def station(lake):
         lake.block("RoofPost%d" % i, [0.3, 4.3, 0.3], [95.5, 2.15, z], DARK)
     lake.thing("Breaker", [0.25, 1.1, 0.8], [96, 1.3, 7], "breaker.js")
     lake.block("BreakerWall", [0.3, 2.4, 2], [95.7, 1.2, 7], WALL)
-    lake.bulbs("StationLights", [95, 3.9, -7], [95, 3.9, 4], 9, flag="coaster")
+    lake.bulbs("StationLights", [95, 3.9, -7], [95, 3.9, 4], flag="coaster")
     lake.lamp("StationLamp", [97, 3.8, 0], 3, 10)
     car = TRACK[0]
     lake.block("CoasterCar", [1.3, 0.7, 2.6], [car[0], car[1] - 0.1, car[2]], TEAL, motion="kinematic", script="coaster.js")

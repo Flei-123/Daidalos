@@ -19,5 +19,7 @@ meshes: a new recipe is covered as soon as it lies there.
 - `trees/`: spruces, a larch, beeches, birches, bushes, dead wood, reeds and high grass, for summer and with snow.
 - `lake/`: what stands and floats at the lake: the glass X, a rowing boat, shore rocks.
 - `park/`: the mascot of the amusement park and a tall variant of it, both with a face and clips.
+- `park_kit/`: house fronts, signs, lamps and small things of that park, a kit to build streets from.
+- `fonts/`: letters for signs.
 - `room/`: what furnishes a living room.
 - `street/`: the parts of a house front and what stands on a pavement.

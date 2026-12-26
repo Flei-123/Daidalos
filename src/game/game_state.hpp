@@ -83,6 +83,7 @@ struct MaterialCache {
     uint64_t frame = 0, count_frame = 0;
     uint32_t nodes = 0, cached_count = 0;
     bool blockout_dirty = true;
+    bool stale = true;                  // a node was given another material
     bool reported = false;
 };
 

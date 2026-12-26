@@ -1,0 +1,33 @@
+{
+  "daitex": 1,
+  "name": "Weathered boards, upright, eight to a tile of 1.4 m: grey where the rain reaches, brown in the grain",
+  "resolution": 1024,
+  "seed": 58,
+  "tiling_m": 1.4,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "stripes", "type": "checker", "params": { "rows": 1, "cols": 8 } },
+    { "id": "joints", "type": "edges", "kind": "both", "in": "stripes", "params": { "size": 0.004, "strength": 8 } },
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 5, "cells_y": 3, "octaves": 3 } },
+    { "id": "fibres", "type": "noise", "kind": "ridged", "params": { "cells": 38, "cells_y": 1, "octaves": 4, "gain": 0.6 } },
+    { "id": "grain", "type": "warp", "in": "fibres", "in_b": "bend", "params": { "strength": 0.03 } },
+    { "id": "cracks_raw", "type": "noise", "kind": "ridged", "params": { "cells": 46, "cells_y": 2, "octaves": 2, "seed": 9 } },
+    { "id": "cracks", "type": "levels", "in": "cracks_raw", "params": { "in_min": 0.90, "in_max": 0.98 } },
+    { "id": "boards", "type": "noise", "kind": "value", "params": { "cells": 8, "cells_y": 1, "seed": 3 } },
+    { "id": "level", "type": "mix", "in": "grain", "in_b": "boards", "params": { "factor": 0.4 } },
+    { "id": "split", "type": "mix", "kind": "sub", "in": "level", "in_b": "cracks", "params": { "factor": 0.5 } },
+    { "id": "height", "type": "mix", "kind": "sub", "in": "split", "in_b": "joints", "params": { "factor": 1 } },
+    { "id": "blotches", "type": "noise", "kind": "perlin", "params": { "cells": 4, "cells_y": 2, "octaves": 5, "seed": 6 } },
+    { "id": "shade", "type": "mix", "in": "split", "in_b": "blotches", "params": { "factor": 0.35 } },
+    { "id": "wood", "type": "colorramp", "in": "shade", "stops": [
+      { "t": 0.10, "rgb": [ 0.060, 0.042, 0.030 ] },
+      { "t": 0.38, "rgb": [ 0.155, 0.112, 0.080 ] },
+      { "t": 0.60, "rgb": [ 0.265, 0.215, 0.165 ] },
+      { "t": 0.90, "rgb": [ 0.390, 0.350, 0.300 ] } ] },
+    { "id": "gap", "type": "const", "rgb": [ 0.012, 0.010, 0.009 ] },
+    { "id": "colour", "type": "mix", "in": "wood", "in_b": "gap", "fac": "joints" }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.88, "metallic": 0, "height": "height" }
+}

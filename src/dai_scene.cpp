@@ -258,6 +258,8 @@ uint32_t dai_scene_part_count(const dai_scene *s, dai_entity e) {
 dai_result dai_scene_set_material(dai_scene *s, dai_entity e, uint32_t material) {
     if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
     s->ents[e].material = material;
+    if (material)
+        for (dai_render_part &part : s->ents[e].render_parts) part.material = material;
     return DAI_OK;
 }
 

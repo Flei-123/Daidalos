@@ -21,6 +21,7 @@ bool read_step(const Json &j, LevelStep &out) {
 
 bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, std::string *err) {
     out.sources = std::make_shared<RecipeSources>();
+    out.folder = base_dir;
     const Json *whole = &recipe;
     if (!complete_recipe(&whole, base_dir, *out.sources, err)) return false;
     const Json &root = *whole;

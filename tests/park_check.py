@@ -14,6 +14,7 @@ from test_agent import DAI, ROOT, check
 BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build.py")
 LONGEST = 22000                         # ticks; the bot needs about six minutes of play
 SEEDS = (1, 2, 3)
+DECISIONS = {"Microphone": "the park opens", "Parade": "the park sleeps"}     # who gets the whistle: what follows
 KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "Whistle", "Poster"], "scenes/theatre.daidalos": ["Fuse"]}
 
 
@@ -33,7 +34,14 @@ def play(dai, project, **args):
 def plays_to_the_end(dai, project):
     for seed in SEEDS:
         run, findings = play(dai, project, seed=seed)
-        check(run["outcome"] == "won" and findings == [], "seed %d: %s %s" % (seed, run, findings))
+        check(run["outcome"] == "won" and run["reason"] == DECISIONS["Microphone"] and findings == [],
+              "seed %d: %s %s" % (seed, run, findings))
+
+
+def decides_otherwise(dai, project):
+    dai.ok("scene.set", project=project, scene="scenes/station.daidalos", node="Chapter", script="chapter.js{decision=Parade}")
+    run, findings = play(dai, project)
+    check(run["outcome"] == "won" and run["reason"] == DECISIONS["Parade"] and findings == [], "%s %s" % (run, findings))
 
 
 def misses(dai, project, scene, name):
@@ -58,6 +66,7 @@ def main():
         for scene, names in KEY_THINGS.items():
             for name in names:
                 misses(dai, project, scene, name)
+        decides_otherwise(dai, project)
         dai.close()
     print("%d passed, %d failed" % (test_agent.passed, test_agent.failed))
     return 1 if test_agent.failed else 0

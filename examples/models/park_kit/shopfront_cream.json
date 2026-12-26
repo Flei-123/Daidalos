@@ -1,0 +1,8 @@
+{
+  "like": "shopfront_red.json",
+  "name": "shopfront_cream",
+  "materials": {
+    "wall": { "layers": [{ "texture": "textures/old_boards.daitex", "tint": [1.15, 1.12, 1.1]}, { "texture": "textures/painted_boards.daitex", "tint": [0.76, 0.665, 0.49], "raise": 0.0006}, { "color": [0.616, 0.559, 0.454], "roughness": 0.8, "strength": 0.45, "mask": { "noise_scale": 0.7, "noise": [0.45, 0.75], "seed": 11}}, { "texture": "textures/old_boards.daitex", "tint": [1.0, 1.02, 1.06], "mask": { "noise_scale": 0.045, "noise": [0.78, 0.81], "seed": 3}}, { "texture": "textures/old_boards.daitex", "tint": [0.95, 0.97, 1.0], "mask": { "noise_scale": 0.24, "noise": [0.76, 0.79], "seed": 8}}, { "texture": "textures/old_boards.daitex", "mask": { "height": [0.4, 0.0], "noise_scale": 0.07, "noise": [0.56, 0.64]}}]},
+    "trim": { "layers": [{ "texture": "../textures/oiled_wood.daitex", "tint": [0.95, 1.0, 1.1]}, { "color": [0.3, 0.045, 0.035], "roughness": 0.55, "raise": 0.0004}, { "color": [0.186, 0.0279, 0.0217], "roughness": 0.7, "strength": 0.55, "mask": { "noise_scale": 0.22, "noise": [0.45, 0.8]}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.1, 1.25, 1.5], "strength": 0.7, "mask": { "noise_scale": 0.028, "noise": [0.81, 0.85], "seed": 5}}, { "texture": "../textures/oiled_wood.daitex", "tint": [1.0, 1.15, 1.35], "strength": 0.8, "mask": { "height": [0.22, 0.0], "noise_scale": 0.05, "noise": [0.6, 0.68]}}]}
+  }
+}

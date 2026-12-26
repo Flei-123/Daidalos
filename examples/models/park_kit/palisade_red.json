@@ -1,0 +1,18 @@
+{
+  "like": "plank.json",
+  "name": "palisade_red",
+  "without": ["plank"],
+  "parts": [
+    { "name": "boards", "material": "wall", "shape": { "type": "box", "size": [2.95, 2.75, 0.06], "at": [0, 1.45, -0.02]}},
+    { "name": "heads", "material": "wall", "copies": [[-1.39, 2.82, -0.02], [-1.2048, 2.82, -0.02], [-1.0196, 2.82, -0.02], [-0.8344, 2.82, -0.02], [-0.6492, 2.82, -0.02], [-0.464, 2.82, -0.02], [-0.2788, 2.82, -0.02], [-0.0936, 2.82, -0.02], [0.0916, 2.82, -0.02], [0.2768, 2.82, -0.02], [0.462, 2.82, -0.02], [0.6472, 2.82, -0.02], [0.8324, 2.82, -0.02], [1.0176, 2.82, -0.02], [1.2028, 2.82, -0.02], [1.388, 2.82, -0.02]], "shape": { "type": "plate", "outline": [[-0.085, 0], [0.085, 0], [0.085, 0.26, 0.03], [0.03, 0.3], [0, 0.42], [-0.03, 0.3], [-0.085, 0.26, 0.03]], "depth": 0.05}},
+    { "name": "posts", "material": "trim", "shapes": [{ "type": "box", "size": [0.17, 3.35, 0.17], "at": [-1.42, 1.67, 0.02], "modifiers": [{ "type": "bevel", "width": 0.014}]}, { "type": "box", "size": [0.23, 0.08, 0.23], "at": [-1.42, 3.38, 0.02], "modifiers": [{ "type": "bevel", "width": 0.02}]}]},
+    { "name": "rails", "material": "trim", "shapes": [{ "type": "box", "size": [2.8, 0.14, 0.07], "at": [0.05, 2.7, 0.04], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [2.8, 0.14, 0.07], "at": [0.05, 0.52, 0.04], "modifiers": [{ "type": "bevel", "width": 0.012}]}]},
+    { "name": "cross", "material": "trim", "shapes": [{ "type": "box", "size": [3.05, 0.12, 0.04], "at": [0.06, 1.61, 0.03], "rotate": [0, 0, 36], "modifiers": [{ "type": "bevel", "width": 0.008}]}, { "type": "box", "size": [3.05, 0.12, 0.04], "at": [0.06, 1.61, 0.045], "rotate": [0, 0, -36], "modifiers": [{ "type": "bevel", "width": 0.008}]}]},
+    { "name": "plinth", "material": "plaster", "shape": { "type": "box", "size": [2.95, 0.3, 0.16], "at": [0, 0.1, 0], "modifiers": [{ "type": "bevel", "width": 0.02}]}},
+    { "name": "snow_post", "material": "snow", "shape": { "type": "sdf", "cell": 0.03, "blend": 0.03, "nodes": [{ "shape": "ellipsoid", "at": [-1.42, 3.45, 0.02], "radii": [0.13, 0.11, 0.13]}], "triangles": 90, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.01, "octaves": 3, "seed": 2}]}},
+    { "name": "snow_rail", "material": "snow", "shape": { "type": "sdf", "cell": 0.02, "blend": 0.02, "nodes": [{ "shape": "box", "at": [0.1, 2.8, 0.05], "half": [1.25, 0.025, 0.03], "round": 0.025}], "triangles": 160, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.01, "octaves": 3, "seed": 2}]}},
+    { "name": "snow_foot", "material": "snow", "shape": { "type": "sdf", "cell": 0.05, "blend": 0.1, "nodes": [{ "shape": "ellipsoid", "at": [-0.9, 0.0, 0.18], "radii": [0.85, 0.34, 0.42]}, { "shape": "ellipsoid", "at": [0.2, 0.0, 0.16], "radii": [0.8, 0.2, 0.34]}, { "shape": "ellipsoid", "at": [1.0, 0.0, 0.18], "radii": [0.75, 0.3, 0.45]}], "triangles": 500, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.4, "amount": 0.03, "octaves": 3, "seed": 8}]}}
+  ],
+  "bake": { "size": 1024, "ao_rays": 16},
+  "lods": [0.4, 0.15]
+}

@@ -13,7 +13,7 @@ def build(out):
     tunnel(station)
     hall(station)
     broadcast_room(station)
-    station.parade([0, 6.4], 0, wakes="tunnel", speed=2.0, sight=11, hums="true")
+    station.parade([0, 6.4], 0, wakes="tunnel", speed=2.0, sight=11, hums="true", waits="studio")
     for i, (x, z) in enumerate([(0, -20), (0, -54), (20, -56), (40, -58)]):
         station.mark("Route%d" % i, [x, 0, z])
     station.inhabitants([0, 2], light="window")
@@ -92,6 +92,8 @@ def broadcast_room(station):
         station.television("TV%d" % (i + 2), [west + 0.7, 0.9 + 0.75 * (i // 3), north + 3 + (i % 3) * 1.1], turn=90)
     station.lamp("StudioLamp", [49, 3, north + 4.5], 5, 9)
     station.mark("Ending", [49, 1, north + 2], "ending.js")
+    station.mark("InStudio", [49, 0.45, south - 2.6], "trigger.js{flag=studio,radius=1.8}")
+    station.mark("Threshold", [48.8, 0.45, HALL_NORTH + 1.3])
     # the road in the valley, and who comes up it
     # high enough to be seen over the sill from the microphone
     station.ornament("Valley", [260, 1, 260], [49, -13, north - 145], SNOW)

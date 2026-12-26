@@ -1,14 +1,16 @@
 // What walks here. Stands until the flag or item `wakes` is there, then goes along the marks
 // Route0, Route1 and so on. `hums`: the whistle in the visitor's pocket answers to it, so
-// it always finds the way.
+// it always finds the way. Once the flag `waits` is set it hunts no more: it goes to the mark
+// Threshold and stands there until the visitor has decided who gets the whistle.
 let wakes = "";
 let speed = 0.9;
 let chase = 3.3;
 let sight = 10;
 let hums = false;
-var WALK_CLIP = 0.4, CHASE_CLIP = 3.2;          // m/s the clips are made for
+let waits = "";
+var CLIP_SPEED = { walk: 0.4, stride: 1.5, chase: 3.2 };    // m/s the clips are made for
+var STRIDES_FROM = 0.8;                                     // m/s
 var SPEAKS_EVERY = 11, HUMS_EVERY = 1.5, LINES = 4;
-var CLIPS = { patrol: "walk", investigate: "walk", giveup: "walk", search: "listen", chase: "chase" };
 var route = [], silence = 2, said = 0, hum = 0, model;
 
 function init() {
@@ -29,18 +31,40 @@ function follow() {
     kit.noise(scene.find("Player"), 45, "hum");
 }
 
+function move(state) {
+    if (state === "search") return kit.clip(model, "listen");
+    var pace = state === "chase" ? chase : speed;
+    var clip = state === "chase" ? "chase" : pace > STRIDES_FROM ? "stride" : "walk";
+    kit.clip(model, clip, { speed: pace / CLIP_SPEED[clip] });
+}
+
+function wait() {
+    if (kit.goTo(self, scene.find("Threshold"), { speed: speed, reach: 0.4 }) === "going") return move("patrol");
+    kit.halt(self);
+    kit.clip(model, "listen");
+    if (kit.usable(self, { text: "@use.giveBack", needs: "whistle" }) !== "used") return;
+    kit.take("whistle");
+    kit.forget(self);
+    kit.flag("whistle returned", true);
+    kit.flag("whistle given", true);
+}
+
+function rest() {
+    kit.halt(self);
+    if (kit.flag("whistle returned")) kit.clip(model, "dance");
+    else kit.clip(model, "collapse", { once: true });
+    kit.share("scene-parade", false);
+}
+
 function frame() {
-    if (kit.flag("whistle given")) {
-        kit.halt(self);
-        kit.clip(model, "collapse", { once: true });
-        return kit.share("scene-parade", false);
-    }
+    if (kit.flag("whistle given")) return rest();
     if (!awake()) return kit.clip(model, "stand");
     kit.share("scene-parade", true);
+    if (waits && kit.flag(waits)) return wait();
     follow();
     var e = kit.enemy(self, { target: scene.find("Player"), route: route, speed: speed, chaseSpeed: chase, sight: sight,
                               fov: 90, eyes: 0.8, hearing: 1.1, reach: 1.3, lookTime: 3, searchTime: 7 });
-    kit.clip(model, CLIPS[e.state], { speed: e.state === "chase" ? chase / CHASE_CLIP : e.state === "search" ? 1 : speed / WALK_CLIP });
+    move(e.state);
     if (e.changed && e.state === "chase") speak("@voice.found");
     else if ((silence -= state.dt) <= 0) speak("@voice." + said++ % LINES);
     if (!e.reached) return;

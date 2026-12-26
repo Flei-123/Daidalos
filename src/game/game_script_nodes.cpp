@@ -1,5 +1,6 @@
 // scene.find / node.* for behaviours: the shipped half of the node host.
 #include "game_state.hpp"
+#include "staging.hpp"
 #include "dai_prelude.h"
 
 #include <cstring>
@@ -62,7 +63,7 @@ static const char *sh_get_str(double id, const char *prop, void *) {
     return comp_get_str((dai_node)(uint32_t)id, prop);
 }
 static void sh_set_str(double id, const char *prop, const char *v, void *) {
-    comp_set_str((dai_node)(uint32_t)id, prop, v);
+    write_property_word((dai_node)(uint32_t)id, prop ? prop : "", v ? v : "");
 }
 
 

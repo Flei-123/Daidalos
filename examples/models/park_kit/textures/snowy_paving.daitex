@@ -1,0 +1,32 @@
+{
+  "daitex": 1,
+  "name": "Setts under trodden snow, 3 m: bare on the crowns, white in the joints and in patches",
+  "resolution": 2048,
+  "seed": 94,
+  "tiling_m": 3,
+  "relief_m": 0.022,
+
+  "nodes": [
+    { "id": "setts", "type": "cells", "params": { "cells": 20, "jitter": 0.5 } },
+    { "id": "crowns", "type": "levels", "in": "setts.edge", "params": { "in_min": 0.02, "in_max": 0.42, "gamma": 0.6 } },
+    { "id": "tilt", "type": "mix", "in": "crowns", "in_b": "setts.id", "params": { "factor": 0.22 } },
+    { "id": "pits", "type": "noise", "kind": "perlin", "params": { "cells": 60, "octaves": 4, "gain": 0.6 } },
+    { "id": "stone_height", "type": "mix", "in": "tilt", "in_b": "pits", "params": { "factor": 0.12 } },
+    { "id": "drifts", "type": "noise", "kind": "perlin", "params": { "cells": 3, "octaves": 5, "gain": 0.55, "seed": 4 } },
+    { "id": "trodden", "type": "noise", "kind": "perlin", "params": { "cells": 20, "octaves": 4, "gain": 0.6, "seed": 6 } },
+    { "id": "cover", "type": "mix", "in": "drifts", "in_b": "trodden", "params": { "factor": 0.18 } },
+    { "id": "snow_height", "type": "levels", "in": "cover", "params": { "in_min": 0.30, "in_max": 0.66, "out_min": 0.12, "out_max": 1 } },
+    { "id": "lie", "type": "height_blend", "in": "stone_height", "in_b": "snow_height", "params": { "cover": 0.62, "soft": 0.12 } },
+    { "id": "stone", "type": "colorramp", "in": "setts.id", "stops": [
+      { "t": 0.0, "rgb": [ 0.105, 0.105, 0.115 ] },
+      { "t": 0.6, "rgb": [ 0.175, 0.170, 0.170 ] },
+      { "t": 1.0, "rgb": [ 0.250, 0.235, 0.215 ] } ] },
+    { "id": "snow", "type": "colorramp", "in": "trodden", "stops": [
+      { "t": 0.25, "rgb": [ 0.50, 0.54, 0.60 ] },
+      { "t": 0.65, "rgb": [ 0.82, 0.86, 0.91 ] } ] },
+    { "id": "colour", "type": "mix", "in": "stone", "in_b": "snow", "fac": "lie.mask" },
+    { "id": "rough", "type": "levels", "in": "lie.mask", "params": { "out_min": 0.42, "out_max": 0.80 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "lie.height" }
+}

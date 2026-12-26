@@ -1,0 +1,22 @@
+{
+  "daitex": 1,
+  "name": "Rough lime plaster, pale: a recipe tints it",
+  "resolution": 1024,
+  "seed": 23,
+  "tiling_m": 1.6,
+  "relief_m": 0.008,
+
+  "nodes": [
+    { "id": "trowel", "type": "noise", "kind": "perlin", "params": { "cells": 9, "octaves": 6, "gain": 0.6 } },
+    { "id": "sand", "type": "noise", "kind": "value", "params": { "cells": 64, "octaves": 3, "gain": 0.7, "seed": 3 } },
+    { "id": "height", "type": "mix", "in": "trowel", "in_b": "sand", "params": { "factor": 0.35 } },
+    { "id": "stains", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 6, "gain": 0.6, "seed": 7 } },
+    { "id": "shade", "type": "mix", "in": "stains", "in_b": "height", "params": { "factor": 0.4 } },
+    { "id": "colour", "type": "colorramp", "in": "shade", "stops": [
+      { "t": 0.2, "rgb": [ 0.46, 0.43, 0.38 ] },
+      { "t": 0.5, "rgb": [ 0.74, 0.71, 0.65 ] },
+      { "t": 0.8, "rgb": [ 0.88, 0.86, 0.81 ] } ] }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.93, "metallic": 0, "height": "height" }
+}

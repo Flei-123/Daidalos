@@ -369,7 +369,7 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
-        model_checks(dai, check, tmp, png_samples)
+        model_checks(dai, check, tmp, png_samples, mean_colour)
         textures(dai, tmp)
         asset_library(dai, tmp)
         history_checks(dai, check, tmp)

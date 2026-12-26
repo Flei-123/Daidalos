@@ -1,0 +1,14 @@
+{
+  "like": "plank.json",
+  "name": "whistle_lock",
+  "without": ["plank"],
+  "materials": {
+    "bright": { "gradient": [[0.62, 0.42, 0.12], [0.85, 0.62, 0.22]], "roughness": 0.28}
+  },
+  "parts": [
+    { "name": "plate", "material": "trim", "shape": { "type": "plate", "outline": [[-0.19, -0.19, 0.06], [0.19, -0.19, 0.06], [0.19, 0.19, 0.06], [-0.19, 0.19, 0.06]], "depth": 0.05, "at": [0, 0, -0.07]}},
+    { "name": "horn", "material": "bright", "shape": { "type": "lathe", "profile": [[0, 0], [0.03, 0], [0.034, 0.06], [0.07, 0.11], [0.13, 0.145], [0.135, 0.15], [0.125, 0.148], [0.06, 0.1], [0.02, 0.05], [0, 0.045]], "segments": 26, "rotate": [90, 0, 0], "at": [0, 0.02, -0.05]}},
+    { "name": "screws", "material": "iron", "shapes": [{ "type": "cylinder", "size": [0.025, 0.02, 0.025], "segments": 8, "rotate": [90, 0, 0], "at": [-0.15, -0.15, -0.04]}, { "type": "cylinder", "size": [0.025, 0.02, 0.025], "segments": 8, "rotate": [90, 0, 0], "at": [-0.15, 0.15, -0.04]}, { "type": "cylinder", "size": [0.025, 0.02, 0.025], "segments": 8, "rotate": [90, 0, 0], "at": [0.15, -0.15, -0.04]}, { "type": "cylinder", "size": [0.025, 0.02, 0.025], "segments": 8, "rotate": [90, 0, 0], "at": [0.15, 0.15, -0.04]}]}
+  ],
+  "bake": { "size": 256, "ao_rays": 8}
+}

@@ -1,0 +1,18 @@
+{
+  "like": "plank.json",
+  "name": "park_gate",
+  "without": ["plank"],
+  "materials": {
+    "wall": { "layers": [{ "texture": "textures/old_boards.daitex", "tint": [1.15, 1.12, 1.1]}, { "texture": "textures/painted_boards.daitex", "tint": [0.46, 0.06, 0.045], "raise": 0.0006}, { "color": [0.436, 0.196, 0.187], "roughness": 0.8, "strength": 0.45, "mask": { "noise_scale": 0.7, "noise": [0.45, 0.75], "seed": 11}}, { "texture": "textures/old_boards.daitex", "tint": [1.0, 1.02, 1.06], "mask": { "noise_scale": 0.045, "noise": [0.78, 0.81], "seed": 3}}, { "texture": "textures/old_boards.daitex", "tint": [0.95, 0.97, 1.0], "mask": { "noise_scale": 0.24, "noise": [0.76, 0.79], "seed": 8}}, { "texture": "textures/old_boards.daitex", "mask": { "height": [0.4, 0.0], "noise_scale": 0.07, "noise": [0.56, 0.64]}}]}
+  },
+  "parts": [
+    { "name": "leaf", "material": "wall", "shape": { "type": "box", "size": [4.4, 2.65, 0.06], "at": [0, 1.375, -0.01]}},
+    { "name": "frame", "material": "trim", "shapes": [{ "type": "box", "size": [4.4, 0.17, 0.1], "at": [0, 0.18, 0.0], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [4.4, 0.17, 0.1], "at": [0, 2.63, 0.0], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [0.17, 2.73, 0.1], "at": [-2.115, 1.375, 0.0], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [0.17, 2.73, 0.1], "at": [0, 1.375, 0.0], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [0.17, 2.73, 0.1], "at": [2.115, 1.375, 0.0], "modifiers": [{ "type": "bevel", "width": 0.012}]}]},
+    { "name": "braces", "material": "trim", "shapes": [{ "type": "box", "size": [3.0104, 0.13, 0.05], "at": [-1.1, 1.375, 0.035], "rotate": [0, 0, 48.3665], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [3.0104, 0.13, 0.05], "at": [1.1, 1.375, 0.035], "rotate": [0, 0, -48.3665], "modifiers": [{ "type": "bevel", "width": 0.01}]}]},
+    { "name": "iron", "material": "iron", "shapes": [{ "type": "box", "size": [4.4, 0.06, 0.03], "at": [0, 2.77, 0.0]}, { "type": "cylinder", "size": [0.16, 0.04, 0.16], "segments": 16, "at": [-1.672, 2.82, 0.02], "rotate": [90, 0, 0]}, { "type": "cylinder", "size": [0.16, 0.04, 0.16], "segments": 16, "at": [1.672, 2.82, 0.02], "rotate": [90, 0, 0]}, { "type": "box", "size": [0.05, 0.36, 0.05], "at": [0.22, 1.1, 0.07], "modifiers": [{ "type": "bevel", "width": 0.01}]}]},
+    { "name": "plate", "material": "accent", "shape": { "type": "box", "size": [1.1, 0.34, 0.02], "at": [-1.1, 1.72, 0.07], "modifiers": [{ "type": "bevel", "width": 0.006}]}},
+    { "name": "words", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "EINGANG", "height": 0.12, "depth": 0.01, "at": [-1.1, 1.66, 0.083]}}
+  ],
+  "bake": { "size": 1024, "ao_rays": 12},
+  "lods": [0.4, 0.15]
+}

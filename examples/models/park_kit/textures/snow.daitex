@@ -1,0 +1,22 @@
+{
+  "daitex": 1,
+  "name": "Settled snow: soft hollows, a crust with grains",
+  "resolution": 1024,
+  "seed": 12,
+  "tiling_m": 4,
+  "relief_m": 0.06,
+
+  "nodes": [
+    { "id": "drifts", "type": "noise", "kind": "perlin", "params": { "cells": 3, "octaves": 3, "gain": 0.45 } },
+    { "id": "lumps", "type": "noise", "kind": "perlin", "params": { "cells": 16, "octaves": 4, "gain": 0.5, "seed": 3 } },
+    { "id": "grains", "type": "noise", "kind": "value", "params": { "cells": 64, "octaves": 3, "gain": 0.8, "seed": 5 } },
+    { "id": "body", "type": "mix", "in": "drifts", "in_b": "lumps", "params": { "factor": 0.28 } },
+    { "id": "height", "type": "mix", "in": "body", "in_b": "grains", "params": { "factor": 0.05 } },
+    { "id": "colour", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.2, "rgb": [ 0.70, 0.75, 0.82 ] },
+      { "t": 0.7, "rgb": [ 0.88, 0.91, 0.95 ] } ] },
+    { "id": "rough", "type": "levels", "in": "grains", "params": { "out_min": 0.55, "out_max": 0.85 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "height" }
+}

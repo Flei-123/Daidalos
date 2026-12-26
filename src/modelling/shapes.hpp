@@ -22,6 +22,7 @@ struct ShapeContext {
     const Json     *displace = nullptr;   /* noise layers, for field shapes */
     const Growths  *growths = nullptr;    /* of the recipe, for shapes that name one with "growth" */
     int             pictures = 1;         /* in the cutout material of the shape */
+    std::string     folder;               /* of the recipe, where the files a shape names begin */
 };
 
 using ShapeBuilder = bool (*)(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
@@ -40,6 +41,7 @@ bool build_membrane(const Json &spec, const ShapeContext &ctx, TriMesh &out, std
 bool build_cushion(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_drape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_plate(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_text(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_branches(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_fur(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
