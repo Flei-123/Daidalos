@@ -47,9 +47,9 @@ jobs:
       - name: Release tooling
         working-directory: daidalos
         run: tools/ci_run.sh python3 tests/test_release.py
-      - name: CMake configure + core build
+      - name: CMake build (fails on a source missing from tools/sources.txt)
         working-directory: daidalos
-        run: cmake -B build-cmake -DTALOS_DIR=$PWD/../talos -DAULOS_DIR=$PWD/../aulos -DMNEMOSYNE_DIR=$PWD/../mnemosyne && cmake --build build-cmake -j --target daidalos hello_daidalos test_daidalos && ctest --test-dir build-cmake -R test_daidalos --output-on-failure
+        run: cmake -B build-cmake -DTALOS_DIR=$PWD/../talos -DAULOS_DIR=$PWD/../aulos -DMNEMOSYNE_DIR=$PWD/../mnemosyne && cmake --build build-cmake -j --target daidalos_editor hello_daidalos test_daidalos dai && ctest --test-dir build-cmake -R test_daidalos --output-on-failure
 
   windows:
     runs-on: ubuntu-24.04

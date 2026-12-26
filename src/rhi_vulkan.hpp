@@ -12,6 +12,7 @@
 #include <vulkan/vulkan.h>
 #include <cmath>
 #include <cstring>
+#include <set>
 #include <vector>
 
 // FNV-1a, for the caches that ask whether anything has changed.
@@ -394,6 +395,7 @@ struct dai_renderer {
     uint64_t timestamp_mask = 0;
     double last_gpu_ms = -1.0;
     std::vector<GpuPassTime> last_passes;
+    std::set<dai_texture> hidden_displays;      // drawn by the newest finished frame, and not a pixel to be seen
     uint32_t last_triangles = 0;
 
     std::vector<float> joints;  // mat4 each, all characters
@@ -568,6 +570,14 @@ void vk_timing_mark(dai_renderer *r, const char *pass);   // everything since th
 void vk_timing_collect(dai_renderer *r, const GpuTimer &timer);     // after the fence
 void vk_timing_destroy(dai_renderer *r, GpuTimer *timer);
 
+// ---- displays behind walls (src/rhi_vulkan_sight.cpp) ----------------------
+void vk_sight_create(dai_renderer *r, SightQueries *s);
+void vk_sight_begin(dai_renderer *r);       // outside of any pass
+bool vk_sight_ask(dai_renderer *r, const MaterialEntry &material);  // true: vk_sight_asked() after the draw
+void vk_sight_asked(dai_renderer *r);
+void vk_sight_collect(dai_renderer *r, const SightQueries &s);      // after the fence
+void vk_sight_destroy(dai_renderer *r, SightQueries *s);
+
 // ---- bounds (src/rhi_vulkan_lod.cpp) --------------------------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
 // World space radius of the sphere around the instance's origin that holds it.
@@ -609,6 +619,7 @@ void vk_mip_barrier(VkCommandBuffer cb, VkImage image, uint32_t mip, uint32_t co
 // ---- displays (src/rhi_vulkan_display.cpp) --------------------------------
 
 void vk_display_prepare(dai_renderer *r);   // before the draw list is built
+bool vk_is_display(dai_renderer *r, dai_texture tex);
 void vk_display_record(dai_renderer *r);    // the new pictures, first in the frame
 void vk_display_forget_texture(dai_renderer *r, dai_texture tex);
 void vk_display_forget_material(dai_renderer *r, dai_material mat);

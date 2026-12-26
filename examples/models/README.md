@@ -19,5 +19,6 @@ meshes: a new recipe is covered as soon as it lies there.
 
 - `trees/`: five spruces, each bare and with snow, a larch, a beech and a bush.
 - `lake/`: what stands and floats at the lake: the glass X, a rowing boat, shore rocks.
+- `park/`: the mascot of the amusement park and a tall variant of it, both with a face and clips.
 - `room/`: what furnishes a living room.
 - `street/`: the parts of a house front and what stands on a pavement.

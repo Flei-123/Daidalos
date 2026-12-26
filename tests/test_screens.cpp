@@ -52,12 +52,6 @@ struct Studio {
     }
 };
 
-double greatest_difference(const Picture &a, const Picture &b) {
-    double most = 0;
-    for (size_t i = 0; i < a.px.size(); ++i) most = std::max(most, std::fabs(a.px[i] - b.px[i]));
-    return most;
-}
-
 void check_shows_its_view(Stage &s) {
     s.effects("");
     Studio studio(s);
@@ -107,6 +101,21 @@ void check_wider_than_the_frame(Stage &s) {
     double reddest = 0;
     for (uint32_t x = 0; x < WIDTH / 2; ++x) reddest = std::max(reddest, shown.at(x, HEIGHT / 2).r);
     CHECK(reddest > 60, "what stands at the edge of a wide view is missing: %f", reddest);
+}
+
+void check_knows_what_is_hidden(Stage &s) {
+    s.effects("");
+    Studio studio(s);
+    s.draw(3);
+    CHECK(!dai_render_display_hidden(s.r, studio.display), "a screen in plain sight counts as hidden");
+    s.add(DAI_MESH_BOX, { 0, 0, 1 }, { 3, 3, 0.1f }, { 1, 1, 1 });
+    s.draw(3);
+    CHECK(dai_render_display_hidden(s.r, studio.display), "a screen behind a wall counts as seen");
+    studio.take(studio.view());
+    CHECK(dai_render_display_hidden(s.r, studio.display), "a side view changes what the player sees");
+    s.things.back().position.x = 3;
+    s.draw(3);
+    CHECK(!dai_render_display_hidden(s.r, studio.display), "half a screen beside a wall counts as hidden");
 }
 
 // A shadow map drawn anew counts as a draw call.
@@ -183,6 +192,7 @@ int main() {
     check_way_up(s);
     check_leaves_the_frame_alone(s);
     check_wider_than_the_frame(s);
+    check_knows_what_is_hidden(s);
     check_keeps_the_shadows(s);
     check_alone(s);
     check_interface(s);

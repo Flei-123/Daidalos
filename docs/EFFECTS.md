@@ -50,6 +50,11 @@ them where they are at its moment, and sparks blur along their way.
 on screen, layer over layer: fewer and larger puffs are cheaper than many. Smoke that takes
 light is drawn after the lit scene and before bloom and lens.
 
+The pictures of smoke and flames take one to two seconds of one core to compute, once per
+run of the program. That starts in the background when a scene with such an emitter is
+loaded, also a disabled one. Only one that a script adds later can still make its first
+picture wait: keep a disabled emitter of the same look in the scene.
+
 `examples/fire_hut` on an RTX 3060 (26.12.2026, `quality=high`, medians of 5 and 3 runs, the
 desktop in use), milliseconds of GPU time per frame:
 

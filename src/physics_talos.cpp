@@ -237,6 +237,7 @@ public:
 
         Slot &s = slots[slot];
         s.alive = true; s.id = id;
+        slot_end = std::max(slot_end, slot + 1);
         apply_surface(id, { d.friction_static, d.friction_kinetic, d.friction_rolling, d.tire_grip });
         s.torque = d.torque;
         s.dynamic = (mt == TAL_MOTION_DYNAMIC);
@@ -299,14 +300,16 @@ public:
         // Snapshot what the solver is about to change. Only dynamic bodies
         // matter: a static one contributes neither velocity nor inverse mass
         // to the impulse.
-        for (Slot &s : slots) {
+        for (uint32_t i = 0; i < slot_end; ++i) {
+            Slot &s = slots[i];
             if (!s.alive || !s.dynamic) continue;
             s.prev_pos = D(tal_body_get_position(world, s.id));
             s.prev_lin = D(tal_body_get_linear_velocity(world, s.id));
             s.prev_ang = D(tal_body_get_angular_velocity(world, s.id));
         }
 
-        for (const Slot &slot : slots) {
+        for (uint32_t i = 0; i < slot_end; ++i) {
+            const Slot &slot = slots[i];
             if (!slot.alive || !slot.dynamic || zero(slot.torque)) continue;
             tal_body_activate(world, slot.id);       // Talos forces do not wake a sleeper
             tal_body_add_torque(world, slot.id, T(slot.torque));
@@ -368,19 +371,47 @@ public:
         if (live(slot)) slots[slot].torque = torque;
     }
 
-    bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, RayHit &out) const override {
+    // What a filtered all-hits query keeps: the nearest hit that passes.
+    struct Nearest {
+        const TalosBackend *self;
+        const RayFilter *filter;
+        tal_ray_hit hit;
+        uint32_t slot;
+        bool found;
+    };
+
+    static void keep_nearest(const tal_ray_hit *hit, void *user) {
+        Nearest *n = static_cast<Nearest *>(user);
+        const uint32_t slot = n->self->slot_of(hit->body);
+        if (slot == UINT32_MAX && hit->body != n->self->ground.id) return;
+        if (slot != UINT32_MAX && !n->filter->accept(slot, n->filter->user)) return;
+        // Equal distances are settled by slot, never by the order the broad
+        // phase happened to report them in: a replay must pick the same body.
+        if (n->found && (hit->fraction > n->hit.fraction ||
+                         (hit->fraction == n->hit.fraction && slot >= n->slot))) return;
+        n->hit = *hit;
+        n->slot = slot;
+        n->found = true;
+    }
+
+    bool raycast(dai_vec3 from, dai_vec3 dir, float max_distance, const RayFilter &filter,
+                 RayHit &out) const override {
         if (!world) return false;
         float l = length(dir);
         if (l < 1e-6f || max_distance <= 0.0f) return false;
         dai_vec3 d = scale(dir, max_distance / l);      // length IS the max distance
-        tal_ray_hit hit{};
-        if (!tal_query_raycast_closest(world, T(from), T(d), &hit)) return false;
-        uint32_t slot = slot_of(hit.body);
-        if (slot == UINT32_MAX && hit.body != ground.id) return false;
-        out.slot     = slot;            // the terrain has none
-        out.distance = hit.fraction * max_distance;
-        out.point    = D(hit.position);
-        out.normal   = D(hit.normal);
+        Nearest nearest{ this, &filter, {}, UINT32_MAX, false };
+        if (filter.accept) {
+            tal_query_raycast_all(world, T(from), T(d), &keep_nearest, &nearest);
+        } else if (tal_query_raycast_closest(world, T(from), T(d), &nearest.hit)) {
+            nearest.slot = slot_of(nearest.hit.body);
+            nearest.found = nearest.slot != UINT32_MAX || nearest.hit.body == ground.id;
+        }
+        if (!nearest.found) return false;
+        out.slot     = nearest.slot;    // the terrain has none
+        out.distance = nearest.hit.fraction * max_distance;
+        out.point    = D(nearest.hit.position);
+        out.normal   = D(nearest.hit.normal);
         return true;
     }
 
@@ -690,6 +721,7 @@ private:
     tal_world *world = nullptr;
     tal_body_id anchor = TAL_INVALID_BODY_ID;   // static sensor, see init()
     std::vector<Slot> slots;
+    uint32_t slot_end = 0;             // one past the highest slot ever used
     Slot ground;              // the terrain's stand in; set_terrain owns its body
     std::vector<JointSlot> joints;
     std::vector<uint32_t> by_id;

@@ -4,6 +4,7 @@
 #ifndef DAI_GAME_HPP
 #define DAI_GAME_HPP
 
+#include "dai_nav.h"
 #include "daidalos.h"
 #include "dai_doc.h"
 #include "dai_environment.h"
@@ -11,6 +12,7 @@
 #include "dai_render.h"
 #include "dai_scene.h"
 #include "dai_vfs.h"
+#include "gamepad.hpp"
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
@@ -130,6 +132,8 @@ void attach_window(dai_window *window);   // keys and mouse of a player
 
 // ---- inputs: all of them are recorded, at the current tick ----------------
 bool set_key(const char *name, bool down);          // false: unknown key name
+// What a gamepad reads right now (after shape_pad); recorded when it changed.
+void set_pad(const PadState &pad);
 void set_mouse(double dx, double dy, int buttons);
 // Code typed into the console of a running game: part of the run like a key.
 bool input_code(const std::string &code, std::string *json, std::string *error);
@@ -137,6 +141,8 @@ bool input_code(const std::string &code, std::string *json, std::string *error);
 // ---- the run as data -------------------------------------------------------
 // Physics, every node's transform and label, the script store and the outcome.
 std::string state_checksum();
+// Ticks of the whole run; the world's own count starts again in every scene.
+uint64_t run_tick();
 // Scene, seed, script store at the start, every input and the current tick.
 std::string save_state();
 
@@ -161,8 +167,25 @@ struct Goal {
     dai_node player = DAI_INVALID_NODE;
     std::string controls;           // "walk" or "fly"; "" = the game did not say
     dai_node objective = DAI_INVALID_NODE;
+    double facing = 0;              // kit.walk's opts.facing: where "w" leads
 };
 const Goal &goal();
+
+// What the playtest bot sees of the kit, game_usables.cpp.
+struct Usable { dai_node node; std::string needs, gives; double hold; };
+std::vector<Usable> usables();
+bool carries(const std::string &item);
+struct Use { uint64_t seq = 0; bool locked = false; };    // seq 0: never
+Use last_use(dai_node node);                               // only of the last ticks
+const std::string &current_scene();
+std::string node_name(dai_node node);
+dai_node node_named(const std::string &name);              // DAI_INVALID_NODE without one
+// Nothing solid between `from` and the node; `self` does not count.
+bool clear_line(dai_vec3 from, dai_node target, dai_node self);
+
+// The walkable ground of the running game, as its behaviours configured it.
+dai_nav *navigation();
+dai_nav_result find_path(dai_vec3 from, dai_vec3 to, std::vector<dai_vec3> *points);
 
 // The position and rotation something really has right now.
 int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);

@@ -60,7 +60,7 @@ XDG_RUNTIME_DIR=/tmp/wl weston --backend=headless-backend.so --socket=wl-daidalo
 DAI_WINDOW=wayland ./build.sh
 XDG_RUNTIME_DIR=/tmp/wl WAYLAND_DISPLAY=wl-daidalos DAI_SHADER_DIR=shaders ./build/test_window
 
-DAI_WINDOW=win32 ./build.sh     # cross compile check with mingw-w64
+./build_win.sh                  # the Windows programs, cross compiled with mingw-w64
 DISPLAY=:77 DAI_SHADER_DIR=shaders ./build/window_demo
 DAI_SHADER_DIR=shaders ./build/sandbox_demo 6 /tmp       # general sandbox scene
 DAI_SHADER_DIR=shaders ./build/vehicle_demo  6 /tmp      # machine built from joints

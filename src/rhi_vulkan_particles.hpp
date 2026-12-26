@@ -8,7 +8,8 @@
 const VkVertexInputBindingDescription &vk_particle_binding();
 const std::vector<VkVertexInputAttributeDescription> &vk_particle_attributes();
 
-// Built with the renderer; the pictures of smoke and flames with the first of either.
+// Built with the renderer; the pictures of smoke and flames when either is expected
+// (dai_render_particles_expect) or drawn.
 bool vk_particles_init(dai_renderer *r);
 void vk_particles_destroy(dai_renderer *r);
 // Before anything of the frame is recorded.

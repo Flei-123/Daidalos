@@ -69,6 +69,11 @@ def screen_checks(dai, check, tmp, png_samples):
     check(taken() == 60, "another source is another picture: %s" % taken())
     dai.ok("scene.set", node="Copy", props={"transform.position": [30, 1, 0]}, **scene)
     check(taken() == 30, "a screen out of sight costs nothing: %s" % taken())
+    dai.ok("scene.add", name="Curtain", kind="box", size=[4, 4, 0.1], position=[0, 1, 1], motion="static", **scene)
+    check(taken() <= 3, "a screen behind a wall is given up after a frame or two: %s" % taken())
+    dai.ok("scene.set", node="Curtain", props={"transform.position": [2.2, 1, 1]}, **scene)
+    check(taken() == 30, "one that is half behind a wall is not: %s" % taken())
+    dai.ok("scene.remove", node="Curtain", **scene)
     dai.ok("scene.set", node="Television", props={"screen.fps": 10}, **scene)
     check(4 <= taken() <= 6, "half a second at 10 pictures per second: %s" % taken())
 

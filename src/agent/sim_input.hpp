@@ -4,6 +4,8 @@
 
 #include "session.hpp"
 
+#include "gamepad.hpp"
+
 #include <vector>
 
 namespace daiagent {
@@ -26,6 +28,8 @@ private:
     bool has_mouse_ = false;
     double mouse_dx_ = 0, mouse_dy_ = 0;
     int mouse_buttons_ = 0;
+    bool has_pad_ = false;
+    daigame::PadState pad_;
 };
 
 // The parameters parse() understands, for a command's description.

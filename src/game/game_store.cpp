@@ -1,7 +1,13 @@
-// The script store as a whole, so a run can begin with the same contents again.
+// The store of behaviours: on disk, except for keys that live only as long as
+// the run ("run-") or the scene ("scene-"); and the disk part as a whole, so a
+// run can begin with the same contents again.
 #include "game_state.hpp"
 
+#include "dai_store_host.inl"
+
+#include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <dirent.h>
 
 namespace daigame {
@@ -28,7 +34,49 @@ std::string store_file(const std::string &dir, const std::string &key) {
     return dir + "/" + key + STORE_SUFFIX;
 }
 
+const char RUN_PREFIX[] = "run-";
+const char SCENE_PREFIX[] = "scene-";
+
+bool starts_with(const char *key, const char *prefix) { return std::strncmp(key, prefix, std::strlen(prefix)) == 0; }
+
+// Memory keys are rebuilt by a replay like every other piece of the run.
+bool in_memory(const char *key) { return starts_with(key, RUN_PREFIX) || starts_with(key, SCENE_PREFIX); }
+
+dai_store_dir g_store_dir;
+
+int store_read(const char *key, char *out, size_t cap, void *) {
+    if (!in_memory(key)) return dai_store_dir_read(key, out, cap, &g_store_dir);
+    const auto found = state().run.memory.find(key);
+    if (found == state().run.memory.end()) return -1;
+    std::memcpy(out, found->second.data(), std::min(cap, found->second.size()));
+    return (int)found->second.size();
+}
+
+int store_write(const char *key, const char *value, size_t len, void *) {
+    if (!in_memory(key)) return dai_store_dir_write(key, value, len, &g_store_dir);
+    state().run.memory[key].assign(value, len);
+    return 1;
+}
+
+int store_remove(const char *key, void *) {
+    if (!in_memory(key)) return dai_store_dir_remove(key, &g_store_dir);
+    return state().run.memory.erase(key) ? 1 : 0;
+}
+
 }  // namespace
+
+void bind_store(dai_script *s) {
+    g_store_dir.dir = state().save_dir;
+    const dai_script_store_host host = { store_read, store_write, store_remove, nullptr };
+    dai_script_bind_store(s, &host);
+}
+
+std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory) {
+    std::map<std::string, std::string> kept;
+    for (const auto &entry : memory)
+        if (starts_with(entry.first.c_str(), RUN_PREFIX)) kept.insert(entry);
+    return kept;
+}
 
 std::map<std::string, std::string> read_store(const std::string &dir) {
     std::map<std::string, std::string> values;

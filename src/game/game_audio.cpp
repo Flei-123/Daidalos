@@ -27,7 +27,7 @@ bool has_music() { return state().audio && state().feel.sound; }
 void record(const char *kind, const std::string &name, const std::string &detail, double value) {
     State &g = state();
     if (g.options.record_events)
-        g.events.push_back(Event{ dai_current_tick(g.world), kind, name, detail, (float)value });
+        g.events.push_back(Event{ run_tick(), kind, name, detail, (float)value });
 }
 
 double audio_play(const char *event, const double *pos, double volume, double pitch, void *) {

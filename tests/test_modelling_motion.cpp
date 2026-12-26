@@ -60,6 +60,30 @@ void test_a_wing_follows_its_bent_arm() {
     CHECK(nearest < 0.06, "the panel passes the elbow at %.3f m", nearest);
 }
 
+/* On a coarse limb every round carries weights a whole triangle further. */
+void test_a_part_says_how_far_its_weights_run() {
+    const auto pull_of_the_arm = [](const char *soften) {
+        daijson::Document doc;
+        Recipe recipe;
+        std::vector<Piece> pieces;
+        Model out;
+        std::string err;
+        double most = -1;
+        if (!parse(doc, std::string("{") + kWing + R"(,"materials":{"m":{"gradient":[[1,1,1]]}},"parts":[{"name":"limb","material":"m",
+            "bind":["arm_l","elbow_l"],)" + soften + R"("shape":{"type":"sdf","cell":0.05,"nodes":[
+                {"shape":"capsule","a":"arm_l","b":"elbow_l","radius":0.05},{"shape":"capsule","a":"elbow_l","b":"wrist_l","radius":0.05}]}}]})")) return most;
+        const bool ok = read_recipe(*doc.root(), "", recipe, &err) && build_pieces(recipe, pieces, &err) && assemble(recipe, pieces, out, &err);
+        CHECK(ok, "%s", err.c_str());
+        if (!ok) return most;
+        const TriMesh &m = out.surfaces[0].mesh;
+        for (size_t i = 0; i < m.pos.size(); ++i)
+            if (m.pos[i].x > 1.1) most = std::fmax(most, weight_of(m.skin[i], recipe.skeleton.find("arm_l")));
+        return most;
+    };
+    const double usual = pull_of_the_arm(""), tight = pull_of_the_arm(R"("soften":1,)");
+    CHECK(tight >= 0 && tight < 0.5 * usual, "the upper arm pulls the forearm with %.4f, with one round %.4f", usual, tight);
+}
+
 void test_parts_follow_the_skin_they_touch() {
     TriMesh leader, part;
     leader.pos = { v3(0, 0, 0), v3(1, 0, 0), v3(0, 1, 0) };
@@ -74,6 +98,17 @@ void test_parts_follow_the_skin_they_touch() {
     CHECK(std::fabs(weight_of(part.skin[1], 1) - 0.5) < 1e-3 && std::fabs(weight_of(part.skin[1], 2) - 0.5) < 1e-3,
           "half way between two joints the weights are %.3f and %.3f", weight_of(part.skin[1], 1), weight_of(part.skin[1], 2));
     CHECK(weight_of(part.skin[2], 3) > 0.999, "a vertex out of reach was pulled along");
+}
+
+void test_a_tuft_moves_as_a_whole() {
+    TriMesh tufts;
+    for (int i = 0; i < 8; ++i) tufts.pos.push_back(v3(i, i % 2, 0));
+    tufts.idx = { 2, 1, 0, 1, 2, 3, 4, 5, 6, 7, 6, 5 };
+    bind_rigid(tufts, 0);
+    for (int i = 0; i < 8; ++i) tufts.skin[i].joint[0] = static_cast<uint8_t>(i);
+    stiffen_bodies(tufts);
+    for (int i = 0; i < 8; ++i)
+        CHECK(tufts.skin[i].joint[0] == (i < 4 ? 0 : 4), "vertex %d follows joint %d", i, tufts.skin[i].joint[0]);
 }
 
 bool model(const std::string &clip, Model &out, std::string *err) {
@@ -114,9 +149,71 @@ void test_a_cycle_of_steps() {
     CHECK(jump < 5, "between two keys it jumps %.2f degrees", jump);
 }
 
+const Track *move_of(const Model &m, const char *joint) {
+    const int index = m.skeleton.find(joint);
+    for (const Track &t : m.clips[0].tracks)
+        if (t.joint == index && !t.rotation) return &t;
+    return nullptr;
+}
+
+/* The skeleton's own joints, so that a wrong offset cannot hide in the rest position. */
+void test_a_joint_moves_through_poses() {
+    Model m;
+    std::string err;
+    CHECK(model(R"({"name":"lift","duration":1,"tracks":[
+        {"joint":"elbow_l","move":{"cycle":[[0,0,0,0],[0.5,0.1,0.2,-0.3]]}}]})", m, &err), "%s", err.c_str());
+    if (m.clips.empty()) return;
+    const Track *left = move_of(m, "elbow_l"), *right = move_of(m, "elbow_r");
+    CHECK(left && right, "a track is missing");
+    if (!left || !right) return;
+    const size_t half = left->times.size() / 2;
+    const float *there = &left->values[half * 3], *twin = &right->values[half * 3];
+    CHECK(std::fabs(left->values[0] - 0.8f) < 1e-5 && std::fabs(left->values[1] - 0.5f) < 1e-5, "it does not start at rest");
+    CHECK(std::fabs(there[0] - 0.9f) < 1e-5 && std::fabs(there[1] - 0.7f) < 1e-5 && std::fabs(there[2] + 0.3f) < 1e-5,
+          "half way it is at %.3f %.3f %.3f", there[0], there[1], there[2]);
+    CHECK(std::fabs(twin[0] + there[0]) < 1e-5 && std::fabs(twin[1] - there[1]) < 1e-5, "the twin is no mirror image");
+}
+
+/* A larger copy of a figure: skin, bones and steps grow together. */
+/* A fall ends where it ends: keys are not joined back to the first pose. */
+void test_a_joint_moves_once() {
+    Model m;
+    std::string err;
+    CHECK(model(R"({"name":"c","duration":2,"tracks":[{"joint":"arm_l","move":{"keys":[[0,0,0,0],[1.5,0.1,-0.4,0]]}}]})", m, &err), "%s", err.c_str());
+    const Track *left = move_of(m, "arm_l"), *right = move_of(m, "arm_r");
+    CHECK(left && right && left->times.size() == 2 && right->times.size() == 2, "wrong number of keys");
+    if (!left || !right) return;
+    CHECK(std::fabs(left->values[4] - left->values[1] + 0.4) < 1e-5, "the arm did not stay down");
+    CHECK(std::fabs(right->values[3] - right->values[0] + 0.1) < 1e-5, "the twin is not mirrored");
+}
+
+void test_a_scaled_model_keeps_its_proportions() {
+    const std::string recipe = std::string(kWing) + R"(,"materials":{"m":{"gradient":[[1,1,1]]}},"lods":[0.5],
+        "parts":[{"name":"body","material":"m","shape":{"type":"body"}}],
+        "clips":[{"name":"c","duration":1,"tracks":[{"joint":"elbow_l","move":{"cycle":[[0,0,0,0],[0.5,0,0.2,0]]}},
+            {"joint":"root","move":{"cycle":[[0,0,0,0],[0.5,0.1,0,0]]}}]}]})";
+    daijson::Document small_doc, large_doc;
+    Model small, large;
+    std::string err;
+    if (!parse(small_doc, "{" + recipe) || !parse(large_doc, "{\"scale\":2,\"raise\":0.5," + recipe)) return;
+    CHECK(build_model(*small_doc.root(), "", small, &err) && build_model(*large_doc.root(), "", large, &err), "%s", err.c_str());
+    if (small.surfaces.empty() || large.surfaces.empty()) return;
+    const auto twice = [](const TriMesh &a, const TriMesh &b) {
+        return a.pos.size() == b.pos.size() && length(sub(mul(add(a.pos.back(), v3(0, 0.5, 0)), 2), b.pos.back())) < 1e-9;
+    };
+    CHECK(twice(small.surfaces[0].mesh, large.surfaces[0].mesh), "the skin did not grow");
+    CHECK(twice(small.lods[0].surfaces[0].mesh, large.lods[0].surfaces[0].mesh), "its coarser level did not grow");
+    CHECK(std::fabs(large.skeleton.joints[1].pos.y - 2 * (small.skeleton.joints[1].pos.y + 0.5)) < 1e-9, "the bones did not grow");
+    const Track *a = move_of(small, "elbow_l"), *b = move_of(large, "elbow_l");
+    CHECK(a && b && std::fabs(2 * a->values[1] - b->values[1]) < 1e-5, "the motion did not grow");
+    a = move_of(small, "root"), b = move_of(large, "root");
+    CHECK(a && b && std::fabs(2 * (a->values[1] + 0.5) - b->values[1]) < 1e-5, "the first joint falls back in motion");
+}
+
 void test_broken_motion_is_refused() {
     const char *clips[] = {
         R"({"name":"c","tracks":[{"joint":"arm_l","cycle":[[0,1,0,0]]}]})",
+        R"({"name":"c","tracks":[{"joint":"arm_l","move":{"cycle":[[0,1,0,0]]}}]})",
         R"({"name":"c","tracks":[{"joint":"arm_l","cycle":[[0.5,1,0,0],[0.2,1,0,0]]}]})",
         R"({"name":"c","tracks":[{"joint":"arm_l","cycle":[[0,1,0,0],[1,1,0,0]]}]})",
     };
@@ -137,8 +234,13 @@ void test_broken_motion_is_refused() {
 
 int main() {
     test_a_wing_follows_its_bent_arm();
+    test_a_part_says_how_far_its_weights_run();
     test_parts_follow_the_skin_they_touch();
+    test_a_tuft_moves_as_a_whole();
     test_a_cycle_of_steps();
+    test_a_joint_moves_through_poses();
+    test_a_joint_moves_once();
+    test_a_scaled_model_keeps_its_proportions();
     test_broken_motion_is_refused();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

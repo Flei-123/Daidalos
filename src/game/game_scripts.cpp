@@ -3,15 +3,12 @@
 #include "script_params.hpp"
 
 #include "dai_prelude.h"
-#include "dai_store_host.inl"
 
 #include <cstdlib>
 #include <cstring>
 
 namespace daigame {
 namespace {
-
-dai_store_dir g_store_dir;
 
 char *include_read(const char *path, size_t *len, void *) {
     const std::string vpath = std::string("assets/") + path;
@@ -36,9 +33,7 @@ void bind_hosts(dai_script *s) {
     dai_script_bind_fx(s, fx_host());
     dai_script_bind_game(s, game_host());
     dai_script_bind_include(s, &g_include_host);
-    g_store_dir.dir = state().save_dir;
-    const dai_script_store_host store = dai_store_dir_host(&g_store_dir);
-    dai_script_bind_store(s, &store);
+    bind_store(s);
 }
 
 // Math.random and Date.now are the two ways a behaviour can differ between two
@@ -155,7 +150,7 @@ void record_script_error(const std::string &script, const char *phase,
     State &g = state();
     for (const ScriptError &e : g.errors)
         if (e.script == script && e.phase == phase && e.message == message) return;
-    ScriptError e{ dai_current_tick(g.world), script, phase, message, std::string(), 0 };
+    ScriptError e{ run_tick(), script, phase, message, std::string(), 0 };
     locate(message, &e.file, &e.line);
     g.errors.push_back(e);
     // "script x.js: ..." / "script x.js init: ..." is what the checks grep for.
@@ -174,9 +169,11 @@ void start_scripts() {
 
 void run_scripts(double dt) {
     State &g = state();
-    const double time_ms = (double)dai_current_tick(g.world) * 1000.0 /
+    const double time_ms = (double)run_tick() * 1000.0 /
                            (g.boot.tick_hz > 0 ? g.boot.tick_hz : 60);
     for (size_t i = 0; i < g.scripts.size(); ++i) {
+        // A destroyed node has no behaviour left, even if it destroyed itself.
+        if (!dai_doc_valid(g.doc, g.scripts[i].node)) continue;
         char err[512] = { 0 };
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.

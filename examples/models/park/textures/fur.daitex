@@ -1,0 +1,23 @@
+{
+  "daitex": 1,
+  "name": "Short fur, undyed: strands along v, in clumps",
+  "resolution": 1024,
+  "seed": 17,
+  "tiling_m": 0.24,
+  "relief_m": 0.005,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 3 } },
+    { "id": "strands", "type": "noise", "kind": "perlin", "params": { "cells": 120, "cells_y": 9, "octaves": 3, "gain": 0.6, "seed": 2 } },
+    { "id": "clumps", "type": "noise", "kind": "ridged", "params": { "cells": 26, "cells_y": 6, "octaves": 3, "gain": 0.5, "seed": 3 } },
+    { "id": "strands_bent", "type": "warp", "in": "strands", "in_b": "bend", "params": { "strength": 0.06 } },
+    { "id": "clumps_bent", "type": "warp", "in": "clumps", "in_b": "bend", "params": { "strength": 0.06 } },
+    { "id": "height", "type": "mix", "in": "strands_bent", "in_b": "clumps_bent", "params": { "factor": 0.45 } },
+    { "id": "colour", "type": "colorramp", "in": "height", "stops": [
+      { "t": 0.2, "rgb": [ 0.40, 0.38, 0.36 ] },
+      { "t": 0.5, "rgb": [ 0.80, 0.79, 0.77 ] },
+      { "t": 0.75, "rgb": [ 1.0, 1.0, 1.0 ] } ] }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.95, "height": "height" }
+}

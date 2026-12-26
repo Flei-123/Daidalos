@@ -13,16 +13,24 @@ import tempfile
 import zlib
 
 from agent_area_lamp import area_lamp_checks
+from agent_bot import bot_checks
+from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
+from agent_gamepad import gamepad_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
 from agent_screens import screen_checks
+from agent_nav import nav_checks
+from agent_rays import rays_checks
+from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
+from agent_texts import text_checks
 from agent_tools import tool_checks
+from agent_use import use_checks
 from agent_vehicle import vehicle_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -369,7 +377,15 @@ def main():
         fire_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
         tool_checks(dai, check, tmp)
+        text_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
+        rays_checks(dai, check, tmp)
+        nav_checks(dai, check, tmp)
+        enemy_checks(dai, check, tmp)
+        use_checks(dai, check, tmp)
+        scene_change_checks(dai, check, tmp)
+        gamepad_checks(dai, check, tmp)
+        bot_checks(dai, check, tmp, DAI)
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)

@@ -68,7 +68,10 @@ void look_for_emitters() {
     g.emitters_seen_among = dai_doc_count(g.doc);
     for (dai_node n : all_nodes(g.doc)) {
         dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) != DAI_OK || !emits(r)) continue;
+        if (dai_doc_get(g.doc, n, &r) != DAI_OK) continue;
+        // also what is still switched off, or the game stands still when it comes on
+        if (r.emitter && g.renderer) dai_render_particles_expect(g.renderer, blend_of(r.emitter_look));
+        if (!emits(r)) continue;
         const auto known = [n](const WornEmitter &e) { return e.node == n; };
         if (std::any_of(g.emitters.begin(), g.emitters.end(), known)) continue;
         const dai_emitter_desc desc = describe(n, r);

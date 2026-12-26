@@ -57,7 +57,7 @@ void apply_postfx() {
     const bool wanted = g.fx_on || (look.enabled && named);
     fx.enabled = wanted ? 1 : 0;
     // grain is seeded per tick, so a picture at a time is always the same one
-    fx.frame_index = g.fx.frame_index + (uint32_t)dai_current_tick(g.world);
+    fx.frame_index = g.fx.frame_index + (uint32_t)run_tick();
     dai_render_postfx(g.renderer, wanted ? &fx : nullptr);
 }
 

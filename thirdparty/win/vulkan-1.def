@@ -12,6 +12,7 @@ vkAllocateMemory
 vkBeginCommandBuffer
 vkBindBufferMemory
 vkBindImageMemory
+vkCmdBeginQuery
 vkCmdBeginRendering
 vkCmdBindDescriptorSets
 vkCmdBindIndexBuffer
@@ -22,6 +23,7 @@ vkCmdCopyBufferToImage
 vkCmdCopyImageToBuffer
 vkCmdDraw
 vkCmdDrawIndexed
+vkCmdEndQuery
 vkCmdEndRendering
 vkCmdPipelineBarrier2
 vkCmdPushConstants

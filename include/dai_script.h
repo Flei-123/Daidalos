@@ -334,10 +334,14 @@ DAI_API void dai_script_bind_fx(dai_script *s, const dai_script_fx_host *host);
 
 /* Everything a behaviour asks of the running game (save, win, hit stop, shake,
  * particles), as the one native `__game(name, text, ...numbers)`. The object
- * scripts use, `game`, is built on it in the prelude. */
+ * scripts use, `game`, is built on it in the prelude. Calls with more than one
+ * number to answer go through `__game_list`, which returns an array or null. */
 typedef struct dai_script_game_host {
     double (*call)(const char *name, const char *text, const double *values, int count, void *user);
     void *user;
+    /* May be null. The array stays the host's and is read before the next call. */
+    const double *(*list)(const char *name, const char *text, const double *values, int count,
+                          int *size, void *user);
 } dai_script_game_host;
 DAI_API void dai_script_bind_game(dai_script *s, const dai_script_game_host *host);
 
@@ -380,6 +384,8 @@ typedef struct dai_script_include_host {
 } dai_script_include_host;
 DAI_API void dai_script_bind_include(dai_script *s, const dai_script_include_host *host);
 
+/* read fills at most `cap` bytes and returns the length of the whole value,
+ * which may be more than that; -1 for a key that is not there. */
 typedef struct dai_script_store_host {
     int  (*read)(const char *key, char *out, size_t cap, void *user);
     int  (*write)(const char *key, const char *value, size_t len, void *user);

@@ -101,6 +101,23 @@ void check_shadow(Stage &s) {
     CHECK(std::fabs(sparks - plain) < 0.02 * plain, "sparks throw a shadow: %f of %f", sparks, plain);
 }
 
+// In a renderer of its own, where nothing has been computed yet.
+void check_expected_is_the_same() {
+    Picture drawn[2];
+    for (int expected = 0; expected < 2; ++expected) {
+        Stage s;
+        if (!s.open()) return;
+        s.look({ 0, 0, 5 }, { 0, 0, 0 });
+        s.lamps = { dai_light_point({ -3, 0, 1 }, WHITE, 30, 20) };
+        for (int again = 0; again < 2 * expected; ++again)
+            for (int blend : { DAI_BLEND_SMOKE, DAI_BLEND_FLAME, DAI_BLEND_ADD }) dai_render_particles_expect(s.r, blend);
+        show(s, { puff({ -1, 0, 0 }, 2, DAI_BLEND_SMOKE), puff({ 1, 0, 0 }, 2, DAI_BLEND_FLAME) });
+        drawn[expected] = s.draw(1);
+        dai_render_destroy(s.r);
+    }
+    CHECK(greatest_difference(drawn[0], drawn[1]) == 0, "expected particles look different");
+}
+
 int floor_below(void *, dai_vec3 from, dai_vec3 direction, float distance, dai_vec3 *point, dai_vec3 *normal) {
     if (direction.y >= 0) return 0;
     const float t = -from.y / direction.y;
@@ -167,5 +184,6 @@ int main() {
     check_soft_edge(s);
     check_shadow(s);
     dai_render_destroy(s.r);
+    check_expected_is_the_same();
     return finish("test_smoke");
 }

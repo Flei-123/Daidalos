@@ -47,8 +47,8 @@ X11_LIB=""
 # loud rather than discovered in an empty picture.
 SCRIPT_LIB=""
 SCRIPT_DEF=""
-if [ -f extern/quickjs/libquickjs.a ] && [ -f build/dai_script.o ]; then
-    SCRIPT_LIB="build/dai_script.o extern/quickjs/libquickjs.a"
+if [ -f extern/quickjs/libquickjs.a ] && [ -f build/libdaidalos_script.a ]; then
+    SCRIPT_LIB="build/libdaidalos_script.a extern/quickjs/libquickjs.a"
     SCRIPT_DEF="-DDAI_WITH_SCRIPT"
 else
     echo "modeling_shot: no script runtime (extern/quickjs) - the bridge will refuse eval"

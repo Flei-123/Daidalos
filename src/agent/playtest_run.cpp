@@ -66,7 +66,7 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
     result = probe.load_budget(setup.ref);
     if (!result.ok) return result;
 
-    PlaytestBot bot(style, setup.seed);
+    PlaytestBot bot(style, setup.seed, setup.goals);
     StuckWatch watch;
     std::set<std::string> reported;
     for (uint64_t frame = 0; frame < setup.max_ticks; ++frame) {
@@ -74,10 +74,16 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
         bot.act();
         daigame::step();
         report_errors(style, findings);
-        if (watch.check(frame, bot.moving())) {
+        if (!bot.problem().empty()) {
+            findings.add("unreachable", style, bot.problem());
+            break;
+        }
+        if (bot.planner().done()) break;
+        if (watch.check(frame, bot.walking())) {
             bot.unstick();
             if (style == PlayStyle::GOAL && watch.windows() == STUCK_REPORT_AFTER)
-                findings.add("stuck", style, "the player does not get away from this spot");
+                findings.add("stuck", style, "the player does not get away from this spot" +
+                             (bot.heading_for().empty() ? "" : ", heading for '" + bot.heading_for() + "'"));
         }
         if (!probe.has_budget() || frame % PICTURE_EVERY || !probe.frame()) continue;
         for (const std::string &line : probe.over())
@@ -89,8 +95,13 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
     out->reason = goal.reason;
     out->progress = goal.progress;
     out->ticks = current_tick();
-    out->knows_goal = goal.player != DAI_INVALID_NODE && goal.objective != DAI_INVALID_NODE;
-    if (style == PlayStyle::GOAL && goal.outcome != daigame::Outcome::WON && out->knows_goal)
+    out->knows_goal = goal.player != DAI_INVALID_NODE &&
+                      (!setup.goals.empty() || goal.objective != DAI_INVALID_NODE);
+    out->goals_reached = bot.planner().reached();
+    out->goals_done = style == PlayStyle::GOAL && bot.planner().done();
+    const bool succeeded = goal.outcome == daigame::Outcome::WON ||
+                           (out->goals_done && goal.outcome != daigame::Outcome::LOST);
+    if (style == PlayStyle::GOAL && !succeeded && out->knows_goal && bot.problem().empty())
         findings.add("too_hard", style, goal.outcome == daigame::Outcome::LOST
                          ? "the bot heading for the objective loses: " + goal.reason
                          : "the bot heading for the objective never wins");

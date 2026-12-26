@@ -612,6 +612,9 @@ DAI_API dai_node   dai_doc_add(dai_doc *d, const dai_node_desc *desc);
 /* Removes the node and every descendant. Undoable, ids come back unchanged. */
 DAI_API dai_result dai_doc_remove(dai_doc *d, dai_node n);
 DAI_API dai_result dai_doc_get(const dai_doc *d, dai_node n, dai_node_desc *out);
+/* The record itself, for reading a field every tick without copying kilobytes.
+ * NULL for an unknown node; valid until the document changes. */
+DAI_API const dai_node_desc *dai_doc_peek(const dai_doc *d, dai_node n);
 DAI_API dai_result dai_doc_set(dai_doc *d, dai_node n, const dai_node_desc *desc);
 DAI_API int        dai_doc_valid(const dai_doc *d, dai_node n);
 DAI_API uint32_t   dai_doc_count(const dai_doc *d);

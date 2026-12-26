@@ -27,8 +27,10 @@ nothing.
 **A recording** (a file) on a material is `video` in a film, see docs/FILM.md.
 
 **Cost.** A picture is the scene drawn once more, smaller: shadows, depth, light. It is
-only taken when it is due and its screen is in the picture, faces the camera and is more
-than a few pixels large; a wall in front of it does not count. Screens with the same
+only taken when it is due and its screen is in the picture, faces the camera, is more
+than a few pixels large and not behind something else. The last is known from the frame
+before: a screen that comes out from behind a wall shows its old picture for a frame or two,
+in the game only, never in a film or a shot. Screens with the same
 source, size and background and without an interface share one picture, however many there
 are. `dai perf` counts them (`screen_pictures`) and lists their time as the pass `screens`.
 Cheaper: a lower `fps`, then fewer pixels.

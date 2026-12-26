@@ -91,6 +91,8 @@ bool read_binding(const Json &part, const Skeleton &sk, Piece &piece, std::strin
     const Json *leaders = part.get("follow");
     for (size_t i = 0; leaders && i < leaders->size(); ++i) piece.follow.push_back(leaders->at(i)->string());
     piece.reach = number(part, "reach", piece.reach);
+    piece.soften = std::max(0, integer(part, "soften", piece.soften));
+    piece.shades = flag(part, "shades", piece.shades);
     const Json *bind = part.get("bind");
     for (size_t i = 0; bind && i < bind->size(); ++i) {
         const std::string name = bind->at(i)->string();
@@ -126,14 +128,21 @@ bool place(TriMesh &m, const Json &shape, const Json &part, const Skeleton &sk, 
     return true;
 }
 
-bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, const Bvh *surface,
+/* What a shape rests on. */
+struct Below {
+    const Bvh     *surface = nullptr;    /* everything built so far */
+    const TriMesh *ground = nullptr;     /* the parts it names with "on" */
+};
+
+bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, const Below &below,
                  Piece &piece, std::string *err) {
     piece.part = text(part, "name", "part");
     const std::string material = text(shape, "material", text(part, "material", "default").c_str());
     auto found = recipe.materials.find(material);
     if (found == recipe.materials.end()) return fail(err, piece.part + ": unknown material " + material);
     piece.material = &found->second;
-    const ShapeContext ctx{ recipe.skeleton, surface, displacement_of(shape, part) };
+    piece.fur = text(shape, "type") == "fur";
+    const ShapeContext ctx{ recipe.skeleton, below.surface, below.ground, displacement_of(shape, part) };
     if (!build_shape(shape, ctx, piece.high, err)) return fail(err, piece.part + ": " + *err);
     if (piece.high.empty()) return fail(err, piece.part + ": the shape produced no triangles");
     if (!bind_single_joint(part, recipe.skeleton, piece.high, err)) return false;
@@ -147,7 +156,20 @@ bool build_piece(const Recipe &recipe, const Json &part, const Json &shape, cons
     return read_binding(part, recipe.skeleton, piece, err);
 }
 
-bool wants_surface(const Json &shape) { return flag(shape, "on_surface", false); }
+bool wants_surface(const Json &shape) { return shape.get("on") || flag(shape, "on_surface", false); }
+
+/* The skin of the earlier parts a shape names, twins included. */
+bool ground_of(const Json &shape, const std::vector<Piece> &earlier, TriMesh &out, std::string *err) {
+    const Json *names = shape.get("on");
+    for (size_t i = 0; names && i < names->size(); ++i) {
+        const std::string &name = names->at(i)->string();
+        const size_t before = out.idx.size();
+        for (const Piece &p : earlier)
+            if (p.part == name) append(out, p.high);
+        if (out.idx.size() == before) return fail(err, "on: no earlier part is named " + name);
+    }
+    return true;
+}
 
 } // namespace
 
@@ -163,8 +185,10 @@ bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *er
             if (!shape) return fail(err, "part " + text(part, "name") + " has no shape");
             std::unique_ptr<Bvh> surface;
             if (wants_surface(*shape) && !so_far.empty()) surface.reset(new Bvh(so_far));
+            TriMesh ground;
+            if (!ground_of(*shape, out, ground, err)) return false;
             Piece piece;
-            if (!build_piece(recipe, part, *shape, surface.get(), piece, err)) return false;
+            if (!build_piece(recipe, part, *shape, { surface.get(), &ground }, piece, err)) return false;
             append(so_far, piece.high);
             out.push_back(std::move(piece));
         }

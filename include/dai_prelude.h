@@ -353,10 +353,16 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         load: function (slot) { call("load", slot || "quick"); },
         hasSave: function (slot) { return call("has", slot || "quick") === 1; },
         restart: function () { call("restart"); },
+        changeScene: function (path, opts) {
+            if (typeof store !== "undefined") store.set("run-spawn", (opts && opts.spawn) || "");
+            call("scene", path);
+        },
+        scene: function () { return typeof store === "undefined" ? null : store.get("run-scene"); },
+        spawn: function () { return typeof store === "undefined" ? null : store.get("run-spawn") || null; },
         win: function (reason) { call("win", reason || ""); },
         lose: function (reason) { call("lose", reason || ""); },
         progress: function (value) { call("progress", "", value); },
-        player: function (node, controls) { call("player", controls || "walk", id(node)); },
+        player: function (node, controls, facing) { call("player", controls || "walk", id(node), facing || 0); },
         objective: function (node) { call("objective", "", id(node)); },
         freeze: function (ticks) { call("freeze", "", ticks); },
         shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
@@ -366,11 +372,18 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     };
 })();
 )JS"
+// Engine globals that are pure JavaScript over __game/__game_list.
+#include "script/physics.inl"
+#include "script/nav.inl"
+#include "script/pad.inl"
 // The kit parts, core first.
 #include "kit/core.inl"
 #include "kit/motion.inl"
 #include "kit/camera.inl"
-#include "kit/enemy.inl"
+#include "kit/creatures.inl"
+#include "kit/inventory.inl"
+#include "kit/use.inl"
+#include "kit/things.inl"
 #include "kit/feel.inl"
 #include "kit/menu.inl"
 ;

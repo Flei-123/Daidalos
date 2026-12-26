@@ -172,9 +172,9 @@ typedef struct dai_boot_config {
     int   max_bodies;
     int   physics_backend;          /* dai_physics_backend                  */
     float gravity[3];
-    /* Which Strings/<code>.daistr the game starts in. "" = no table, and
-     * then a Text component shows whatever it holds - which is exactly what
-     * a project with no translations wants. */
+    /* Which Strings/<code>.daistr the game starts in. "" = the first table
+     * there is, as in the editor's preview; without any, a Text component
+     * shows whatever it holds. */
     char  language[16];
     /* The Aulos sound bank, archive/project relative (e.g.
      * "assets/audio/game.json"). "" = the game runs silent, which is what a
@@ -189,6 +189,11 @@ DAI_API size_t     dai_boot_config_write(const dai_boot_config *c, char *buf, si
 /* Unknown keys are skipped, like project settings and unlike scenes: a newer
  * exporter writing one more line must not stop an older runtime. */
 DAI_API dai_result dai_boot_config_parse(const char *text, size_t len, dai_boot_config *out);
+/* What a project starts with, taken from its settings; the defaults for NULL.
+ * The exporter packs it and a run from the project folder uses it directly, so
+ * both play the same game. Implemented in src/dai_export.cpp. */
+struct dai_project;
+DAI_API dai_boot_config dai_project_boot_config(struct dai_project *project);
 
 /* ---- writing archives ---------------------------------------------------
  *

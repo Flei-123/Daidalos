@@ -117,7 +117,7 @@ Result apply_effects(const Args &args) {
     return Result::fail(code::BAD_PARAM, error + " (names: docs/RENDERING.md)");
 }
 
-uint64_t current_tick() { return dai_current_tick(daigame::world()); }
+uint64_t current_tick() { return daigame::run_tick(); }
 
 Json goal_json() {
     const daigame::Goal &goal = daigame::goal();

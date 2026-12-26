@@ -129,6 +129,12 @@ private:
     }
 };
 
+inline double greatest_difference(const Picture &a, const Picture &b) {
+    double most = 0;
+    for (size_t i = 0; i < a.px.size(); ++i) most = std::max(most, std::fabs(a.px[i] - b.px[i]));
+    return most;
+}
+
 // Pixels in which a value climbs from a quarter to three quarters of its way.
 inline double edge_width(const std::vector<double> &line) {
     double low = 1e9, high = -1e9;

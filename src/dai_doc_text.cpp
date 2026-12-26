@@ -687,6 +687,7 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
 
     dai_doc_clear(d);
     d->nodes = std::move(parsed);
+    structure_changed(d);
     d->next_id = next_id;
     for (auto &kv : d->nodes) kv.second.rev = ++d->rev_counter;
     d->revision++;

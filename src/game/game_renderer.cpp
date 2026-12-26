@@ -102,7 +102,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_effects();
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
-    refresh_screens(shaken, alpha, n);
+    refresh_screens(shaken, alpha, n, still);
     draw_particles(shaken, alpha);
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));

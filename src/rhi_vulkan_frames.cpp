@@ -57,6 +57,7 @@ bool create_slot(dai_renderer *r, FrameSlot *s) {
         vkCreateFence(r->dev, &fci, nullptr, &s->fence) != VK_SUCCESS ||
         vkAllocateDescriptorSets(r->dev, &dsa, &s->dset) != VK_SUCCESS || !create_buffers(r, s)) return false;
     vk_timing_create(r, &s->timer);
+    vk_sight_create(r, &s->sight);
     write_buffers(r, *s);
     return true;
 }
@@ -66,6 +67,7 @@ void wait_for(dai_renderer *r, FrameSlot *s) {
     vkWaitForFences(r->dev, 1, &s->fence, VK_TRUE, UINT64_MAX);
     s->in_flight = false;
     vk_timing_collect(r, s->timer);
+    vk_sight_collect(r, s->sight);
 }
 
 } // namespace
@@ -88,6 +90,7 @@ void vk_frames_destroy(dai_renderer *r) {
         for (GpuBuffer *b : { &s.ubo, &s.joints, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines })
             vk_free_buffer(r, b);
         vk_timing_destroy(r, &s.timer);
+        vk_sight_destroy(r, &s.sight);
         if (s.fence) vkDestroyFence(r->dev, s.fence, nullptr);
     }
     if (r->dpool) vkDestroyDescriptorPool(r->dev, r->dpool, nullptr);
@@ -119,6 +122,7 @@ void vk_frame_begin(dai_renderer *r) {
     VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     d.memoryBarrierCount = 1; d.pMemoryBarriers = &all;
     vkCmdPipelineBarrier2(r->cmd, &d);
+    vk_sight_begin(r);
     vk_timing_begin(r);     // behind the barrier, or the frame before would count as well
 }
 

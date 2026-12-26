@@ -12,6 +12,7 @@
 //   * this file contains NO physics library type. Look for a Talos include
 //     here: there is none, and there must never be one.
 
+#include "dai_query.h"
 #include "dai_world.hpp"
 
 #include <chrono>
@@ -57,6 +58,7 @@ bool spawn(dai_world *w, uint32_t slot) {
     BodySlot &s = w->slots[slot];
     if (!w->phys->create_body(slot, s.desc, s.parts)) return false;
     s.alive = true;
+    w->slot_end = std::max(w->slot_end, slot + 1);
     w->phys->get_transform(slot, s.cur_pos, s.cur_rot);
     s.spawn_pos = s.cur_pos;          // see BodySlot::spawn_pos
     s.prev_pos = s.cur_pos;
@@ -141,7 +143,7 @@ void save_snapshot(dai_world *w) {
     Snapshot &s = w->snaps[w->tick % w->snap_ring];
     w->phys->save_state(s.physics);
     s.tuning.clear();
-    for (uint32_t i = 0; i < w->slots.size(); ++i)
+    for (uint32_t i = 0; i < w->slot_end; ++i)
         if (w->slots[i].alive)
             s.tuning.push_back({ i, surface_of(w->slots[i].desc), w->slots[i].desc.torque });
     s.drive.clear();
@@ -218,7 +220,7 @@ dai_result dai_create(const dai_config *cfg_in, dai_world **out) {
 void dai_destroy(dai_world *w) {
     if (!w) return;
     for (uint32_t i = 0; i < w->jslots.size(); ++i) if (w->jslots[i].alive) despawn_constraint(w, i);
-    for (uint32_t i = 0; i < w->slots.size(); ++i) if (w->slots[i].alive) despawn(w, i);
+    for (uint32_t i = 0; i < w->slot_end; ++i) if (w->slots[i].alive) despawn(w, i);
     if (w->audio_be) dai_audio_close(w->audio_be);
     delete w->phys;
     delete w;
@@ -241,6 +243,11 @@ dai_result dai_world_set_terrain(dai_world *w, const dai_terrain_shape *t) {
         full.friction_kinetic = surface.friction_kinetic;
         full.tire_grip = surface.tire_grip;
     }
+    w->terrain_heights.clear();
+    w->terrain = full;
+    w->terrain.heights = nullptr;
+    if (t) w->terrain_heights.assign(t->heights, t->heights + (size_t)t->samples * t->samples);
+    ++w->terrain_revision;
     if (w->phys->set_terrain(t ? &full : nullptr)) return DAI_OK;
     set_err(w, "terrain collision is not supported by this physics backend");
     return DAI_ERR_STATE;
@@ -590,10 +597,38 @@ dai_result dai_body_get(dai_world *w, dai_body b, dai_transform *out) {
 
 // ---- queries --------------------------------------------------------------
 
+namespace {
+
+struct RayQuery {
+    const dai_world *world;
+    const dai_ray_filter *filter;
+};
+
+bool ray_accepts(uint32_t slot, const void *user) {
+    const RayQuery *q = static_cast<const RayQuery *>(user);
+    if (slot >= q->world->slots.size() || !q->world->slots[slot].alive) return false;
+    const BodySlot &body = q->world->slots[slot];
+    if (q->filter->skip_sensors && body.desc.sensor) return false;
+    const dai_body id = pack(slot, body.generation);
+    for (uint32_t i = 0; i < q->filter->ignore_count; ++i)
+        if (q->filter->ignore[i] == id) return false;
+    return true;
+}
+
+}  // namespace
+
 int dai_raycast(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance, dai_ray_hit *out) {
+    return dai_raycast_filtered(w, from, dir, max_distance, nullptr, out);
+}
+
+int dai_raycast_filtered(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance,
+                         const dai_ray_filter *filter, dai_ray_hit *out) {
     if (!w || !out) return 0;
+    const RayQuery query{ w, filter };
+    RayFilter accept;
+    if (filter) accept = { &ray_accepts, &query };
     RayHit h;
-    if (!w->phys->raycast(from, dir, max_distance, h)) return 0;
+    if (!w->phys->raycast(from, dir, max_distance, accept, h)) return 0;
     out->distance = h.distance; out->point = h.point; out->normal = h.normal;
     out->body = (h.slot < w->slots.size() && w->slots[h.slot].alive)
               ? pack(h.slot, w->slots[h.slot].generation) : DAI_INVALID_BODY;
@@ -655,7 +690,7 @@ dai_result dai_step(dai_world *w) {
 
     w->phys->step(w->dt);
 
-    for (uint32_t i = 0; i < w->slots.size(); ++i)
+    for (uint32_t i = 0; i < w->slot_end; ++i)
         if (w->slots[i].alive) refresh_transform(w, i);
 
     w->tick++;
@@ -742,11 +777,11 @@ dai_result dai_world_save(dai_world *w, const char *path) {
     h.rng_state = w->rng.state;
     h.rng_inc = w->rng.inc;
     h.max_bodies = w->cfg.max_bodies;
-    for (const BodySlot &s : w->slots) if (s.alive) h.body_count++;
+    for (uint32_t i = 0; i < w->slot_end; ++i) if (w->slots[i].alive) h.body_count++;
     for (const JointSlot &j : w->jslots) if (j.alive) h.joint_count++;
     if (!wr_bytes(f, &h, sizeof(h))) { std::fclose(f); return DAI_ERR_FILE; }
 
-    for (uint32_t i = 0; i < w->slots.size(); ++i) {
+    for (uint32_t i = 0; i < w->slot_end; ++i) {
         const BodySlot &s = w->slots[i];
         if (!s.alive) continue;
         SavedBody b{};
@@ -846,7 +881,7 @@ dai_result dai_world_load(const dai_config *cfg, const char *path, dai_world **o
     w->tick = h.tick;
     w->rng.state = h.rng_state;
     w->rng.inc = h.rng_inc;
-    for (uint32_t i = 0; i < w->slots.size(); ++i)
+    for (uint32_t i = 0; i < w->slot_end; ++i)
         if (w->slots[i].alive) {
             w->phys->get_transform(i, w->slots[i].cur_pos, w->slots[i].cur_rot);
             w->slots[i].prev_pos = w->slots[i].cur_pos;
@@ -872,7 +907,7 @@ uint64_t dai_checksum(dai_world *w) {
     Checksum h;
     h.val(w->tick);
     h.val(w->rng.state); h.val(w->rng.inc);
-    for (uint32_t i = 0; i < w->slots.size(); ++i) {
+    for (uint32_t i = 0; i < w->slot_end; ++i) {
         const BodySlot &s = w->slots[i];
         if (!s.alive) continue;
         dai_vec3 p, lv, av; dai_quat q;
@@ -921,7 +956,7 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
     // 1b. restore the SET of bodies to what it was at the start of `target`.
     //    Undo destroys first, then undo creates, so a body that was created
     //    and destroyed inside the window ends up gone.
-    for (uint32_t i = 0; i < w->slots.size(); ++i) {
+    for (uint32_t i = 0; i < w->slot_end; ++i) {
         BodySlot &sl = w->slots[i];
         if (!sl.alive && sl.destroyed_tick != UINT64_MAX && sl.destroyed_tick >= target && sl.created_tick < target) {
             sl.destroyed_tick = UINT64_MAX;
@@ -929,7 +964,7 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
             if (spawn(w, i)) w->live_bodies++;
         }
     }
-    for (uint32_t i = 0; i < w->slots.size(); ++i) {
+    for (uint32_t i = 0; i < w->slot_end; ++i) {
         BodySlot &sl = w->slots[i];
         if (sl.alive && sl.created_tick >= target) { despawn(w, i); w->live_bodies--; }
     }
@@ -960,7 +995,7 @@ static dai_result restore_to(dai_world *w, dai_tick target) {
     w->rng  = s.rng;
     w->tick = target;
 
-    for (uint32_t i = 0; i < w->slots.size(); ++i)
+    for (uint32_t i = 0; i < w->slot_end; ++i)
         if (w->slots[i].alive) {
             w->phys->get_transform(i, w->slots[i].cur_pos, w->slots[i].cur_rot);
             w->slots[i].prev_pos = w->slots[i].cur_pos;
@@ -1027,7 +1062,7 @@ uint32_t dai_get_transforms(dai_world *w, dai_transform *out, uint32_t max, floa
     if (alpha < 0.0f) alpha = 0.0f;
     if (alpha > 1.0f) alpha = 1.0f;
     uint32_t n = 0;
-    for (uint32_t i = 0; i < w->slots.size() && n < max; ++i) {
+    for (uint32_t i = 0; i < w->slot_end && n < max; ++i) {
         const BodySlot &s = w->slots[i];
         if (!s.alive) continue;
         out[n].body = pack(i, s.generation);

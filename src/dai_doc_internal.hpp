@@ -33,6 +33,15 @@ struct Step {
     std::vector<Change> changes;
 };
 
+// Derived from the nodes, see dai_doc_outline.cpp. Whoever adds, removes,
+// renames or reparents a node calls structure_changed().
+struct Outline {
+    bool valid = false;
+    std::vector<dai_node> order;        // parents before children
+    std::unordered_map<dai_node, std::vector<dai_node>> children;
+    std::unordered_map<std::string, dai_node> first_named;
+};
+
 dai_quat qmul(dai_quat a, dai_quat b);
 dai_quat qconj(dai_quat q);
 dai_vec3 qrot(dai_quat q, dai_vec3 v);
@@ -51,12 +60,16 @@ struct dai_doc {
     std::unordered_set<dai_node>     tx_seen;
 
     std::vector<daidoc::Step> undo, redo;
+
+    mutable daidoc::Outline outline;
 };
 
 namespace daidoc {
 daidoc::Node       *find(dai_doc *d, dai_node n);
 const daidoc::Node *find(const dai_doc *d, dai_node n);
 void                touch(dai_doc *d, dai_node n);
+void                structure_changed(dai_doc *d);
+const std::vector<dai_node> &children_of(const dai_doc *d, dai_node parent);
 void                bump_subtree(dai_doc *d, dai_node n);
 bool                is_descendant(const dai_doc *d, dai_node candidate, dai_node of);
 void                apply_record(dai_doc *d, dai_node id, bool exists, const dai_node_desc &rec);

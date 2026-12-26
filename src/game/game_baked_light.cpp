@@ -116,7 +116,7 @@ size_t wear() {
 void apply_baked_light(bool entities_changed) {
     State &g = state();
     WornLight &baked = g.baked;
-    const std::string path = dailight::light_path(g.boot.scene);
+    const std::string path = dailight::light_path(g.scene_path);
     const bool first = baked.path != path;
     if (first) {
         release_baked_light();

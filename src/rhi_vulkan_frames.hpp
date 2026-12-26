@@ -39,6 +39,16 @@ struct GpuTimer {
     bool side_view = false;     // its time belongs to the frame that shows it
 };
 
+const uint32_t MAX_SIGHT_QUERIES = 64;
+
+// Whether anything is left of the displays a frame draws (src/rhi_vulkan_sight.cpp).
+struct SightQueries {
+    VkQueryPool pool = VK_NULL_HANDLE;
+    uint32_t displays[MAX_SIGHT_QUERIES] = {};      // dai_texture, one per query
+    uint32_t count = 0;
+    bool side_view = false;
+};
+
 // One is drawn while the next is prepared. A third would only add delay between
 // input and picture.
 const uint32_t FRAMES_IN_FLIGHT = 2;
@@ -51,6 +61,7 @@ struct FrameSlot {
     GpuBuffer ubo, joints, lights;                              // fixed size: `dset` points at them
     GpuBuffer instances, terrain, particles, ui_verts, lines;   // grow on demand
     GpuTimer timer;
+    SightQueries sight;
 };
 
 // Needs the device, the command pool, the layout of set 0 and the sun's maps.

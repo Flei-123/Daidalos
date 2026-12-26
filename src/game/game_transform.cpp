@@ -18,8 +18,8 @@ dai_vec3 rotate(dai_quat q, dai_vec3 v) {
 // play branch: the body is the truth for anything simulated, the document for
 // anything that is not (a camera, a marker, a pure graphics node).
 int live_transform(dai_node n, dai_vec3 *pos, dai_quat *rot) {
-    dai_node_desc rec{};
-    if (!state().doc || dai_doc_get(state().doc, n, &rec) != DAI_OK) return 0;
+    const dai_node_desc *rec = state().doc ? dai_doc_peek(state().doc, n) : nullptr;
+    if (!rec) return 0;
     dai_vec3 wp{}, ws{ 1, 1, 1 };
     dai_quat wr{ 0, 0, 0, 1 };
     dai_doc_world_transform(state().doc, n, &wp, &wr, &ws);
@@ -39,10 +39,9 @@ int live_transform(dai_node n, dai_vec3 *pos, dai_quat *rot) {
         // A collider centre offset puts the BODY somewhere the object is not.
         // Undone with the body's rotation, not the document's - the same fix
         // the editor needed.
-        if (rec.collider_center.x || rec.collider_center.y || rec.collider_center.z) {
-            dai_vec3 off = rotate(t.rotation, dai_vec3{ rec.collider_center.x * ws.x,
-                                                      rec.collider_center.y * ws.y,
-                                                      rec.collider_center.z * ws.z });
+        const dai_vec3 centre = rec->collider_center;
+        if (centre.x || centre.y || centre.z) {
+            dai_vec3 off = rotate(t.rotation, dai_vec3{ centre.x * ws.x, centre.y * ws.y, centre.z * ws.z });
             pos->x -= off.x; pos->y -= off.y; pos->z -= off.z;
         }
     }
@@ -98,6 +97,17 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
         }
     }
     dai_body_set_transform(state().world, b, t.position, t.rotation);
+}
+
+void bodies_under(dai_node node, std::vector<dai_body> *out) {
+    const State &g = state();
+    const dai_entity entity = g.sync ? dai_doc_sync_entity(g.sync, node) : 0;
+    const dai_body body = entity ? dai_scene_body(g.scene, entity) : 0;
+    if (body) out->push_back(body);
+    const uint32_t count = dai_doc_children(g.doc, node, nullptr, 0);
+    std::vector<dai_node> children(count);
+    if (count) dai_doc_children(g.doc, node, children.data(), count);
+    for (dai_node child : children) bodies_under(child, out);
 }
 
 }  // namespace daigame

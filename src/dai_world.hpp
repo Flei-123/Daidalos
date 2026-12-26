@@ -16,7 +16,15 @@ struct dai_world {
 
     dai::IPhysicsBackend *phys = nullptr;
 
+    // The terrain as last set, kept for queries the backend cannot answer.
+    std::vector<float> terrain_heights;
+    dai_terrain_shape  terrain{};           // .heights is not kept
+    uint64_t           terrain_revision = 0;
+
     std::vector<dai::BodySlot> slots;
+    // One past the highest slot that ever held a body. Slots are handed out from
+    // the bottom, so whoever visits all bodies stops here, not at max_bodies.
+    uint32_t                   slot_end = 0;
     uint32_t                   live_bodies = 0;
 
     // Joints and vehicles share these slots: both are constraints between

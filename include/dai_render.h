@@ -272,6 +272,9 @@ DAI_API dai_result dai_render_display_write(dai_renderer *r, dai_texture display
 /* Every material called `material` glows with the display's picture, also ones
  * created afterwards. display 0 gives them their own look back. */
 DAI_API void dai_render_material_show(dai_renderer *r, const char *material, dai_texture display);
+/* 1 = the newest frame the GPU has finished drew something that shows it, and all
+ * of that was behind something else. The answer is a frame or two old. */
+DAI_API int dai_render_display_hidden(dai_renderer *r, dai_texture display);
 /* What a loader knows about the surface a material covers: width / height of
  * the UV square on it. */
 DAI_API void dai_render_material_shape(dai_renderer *r, dai_material mat, float aspect);
@@ -455,6 +458,11 @@ DAI_API void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_
 /* Hands the renderer the particles for the NEXT dai_render_frame call. The
  * pointer is copied, not retained. Pass count 0 to clear. */
 DAI_API void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count);
+
+/* Smoke and flames wear pictures that take a second or two to compute. This starts
+ * it in the background, so call it while loading; the first frame with a particle of
+ * that DAI_BLEND_* waits for what is left. */
+DAI_API void dai_render_particles_expect(dai_renderer *r, int blend);
 
 /* World-space line list for the NEXT frame: `xyz_pairs` is vertex_count
  * positions (x,y,z interleaved), drawn as GL-style lines between consecutive

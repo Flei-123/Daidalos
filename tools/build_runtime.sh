@@ -73,16 +73,17 @@ build_linux() {
     INCLUDES="-Iinclude -Isrc -Isrc/game -Isrc/film $SCRIPT_INC"
     mkdir -p build/game build/agent
     rm -f build/libdaidalos_game.a build/game/*.o build/agent/*.o
-    # Globs: a new command module (src/agent/commands/*.cpp) needs no line here.
     . tools/parallel.sh
-    for f in src/game/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/light/*.cpp src/dai_hdr.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_script.cpp src/dai_json_write.cpp; do
-        J g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES -c "$f" -o "build/game/$(basename "$f" .cpp).o"
-    done
-    for f in src/agent/*.cpp src/agent/commands/*.cpp; do
-        J g++ $FLAGS $ARCH $SCRIPT_DEF $AUDIO_DEF $INCLUDES -Isrc/agent -c "$f" -o "build/agent/$(basename "$f" .cpp).o"
-    done
+    . tools/sources.sh
+    CXX=g++
+    OBJ_DIR=build/game OBJS=""
+    for group in game light hdr json_write; do compile $group $SCRIPT_DEF $INCLUDES; done
+    compile script $SCRIPT_DEF $INCLUDES -ffp-contract=off
+    GAME_OBJS=$OBJS
+    OBJ_DIR=build/agent OBJS=""
+    compile agent $SCRIPT_DEF $AUDIO_DEF $INCLUDES -Isrc/agent
     Jwait
-    ar rcs build/libdaidalos_game.a build/game/*.o
+    ar rcs build/libdaidalos_game.a $GAME_OBJS
 
     VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
             $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm"
@@ -93,7 +94,7 @@ build_linux() {
 
     # The agent tool. Objects, not an archive: command modules register
     # themselves from a static initialiser, which an archive would drop.
-    g++ -pthread build/agent/*.o build/libdaidalos_game.a $SCRIPT_LIB build/libdaidalos_model.a $VKLIBS -ldl -o build/dai
+    g++ -pthread $OBJS build/libdaidalos_game.a $SCRIPT_LIB build/libdaidalos_model.a $VKLIBS -ldl -o build/dai
     echo "   ok: build/dai"
 
     # The packer. No renderer, no physics: it reads directories and writes an
@@ -162,7 +163,7 @@ build_windows() {
     SCRIPT_INC=""
     QJS_WIN=${QJS_WIN:-extern/quickjs/libquickjs-win.a}
     if [ -f "$QJS_WIN" ]; then
-        # dai_script.o is already inside build_win.sh's libdaidalos.a; only the
+        # The script group is already inside build_win.sh's libdaidalos.a; only the
         # library itself has to come along.
         SCRIPT_OBJ="$QJS_WIN"
         SCRIPT_DEF="-DDAI_WITH_SCRIPT"
@@ -186,10 +187,14 @@ build_windows() {
     INCLUDES="-Iinclude -Isrc -Isrc/game -Isrc/film $SCRIPT_INC -I$VKINC"
     mkdir -p "$OUT/game"
     rm -f "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
-    for f in src/game/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/dai_vfs.cpp src/dai_export.cpp src/dai_json_write.cpp; do
-        $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -c "$f" -o "$OUT/game/$(basename "$f" .cpp).o"
-    done
-    x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
+    . tools/parallel.sh
+    . tools/sources.sh
+    FLAGS=$WFLAGS ARCH=""
+    OBJ_DIR=$OUT/game OBJS=""
+    compile game $SCRIPT_DEF $INCLUDES
+    compile json_write $SCRIPT_DEF $INCLUDES
+    Jwait
+    x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" $OBJS
     $CXX $WFLAGS $SCRIPT_DEF $INCLUDES \
         examples/runtime_main.cpp "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -mwindows \
         -o "$OUT/daidalos_runtime.exe"
@@ -200,10 +205,11 @@ build_windows() {
     # modules register themselves from a static initialiser.
     mkdir -p "$OUT/agent"
     rm -f "$OUT"/agent/*.o
-    for f in src/agent/*.cpp src/agent/commands/*.cpp src/assetlib/*.cpp; do
-        $CXX $WFLAGS $SCRIPT_DEF $INCLUDES -Isrc/agent -c "$f" -o "$OUT/agent/$(basename "$f" .cpp).o"
-    done
-    $CXX "$OUT"/agent/*.o "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -lpsapi -o "$OUT/dai.exe"
+    OBJ_DIR=$OUT/agent OBJS=""
+    compile agent $SCRIPT_DEF $INCLUDES -Isrc/agent
+    compile assetlib $SCRIPT_DEF $INCLUDES
+    Jwait
+    $CXX $OBJS "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -lpsapi -o "$OUT/dai.exe"
     echo "   ok: $OUT/dai.exe"
 
     # The packer runs on Windows too - it is what an editor there calls out to

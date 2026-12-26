@@ -5,6 +5,7 @@
 #define DAI_GAME_TIMELINE_HPP
 
 #include "dai_json_write.hpp"
+#include "gamepad.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -14,13 +15,16 @@
 namespace daigame {
 
 struct InputEvent {
-    enum Kind { KEY, MOUSE, EVAL };
+    enum Kind { KEY, MOUSE, EVAL, PAD };
     uint64_t tick = 0;
     Kind kind = KEY;
     std::string text;       // key name or code
     bool down = false;
     double dx = 0, dy = 0;
     int buttons = 0;
+    // PAD: what is analog on the gamepad; its buttons are KEY events.
+    bool connected = false;
+    float axes[PAD_AXIS_COUNT] = { 0 };
 };
 
 // Events before the cursor are applied, the ones behind it are the recorded

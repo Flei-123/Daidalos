@@ -23,7 +23,8 @@ bool restart(std::string *error) {
     unload_run();
     write_store(g.save_dir, g.store_origin);
     g.timeline.rewind();
-    if (!load_run(error)) return false;
+    g.tick_base = 0;
+    if (!load_run(g.boot.scene, error)) return false;
     finish_load();
     if (playing) begin_play();
     return true;
@@ -55,7 +56,7 @@ void restart_fresh() {
 void fast_forward(uint64_t tick) {
     State &g = state();
     g.run.replaying = true;
-    while (dai_current_tick(g.world) < tick) step();
+    while (run_tick() < tick) step();
     apply_due_inputs();
     g.run.replaying = false;
 }
@@ -92,12 +93,12 @@ std::string save_state() {
     daijson::Json events = daijson::Json::array();
     for (const InputEvent &event : g.timeline.events()) {
         // The recorded future of a rewound run is not part of this moment.
-        if (event.tick > dai_current_tick(g.world)) break;
+        if (event.tick > run_tick()) break;
         events.push(event_to_json(event));
     }
     daijson::Json out = daijson::Json::object();
     out.set("version", STATE_VERSION).set("scene", g.boot.scene).set("seed", g.options.seed)
-       .set("feel", g.options.feel).set("tick", (uint64_t)dai_current_tick(g.world))
+       .set("feel", g.options.feel).set("tick", (uint64_t)run_tick())
        .set("checksum", state_checksum()).set("store", store).set("events", events);
     return out.dump() + "\n";
 }
@@ -131,7 +132,7 @@ bool load_state(const std::string &text, LoadReport *report, std::string *error)
 }
 
 bool seek(uint64_t tick, std::string *error) {
-    if (tick < dai_current_tick(state().world) && !restart(error)) return false;
+    if (tick < run_tick() && !restart(error)) return false;
     fast_forward(tick);
     return true;
 }

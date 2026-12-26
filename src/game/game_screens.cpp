@@ -123,13 +123,16 @@ long long picture_number(const dai_node_desc &r, double seconds, const WornScree
     return (long long)std::floor(std::max(seconds, 0.0) * r.screen_fps + ROUNDING);
 }
 
-std::vector<Due> find_due(const Camera &camera, double seconds) {
+// A still has to show what its moment looks like, whatever was in sight before: only
+// a game may go by the frame it drew last.
+std::vector<Due> find_due(const Camera &camera, double seconds, bool still) {
     std::vector<Due> due;
     for (WornScreen &worn : state().screens) {
         dai_node_desc r{};
         if (dai_doc_get(state().doc, worn.node, &r) != DAI_OK) continue;
         const long long number = picture_number(r, seconds, worn);
         if (number == worn.shown || !seen(worn, camera)) continue;
+        if (!still && dai_render_display_hidden(state().renderer, worn.display)) continue;
         worn.shown = number;
         due.push_back(Due{ &worn, r, UiPicture() });
     }
@@ -187,11 +190,11 @@ void dress_screens() {
         if (!gone.key.empty()) take_off(&gone);
 }
 
-void refresh_screens(const Camera &camera, float alpha, uint32_t count) {
+void refresh_screens(const Camera &camera, float alpha, uint32_t count, bool still) {
     State &g = state();
     if (g.screens.empty() || g.screens_held) return;
     const double seconds = land_seconds(since_tick(alpha));
-    std::vector<Due> due = find_due(camera, seconds);
+    std::vector<Due> due = find_due(camera, seconds, still);
     for (Due &d : due) {
         uint32_t width = 0, height = 0;
         screen_size(d.record, &width, &height);

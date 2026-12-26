@@ -19,12 +19,22 @@ Result wanted_styles(const Args &args, std::vector<PlayStyle> *out) {
     return Result();
 }
 
+Result wanted_goals(const Args &args, std::vector<std::string> *out) {
+    const daijson::Value *list = args.raw("goals");
+    for (size_t i = 0; list && i < list->items.size(); ++i) {
+        if (!*list->items[i]->string()) return Result::fail(code::BAD_PARAM, "goals are node names");
+        out->push_back(list->items[i]->string());
+    }
+    return Result();
+}
+
 Json run_json(PlayStyle style, const Playthrough &run) {
     const char *const OUTCOMES[] = { "running", "won", "lost" };
     Json out = Json::object();
     out.set("style", style_name(style)).set("outcome", OUTCOMES[(int)run.outcome])
        .set("ticks", run.ticks).set("progress", run.progress);
     if (!run.reason.empty()) out.set("reason", run.reason);
+    if (run.goals_reached) out.set("goals_reached", (uint64_t)run.goals_reached).set("goals_done", run.goals_done);
     return out;
 }
 
@@ -39,6 +49,8 @@ Result playtest(const Args &args) {
     setup.out_dir = args.str("out");
     if (!setup.out_dir.empty() && !make_parent_dirs(setup.out_dir + "/"))
         return Result::fail(code::IO, "cannot create " + setup.out_dir);
+    result = wanted_goals(args, &setup.goals);
+    if (!result.ok) return result;
     std::vector<PlayStyle> styles;
     result = wanted_styles(args, &styles);
     if (!result.ok) return result;
@@ -61,12 +73,14 @@ Result playtest(const Args &args) {
 }
 
 void register_playtest_commands() {
-    add_command({ "playtest", "A bot plays the scene (goal, random, idle): stuck, too hard, too easy, errors, budget.",
+    add_command({ "playtest", "A bot plays the scene (goal, random, idle): unreachable, stuck, too hard, too easy, "
+                              "errors, budget. The goal bot walks around walls and uses things.",
                   { { "project", STRING, false, "project directory" },
                     { "scene", STRING, false, "scene inside the project" },
                     { "ticks", INTEGER, false, "longest run per style (default 3600)" },
                     { "seed", INTEGER, false, "seed of game and bot (default 1)" },
                     { "styles", ARRAY, false, "of goal, random, idle (default all)" },
+                    { "goals", ARRAY, false, "node names to deal with in order (default: game.objective)" },
                     { "out", STRING, false, "directory for a picture and a state file per finding" } },
                   playtest, true });
 }

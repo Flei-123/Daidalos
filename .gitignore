@@ -34,3 +34,6 @@ examples/valley/project/
 examples/lake/project/
 examples/fire_hut/project/
 dist/
+
+# built by examples/night_watch/build.py
+examples/night_watch/project/

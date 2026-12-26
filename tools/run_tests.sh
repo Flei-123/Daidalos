@@ -53,9 +53,12 @@ test_deflate
 test_merge
 test_save
 test_input
+test_nav
+test_gamepad
 test_editor
 test_editor_live
 test_doc
+test_doc_outline
 test_play
 test_cam
 test_talos

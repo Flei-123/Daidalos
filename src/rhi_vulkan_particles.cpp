@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <future>
 
 namespace {
 
@@ -35,6 +36,8 @@ struct dai_particle_pass {
     VkDescriptorSet sets[FRAMES_IN_FLIGHT][WAYS] = {};
     VkSampler sampler = VK_NULL_HANDLE;
     dai_texture near_sides = 0, other_sides = 0, flames = 0;    // 0 = not made yet
+    std::future<daiparticles::PuffPictures> coming_puffs;       // valid while they are computed
+    std::future<daiparticles::Picture> coming_flames;
 };
 
 namespace {
@@ -161,11 +164,24 @@ void vk_particles_destroy(dai_renderer *r) {
 void vk_particles_prepare(dai_renderer *r) {
     dai_particle_pass *p = r->particle_pass;
     if (!p->near_sides && any_of_kind(r, DAI_BLEND_SMOKE)) {
-        const daiparticles::PuffPictures puffs = daiparticles::puff_pictures();
+        dai_render_particles_expect(r, DAI_BLEND_SMOKE);
+        const daiparticles::PuffPictures puffs = p->coming_puffs.get();
         p->near_sides = upload(r, puffs.near_sides);
         p->other_sides = upload(r, puffs.far_sides);
     }
-    if (!p->flames && any_of_kind(r, DAI_BLEND_FLAME)) p->flames = upload(r, daiparticles::flame_pictures());
+    if (!p->flames && any_of_kind(r, DAI_BLEND_FLAME)) {
+        dai_render_particles_expect(r, DAI_BLEND_FLAME);
+        p->flames = upload(r, p->coming_flames.get());
+    }
+}
+
+extern "C" void dai_render_particles_expect(dai_renderer *r, int blend) {
+    dai_particle_pass *p = r ? r->particle_pass : nullptr;
+    if (!p) return;
+    if (blend == DAI_BLEND_SMOKE && !p->near_sides && !p->coming_puffs.valid())
+        p->coming_puffs = std::async(std::launch::async, daiparticles::puff_pictures);
+    if (blend == DAI_BLEND_FLAME && !p->flames && !p->coming_flames.valid())
+        p->coming_flames = std::async(std::launch::async, daiparticles::flame_pictures);
 }
 
 void vk_particles_draw(dai_renderer *r) {

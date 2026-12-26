@@ -46,7 +46,7 @@ dai_emitter_desc emitter_of(const Burst &b) {
     d.alpha_start = 0.95f;
     d.alpha_end = 0.0f;
     d.blend = b.blend;
-    d.seed = state().options.seed + (uint32_t)dai_current_tick(state().world);
+    d.seed = state().options.seed + (uint32_t)run_tick();
     return d;
 }
 
@@ -105,7 +105,7 @@ dai_vec3 shake_offset() {
     const Shake &s = state().run.shake;
     if (s.left <= 0) return dai_vec3{ 0, 0, 0 };
     const float amount = s.strength * (float)s.left / (float)s.ticks;
-    const uint64_t tick = dai_current_tick(state().world);
+    const uint64_t tick = run_tick();
     return dai_vec3{ noise(tick, 0) * amount, noise(tick, 1) * amount, noise(tick, 2) * amount * 0.5f };
 }
 

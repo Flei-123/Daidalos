@@ -5,60 +5,14 @@
 // the frame down, so every entry point catches, counts and carries on.
 
 #include "dai_script.h"
-
-extern "C" {
-#include "quickjs.h"
-}
+#include "dai_script_internal.hpp"
 
 #include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
 
-struct dai_script {
-    JSRuntime *rt = nullptr;
-    JSContext *ctx = nullptr;
-    dai_ui *ui = nullptr;
-    dai_script_node_host nodes{};
-    dai_script_play_host play{};
-    int has_play = 0;
-    int has_nodes = 0;
-    dai_script_gui_host gui{};
-    int has_gui = 0;
-    dai_script_anim_host anim{};
-    int has_anim = 0;
-    dai_script_editor_host editor{};
-    int has_editor = 0;
-    dai_script_audio_host audio{};
-    int has_audio = 0;
-    dai_script_fx_host fx{};
-    int has_fx = 0;
-    dai_script_include_host inc{};
-    int has_include = 0;
-    std::vector<std::string> included;
-    dai_script_store_host store{};
-    int has_store = 0;
-    dai_script_game_host game{};
-    std::string last_path;
-    uint32_t errors = 0;
-};
-
 namespace {
-
-dai_script *self_of(JSContext *ctx) { return (dai_script *)JS_GetContextOpaque(ctx); }
-
-double num(JSContext *ctx, JSValueConst v, double def = 0.0) {
-    double d = def;
-    if (JS_ToFloat64(ctx, &d, v) < 0) return def;
-    return d;
-}
-
-std::string str(JSContext *ctx, JSValueConst v) {
-    const char *c = JS_ToCString(ctx, v);
-    std::string out = c ? c : "";
-    if (c) JS_FreeCString(ctx, c);
-    return out;
-}
 
 uint32_t colour(JSContext *ctx, JSValueConst v, uint32_t def) {
     if (JS_IsUndefined(v) || JS_IsNull(v)) return def;
@@ -190,12 +144,14 @@ dai_script *dai_script_create(char *err, size_t err_len) {
     JS_SetPropertyStr(s->ctx, global, "ui", ui);
     JS_SetPropertyStr(s->ctx, global, "state", JS_NewObject(s->ctx));
     JS_SetPropertyStr(s->ctx, global, "print", JS_NewCFunction(s->ctx, js_print, "print", 1));
+    install_creatures(s->ctx, global);
     JS_FreeValue(s->ctx, global);
     return s;
 }
 
 void dai_script_destroy(dai_script *s) {
     if (!s) return;
+    for (const auto &name : s->names) JS_FreeAtom(s->ctx, name.second);
     if (s->ctx) JS_FreeContext(s->ctx);
     if (s->rt) JS_FreeRuntime(s->rt);
     delete s;
@@ -206,7 +162,7 @@ void dai_script_bind_ui(dai_script *s, dai_ui *ui) { if (s) s->ui = ui; }
 void dai_script_set_number(dai_script *s, const char *name, double v) {
     if (!s || !name) return;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JS_SetPropertyStr(s->ctx, st, name, JS_NewFloat64(s->ctx, v));
     JS_FreeValue(s->ctx, st);
     JS_FreeValue(s->ctx, g);
@@ -215,7 +171,7 @@ void dai_script_set_number(dai_script *s, const char *name, double v) {
 void dai_script_set_string(dai_script *s, const char *name, const char *v) {
     if (!s || !name) return;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JS_SetPropertyStr(s->ctx, st, name, JS_NewString(s->ctx, v ? v : ""));
     JS_FreeValue(s->ctx, st);
     JS_FreeValue(s->ctx, g);
@@ -227,7 +183,7 @@ void dai_script_set_string(dai_script *s, const char *name, const char *v) {
 int dai_script_get_string(dai_script *s, const char *name, char *out, size_t out_size) {
     if (!s || !name || !out || out_size < 2) return 0;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     int ok = 0;
     if (!JS_IsUndefined(v) && !JS_IsNull(v)) {
@@ -244,7 +200,7 @@ int dai_script_get_string(dai_script *s, const char *name, char *out, size_t out
 size_t dai_script_get_string_size(dai_script *s, const char *name) {
     if (!s || !name) return 0;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     size_t n = 0;
     if (!JS_IsUndefined(v) && !JS_IsNull(v)) n = str(s->ctx, v).size() + 1;
@@ -257,7 +213,7 @@ size_t dai_script_get_string_size(dai_script *s, const char *name) {
 double dai_script_get_number(dai_script *s, const char *name, double fallback) {
     if (!s || !name) return fallback;
     JSValue g = JS_GetGlobalObject(s->ctx);
-    JSValue st = JS_GetPropertyStr(s->ctx, g, "state");
+    JSValue st = JS_GetProperty(s->ctx, g, atom_of(s->ctx, "state"));
     JSValue v = JS_GetPropertyStr(s->ctx, st, name);
     double out = JS_IsUndefined(v) ? fallback : num(s->ctx, v, fallback);
     JS_FreeValue(s->ctx, v);
@@ -700,16 +656,37 @@ JSValue js_audio_listener(JSContext *ctx, JSValueConst, int argc, JSValueConst *
     return JS_UNDEFINED;
 }
 
+// The arguments of __game and __game_list: name, text, numbers.
+struct GameArgs {
+    static const int MAX_VALUES = 32;
+    std::string name, text;
+    double values[MAX_VALUES] = {};
+    int count = 0;
+    GameArgs(JSContext *ctx, int argc, JSValueConst *argv) {
+        name = str(ctx, argv[0]);
+        if (argc > 1 && !JS_IsUndefined(argv[1])) text = str(ctx, argv[1]);
+        count = argc > 2 ? (argc - 2 < MAX_VALUES ? argc - 2 : MAX_VALUES) : 0;
+        for (int i = 0; i < count; ++i) values[i] = num(ctx, argv[i + 2]);
+    }
+};
+
 JSValue js_game(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     const dai_script *s = self_of(ctx);
-    const int MAX_VALUES = 4;
     if (!s->game.call || argc < 1) return JS_NewFloat64(ctx, 0);
-    const std::string name = str(ctx, argv[0]);
-    const std::string text = argc > 1 && !JS_IsUndefined(argv[1]) ? str(ctx, argv[1]) : std::string();
-    double values[MAX_VALUES] = { 0, 0, 0, 0 };
-    const int count = argc > 2 ? (argc - 2 < MAX_VALUES ? argc - 2 : MAX_VALUES) : 0;
-    for (int i = 0; i < count; ++i) values[i] = num(ctx, argv[i + 2]);
-    return JS_NewFloat64(ctx, s->game.call(name.c_str(), text.c_str(), values, count, s->game.user));
+    const GameArgs a(ctx, argc, argv);
+    return JS_NewFloat64(ctx, s->game.call(a.name.c_str(), a.text.c_str(), a.values, a.count, s->game.user));
+}
+
+JSValue js_game_list(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    const dai_script *s = self_of(ctx);
+    if (!s->game.list || argc < 1) return JS_NULL;
+    const GameArgs a(ctx, argc, argv);
+    int size = 0;
+    const double *answer = s->game.list(a.name.c_str(), a.text.c_str(), a.values, a.count, &size, s->game.user);
+    if (size <= 0) return JS_NULL;
+    JSValue array = JS_NewArray(ctx);
+    for (int i = 0; i < size; ++i) JS_SetPropertyUint32(ctx, array, (uint32_t)i, JS_NewFloat64(ctx, answer[i]));
+    return array;
 }
 
 } // namespace
@@ -719,6 +696,7 @@ void dai_script_bind_game(dai_script *s, const dai_script_game_host *host) {
     s->game = *host;
     JSValue global = JS_GetGlobalObject(s->ctx);
     JS_SetPropertyStr(s->ctx, global, "__game", JS_NewCFunction(s->ctx, js_game, "__game", 6));
+    JS_SetPropertyStr(s->ctx, global, "__game_list", JS_NewCFunction(s->ctx, js_game_list, "__game_list", 6));
     JS_FreeValue(s->ctx, global);
 }
 
@@ -1315,10 +1293,15 @@ JSValue js_store_get(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv)
     std::string key;
     if (!store_key(ctx, argc, argv, key)) return JS_EXCEPTION;
     if (!s->has_store || !s->store.read) return JS_NULL;
-    std::string buf(kStoreMax + 1, '\0');
-    int n = s->store.read(key.c_str(), &buf[0], buf.size(), s->store.user);
+    // A buffer of kStoreMax for every call costs more than the behaviour that
+    // asks: nearly every value fits here, and `read` tells when one does not.
+    char small[1024];
+    const int n = s->store.read(key.c_str(), small, sizeof(small), s->store.user);
     if (n < 0 || (size_t)n > kStoreMax) return JS_NULL;
-    return JS_NewStringLen(ctx, buf.data(), (size_t)n);
+    if ((size_t)n <= sizeof(small)) return JS_NewStringLen(ctx, small, (size_t)n);
+    std::string large((size_t)n, '\0');
+    if (s->store.read(key.c_str(), &large[0], large.size(), s->store.user) != n) return JS_NULL;
+    return JS_NewStringLen(ctx, large.data(), large.size());
 }
 
 JSValue js_store_set(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {

@@ -51,7 +51,7 @@ std::vector<Wave> read_waves(const Json *j, const char *amount_key) {
     return out;
 }
 
-/* Poses [u, rx, ry, rz] that repeat: at `u` (any number) on a smooth curve
+/* Poses [u, x, y, z] that repeat: at `u` (any number) on a smooth curve
  * through them, from the last one back to the first. */
 V3 pose_at(const Json &poses, double u) {
     const int n = static_cast<int>(poses.size());
@@ -73,7 +73,7 @@ bool check_poses(const Json &poses, std::string *err) {
     for (size_t i = 0; i < poses.size(); ++i) {
         const Json &p = *poses.at(i);
         const double at = p.size() == 4 ? p.at(0)->num() : -1;
-        if (at < 0 || at >= 1 || at <= last) return fail(err, "a \"cycle\" is a list of [u, rx, ry, rz], u rising from 0 to below 1");
+        if (at < 0 || at >= 1 || at <= last) return fail(err, "a \"cycle\" is a list of [u, x, y, z], u rising from 0 to below 1");
         last = at;
     }
     return poses.size() >= 2 || fail(err, "a \"cycle\" needs at least two poses");
@@ -91,6 +91,12 @@ void push_key(Track &t, double time, const Quat &q) {
 void push_key(Track &t, double time, V3 p) {
     t.times.push_back(static_cast<float>(time));
     t.values.insert(t.values.end(), { float(p.x), float(p.y), float(p.z) });
+}
+
+/* "move" is one wave, a list of waves, or an object with poses in metres:
+ * { "cycle": ... } for what repeats, { "keys": ... } for what happens once. */
+const Json *poses_of(const Json *move, const char *kind) {
+    return move && move->type == Json::OBJECT ? move->get(kind) : nullptr;
 }
 
 Track rotation_track(const Json &spec, int joint, double duration, Half half) {
@@ -125,12 +131,19 @@ Track move_track(const Json &spec, const Skeleton &sk, int joint, double duratio
     t.rotation = false;
     const Joint &j = sk.joints[joint];
     const V3 rest = j.parent >= 0 ? sub(j.pos, sk.joints[j.parent].pos) : j.pos;
-    const std::vector<Wave> waves = read_waves(spec.get("move"), "metres");
-    if (waves.empty()) return t;
+    const Json *keys = poses_of(spec.get("move"), "keys"), *poses = poses_of(spec.get("move"), "cycle");
+    for (size_t i = 0; keys && i < keys->size(); ++i) {
+        const Json &k = *keys->at(i);
+        if (k.size() == 4) push_key(t, k.at(0)->num(), add(rest, v3(k.at(1)->num() * half.side, k.at(2)->num(), k.at(3)->num())));
+    }
+    if (keys) return t;
+    const std::vector<Wave> waves = poses ? std::vector<Wave>() : read_waves(spec.get("move"), "metres");
+    if (waves.empty() && !poses) return t;
     const int n = std::max(2, static_cast<int>(std::ceil(duration * kKeysPerSecond)));
     for (int i = 0; i <= n; ++i) {
         const double u = static_cast<double>(i) / n;
-        V3 p = rest;
+        const V3 off = poses ? pose_at(*poses, u + half.ahead) : v3(0, 0, 0);
+        V3 p = add(rest, v3(off.x * half.side, off.y, off.z));
         for (const Wave &w : waves)
             p = add(p, mul(v3(w.axis.x * half.side, w.axis.y, w.axis.z), w.at(u + half.ahead)));
         push_key(t, u * duration, p);
@@ -160,7 +173,8 @@ bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) 
     const Half twin_half{ -1, number(j, "twin_phase", 0) };
     for (size_t i = 0; i < tracks->size(); ++i) {
         const Json &spec = *tracks->at(i);
-        if (spec.get("cycle") && !check_poses(*spec.get("cycle"), err)) return false;
+        for (const Json *poses : { spec.get("cycle"), poses_of(spec.get("move"), "cycle") })
+            if (poses && !check_poses(*poses, err)) return false;
         const std::string name = text(spec, "joint");
         const int joint = sk.find(name);
         if (joint < 0) return fail(err, "clip " + clip.name + ": unknown joint " + name);

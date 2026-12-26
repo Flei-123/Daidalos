@@ -228,6 +228,8 @@ void vk_display_prepare(dai_renderer *r) {
     }
 }
 
+bool vk_is_display(dai_renderer *r, dai_texture tex) { return tex && find_display(r, tex); }
+
 void vk_display_record(dai_renderer *r) {
     if (!r->displays) return;
     for (Display &d : r->displays->displays) {
@@ -270,6 +272,7 @@ void vk_display_draw_end(dai_renderer *r, dai_texture tex) {
 void vk_display_forget_texture(dai_renderer *r, dai_texture tex) {
     Display *d = find_display(r, tex);
     if (!d) return;
+    r->hidden_displays.erase(tex);      // its number goes to the next texture
     DisplayState &state = *r->displays;
     std::vector<std::string> names;
     for (const Binding &b : state.bindings)

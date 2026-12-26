@@ -132,7 +132,7 @@ void update_land(double dt) {
 }
 
 double since_tick(float alpha) { return state().run.land.moment + (alpha - 1.0) * tick_seconds(); }
-double land_seconds(double late) { return (double)dai_current_tick(state().world) * tick_seconds() + late; }
+double land_seconds(double late) { return (double)run_tick() * tick_seconds() + late; }
 
 void release_land() {
     State &g = state();

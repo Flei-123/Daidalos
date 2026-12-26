@@ -138,7 +138,10 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
             bound_material = g.material;
         }
         const MeshEntry &me = r->meshes[g.mesh];
+        // only where the depth is known: before that a wall hides nothing yet
+        const bool asked = pipe == r->pipe_known && vk_sight_ask(r, mat);
         vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
+        if (asked) vk_sight_asked(r);
     }
 }
 
