@@ -63,17 +63,18 @@ run of the program. That starts in the background when a scene with such an emit
 loaded, also a disabled one. Only one that a script adds later can still make its first
 picture wait: keep a disabled emitter of the same look in the scene.
 
-`examples/fire_hut` on an RTX 3060 (26.12.2026, `quality=high`, medians of 5 and 3 runs, the
-desktop in use), milliseconds of GPU time per frame:
+`examples/fire_hut` on an RTX 3060 at 1920x1080 (26.12.2026, `quality=high`, medians of 4 to
+5 runs, the desktop in use), milliseconds of GPU time per frame:
 
-| | 1920x1080 | 1280x720 |
-|---|---|---|
-| without emitters | 9.1 | 5.7 |
-| smoke | +0.2 | +0.1 |
-| five fires | +0.3 | +0.1 |
-| all: fires, smoke, sparks, snowfall | +0.5 | +0.2 |
+| | |
+|---|---|
+| no emitters, no charred wood, no fire lamp with shadows | 9.0 |
+| charred wood, and one of the two fire lamps with shadows | 9.3 |
+| also five fires, smoke, sparks, snowfall | 10.2 |
 
-Differences below 0.2 are within the noise. Integrated GPUs: not measured.
+A point lamp with shadows costs about 0.2 to 0.4 where it lights the whole picture, so give
+`light.shadow` to the large fire and leave it off on the small ones. Differences below 0.2
+are within the noise. Integrated GPUs and other sizes: not measured.
 
 Limits: smoke does not dim lamps other than the sun (it moves in every picture, so each lamp
 would need its maps of it drawn anew every time), mirrors show it without its soft edge,
