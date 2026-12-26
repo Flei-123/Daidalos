@@ -1,0 +1,20 @@
+{
+  "like": "plank.json",
+  "name": "departures",
+  "without": ["plank"],
+  "materials": {
+    "iron": { "color": [0.03, 0.09, 0.1], "roughness": 0.6, "metallic": 0.2, "layers": [{ "color": [0.17, 0.055, 0.018], "roughness": 0.95, "metallic": 0, "raise": -0.0003, "mask": { "noise_scale": 0.25, "noise": [0.35, 0.7], "pieces": { "texture": "textures/flakes.daitex", "tile": 0.6, "share": 0.35, "soft": 0.05}}}, { "color": [0.3, 0.115, 0.035], "roughness": 0.95, "metallic": 0, "strength": 0.7, "mask": { "noise_scale": 0.05, "noise": [0.62, 0.72], "seed": 4}}]}
+  },
+  "parts": [
+    { "name": "board", "material": "iron", "shape": { "type": "box", "size": [3.2, 1.5, 0.1], "at": [0, 0, 0], "modifiers": [{ "type": "bevel", "width": 0.02}]}},
+    { "name": "head", "material": "trim", "shape": { "type": "text", "font": "../fonts/Chango-Regular.ttf", "text": "ABFAHRT", "height": 0.2, "depth": 0.012, "at": [0, 0.5, 0.05]}},
+    { "name": "line", "material": "brass", "shape": { "type": "box", "size": [2.9, 0.02, 0.012], "at": [0, 0.4, 0.052]}},
+    { "name": "time0", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "16:05", "height": 0.16, "depth": 0.01, "at": [-1.05, 0.16, 0.05]}},
+    { "name": "to0", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "Talstation", "height": 0.16, "depth": 0.01, "at": [0.45, 0.16, 0.05]}},
+    { "name": "time1", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "16:40", "height": 0.16, "depth": 0.01, "at": [-1.05, -0.13, 0.05]}},
+    { "name": "to1", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "Talstation", "height": 0.16, "depth": 0.01, "at": [0.45, -0.13, 0.05]}},
+    { "name": "time2", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "17:15", "height": 0.16, "depth": 0.01, "at": [-1.05, -0.42, 0.05]}},
+    { "name": "to2", "material": "trim", "shape": { "type": "text", "font": "../fonts/Righteous-Regular.ttf", "text": "Letzte Fahrt", "height": 0.16, "depth": 0.01, "at": [0.45, -0.42, 0.05]}}
+  ],
+  "bake": { "size": 1024, "ao_rays": 10}
+}

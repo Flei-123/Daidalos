@@ -1,11 +1,14 @@
 """Places 1 to 3: the road and the gate, main street, the carousel. South to north."""
+import coaster
 from dress_road import dress_road, front_lights
+from dress_square import dress_carousel, dress_square, dress_theatre
 from dress_street import dress_office, dress_street, street_end
 from greybox import CREAM, DARK, FLOOR, KEY, RED, SNOW, TEAL, WALL, WOOD, Place
-from surroundings import add_surroundings
+from surroundings import LAKE_SCENE, PARK_SNOWFALL, add_surroundings
 
 GATE, STREET_END, SQUARE_END = 30, -30, -80     # z of the three fronts
 HALF_STREET = 6
+HORSE_PLACES = [(4.6, 0), (3.25, 3.25), (0, 4.6), (-3.25, 3.25), (-4.6, 0), (-3.25, -3.25), (0, -4.6), (3.25, -3.25)]
 SHOPS = 6                                       # on either side, 10 m each
 
 
@@ -15,13 +18,14 @@ def build(out):
     main_street(park)
     carousel_square(park)
     park.inhabitants([0, 60], light="valley")
-    add_surroundings(park)
+    ground = add_surroundings(park, PARK_SNOWFALL)
+    coaster.build(park, ground, moved=(-LAKE_SCENE[0], -LAKE_SCENE[1]))
     return park
 
 
 def road_and_gate(park):
     with park.wearing({"material": "snow.daimat"}):
-        park.floor("Road", -20, 20, GATE, 72, SNOW)
+        park.floor("Road", -25, 25, GATE, 72, SNOW)
     with park.wearing({"material": "road.daimat"}):
         park.ornament("Asphalt", [6, 0.02, 42], [0, 0.01, 51], FLOOR)
     with park.wearing(park.HIDDEN):
@@ -103,46 +107,39 @@ def main_street(park):
 
 
 def carousel_square(park):
-    park.floor("Square", -26, 26, SQUARE_END - 6, STREET_END, SNOW)
-    for side in (-1, 1):
-        park.wall("Hedge%d" % side, [side * 25, SQUARE_END], [side * 25, STREET_END], 2.6, color=[0.16, 0.26, 0.2])
-        park.wall("Wing%d" % side, [side * 14, STREET_END], [side * 25, STREET_END], 2.6, color=[0.16, 0.26, 0.2])
-    carousel(park, 0, -54)
-    park.block("Organ", [2.6, 2.6, 1], [-9.5, 1.3, -54], RED, rotation=[0, 90, 0])
-    park.thing("OrganPipes", [0.2, 1, 1.6], [-8.9, 1.5, -54], "clue.js", tune="lssl", item="organ tune", text="@use.listen")
+    with park.wearing({"material": "snow.daimat"}):
+        park.floor("Square", -26, 26, SQUARE_END - 6, STREET_END, SNOW)
+    with park.wearing(park.HIDDEN):
+        for side in (-1, 1):
+            park.wall("Hedge%d" % side, [side * 25, SQUARE_END], [side * 25, STREET_END], 2.6)
+            park.wall("Wing%d" % side, [side * 14, STREET_END], [side * 25, STREET_END], 2.6)
+        carousel(park, 0, -54)
+        park.block("Organ", [2.6, 2.6, 1], [-9.5, 1.3, -54], RED, rotation=[0, 90, 0])
+        park.thing("OrganPipes", [0.2, 1, 1.6], [-8.9, 1.5, -54], "clue.js", tune="lssl", item="organ tune", text="@use.listen")
+        for i, (x, z) in enumerate([(-18, -40), (17, -42), (19, -66), (-17, -68)]):
+            park.block("Kiosk%d" % i, [3, 2.6, 3], [x, 1.3, z], RED)
+        # the theatre, its door the only way on
+        park.wall("Theatre", [-25, SQUARE_END], [25, SQUARE_END], 8, gaps=[(23.4, 3.2)], color=WALL, lintel=2.8)
+        park.door("TheatreDoor", [3.2, 2.8, 0.15], [0, 1.4, SQUARE_END - 0.35], [3.3, 0, 0], RED, "gate.js", flag="theatre")
+        park.thing("TheatreLock", [0.4, 0.4, 0.2], [2.4, 1.6, SQUARE_END + 0.3], "lock.js", tune="lssl", knows="organ tune",
+                   flag="theatre")
     park.lamp("OrganLamp", [-8, 3, -54], 4, 8)
-    for i, (x, z) in enumerate([(-18, -40), (17, -42), (19, -66), (-17, -68)]):
-        park.block("Kiosk%d" % i, [3, 2.6, 3], [x, 1.3, z], [RED, TEAL, CREAM, RED][i])
-        park.block("KioskRoof%d" % i, [3.8, 0.3, 3.8], [x, 2.75, z], DARK)
-    for i, (x, z) in enumerate([(-22, -52), (22, -54), (-21, -74), (21, -75), (10, -36), (-10, -36)]):
-        park.block("Trunk%d" % i, [0.4, 2, 0.4], [x, 1, z], WOOD, kind="cylinder")
-        park.ornament("Crown%d" % i, [2.8, 5, 2.8], [x, 4, z], [0.16, 0.26, 0.2], kind="cylinder")
-    park.television("TV4", [10.5, 1.7, -46], turn=-150)
-    park.block("ScreenPost4", [0.3, 1.4, 0.3], [10.5, 0.7, -46], DARK)
-    park.television("TV5", [-5, 1.9, SQUARE_END + 0.6], turn=10)
+    park.television("TV4", [10.5, 1.47, -46], turn=-150)
+    park.television("TV5", [-5, 1.67, SQUARE_END + 0.6], turn=10)
     park.pin(4, [18.2, 0.1, -68.2])
-    # the theatre, its door the only way on
-    park.wall("Theatre", [-25, SQUARE_END], [25, SQUARE_END], 8, gaps=[(23.4, 3.2)], color=WALL, lintel=2.8)
-    park.block("TheatreSign", [8, 1.4, 0.3], [0, 4.2, SQUARE_END + 0.4], RED)
-    park.door("TheatreDoor", [3.2, 2.8, 0.15], [0, 1.4, SQUARE_END - 0.35], [3.3, 0, 0], RED, "gate.js", flag="theatre")
-    park.thing("TheatreLock", [0.4, 0.4, 0.2], [2.4, 1.6, SQUARE_END + 0.3], "lock.js", tune="lssl", knows="organ tune",
-               flag="theatre")
     park.room("Porch", -3, 3, SQUARE_END - 5, SQUARE_END - 0.4, 3, DARK, south=[(1.4, 3.2)])
     park.mark("TheatreDoorway", [0, 0.45, SQUARE_END - 3.2], "passage.js{to=theatre,spawn=Foyer,radius=1.5}")
-    park.bulbs("TheatreLights", [-4, 5.4, SQUARE_END + 0.8], [4, 5.4, SQUARE_END + 0.8], flag="theatre")
+    dress_square(park, SQUARE_END, STREET_END)
+    dress_theatre(park, SQUARE_END + 0.16)
 
 
 def carousel(park, x, z):
     """A ring of horses that turns, over a platform that does not have to."""
     park.block("Platform", [14, 0.1, 14], [x, 0.05, z], WOOD, kind="cylinder")
     park.block("Hub", [2.4, 4.6, 2.4], [x, 2.3, z], CREAM, kind="cylinder")
-    park.block("CarouselRoof", [15, 0.7, 15], [x, 4.9, z], RED, kind="cylinder")
     park.mark("Carousel", [x, 0, z], "carousel.js")
-    for i, (px, pz) in enumerate([(4.6, 0), (3.25, 3.25), (0, 4.6), (-3.25, 3.25), (-4.6, 0), (-3.25, -3.25), (0, -4.6), (3.25, -3.25)]):
-        park.ornament("Pole%d" % i, [0.06, 4.5, 0.06], [px, 2.3, pz], KEY, parent="Carousel")
-        park.ornament("Horse%d" % i, [0.4, 0.6, 1.2], [px, 1.1, pz], [CREAM, TEAL][i % 2], parent="Carousel",
-                      rotation=[0, -45 * i, 0])
+    dress_carousel(park, x, z, HORSE_PLACES)
     # wide wet prints, far too large for a visitor
-    for i, (px, pz) in enumerate([(6.2, 1), (5.9, 2.4), (5, 3.6), (3.9, 4.6)]):
-        park.ornament("Print%d" % i, [0.34, 0.02, 0.5], [x + px, 0.11, z + pz], DARK, rotation=[0, -20 * i, 0])
-    park.bulbs("CarouselLights", [x - 6, 4.4, z + 5], [x + 6, 4.4, z + 5], flag="theatre")
+    with park.wearing({"renderer.enabled": 1}):
+        for i, (px, pz) in enumerate([(6.2, 1), (5.9, 2.4), (5, 3.6), (3.9, 4.6)]):
+            park.ornament("Print%d" % i, [0.34, 0.02, 0.5], [x + px, 0.11, z + pz], DARK, rotation=[0, -20 * i, 0])

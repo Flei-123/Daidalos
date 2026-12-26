@@ -1,0 +1,15 @@
+{
+  "like": "plank.json",
+  "name": "note_paper",
+  "without": ["plank"],
+  "materials": {
+    "paper": { "gradient": [[0.72, 0.66, 0.52], [0.78, 0.72, 0.58]], "roughness": 0.9},
+    "ink": { "gradient": [[0.05, 0.06, 0.12], [0.05, 0.06, 0.12]], "roughness": 0.8},
+    "rock": { "gradient": [[0.14, 0.14, 0.14], [0.2, 0.2, 0.2]], "roughness": 0.9}
+  },
+  "parts": [
+    { "name": "sheet", "material": "paper", "shapes": [{ "type": "box", "size": [0.21, 0.003, 0.29], "at": [0, 0, 0], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.2, 0.002, 0.28], "at": [0.01, -0.004, 0.01], "rotate": [0, -7, 0]}]},
+    { "name": "lines", "material": "ink", "shapes": [{ "type": "box", "size": [0.15, 0.0008, 0.006], "at": [-0.01, 0.0022, -0.09], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1, 0.0008, 0.006], "at": [-0.01, 0.0022, -0.068], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1167, 0.0008, 0.006], "at": [-0.01, 0.0022, -0.046], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1333, 0.0008, 0.006], "at": [-0.01, 0.0022, -0.024], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.15, 0.0008, 0.006], "at": [-0.01, 0.0022, -0.002], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1, 0.0008, 0.006], "at": [-0.01, 0.0022, 0.02], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1167, 0.0008, 0.006], "at": [-0.01, 0.0022, 0.042], "rotate": [0, 12, 0]}, { "type": "box", "size": [0.1333, 0.0008, 0.006], "at": [-0.01, 0.0022, 0.064], "rotate": [0, 12, 0]}]},
+    { "name": "stone", "material": "rock", "shape": { "type": "sdf", "cell": 0.008, "blend": 0.01, "nodes": [{ "shape": "ellipsoid", "at": [0.07, 0.014, 0.1], "radii": [0.028, 0.018, 0.022]}], "triangles": 60, "crease": 60}}
+  ]
+}

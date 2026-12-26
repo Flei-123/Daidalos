@@ -1,0 +1,7 @@
+{
+  "like": "row_boat.json",
+  "name": "row_boat_cream",
+  "materials": {
+    "wall": { "layers": [{ "texture": "textures/old_boards.daitex", "tint": [1.15, 1.12, 1.1]}, { "texture": "textures/painted_boards.daitex", "tint": [0.7, 0.62, 0.46], "raise": 0.0006}, { "color": [0.584, 0.5344, 0.4352], "roughness": 0.85, "strength": 0.5, "mask": { "noise_scale": 0.8, "noise": [0.42, 0.75], "seed": 11}}, { "color": [0.294, 0.2604, 0.1932], "roughness": 0.8, "strength": 0.55, "mask": { "height": [0.7, 0.0], "noise_scale": 0.3, "noise": [0.3, 0.7], "seed": 5}}, { "color": [0.5, 0.47, 0.41], "roughness": 0.85, "mask": { "noise_scale": 0.9, "noise": [0.3, 0.72], "seed": 3, "pieces": { "texture": "textures/flakes.daitex", "share": 0.445, "along": "y", "soft": 0.012}}}, { "color": [0.5, 0.47, 0.41], "roughness": 0.85, "mask": { "height": [1.1, 0.0], "noise_scale": 0.4, "noise": [0.2, 0.6], "seed": 7, "pieces": { "texture": "textures/flakes.daitex", "share": 0.665, "along": "y", "soft": 0.012}}}, { "texture": "textures/old_boards.daitex", "tint": [0.92, 0.95, 1.0], "raise": -0.0009, "mask": { "noise_scale": 0.9, "noise": [0.3, 0.72], "seed": 3, "pieces": { "texture": "textures/flakes.daitex", "share": 0.4, "along": "y", "soft": 0.012}}}, { "texture": "textures/old_boards.daitex", "tint": [0.92, 0.95, 1.0], "raise": -0.0009, "mask": { "height": [1.1, 0.0], "noise_scale": 0.4, "noise": [0.2, 0.6], "seed": 7, "pieces": { "texture": "textures/flakes.daitex", "share": 0.62, "along": "y", "soft": 0.012}}}]}
+  }
+}

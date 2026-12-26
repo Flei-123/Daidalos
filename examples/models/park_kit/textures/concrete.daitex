@@ -1,0 +1,32 @@
+{
+  "daitex": 1,
+  "name": "Concrete of a service tunnel: marks of the boards it was poured in, wet streaks",
+  "resolution": 1024,
+  "seed": 91,
+  "tiling_m": 2.4,
+  "relief_m": 0.006,
+
+  "nodes": [
+    { "id": "boards", "type": "checker", "params": { "rows": 12, "cols": 1 } },
+    { "id": "seams", "type": "edges", "kind": "both", "in": "boards", "params": { "size": 0.003, "strength": 7 } },
+    { "id": "sand", "type": "noise", "kind": "value", "params": { "cells": 64, "octaves": 3, "gain": 0.7, "seed": 3 } },
+    { "id": "pours", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 6, "gain": 0.6 } },
+    { "id": "streaks", "type": "noise", "kind": "perlin", "params": { "cells": 14, "cells_y": 2, "octaves": 4, "gain": 0.55, "seed": 12 } },
+    { "id": "surface", "type": "mix", "in": "pours", "in_b": "sand", "params": { "factor": 0.35 } },
+    { "id": "shade", "type": "mix", "in": "surface", "in_b": "streaks", "params": { "factor": 0.45 } },
+    { "id": "grey", "type": "colorramp", "in": "shade", "stops": [
+      { "t": 0.25, "rgb": [ 0.13, 0.13, 0.12 ] },
+      { "t": 0.5, "rgb": [ 0.30, 0.30, 0.28 ] },
+      { "t": 0.75, "rgb": [ 0.46, 0.45, 0.41 ] } ] },
+    { "id": "gaps", "type": "colorramp", "in": "seams", "stops": [
+      { "t": 0.0, "rgb": [ 1.0, 1.0, 1.0 ] },
+      { "t": 0.8, "rgb": [ 0.45, 0.44, 0.42 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "grey", "in_b": "gaps", "params": { "factor": 1 } },
+    { "id": "damp", "type": "colorramp", "in": "streaks", "stops": [
+      { "t": 0.35, "rgb": [ 0.50, 0.50, 0.50 ] },
+      { "t": 0.55, "rgb": [ 0.92, 0.92, 0.92 ] } ] },
+    { "id": "height", "type": "mix", "in": "surface", "in_b": "boards", "params": { "factor": 0.3 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": "damp", "metallic": 0, "height": "height" }
+}

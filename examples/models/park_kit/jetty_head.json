@@ -1,0 +1,12 @@
+{
+  "like": "plank.json",
+  "name": "jetty_head",
+  "without": ["plank"],
+  "parts": [
+    { "name": "planks", "material": "timber", "shape": { "type": "box", "size": [9, 0.05, 9], "at": [0, -0.03, 0]}},
+    { "name": "edge", "material": "beam", "shapes": [{ "type": "box", "size": [9.1, 0.24, 0.14], "at": [0, -0.13, -4.5], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [9.1, 0.24, 0.14], "at": [0, -0.13, 4.5], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [0.14, 0.24, 9.1], "at": [-4.5, -0.13, 0], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [0.14, 0.24, 9.1], "at": [4.5, -0.13, 0], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "lathe", "profile": [[0, -4.0], [0.15, -4.0], [0.14, 0.35], [0.11, 0.38], [0, 0.38]], "segments": 9, "at": [-4.6, 0, -4.6]}, { "type": "lathe", "profile": [[0, -4.0], [0.15, -4.0], [0.14, 0.35], [0.11, 0.38], [0, 0.38]], "segments": 9, "at": [-4.6, 0, 4.6]}, { "type": "lathe", "profile": [[0, -4.0], [0.15, -4.0], [0.14, 0.35], [0.11, 0.38], [0, 0.38]], "segments": 9, "at": [0, 0, -4.6]}, { "type": "lathe", "profile": [[0, -4.0], [0.15, -4.0], [0.14, 0.35], [0.11, 0.38], [0, 0.38]], "segments": 9, "at": [4.6, 0, -4.6]}, { "type": "lathe", "profile": [[0, -4.0], [0.15, -4.0], [0.14, 0.35], [0.11, 0.38], [0, 0.38]], "segments": 9, "at": [4.6, 0, 4.6]}]},
+    { "name": "snow", "material": "snow.daimat", "shape": { "type": "sdf", "cell": 0.06, "blend": 0.08, "nodes": [{ "shape": "ellipsoid", "at": [-4.0, -0.209, 3.2], "radii": [0.812, 0.429, 1.624]}, { "shape": "ellipsoid", "at": [4.0, -0.152, 3.4], "radii": [0.696, 0.312, 1.392]}, { "shape": "box", "at": [-0.058, -0.0903, 3.2], "half": [5.0514, 0.05, 1.9214], "round": 0.04, "smooth": 0.198}, { "shape": "box", "op": "intersect", "at": [-0.058, 4.99, 3.2], "half": [6.0514, 5.0, 2.9214], "round": 0.0, "smooth": 0.0}], "triangles": 510, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.4, "amount": 0.021, "octaves": 4, "seed": 4}, { "pattern": "ridged", "scale": 0.32, "amount": 0.0126, "octaves": 2, "seed": 13}]}}
+  ],
+  "bake": { "size": 1024, "ao_rays": 10},
+  "lods": [0.4]
+}

@@ -6,6 +6,9 @@ HERE_ENDS = 72
 LANE = 3.0               # half the width of the road; the drifts lie on its edge
 
 
+WORN = ((-1, 1), (1, 3))          # stretches of the fence that have lost boards: side, number from the gate on
+
+
 def dress_road(park, gate):
     shelter_and_road(park)
     front(park, gate)
@@ -42,7 +45,7 @@ def shelter_and_road(park):
 def front(park, gate):
     for side in (-1, 1):
         for i in range(4):
-            park.model("Fence%d_%d" % (side, i), KIT + "palisade_red", [side * (4.45 + i * 2.95), 0, gate + 0.17])
+            park.model("Fence%d_%d" % (side, i), KIT + ("palisade_red_worn" if (side, i) in WORN else "palisade_red"), [side * (4.45 + i * 2.95), 0, gate + 0.17])
         park.model("Tower%d" % side, KIT + "gate_tower", [side * 3.2, 0, gate])
     park.model("Arch", KIT + "gate_sign", [0, 4.15, gate + 0.9], part="gate_sign,snow")
     park.dress("ParkGate", KIT + "park_gate", down=1.4)

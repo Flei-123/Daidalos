@@ -1,0 +1,5 @@
+{
+  "like": "tv_stand.json",
+  "name": "tv_stand_dry",
+  "without": ["snow"]
+}

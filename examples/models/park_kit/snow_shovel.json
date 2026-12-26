@@ -1,0 +1,12 @@
+{
+  "like": "plank.json",
+  "name": "snow_shovel",
+  "without": ["plank"],
+  "parts": [
+    { "name": "shaft", "material": "timber", "shapes": [{ "type": "loft", "path": [[0, 0.28, 0.1], [0.02, 1.42, -0.16]], "radius": 0.016, "segments": 8, "rings": 2}, { "type": "box", "size": [0.13, 0.03, 0.03], "at": [0.02, 1.43, -0.165], "modifiers": [{ "type": "bevel", "width": 0.008}]}]},
+    { "name": "blade", "material": "tin", "shape": { "type": "loft", "smooth": false, "path": [[0, 0.0, 0.15], [0, 0.2, 0.135], [0, 0.4, 0.075]], "radius": [[0, 0.21, 0.008], [1, 0.2, 0.008]], "segments": 4, "rings": 4, "twist": 0}},
+    { "name": "snow", "material": "snow.daimat", "shape": { "type": "sdf", "cell": 0.035, "blend": 0.05, "nodes": [{ "shape": "ellipsoid", "at": [0, -0.1235, 0.18], "radii": [0.464, 0.2535, 0.3248]}, { "shape": "box", "at": [0.0, -0.0787, 0.18], "half": [0.6561, 0.05, 0.5169], "round": 0.04, "smooth": 0.117}, { "shape": "box", "op": "intersect", "at": [0.0, 4.99, 0.18], "half": [1.6561, 5.0, 1.5169], "round": 0.0, "smooth": 0.0}], "triangles": 272, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.014, "octaves": 4, "seed": 3}, { "pattern": "ridged", "scale": 0.16, "amount": 0.0084, "octaves": 2, "seed": 12}]}}
+  ],
+  "bake": { "size": 256, "ao_rays": 8},
+  "lods": [0.4]
+}

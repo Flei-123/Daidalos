@@ -1,0 +1,15 @@
+{
+  "like": "plank.json",
+  "name": "music_box",
+  "without": ["plank"],
+  "materials": {
+    "wood": { "layers": [{ "texture": "../textures/oiled_wood.daitex", "tint": [0.8, 0.45, 0.3]}]}
+  },
+  "parts": [
+    { "name": "box", "material": "wood", "shape": { "type": "box", "size": [0.6, 0.3, 0.42], "at": [0, 0.15, 0], "modifiers": [{ "type": "bevel", "width": 0.014}]}},
+    { "name": "lid", "material": "wood", "shape": { "type": "box", "size": [0.6, 0.03, 0.42], "at": [0, 0.43, -0.3], "rotate": [-68, 0, 0], "modifiers": [{ "type": "bevel", "width": 0.01}]}},
+    { "name": "comb", "material": "brass", "shapes": [{ "type": "box", "size": [0.4, 0.012, 0.12], "at": [0, 0.31, 0.08], "modifiers": [{ "type": "bevel", "width": 0.002}]}, { "type": "loft", "path": [[-0.2, 0.32, -0.05], [0.2, 0.32, -0.05]], "radius": 0.035, "segments": 14, "rings": 1}, { "type": "loft", "path": [[0.3, 0.14, 0], [0.36, 0.14, 0], [0.36, 0.22, 0.0], [0.4, 0.22, 0]], "radius": 0.009, "segments": 6, "rings": 3}]},
+    { "name": "inlay", "material": "trim", "shape": { "type": "plate", "outline": [[0, 0.08], [0.09, 0], [0, -0.08], [-0.09, 0]], "depth": 0.003, "at": [0, 0.15, 0.211]}}
+  ],
+  "bake": { "size": 512, "ao_rays": 12}
+}

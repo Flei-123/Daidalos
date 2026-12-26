@@ -119,14 +119,15 @@ class Place(ProjectBuilder):
         """A cupboard with an open front. `back`: which side its rear is on, [x, z]."""
         x, z = position
         self.mark(name, [x, STAND, z], attach("hideout.js"))
+        self.model(name + "Model", "park_kit/locker", [x, 0, z], turn=math.degrees(math.atan2(-back[0], -back[1])))
         side = [abs(back[1]), abs(back[0])]
         depth = [abs(back[0]), abs(back[1])]
-        self.block(name + "Rear", [0.1 + side[0] * 0.9, 2.1, 0.1 + side[1] * 0.9],
-                   [x + back[0] * 0.45, 1.05, z + back[1] * 0.45], HIDE)
-        for i in (-1, 1):
-            self.block("%sSide%d" % (name, i), [0.08 + depth[0] * 0.8, 2.1, 0.08 + depth[1] * 0.8],
-                       [x + side[0] * 0.47 * i, 1.05, z + side[1] * 0.47 * i], HIDE)
-        self.ornament(name + "Top", [1.05, 0.08, 1.05], [x, 2.14, z], HIDE)
+        with self.wearing(self.HIDDEN):
+            self.block(name + "Rear", [0.1 + side[0] * 0.9, 2.1, 0.1 + side[1] * 0.9],
+                       [x + back[0] * 0.45, 1.05, z + back[1] * 0.45], HIDE)
+            for i in (-1, 1):
+                self.block("%sSide%d" % (name, i), [0.08 + depth[0] * 0.8, 2.1, 0.08 + depth[1] * 0.8],
+                           [x + side[0] * 0.47 * i, 1.05, z + side[1] * 0.47 * i], HIDE)
 
     def television(self, name, position, turn=0):
         """A tube television; tilly.js decides which one is on."""
@@ -163,12 +164,15 @@ class Place(ProjectBuilder):
 
     def pin(self, number, position):
         """One of the twelve enamel pins."""
-        self.thing("Pin%d" % number, [0.12, 0.12, 0.05], position, "key.js", KEY, item="pin %d" % number, text="@take.pin",
-                   extra="true")
+        with self.wearing(self.HIDDEN):
+            self.thing("Pin%d" % number, [0.12, 0.12, 0.05], position, "key.js", KEY, item="pin %d" % number, text="@take.pin", extra="true")
+        self.dress("Pin%d" % number, "park_kit/enamel_pin")
 
     def note(self, number, position):
         """One of the six papers; nobody has to read them."""
-        self.thing("Note%d" % number, [0.3, 0.02, 0.22], position, "note.js", CREAM, words="@note.%d" % number)
+        with self.wearing(self.HIDDEN):
+            self.thing("Note%d" % number, [0.3, 0.02, 0.22], position, "note.js", CREAM, words="@note.%d" % number)
+        self.dress("Note%d" % number, "park_kit/note_paper")
 
     # ---- what every scene has
 
@@ -204,7 +208,6 @@ class Place(ProjectBuilder):
 
 DUSK = ("sky=0.075,0.11,0.21 ground=0.06,0.07,0.11 ambient=0.75 exposure=1.25 fog=0.004 fog_color=0.05,0.07,0.13 "
         "shadow_extent=60")
-FOGGY = DUSK.replace("fog=0.004", "fog=0.016")
 INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=0.7 exposure=1.3 fog=0 shadow_extent=40"
 SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
        "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
@@ -212,4 +215,5 @@ SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1
 VALLEY = DUSK.replace("fog=0.004", "fog=0.0012").replace("shadow_extent=60", "shadow_extent=70").replace("exposure=1.25", "exposure=1.55")
 # Mountains hide the horizon: the last light has to reach above them.
 VALLEY_SKY = dict(SKY, **{"sky.sunward": "0:0.40,0.17,0.12;0.25:0.34,0.15,0.13;0.45:0.17,0.11,0.17;0.7:0.05,0.07,0.16;1:0.015,0.025,0.07"})
-LIGHTS = {"dusk": (DUSK, SKY), "valley": (VALLEY, VALLEY_SKY), "fog": (FOGGY, SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}
+LAKE = VALLEY.replace("fog=0.0012", "fog=0.0075").replace("fog_color=0.05,0.07,0.13", "fog_color=0.055,0.075,0.13")
+LIGHTS = {"lake": (LAKE, VALLEY_SKY), "dusk": (DUSK, SKY), "valley": (VALLEY, VALLEY_SKY), "indoors": (INDOORS, None), "window": (INDOORS, SKY)}

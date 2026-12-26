@@ -1,0 +1,14 @@
+{
+  "like": "plank.json",
+  "name": "tall_stand",
+  "without": ["plank"],
+  "materials": {
+    "fur": { "layers": [{ "texture": "../textures/linen.daitex", "tint": [0.26, 0.17, 0.1]}, { "color": [0.091, 0.0595, 0.035], "roughness": 0.98, "strength": 0.7, "mask": { "noise_scale": 0.7, "noise": [0.42, 0.72], "seed": 5}}, { "color": [0.32, 0.29, 0.25], "roughness": 0.98, "strength": 0.35, "mask": { "up": [0.5, 0.95], "noise_scale": 0.3, "noise": [0.3, 0.65]}}]}
+  },
+  "parts": [
+    { "name": "foot", "material": "iron", "shapes": [{ "type": "lathe", "profile": [[0, 0], [0.58, 0], [0.6, 0.03], [0.55, 0.07], [0.12, 0.12], [0.05, 0.2], [0.045, 2.3], [0, 2.32]], "segments": 20, "at": [0, 0, 0]}, { "type": "loft", "path": [[-0.62, 1.72, 0], [-0.5, 1.8, 0], [0, 1.86, 0], [0.5, 1.8, 0], [0.62, 1.72, 0]], "radius": 0.03, "segments": 8, "rings": 16}, { "type": "loft", "path": [[0, 1.0, 0], [0, 1.02, 0.22]], "radius": 0.02, "segments": 6, "rings": 1}, { "type": "loft", "closed": true, "path": [[0.32, 1.05, 0.0], [0.2771, 1.05, 0.13], [0.16, 1.05, 0.2252], [0.0, 1.05, 0.26], [-0.16, 1.05, 0.2252], [-0.2771, 1.05, 0.13], [-0.32, 1.05, 0.0], [-0.2771, 1.05, -0.13], [-0.16, 1.05, -0.2252], [-0.0, 1.05, -0.26], [0.16, 1.05, -0.2252], [0.2771, 1.05, -0.13]], "radius": 0.014, "segments": 6, "rings": 24}]},
+    { "name": "tufts", "material": "fur", "shapes": [{ "type": "sdf", "cell": 0.014, "blend": 0.01, "nodes": [{ "shape": "ellipsoid", "at": [0.5, 1.82, 0.02], "radii": [0.05, 0.03, 0.04]}], "triangles": 50, "crease": 60, "displace": [{ "pattern": "ridged", "scale": 0.03, "amount": 0.012, "octaves": 2, "seed": 0}]}, { "type": "sdf", "cell": 0.014, "blend": 0.01, "nodes": [{ "shape": "ellipsoid", "at": [-0.55, 1.78, 0.0], "radii": [0.05, 0.03, 0.04]}], "triangles": 50, "crease": 60, "displace": [{ "pattern": "ridged", "scale": 0.03, "amount": 0.012, "octaves": 2, "seed": 1}]}, { "type": "sdf", "cell": 0.014, "blend": 0.01, "nodes": [{ "shape": "ellipsoid", "at": [0.3, 0.05, 0.62], "radii": [0.05, 0.03, 0.04]}], "triangles": 50, "crease": 60, "displace": [{ "pattern": "ridged", "scale": 0.03, "amount": 0.012, "octaves": 2, "seed": 2}]}, { "type": "sdf", "cell": 0.014, "blend": 0.01, "nodes": [{ "shape": "ellipsoid", "at": [-0.1, 0.02, 0.75], "radii": [0.05, 0.03, 0.04]}], "triangles": 50, "crease": 60, "displace": [{ "pattern": "ridged", "scale": 0.03, "amount": 0.012, "octaves": 2, "seed": 3}]}]},
+    { "name": "plate", "material": "brass", "shape": { "type": "box", "size": [0.34, 0.12, 0.012], "at": [0, 0.55, 0.05], "modifiers": [{ "type": "bevel", "width": 0.002}]}}
+  ],
+  "bake": { "size": 512, "ao_rays": 12}
+}

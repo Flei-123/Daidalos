@@ -16,6 +16,10 @@ WESTERN = [
     ("shopfront_open", "upper_gable_red", "sign_lost", ()),
     ("shopfront_teal", "upper_eaves", "sign_hats", ("display_souvenirs", "display_toys")),
     ("shopfront_wood", "upper_flat_teal", "sign_clocks", ("display_toys", "display_sweets"))]
+# What the winters did to a house: (side, number from the gate on).
+PANES = {(1, 2): ("panes_whole", "panes_boarded"), (-1, 0): ("panes_broken", "panes_whole"), (-1, 4): ("panes_boarded", "panes_whole"),
+         (1, 4): ("panes_whole", "panes_broken")}
+CROOKED = {(1, 3): 3.5, (-1, 2): -2.5, (1, 5): -4}         # degrees a sign has slipped
 SIGNS_BELOW_WINDOWS = 0.84                  # share of its size a sign has where an upper floor leaves less room
 
 
@@ -26,7 +30,8 @@ def dress_street(park, half, gate, groups):
             middle = gate - number * 10 - 5
             front = Front(park, "House%d_%d" % (side, number), [side * half, middle], -90 * side)
             small = upper.startswith("upper_flat")
-            shop(front, ground, upper, sign, goods, sign_scale=SIGNS_BELOW_WINDOWS if small else 1.0, sign_up=0.12 if small else 0.10)
+            shop(front, ground, upper, sign, goods, PANES.get((side, number), ("panes_whole", "panes_whole")),
+                 crooked=CROOKED.get((side, number), 0), sign_scale=SIGNS_BELOW_WINDOWS if small else 1.0, sign_up=0.12 if small else 0.10)
             group, at = groups[number]
             shop_lights(front, group, at, 1 + (side < 0) + 2 * (number % 2))
     things(park, half)
@@ -46,7 +51,8 @@ def things(park, half):
             ("barrel_and_crate", -5.2, 17.4, 80), ("barrel_and_crate", 5.25, -13.2, -100), ("sledge", -5.35, 12.2, 70),
             ("waste_bin", 5.2, 19.6, -90), ("waste_bin", -5.2, -18.9, 90), ("park_bench", -5.1, 26.2, 90),
             ("snow_drift", -5.2, 8.6, 88), ("snow_drift", 5.2, 24.3, -92), ("snow_drift", 5.1, -4.0, -90), ("snow_drift", -5.2, -24.0, 92),
-            ("loudspeakers", 5.45, 0.1, -90), ("loudspeakers", -5.45, -20.0, 90)]):
+            ("loudspeakers", 5.45, 0.1, -90), ("loudspeakers", -5.45, -20.0, 90),
+            ("cafe_set", 4.55, 6.3, -75), ("ladder_and_bulbs", -4.75, 3.2, 90), ("left_behind", -4.0, -25.2, 128), ("snow_shovel", 5.45, 16.6, -84)]):
         park.model("Thing%d" % i, KIT + recipe, [x, 0, z], turn)
     for tv, x, z, turn in ((2, half - 0.45, 14, -90), (3, half - 0.45, -16, -90)):
         park.model("TV%dStand" % tv, KIT + "tv_stand", [x, 0, z], turn)
@@ -55,7 +61,7 @@ def things(park, half):
 def street_end(park, z):
     for side in (-1, 1):
         for i in range(4):
-            park.model("EndFence%d_%d" % (side, i), KIT + "palisade_teal", [side * (3.75 + i * 3.3), 0, z + 0.2], scale=1.13)
+            park.model("EndFence%d_%d" % (side, i), KIT + ("palisade_teal_worn" if (side, i) == (-1, 0) else "palisade_teal"), [side * (3.75 + i * 3.3), 0, z + 0.2], scale=1.13)
         park.model("EndPoster%d" % side, KIT + ("poster_dance" if side > 0 else "poster_coaster"), [side * 5.2, 1.0, z + 0.33], scale=1.2)
     park.dress("Cart", KIT + "almond_cart", down=0.55)
     park.model("EndSign", KIT + "sign_carousel", [0, 3.12, z + 0.35], scale=0.95)

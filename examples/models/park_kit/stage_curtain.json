@@ -1,0 +1,16 @@
+{
+  "like": "plank.json",
+  "name": "stage_curtain",
+  "without": ["plank"],
+  "materials": {
+    "velvet": { "layers": [{ "texture": "../textures/linen.daitex", "tint": [0.44, 0.045, 0.045]}, { "color": [0.154, 0.0158, 0.0158], "roughness": 0.98, "strength": 0.7, "mask": { "noise_scale": 0.7, "noise": [0.42, 0.72], "seed": 5}}, { "color": [0.32, 0.29, 0.25], "roughness": 0.98, "strength": 0.35, "mask": { "up": [0.5, 0.95], "noise_scale": 0.3, "noise": [0.3, 0.65]}}]},
+    "gold": { "color": [0.6, 0.36, 0.09], "roughness": 0.42, "metallic": 0.75, "layers": [{ "color": [0.1, 0.07, 0.04], "roughness": 0.8, "metallic": 0.2, "strength": 0.8, "mask": { "noise_scale": 0.1, "noise": [0.5, 0.72]}}]}
+  },
+  "parts": [
+    { "name": "cloth", "material": "velvet", "at": [0, 5.0, 0], "shape": { "type": "drape", "size": [4.1, 5.0], "cell": 0.1, "cell_across": 0.07, "thickness": 0.02, "seed": 3, "folds": { "count": 11, "depth": 0.16, "jitter": 0.35}}},
+    { "name": "fringe", "material": "gold", "shape": { "type": "box", "size": [4.1, 0.1, 0.05], "at": [0, 0.04, 0], "modifiers": [{ "type": "bevel", "width": 0.01}]}},
+    { "name": "rod", "material": "brass", "shape": { "type": "loft", "path": [[-2.2, 5.02, 0], [2.2, 5.02, 0]], "radius": 0.03, "segments": 8, "rings": 1}}
+  ],
+  "bake": { "size": 1024, "ao_rays": 14},
+  "lods": [0.45, 0.2]
+}

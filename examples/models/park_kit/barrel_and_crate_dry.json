@@ -1,0 +1,5 @@
+{
+  "like": "barrel_and_crate.json",
+  "name": "barrel_and_crate_dry",
+  "without": ["snow"]
+}

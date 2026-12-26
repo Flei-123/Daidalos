@@ -1,9 +1,11 @@
-"""The high valley around the park: mountains, forest, the road down. Made up, not measured.
+"""The high valley around the park: mountains, forest, the lake, the road down. Made up, not measured.
 
-Metres, north is -z. The park stands on a level shelf; the ground of the scene lies
+Metres, north is -z, in the numbers of the park scene; the lake scene is moved by LAKE_SCENE. The park stands on a level shelf; the ground of the scene lies
 BELOW the floors there, so it never shows through or lifts a visitor."""
+import functools
 import os
 
+import coaster
 import numpy as np
 from terrain_png import write_heights
 from wood import LEAFY, SPRUCES, write_places
@@ -11,12 +13,19 @@ from wood import LEAFY, SPRUCES, write_places
 SIZE, SAMPLES = 4400.0, 2049
 WEST, EAST, NORTH, SOUTH = -27.0, 27.0, -88.0, 74.0    # what the park covers
 ROAD_WEST, ROAD_EAST, ROAD_NORTH = -15.0, 15.0, 31.0   # narrower in front of the gate
+SHORE = (18.0, 140.0, -76.0, -44.0)     # the level strip beside the lake: west, east, north, south
+THEATRE = (-30.0, 19.0, -128.0, -60.0)  # nothing of the lake gets nearer to it than its bank
+LAKE = (105.0, -190.0, 190.0, 130.0)    # middle and radii of the water
+LAKE_BED, WATER = -4.0, -0.8
+LAKE_SCENE = (-26.0, 60.0)              # what the lake scene adds to x and z
 BELOW = -0.5
 PEAKS = 1050.0
 TREE_LINE = 330.0
 STEEPEST = 47.0           # degrees
 SEED = 1961
-SNOWFALL = {"Verge": (30, 48, 51), "Street": (12, 60, 0)}     # width, length, middle along the park
+# Width, length and middle of each shower: it only falls where somebody walks.
+PARK_SNOWFALL = {"Verge": (30, 48, 0, 51), "Street": (12, 60, 0, 0), "Square": (48, 48, 0, -55)}
+LAKE_SNOWFALL = {"Shore": (118, 30, 53, 0)}
 
 
 def smooth(low, high, x):
@@ -63,6 +72,27 @@ def road_middle(z):
     return 26 * (1 - np.cos(np.clip(z - 74, 0, 400) / 62))
 
 
+def lake(x, z, dice):
+    """Metres from the shore out onto the water, negative on land."""
+    west, east, north, south = SHORE
+    middle_x, middle_z, wide, long = LAKE
+    round_ = (1 - np.hypot((x - middle_x) / wide, (z - middle_z) / long)) * long + 9 * hills(x, z, 45.0, dice)[0]
+    before_the_path = np.minimum(np.minimum(x - west - 4, east - x), np.minimum(z + 130, north + 2 - z))
+    out = np.maximum(np.minimum(round_, north + 2 - z), before_the_path)
+    return np.minimum(out, away_from(x, z, *THEATRE) - 3)
+
+
+def cleared(line, ground):
+    """The coaster keeps its height above the ground: hills make way for it."""
+    cell, reach = line[1] - line[0], 14
+    for _, (x, y, z), *_ in coaster.line()[::4]:
+        column, row = (int(round((v + SIZE / 2) / cell)) for v in (x - LAKE_SCENE[0], z - LAKE_SCENE[1]))
+        window = np.s_[row - reach:row + reach + 1, column - reach:column + reach + 1]
+        beside = cell * np.hypot(*np.mgrid[-reach:reach + 1, -reach:reach + 1])
+        ground[window] = np.minimum(ground[window], np.maximum(y - 2.6, BELOW) + 0.7 * np.maximum(beside - 5, 0))
+    return ground
+
+
 def settled(ground, spacing):
     """Snow and rubble do not hold on steeper ground: takes the needles off the ridges."""
     most = spacing * np.tan(np.radians(STEEPEST))
@@ -79,20 +109,28 @@ def settled(ground, spacing):
     return ground
 
 
+@functools.cache
 def heights():
+    """Line of samples, ground over it, metres from what is built. The same for both scenes that lie in this valley."""
     dice = np.random.default_rng(SEED)
     line = np.linspace(-SIZE / 2, SIZE / 2, SAMPLES)
     x, z = np.meshgrid(line, line)
     far = np.minimum(away_from(x, z, WEST, EAST, NORTH, ROAD_NORTH), away_from(x, z, ROAD_WEST, ROAD_EAST, ROAD_NORTH, SOUTH))
+    out = lake(x, z, dice)
+    far = np.minimum(np.minimum(far, away_from(x, z, *SHORE)), np.maximum(-out, 0) * 0.8)
     ridge = mountains(x, z, dice)
     # Open to the south, where the valley and the evening sky are.
     south = smooth(-0.2, 0.9, z / np.maximum(np.hypot(x, z), 1))
     rise = smooth(90, 1300, far) * (1 - 0.72 * south)
     slope = np.maximum(far - 24, 0) * 0.20 * (1 - 0.95 * south) - np.maximum(z - 80, 0) * 0.07
-    bank = 1.5 * smooth(0.5, 5, far) + 0.5 * hills(x, z, 9.0, dice)[0] * smooth(1, 6, far)
+    # The edge of the shelf wanders, or the snow of the park would end in a ruled line.
+    edge = far - 1.6 - 1.6 * hills(x, z, 11.0, dice)[0]
+    bank = 1.5 * smooth(0, 7, edge) + 0.5 * hills(x, z, 9.0, dice)[0] * smooth(1, 6, edge)
     bank += 1.8 * hills(x, z, 40.0, dice)[0] * smooth(4, 40, far)
     ground = BELOW + bank + slope + rise * PEAKS * (0.42 + 0.62 * ridge)
     ground = settled(ground, line[1] - line[0])
+    ground = np.where(out > -3, np.minimum(ground, BELOW + (LAKE_BED - BELOW) * smooth(-1.5, 7, out)), ground)
+    ground = cleared(line, ground)
     beside = np.abs(x - road_middle(z))
     level = -0.06 - np.maximum(z - 76, 0) * 0.06
     on_road = smooth(SOUTH - 3, SOUTH, z) * (1 - smooth(3.4, 8.5, beside)) * (z < 480)
@@ -112,31 +150,55 @@ def plant(folder, line, ground, far):
     distance = far[row, column]
     chance = np.where(distance < 60, 0.55, 1.0) * smooth(-0.55, 0.1, clearing) * (1 - smooth(TREE_LINE * 0.7, TREE_LINE, y))
     stands = (distance > 4.5) & (np.abs(x - road_middle(z)) > np.where(z > SOUTH - 4, 8, 0)) & (steep < 1.1) & (dice.random(count) < chance)
+    track = np.array([point for _, point, *_ in coaster.line()[::6]]) - [LAKE_SCENE[0], 0, LAKE_SCENE[1]]
+    stands[stands] = [np.hypot(track[:, 0] - a, track[:, 2] - b).min() > 6 for a, b in zip(x[stands], z[stands])]
     x, y, z, distance = x[stands], y[stands], z[stands], distance[stands]
     height = dice.uniform(9, 22, len(x)) * (1 - 0.35 * smooth(TREE_LINE * 0.3, TREE_LINE, y))
     height[distance < 14] *= 0.72
     write_places(folder, x, y, z, height, light=np.where(distance < 40, 0.62, 0.06), seed=SEED, winter=True)
 
 
-def add_surroundings(place):
-    folder = place.folder("land")
+def height_at(line, ground):
+    """A function of x and z in the numbers of the lake scene, where the coaster is at home."""
+    cell = line[1] - line[0]
+
+    def look(x, z):
+        column, row = (int(round((v + SIZE / 2) / cell)) for v in (x - LAKE_SCENE[0], z - LAKE_SCENE[1]))
+        return float(ground[row, column])
+    return look
+
+
+def add_surroundings(place, snowfall, moved=(0.0, 0.0)):
+    """`moved`: what this scene adds to x and z. Answers with the height of the ground, see height_at."""
     line, ground, far = heights()
+    folder = place.folder("land")
     props = write_heights(os.path.join(folder, "heights.png"), ground)
     plant(folder, line, ground, far)
-    place.add("Mountains", kind="terrain", position=[0, 0, 0],
+    place.add("Mountains", kind="terrain", position=[moved[0], 0, moved[1]],
               props={**props, "terrain.heights": "land/heights.png", "terrain.size": SIZE, "terrain.detail": 260,
-                     "terrain.layers": place.grounds([("snowfield", (0.80, 0.84, 0.90), 9, 0.8), ("cliff", (0.15, 0.15, 0.17), 21, 0.95)]),
+                     # the snow of the floors, so that no edge shows where they meet
+                     "terrain.layers": "snow.daimat;" + place.grounds([("cliff", (0.15, 0.15, 0.17), 21, 0.95)]),
                      # no relief and stains: at dusk nobody sees them, and they take 2 ms of the picture
                      "terrain.rockFrom": 41, "terrain.rockFull": 52,
                      "terrain.snow": 1, "terrain.lowSnow": 1})
     for name in [*SPRUCES, *(tree for tree in LEAFY if tree != "larch")]:
         place.models(["trees/%s_snow" % name])
-        place.add(name.capitalize(), kind="scatter",
+        place.add(name.capitalize(), kind="scatter", position=[moved[0], 0, moved[1]],
                   props={"node.asset": "models/%s_snow.glb" % name, "scatter.places": "land/%s.txt" % name, "scatter.tint": 0.3})
-    for name, (width, length, z) in SNOWFALL.items():
-        place.add("Snowfall" + name, kind="snow", size=[width, 5, length], position=[0, 8, z],
+    for name, (width, length, x, z) in snowfall.items():
+        place.add("Snowfall" + name, kind="snow", size=[width, 5, length], position=[x, 8, z],
                   props={"emitter.rate": width * length * 0.45, "emitter.sizeStart": 0.03, "emitter.sizeEnd": 0.03,
                          "emitter.life": 9, "emitter.warmup": 9, "emitter.wind": [0.35, 0, 0.1]})
     place.add("Air", kind="air", position=[0, 2, 0], props={
         "air.haze": 0.0002, "air.hazeColor": [0.06, 0.085, 0.17], "air.sunwardColor": [0.22, 0.12, 0.14]})
+    return height_at(line, ground)
 
+
+
+def add_lake(place, moved):
+    """Open water among ice; it only reaches to the north, the low land in the south is dry."""
+    west, east, north, south = LAKE[0] - LAKE[2] * 1.2, LAKE[0] + LAKE[2] * 1.2, LAKE[1] - LAKE[3] * 1.3, SHORE[2] + 6
+    place.add("Lake", kind="water", position=[(west + east) / 2 + moved[0], WATER, (north + south) / 2 + moved[1]],
+              size=[east - west, 0, south - north],
+              props={"water.color": [0.006, 0.014, 0.022], "water.deepColor": [0.0015, 0.004, 0.009], "water.deepAt": 3,
+                     "water.waveSize": 7, "water.waveStrength": 0.22, "water.gusts": 0.8, "water.flow": [0.05, 0, 0.12]})

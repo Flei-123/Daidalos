@@ -1,0 +1,26 @@
+{
+  "daitex": 1,
+  "name": "Red carpet of a foyer: a lattice of darker threads, trodden pale and dusty",
+  "resolution": 512,
+  "seed": 37,
+  "tiling_m": 1.2,
+  "relief_m": 0.002,
+
+  "nodes": [
+    { "id": "lattice", "type": "checker", "params": { "rows": 8, "cols": 8 } },
+    { "id": "stitches", "type": "checker", "params": { "rows": 32, "cols": 32 } },
+    { "id": "pattern", "type": "mix", "in": "lattice", "in_b": "stitches", "params": { "factor": 0.3 } },
+    { "id": "pile", "type": "noise", "kind": "value", "params": { "cells": 64, "octaves": 2, "seed": 3 } },
+    { "id": "trodden", "type": "noise", "kind": "perlin", "params": { "cells": 3, "octaves": 5, "gain": 0.65, "seed": 8 } },
+    { "id": "woven", "type": "colorramp", "in": "pattern", "stops": [
+      { "t": 0.0, "rgb": [ 0.30, 0.045, 0.05 ] },
+      { "t": 1.0, "rgb": [ 0.52, 0.09, 0.08 ] } ] },
+    { "id": "dust", "type": "colorramp", "in": "trodden", "stops": [
+      { "t": 0.35, "rgb": [ 0.50, 0.46, 0.42 ] },
+      { "t": 0.65, "rgb": [ 1.0, 1.0, 1.0 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "woven", "in_b": "dust", "params": { "factor": 1 } },
+    { "id": "height", "type": "mix", "in": "pile", "in_b": "pattern", "params": { "factor": 0.3 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.96, "metallic": 0, "height": "height" }
+}

@@ -1,0 +1,12 @@
+{
+  "like": "plank.json",
+  "name": "sign_boats",
+  "without": ["plank"],
+  "parts": [
+    { "name": "board", "material": "accent", "shape": { "type": "box", "size": [4.2, 0.62, 0.06], "at": [0, 0, 0], "modifiers": [{ "type": "bevel", "width": 0.012}]}},
+    { "name": "rim", "material": "trim", "shapes": [{ "type": "box", "size": [4.3, 0.06, 0.09], "at": [0, -0.31, 0.0], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [4.3, 0.06, 0.09], "at": [0, 0.31, 0.0], "modifiers": [{ "type": "bevel", "width": 0.01}]}]},
+    { "name": "words", "material": "trim", "shape": { "type": "text", "font": "../fonts/Chango-Regular.ttf", "text": "BOOTSVERLEIH", "height": 0.3, "depth": 0.03, "at": [0, -0.14, 0.035]}},
+    { "name": "snow", "material": "snow.daimat", "shape": { "type": "sdf", "cell": 0.02, "blend": 0.02, "nodes": [{ "shape": "box", "at": [0, 0.36, 0], "half": [2.0, 0.025, 0.035], "round": 0.025}], "triangles": 120, "crease": 180, "displace": [{ "pattern": "fbm", "scale": 0.2, "amount": 0.01, "octaves": 3, "seed": 2}]}}
+  ],
+  "bake": { "size": 512, "ao_rays": 10}
+}

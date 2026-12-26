@@ -1,0 +1,15 @@
+{
+  "like": "plank.json",
+  "name": "station_clock",
+  "without": ["plank"],
+  "materials": {
+    "iron": { "color": [0.13, 0.15, 0.16], "roughness": 0.55, "metallic": 0.6, "layers": [{ "color": [0.17, 0.055, 0.018], "roughness": 0.95, "metallic": 0, "raise": -0.0003, "mask": { "noise_scale": 0.25, "noise": [0.35, 0.7], "pieces": { "texture": "textures/flakes.daitex", "tile": 0.6, "share": 0.62, "soft": 0.05}}}, { "color": [0.3, 0.115, 0.035], "roughness": 0.95, "metallic": 0, "strength": 0.7, "mask": { "noise_scale": 0.05, "noise": [0.62, 0.72], "seed": 4}}]},
+    "enamel": { "layers": [{ "color": [0.7, 0.66, 0.55], "roughness": 0.35}, { "color": [0.45, 0.36, 0.22], "roughness": 0.6, "strength": 0.7, "mask": { "noise_scale": 0.4, "noise": [0.45, 0.75], "seed": 6}}]}
+  },
+  "parts": [
+    { "name": "face", "material": "enamel", "shape": { "type": "lathe", "profile": [[0, 0], [0.54, 0], [0.54, 0.05], [0, 0.05]], "segments": 36, "at": [0, 0, 0], "rotate": [90, 0, 0], "smooth": false}},
+    { "name": "rim", "material": "brass", "shape": { "type": "lathe", "profile": [[0.53, 0], [0.62, 0], [0.62, 0.1], [0.53, 0.1]], "segments": 36, "at": [0, 0, 0], "closed": true, "rotate": [90, 0, 0], "smooth": false}},
+    { "name": "marks", "material": "iron", "shapes": [{ "type": "box", "size": [0.035, 0.12, 0.01], "at": [0.0, 0.44, 0.053], "rotate": [0, 0, 0]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [0.22, 0.3811, 0.053], "rotate": [0, 0, -30]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [0.3811, 0.22, 0.053], "rotate": [0, 0, -60]}, { "type": "box", "size": [0.035, 0.12, 0.01], "at": [0.44, 0.0, 0.053], "rotate": [0, 0, -90]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [0.3811, -0.22, 0.053], "rotate": [0, 0, -120]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [0.22, -0.3811, 0.053], "rotate": [0, 0, -150]}, { "type": "box", "size": [0.035, 0.12, 0.01], "at": [0.0, -0.44, 0.053], "rotate": [0, 0, -180]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [-0.22, -0.3811, 0.053], "rotate": [0, 0, -210]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [-0.3811, -0.22, 0.053], "rotate": [0, 0, -240]}, { "type": "box", "size": [0.035, 0.12, 0.01], "at": [-0.44, -0.0, 0.053], "rotate": [0, 0, -270]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [-0.3811, 0.22, 0.053], "rotate": [0, 0, -300]}, { "type": "box", "size": [0.035, 0.07, 0.01], "at": [-0.22, 0.3811, 0.053], "rotate": [0, 0, -330]}, { "type": "box", "size": [0.045, 0.3, 0.012], "at": [-0.1, 0.105, 0.062], "rotate": [0, 0, 44]}, { "type": "box", "size": [0.03, 0.44, 0.012], "at": [-0.045, -0.2, 0.072], "rotate": [0, 0, -12]}, { "type": "lathe", "profile": [[0, 0], [0.035, 0], [0.035, 0.03], [0, 0.03]], "segments": 14, "at": [0, 0, 0.052], "rotate": [90, 0, 0]}]}
+  ],
+  "bake": { "size": 1024, "ao_rays": 12}
+}

@@ -1,0 +1,14 @@
+{
+  "like": "plank.json",
+  "name": "wainscot",
+  "without": ["plank"],
+  "materials": {
+    "wood": { "layers": [{ "texture": "../textures/oiled_wood.daitex", "tint": [0.55, 0.38, 0.28]}]}
+  },
+  "parts": [
+    { "name": "panel", "material": "wood", "shape": { "type": "box", "size": [1.5, 1.15, 0.04], "at": [0, 0.57, 0.02]}},
+    { "name": "rails", "material": "wood", "shapes": [{ "type": "box", "size": [1.5, 0.1, 0.07], "at": [0, 1.16, 0.035], "modifiers": [{ "type": "bevel", "width": 0.012}]}, { "type": "box", "size": [1.5, 0.16, 0.06], "at": [0, 0.08, 0.03], "modifiers": [{ "type": "bevel", "width": 0.01}]}, { "type": "box", "size": [1.5, 0.07, 0.055], "at": [0, 0.95, 0.03], "modifiers": [{ "type": "bevel", "width": 0.008}]}, { "type": "box", "size": [0.1, 0.78, 0.055], "at": [-0.7, 0.55, 0.03], "modifiers": [{ "type": "bevel", "width": 0.008}]}, { "type": "box", "size": [0.1, 0.78, 0.055], "at": [0.0, 0.55, 0.03], "modifiers": [{ "type": "bevel", "width": 0.008}]}, { "type": "box", "size": [0.1, 0.78, 0.055], "at": [0.7, 0.55, 0.03], "modifiers": [{ "type": "bevel", "width": 0.008}]}]}
+  ],
+  "bake": { "size": 512, "ao_rays": 12},
+  "lods": [0.4]
+}

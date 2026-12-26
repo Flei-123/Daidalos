@@ -1,0 +1,26 @@
+{
+  "daitex": 1,
+  "name": "Striped wallpaper of the sixties, yellowed, with damp clouds; pale, a recipe tints it",
+  "resolution": 512,
+  "seed": 71,
+  "tiling_m": 0.72,
+  "relief_m": 0.0006,
+
+  "nodes": [
+    { "id": "bands", "type": "checker", "params": { "rows": 1, "cols": 8 } },
+    { "id": "thin", "type": "checker", "params": { "rows": 1, "cols": 32 } },
+    { "id": "pattern", "type": "mix", "kind": "mul", "in": "bands", "in_b": "thin", "params": { "factor": 0.45 } },
+    { "id": "damp", "type": "noise", "kind": "perlin", "params": { "cells": 3, "octaves": 5, "gain": 0.6, "seed": 4 } },
+    { "id": "fibres", "type": "noise", "kind": "value", "params": { "cells": 64, "octaves": 2, "seed": 9 } },
+    { "id": "printed", "type": "colorramp", "in": "pattern", "stops": [
+      { "t": 0.0, "rgb": [ 0.56, 0.60, 0.53 ] },
+      { "t": 1.0, "rgb": [ 0.86, 0.80, 0.66 ] } ] },
+    { "id": "stain", "type": "colorramp", "in": "damp", "stops": [
+      { "t": 0.30, "rgb": [ 0.50, 0.41, 0.28 ] },
+      { "t": 0.55, "rgb": [ 0.93, 0.89, 0.80 ] } ] },
+    { "id": "colour", "type": "mix", "kind": "mul", "in": "printed", "in_b": "stain", "params": { "factor": 0.85 } },
+    { "id": "height", "type": "mix", "in": "fibres", "in_b": "pattern", "params": { "factor": 0.4 } }
+  ],
+
+  "out": { "base_color": "colour", "roughness": 0.92, "metallic": 0, "height": "height" }
+}
