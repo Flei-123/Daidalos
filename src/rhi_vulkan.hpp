@@ -339,7 +339,8 @@ struct dai_renderer {
     // out, and then known; mesh does both at once, for the rest and the mirrored view.
     ScenePipeline *pipe_depth = nullptr, *pipe_holes = nullptr, *pipe_known = nullptr, *pipe_mesh = nullptr,
                   *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_rain = nullptr;
-    VkPipeline pipe_shadow = VK_NULL_HANDLE, pipe_shadow_fading = VK_NULL_HANDLE;
+    // Depth from a lamp: whole casters, and those whose fragments decide where they are.
+    ScenePipeline *pipe_shadow = nullptr, *pipe_shadow_holes = nullptr;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;

@@ -225,7 +225,6 @@ look at both at the size where they change:
 - A joint turns and moves, it does not scale: there are no blend shapes. A face is made of lids, brows,
   lips and a jaw on joints of their own; a pupil gets smaller by sinking it into the iris (`examples/models/park/tilly.json`).
 - A card is flat: closer than about a metre the kite shows.
-- Cutout surfaces cast the shadow of the whole card, holes are not seen by the shadow map.
 - No sculpting, no hand painted textures, no retopology by hand.
 - Without `along` paths a texture is projected along the axes and does not follow a bent body.
 - Determinism holds per build (same binary, same machine architecture).

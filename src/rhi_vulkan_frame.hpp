@@ -11,6 +11,12 @@ struct DrawRange {
     bool fading;        // its instances have a PatternShare (rhi_vulkan_lod.hpp)
 };
 
+// src/rhi_vulkan_material.cpp. Has the surface holes, so that its fragments decide
+// where it is?
+bool vk_cut_out(const dai_renderer *r, const DrawRange &g);
+// The ScenePassBits a material needs, for pipelines that read them.
+uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g);
+
 // Views are numbered as in shaders/include/frame.glsl: cascades, spots, rain.
 struct ShadowSetup {
     float splits[DAI_SHADOW_CASCADES + 1];

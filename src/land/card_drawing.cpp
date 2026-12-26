@@ -12,7 +12,6 @@ namespace {
 const uint32_t FINE = 2;                // samples per pixel and side
 const uint32_t SIDE_LENGTH = PICTURE * FINE;
 const uint32_t SHOWN = 8;               // samples per side that become one pixel where cards are seen
-const float LEAST_STRAY = 0.05f;        // 0 would mean no foliage
 
 // Looked up: every sample of every leaf asks.
 float to_linear(uint8_t c) {
@@ -173,24 +172,38 @@ bool CardDrawing::finish(std::vector<uint8_t> *color, std::vector<uint8_t> *norm
     return true;
 }
 
+// Of the rows from `first` to before `end`: how wide they are, how much of that is
+// covered, and the middle, all in samples.
+CardDrawing::Band CardDrawing::band(View view, uint32_t first, uint32_t end) const {
+    Band band;
+    float from = 0;
+    for (uint32_t y = first; y < end; ++y) {
+        const Sample *samples = &samples_[((size_t)view * SIDE_LENGTH + y) * SIDE_LENGTH];
+        const auto shown = [](const Sample &s) { return s.depth > NOTHING; };
+        const Sample *left = std::find_if(samples, samples + SIDE_LENGTH, shown), *right = samples + SIDE_LENGTH;
+        if (left == right) continue;
+        while (!shown(right[-1])) --right;
+        const float across = (float)(right - left);
+        from += ((float)(left - samples) + 0.5f * across) * across;
+        band.width += across;
+        band.hits += (float)std::count_if(left, right, shown);
+    }
+    if (band.width > 0) band.middle = from / band.width;
+    return band;
+}
+
+// The sun stands between the side and the top, and so does the share it sees: a crown
+// is denser from above, where more of it lies behind each other.
 void CardDrawing::slices(Slice out[SLICES]) const {
     const uint32_t rows = SIDE_LENGTH / SLICES;
     const float metres = 2 * reach_.wide / (float)SIDE_LENGTH;
+    const float above = band(ABOVE, 0, SIDE_LENGTH).share();
     for (uint32_t i = 0; i < SLICES; ++i) {
-        float middle[2] = { 0, 0 }, covered = 0;
-        for (int way = 0; way < 2; ++way) {        // from +z and from +x
-            const View view = way ? SIDES / 4 : 0;
-            float sum = 0, hits = 0;
-            for (uint32_t y = (SLICES - 1 - i) * rows; y < (SLICES - i) * rows; ++y)
-                for (uint32_t x = 0; x < SIDE_LENGTH; ++x) {
-                    if (samples_[((size_t)view * SIDE_LENGTH + y) * SIDE_LENGTH + x].depth <= NOTHING) continue;
-                    sum += (float)x + 0.5f;
-                    ++hits;
-                }
-            if (hits > 0) middle[way] = (sum / hits - 0.5f * (float)SIDE_LENGTH) * metres;
-            covered += hits / (float)rows * metres;
-        }
-        out[i] = { middle[0], -middle[1], covered * 0.25f };    // half of the mean width
+        const uint32_t first = (SLICES - 1 - i) * rows;
+        const Band front = band(0, first, first + rows), side = band(SIDES / 4, first, first + rows);
+        const auto place = [&](const Band &b) { return b.width > 0 ? (b.middle - 0.5f * (float)SIDE_LENGTH) * metres : 0.0f; };
+        const Band both{ 0, front.width + side.width, front.hits + side.hits };
+        out[i] = { place(front), -place(side), 0.25f * both.width / (float)rows * metres, 0.5f * (both.share() + above) };
     }
 }
 

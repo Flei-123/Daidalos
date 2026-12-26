@@ -73,10 +73,16 @@ gives each copy the level it has the size for. The change distance strays by
 15 % from copy to copy, so no line runs through a forest, and the levels fade into
 each other as above. Far away a copy is the
 `far_part`, for scenes three crossed pictures of the model
-(`src/land/far_card.cpp`): ten triangles. A shadow map cannot see holes in a
-picture, so there a plain solid of the same outline stands in for it, moved away
-from the sun by the width of the model; otherwise it would shade the pictures
-inside it.
+(`src/land/far_card.cpp`): ten triangles. Its shadow comes from a
+solid of the same outline, moved away from the sun by the width of the model;
+otherwise it would shade the pictures inside it. The solid lets through as much
+light per height as the model does, so a bare tree has a thin shadow far away too.
+
+A cut-out surface (`cutout`, `foliage`) has its holes in every shadow map:
+`shaders/shadow_holes.frag` reads the same picture and decides by the same rule
+as the picture does (`include/cut_out.glsl`). Where a leaf is smaller than a
+texel of the map, the share it covers becomes a pattern of texels that stands
+still in the world. Solid casters keep the pass without a fragment shader.
 
 ## Water
 

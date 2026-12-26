@@ -102,18 +102,9 @@ enum class Part { All, Solid, Card, CutOut };
 const uint32_t CARD_TRIANGLES = 32;
 
 bool belongs_to(const dai_renderer *r, const DrawRange &g, Part part) {
-    const bool cut_out = g.fading || r->materials[g.material].p.base_color[3] > 0.0f ||
-                         r->materials[g.material].p.detail[3] > 0.0f;
     if (part == Part::All) return true;
-    if (!cut_out) return part == Part::Solid;
+    if (!vk_cut_out(r, g)) return part == Part::Solid;
     return part == (r->meshes[g.mesh].index_count <= CARD_TRIANGLES * 3 ? Part::Card : Part::CutOut);
-}
-
-// The code a material needs. Without maps the ways to read them mean nothing.
-uint32_t material_bits(const MaterialPush &p) {
-    const uint32_t pattern = p.detail[3] > 0 ? SCENE_PATTERN : 0;
-    if (p.extra[1] < 0.5f) return pattern;
-    return pattern | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
 }
 
 void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRange> &ranges, Part part = Part::All) {
@@ -127,7 +118,7 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
     for (const DrawRange &g : ranges) {
         if (!belongs_to(r, g, part)) continue;
         const MaterialEntry &mat = r->materials[g.material];
-        const uint32_t bits = (material_bits(mat.p) | (g.fading ? SCENE_PATTERN : 0)) & pipe->reads;
+        const uint32_t bits = vk_material_bits(r, g) & pipe->reads;
         if (bits != bound_bits && !vk_bind_scene_pipeline(r, pipe, bits)) continue;
         bound_bits = bits;
         if (g.material != bound_material) {

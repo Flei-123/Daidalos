@@ -78,8 +78,9 @@ bool build_world(dai_renderer *r) {
     shadow.cull = VK_CULL_MODE_NONE;
     shadow.depth_clamp = true;
     shadow.color = VK_FORMAT_UNDEFINED;
-    PipelineSpec shadow_fading = shadow;
-    shadow_fading.frag = "shadow_fading.frag.spv";
+    shadow.resolved = true;
+    PipelineSpec shadow_holes = shadow;
+    shadow_holes.frag = "shadow_holes.frag.spv";
 
     // What stands in front is known before a surface is lit, so every pixel is
     // lit once however many surfaces lie behind it.
@@ -103,14 +104,17 @@ bool build_world(dai_renderer *r) {
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
                          SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW;
+    const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN;
+    r->pipe_shadow = vk_create_scene_pipeline(r, shadow, 0);
+    r->pipe_shadow_holes = vk_create_scene_pipeline(r, shadow_holes, cut);
     r->pipe_depth = vk_create_scene_pipeline(r, depth, 0);
-    r->pipe_holes = vk_create_scene_pipeline(r, holes, SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN);
+    r->pipe_holes = vk_create_scene_pipeline(r, holes, cut);
     r->pipe_known = vk_create_scene_pipeline(r, known, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, lit);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_AIR);
-    return r->pipe_depth && r->pipe_holes && r->pipe_known && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
-           vk_build_pipeline(r, shadow, &r->pipe_shadow) && vk_build_pipeline(r, shadow_fading, &r->pipe_shadow_fading);
+    return r->pipe_shadow && r->pipe_shadow_holes && r->pipe_depth && r->pipe_holes && r->pipe_known &&
+           r->pipe_mesh && r->pipe_glass && r->pipe_sky;
 }
 
 // line list, depth tested against the scene, no depth write. The vertex is a

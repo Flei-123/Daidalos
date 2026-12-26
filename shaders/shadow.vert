@@ -17,18 +17,23 @@ layout(location = 9) in uint  iFlags;
 layout(location = 10) in uvec4 inJoints;
 layout(location = 11) in vec4  inWeights;
 layout(location = 12) in uvec2 iSkin;      // x = first joint matrix, y = joint count
-layout(location = 13) in vec4  iUV;        // unused here, the layout is shared
+layout(location = 13) in vec4  iUV;        // xy = tiling override (0,0 = use material), zw = offset
 
 #include "include/frame.glsl"
 
-layout(location = 0) flat out uint vFlags;     // read by shadow_fading.frag
+// read by shadow_holes.frag, solid casters have no fragment stage
+layout(location = 0) flat out uint vFlags;
+layout(location = 1) out vec2 vUV;
+layout(location = 2) out vec3 vWorld;
+layout(location = 3) out vec3 vNormal;
+layout(location = 4) flat out vec2 vStill;
 
 layout(push_constant) uniform Mat {
     vec4 base_color;
     vec4 emissive;
     vec4 scalars;
     vec4 extra;      // w = which shadow view this pass is filling
-    vec4 uv;         // tiling xy, offset zw - unused in a depth only pass
+    vec4 uv;         // tiling xy, offset zw
 } M;
 
 layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
@@ -51,11 +56,24 @@ vec3 rotq(vec4 q, vec3 v) {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
+// The texel of the map in which the world's origin lies. The cascades move in whole
+// texels, so counted from there a texel stays the same place on the ground.
+vec2 still_texel(mat4 view, int number) {
+    const int CASCADES = 3;
+    return number < CASCADES ? round(view[3].xy * 0.5 / F.sun_color.w) : vec2(0.0);
+}
+
 void main() {
     mat4 skin = skin_matrix();
     vec3 posed = (skin * vec4(inPos, 1.0)).xyz;
     vec3 local = posed * iScale + vec3(0.0, inCap * iMat.x, 0.0);
     vec3 world = rotq(iRot, local) + iPos;
     vFlags = iFlags;
-    gl_Position = shadow_view_matrix(int(M.extra.w + 0.5)) * vec4(world, 1.0);
+    vUV = inUV * (iUV.xy != vec2(0.0) ? iUV.xy : M.uv.xy) + M.uv.zw + iUV.zw;
+    vWorld = world;
+    vNormal = rotq(iRot, inNrm / max(abs(iScale), vec3(1e-6)));
+    int number = int(M.extra.w + 0.5);
+    mat4 view = shadow_view_matrix(number);
+    vStill = still_texel(view, number);
+    gl_Position = view * vec4(world, 1.0);
 }

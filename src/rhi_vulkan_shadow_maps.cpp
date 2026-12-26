@@ -4,6 +4,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_terrain.hpp"
 
 namespace {
@@ -33,26 +34,34 @@ bool make_memory(dai_renderer *r, ShadowMaps *maps) {
         && vkBindImageMemory(r->dev, maps->image, maps->mem, 0) == VK_SUCCESS;
 }
 
+// Which view a pass writes travels in the numbers of the material, for shadow.vert.
+void bind_caster_material(dai_renderer *r, uint32_t material, uint32_t view) {
+    const MaterialEntry &mat = r->materials[material];
+    MaterialPush pc = mat.p;
+    pc.extra[3] = (float)view;
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &mat.set, 0, nullptr);
+    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                       0, sizeof(MaterialPush), &pc);
+}
+
 void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32_t view) {
     uint32_t dyn0 = 0;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &dyn0);
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1,
-                            &r->materials[0].set, 0, nullptr);
-    // which view this pass writes travels in the push constant slot the
-    // shadow vertex stage reads as "extra.w"
-    MaterialPush pc = r->materials[0].p;
-    pc.extra[3] = (float)view;
-    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(MaterialPush), &pc);
     VkDeviceSize off[2] = { 0, 0 };
     VkBuffer bufs[2] = { r->vbo.buf, r->frame->instances.buf };
     vkCmdBindVertexBuffers(r->cmd, 0, 2, bufs, off);
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
-    VkPipeline bound = VK_NULL_HANDLE;
+    const uint32_t NOTHING = 0xFFFFFFFFu, WHOLE = 0;     // whole casters all look like the default material
+    uint32_t bound_material = NOTHING, bound_bits = NOTHING;
     for (const DrawRange &g : casters) {
-        const VkPipeline pipe = g.fading ? r->pipe_shadow_fading : r->pipe_shadow;
-        if (pipe != bound) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-        bound = pipe;
+        const bool holes = vk_cut_out(r, g);
+        ScenePipeline *pipe = holes ? r->pipe_shadow_holes : r->pipe_shadow;
+        const uint32_t bits = holes ? vk_material_bits(r, g) & pipe->reads : NOTHING - 1;
+        if (bits != bound_bits && !vk_bind_scene_pipeline(r, pipe, holes ? bits : 0)) continue;
+        bound_bits = bits;
+        const uint32_t material = holes ? g.material : WHOLE;
+        if (material != bound_material) bind_caster_material(r, material, view);
+        bound_material = material;
         const MeshEntry &me = r->meshes[g.mesh];
         vkCmdDrawIndexed(r->cmd, me.index_count, g.count, me.first_index, me.vertex_offset, g.first);
     }

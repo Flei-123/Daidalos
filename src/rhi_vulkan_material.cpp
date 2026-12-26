@@ -3,7 +3,7 @@
 // descriptor bind and no buffer traffic.
 
 #include "dai_baked_light.h"
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_frame.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -129,6 +129,19 @@ void vk_material_forget_texture(dai_renderer *r, dai_texture tex) {
 bool vk_material_rebind(dai_renderer *r, MaterialEntry &m) {
     count_maps(m);
     return build_material_set(r, m);
+}
+
+bool vk_cut_out(const dai_renderer *r, const DrawRange &g) {
+    const MaterialPush &p = r->materials[g.material].p;
+    return g.fading || p.base_color[3] > 0.0f || p.detail[3] > 0.0f;
+}
+
+// Without maps the ways to read them mean nothing.
+uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
+    const MaterialPush &p = r->materials[g.material].p;
+    const uint32_t pattern = g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0;
+    if (p.extra[1] < 0.5f) return pattern;
+    return pattern | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
 }
 
 extern "C" {

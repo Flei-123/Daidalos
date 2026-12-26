@@ -299,10 +299,8 @@ void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
-        for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_holes, &r->pipe_known, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
-                                  &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
-        for (VkPipeline pipe : { r->pipe_shadow, r->pipe_shadow_fading })
-            if (pipe) vkDestroyPipeline(r->dev, pipe, nullptr);
+        for (ScenePipeline **p : { &r->pipe_shadow, &r->pipe_shadow_holes, &r->pipe_depth, &r->pipe_holes, &r->pipe_known,
+                                  &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         vk_display_destroy(r);
         vk_water_destroy(r);
         vk_weather_destroy(r);
