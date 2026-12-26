@@ -25,8 +25,6 @@ def take(out_dir, bakes, prefix, w, h, num, name):
     if bake:
         shutil.copytree(bake.save, saves)
     png = os.path.join(out_dir, "%soj-%s-%s.png" % (prefix, num, name))
-    if os.path.exists(png):
-        os.remove(png)
     rc, out = R.run(proj, FRAMES, saves, shot=png, timeout=600)
     R.cleanup(work)
     ok = rc == 0 and os.path.exists(png) and "-> ok" in out
@@ -34,6 +32,16 @@ def take(out_dir, bakes, prefix, w, h, num, name):
         ok = ok and "loaded=1" in out and "needs a save" not in out
     errs = [ln for ln in out.splitlines() if "error" in ln.lower() and "XDG_RUNTIME_DIR" not in ln]
     return png, ok, rc, errs
+
+
+def publish(staging, out_dir, names):
+    # A stale picture must not survive a shot that failed this time.
+    for name in names:
+        target = os.path.join(out_dir, name)
+        if os.path.exists(target):
+            os.remove(target)
+        if os.path.exists(os.path.join(staging, name)):
+            shutil.move(os.path.join(staging, name), target)
 
 
 def main(argv):
@@ -47,8 +55,8 @@ def main(argv):
         print("oddjobs_shots: build/daidalos_runtime missing (tools/build_runtime.sh linux)")
         return 2
     os.makedirs(args.out, exist_ok=True)
-    mark = tempfile.NamedTemporaryFile(prefix="oj-shotmark-", delete=False)
-    mark.close()
+    # Other test lanes write into args.out at the same time, so the pictures are judged in a folder of their own.
+    staging = tempfile.mkdtemp(prefix="oj-shots-")
     bake_root = tempfile.mkdtemp(prefix="oj-bakes-")
     print("-- autoplay seed=%d, %d steps per frame: the saves the truck, half and ending shots load" % (B.SEED, B.STEPS))
     bakes, cached = B.bake_all(bake_root, None if args.no_cache else args.bake_cache)
@@ -57,17 +65,18 @@ def main(argv):
     jobs = [(p, w, h, num, name) for p, w, h in SIZES for num, name in SHOTS]
     fails = 0
     with ThreadPoolExecutor(args.jobs) as ex:
-        futs = [ex.submit(take, args.out, bakes, *j) for j in jobs]
+        futs = [ex.submit(take, staging, bakes, *j) for j in jobs]
         for f in futs:
             png, ok, rc, errs = f.result()
             fails += 0 if ok else 1
-            print("  [%s] %s%s" % ("pass" if ok else "FAIL", os.path.relpath(png, R.ROOT), "" if ok else " rc=%d" % rc))
+            print("  [%s] %s%s" % ("pass" if ok else "FAIL", os.path.basename(png), "" if ok else " rc=%d" % rc))
             for e in errs[:4]:
                 print("      " + e)
-    names = ",".join("%soj-%s-%s.png" % (p, num, name) for p, _, _ in SIZES for num, name in SHOTS)
-    guard = subprocess.run([sys.executable, os.path.join(R.ROOT, "tools", "shot_guard.py"), args.out, "--expect", names,
-                            "--newer-than", mark.name], capture_output=True, text=True)
-    os.unlink(mark.name)
+    names = ["%soj-%s-%s.png" % (p, num, name) for p, _, _ in SIZES for num, name in SHOTS]
+    guard = subprocess.run([sys.executable, os.path.join(R.ROOT, "tools", "shot_guard.py"), staging,
+                            "--expect", ",".join(names)], capture_output=True, text=True)
+    publish(staging, args.out, names)
+    shutil.rmtree(staging, ignore_errors=True)
     shutil.rmtree(bake_root, ignore_errors=True)
     for ln in guard.stdout.splitlines()[-14:]:
         print("  guard: " + ln)
