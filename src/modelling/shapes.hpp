@@ -16,6 +16,8 @@ struct ShapeContext {
     /* The surface of the parts built before this one, or null: lets scattered
      * elements sit on a body without the recipe knowing where its skin is. */
     const Bvh      *surface = nullptr;
+    /* The parts a shape names with "on", or null. */
+    const TriMesh  *ground = nullptr;
     const Json     *displace = nullptr;   /* noise layers, for field shapes */
 };
 
@@ -36,6 +38,7 @@ bool build_cushion(const Json &spec, const ShapeContext &ctx, TriMesh &out, std:
 bool build_drape(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_plate(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 bool build_scatter(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
+bool build_fur(const Json &spec, const ShapeContext &ctx, TriMesh &out, std::string *err);
 
 /* Turns a polygon shape into triangles after running spec["modifiers"]
  * through the blockout modifier stack. */

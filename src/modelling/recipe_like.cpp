@@ -1,5 +1,6 @@
 #include "recipe_like.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -33,7 +34,8 @@ Json *merged_materials(const Json &base, const Json &own, RecipeSources &keep) {
     return out;
 }
 
-Json *merged_parts(const Json &base, const Json &own, RecipeSources &keep) {
+/* Parts and joints alike: matched by name, new ones at the end. */
+Json *merged_by_name(const Json &base, const Json &own, RecipeSources &keep) {
     Json *out = keep_copy(base, keep);
     for (Json *part : own.items) {
         Json *same = nullptr;
@@ -47,6 +49,18 @@ Json *merged_parts(const Json &base, const Json &own, RecipeSources &keep) {
         if (!same) out->items.push_back(part);
     }
     return out;
+}
+
+/* Takes the parts out that a variant does not want. */
+bool leave_out(const Json *names, Json &parts, std::string *err) {
+    for (size_t i = 0; names && i < names->size(); ++i) {
+        const std::string &name = names->at(i)->string();
+        const auto gone = std::remove_if(parts.items.begin(), parts.items.end(),
+                                         [&](const Json *part) { return text(*part, "name") == name; });
+        if (gone == parts.items.end()) return fail(err, "without: no part is named " + name);
+        parts.items.erase(gone, parts.items.end());
+    }
+    return true;
 }
 
 const Json *read_beside(const std::string &name, const std::string &base_dir, RecipeSources &keep, std::string *err) {
@@ -63,15 +77,19 @@ const Json *read_beside(const std::string &name, const std::string &base_dir, Re
     return keep.files.back()->root();
 }
 
-const Json *merged(const Json &base, const Json &own, RecipeSources &keep) {
+const Json *merged(const Json &base, const Json &own, RecipeSources &keep, std::string *err) {
     Json *out = keep_copy(base, keep);
     for (const daijson::Member &m : own.members) {
         const Json *before = out->get(m.key.c_str());
         Json *value = m.value;
         if (before && m.key == "materials") value = merged_materials(*before, *value, keep);
-        if (before && m.key == "parts") value = merged_parts(*before, *value, keep);
-        if (m.key != "like") set(*out, m.key.c_str(), value);
+        if (before && (m.key == "parts" || m.key == "skeleton")) value = merged_by_name(*before, *value, keep);
+        if (m.key != "like" && m.key != "without") set(*out, m.key.c_str(), value);
     }
+    if (!own.get("without") || !out->get("parts")) return out;
+    Json *kept = keep_copy(*out->get("parts"), keep);
+    if (!leave_out(own.get("without"), *kept, err)) return nullptr;
+    set(*out, "parts", kept);
     return out;
 }
 
@@ -87,7 +105,10 @@ bool complete_recipe(const Json **root, const std::string &base_dir, RecipeSourc
         chain.push_back(base);
     }
     const Json *whole = chain.back();
-    for (size_t i = chain.size() - 1; i-- > 0;) whole = merged(*whole, *chain[i], keep);
+    for (size_t i = chain.size() - 1; i-- > 0;) {
+        whole = merged(*whole, *chain[i], keep, err);
+        if (!whole) return false;
+    }
     *root = whole;
     return true;
 }

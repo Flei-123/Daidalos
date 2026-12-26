@@ -35,6 +35,9 @@ UVs are a lookup) and a defect anywhere else.
 { "name": "dragon", "skeleton": [...], "materials": {...}, "parts": [...], "clips": [...],
   "bake": { "size": 1024, "ao_rays": 16 }, "lods": [0.5, 0.2] }
 ```
+`"raise"` (metres, default 0) and `"scale"` (default 1) place the finished
+model with its bones and clips: first up, then larger. Everything inside the
+recipe keeps its own metres. A tall variant of a small figure says only that.
 
 **skeleton** - `{ "name", "parent", "pos": [x,y,z], "radius" }`, parents first.
 Every `*_l` joint gets a mirrored `*_r` twin automatically. Joints have no
@@ -53,6 +56,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `like` | name of an earlier part; whatever this part does not say itself comes from there |
 | `triangles` | budget; the detail stays in the normal map |
 | `bind` / `rigid` | joints that may move it (twins included) / one joint it follows |
+| `soften` | rounds of evening out the skin weights, default 6; each carries them about one triangle further, so a short limb of a coarse mesh wants 1 to 3 |
 | `follow`, `reach` | names of earlier parts: where this one touches them (within `reach` metres, default 0.1) it takes over their skin weights, so no gap opens in motion - a wing's skin on its arm, claws on toes |
 
 ## Shapes
@@ -65,6 +69,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 | `body` | like `sdf`, plus a tapered capsule along every bone; `bones` picks joints (the bone ending there), `thickness` scales |
 | `membrane` | `ribs` (two or more paths), `rows`, `columns`, `thickness`, `sag`, `scallop`; `fronts`: one entry per panel, `null` or the path its root edge follows (an arm bent at the elbow) |
 | `scatter` | `element: needle\|cone\|leaf\|blade\|card`, `path`/`paths`, `count`, `length`, `width`, `flatten`, `angle`, `scale`, `droop`, `jitter`, `direction`, `on_surface` (sit on the parts built before), `flat` (left and right of the path in turn, level with it: needles on a twig, twigs on a bough), `lying` (flat on the ground, heads any way round: leaves, gravel), `stray` (metres off the path), `span`, `seed`; a `blade` is a leaf seen from close up: `rows` pieces along it, `bulge` (where it is widest), `bend` and `fold` in degrees; a `card` is four triangles that carry a `cutout` material, base at the bottom of its picture, front side up |
+| `fur` | tufts out of the skin of the earlier parts named in `on`: `element: card\|needle`, `count` (over the whole skin, before the mask), `length`, `width`, `lift` (degrees off the skin), `jitter`, `comb` (the way it lies) and/or `away` (a point it is brushed away from), `mask` (where it grows, as in a material), `seed`. Nothing grows below another part or into one; give the part `follow` with the same names |
 | `plate` | a flat outline with depth, front to +z: `outline: [[x, y, corner radius], ...]` (hollows allowed, no holes), `depth`, `rim` (radius of its rounded edge), `rim_steps`, `inset` (all sides moved inwards: a gap, a core inside glass) |
 | `cushion` | `size` (the thinnest side is what the filling lifts), `cell`, `fullness` (cloth per metre of size, 1.04), `seam`, `rim`, `fill`, `taper`, `piping` (radius of the welt), `steps`, `seed` |
 | `drape` | `size: [w, l]`, `cell`, `cell_across`, `thickness`, `steps`, `seed`, `floor`, `fullness`, and one of: `folds: {count, depth, jitter}` hangs from y = 0 downwards (a curtain), `on_surface` with `from` and `turn` falls onto the parts built before (a blanket, a table cloth) |
@@ -147,7 +152,9 @@ table, gradient or layered, but no other cutout.
 ## Variants
 A recipe with `"like": "other.json"` (a file beside it) says only what is
 different. Materials and parts are matched by name: a material is replaced, a
-part takes over every key it does not say itself, new ones are added. A change
+part takes over every key it does not say itself, new ones are added. Joints are
+matched by name too, so `{ "name": "knee_l", "pos": [...] }` moves one, and
+`"without": ["whistle"]` leaves parts out. A change
 reaches the parts that are `like` the changed one: five spruces differ in
 `trunk` and `boughs`, and snow is one more part (`examples/models/trees/`).
 
@@ -155,8 +162,10 @@ reaches the parts that are `like` the changed one: five spruces differ in
 `{ "name", "duration", "mirror": true, "tracks": [...] }`. A track names a
 `joint` and has `keys: [[time, rx, ry, rz]]`, or `cycle: [[u, rx, ry, rz]]`
 (poses at u = 0..1 of the clip, joined smoothly, the last back to the first), or `wave: { axis, degrees,
-phase, bias, harmonic }` (or a list of waves), and/or `move: { axis, metres,
-phase }`. Tracks on `*_l` joints are mirrored to `*_r`; with
+phase, bias, harmonic }` (or a list of waves), and/or `move`: `{ axis, metres,
+phase }` (or a list), `{ "cycle": [[u, x, y, z]] }` or `{ "keys": [[time, x, y, z]] }`
+in metres off its rest place. `keys` happen once and stay (a fall), `cycle` and
+waves repeat. Tracks on `*_l` joints are mirrored to `*_r`; with
 `"twin_phase": 0.5` the twin runs half a clip ahead, which makes steps of a
 swing.
 
@@ -167,6 +176,8 @@ same file (glTF extension `MSFT_lod`, same materials) and the engine switches
 between them by itself: up to three, each ratio smaller than the one before.
 
 ## Limits
+- A joint turns and moves, it does not scale: there are no blend shapes. A face is made of lids, brows,
+  lips and a jaw on joints of their own; a pupil gets smaller by sinking it into the iris (`examples/models/park/tilly.json`).
 - A card is flat: closer than about a metre the kite shows.
 - Cutout surfaces cast the shadow of the whole card, holes are not seen by the shadow map.
 - No sculpting, no hand painted textures, no retopology by hand.

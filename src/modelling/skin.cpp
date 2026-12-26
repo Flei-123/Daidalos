@@ -10,8 +10,6 @@ namespace daimodel {
 
 namespace {
 
-const int kSmoothRounds = 6;
-
 /* A bone turns with the joint it starts at. */
 struct Bone {
     int    joint;
@@ -45,7 +43,7 @@ double influence(const Bone &bone, V3 p) {
 
 /* Averages each vertex with its neighbours, matched by position so that UV or
  * crease seams do not tear when a joint bends. */
-void smooth_weights(TriMesh &m) {
+void smooth_weights(TriMesh &m, int rounds) {
     const TriMesh welded = weld(m, 1e-5);
     std::vector<std::vector<uint32_t>> near(welded.pos.size());
     for (size_t t = 0; t < welded.idx.size(); t += 3)
@@ -55,7 +53,7 @@ void smooth_weights(TriMesh &m) {
             near[b].push_back(a);
         }
     std::vector<Weights> current = welded.skin;
-    for (int round = 0; round < kSmoothRounds; ++round) {
+    for (int round = 0; round < rounds; ++round) {
         std::vector<Weights> next = current;
         for (size_t v = 0; v < current.size(); ++v) {
             std::vector<int> joint;
@@ -85,7 +83,7 @@ void smooth_weights(TriMesh &m) {
 
 } // namespace
 
-void bind_skin(TriMesh &m, const Skeleton &skeleton, const std::vector<int> &allowed) {
+void bind_skin(TriMesh &m, const Skeleton &skeleton, const std::vector<int> &allowed, int soften) {
     const std::vector<Bone> bones = bones_of(skeleton, allowed);
     if (bones.empty()) {
         bind_rigid(m, allowed.empty() ? 0 : allowed.front());
@@ -110,7 +108,7 @@ void bind_skin(TriMesh &m, const Skeleton &skeleton, const std::vector<int> &all
                 }
         m.skin[v] = pick_weights(joint.data(), weight.data(), bones.size());
     }
-    smooth_weights(m);
+    smooth_weights(m, soften);
 }
 
 void bind_rigid(TriMesh &m, int joint) {
@@ -133,6 +131,21 @@ void follow_skin(TriMesh &m, const TriMesh &leader, double reach) {
         const double fade = std::max(0.0, std::min(1.0, 2 * hit.t / reach - 1));    /* full over the first half */
         m.skin[i] = blend_weights(there, m.skin[i], fade * fade * (3 - 2 * fade));
     }
+}
+
+void stiffen_bodies(TriMesh &m) {
+    if (m.skin.empty()) return;
+    std::vector<uint32_t> first(m.pos.size());
+    for (uint32_t i = 0; i < first.size(); ++i) first[i] = i;
+    const auto first_of = [&](uint32_t v) {
+        while (first[v] != v) v = first[v] = first[first[v]];
+        return v;
+    };
+    for (size_t i = 0; i < m.idx.size(); ++i) {
+        const uint32_t a = first_of(m.idx[i]), b = first_of(m.idx[i - i % 3]);
+        first[std::max(a, b)] = std::min(a, b);
+    }
+    for (uint32_t i = 0; i < first.size(); ++i) m.skin[i] = m.skin[first_of(i)];
 }
 
 } // namespace daimodel
