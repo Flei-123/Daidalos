@@ -19,7 +19,7 @@ struct dai_smoke_shadow {
 namespace {
 
 enum { BIND_SMOKE = 15 };       // set 0
-const uint32_t SIZE = 512;
+const uint32_t SHADOW_SIZE = 512;
 const VkFormat FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
 const float REACH = 80.0f;      // metres from the camera; smoke further away throws no shadow
 
@@ -59,7 +59,7 @@ bool vk_smoke_shadow_init(dai_renderer *r) {
     s->sampler = vk_smooth_sampler(r);
     ImageSpec image;
     image.format = FORMAT;
-    image.width = image.height = SIZE;
+    image.width = image.height = SHADOW_SIZE;
     image.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     if (!s->sampler || !vk_image_create(r, image, &s->picture)) return false;
     {
@@ -108,10 +108,10 @@ void vk_smoke_shadow_record(dai_renderer *r) {
     color.imageView = s->picture.view; color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    ri.renderArea = { { 0, 0 }, { SIZE, SIZE } };
+    ri.renderArea = { { 0, 0 }, { SHADOW_SIZE, SHADOW_SIZE } };
     ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &color;
     vkCmdBeginRendering(r->cmd, &ri);
-    vk_set_full_viewport(r->cmd, SIZE, SIZE);
+    vk_set_full_viewport(r->cmd, SHADOW_SIZE, SHADOW_SIZE);
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, s->pipe);
     const uint32_t first_view = 0;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &first_view);
