@@ -1,7 +1,7 @@
 """The square with the carousel: horses, organ, stalls, the front of the theatre."""
 import math
 
-from dressing import BOARDS, KIT, PLASTER, SNOW_SKIN, way_edges
+from dressing import BOARDS, KIT, PLASTER, SNOW_SKIN, drift_height, way_edges
 from greybox import SNOW, TEAL, WARM
 
 HORSES = ("white", "bay", "black")
@@ -61,7 +61,7 @@ def ground(park, north, south):
     for i in range(22):
         angle = math.tau * i / 22 + 0.14
         if abs(math.sin(angle)) < 0.93:
-            park.model("RingDrift%d" % i, KIT + "snow_drift", [11.4 * math.cos(angle), -0.12, middle + 11.4 * math.sin(angle)],
+            park.model("RingDrift%d" % i, KIT + "snow_drift", [11.4 * math.cos(angle), drift_height(i), middle + 11.4 * math.sin(angle)],
                        turn=-90 - math.degrees(angle), scale=0.95 + 0.12 * (i * 5 % 4))
     ring = 11 + 0.6                         # the ways end where the snow around the carousel lies
     way_edges(park, "WayIn", (0, south - 1.5), (0, middle + ring), PATH)

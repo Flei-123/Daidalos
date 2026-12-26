@@ -69,6 +69,11 @@ def panelling(theatre, name, start, end, turn, gaps=()):
             theatre.model("%sPanel%d" % (name, i), KIT + "wainscot", [start[0] + ahead[0] * at, 0, start[1] + ahead[1] * at], turn)
 
 
+def drift_height(number):
+    """Where the `number`th snow_drift of a row lies. Its tongues are 5 cm high: any deeper and the ruled edge of the way shows again."""
+    return 0.01 - 0.015 * (number * 3 % 4)
+
+
 def way_edges(place, name, start, end, half):
     """Snow that creeps over both edges of a way from `start` to `end`, (x, z) each: its tongues point inwards."""
     length = math.dist(start, end)
@@ -81,5 +86,5 @@ def way_edges(place, name, start, end, half):
             wander = (i * 5 + side) % 4 - 1.5
             along, away = (i + 0.5) * length / count + 0.2 * wander, half + 0.38 + 0.08 * wander
             place.model("%s%d_%d" % (name, side, i), KIT + "snow_drift",
-                        [start[0] + ahead[0] * along + out[0] * away, -0.06 - 0.03 * (i * 3 % 4), start[1] + ahead[1] * along + out[1] * away],
+                        [start[0] + ahead[0] * along + out[0] * away, drift_height(i), start[1] + ahead[1] * along + out[1] * away],
                         turn=inwards + 5 * wander, scale=0.88 + 0.11 * (i * 7 % 4))

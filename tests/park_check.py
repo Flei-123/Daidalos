@@ -4,6 +4,7 @@ key thing is missing. On its own, because a chapter takes minutes, not seconds.
     python3 tests/park_check.py [build/dai]"""
 import glob
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,6 +16,7 @@ BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build.py")
 LONGEST = 22000                         # ticks; the bot needs about six minutes of play
 SEEDS = (1, 2, 3)
 DECISIONS = {"Microphone": "the park opens", "Parade": "the park sleeps"}     # who gets the whistle: what follows
+TONGUES = 0.05                          # metres a snow_drift's tongues are high; sunk deeper, the ruled edge of the way shows
 KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "Whistle", "Poster"], "scenes/theatre.daidalos": ["Fuse"]}
 
 
@@ -24,6 +26,15 @@ def build(out):
     # A budget makes the bot draw as it goes, which a software renderer needs hours for.
     for budget in glob.glob(os.path.join(out, "scenes", "*.budget.json")):
         os.remove(budget)
+
+
+def snow_breaks_the_edges(project):
+    """Every snow_drift lies high enough for its tongues to reach over the way."""
+    for scene in ("park", "lake"):
+        with open(os.path.join(project, "scenes", scene + ".daidalos")) as f:
+            nodes = re.findall(r"^node \d+\n(.*?)^end$", f.read(), re.M | re.S)
+        heights = [float(re.search(r"^  pos \S+ (\S+)", node, re.M)[1]) for node in nodes if "asset models/snow_drift.glb" in node]
+        check(heights and min(heights) > -TONGUES, "%s: snow_drift at %s" % (scene, min(heights, default=None)))
 
 
 def play(dai, project, **args):
@@ -61,6 +72,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         project = os.path.join(folder, "Park")
         build(project)
+        snow_breaks_the_edges(project)
         dai = test_agent.Dai()
         plays_to_the_end(dai, project)
         for scene, names in KEY_THINGS.items():
