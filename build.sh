@@ -536,6 +536,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_area_lamps.cpp $VKLIBS -o build/test_area_lamps
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glass.cpp $VKLIBS -o build/test_glass
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glow.cpp $VKLIBS -o build/test_glow
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_smoke.cpp $VKLIBS -o build/test_smoke
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_screens.cpp $VKLIBS -o build/test_screens
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog

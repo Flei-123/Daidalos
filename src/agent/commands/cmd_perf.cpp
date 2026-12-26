@@ -64,6 +64,7 @@ Result perf(const Args &args) {
     if (render) {
         dai_renderer *r = daigame::renderer();
         probe.describe(out);
+        out.set("screen_pictures", (double)daigame::phase_times().screen_pictures);
         out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
            .set("device", dai_render_device_name(r))
            .set("width", dai_render_width(r)).set("height", dai_render_height(r));

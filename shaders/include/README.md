@@ -18,6 +18,8 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `gradient_noise.glsl` - noise without a repeat, with its slope
 - `fade.glsl` - two levels of detail share the samples of a pixel, for `mesh.frag` and `shadow_fading.frag`
 - `pyramid.glsl` - reading the levels of the bloom
+- `particle.glsl`, `particle_light.glsl` - one particle as the host fills it, and the light it takes
+- `smoke_shadow.glsl`, `hemisphere.glsl` - the sun behind smoke; light of sky and ground on a surface
 - `rain_cover.glsl`, `wet.glsl` - what is open to the rain, and how wet surfaces look
 - `sky.glsl`, `painted_sky.glsl`, `heaped_clouds.glsl` - the sky colour (sky pass and reflections); a painted dawn
 - `terrain.glsl` - terrain uniforms and height lookup, mirrors `TerrainUBO`

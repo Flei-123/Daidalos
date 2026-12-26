@@ -69,6 +69,7 @@ struct Event {
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0, render = 0;
+    uint64_t screen_pictures = 0;       // taken for screens in the scene, however many show each
 };
 
 typedef void (*LogSink)(void *user, const char *line);

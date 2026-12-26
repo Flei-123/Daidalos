@@ -192,16 +192,30 @@ ScreenFace read_screen_face(const std::vector<dai_render_part> &parts) {
     return face;
 }
 
-bool screen_seen(dai_node node, const ScreenFace &face, const Camera &camera, float picture_width, float picture_height) {
+ScreenFace face_in_world(dai_node node, const ScreenFace &face) {
+    ScreenFace out = face;
+    NodeBox box;
+    if (!face.known) {
+        out.known = node_box(node, &box);
+        out.middle = box.centre;
+        out.radius = length(box.half);
+        return out;
+    }
     dai_vec3 at{}, scale{ 1, 1, 1 };
     dai_quat turn{ 0, 0, 0, 1 };
     dai_doc_world_transform(state().doc, node, &at, &turn, &scale);
     live_transform(node, &at, &turn);
-    const dai_vec3 middle = sum(at, rotate(turn, dai_vec3{ face.middle.x * scale.x, face.middle.y * scale.y, face.middle.z * scale.z }));
-    const float radius = face.radius * std::max({ std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z) });
-    const dai_vec3 to = difference(middle, camera.eye);
+    out.middle = sum(at, rotate(turn, dai_vec3{ face.middle.x * scale.x, face.middle.y * scale.y, face.middle.z * scale.z }));
+    out.radius = face.radius * std::max({ std::fabs(scale.x), std::fabs(scale.y), std::fabs(scale.z) });
+    out.front = rotate(turn, face.front);
+    return out;
+}
+
+bool screen_seen(const ScreenFace &face, const Camera &camera, float picture_width, float picture_height) {
+    const dai_vec3 to = difference(face.middle, camera.eye);
+    const float radius = face.radius;
     // its glass may be bulged, so the rim is seen a little from behind
-    if (dot(face.front, face.front) > 0 && dot(rotate(turn, face.front), to) > radius * 0.5f) return false;
+    if (dot(face.front, to) > radius * 0.5f) return false;
 
     const dai_vec3 forward = unit(difference(camera.look, camera.eye));
     const dai_vec3 right = unit(cross(forward, camera_up(camera))), up = cross(right, forward);

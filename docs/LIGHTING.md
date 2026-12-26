@@ -58,6 +58,9 @@ throws softer shadows. Highlights have the lamp's shape, sharp or blurred by
   a unit here is 10 of its units, P / pi^2 at equal units.
 - `light.bake` samples the whole rectangle.
 
+**Fire**: `light.flicker` 0..1 lets any lamp burn unsteadily, the same way in every run;
+`kind=fire` comes with one (docs/EFFECTS.md).
+
 ## Glass that glows (`include/dai_glow.h`)
 
 A node with `glow.enabled 1` wears its model as edge-lit glass. The model is flat

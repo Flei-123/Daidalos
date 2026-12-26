@@ -15,6 +15,8 @@ Shared code is in `include/`.
 | `bloom_*.frag` | the glow of bright light, mixed in by `tonemap.frag` |
 | `fxaa.frag`, `temporal.frag` | edge smoothing after it: within one picture, over many frames |
 | `reflection_filter.frag` | reflection probes, blurred by roughness |
+| `smoke_shadow.*` | how much sun smoke lets through |
+| `screen_picture.frag` | a finished picture onto a display, flat or as a picture tube |
 | `lines.*`, `ui.*` | overlays, untouched by tone mapping |
 | `post.vert`, `post_comp.frag` | every full screen pass; the look on the finished picture |
 

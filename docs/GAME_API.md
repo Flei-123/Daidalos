@@ -23,7 +23,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `game.player(node, "walk"\|"fly")`, `game.objective(node)` | tells the playtest bot what to steer where |
 | `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
 | `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
-| `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`) |
+| `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`); what burns or smokes for longer is a node (docs/EFFECTS.md) |
 | `game.tick()` | the current tick |
 
 `feel="off"` or `feel="shake=off hitstop=off particles=off sound=off"` on

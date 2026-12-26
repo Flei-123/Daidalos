@@ -16,7 +16,9 @@ until a colour is so bright that it fades to white; midtones come out darker, so
 
 Sun, lamps, surroundings and light that is baked: `docs/LIGHTING.md`.
 
-Blending (particles, water) now happens in linear light.
+Blending (particles, water) now happens in linear light. Smoke, flames and flakes are
+drawn over the lit picture before bloom and lens (docs/EFFECTS.md); screens in the scene
+are small pictures taken before the frame (docs/SCREENS.md).
 
 Terrain, water and forests as parts of a scene or a film: `docs/LAND.md`. The
 sections here are about how they are drawn.

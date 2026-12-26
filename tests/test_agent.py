@@ -14,11 +14,13 @@ import zlib
 
 from agent_area_lamp import area_lamp_checks
 from agent_film import film_checks
+from agent_fire import fire_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
+from agent_screens import screen_checks
 from agent_sound import sound_checks
 from agent_tools import tool_checks
 from agent_vehicle import vehicle_checks
@@ -364,6 +366,8 @@ def main():
         kit_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
+        fire_checks(dai, check, tmp, mean_colour)
+        screen_checks(dai, check, tmp, png_samples)
         tool_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)
         film_checks(dai, check, tmp, png_samples)

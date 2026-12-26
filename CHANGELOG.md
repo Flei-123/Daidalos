@@ -3,6 +3,14 @@
 One section per release, newest first; its text becomes the GitHub release
 notes (`tools/release/package.py`).
 
+## Unreleased
+
+- Fire, smoke, sparks, snow and dust as parts of a scene: smoke takes the light and the
+  shadows of the scene and throws one, fires light their surroundings, sparks bounce
+  (`docs/EFFECTS.md`). `light.flicker` for any lamp.
+- Screens that show a camera, a thing or an interface live, also as a picture tube
+  (`docs/SCREENS.md`).
+
 ## 2026.12.26-1
 
 First numbered release, with a Windows package. The last editor served before

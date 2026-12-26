@@ -65,7 +65,7 @@ run over the whole film.
 
 | Target | |
 |---|---|
-| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `light.width/height` (area lamps), `water.waveStrength/flow/color` (docs/LAND.md), `renderer.enabled`, `material`, `node.asset` |
+| `<node>.<property>` | every name `scene.set` knows: `transform.rotation` (degrees), `transform.position/scale`, `light.intensity/color`, `light.width/height` (area lamps), `water.waveStrength/flow/color` (docs/LAND.md), `emitter.rate/wind/glow` (docs/EFFECTS.md), `screen.source/brightness/tube` (docs/SCREENS.md), `renderer.enabled`, `material`, `node.asset` |
 | `env.<name>` | the scene's environment: `exposure`, `fog`, `fog_color`, `ground_fog`, `sky_brightness`, `ambient`, `rain`, `wet` |
 | `fx.<name>` | render effects (docs/RENDERING.md): `bloom_strength`, `vignette`, `grain`, `aberration`, `night_vision`, `quality` |
 | `<node>.aim` | a point or `@Node`: turns a lamp (the front of any node) to it |

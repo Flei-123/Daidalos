@@ -1,0 +1,11 @@
+# src/particles
+
+What particles need besides the list of them in `src/dai_particles.cpp`.
+
+- `air_current.hpp` wind with eddies that carries smoke, sparks and flakes.
+- `puff_pictures.cpp`, `flame_pictures.cpp` compute the pictures of smoke puffs (which way
+  their surface faces, how thick they are) and of flames, once, when the first is drawn.
+  `pictures.hpp` is their entry point, called by `src/rhi_vulkan_particles.cpp`;
+  `lattice_noise.hpp` is the noise both are made of.
+- What a scene can say about it: `docs/EFFECTS.md`.
+- Tests: `tests/test_particles.cpp`, `tests/test_smoke.cpp`.

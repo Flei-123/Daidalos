@@ -224,6 +224,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     defNum(Light, "cone", "light.cone");
     defNum(Light, "width", "light.width");
     defNum(Light, "height", "light.height");
+    defNum(Light, "flicker", "light.flicker");
     defBool(Light, "reflected", "light.reflected");
     defVec(Light, "color", "light.color");
     defBool(Light, "bake", "light.bake");

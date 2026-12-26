@@ -18,11 +18,14 @@ so both behave the same.
   capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
-  calls and saves, `game_feel.cpp` shake, hit stop and particles.
+  calls and saves, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
+  that burn, smoke and snow (docs/EFFECTS.md).
+- `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
+  and who sees them (docs/SCREENS.md).
 - `staging.hpp` (`game_staging.cpp`, `game_poses.cpp`, `restart_take` in
   `game_history.cpp`) is how `src/film/` directs a running game: takes,
   property writes, clip poses, node sizes.
 - `game_state.hpp` is private to this folder.
 - Behaviour API: `docs/GAME_API.md`; ready made parts in `include/kit/`.
-- Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_land.py`, `agent_light.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor
+- Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_land.py`, `agent_light.py`, `agent_fire.py`, `agent_screens.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor
   symbols); `tools/oddjobs_check.py` plays a full game through the runtime.

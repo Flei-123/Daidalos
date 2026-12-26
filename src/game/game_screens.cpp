@@ -110,10 +110,10 @@ void take_off(WornScreen *worn) {
     release(worn);
 }
 
-// A shape is its box, wherever it has been scaled to.
 bool seen(const WornScreen &worn, const Camera &camera) {
     const float width = (float)dai_render_width(state().renderer), height = (float)dai_render_height(state().renderer);
-    return !worn.face.known || screen_seen(worn.node, worn.face, camera, width, height);
+    const ScreenFace now = face_in_world(worn.node, worn.face);
+    return now.known && screen_seen(now, camera, width, height);
 }
 
 // The number of the picture that belongs on a screen now.
@@ -146,6 +146,7 @@ bool same_picture(const Due &a, const Due &b) {
 void take_picture(const Due &first, const std::vector<dai_screen_look> &looks, float alpha, uint32_t count) {
     State &g = state();
     const ScreenView shown = screen_view(first.record);
+    ++g.times.screen_pictures;
     if (shown.view.scene && !shown.view.alone) draw_particles(shown.camera, alpha);
     draw_ui(first.ui);
     const dai_render_instance *instances = shown.view.alone ? shown.own.data() : g.instances.data();

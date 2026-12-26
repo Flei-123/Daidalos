@@ -108,6 +108,8 @@ test_rays
 test_area_lamps
 test_glass
 test_glow
+test_smoke
+test_screens
 test_landscape
 test_lod_fade
 test_bloom

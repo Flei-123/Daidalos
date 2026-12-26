@@ -18,11 +18,13 @@ ScreenView screen_view(const dai_node_desc &screen);
 // The size of its picture, within what is sensible.
 void screen_size(const dai_node_desc &screen, uint32_t *width, uint32_t *height);
 
-// Where the shining part of a node is, in its own space.
+// Where the shining part of a model is, in its own space.
 ScreenFace read_screen_face(const std::vector<dai_render_part> &parts);
+// ...and where that is now; the box around the node when it is not a model.
+ScreenFace face_in_world(dai_node node, const ScreenFace &face);
 // In the picture, facing the camera and more than a few pixels large. What stands in
 // front of it is not known here.
-bool screen_seen(dai_node node, const ScreenFace &face, const Camera &camera, float picture_width, float picture_height);
+bool screen_seen(const ScreenFace &face, const Camera &camera, float picture_width, float picture_height);
 
 }  // namespace daigame
 

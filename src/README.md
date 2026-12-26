@@ -16,6 +16,8 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_draw_list.cpp`, `_lod.*` | culling per view and shadow cascade, levels of detail, batching |
 | `rhi_vulkan_baked_light.cpp`, `_image.cpp` | light maps and light probes (docs/LIGHTING.md); images and their upload |
 | `rhi_vulkan_reflection_probes.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
+| `rhi_vulkan_particles.cpp`, `_smoke_shadow.cpp`, `particles/` | smoke, flames and flakes in the light of the scene, their shadow in the sun (docs/EFFECTS.md) |
+| `rhi_vulkan_side_view.cpp`, `_held_view.hpp` | the scene once more, for a screen in it (docs/SCREENS.md); what the host has set, kept meanwhile |
 | `rhi_vulkan_rays.cpp`, `_ray_meshes.cpp`, `_ray_tree.cpp`, `_ray_pictures.cpp` | the scene as shaders walk it with rays: things, triangles, trees over both, pictures |
 | `rhi_vulkan_area_lamps.cpp` | the tables for light of glowing rectangles |
 | `rhi_vulkan_sky.cpp`, `_painted_sky.cpp` | a photographed sky; one painted from colour stops |

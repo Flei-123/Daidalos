@@ -184,6 +184,7 @@ function frame() {
 - `gui.button(x, y, w, h, label)` - true on the frame it is released over
 - `gui.textWidth(text, size)` - how wide `gui.text` will draw it, for right-aligned and centred labels
 - `gui.size()` - the view, so you can lay out against the middle or the right
+- `gui.screen("TV")` - from here on all of this is on that screen in the scene (docs/SCREENS.md), `gui.screen("")` back to the player's
 
 Colours are `0xAARRGGBB`. Coordinates are pixels from the top left of the view.
 
@@ -305,6 +306,15 @@ function frame() {
     node.setNum(lake, "water.waveStrength", Math.min(0.3, storm + 0.02 * state.dt));
     node.setVec(lake, "water.flow", 1.5, 0, 0.5);
 }
+```
+
+## Fire, smoke, screens
+
+`emitter.*` (docs/EFFECTS.md) and `screen.*` (docs/SCREENS.md) go the same way:
+
+```js
+node.setNum(scene.find("Chimney"), "emitter.rate", 0);      // the smoke that is there drifts off
+node.setStr(scene.find("Monitor"), "screen.source", "BackDoorCamera");
 ```
 
 ## Spawning
