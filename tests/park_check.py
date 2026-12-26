@@ -37,6 +37,15 @@ def snow_breaks_the_edges(project):
         check(heights and min(heights) > -TONGUES, "%s: snow_drift at %s" % (scene, min(heights, default=None)))
 
 
+def far_carousel_has_its_horses(project):
+    """Seen from the coaster the carousel is the same one as on the square, not a bare ring."""
+    horses = []
+    for scene in ("park", "lake"):
+        with open(os.path.join(project, "scenes", scene + ".daidalos")) as f:
+            horses.append(f.read().count("asset models/carousel_horse_"))
+    check(horses[0] == horses[1] > 0, "horses on the square and seen from the coaster: %s" % horses)
+
+
 def play(dai, project, **args):
     found = dai.ok("playtest", project=project, styles=["goal"], ticks=LONGEST, **args)
     return found["runs"][0], found["findings"]
@@ -73,6 +82,7 @@ def main():
         project = os.path.join(folder, "Park")
         build(project)
         snow_breaks_the_edges(project)
+        far_carousel_has_its_horses(project)
         dai = test_agent.Dai()
         plays_to_the_end(dai, project)
         for scene, names in KEY_THINGS.items():

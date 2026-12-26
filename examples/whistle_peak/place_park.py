@@ -1,7 +1,7 @@
 """Places 1 to 3: the road and the gate, main street, the carousel. South to north."""
 import coaster
 from dress_road import dress_road, front_lights
-from dress_square import dress_carousel, dress_square, dress_theatre
+from dress_square import HORSE_PLACES, dress_carousel, dress_square, dress_theatre
 from dressing import CARPET, PAPER
 from dress_street import dress_office, dress_street, street_end
 from greybox import CREAM, DARK, FLOOR, KEY, RED, SNOW, TEAL, WALL, WOOD, Place
@@ -9,7 +9,6 @@ from surroundings import LAKE_SCENE, PARK_SNOWFALL, add_surroundings
 
 GATE, STREET_END, SQUARE_END = 30, -30, -80     # z of the three fronts
 HALF_STREET = 6
-HORSE_PLACES = [(4.6, 0), (3.25, 3.25), (0, 4.6), (-3.25, 3.25), (-4.6, 0), (-3.25, -3.25), (0, -4.6), (3.25, -3.25)]
 SHOPS = 6                                       # on either side, 10 m each
 
 

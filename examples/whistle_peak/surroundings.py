@@ -21,8 +21,15 @@ LAKE_SCENE = (-26.0, 60.0)              # what the lake scene adds to x and z
 BELOW = -0.5
 PEAKS = 1050.0
 TREE_LINE = 330.0
+# Above the shoulder a summit only gains part of its height: taller ones end as smooth needles.
+SHOULDER, ABOVE_IT = 750.0, 420.0
 STEEPEST = 47.0           # degrees
 SEED = 1961
+# Cell and height in metres of the ribs in the rock of the summits, coarse to fine.
+CRAGS = ((180.0, 60.0), (78.0, 30.0), (31.0, 11.0))
+BAND, WALL = 105.0, 0.72    # metres from ledge to ledge of the rock, share of each band that is wall
+# A slope is snow up to this up-part of its normal (terrain.ledge): steeper ground shows rock.
+LEDGE = 1.1
 # Width, length and middle of each shower: it only falls where somebody walks.
 PARK_SNOWFALL = {"Verge": (30, 48, 0, 51), "Street": (12, 60, 0, 0), "Square": (48, 48, 0, -55)}
 LAKE_SNOWFALL = {"Shore": (118, 30, 53, 0)}
@@ -111,6 +118,21 @@ def settled(ground, spacing):
     return ground
 
 
+def crags(x, z, ground, far, spacing):
+    """Ledges and ribs on the steep summits. The noise there is smooth, and a smooth wall is one
+    flat colour from afar: snow only shows the rock's shape where something is level enough to hold it."""
+    down, across = np.gradient(ground, spacing)
+    steep = smooth(0.75, 1.15, np.hypot(down, across) / np.tan(np.radians(STEEPEST))) * smooth(150, 500, far)
+    dice = np.random.default_rng(SEED + 11)         # its own, so that no mountain moves
+    ribs = sum(height * (0.5 - np.abs(hills(x, z, cell, dice)[0]) * 1.6) for cell, height in CRAGS)
+    # the bands wander and dip, or they would be contour lines
+    wander = 1.5 * ribs + 80 * hills(x, z, 290.0, dice)[0] + 26 * hills(x, z, 67.0, dice)[0]
+    band = (ground + wander) / BAND
+    ledged = (np.floor(band) + smooth(1 - WALL, 1, band % 1)) * BAND - wander
+    held = 0.7 * smooth(-0.25, 0.45, hills(x, z, 210.0, dice)[0])      # ledges come and go along a wall
+    return ground + steep * (held * (ledged - ground) + ribs)
+
+
 @functools.cache
 def heights():
     """Line of samples, ground over it, metres from what is built. The same for both scenes that lie in this valley."""
@@ -130,7 +152,9 @@ def heights():
     bank = 1.5 * smooth(0, 7, edge) + 0.5 * hills(x, z, 9.0, dice)[0] * smooth(1, 6, edge)
     bank += 1.8 * hills(x, z, 40.0, dice)[0] * smooth(4, 40, far)
     ground = BELOW + bank + slope + rise * PEAKS * (0.42 + 0.62 * ridge)
+    ground = np.where(ground > SHOULDER, SHOULDER + ABOVE_IT * np.tanh((ground - SHOULDER) / ABOVE_IT), ground)
     ground = settled(ground, line[1] - line[0])
+    ground = crags(x, z, ground, far, line[1] - line[0])
     ground = np.where(out > -3, np.minimum(ground, BELOW + (LAKE_BED - BELOW) * smooth(-1.5, 7, out)), ground)
     ground = cleared(line, ground)
     beside = np.abs(x - road_middle(z))
@@ -183,7 +207,7 @@ def add_surroundings(place, snowfall, moved=(0.0, 0.0), clear=(0, 0, 0, 0)):
                      # the snow of the floors, so that no edge shows where they meet
                      "terrain.layers": "snow.daimat;" + place.grounds([("cliff", (0.15, 0.15, 0.17), 21, 0.95)]),
                      # no relief and stains: at dusk nobody sees them, and they take 2 ms of the picture
-                     "terrain.rockFrom": 41, "terrain.rockFull": 52,
+                     "terrain.rockFrom": 41, "terrain.rockFull": 52, "terrain.ledge": LEDGE,
                      "terrain.snow": 1, "terrain.lowSnow": 1})
     for name in [*SPRUCES, *(tree for tree in LEAFY if tree != "larch")]:
         place.models(["trees/%s_snow" % name])

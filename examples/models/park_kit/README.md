@@ -16,7 +16,7 @@ front to +z. Every recipe is `like` `plank.json`, which holds the paints, woods 
 | `snow_bank`, `snow_drift` | cover seams on the ground; the ragged foot of `snow_drift` points to +z, over the edge of a way (`way_edges` in `dressing.py`) |
 | `panes_*` | the glass of a window of `shopfront_*`: whole, one broken, boarded up |
 | `carousel_*` | base, roof, bulbs and three horses; the ring turns, the base stays |
-| `theatre_front`, `theatre_wing`, `theatre_door`, `theatre_bulbs` | the front, 0.15 m before the wall |
+| `theatre_front`, `theatre_wing`, `theatre_wing_b` (other snow foot), `theatre_door`, `theatre_bulbs` | the front, 0.15 m before the wall |
 | `theatre_seats`, `stage_*`, `proscenium`, `wainscot`, `chandelier`, `costume_rack` ... | rooms; `wainscot` is 1.5 m wide |
 | `kiosk_*`, `fair_organ`, `iron_railing` | the square |
 | `jetty_*`, `boat_shed`, `pump_house`, `row_boat*`, `swan_boat`, `ice_floes` | the lake; the water lies at y = -0.85 of the shore |

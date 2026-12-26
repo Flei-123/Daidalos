@@ -5,6 +5,7 @@ from dressing import BOARDS, KIT, PLASTER, SNOW_SKIN, drift_height, way_edges
 from greybox import SNOW, TEAL, WARM
 
 HORSES = ("white", "bay", "black")
+HORSE_PLACES = [(4.6, 0), (3.25, 3.25), (0, 4.6), (-3.25, 3.25), (-4.6, 0), (-3.25, -3.25), (0, -4.6), (3.25, -3.25)]
 INNER = 3.05                    # radius of the second row, whose horses are smaller
 FENCE = 24.6                    # how far the railing stands from the middle
 RIDGE = 1.5                     # how far the roof of the theatre rises, its front hides it
@@ -22,12 +23,27 @@ def dress_carousel(park, x, z, places):
         angle = math.tau * i / 3 + 0.5
         park.add("CarouselGlowLamp%d" % i, kind="light", position=[5.4 * math.cos(angle), 3.9, 5.4 * math.sin(angle)], intensity=9, range=11,
                  parent="CarouselGlow", props={"light.color": WARM})
+    horses(park, "Horse", places, parent="Carousel")
+
+
+def horses(place, name, places, middle=(0, 0), **more):
+    """Both rows of horses around `middle`; `places` as in dress_carousel."""
     rows = [(px, pz, 0.98) for px, pz in places]
     rows += [(INNER * math.cos(a), INNER * math.sin(a), 0.80) for a in (math.tau * (i + 0.5) / len(places) for i in range(len(places)))]
     for i, (px, pz, scale) in enumerate(rows):
         ahead = 180 - math.degrees(math.atan2(pz, px))
-        park.model("Horse%d" % i, KIT + "carousel_horse_" + HORSES[i * 5 % 3], [px, 0.12 + 0.22 * (i * 3 % 5) / 4, pz], ahead, scale, parent="Carousel")
+        place.model("%s%d" % (name, i), KIT + "carousel_horse_" + HORSES[i * 5 % 3],
+                    [middle[0] + px, 0.12 + 0.22 * (i * 3 % 5) / 4, middle[1] + pz], ahead, scale, **more)
 
+
+def ring_drifts(place, name, middle):
+    """Snow creeping over the edge of the paving around the carousel, open where the ways lead in and on."""
+    for i in range(22):
+        angle = math.tau * i / 22 + 0.14
+        if abs(math.sin(angle)) < 0.93:
+            place.model("%s%d" % (name, i), KIT + "snow_drift",
+                        [middle[0] + 11.4 * math.cos(angle), drift_height(i), middle[1] + 11.4 * math.sin(angle)],
+                        turn=-90 - math.degrees(angle), scale=0.95 + 0.12 * (i * 5 % 4))
 
 def dress_square(park, north, south):
     """`north`, `south`: z of the theatre and of the end of main street."""
@@ -58,12 +74,8 @@ def ground(park, north, south):
     with park.wearing({"material": "paving.daimat"}):
         park.ornament("SquareWay", [2 * PATH, 0.02, south - north], [0, 0.008, (north + south) / 2])
         park.ornament("SquareRing", [22, 0.02, 22], [0, 0.012, middle], kind="cylinder")
-    for i in range(22):
-        angle = math.tau * i / 22 + 0.14
-        if abs(math.sin(angle)) < 0.93:
-            park.model("RingDrift%d" % i, KIT + "snow_drift", [11.4 * math.cos(angle), drift_height(i), middle + 11.4 * math.sin(angle)],
-                       turn=-90 - math.degrees(angle), scale=0.95 + 0.12 * (i * 5 % 4))
-    ring = 11 + 0.6                         # the ways end where the snow around the carousel lies
+    ring_drifts(park, "RingDrift", (0, middle))
+    ring = 10.6                             # the rows of the ways reach into the ring's, or the ruled corner between them shows
     way_edges(park, "WayIn", (0, south - 1.5), (0, middle + ring), PATH)
     way_edges(park, "WayOn", (0, middle - ring), (0, north + 2), PATH)
     for side in (-1, 1):
@@ -107,7 +119,9 @@ def dress_theatre(park, z):
     theatre_house(park, 0, z)
     for side in (-1, 1):
         for i in range(2):
-            park.model("TheatreWing%d_%d" % (side, i), KIT + "theatre_wing", [side * (12.3 + i * 8.5), 0, z - 0.1], scale=1.0)
+            # two snow feet in turn, or the heaps line up
+            wing = "theatre_wing_b" if (side, i) in ((-1, 1), (1, 0)) else "theatre_wing"
+            park.model("TheatreWing%d_%d" % (side, i), KIT + wing, [side * (12.3 + i * 8.5), 0, z - 0.1])
     for i, (poster, x) in enumerate((("poster_dance", -6.48), ("poster_winter", -3.78), ("poster_coaster", 3.78), ("poster_dance", 6.48))):
         park.model("TheatrePoster%d" % i, KIT + poster, [x, 0.86, z + 0.23], scale=1.55, tilt=5 if i == 2 else 0)
     park.dress("TheatreDoor", KIT + "theatre_door", down=1.4)

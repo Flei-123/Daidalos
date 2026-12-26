@@ -3,7 +3,7 @@ import math
 import random
 
 from dressing import KIT, SHOP_HEIGHT, way_edges
-from dress_square import theatre_house
+from dress_square import HORSE_PLACES, horses, ring_drifts, theatre_house
 from dress_street import EASTERN, WESTERN
 from greybox import SNOW, WARM
 
@@ -100,6 +100,8 @@ def far_park(lake, moved):
         lake.model("FarTower%d" % side, KIT + "gate_tower", [west + side * 3.2, 0, south + 30])
         for i in range(2):
             lake.model("FarWing%d_%d" % (side, i), KIT + "theatre_wing", [west + side * (12.3 + i * 8.5), 0, south - 79.9])
+    horses(lake, "FarHorse", HORSE_PLACES, (west, south - 54))
+    ring_drifts(lake, "FarRingDrift", (west, south - 54))
     with lake.wearing({"material": "paving.daimat"}):
         lake.ornament("FarStreet", [12.6, 0.04, 61], [west, -0.02, south])
         lake.ornament("FarRing", [22, 0.04, 22], [west, -0.015, south - 54], kind="cylinder")

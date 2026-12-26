@@ -20,6 +20,7 @@ SPREAD = 0.13                   # how far its legs lean outwards, per metre
 LOWEST = 2.2                    # a line lower than this lies on short posts
 BANKING, STEEPEST = 7.0, 38     # degrees of lean per degree of turn and metre; the most
 BULBS = 1.5                     # metres from bulb to bulb
+STRING = 0.93                   # metres from the middle to the wire of the bulbs, just inside the sleeper ends
 SPAN = 0.5                      # metres between two samples of the line
 BEFORE = 9.0                    # metres of level rail behind the first mark, where the car waits
 TRUSS = 1.7                     # depth of the girder where no trestle may stand
@@ -159,14 +160,19 @@ class Stretch:
             self.wood.append(beam(leg(1, high), leg(-1, low), 0.06, 4))
         return [(leg(-1, y), leg(1, y)) for y in storeys[:-1]]
 
-    def lights(self, dead=0.13):
-        for sample in self.every(BULBS):
-            for side in (-1.0, 1.0):
+    def lights(self, after, dead=0.13):
+        """Bulbs standing in sockets on a wire that is stapled along the ends of the sleepers."""
+        wire, base = -BELOW_CAR - 0.235, -BELOW_CAR - 0.17
+        for side in (-STRING, STRING):
+            self.iron.append(cable([at(s, side, wire) for s in self.samples[::2] + [after]], 0.012, 4))
+            for sample in self.every(BULBS):
+                self.iron.append(beam(at(sample, side, wire), at(sample, side, base), 0.028, 6))
                 if self.dice.random() > dead:
-                    self.bulbs.append(at(sample, side, -BELOW_CAR - 0.12))
+                    self.bulbs.append(at(sample, side, base))
 
 
-BULB = {"type": "lathe", "profile": [[0, -0.03], [0.02, -0.028], [0.05, 0.03], [0.05, 0.06], [0.03, 0.10], [0, 0.11]], "segments": 8}
+BULB = {"type": "lathe", "profile": [[0, -0.01], [0.022, -0.006], [0.032, 0.012], [0.047, 0.037], [0.052, 0.058], [0.047, 0.084], [0.031, 0.104], [0, 0.116]],
+        "segments": 12}
 PLAIN = {"trestle.daimat": [0.42, 0.39, 0.33], "rail.daimat": [0.12, 0.08, 0.06], "snow.daimat": [0.84, 0.88, 0.93], "bulb": [0.6, 0.56, 0.48]}
 
 
@@ -204,7 +210,7 @@ def recipes(folder, ground, free):
         if i in LIFT:
             stretch.walkway(after)
         stretch.trestles(ground, free)
-        stretch.lights()
+        stretch.lights(after)
         corner = TRACK[i]
         timber = write(folder, "coaster_%02d" % i, [("trestle.daimat", stretch.wood, {}), ("rail.daimat", stretch.iron, {}),
                                                     ("snow.daimat", stretch.snow, {})], corner, [0.5, 0.25])

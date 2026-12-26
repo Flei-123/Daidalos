@@ -22,7 +22,7 @@ story away. Play first, read later.**
   invisible and stay what the visitor bumps into. One file per place: road, street, square,
   theatre, lake, station. `dressing.py` puts one house together from ground floor, upper
   floor, sign and goods, panels a wall and names what plain walls wear.
-- `coaster.py` makes the timber, rails and bulbs along `TRACK` as recipes, for the lake and
+- `coaster.py` makes the timber, rails and wired bulbs along `TRACK` as recipes, for the lake and
   for the park. `surroundings.py` makes up the valley: mountains, forest, lake, snowfall.
 - Lights come in groups: one node with `lamps.js`, below it glowing bulbs and two or three
   real lamps per house. The group wakes, stutters and sleeps as one.
