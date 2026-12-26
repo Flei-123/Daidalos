@@ -14,8 +14,9 @@ it was 2026.08.26-6.
   anti-aliasing, area lamps, baked light and reflection probes, levels of detail
   (`docs/RENDERING.md`, `docs/LIGHTING.md`).
 - Worlds: terrain, water and forests as parts of a scene (`docs/LAND.md`),
-  modelling from text recipes and an asset library (`docs/MODELLING.md`,
-  `docs/ASSET_LIBRARY.md`).
+  mountains with layered rock, growth and snow, heaped clouds and translucent
+  leaves, modelling from text recipes and an asset library
+  (`docs/MODELLING.md`, `docs/ASSET_LIBRARY.md`).
 - Games: game API, friction and surfaces, vehicles (`docs/GAME_API.md`,
   `docs/SCRIPTING.md`). Jolt is gone, the physics engine is Talos.
 - Films with titles, colour grade, sound and music (`docs/FILM.md`,
