@@ -40,14 +40,14 @@ void rescan(LightCache *cache) {
     }
 }
 
-SceneLight read_light(const LightCache &cache) {
+SceneLight read_light(const LightCache &cache, const double *moment) {
     SceneLight out;
     dai_node_desc r{};
     const bool described = cache.surroundings != DAI_INVALID_NODE &&
                            dai_doc_get(state().doc, cache.surroundings, &r) == DAI_OK && r.environment[0];
     if (described) dai_environment_parse(r.environment, &out.environment, nullptr, 0);
     else out.sun = default_sun();
-    dai_lights_host_read(state().doc, light_transform, nullptr, &cache.nodes, &out.lamps, &out.sun);
+    dai_lights_host_read(state().doc, light_transform, nullptr, &cache.nodes, &out.lamps, &out.sun, moment);
     if (const dailight::PhotoSky *sky = photo_sky(out.environment)) light_from_sky(*sky, &out);
     return out;
 }
@@ -57,15 +57,16 @@ SceneLight read_light(const LightCache &cache) {
 SceneLight scene_light() {
     LightCache fresh;
     rescan(&fresh);
-    return read_light(fresh);
+    return read_light(fresh, nullptr);
 }
 
-void apply_lights() {
+void apply_lights(float alpha) {
     State &g = state();
     if (!g.renderer || !g.doc) return;
     if ((g.lights.frame++ % RESCAN_FRAMES) == 0) rescan(&g.lights);
     SceneLight &light = g.lights.shown;
-    light = read_light(g.lights);
+    const double moment = land_seconds(since_tick(alpha));
+    light = read_light(g.lights, &moment);
     apply_glows(g.lights.glows, &light.lamps);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);

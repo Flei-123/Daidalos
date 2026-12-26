@@ -66,6 +66,8 @@ void add_detail(Json &out, const dai_node_desc &r) {
     if (r.text_on) out.set("text", r.text);
     if (dai_node_is_land(&r)) out.set("props", component_props(r, land_kind(r)));
     else if (r.glow) out.set("props", component_props(r, "glow"));
+    else if (r.emitter) out.set("props", component_props(r, "emitter"));
+    if (r.light_flicker > 0) out.set("flicker", r.light_flicker);
 }
 
 }  // namespace
@@ -76,13 +78,15 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     if (dai_doc_get(doc, node, &r) != DAI_OK) return out;
     out.set("id", (unsigned)node).set("name", r.name);
     if (r.camera) out.set("kind", "camera");
+    else if (r.emitter) out.set("kind", "emitter");
     else if (r.light) out.set("kind", "light");
     else if (r.reflection_box.x > 0) out.set("kind", "reflection").set("size", Json::vec3(r.reflection_box));
     else if (dai_node_is_land(&r)) out.set("kind", land_kind(r));
     else if (!r.hidden) out.set("kind", shape_name(r.shape));
     else out.set("kind", "empty");
     out.set("pos", Json::vec3(r.position));
-    if (!r.camera && !r.light && !r.hidden && !dai_node_is_land(&r))
+    if (r.emitter) out.set("size", Json::vec3(r.emitter_box));
+    else if (!r.camera && !r.light && !r.hidden && !dai_node_is_land(&r))
         out.set("size", Json::vec3(dai_vec3{ r.half_extent.x * 2, r.half_extent.y * 2,
                                              r.half_extent.z * 2 }));
     if (!r.no_body && r.motion != DAI_STATIC) out.set("motion", motion_name(r.motion));

@@ -22,9 +22,15 @@
 
 #include "dai_doc.h"
 #include "dai_render.h"
+#include <cmath>
+#include <cstdint>
 #include <vector>
 
 typedef int (*dai_lights_live_fn)(void *user, dai_node node, dai_vec3 *pos, dai_quat *rot);
+
+/* A fire shines from the middle of its flames, not from the ground it burns on: share of
+ * their size. */
+static const float DAI_FLAME_MIDDLE = 0.6f;
 
 /* A directional light is the sun, not an entry in the list. */
 struct dai_host_sun {
@@ -41,6 +47,34 @@ static inline dai_vec3 dai_lights_host_facing(dai_quat q) {
 /* The way the width of an area lamp runs, its +X. */
 static inline dai_vec3 dai_lights_host_right(dai_quat q) {
     return { 1 - 2 * (q.y * q.y + q.z * q.z), 2 * (q.x * q.y + q.w * q.z), 2 * (q.x * q.z - q.w * q.y) };
+}
+
+/* 0..1 without a step in it: a number per whole `at`, joined up. */
+static inline float dai_lights_host_noise(uint32_t seed, double at) {
+    const double whole = std::floor(at);
+    const auto number = [seed](int64_t i) {
+        uint32_t x = seed * 374761393u + (uint32_t)i * 2654435761u;
+        x = (x ^ (x >> 13)) * 1274126177u;
+        return (float)((x ^ (x >> 16)) & 0xFFFF) / 65535.0f;
+    };
+    const float part = (float)(at - whole), s = part * part * (3 - 2 * part);
+    return number((int64_t)whole) * (1 - s) + number((int64_t)whole + 1) * s;
+}
+
+/* A fire breathes slowly, flutters a few times a second, and now and then ducks. Its
+ * middle moves with the flames, which is what makes the shadows around it dance; what
+ * is left of a low fire is redder. */
+static inline void dai_lights_host_burn(float flicker, uint32_t node, double seconds, dai_light *L) {
+    const float breath = dai_lights_host_noise(node, seconds * 1.7), flutter = dai_lights_host_noise(node + 101, seconds * 7.3),
+                shiver = dai_lights_host_noise(node + 202, seconds * 15.1);
+    const float low = flicker * (0.50f * breath * breath + 0.35f * flutter + 0.15f * shiver);
+    const float sway = flicker * 0.02f * L->range;
+    L->intensity *= 1.0f - low;
+    L->color.y *= 1.0f - 0.25f * low;
+    L->color.z *= 1.0f - 0.45f * low;
+    L->position.x += sway * (dai_lights_host_noise(node + 303, seconds * 4.1) - 0.5f);
+    L->position.y += sway * (dai_lights_host_noise(node + 404, seconds * 5.3) - 0.5f);
+    L->position.z += sway * (dai_lights_host_noise(node + 505, seconds * 4.7) - 0.5f);
 }
 
 /* What a light node says, with every "0 = default" filled in. */
@@ -66,10 +100,12 @@ static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 p
     return L;
 }
 
-/* The lights as plain data. Appends nothing for the sun, that goes to `sun`. */
+/* The lights as plain data. Appends nothing for the sun, that goes to `sun`. `moment`,
+ * in seconds, is what burning ones are read at; null leaves them steady. */
 static inline void dai_lights_host_read(dai_doc *doc, dai_lights_live_fn live, void *user,
                                  const std::vector<dai_node> *candidates,
-                                 std::vector<dai_light> *lights, dai_host_sun *sun) {
+                                 std::vector<dai_light> *lights, dai_host_sun *sun,
+                                 const double *moment = nullptr) {
     static std::vector<dai_node> ids;
     if (candidates) {
         ids = *candidates;
@@ -84,7 +120,9 @@ static inline void dai_lights_host_read(dai_doc *doc, dai_lights_live_fn live, v
         dai_quat wr{ 0, 0, 0, 1 };
         dai_doc_world_transform(doc, id, &wp, &wr, &ws);
         if (live) live(user, id, &wp, &wr);
-        const dai_light light = dai_lights_host_light(lr, wp, wr);
+        if (lr.emitter) wp.y += lr.emitter_size_start * DAI_FLAME_MIDDLE;
+        dai_light light = dai_lights_host_light(lr, wp, wr);
+        if (moment && lr.light_flicker > 0) dai_lights_host_burn(lr.light_flicker, id, *moment, &light);
         if (lr.light != 3) {
             lights->push_back(light);
             continue;

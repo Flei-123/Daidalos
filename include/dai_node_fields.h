@@ -1,5 +1,5 @@
-/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air and glow
- * components, listed once: the scene file and the property names of scripts, films and
+/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air, glow and
+ * emitter components, listed once: the scene file and the property names of scripts, films and
  * agents all read this table. What the fields mean: dai_doc.h. */
 #ifndef DAI_NODE_FIELDS_H
 #define DAI_NODE_FIELDS_H
@@ -121,6 +121,38 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("glowsize", "glow.size", glow_size, NUMBER),
     DAI_FIELD("glowrange", "glow.range", glow_range, NUMBER),
 
+    DAI_FIELD("emitter", "emitter.enabled", emitter, INTEGER),
+    DAI_FIELD("emitterlook", "emitter.look", emitter_look, TEXT),
+    DAI_FIELD("emitterbox", "emitter.box", emitter_box, VECTOR),
+    DAI_FIELD("emitterrate", "emitter.rate", emitter_rate, NUMBER),
+    DAI_FIELD("emitterburst", "emitter.burst", emitter_burst, INTEGER),
+    DAI_FIELD("emitterlife", "emitter.life", emitter_life, NUMBER),
+    DAI_FIELD("emitterlifejitter", "emitter.lifeJitter", emitter_life_jitter, NUMBER),
+    DAI_FIELD("emitterspeed", "emitter.speed", emitter_speed, NUMBER),
+    DAI_FIELD("emitterspeedjitter", "emitter.speedJitter", emitter_speed_jitter, NUMBER),
+    DAI_FIELD("emitterspread", "emitter.spread", emitter_spread, NUMBER),
+    DAI_FIELD("emittergravity", "emitter.gravity", emitter_gravity, NUMBER),
+    DAI_FIELD("emitterdrag", "emitter.drag", emitter_drag, NUMBER),
+    DAI_FIELD("emitterwind", "emitter.wind", emitter_wind, VECTOR),
+    DAI_FIELD("emitterturbulence", "emitter.turbulence", emitter_turbulence, NUMBER),
+    DAI_FIELD("emittereddy", "emitter.eddySize", emitter_eddy, NUMBER),
+    DAI_FIELD("emittersizestart", "emitter.sizeStart", emitter_size_start, NUMBER),
+    DAI_FIELD("emittersizeend", "emitter.sizeEnd", emitter_size_end, NUMBER),
+    DAI_FIELD("emittercolorstart", "emitter.colorStart", emitter_color_start, VECTOR),
+    DAI_FIELD("emittercolorend", "emitter.colorEnd", emitter_color_end, VECTOR),
+    DAI_FIELD("emitteralphastart", "emitter.alphaStart", emitter_alpha_start, NUMBER),
+    DAI_FIELD("emitteralphaend", "emitter.alphaEnd", emitter_alpha_end, NUMBER),
+    DAI_FIELD("emitterfadein", "emitter.fadeIn", emitter_fade_in, NUMBER),
+    DAI_FIELD("emitterglow", "emitter.glow", emitter_glow, NUMBER),
+    DAI_FIELD("emitterspin", "emitter.spin", emitter_spin, NUMBER),
+    DAI_FIELD("emitterstretch", "emitter.stretch", emitter_stretch, NUMBER),
+    DAI_FIELD("emittersoftness", "emitter.softness", emitter_softness, NUMBER),
+    DAI_FIELD("emittercollide", "emitter.collide", emitter_collide, INTEGER),
+    DAI_FIELD("emitterbounce", "emitter.bounce", emitter_bounce, NUMBER),
+    DAI_FIELD("emitterwarmup", "emitter.warmup", emitter_warmup, NUMBER),
+    DAI_FIELD("emitterseed", "emitter.seed", emitter_seed, INTEGER),
+
+    DAI_FIELD("lflicker", "light.flicker", light_flicker, NUMBER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
 };
 #undef DAI_FIELD

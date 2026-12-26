@@ -124,6 +124,13 @@ struct Shake {
     int ticks = 0, left = 0;
 };
 
+// The nodes that let go of particles, see game_emitters.cpp.
+struct WornEmitter {
+    dai_node node = DAI_INVALID_NODE;
+    dai_emitter emitter = 0;
+    bool on = false;
+};
+
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
     Goal goal;
@@ -192,6 +199,8 @@ struct State {
     Run run;
     Feel feel;
     dai_particles *particles = nullptr;
+    std::vector<WornEmitter> emitters;
+    uint32_t emitters_seen_among = 0;       // nodes there were when they were last looked for
     Timeline timeline;
     std::map<std::string, std::string> store_origin;    // script store when the run began
 
@@ -240,12 +249,16 @@ void write_store(const std::string &dir, const std::map<std::string, std::string
 
 void parse_feel(const std::string &text);
 bool consume_freeze();                  // true: this tick stands still
-void advance_feel(double dt);
+void advance_feel();
 void game_shake(double strength, int ticks);
 void game_freeze(int ticks);
 void game_burst(const char *preset, dai_vec3 position);
 dai_vec3 shake_offset();
-void draw_particles(const Camera &camera);
+void draw_particles(const Camera &camera, float alpha);
+dai_particles *particles();             // of this run, made when first asked for
+void start_emitters();                  // after loading: those with a warmup have been going for a while
+void release_emitters();                // a new run begins with clear air and the same eddies
+void update_emitters(double dt);        // once per tick, moves all particles
 void release_blockouts();
 
 void open_audio();
@@ -264,7 +277,7 @@ bool open_renderer(std::string *error);
 void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
-void apply_lights();
+void apply_lights(float alpha);
 // Dresses the glowing nodes among `nodes` and adds the lamps that carry their light.
 void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lamps);
 void release_glows();

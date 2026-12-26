@@ -79,7 +79,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
     g.sync_changed = false;
     g.times.materials += since_ms(&mark);
-    apply_lights();
+    apply_lights(alpha);
     apply_ground();
     apply_water(alpha);
     apply_air(alpha);
@@ -103,7 +103,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_effects();
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
-    draw_particles(shaken);
+    draw_particles(shaken, alpha);
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);

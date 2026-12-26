@@ -112,7 +112,8 @@ void after_physics(double dt) {
     update_land(dt);
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);
-    advance_feel(dt);
+    advance_feel();
+    update_emitters(dt);
 }
 
 }  // namespace
@@ -156,6 +157,7 @@ void finish_load() {
     fix_blockout_extents();
     dai_doc_sync_apply(g.sync);
     update_land(0);
+    start_emitters();
     log("live: %u entities", dai_scene_count(g.scene));
 }
 
@@ -190,7 +192,7 @@ void unload_run() {
     g.effects.resolved = dai_effects{};
     g.poses.clear();
     g.sync_changed = true;
-    if (g.particles) dai_particles_clear(g.particles);
+    release_emitters();
     g.run = Run();
 }
 
@@ -227,7 +229,6 @@ void stop() {
     close_renderer();
     reset_seam_caches();
     close_audio();
-    if (g.particles) dai_particles_destroy(g.particles);
     g_state = State();
 }
 

@@ -6,6 +6,7 @@
 
 #include "dai_doc.h"
 #include "dai_doc_internal.hpp"
+#include "dai_emitter_presets.h"
 
 #include <cmath>
 #include <cstdio>
@@ -195,6 +196,9 @@ dai_node_desc dai_node_desc_default(void) {
     d.glow_front = 1.0f;
     d.glow_back = 1.0f;
     d.glow_range = 100.0f;
+    dai_emitter_preset_apply(DAI_EMITTER_PRESETS[0], DAI_EMITTER_PRESETS[0].box, &d);
+    d.emitter = 0;
+    d.emitter_seed = 1;
     return d;
 }
 

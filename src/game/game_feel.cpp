@@ -1,4 +1,4 @@
-// Game feel: camera shake, hit stop and particle bursts. All of it counts in
+// Game feel: camera shake, hit stop and named particle bursts. All of it counts in
 // ticks, so a replay shows the same thing, and all of it can be switched off.
 #include "game_state.hpp"
 
@@ -8,7 +8,6 @@
 namespace daigame {
 namespace {
 
-const uint32_t MAX_PARTICLES = 4096;
 const int MAX_FREEZE_TICKS = 30;
 
 struct Burst {
@@ -87,9 +86,8 @@ void game_burst(const char *preset, dai_vec3 position) {
     const Burst *burst = burst_named(preset);
     if (!burst) { record_script_error("game.burst", "frame", std::string("unknown preset ") + preset); return; }
     if (!g.feel.particles) return;
-    if (!g.particles) g.particles = dai_particles_create(MAX_PARTICLES);
     const dai_emitter_desc desc = emitter_of(*burst);
-    dai_particles_burst_at(g.particles, &desc, position, burst->count);
+    dai_particles_burst_at(particles(), &desc, position, burst->count);
 }
 
 bool consume_freeze() {
@@ -99,10 +97,8 @@ bool consume_freeze() {
     return true;
 }
 
-void advance_feel(double dt) {
-    State &g = state();
-    if (g.run.shake.left > 0) --g.run.shake.left;
-    if (g.particles) dai_particles_update(g.particles, (float)dt);
+void advance_feel() {
+    if (state().run.shake.left > 0) --state().run.shake.left;
 }
 
 dai_vec3 shake_offset() {
@@ -111,14 +107,6 @@ dai_vec3 shake_offset() {
     const float amount = s.strength * (float)s.left / (float)s.ticks;
     const uint64_t tick = dai_current_tick(state().world);
     return dai_vec3{ noise(tick, 0) * amount, noise(tick, 1) * amount, noise(tick, 2) * amount * 0.5f };
-}
-
-void draw_particles(const Camera &camera) {
-    State &g = state();
-    static std::vector<dai_particle> quads(MAX_PARTICLES);
-    const uint32_t n = g.particles
-        ? dai_particles_fill(g.particles, quads.data(), MAX_PARTICLES, camera.eye) : 0;
-    dai_render_particles(g.renderer, quads.data(), n);
 }
 
 }  // namespace daigame

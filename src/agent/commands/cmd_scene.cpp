@@ -1,6 +1,7 @@
 // scene.* - read and edit a scene file.
 #include "../scene_file.hpp"
 
+#include "dai_emitter_presets.h"
 #include "dai_euler.h"
 
 #include <cmath>
@@ -18,7 +19,9 @@ const Kind KINDS[] = {
     { "empty", DAI_SHAPE_BOX, false },        { "reflection", DAI_SHAPE_BOX, false },
     { "terrain", DAI_SHAPE_BOX, true },       { "water", DAI_SHAPE_BOX, true },
     { "scatter", DAI_SHAPE_BOX, true },       { "sky", DAI_SHAPE_BOX, true },
-    { "air", DAI_SHAPE_BOX, true },
+    { "air", DAI_SHAPE_BOX, true },          { "fire", DAI_SHAPE_BOX, false },
+    { "smoke", DAI_SHAPE_BOX, false },        { "sparks", DAI_SHAPE_BOX, false },
+    { "snow", DAI_SHAPE_BOX, false },         { "dust", DAI_SHAPE_BOX, false },
 };
 
 const Kind *find_kind(const std::string &name) {
@@ -61,6 +64,7 @@ void set_size(const dai_vec3 &v, dai_node_desc *r) {
     if (r->terrain) r->terrain_size = v.x;
     else if (r->water) r->water_size = v;
     else if (r->scatter) r->scatter_size = v;
+    else if (r->emitter) r->emitter_box = v;
     else if (r->reflection_box.x > 0) r->reflection_box = v;
     else if (r->light == LIGHT_AREA) { r->light_width = v.x; r->light_height = v.y; }
     else r->half_extent = dai_vec3{ v.x * 0.5f, v.y * 0.5f, v.z * 0.5f };
@@ -132,6 +136,11 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
     r->sky = name == "sky";
     r->air = name == "air";
     if (dai_node_is_land(r)) r->no_body = 1;
+    if (const dai_emitter_preset *preset = dai_emitter_preset_named(name.c_str())) {
+        dai_vec3 size = preset->box;
+        args.vec3("size", &size);
+        dai_emitter_preset_apply(*preset, size, r);
+    }
     if (name == "reflection") r->reflection_box = dai_vec3{ 1, 1, 1 };
     if (name == "light") {
         if (!parse_light(args.str("light", "point"), &r->light))
@@ -228,7 +237,8 @@ std::vector<Param> target_params() {
 std::vector<Param> field_params() {
     return { { "position", ARRAY, false, "[x,y,z] metres, Y is up" },
              { "size", ARRAY, false, "[x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; "
-                                     "light=area: [width,height,0]; terrain, water, scatter: the ground covered" },
+                                     "light=area: [width,height,0]; terrain, water, scatter: the ground covered; "
+                                     "fire, smoke, sparks, snow, dust: the box they start in" },
              { "rotation", ARRAY, false, "[x,y,z] degrees" },
              { "look_at", ARRAY, false, "[x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands" },
              { "motion", STRING, false, "static, dynamic or kinematic" },
@@ -254,7 +264,8 @@ void register_scene_commands() {
                            { "name", STRING, true, "node name" },
                            { "kind", STRING, false,
                              "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), "
-                             "terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), empty" },
+                             "terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), "
+                             "fire, smoke, sparks, snow, dust (docs/EFFECTS.md), empty" },
                            { "light", STRING, false, "kind=light: point (default), spot, area (a rectangle), sun" },
                            { "intensity", NUMBER, false, "kind=light: brightness" },
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),

@@ -520,6 +520,43 @@ typedef struct dai_node_desc {
     float    glow_back;
     float    glow_size;             /* metres, side of a lamp, 0 -> the plate's  */
     float    glow_range;            /* metres the lamps reach                    */
+
+    /* ---- Emitter: the node lets go of particles, along its own +y. Numbers to begin
+     * with: dai_emitter_presets.h. Lengths are metres, times seconds. */
+    int      emitter;
+    char     emitter_look[32];      /* smoke, flame, spark, flake or dot         */
+    dai_vec3 emitter_box;           /* full size of the space they start in      */
+    float    emitter_rate;          /* per second                                */
+    int      emitter_burst;         /* at once, whenever it is switched on       */
+    float    emitter_life;
+    float    emitter_life_jitter;   /* 0..1, share by which they differ          */
+    float    emitter_speed;         /* when they start                           */
+    float    emitter_speed_jitter;
+    float    emitter_spread;        /* degrees around +y                         */
+    float    emitter_gravity;       /* 1 = falls like a stone, below 0 it rises  */
+    float    emitter_drag;          /* 1/s, how fast the wind takes them along   */
+    dai_vec3 emitter_wind;          /* m/s, in the world                         */
+    float    emitter_turbulence;    /* m/s, eddies in it                         */
+    float    emitter_eddy;          /* their size                                */
+    float    emitter_size_start;
+    float    emitter_size_end;
+    dai_vec3 emitter_color_start;   /* what they reflect, or shine in            */
+    dai_vec3 emitter_color_end;
+    float    emitter_alpha_start;
+    float    emitter_alpha_end;
+    float    emitter_fade_in;       /* share of the life until alpha is reached  */
+    float    emitter_glow;          /* flame, spark, dot: times brighter         */
+    float    emitter_spin;          /* rad/s, up to                              */
+    float    emitter_stretch;       /* seconds of its way each is drawn out over */
+    float    emitter_softness;      /* in front of a surface over which it fades */
+    int      emitter_collide;
+    float    emitter_bounce;        /* 0..1, share of the speed an impact leaves */
+    float    emitter_warmup;        /* seconds it has been going when a run begins */
+    int      emitter_seed;
+
+    /* A lamp that burns: 0 steady .. 1 nearly goes out. A function of time and node,
+     * so every run and every picture of a film sees the same fire. */
+    float    light_flicker;
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */
