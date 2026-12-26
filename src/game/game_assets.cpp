@@ -30,6 +30,8 @@ std::string strip_selector(const std::string &path, std::string *node_name) {
     return path.substr(0, h);
 }
 
+dai_material shared_material(const char *name, void *) { return project_material(name); }
+
 dai_model *asset_model(const std::string &file) {
     auto it = state().models.find(file);
     if (it != state().models.end()) return it->second;
@@ -55,6 +57,7 @@ dai_model *asset_model(const std::string &file) {
         state().failed_assets.insert(file);
         return nullptr;
     }
+    dai_model_wear_shared(m, shared_material, nullptr);
     log("asset '%s': %u pieces", file.c_str(), dai_model_node_count(m));
     state().models[file] = m;
     return m;

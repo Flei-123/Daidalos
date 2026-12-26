@@ -2388,6 +2388,14 @@ static void apply_materials(dai_doc *doc) {
 #include "dai_ext.h"
 #include "dai_blockout_host.inl"    // module 1: blockout + CSG meshes
 #include "dai_material_host.inl"    // module 2: .daimat -> dai_material, maps
+
+// For models whose materials are named like a .daimat of the project.
+static dai_material project_material(const char *name, void *renderer) {
+    dai_ext_host ext{};
+    ext.renderer = (dai_renderer *)renderer;
+    ext.assets_dir = g_assets_dir;
+    return dai_material_host_for(&ext, name);
+}
 #include "dai_daitex_host.inl"      // module 3: .daitex -> baked PNGs
 #include "dai_bridge_host.inl"      // module 4: the local JSON socket
 
@@ -3680,6 +3688,7 @@ int main(int argc, char **argv) {
     // The asset layer: a mounted folder of glTF/JS, hot reloaded, bound to the
     // document sync so "asset crate.glb" on a node actually resolves.
     dai_assets *assets = dai_assets_create(r, 1);
+    dai_assets_share_materials(assets, project_material, r);
 
     // Settings: the UI size is a font reload, and the font is ours.
     g_renderer = r; g_ui = ui; g_font = font;
@@ -4024,6 +4033,7 @@ int main(int argc, char **argv) {
                     dai_assets_destroy(assets);
                     assets = dai_assets_create(r, 1);
                     if (assets) {
+                        dai_assets_share_materials(assets, project_material, r);
                         dai_assets_mount_dir(assets, g_assets_dir, 0);
                         dai_assets_bind(assets, sync);
                     }

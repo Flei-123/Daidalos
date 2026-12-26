@@ -1,4 +1,5 @@
 #include "dai_gltf_mesh.hpp"
+#include "dai_material.h"
 #include "dai_gltf_shape.hpp"
 
 // ---------------------------------------------------------------- model
@@ -580,6 +581,19 @@ const dai_model_node *dai_model_find(const dai_model *m, const char *name) {
     for (const dai_model_node &n : m->nodes) if (!std::strcmp(n.name, name)) return &n;
     for (size_t i = 0; i < m->nodes.size(); ++i) if (m->surface_of_draw[i] == name) return &m->nodes[i];
     return nullptr;
+}
+
+uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find, void *user) {
+    if (!m || !find) return 0;
+    uint32_t found = 0;
+    for (size_t i = 0; i < m->nodes.size(); ++i) {
+        if (!dai_matfile_is_file(m->surface_of_draw[i].c_str())) continue;
+        const dai_material shared = find(m->surface_of_draw[i].c_str(), user);
+        if (!shared) continue;
+        m->nodes[i].material = shared;
+        ++found;
+    }
+    return found;
 }
 
 // ---------------------------------------------------------------- animation

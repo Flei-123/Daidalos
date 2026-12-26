@@ -48,6 +48,8 @@ std::string dir_of(const std::string &p) {
 struct dai_assets {
     dai_renderer *r = nullptr;
     mne_registry *reg = nullptr;
+    dai_model_material_fn shared_material = nullptr;
+    void         *shared_material_user = nullptr;
     // Mnemosyne does not enumerate its mounts - it is built to ANSWER for a
     // path, not to list them - so the browser's source is kept here.
     std::vector<std::string> dirs;
@@ -111,6 +113,7 @@ mne_result model_finalize(void *object, void *user) {
     // PREVIOUS version created stay in the renderer: the engine has no mesh
     // free path yet, so editing a model in a long session grows memory. That
     // is a real limit, written down rather than papered over.
+    dai_model_wear_shared(model, a->shared_material, a->shared_material_user);
     m->model = model;
     m->err[0] = 0;
     m->bytes.clear();
@@ -236,6 +239,12 @@ dai_model *dai_assets_model_blocking(dai_assets *a, const char *path) {
     std::string file = strip_selector(path, &node);
     ModelAsset *m = asset_for(a, file, true);
     return m ? m->model : nullptr;
+}
+
+void dai_assets_share_materials(dai_assets *a, dai_model_material_fn find, void *user) {
+    if (!a) return;
+    a->shared_material = find;
+    a->shared_material_user = user;
 }
 
 uint32_t dai_assets_resolve(const char *path, dai_render_part *out, uint32_t max, void *user) {

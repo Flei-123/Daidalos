@@ -161,6 +161,13 @@ DAI_API const dai_model_node *dai_model_node_at(const dai_model *m, uint32_t ind
  * recipe makes them (docs/MODELLING.md), have no other name. */
 DAI_API const dai_model_node *dai_model_find(const dai_model *m, const char *name);
 
+/* A material of the model whose name is that of a .daimat ("snow.daimat") is a
+ * wish: whoever knows the project's materials hands that one over, so the snow on
+ * a roof is the snow of the ground. `find` answers 0 for what it does not have;
+ * the model then keeps the look it brought along. Answers how many were found. */
+typedef dai_material (*dai_model_material_fn)(const char *name, void *user);
+DAI_API uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find, void *user);
+
 /* ---- animation ---------------------------------------------------------- */
 
 DAI_API uint32_t           dai_model_animation_count(const dai_model *m);

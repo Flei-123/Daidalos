@@ -82,6 +82,10 @@ The `material` of a node covers the whole object, also a model with materials of
 own. `node.setStr(id, "material", "bulb.daimat")` changes it while the game runs; a part of
 a model (`node.asset` `lamp.glb#glass`) is its own node for that.
 
+A material of a model that is *named* like a `.daimat` of the project (`snow.daimat`) wears
+that one. The snow on a roof is then the snow of the ground: same grain, no seam, one
+texture for all models. Without such a file the model keeps the look it brought along.
+
 `charred` (0..1, times the alpha of the ORM map, so a map can say where) is burnt wood:
 sound wood scorches brown, turns black, splits into blocks of about four centimetres and
 gets ash. From 0.6 on `embers` (a brightness, 0 = burnt out) glow in the cracks and breathe

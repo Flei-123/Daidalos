@@ -111,6 +111,11 @@ void apply_materials(bool entities_changed) {
     }
 }
 
+dai_material project_material(const std::string &name) {
+    const dai_ext_host h = make_host();
+    return dai_material_host_for(&h, name);
+}
+
 // A .daimat as a layer of the terrain, which knows a colour with a picture.
 bool material_as_layer(const std::string &name, dai_terrain_layer *layer) {
     const dai_ext_host h = make_host();

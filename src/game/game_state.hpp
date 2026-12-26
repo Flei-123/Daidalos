@@ -356,6 +356,7 @@ void release_scatters();
 void release_land();
 float land_reach(dai_vec3 from);        // metres to its farthest corner, 0 = no terrain
 bool land_box(dai_node node, dai_vec3 *middle, dai_vec3 *half);     // around what the node shows
+dai_material project_material(const std::string &name);            // 0 = the project has no such .daimat
 bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
 
 void apply_reflections();

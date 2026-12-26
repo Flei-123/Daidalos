@@ -62,6 +62,10 @@ DAI_API void        dai_assets_destroy(dai_assets *a);
 DAI_API dai_result dai_assets_mount_dir(dai_assets *a, const char *dir, int priority);
 DAI_API dai_result dai_assets_mount_pack(dai_assets *a, const char *pack_path, int priority);
 
+/* Who knows the materials of the project: models that name one of them wear it
+ * (dai_model_wear_shared). Holds for models loaded from now on. */
+DAI_API void dai_assets_share_materials(dai_assets *a, dai_model_material_fn find, void *user);
+
 /* Runs finalisers (the GPU uploads), applies hot reloads. Call once per frame
  * from the thread that owns the GPU context. Returns how many assets changed
  * state - non zero means "re-resolve, the handles moved". */

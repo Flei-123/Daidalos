@@ -32,6 +32,34 @@ static float frame_mean(dai_renderer *r, std::vector<uint8_t> &px) {
     return (float)(s / (px.size() / 4));
 }
 
+// Two triangles, one in a material named like a .daimat of the project.
+static const char TWO_SURFACES[] = R"({"asset":{"version":"2.0"},
+"buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}],
+"bufferViews":[{"buffer":0,"byteLength":36}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],
+"materials":[{"name":"snow.daimat"},{"name":"paint"}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0},{"attributes":{"POSITION":0},"material":1}]}],
+"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+
+static void test_shared_materials(dai_renderer *r) {
+    char err[256] = { 0 };
+    dai_model *m = dai_gltf_load_memory(r, TWO_SURFACES, sizeof(TWO_SURFACES) - 1, nullptr, nullptr, err, sizeof(err));
+    CHECK(m && dai_model_node_count(m) == 2, "the model with two surfaces did not load: %s", err);
+    if (!m) return;
+    const dai_material own[2] = { dai_model_node_at(m, 0)->material, dai_model_node_at(m, 1)->material };
+    const auto nobody = [](const char *, void *) -> dai_material { return 0; };
+    CHECK(dai_model_wear_shared(m, nobody, nullptr) == 0 && dai_model_node_at(m, 0)->material == own[0],
+          "a project without that .daimat changed the model's own look");
+    dai_material snow = 4711;
+    const auto project = [](const char *name, void *user) -> dai_material {
+        return std::strcmp(name, "snow.daimat") == 0 ? *(dai_material *)user : 1;
+    };
+    CHECK(dai_model_wear_shared(m, project, &snow) == 1, "exactly one surface is named like a .daimat");
+    CHECK(dai_model_node_at(m, 0)->material == snow, "the snow of the model is not the snow of the project");
+    CHECK(dai_model_node_at(m, 1)->material == own[1], "a plain name was taken for a .daimat");
+    dai_model_release(r, m);
+}
+
 int main(int argc, char **argv) {
     std::string dir = argc > 1 ? argv[1] : "assets/test";
     std::string outdir = argc > 2 ? argv[2] : "/tmp";
@@ -42,6 +70,7 @@ int main(int argc, char **argv) {
     if (!r) { std::printf("renderer unavailable: %s\n", err); return 77; }
     std::printf("glTF import on: %s\n", dai_render_device_name(r));
 
+    test_shared_materials(r);
     uint32_t meshes_before = dai_render_mesh_count(r);
 
     // ---- 1. the GLB Blender wrote
