@@ -117,6 +117,7 @@ static void fill_maps(dai_texture out[MATERIAL_MAPS], const dai_material_desc &d
 // next frame will bind - which is a validation error at best and a GPU fault
 // at worst.
 void vk_material_forget_texture(dai_renderer *r, dai_texture tex) {
+    if (r->particle_texture == tex) dai_render_particle_atlas(r, 0, 1, 1);
     for (MaterialEntry &m : r->materials) {
         if (std::find(m.tex, m.tex + MATERIAL_MAPS, tex) == m.tex + MATERIAL_MAPS) continue;
         std::replace(m.tex, m.tex + MATERIAL_MAPS, tex, (dai_texture)0);
@@ -232,20 +233,11 @@ dai_result dai_render_material_surface(dai_renderer *r, dai_material mat, dai_ma
 
 void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_t cols, uint32_t rows) {
     if (!r) return;
-    if (!tex || tex >= r->textures.size()) {
-        r->particle_material = 0;
-        r->particle_atlas[0] = r->particle_atlas[1] = 1.0f;
-        r->particle_atlas[2] = 0.0f;
-        return;
-    }
-    dai_material_desc d = dai_material_desc_default();
-    d.base_color_tex = tex;
-    d.name = "particle_atlas";
-    dai_material m = dai_render_material_create(r, &d);
-    r->particle_material = m;
-    r->particle_atlas[0] = cols ? (float)cols : 1.0f;
-    r->particle_atlas[1] = rows ? (float)rows : 1.0f;
-    r->particle_atlas[2] = 1.0f;
+    const bool given = tex && tex < r->textures.size();
+    r->particle_texture = given ? tex : 0;
+    r->particle_atlas[0] = given && cols ? (float)cols : 1.0f;
+    r->particle_atlas[1] = given && rows ? (float)rows : 1.0f;
+    r->particle_atlas[2] = given ? 1.0f : 0.0f;
 }
 
 } // extern "C"

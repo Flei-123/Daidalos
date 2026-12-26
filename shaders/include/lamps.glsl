@@ -30,3 +30,11 @@ float lamp_falloff_in_air(Light lg, vec3 to_light, float dist) {
     float share = dist / lg.range, window = max(1.0 - share * share * share * share, 0.0);
     return window * window * max(dot(-to_light, lg.direction), 0.0);
 }
+
+// Square of the distance within which a lamp stops getting brighter as one comes
+// nearer: a point does not, a glowing surface does once it fills the view.
+float lamp_width2(Light lg) {
+    if (lg.type < AREA_LAMP) return 0.0;
+    vec2 half_size = unpackHalf2x16(floatBitsToUint(lg.cos_outer));
+    return 4.0 * half_size.x * half_size.y / 3.14159265;
+}

@@ -98,7 +98,8 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
     s.blend = Blend::Premultiplied;   // the shore fades into what is underneath
     s.color = r->hdr_format;
     w->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_HAZE |
-                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_FINE_WATER);
+                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_FINE_WATER |
+                                             SCENE_SMOKE_SHADOW);
     return w->pipe != nullptr;
 }
 

@@ -5,6 +5,7 @@
 // testable without a display - here through Mesa lavapipe, on a real GPU the
 // exact same code path.
 
+#include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
@@ -170,7 +171,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("depth sampler failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[15]{};
+    VkDescriptorSetLayoutBinding lb[16]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -200,7 +201,11 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[13] = lb[14] = lb[1];
     lb[13].binding = 13;    // the highlights of area lamps
     lb[14].binding = 14;    // spot shadow maps, to read
-    dlc.bindingCount = 15; dlc.pBindings = lb;
+    lb[15] = lb[1];
+    lb[15].binding = 15;    // the shadow of smoke
+    // particles are lit per corner: sun, lamps, probes and smoke
+    for (uint32_t b : { 1u, 4u, 7u, 15u }) lb[b].stageFlags |= VK_SHADER_STAGE_VERTEX_BIT;
+    dlc.bindingCount = 16; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }
@@ -225,8 +230,8 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateDescriptorSetLayout(r->dev, &mlc, nullptr, &r->mat_dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("material descriptor layout failed"); }
     // Materials and the UI's per texture sets share this pool, so it has room
-    // for both. A font atlas needs a set and belongs to no material.
-    const uint32_t max_sets = DAI_MAX_MATERIALS + DAI_MAX_UI_TEXTURES;
+    // for both, and for the particles. A font atlas needs a set and belongs to no material.
+    const uint32_t max_sets = DAI_MAX_MATERIALS + DAI_MAX_UI_TEXTURES + DAI_PARTICLE_SETS;
     VkDescriptorPoolSize mps{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MATERIAL_MAPS * max_sets };
     VkDescriptorPoolCreateInfo mpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     mpc.maxSets = max_sets; mpc.poolSizeCount = 1; mpc.pPoolSizes = &mps;
@@ -262,7 +267,8 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->layout);
 
-    if (!vk_init_world_pipelines(r) || !vk_weather_init(r) || !vk_output_init(r))
+    if (!vk_init_world_pipelines(r) || !vk_particles_init(r) || !vk_smoke_shadow_init(r) || !vk_weather_init(r) ||
+        !vk_output_init(r))
         { dai_render_destroy(r); return fail("pipelines failed (SPIR-V missing? set DAI_SHADER_DIR)"); }
 
     // ---- built in meshes, in the order of the DAI_MESH_* enum
@@ -294,12 +300,14 @@ void dai_render_destroy(dai_renderer *r) {
     if (r->dev) {
         vkDeviceWaitIdle(r->dev);
         for (ScenePipeline **p : { &r->pipe_depth, &r->pipe_holes, &r->pipe_known, &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky,
-                                  &r->pipe_particle, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
+                                  &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         for (VkPipeline pipe : { r->pipe_shadow, r->pipe_shadow_fading })
             if (pipe) vkDestroyPipeline(r->dev, pipe, nullptr);
         vk_display_destroy(r);
         vk_water_destroy(r);
         vk_weather_destroy(r);
+        vk_particles_destroy(r);
+        vk_smoke_shadow_destroy(r);
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);
         vk_sky_destroy(r);

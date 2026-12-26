@@ -7,7 +7,7 @@
 
 #include <map>
 
-enum class Blend { Opaque, Premultiplied, DepthOnly };     // DepthOnly leaves the colour as it is
+enum class Blend { Opaque, Premultiplied, Sum, DepthOnly };     // DepthOnly leaves the colour as it is
 
 struct PipelineSpec {
     const char *vert = nullptr;                 // SPIR-V file name
@@ -28,6 +28,7 @@ struct PipelineSpec {
     uint32_t pass = 0;                          // ScenePassBits it always has
     VkFormat depth = VK_FORMAT_D32_SFLOAT;      // UNDEFINED = no depth attachment
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;      // a ScenePipeline follows the targets instead
+    bool resolved = false;      // except where it draws into what the samples have become
 };
 
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &spec, VkPipeline *out);

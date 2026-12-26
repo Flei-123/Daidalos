@@ -2,8 +2,8 @@
 //
 //   1. cull, pick levels of detail, sort into draw calls
 //   2. depth only passes from the sun and the spot lights -> shadow maps
-//   3. the scene (sky, meshes, particles) into the HDR target
-//   4. optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp)
+//   3. the scene (sky, meshes, rain) into the HDR target
+//   4. particles and optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp)
 //   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
 //   6. optional post chain
 //
@@ -12,6 +12,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_terrain.hpp"
@@ -138,23 +139,6 @@ void draw_meshes(dai_renderer *r, ScenePipeline *pipe, const std::vector<DrawRan
     }
 }
 
-// Transparent, depth tested against the opaque scene, never writing depth.
-void draw_particles(dai_renderer *r) {
-    if (!r->particle_count) return;
-    if (!vk_bind_scene_pipeline(r, r->pipe_particle)) return;
-    const MaterialEntry &pm = r->materials[r->particle_material < r->materials.size() ? r->particle_material : 0];
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &pm.set, 0, nullptr);
-    MaterialPush pc{};
-    pc.base_color[0] = r->particle_atlas[0];   // atlas columns
-    pc.base_color[1] = r->particle_atlas[1];   // atlas rows
-    pc.base_color[2] = r->particle_atlas[2];   // 1 = sample the atlas
-    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(MaterialPush), &pc);
-    VkDeviceSize poff = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->particles.buf, &poff);
-    vkCmdDraw(r->cmd, 6, r->particle_count, 0, 0);
-}
-
 void draw_sky(dai_renderer *r) {
     if (!r->sky_enabled) return;
     if (!vk_bind_scene_pipeline(r, r->pipe_sky)) return;
@@ -180,7 +164,7 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
     draw_meshes(r, r->pipe_mesh, draws.mirror);
     draw_sky(r);
     draw_meshes(r, r->pipe_glass, draws.mirror_glass);
-    draw_particles(r);
+    vk_particles_draw(r);
     r->scene_pass = scene_pass;
     vk_reflection_end(r);
     return true;
@@ -209,7 +193,6 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         vk_water_draw(r, dyn, mirrored && view == 0);
         bind_view(r, dyn);
         draw_meshes(r, r->pipe_glass, draws.glass);
-        draw_particles(r);
         vk_rain_draw(r);
     }
     vkCmdEndRendering(r->cmd);
@@ -281,6 +264,12 @@ void vk_set_full_viewport(VkCommandBuffer cb, uint32_t w, uint32_t h) {
 
 int vk_view_count(const dai_renderer *r) { return r->view2_active ? 2 : 1; }
 
+void vk_view_pixels(const dai_renderer *r, int view, float rect[4]) {
+    const float *clip = view == 0 ? r->world_clip : r->view2_clip;
+    const float whole[4] = { 0.0f, 0.0f, (float)r->width, (float)r->height };
+    std::copy_n(clip[2] <= 0.0f || clip[3] <= 0.0f ? whole : clip, 4, rect);
+}
+
 bool vk_set_view_rect(dai_renderer *r, int view) {
     const float *clip = view == 0 ? r->world_clip : r->view2_clip;
     if (clip[2] <= 0.0f || clip[3] <= 0.0f) {
@@ -307,6 +296,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
 
     vk_frame_next(r);
     const bool effects_ready = vk_effects_prepare(r);
+    vk_particles_prepare(r);
     vk_display_prepare(r);      // after the effects: its pictures undo their tone curve
 
     const float aspect = vk_view_aspect(r);
@@ -319,12 +309,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_shadow_fit(r, aspect, &shadow);
     vk_spot_shadow_fit(r, camera, &shadow);
     vk_rain_cover_fit(r, &shadow);
+    vk_smoke_shadow_fit(r, &shadow);
     r->scene_pass = (shadow.spots ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
                   | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
                   | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
-                  | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0);
+                  | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
+                  | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
     if (vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
@@ -335,6 +327,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_display_record(r);       // first: rays copy the pictures they show
     if (r->scene_pass & SCENE_RAYS) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
+    if (shadow.smoke) vk_smoke_shadow_record(r);
     vk_timing_mark(r, "shadows");
     if (mirrored) {
         mirrored = record_mirror(r, draws);

@@ -5,6 +5,7 @@
 
 #include "lamps.glsl"
 #include "noise.glsl"
+#include "hemisphere.glsl"
 #include "area_lamps.glsl"
 #include "baked_light.glsl"
 #include "reflection_probes.glsl"
@@ -36,6 +37,7 @@ struct Surface {
 
 #include "ray_surface.glsl"
 
+#include "smoke_shadow.glsl"
 #include "shadow_maps.glsl"
 #include "area_shadow.glsl"
 
@@ -54,10 +56,6 @@ float fresnel_edge(float u) {
     return x2 * x2 * x;
 }
 vec3 F_Schlick(vec3 f0, float u) { return mix(f0, vec3(1.0), fresnel_edge(u)); }
-
-vec3 hemisphere_light(vec3 dir) {
-    return mix(F.ground_color.rgb, F.sky_color.rgb, clamp(dir.y * 0.5 + 0.5, 0.0, 1.0)) * F.sky_color.w;
-}
 
 // Everything that is neither the sun nor a lamp, as irradiance / pi.
 vec3 ambient_light(Surface s) {

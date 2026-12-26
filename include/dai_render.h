@@ -426,8 +426,8 @@ typedef struct dai_render_part {
 
 /* What the renderer needs per particle. Filled by dai_particles_fill (see
  * dai_particles.h) or by hand - the renderer does not care where they come
- * from. Drawn as camera facing billboards after the opaque pass, depth tested
- * against the scene but not writing depth. */
+ * from. Drawn as camera facing billboards over the lit scene, in the given order,
+ * depth tested against it but not writing depth. */
 typedef struct dai_particle {
     dai_vec3 position;
     float    size;        /* world units, diameter                          */
@@ -436,6 +436,12 @@ typedef struct dai_particle {
     float    rotation;    /* radians                                         */
     uint32_t blend;       /* dai_particle_blend: 0 = alpha, 1 = additive     */
     uint32_t frame;       /* atlas cell, row major; ignored without an atlas  */
+    /* The rest may stay 0. */
+    dai_vec3 axis;        /* metres it is drawn out along; 0 = round          */
+    float    softness;    /* metres in front of a surface over which it fades */
+    float    age;         /* 0..1 of its life: smoke frays, flames burn out   */
+    float    seconds;     /* since it began: flames move with it              */
+    float    seed;        /* 0..1, which picture of its kind it wears         */
 } dai_particle;
 
 /* Points the particle pass at a texture atlas: `cols` x `rows` cells, indexed

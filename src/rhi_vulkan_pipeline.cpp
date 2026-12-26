@@ -15,7 +15,7 @@ VkPipelineColorBlendAttachmentState blend_of(Blend mode) {
     if (mode == Blend::Opaque) return b;
     b.blendEnable = VK_TRUE;
     b.srcColorBlendFactor = b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-    b.dstColorBlendFactor = b.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    b.dstColorBlendFactor = b.dstAlphaBlendFactor = mode == Blend::Sum ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     b.colorBlendOp = b.alphaBlendOp = VK_BLEND_OP_ADD;
     return b;
 }
@@ -84,7 +84,7 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
             entries[i] = { i, i * (uint32_t)sizeof(VkBool32), sizeof(VkBool32) };
         }
         const VkSpecializationInfo constants{ SCENE_PASS_BIT_COUNT, entries, sizeof(enabled), enabled };
-        stages[1].pSpecializationInfo = &constants;
+        stages[0].pSpecializationInfo = stages[1].pSpecializationInfo = &constants;
         ok = create(r, s, stages, s.frag ? 2 : 1, out) == VK_SUCCESS;
     }
     if (vs) vkDestroyShaderModule(r->dev, vs, nullptr);
@@ -98,7 +98,7 @@ static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t p
     if (found != pipe->variants.end()) return found->second;
     PipelineSpec spec = pipe->spec;
     spec.pass |= pass;
-    spec.samples = r->samples;
+    if (!spec.resolved) spec.samples = r->samples;
     VkPipeline made = VK_NULL_HANDLE;
     if (!vk_build_pipeline(r, spec, &made)) return VK_NULL_HANDLE;
     return pipe->variants[key] = made;

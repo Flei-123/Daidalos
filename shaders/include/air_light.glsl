@@ -53,14 +53,6 @@ float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
     return on_spot_map(at, map, p) ? share * texture(uSpotShadow, vec4(p.xy, float(map), p.z)) : share;
 }
 
-// Square of the distance within which a lamp stops getting brighter as one comes
-// nearer: a point does not, a glowing surface does once it fills the view.
-float lamp_softness(Light lg) {
-    if (lg.type < AREA_LAMP) return 0.0;
-    vec2 half_size = unpackHalf2x16(floatBitsToUint(lg.cos_outer));
-    return 4.0 * half_size.x * half_size.y / 3.14159265;
-}
-
 // The samples are spread by the angle seen from the lamp, so most of them fall
 // where it is near and bright (C. Kulla, "Equiangular Sampling").
 vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise) {
@@ -71,7 +63,7 @@ vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise) {
     float half_way = sqrt(lg.range * lg.range - beside2);
     float first = max(along - half_way, 0.0), last = min(along + half_way, metres);
     if (last <= first) return vec3(0.0);
-    float beside = sqrt(beside2 + lamp_softness(lg));
+    float beside = sqrt(beside2 + lamp_width2(lg));
     float a0 = atan((first - along) / beside), a1 = atan((last - along) / beside);
     float sum = 0.0;
     for (int i = 0; i < LAMP_STEPS; ++i) {

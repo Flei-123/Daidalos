@@ -175,7 +175,7 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND AND Python3_FOUND)
     COMMENT "embedding shaders")
   file(GLOB DAI_HUD_SOURCES src/hud/*.cpp)
   # every renderer source except the window backends, of which one is chosen below
-  file(GLOB DAI_RHI_SOURCES src/rhi_vulkan*.cpp)
+  file(GLOB DAI_RHI_SOURCES src/rhi_vulkan*.cpp src/particles/*.cpp)
   list(FILTER DAI_RHI_SOURCES EXCLUDE REGEX "rhi_vulkan_window")
   set(DAI_VK_SOURCES
     ${DAI_RHI_SOURCES}

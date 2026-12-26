@@ -1,5 +1,5 @@
 // The shadows of the sun and the spot lights out of their depth maps. Needs
-// include/frame.glsl first.
+// include/frame.glsl and include/smoke_shadow.glsl first.
 
 layout(set = 0, binding = 1) uniform sampler2DArrayShadow uShadow;
 layout(set = 0, binding = 4) uniform sampler2DArrayShadow uSpotShadow;
@@ -63,7 +63,7 @@ float filtered_shadow(sampler2DArrayShadow map, vec2 uv, float texel, float laye
 // light matrix rather than passed in: for an orthographic projection the
 // length of its first row is 2/width, so one texel is 2*texel_uv/length(row0)
 // metres, and the length of its third row is 1/(far-near).
-float shadow_factor(vec3 world, vec3 N, float ndl) {
+float solid_shadow(vec3 world, vec3 N, float ndl) {
     if (F.cam_pos.w < 0.5) return 1.0;
     float view_depth = length(F.cam_pos.xyz - world);
     int c = 0;
@@ -109,6 +109,11 @@ float shadow_factor(vec3 world, vec3 N, float ndl) {
     float bias = world_per_texel * (0.25 + 1.0 * slope) * depth_per_metre;
 
     return filtered_shadow(uShadow, p.xy, texel, float(c), p.z - bias, int(F.quality.x));
+}
+
+float shadow_factor(vec3 world, vec3 N, float ndl) {
+    float lit = solid_shadow(world, N, ndl);
+    return SMOKE_SHADOW && lit > 0.0 ? lit * smoke_shadow(world) : lit;
 }
 
 // Where a point lies on the map of a spot light. false = nowhere, which is lit.

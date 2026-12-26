@@ -43,6 +43,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cloud_low;           // rgb of clouds at the height w
     vec4 cloud_high;
     vec4 cloud_shape;         // x = cover, yz = where the wind has moved them, w = how far they have changed
+    mat4 smoke_viewproj;      // read with SMOKE_SHADOW only, see include/smoke_shadow.glsl
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the spots,

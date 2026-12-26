@@ -181,7 +181,9 @@ VKOBJS=""
 RHI_SOURCES=$(for f in src/rhi_vulkan*.cpp; do
     case "$f" in src/rhi_vulkan_window*) ;; *) basename "$f" .cpp;; esac
 done)
-for f in $RHI_SOURCES rhi_vulkan_window_win32 dai_terrain_lod dai_glow; do
+PARTICLE_SOURCES=$(for f in src/particles/*.cpp; do echo "particles/$(basename "$f" .cpp)"; done)
+mkdir -p "$OUT/particles"
+for f in $RHI_SOURCES rhi_vulkan_window_win32 dai_terrain_lod dai_glow $PARTICLE_SOURCES; do
     $CXX $FLAGS $ARCH -DVK_USE_PLATFORM_WIN32_KHR -DDAI_WINDOW_WIN32 \
         -Iinclude -Isrc -I"$VKINC" -c "src/$f.cpp" -o "$OUT/$f.o"
     VKOBJS="$VKOBJS $OUT/$f.o"

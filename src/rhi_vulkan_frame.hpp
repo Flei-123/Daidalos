@@ -18,6 +18,8 @@ struct ShadowSetup {
     float spot_texel[DAI_MAX_SPOT_SHADOWS];     // texel size at one metre
     uint32_t spots;                             // how many spot views are used
     bool rain;                                  // the view from above is used
+    bool smoke;                                 // there is any that throws a shadow
+    Mat4 smoke_viewproj;
 };
 
 struct DrawList {
@@ -60,6 +62,8 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
 // Viewport and scissor of a world view. false = this view draws nothing.
 bool vk_set_view_rect(dai_renderer *r, int view);
 int  vk_view_count(const dai_renderer *r);
+// The rectangle a world view is drawn into: x, y, width, height.
+void vk_view_pixels(const dai_renderer *r, int view, float rect[4]);
 void vk_set_full_viewport(VkCommandBuffer cb, uint32_t w, uint32_t h);
 
 #endif

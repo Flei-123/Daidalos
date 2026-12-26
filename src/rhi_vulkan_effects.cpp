@@ -1,4 +1,4 @@
-// Contact occlusion, light shafts, depth of field and night vision: what
+// Contact occlusion, light shafts, particles, depth of field and night vision: what
 // happens to the lit scene between the scene pass and tone mapping.
 //
 // Nothing is created until a host switches effects on, and a frame without
@@ -7,6 +7,7 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
+#include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
 namespace {
@@ -134,6 +135,7 @@ bool create_effects(dai_renderer *r) {
 bool give_up(dai_renderer *r) {
     r->effects = dai_effects{};
     r->active = dai_effects_resolve(nullptr, r->quality);
+    r->particle_count = 0;      // they need the depth of the scene
     return false;
 }
 
@@ -233,10 +235,7 @@ EffectRun lens_run(dai_renderer *r) {
 }
 
 VkRect2D view_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]) {
-    const float *clip = view == 0 ? r->world_clip : r->view2_clip;
-    const bool full = clip[2] <= 0.0f || clip[3] <= 0.0f;
-    rect[0] = full ? 0.0f : clip[0]; rect[1] = full ? 0.0f : clip[1];
-    rect[2] = full ? (float)r->width : clip[2]; rect[3] = full ? (float)r->height : clip[3];
+    vk_view_pixels(r, view, rect);
     const float d = (float)divisor;
     const int32_t x0 = (int32_t)floorf(rect[0] / d), y0 = (int32_t)floorf(rect[1] / d);
     int32_t x1 = (int32_t)ceilf((rect[0] + rect[2]) / d), y1 = (int32_t)ceilf((rect[1] + rect[3]) / d);
@@ -261,7 +260,7 @@ VkImageView vk_effects_depth(const dai_renderer *r) {
 
 bool vk_effects_need_depth(const dai_renderer *r) {
     return has_occlusion(r->active) || has_lens(r->active) || has_shafts(r) ||
-           r->active.antialias == DAI_ANTIALIAS_TAA;
+           r->active.antialias == DAI_ANTIALIAS_TAA || r->particle_count > 0;
 }
 
 bool vk_effects_prepare(dai_renderer *r) {
@@ -319,6 +318,10 @@ const Image *vk_effects_record(dai_renderer *r) {
         vk_timing_mark(r, name);
     };
     if (has_occlusion(r->active) || has_shafts(r)) apply(surface_run(r), "surface");
+    if (r->particle_count) {
+        vk_particles_draw_over(r, *lit);
+        vk_timing_mark(r, "particles");
+    }
     if (has_lens(r->active)) apply(lens_run(r), "lens");
     return lit;
 }

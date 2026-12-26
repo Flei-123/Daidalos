@@ -168,6 +168,10 @@ Jwait
     echo "-- renderer: vulkan 1.3"
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_terrain_lod.cpp -o build/dai_terrain_lod.o
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -c src/dai_glow.cpp -o build/dai_glow.o
+    mkdir -p build/particles
+    for f in src/particles/*.cpp; do
+        J $CXX $FLAGS $ARCH -Iinclude -Isrc -c "$f" -o "build/particles/$(basename "$f" .cpp).o"
+    done
     # Every renderer source except the window backends, of which one is chosen
     # below. build_win.sh and CMakeLists.txt collect them the same way.
     RHI_OBJS=""
@@ -280,7 +284,7 @@ Jwait
 Jwait
     rm -f build/libdaidalos_vk.a
     ar rcs build/libdaidalos_vk.a $RHI_OBJS build/textures/*.o \
-           build/dai_terrain_lod.o build/dai_glow.o \
+           build/dai_terrain_lod.o build/dai_glow.o build/particles/*.o \
            build/dai_shaders_embed.o \
            $WINDOW_OBJ build/dai_meshgen.o build/dai_image.o build/dai_deflate.o build/dai_inflate.o build/dai_jpeg.o build/dai_json.o \
            build/dai_gltf.o build/dai_gltf_geom.o build/dai_gltf_write.o build/dai_fracture.o build/dai_particles.o build/font_*.o build/dai_svg.o build/dai_icons.o build/dai_thumb.o build/dai_ui.o build/dai_update.o build/dai_http.o $HUD_OBJS \

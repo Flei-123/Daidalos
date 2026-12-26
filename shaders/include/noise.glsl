@@ -1,5 +1,8 @@
 #ifndef NOISE_GLSL
 #define NOISE_GLSL     // both lighting.glsl and screen_effect.glsl bring it in
+#ifndef NOISE_PLACE
+#define NOISE_PLACE gl_FragCoord.xy     // a vertex stage has no pixel and names something else
+#endif
 // Noise with the least error when 4x4 pixels, or many pictures of it, are averaged
 // (J. Jimenez, "Interleaved Gradient Noise").
 float interleaved_noise(vec2 pixel) {

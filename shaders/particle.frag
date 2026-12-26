@@ -1,43 +1,97 @@
 #version 450
-// Soft round sprite, premultiplied alpha.
-//
-// Premultiplied is what lets ONE pipeline do both blend modes: an additive
-// particle outputs colour with zero alpha, so the destination is added to
-// rather than mixed with. No second pipeline, no sorting between modes.
+#extension GL_GOOGLE_include_directive : require
+// One particle, premultiplied alpha: what only glows has none, so it is added to what
+// is behind it. One pipeline does all kinds, and they need no sorting among themselves.
 
-layout(location = 0) in vec2 vUV;
-layout(location = 1) in vec3 vColor;
-layout(location = 2) in float vAlpha;
-layout(location = 3) flat in uint vBlend;
+#include "include/frame.glsl"
+#include "include/screen_effect.glsl"
+#include "include/particle.glsl"
+
+layout(location = 0) in vec2 vPlace;
+layout(location = 1) in vec4 vColor;
+layout(location = 2) flat in uvec2 vKind;
+layout(location = 3) flat in vec4 vAge;
+layout(location = 4) in vec4 vAir;
+layout(location = 5) in vec3 vWorld;
+layout(location = 6) in vec3 vLight[6];
 
 layout(set = 1, binding = 0) uniform sampler2D uAtlas;
-
-layout(push_constant) uniform Atlas {
-    vec4 grid;      // cols, rows, has_texture, unused
-    vec4 pad1;
-    vec4 pad2;
-    vec4 pad3;
-} A;
+layout(set = 1, binding = 1) uniform sampler2D uNearSides;
+layout(set = 1, binding = 2) uniform sampler2D uFarSides;
+layout(set = 1, binding = 3) uniform sampler2D uFlames;
+layout(set = 1, binding = 4) uniform sampler2D uSceneDepth;
 
 layout(location = 0) out vec4 outColor;
 
-void main() {
-    vec3 tint = vColor;
-    float falloff;
-    if (A.grid.z > 0.5) {
-        vec4 t = texture(uAtlas, vUV);
-        falloff = t.a;                        // the sprite decides its own shape
-        tint *= t.rgb;
-        if (falloff < 0.004) discard;
-    } else {
-        // procedural soft dot, in cell local coordinates
-        vec2 cell = vec2(A.grid.x, A.grid.y);
-        vec2 local = fract(vUV * cell) * 2.0 - 1.0;
-        float r2 = dot(local, local);
-        if (r2 > 1.0) discard;
-        falloff = (1.0 - r2) * (1.0 - r2);
-    }
+const float SOOTY = 0.45;           // how much a flame hides of what is behind it
 
-    float a = clamp(vAlpha, 0.0, 1.0) * falloff;
-    outColor = vec4(tint * a, vBlend == 1u ? 0.0 : a);
+// Share of the particle that is left in front of the scene.
+float in_front() {
+    if (!OVER_SCENE) return 1.0;
+    float depth = texelFetch(uSceneDepth, ivec2(gl_FragCoord.xy), 0).r;
+    vec3 forward = cross(F.cam_up.xyz, F.cam_right.xyz);
+    float room = dot(world_at(gl_FragCoord.xy, depth, P.view) - vWorld, forward);
+    if (room <= 0.0) return 0.0;
+    return vAge.w > 0.0 ? smoothstep(0.0, 1.0, room / vAge.w) : 1.0;
+}
+
+vec2 cell_of(vec2 grid, float number, vec2 place) {
+    float n = floor(number);
+    return (vec2(mod(n, grid.x), floor(n / grid.x)) + clamp(place, 0.004, 0.996)) / grid;
+}
+
+float dot_shape() {
+    float r2 = dot(vPlace, vPlace);
+    return r2 > 1.0 ? 0.0 : (1.0 - r2) * (1.0 - r2);
+}
+
+vec4 sprite() {
+    if (P.atlas.z < 0.5) return vec4(vColor.rgb, dot_shape());
+    // row major, the first row at v = 0
+    vec2 offset = vec2(mod(float(vKind.y), P.atlas.x), floor(float(vKind.y) / P.atlas.x));
+    vec4 t = texture(uAtlas, ((vPlace * 0.5 + 0.5) + offset) / P.atlas.xy);
+    return vec4(vColor.rgb * t.rgb, t.a);
+}
+
+vec4 flake() {
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < 6; ++i) light += vLight[i];
+    return vec4(vColor.rgb * light, min(dot_shape() * 2.0, 1.0));
+}
+
+vec4 smoke() {
+    vec2 uv = cell_of(PUFFS, vAge.z * PUFFS.x * PUFFS.y, vPlace * 0.5 + 0.5);
+    vec4 near = texture(uNearSides, uv), far = texture(uFarSides, uv);
+    vec3 light = vLight[0] * near.r + vLight[1] * near.g + vLight[2] * near.b
+               + vLight[3] * far.r + vLight[4] * far.g + vLight[5] * far.b;
+    // it comes apart where the noise is lowest, not everywhere at once
+    float frayed = smoothstep(vAge.x * 0.75 - 0.15, vAge.x * 0.75 + 0.15, far.a);
+    return vec4(vColor.rgb * light, near.a * frayed);
+}
+
+// Soot that glows: dull red where it cools, yellow where it is hottest.
+vec3 glow_of(float heat) {
+    return mix(vec3(1.0, 0.105, 0.008), vec3(1.0, 0.40, 0.085), heat) * heat * (0.35 + heat);
+}
+
+vec4 flame(out float cover) {
+    vec2 place = vPlace * 0.5 + 0.5;
+    float side = fract(vAge.z * 7.0) < 0.5 ? 1.0 - place.x : place.x;
+    float pictures = FLAMES.x * FLAMES.y, now = vAge.z * pictures + vAge.y * FLAME_PICTURES_PER_SECOND;
+    vec2 burning = mix(texture(uFlames, cell_of(FLAMES, mod(now, pictures), vec2(side, place.y))).rg,
+                       texture(uFlames, cell_of(FLAMES, mod(now + 1.0, pictures), vec2(side, place.y))).rg, fract(now));
+    float heat = max(burning.r - (1.0 - vColor.a) * 0.5, 0.0);
+    cover = SOOTY * smoothstep(0.0, 0.35, heat);
+    return vec4(vColor.rgb * glow_of(heat), 1.0);
+}
+
+void main() {
+    float shown = clamp(vColor.a, 0.0, 1.0) * in_front();
+    if (shown <= 0.0) discard;
+    float cover = vKind.x == ADD ? 0.0 : 1.0;
+    vec4 looks = vKind.x == SMOKE ? smoke() : vKind.x == FLAME ? flame(cover) : vKind.x == FLAKE ? flake() : sprite();
+    float a = shown * looks.a;
+    if (a < 0.002) discard;
+    // the air in front takes its share of the light, and adds its own where something hides what is behind
+    outColor = vec4((looks.rgb * vAir.a + vAir.rgb * cover) * a, a * cover);
 }

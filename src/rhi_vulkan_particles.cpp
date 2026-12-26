@@ -1,0 +1,191 @@
+// Particles: billboards of one kind each (shaders/particle.vert), drawn over the lit
+// scene. They are drawn once per pixel, not per sample, and read the depth of the
+// scene instead of being tested against it, so smoke has no edge where it meets a wall.
+
+#include "rhi_vulkan_particles.hpp"
+
+#include "dai_particles.h"
+#include "particles/pictures.hpp"
+#include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_fullscreen.hpp"
+#include "rhi_vulkan_image.hpp"
+#include "rhi_vulkan_pipeline.hpp"
+
+#include <algorithm>
+#include <cstddef>
+
+namespace {
+
+// Mirrors Push in shaders/include/particle.glsl.
+struct ParticlePush {
+    float atlas[4];
+    float view[4];
+};
+
+// Set 1 of the particle shaders has the layout of a material.
+enum ParticleMap { MAP_ATLAS, MAP_NEAR_SIDES, MAP_OTHER_SIDES, MAP_FLAMES, MAP_SCENE_DEPTH, PARTICLE_MAPS };
+static_assert((int)PARTICLE_MAPS == (int)MATERIAL_MAPS, "both use mat_dsl");
+
+enum { INTO_PASS, OVER_PICTURE, WAYS };
+
+} // namespace
+
+struct dai_particle_pass {
+    ScenePipeline *pipes[WAYS] = {};
+    VkDescriptorSet sets[FRAMES_IN_FLIGHT][WAYS] = {};
+    VkSampler sampler = VK_NULL_HANDLE;
+    dai_texture near_sides = 0, other_sides = 0, flames = 0;    // 0 = not made yet
+};
+
+namespace {
+
+bool build_pipelines(dai_renderer *r, dai_particle_pass *p) {
+    PipelineSpec s;
+    s.vert = "particle.vert.spv"; s.frag = "particle.frag.spv";
+    s.layout = r->layout;
+    s.binds = &vk_particle_binding(); s.bind_count = 1;
+    s.attrs = vk_particle_attributes().data(); s.attr_count = (uint32_t)vk_particle_attributes().size();
+    s.depth_write = false;
+    s.blend = Blend::Premultiplied;
+    s.color = r->hdr_format;
+    PipelineSpec over = s;
+    over.pass = SCENE_OVER_PICTURE;
+    over.depth_test = false;
+    over.depth = VK_FORMAT_UNDEFINED;
+    over.resolved = true;
+    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_HAZE | SCENE_AIR | SCENE_SMOKE_SHADOW;
+    p->pipes[INTO_PASS] = vk_create_scene_pipeline(r, s, lit);
+    p->pipes[OVER_PICTURE] = vk_create_scene_pipeline(r, over, lit);
+    return p->pipes[INTO_PASS] && p->pipes[OVER_PICTURE];
+}
+
+bool allocate_sets(dai_renderer *r, dai_particle_pass *p) {
+    const std::vector<VkDescriptorSetLayout> layouts(FRAMES_IN_FLIGHT * WAYS, r->mat_dsl);
+    VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    ai.descriptorPool = r->mat_pool;
+    ai.descriptorSetCount = (uint32_t)layouts.size(); ai.pSetLayouts = layouts.data();
+    return vkAllocateDescriptorSets(r->dev, &ai, p->sets[0]) == VK_SUCCESS;
+}
+
+dai_texture upload(dai_renderer *r, const daiparticles::Picture &picture) {
+    return dai_render_texture_create(r, picture.rgba.data(), picture.width, picture.height, DAI_TEXTURE_VALUES);
+}
+
+bool any_of_kind(const dai_renderer *r, uint32_t kind) {
+    return std::any_of(r->particles.begin(), r->particles.begin() + r->particle_count,
+                       [kind](const dai_particle &p) { return p.blend == kind; });
+}
+
+VkImageView texture_view(const dai_renderer *r, dai_texture tex) {
+    return r->textures[tex < r->textures.size() ? tex : 0].view;
+}
+
+VkDescriptorSet write_set(dai_renderer *r, int way, VkImageView scene_depth) {
+    const dai_particle_pass *p = r->particle_pass;
+    const VkDescriptorSet set = p->sets[r->slot][way];
+    vk_write_image_set(r, set, r->tex_sampler, texture_view(r, r->particle_texture), MAP_ATLAS);
+    vk_write_image_set(r, set, p->sampler, texture_view(r, p->near_sides), MAP_NEAR_SIDES);
+    vk_write_image_set(r, set, p->sampler, texture_view(r, p->other_sides), MAP_OTHER_SIDES);
+    vk_write_image_set(r, set, p->sampler, texture_view(r, p->flames), MAP_FLAMES);
+    vk_write_image_set(r, set, r->output_sampler, scene_depth, MAP_SCENE_DEPTH);
+    return set;
+}
+
+void draw(dai_renderer *r, VkDescriptorSet set, const float view[4]) {
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
+    ParticlePush push{};
+    std::copy_n(r->particle_atlas, 3, push.atlas);
+    std::copy_n(view, 4, push.view);
+    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+    const VkDeviceSize start = 0;
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->particles.buf, &start);
+    vkCmdDraw(r->cmd, 6, r->particle_count, 0, 0);
+}
+
+void sampled_to_target(dai_renderer *r, VkImage image) {
+    vk_barrier(r->cmd, image, VK_IMAGE_ASPECT_COLOR_BIT,
+               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+               VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+               VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+}
+
+void begin_over(dai_renderer *r, const Image &lit) {
+    VkRenderingAttachmentInfo color{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+    color.imageView = lit.view; color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD; color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
+    ri.renderArea = { { 0, 0 }, { r->width, r->height } };
+    ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &color;
+    vkCmdBeginRendering(r->cmd, &ri);
+}
+
+} // namespace
+
+const VkVertexInputBindingDescription &vk_particle_binding() {
+    static const VkVertexInputBindingDescription binding{ 0, sizeof(dai_particle), VK_VERTEX_INPUT_RATE_INSTANCE };
+    return binding;
+}
+
+const std::vector<VkVertexInputAttributeDescription> &vk_particle_attributes() {
+    static_assert(offsetof(dai_particle, softness) == offsetof(dai_particle, axis) + 12 &&
+                  offsetof(dai_particle, seed) == offsetof(dai_particle, age) + 8, "each is read as one vector");
+    static const std::vector<VkVertexInputAttributeDescription> attributes = {
+        { 0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, position) },
+        { 1, 0, VK_FORMAT_R32_SFLOAT, offsetof(dai_particle, size) },
+        { 2, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, color) },
+        { 3, 0, VK_FORMAT_R32_SFLOAT, offsetof(dai_particle, alpha) },
+        { 4, 0, VK_FORMAT_R32_SFLOAT, offsetof(dai_particle, rotation) },
+        { 5, 0, VK_FORMAT_R32_UINT, offsetof(dai_particle, blend) },
+        { 6, 0, VK_FORMAT_R32_UINT, offsetof(dai_particle, frame) },
+        { 7, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_particle, axis) },
+        { 8, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, age) },
+    };
+    return attributes;
+}
+
+bool vk_particles_init(dai_renderer *r) {
+    dai_particle_pass *p = r->particle_pass = new dai_particle_pass();
+    p->sampler = vk_smooth_sampler(r);
+    return p->sampler && allocate_sets(r, p) && build_pipelines(r, p);
+}
+
+void vk_particles_destroy(dai_renderer *r) {
+    if (!r->particle_pass) return;
+    for (ScenePipeline *&pipe : r->particle_pass->pipes) vk_destroy_scene_pipeline(r, &pipe);
+    if (r->particle_pass->sampler) vkDestroySampler(r->dev, r->particle_pass->sampler, nullptr);
+    delete r->particle_pass;
+    r->particle_pass = nullptr;
+}
+
+void vk_particles_prepare(dai_renderer *r) {
+    dai_particle_pass *p = r->particle_pass;
+    if (!p->near_sides && any_of_kind(r, DAI_BLEND_SMOKE)) {
+        const daiparticles::PuffPictures puffs = daiparticles::puff_pictures();
+        p->near_sides = upload(r, puffs.near_sides);
+        p->other_sides = upload(r, puffs.far_sides);
+    }
+    if (!p->flames && any_of_kind(r, DAI_BLEND_FLAME)) p->flames = upload(r, daiparticles::flame_pictures());
+}
+
+void vk_particles_draw(dai_renderer *r) {
+    if (!r->particle_count || !vk_bind_scene_pipeline(r, r->particle_pass->pipes[INTO_PASS])) return;
+    const float unused[4] = {};
+    draw(r, write_set(r, INTO_PASS, texture_view(r, 0)), unused);
+}
+
+void vk_particles_draw_over(dai_renderer *r, const Image &lit) {
+    const VkDescriptorSet set = write_set(r, OVER_PICTURE, vk_effects_depth(r));
+    sampled_to_target(r, lit.image);
+    begin_over(r, lit);
+    for (int view = 0; view < vk_view_count(r); ++view) {
+        float rect[4];
+        if (!vk_set_view_rect(r, view) || !vk_bind_scene_pipeline(r, r->particle_pass->pipes[OVER_PICTURE])) continue;
+        const uint32_t offset = (uint32_t)view * r->ubo_stride;
+        vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &offset);
+        vk_view_pixels(r, view, rect);
+        draw(r, set, rect);
+    }
+    vkCmdEndRendering(r->cmd);
+    vk_color_to_sampled(r, lit.image);
+}

@@ -1,4 +1,4 @@
-// The pipelines that draw the world (sky, meshes, shadows, particles) into the
+// The pipelines that draw the world (sky, meshes, shadows) into the
 // HDR target and the overlays (lines, UI) into the display target.
 
 #include "rhi_vulkan_pipeline.hpp"
@@ -102,7 +102,7 @@ bool build_world(dai_renderer *r) {
 
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
-                         SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN;
+                         SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW;
     r->pipe_depth = vk_create_scene_pipeline(r, depth, 0);
     r->pipe_holes = vk_create_scene_pipeline(r, holes, SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN);
     r->pipe_known = vk_create_scene_pipeline(r, known, lit);
@@ -111,31 +111,6 @@ bool build_world(dai_renderer *r) {
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_AIR);
     return r->pipe_depth && r->pipe_holes && r->pipe_known && r->pipe_mesh && r->pipe_glass && r->pipe_sky &&
            vk_build_pipeline(r, shadow, &r->pipe_shadow) && vk_build_pipeline(r, shadow_fading, &r->pipe_shadow_fading);
-}
-
-// instanced billboards, premultiplied alpha, depth tested but not depth
-// writing, no culling (a billboard has no back)
-bool build_particles(dai_renderer *r) {
-    VkVertexInputBindingDescription bind{ 0, sizeof(dai_particle), VK_VERTEX_INPUT_RATE_INSTANCE };
-    VkVertexInputAttributeDescription attr[7] = {
-        { 0, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, position) },
-        { 1, 0, VK_FORMAT_R32_SFLOAT,       offsetof(dai_particle, size) },
-        { 2, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, color) },
-        { 3, 0, VK_FORMAT_R32_SFLOAT,       offsetof(dai_particle, alpha) },
-        { 4, 0, VK_FORMAT_R32_SFLOAT,       offsetof(dai_particle, rotation) },
-        { 5, 0, VK_FORMAT_R32_UINT,         offsetof(dai_particle, blend) },
-        { 6, 0, VK_FORMAT_R32_UINT,         offsetof(dai_particle, frame) },
-    };
-    PipelineSpec s;
-    s.vert = "particle.vert.spv"; s.frag = "particle.frag.spv";
-    s.layout = r->layout;
-    s.binds = &bind; s.bind_count = 1;
-    s.attrs = attr; s.attr_count = 7;
-    s.depth_write = false;
-    s.blend = Blend::Premultiplied;
-    s.color = r->hdr_format;
-    r->pipe_particle = vk_create_scene_pipeline(r, s, 0);
-    return r->pipe_particle != nullptr;
 }
 
 // screen space triangles, no depth at all
@@ -181,5 +156,5 @@ bool build_lines(dai_renderer *r) {
 } // namespace
 
 bool vk_init_world_pipelines(dai_renderer *r) {
-    return build_world(r) && build_particles(r) && build_ui(r) && build_lines(r);
+    return build_world(r) && build_ui(r) && build_lines(r);
 }

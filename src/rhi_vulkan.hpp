@@ -100,10 +100,12 @@ struct FrameUBO {
     float cloud_low[4];
     float cloud_high[4];
     float cloud_shape[4];
+    Mat4  smoke_viewproj;   // the smoke as the sun sees it (rhi_vulkan_smoke_shadow.cpp)
 };
 
 #define DAI_MAX_MATERIALS 512
 #define DAI_MAX_UI_TEXTURES 256
+#define DAI_PARTICLE_SETS (2 * FRAMES_IN_FLIGHT)     // mirrored and not
 
 struct TextureEntry {
     VkImage image = VK_NULL_HANDLE;
@@ -246,8 +248,10 @@ enum ScenePassBits : uint32_t {
     SCENE_PATTERN      = 1 << 15,   // drawn in a share of the samples: levels of detail that change, foliage
                                     // far away (shaders/include/fade.glsl)
     SCENE_ONLY_HOLES   = 1 << 16,   // the depth of what is cut out, nothing is lit (shaders/mesh.frag)
+    SCENE_OVER_PICTURE = 1 << 17,   // after the scene, whose depth is a picture then (shaders/particle.frag)
+    SCENE_SMOKE_SHADOW = 1 << 18,   // shaders/include/smoke_shadow.glsl
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 17;
+const uint32_t SCENE_PASS_BIT_COUNT = 19;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -255,6 +259,8 @@ struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
+struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
+struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -324,7 +330,7 @@ struct dai_renderer {
     // Meshes whose depth goes first pass through depth, or holes when they are cut
     // out, and then known; mesh does both at once, for the rest and the mirrored view.
     ScenePipeline *pipe_depth = nullptr, *pipe_holes = nullptr, *pipe_known = nullptr, *pipe_mesh = nullptr,
-                  *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_particle = nullptr, *pipe_rain = nullptr;
+                  *pipe_glass = nullptr, *pipe_sky = nullptr, *pipe_rain = nullptr;
     VkPipeline pipe_shadow = VK_NULL_HANDLE, pipe_shadow_fading = VK_NULL_HANDLE;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
@@ -336,9 +342,10 @@ struct dai_renderer {
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     std::vector<dai_particle> particles;
     uint32_t particle_count = 0;
-
-    dai_material particle_material = 0;   // holds the atlas texture
-    float particle_atlas[4] = { 1, 1, 0, 0 };  // cols, rows, has_texture, unused
+    dai_texture particle_texture = 0;           // the host's atlas
+    float particle_atlas[3] = { 1, 1, 0 };      // columns, rows, 1 = there is one
+    dai_particle_pass *particle_pass = nullptr;
+    dai_smoke_shadow *smoke_shadow = nullptr;
 
     ScenePipeline *pipe_ui = nullptr;
     std::vector<uint8_t> ui_verts;      // DAI_UI_VERTEX_SIZE bytes each
