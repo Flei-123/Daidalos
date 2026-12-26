@@ -36,6 +36,7 @@ struct GpuTimer {
     VkQueryPool pool = VK_NULL_HANDLE;
     const char *names[MAX_GPU_PASSES] = {};
     uint32_t count = 0;
+    bool side_view = false;     // its time belongs to the frame that shows it
 };
 
 // One is drawn while the next is prepared. A third would only add delay between

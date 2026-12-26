@@ -31,6 +31,7 @@ struct Display {
     bool pending = true;                    // the GPU does not have it yet
     GpuBuffer staging[FRAMES_IN_FLIGHT];
     bool sampled = false;                   // has been filled once
+    VkImageView level = VK_NULL_HANDLE;     // its largest level, to draw into; made for the first live picture
 };
 
 struct Binding {
@@ -150,18 +151,11 @@ bool upload(dai_renderer *r, Display &d) {
     return true;
 }
 
-// Level 0 from the staging buffer, every further level half of the one before.
-void record_copy(dai_renderer *r, Display &d) {
+// Every level half of the one before; the largest is there and waits to be copied from
+// or into. Afterwards all of them are ready to be seen.
+void fill_levels(dai_renderer *r, Display &d) {
     const TextureEntry &t = r->textures[d.tex];
     const VkPipelineStageFlags2 shaders = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-    vk_mip_barrier(r->cmd, t.image, 0, t.mips,
-                   d.sampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
-                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, shaders, 0,
-                   VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkBufferImageCopy copy{};
-    copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    copy.imageExtent = { d.width, d.height, 1 };
-    vkCmdCopyBufferToImage(r->cmd, d.staging[r->slot].buf, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
     int32_t w = (int32_t)d.width, h = (int32_t)d.height;
     for (uint32_t level = 0; level < t.mips; ++level) {
         vk_mip_barrier(r->cmd, t.image, level, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -186,8 +180,25 @@ void record_copy(dai_renderer *r, Display &d) {
     r->textures[d.tex].version = ++r->content_version;
 }
 
-void free_staging(dai_renderer *r, Display &d) {
+// Level 0 from the staging buffer.
+void record_copy(dai_renderer *r, Display &d) {
+    const TextureEntry &t = r->textures[d.tex];
+    const VkPipelineStageFlags2 shaders = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    vk_mip_barrier(r->cmd, t.image, 0, t.mips,
+                   d.sampled ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, shaders, 0,
+                   VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    copy.imageExtent = { d.width, d.height, 1 };
+    vkCmdCopyBufferToImage(r->cmd, d.staging[r->slot].buf, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    fill_levels(r, d);
+}
+
+void free_own(dai_renderer *r, Display &d) {
     for (GpuBuffer &b : d.staging) vk_free_buffer(r, &b);
+    if (d.level) vkDestroyImageView(r->dev, d.level, nullptr);
+    d.level = VK_NULL_HANDLE;
 }
 
 } // namespace
@@ -224,6 +235,38 @@ void vk_display_record(dai_renderer *r) {
     }
 }
 
+bool vk_display_draw_begin(dai_renderer *r, dai_texture tex, DisplayTarget *out) {
+    Display *d = find_display(r, tex);
+    if (!d) return false;
+    const TextureEntry &t = r->textures[tex];
+    if (!d->level) {
+        VkImageViewCreateInfo vi{ VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO };
+        vi.image = t.image; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = t.format;
+        vi.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        if (vkCreateImageView(r->dev, &vi, nullptr, &d->level) != VK_SUCCESS) return false;
+    }
+    match_curve(r, *d);
+    d->pending = false;
+    vk_mip_barrier(r->cmd, t.image, 0, 1, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                   VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
+                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    *out = { d->level, d->width, d->height, d->white, d->white_light };
+    return true;
+}
+
+void vk_display_draw_end(dai_renderer *r, dai_texture tex) {
+    Display &d = *find_display(r, tex);
+    const TextureEntry &t = r->textures[tex];
+    vk_mip_barrier(r->cmd, t.image, 0, 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                   VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    if (t.mips > 1)
+        vk_mip_barrier(r->cmd, t.image, 1, t.mips - 1, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0,
+                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    fill_levels(r, d);
+}
+
 void vk_display_forget_texture(dai_renderer *r, dai_texture tex) {
     Display *d = find_display(r, tex);
     if (!d) return;
@@ -232,7 +275,7 @@ void vk_display_forget_texture(dai_renderer *r, dai_texture tex) {
     for (const Binding &b : state.bindings)
         if (b.tex == tex) names.push_back(b.material);
     for (const std::string &name : names) dai_render_material_show(r, name.c_str(), 0);
-    free_staging(r, *d);
+    free_own(r, *d);
     state.displays.erase(state.displays.begin() + (d - state.displays.data()));
 }
 
@@ -244,7 +287,7 @@ void vk_display_forget_material(dai_renderer *r, dai_material mat) {
 
 void vk_display_destroy(dai_renderer *r) {
     if (!r->displays) return;
-    for (Display &d : r->displays->displays) free_staging(r, d);   // the images go with the textures
+    for (Display &d : r->displays->displays) free_own(r, d);   // the images go with the textures
     delete r->displays;
     r->displays = nullptr;
 }

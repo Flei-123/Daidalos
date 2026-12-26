@@ -113,27 +113,6 @@ bool build_world(dai_renderer *r) {
            vk_build_pipeline(r, shadow, &r->pipe_shadow) && vk_build_pipeline(r, shadow_fading, &r->pipe_shadow_fading);
 }
 
-// screen space triangles, no depth at all
-bool build_ui(dai_renderer *r) {
-    struct UIVert { float x, y, u, v; uint32_t col; };
-    VkVertexInputBindingDescription bind{ 0, sizeof(UIVert), VK_VERTEX_INPUT_RATE_VERTEX };
-    VkVertexInputAttributeDescription attr[3] = {
-        { 0, 0, VK_FORMAT_R32G32_SFLOAT, 0 },
-        { 1, 0, VK_FORMAT_R32G32_SFLOAT, 8 },
-        { 2, 0, VK_FORMAT_R8G8B8A8_UNORM, 16 },
-    };
-    PipelineSpec s;
-    s.vert = "ui.vert.spv"; s.frag = "ui.frag.spv";
-    s.layout = r->layout;
-    s.binds = &bind; s.bind_count = 1;
-    s.attrs = attr; s.attr_count = 3;
-    s.depth_test = s.depth_write = false;
-    s.blend = Blend::Premultiplied;
-    s.color = DAI_DISPLAY_FORMAT;
-    r->pipe_ui = vk_create_scene_pipeline(r, s, 0);
-    return r->pipe_ui != nullptr;
-}
-
 // line list, depth tested against the scene, no depth write. The vertex is a
 // bare vec3.
 bool build_lines(dai_renderer *r) {
@@ -155,6 +134,28 @@ bool build_lines(dai_renderer *r) {
 
 } // namespace
 
+// screen space triangles, no depth at all
+ScenePipeline *vk_create_ui_pipeline(dai_renderer *r, bool alone) {
+    struct UIVert { float x, y, u, v; uint32_t col; };
+    VkVertexInputBindingDescription bind{ 0, sizeof(UIVert), VK_VERTEX_INPUT_RATE_VERTEX };
+    VkVertexInputAttributeDescription attr[3] = {
+        { 0, 0, VK_FORMAT_R32G32_SFLOAT, 0 },
+        { 1, 0, VK_FORMAT_R32G32_SFLOAT, 8 },
+        { 2, 0, VK_FORMAT_R8G8B8A8_UNORM, 16 },
+    };
+    PipelineSpec s;
+    s.vert = "ui.vert.spv"; s.frag = "ui.frag.spv";
+    s.layout = r->layout;
+    s.binds = &bind; s.bind_count = 1;
+    s.attrs = attr; s.attr_count = 3;
+    s.depth_test = s.depth_write = false;
+    if (alone) s.depth = VK_FORMAT_UNDEFINED;
+    s.resolved = alone;
+    s.blend = Blend::Premultiplied;
+    s.color = DAI_DISPLAY_FORMAT;
+    return vk_create_scene_pipeline(r, s, 0);
+}
+
 bool vk_init_world_pipelines(dai_renderer *r) {
-    return build_world(r) && build_ui(r) && build_lines(r);
+    return build_world(r) && build_lines(r) && (r->pipe_ui = vk_create_ui_pipeline(r, false));
 }

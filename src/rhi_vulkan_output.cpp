@@ -135,32 +135,6 @@ void draw_lines(dai_renderer *r) {
     vkCmdDraw(r->cmd, r->lines_count, 1, 0, 0);
 }
 
-// Screen space, no depth, one batch per texture, over the full frame: a panel
-// may cover the scene, the scene may not cover a panel.
-void draw_ui(dai_renderer *r) {
-    if (!r->ui_vertex_count) return;
-    vk_set_full_viewport(r->cmd, r->width, r->height);
-    if (!vk_bind_scene_pipeline(r, r->pipe_ui)) return;
-    MaterialPush pc{};
-    pc.base_color[0] = (float)r->width;
-    pc.base_color[1] = (float)r->height;
-    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                       0, sizeof(MaterialPush), &pc);
-    VkDeviceSize uoff = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->ui_verts.buf, &uoff);
-    uint32_t first = 0;
-    for (size_t i = 0; i < r->ui_batch_counts.size(); ++i) {
-        // The UI names a TEXTURE, not a material: a font atlas belongs to no
-        // material, and looking one up by material drew text as white boxes.
-        VkDescriptorSet set = vk_texture_set(r, r->ui_batch_textures[i]);
-        if (set != VK_NULL_HANDLE) {
-            vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
-            vkCmdDraw(r->cmd, r->ui_batch_counts[i], 1, first, 0);
-        }
-        first += r->ui_batch_counts[i];
-    }
-}
-
 } // namespace
 
 VkFormat vk_pick_hdr_format(VkPhysicalDevice phys) {
@@ -180,6 +154,32 @@ void vk_display_to_scene(const dai_renderer *r, const float display[3], float sc
     for (int i = 0; i < 3; ++i) scene[i] /= r->exposure;
 }
 
+// Screen space, no depth, one batch per texture, over the full picture: a panel
+// may cover the scene, the scene may not cover a panel.
+void vk_ui_draw(dai_renderer *r, ScenePipeline *pipe, VkExtent2D area, VkExtent2D units) {
+    if (!r->ui_vertex_count) return;
+    vk_set_full_viewport(r->cmd, area.width, area.height);
+    if (!vk_bind_scene_pipeline(r, pipe)) return;
+    MaterialPush pc{};
+    pc.base_color[0] = (float)units.width;
+    pc.base_color[1] = (float)units.height;
+    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                       0, sizeof(MaterialPush), &pc);
+    VkDeviceSize uoff = 0;
+    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->ui_verts.buf, &uoff);
+    uint32_t first = 0;
+    for (size_t i = 0; i < r->ui_batch_counts.size(); ++i) {
+        // The UI names a TEXTURE, not a material: a font atlas belongs to no
+        // material, and looking one up by material drew text as white boxes.
+        VkDescriptorSet set = vk_texture_set(r, r->ui_batch_textures[i]);
+        if (set != VK_NULL_HANDLE) {
+            vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
+            vkCmdDraw(r->cmd, r->ui_batch_counts[i], 1, first, 0);
+        }
+        first += r->ui_batch_counts[i];
+    }
+}
+
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }
 
 void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state) {
@@ -189,16 +189,16 @@ void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state)
     begin_output_pass(r);
     draw_scene(r, push);
     draw_lines(r);
-    draw_ui(r);
+    vk_ui_draw(r, r->pipe_ui, { r->width, r->height }, { r->width, r->height });
     vkCmdEndRendering(r->cmd);
 }
 
-void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target) {
+void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target, VkExtent2D area) {
     write_sources(r, r->output_set[r->slot][1], lit);
     const TonemapPush push = tonemap_push(r, lit);
     FullscreenPass p;
     p.target = target.view;
-    p.area = { { 0, 0 }, { r->width, r->height } };
+    p.area = { { 0, 0 }, area };
     p.pipe = r->pipe_tonemap_offscreen[r->scene_pass & SCENE_RAYS ? 1 : 0];
     p.layout = r->output_layout;
     p.sets = &r->output_set[r->slot][1]; p.set_count = 1;

@@ -15,6 +15,7 @@
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -84,7 +85,9 @@ void begin_scene_pass(dai_renderer *r) {
     const VkRenderingAttachmentInfo depth = depth_attachment(r);
 
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    ri.renderArea = { { 0, 0 }, { r->width, r->height } };
+    // the view on a screen is a corner of the targets, the rest is not worth clearing
+    ri.renderArea = r->side_view ? VkRect2D{ { 0, 0 }, { (uint32_t)r->world_clip[2], (uint32_t)r->world_clip[3] } }
+                                 : VkRect2D{ { 0, 0 }, { r->width, r->height } };
     ri.layerCount = 1;
     ri.colorAttachmentCount = 1;
     ri.pColorAttachments = &color;
@@ -234,17 +237,6 @@ void record_finish(dai_renderer *r) {
                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
-// What the host has set since the last frame, into the slot of this one.
-bool upload_host_state(dai_renderer *r) {
-    FrameSlot &f = *r->frame;
-    const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
-    return vk_frame_upload(r, &f.joints, storage, r->joints.data(), r->joints.size() * sizeof(float)) &&
-           vk_frame_upload(r, &f.lights, storage, r->lights.data(), r->light_count * sizeof(GpuLight)) &&
-           vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
-           vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
-           vk_frame_upload(r, &f.ui_verts, verts, r->ui_verts.data(), (size_t)r->ui_vertex_count * DAI_UI_VERTEX_SIZE);
-}
-
 void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_maps_drawn) {
     r->last_draws = (uint32_t)(draws.color.size() + draws.glass.size()) + shadow_maps_drawn;
     r->last_triangles = 0;
@@ -254,6 +246,17 @@ void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_ma
 }
 
 } // namespace
+
+// What the host has set since the last frame, into the slot of this one.
+bool vk_upload_host_state(dai_renderer *r) {
+    FrameSlot &f = *r->frame;
+    const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, storage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+    return vk_frame_upload(r, &f.joints, storage, r->joints.data(), r->joints.size() * sizeof(float)) &&
+           vk_frame_upload(r, &f.lights, storage, r->lights.data(), r->light_count * sizeof(GpuLight)) &&
+           vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
+           vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
+           vk_frame_upload(r, &f.ui_verts, verts, r->ui_verts.data(), (size_t)r->ui_vertex_count * DAI_UI_VERTEX_SIZE);
+}
 
 void vk_set_full_viewport(VkCommandBuffer cb, uint32_t w, uint32_t h) {
     VkViewport vp{ 0, 0, (float)w, (float)h, 0.0f, 1.0f };
@@ -317,10 +320,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
                   | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
                   | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
-    if (vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
+    if (!r->side_view && vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirror_vp, &draws)) return DAI_ERR_OUT_OF_MEMORY;
-    if (!vk_terrain_prepare(r, camera, mirror_vp) || !upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
+    if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vk_frame_begin(r);
@@ -337,14 +340,18 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     bool water_ready = vk_water_prepare(r, mirrored ? &mirror : nullptr);
     record_scene(r, draws, mirrored);
     vk_timing_mark(r, "scene");
-    record_picture(r);
-    record_finish(r);
+    if (r->side_view) {
+        vk_side_view_record(r);
+    } else {
+        record_picture(r);
+        record_finish(r);
+    }
     if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
     count_statistics(r, draws, shadow_maps_drawn);
-    r->have_frame = true;
+    if (!r->side_view) r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
     const char *missing = !water_ready ? "water" : !effects_ready ? "render effects"
                         : r->pipeline_missing ? "a pipeline" : nullptr;

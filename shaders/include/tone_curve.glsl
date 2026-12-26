@@ -31,3 +31,17 @@ vec3 neutral_display_of_light(vec3 color) {
     }
     return pow(clamp(color, 0.0, 1.0), vec3(1.0 / GAMMA));
 }
+
+// The inverse its authors publish.
+vec3 neutral_light_of_display(vec3 shown) {
+    const float START = 0.76, ROOM = 1.0 - START, DESATURATION = 0.15, BRIGHTEST = 0.999;
+    vec3 color = pow(clamp(shown, 0.0, 1.0), vec3(GAMMA));
+    float peak = min(max(color.r, max(color.g, color.b)), BRIGHTEST);
+    if (peak > START) {
+        float light = ROOM * ROOM / (1.0 - peak) - ROOM + START;
+        float whitened = DESATURATION * (light - peak) + 1.0;
+        color = max((color + (1.0 / whitened - 1.0) * peak) * whitened * light / peak, 0.0);
+    }
+    float darkest = min(color.r, min(color.g, color.b));
+    return color + (darkest < 0.04 ? sqrt(max(darkest, 0.0) / 6.25) - darkest : 0.04);
+}

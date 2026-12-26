@@ -3,6 +3,7 @@
 // into a cube and blurred level by level (rhi_vulkan_reflection_filter.cpp).
 
 #include "rhi_vulkan_reflection_probes.hpp"
+#include "rhi_vulkan_held_view.hpp"
 
 #include "dai_reflection_probes.h"
 
@@ -112,66 +113,20 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size)
     return true;
 }
 
-// What the host has set for its own picture and gets back afterwards. A probe
-// sees the scene without overlays, particles, falling rain and effects; the lamps keep their
-// shadows, or they would shine through walls in the mirror only.
-class HeldView {
-public:
-    explicit HeldView(dai_renderer *r)
-        : r_(r), width_(r->width), height_(r->height), effects_(r->effects), postfx_(r->postfx),
-          particles_(r->particle_count), lines_(r->lines_count), ui_(r->ui_vertex_count),
-          rain_(r->rain), view2_(r->view2_active), ortho_(r->ortho_size), fov_(r->fov), znear_(r->znear), zfar_(r->zfar) {
-        std::copy(r->eye, r->eye + 3, eye_);
-        std::copy(r->target, r->target + 3, target_);
-        std::copy(r->up, r->up + 3, up_);
-        std::copy(r->world_clip, r->world_clip + 4, clip_);
-        std::copy(r->lens_shift, r->lens_shift + 2, lens_shift_);
-        std::fill(r->lens_shift, r->lens_shift + 2, 0.0f);
-        r->particle_count = r->lines_count = r->ui_vertex_count = 0;
-        r->rain = 0;
-        r->view2_active = 0;
-        r->ortho_size = 0;
-        std::fill(r->world_clip, r->world_clip + 4, 0.0f);
-        r->postfx = dai_postfx{};
-        r->effects = dai_effects{};
-        r->effects.enabled = effects_.enabled;
-        r->effects.occlusion = DAI_OCCLUSION_OFF;
-        r->effects.antialias = DAI_ANTIALIAS_OFF;
-        r->effects.bloom = DAI_EFFECT_OFF;
-        r->effects.light_shafts = DAI_EFFECT_OFF;
-        r->effects.reflections = DAI_EFFECT_OFF;
-        r->effects.spot_shadows = effects_.spot_shadows;
-    }
-
-    ~HeldView() {
-        r_->particle_count = particles_; r_->lines_count = lines_; r_->ui_vertex_count = ui_;
-        r_->rain = rain_;
-        r_->view2_active = view2_;
-        r_->ortho_size = ortho_; r_->fov = fov_; r_->znear = znear_; r_->zfar = zfar_;
-        std::copy(eye_, eye_ + 3, r_->eye);
-        std::copy(target_, target_ + 3, r_->target);
-        std::copy(up_, up_ + 3, r_->up);
-        std::copy(clip_, clip_ + 4, r_->world_clip);
-        std::copy(lens_shift_, lens_shift_ + 2, r_->lens_shift);
-        r_->postfx = postfx_;
-        r_->effects = effects_;
-        dai_render_resize(r_, width_, height_);
-        r_->have_frame = false;
-    }
-    HeldView(const HeldView &) = delete;
-    HeldView &operator=(const HeldView &) = delete;
-
-private:
-    dai_renderer *r_;
-    uint32_t width_, height_;
-    dai_effects effects_;
-    dai_postfx postfx_;
-    uint32_t particles_, lines_, ui_;
-    float rain_;
-    int view2_;
-    float ortho_, fov_, znear_, zfar_;
-    float eye_[3], target_[3], up_[3], clip_[4], lens_shift_[2];
-};
+// A probe sees the scene without overlays, particles, falling rain and effects; the
+// lamps keep their shadows, or they would shine through walls in the mirror only.
+void leave_out_effects(dai_renderer *r, const dai_effects &hosts) {
+    r->particle_count = r->ui_vertex_count = 0;
+    r->rain = 0;
+    r->effects = dai_effects{};
+    r->effects.enabled = hosts.enabled;
+    r->effects.occlusion = DAI_OCCLUSION_OFF;
+    r->effects.antialias = DAI_ANTIALIAS_OFF;
+    r->effects.bloom = DAI_EFFECT_OFF;
+    r->effects.light_shafts = DAI_EFFECT_OFF;
+    r->effects.reflections = DAI_EFFECT_OFF;
+    r->effects.spot_shadows = hosts.spot_shadows;
+}
 
 void look_along(dai_renderer *r, const dai_vec3 &from, uint32_t face) {
     static const dai_vec3 FORWARD[kCubeFaces] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 },
@@ -222,8 +177,9 @@ dai_result capture(dai_renderer *r, const std::vector<dai_reflection_probe> &pro
 
 dai_result take_pictures(dai_renderer *r, const std::vector<dai_reflection_probe> &probes,
                          const dai_render_instance *inst, uint32_t inst_count) {
-    const uint32_t size = picture_size(r);
-    HeldView held(r);
+    const uint32_t size = picture_size(r), width = r->width, height = r->height;
+    const HeldView held(r);
+    leave_out_effects(r, held.effects());
     ReflectionFilter filter;
     dai_result result = dai_render_resize(r, size, size);
     if (result == DAI_OK && !vk_reflection_filter_create(r, size, &filter)) result = DAI_ERR_OUT_OF_MEMORY;
@@ -231,6 +187,8 @@ dai_result take_pictures(dai_renderer *r, const std::vector<dai_reflection_probe
     if (result == DAI_OK) result = capture(r, probes, filter, inst, inst_count);
     r->reflection_probes->capturing = false;
     vk_reflection_filter_destroy(r, &filter);
+    dai_render_resize(r, width, height);
+    r->have_frame = false;
     return result;
 }
 

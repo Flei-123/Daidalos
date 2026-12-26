@@ -59,6 +59,9 @@ void vk_rain_cover_fit(dai_renderer *r, ShadowSetup *out);
 uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first_view, uint32_t count,
                                const DrawList &draws, const ShadowSetup &setup);
 
+// What the host has set since the last frame, into the slot of this one.
+bool vk_upload_host_state(dai_renderer *r);
+
 // Viewport and scissor of a world view. false = this view draws nothing.
 bool vk_set_view_rect(dai_renderer *r, int view);
 int  vk_view_count(const dai_renderer *r);

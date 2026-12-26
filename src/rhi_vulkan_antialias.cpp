@@ -76,7 +76,7 @@ float vk_antialias_noise(const dai_renderer *r) {
 
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {
     dai_scene_effects *e = r->scene_effects;
-    if (!e) return mat_identity();
+    if (!e || r->side_view) return mat_identity();
     const bool goes_on = vk_antialias_averages(r) && e->history_valid && !camera_cut(r, *e);
     const Mat4 back = goes_on ? way_back(*e, view, *proj) : mat_identity();
     e->averaged = goes_on ? e->averaged + 1 : 0;
@@ -91,7 +91,7 @@ Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {
 const Image *vk_antialias_record(dai_renderer *r, const LitPicture &lit) {
     if (r->active.antialias < DAI_ANTIALIAS_FXAA) return nullptr;
     dai_scene_effects *e = r->scene_effects;
-    vk_tonemap_offscreen(r, lit, e->picture);
+    vk_tonemap_offscreen(r, lit, e->picture, { r->width, r->height });
     const Image &last = e->history[e->newest], &next = e->history[e->newest ^ 1];
     const bool averages = vk_antialias_averages(r);
     const EffectPass average = r->scene_pass & SCENE_RAYS ? PASS_TEMPORAL_RAYS : PASS_TEMPORAL;

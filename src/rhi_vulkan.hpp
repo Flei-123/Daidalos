@@ -261,6 +261,7 @@ struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
 struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
+struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -346,6 +347,9 @@ struct dai_renderer {
     float particle_atlas[3] = { 1, 1, 0 };      // columns, rows, 1 = there is one
     dai_particle_pass *particle_pass = nullptr;
     dai_smoke_shadow *smoke_shadow = nullptr;
+    dai_side_pass *side_pass = nullptr;         // made by the first view on a screen
+    bool side_view = false;                     // the frame being drawn is one
+    double side_gpu_ms = 0.0;                   // of those since the last frame
 
     ScenePipeline *pipe_ui = nullptr;
     std::vector<uint8_t> ui_verts;      // DAI_UI_VERTEX_SIZE bytes each
@@ -485,7 +489,12 @@ enum class SourceState { Linear, ToneMapped, Averaged };
 void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state);
 // Tone maps `source` into a frame sized, single sampled display image, for
 // passes that need the picture before lines and UI are on it.
-void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target);
+// Pixel by pixel; `area` is the corner of the frame that holds the picture.
+void vk_tonemap_offscreen(dai_renderer *r, const LitPicture &lit, const Image &target, VkExtent2D area);
+// The batches of dai_render_ui() into the open pass: `area` pixels of it are `units` of theirs.
+void vk_ui_draw(dai_renderer *r, ScenePipeline *pipe, VkExtent2D area, VkExtent2D units);
+// `alone`: for a pass without depth and without multisampling.
+ScenePipeline *vk_create_ui_pipeline(dai_renderer *r, bool alone);
 void vk_output_destroy(dai_renderer *r);
 // The first view's camera, for culling and for the frame's uniforms.
 Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
@@ -596,6 +605,15 @@ void vk_display_record(dai_renderer *r);    // the new pictures, first in the fr
 void vk_display_forget_texture(dai_renderer *r, dai_texture tex);
 void vk_display_forget_material(dai_renderer *r, dai_material mat);
 void vk_display_destroy(dai_renderer *r);
+// A picture the GPU draws itself, between begin and end, as light a display holds: the
+// share of `white_light` that comes out as the wanted colour times `white`.
+struct DisplayTarget {
+    VkImageView view = VK_NULL_HANDLE;      // attached
+    uint32_t width = 0, height = 0;
+    float white = 0, white_light = 0;
+};
+bool vk_display_draw_begin(dai_renderer *r, dai_texture tex, DisplayTarget *out);
+void vk_display_draw_end(dai_renderer *r, dai_texture tex);
 
 // ---- post processing (src/rhi_vulkan_post.cpp) ----------------------------
 

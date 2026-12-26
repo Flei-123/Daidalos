@@ -26,7 +26,7 @@ void vk_mip_barrier(VkCommandBuffer cb, VkImage img, uint32_t mip, uint32_t coun
 
 // A new image in device memory, or an entry without a view.
 static TextureEntry create_texture_image(dai_renderer *r, VkFormat fmt, uint32_t width, uint32_t height,
-                                         uint32_t mips) {
+                                         uint32_t mips, VkImageUsageFlags drawn_into = 0) {
     TextureEntry t{};
     t.width = width; t.height = height; t.mips = mips;
     t.format = fmt;
@@ -35,7 +35,7 @@ static TextureEntry create_texture_image(dai_renderer *r, VkFormat fmt, uint32_t
     ii.imageType = VK_IMAGE_TYPE_2D; ii.format = fmt;
     ii.extent = { t.width, t.height, 1 }; ii.mipLevels = t.mips; ii.arrayLayers = 1;
     ii.samples = VK_SAMPLE_COUNT_1_BIT; ii.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    ii.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | drawn_into;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     if (vkCreateImage(r->dev, &ii, nullptr, &t.image) != VK_SUCCESS) return t;
@@ -103,7 +103,7 @@ static dai_texture keep_texture(dai_renderer *r, TextureEntry t) {
 }
 
 dai_texture vk_texture_create_empty(dai_renderer *r, VkFormat fmt, uint32_t width, uint32_t height, uint32_t mips) {
-    TextureEntry t = create_texture_image(r, fmt, width, height, mips);
+    TextureEntry t = create_texture_image(r, fmt, width, height, mips, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
     if (!t.view) {
         free_texture_image(r, t);
         std::snprintf(r->err, sizeof(r->err), "texture image failed");

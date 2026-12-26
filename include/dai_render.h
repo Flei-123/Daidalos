@@ -849,6 +849,33 @@ DAI_API void dai_render_moment(dai_renderer *r, uint32_t number);
  * scene always gives the same picture. */
 DAI_API dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
 
+/* ---- another view of the scene on a display: a television, a monitor, a mirror
+ * that is none. It is taken before the frame it is seen in and shares the frame's
+ * buffers, so it is never larger than the frame; what the camera of the frame has in
+ * the way of effects over several pictures it does without. */
+typedef struct dai_side_view {
+    uint32_t width, height;     /* of the picture that is taken                  */
+    int      scene;             /* 0: nothing but `background` and the UI        */
+    int      alone;             /* 1: only the instances and lamps, no sky, land,
+                                 * air or particles; `background` around them    */
+    dai_vec3 background;        /* as it is displayed, 0..1                      */
+    dai_vec3 eye, target, up;
+    float    fov, nearest, farthest;
+} dai_side_view;
+
+/* One of the displays that show it. */
+typedef struct dai_screen_look {
+    dai_texture display;
+    float brightness;           /* 1 = as it was taken                           */
+    float tube;                 /* 0..1, how much of a picture tube it is        */
+    float seconds;              /* a tube flickers and hums with it              */
+} dai_screen_look;
+
+/* The view once, developed for each of its displays. A UI given before belongs to this
+ * picture and is gone afterwards; its coordinates are pixels of the view. */
+DAI_API dai_result dai_render_side_view(dai_renderer *r, const dai_side_view *view, const dai_render_instance *inst,
+                                        uint32_t count, const dai_screen_look *screens, uint32_t screen_count);
+
 /* Re-creates the render targets at a new size.
  *
  * The frame is blitted onto the window and stretched to fit it, so a renderer

@@ -20,6 +20,7 @@ void vk_timing_create(dai_renderer *r, GpuTimer *t) {
 void vk_timing_begin(dai_renderer *r) {
     GpuTimer &t = r->frame->timer;
     t.count = 0;
+    t.side_view = r->side_view;
     if (!t.pool) return;
     vkCmdResetQueryPool(r->cmd, t.pool, 0, MAX_GPU_PASSES + 1);
     // ALL_COMMANDS: the clock starts when the frame before has left the GPU
@@ -34,8 +35,10 @@ void vk_timing_mark(dai_renderer *r, const char *pass) {
 }
 
 void vk_timing_collect(dai_renderer *r, const GpuTimer &t) {
-    r->last_gpu_ms = -1.0;
-    r->last_passes.clear();
+    if (!t.side_view) {
+        r->last_gpu_ms = -1.0;
+        r->last_passes.clear();
+    }
     if (!t.pool || !t.count) return;
     uint64_t at[MAX_GPU_PASSES + 1] = {};
     if (vkGetQueryPoolResults(r->dev, t.pool, 0, t.count + 1, sizeof(at), at, sizeof(at[0]),
@@ -44,8 +47,14 @@ void vk_timing_collect(dai_renderer *r, const GpuTimer &t) {
     const auto since = [&](uint32_t from, uint32_t to) {
         return (double)((at[to] - at[from]) & r->timestamp_mask) * r->timestamp_ms;
     };
-    r->last_gpu_ms = since(0, t.count);
+    if (t.side_view) {
+        r->side_gpu_ms += since(0, t.count);
+        return;
+    }
+    r->last_gpu_ms = since(0, t.count) + r->side_gpu_ms;
     for (uint32_t i = 0; i < t.count; ++i) r->last_passes.push_back({ t.names[i], since(i, i + 1) });
+    if (r->side_gpu_ms > 0.0) r->last_passes.push_back({ "screens", r->side_gpu_ms });
+    r->side_gpu_ms = 0.0;
 }
 
 void vk_timing_destroy(dai_renderer *r, GpuTimer *t) {

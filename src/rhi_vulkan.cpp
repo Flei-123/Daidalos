@@ -10,6 +10,7 @@
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_scatter.hpp"
+#include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
 #include "dai_meshgen.hpp"
@@ -307,6 +308,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_water_destroy(r);
         vk_weather_destroy(r);
         vk_particles_destroy(r);
+        vk_side_view_destroy(r);
         vk_smoke_shadow_destroy(r);
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);

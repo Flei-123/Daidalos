@@ -139,6 +139,15 @@ bool give_up(dai_renderer *r) {
     return false;
 }
 
+// The view on a screen comes once, small, between two frames: whatever remembers the
+// frame before would mix the two.
+void keep_it_plain(dai_effects *fx) {
+    fx->occlusion = DAI_OCCLUSION_OFF;
+    fx->antialias = DAI_ANTIALIAS_OFF;
+    fx->light_shafts = fx->bloom = fx->depth_of_field = DAI_EFFECT_OFF;
+    fx->night_vision = 0.0f;
+}
+
 void bind_inputs(dai_renderer *r, const EffectRun &run) {
     VkDescriptorImageInfo info[kInputs];
     VkWriteDescriptorSet write[kInputs]{};
@@ -267,6 +276,7 @@ bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
     const VkSampleCountFlagBits samples = vk_antialias_averages(r) ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
     if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
+    if (r->side_view) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
                      r->active.bloom == DAI_EFFECT_ON;
     if (!any) return true;
