@@ -137,8 +137,8 @@ def heights():
     return line, ground * (1 - on_road) + level * on_road, far
 
 
-def plant(folder, line, ground, far):
-    """Spruces on the slopes, bare beeches and birches near the park, all of them out of its way."""
+def plant(folder, line, ground, far, clear):
+    """Spruces on the slopes, bare beeches and birches near the park, all of them out of its way and out of `clear`."""
     dice = np.random.default_rng(SEED + 1)
     reach, count = 900.0, 26000
     x, z = dice.uniform(-reach, reach, (2, count))
@@ -150,6 +150,7 @@ def plant(folder, line, ground, far):
     distance = far[row, column]
     chance = np.where(distance < 60, 0.55, 1.0) * smooth(-0.55, 0.1, clearing) * (1 - smooth(TREE_LINE * 0.7, TREE_LINE, y))
     stands = (distance > 4.5) & (np.abs(x - road_middle(z)) > np.where(z > SOUTH - 4, 8, 0)) & (steep < 1.1) & (dice.random(count) < chance)
+    stands &= away_from(x, z, *clear) > 0
     track = np.array([point for _, point, *_ in coaster.line()[::6]]) - [LAKE_SCENE[0], 0, LAKE_SCENE[1]]
     stands[stands] = [np.hypot(track[:, 0] - a, track[:, 2] - b).min() > 6 for a, b in zip(x[stands], z[stands])]
     x, y, z, distance = x[stands], y[stands], z[stands], distance[stands]
@@ -168,12 +169,13 @@ def height_at(line, ground):
     return look
 
 
-def add_surroundings(place, snowfall, moved=(0.0, 0.0)):
-    """`moved`: what this scene adds to x and z. Answers with the height of the ground, see height_at."""
+def add_surroundings(place, snowfall, moved=(0.0, 0.0), clear=(0, 0, 0, 0)):
+    """`moved`: what this scene adds to x and z; `clear`: west, east, north, south of a place without trees. Answers with the height of the ground, see height_at."""
     line, ground, far = heights()
     folder = place.folder("land")
     props = write_heights(os.path.join(folder, "heights.png"), ground)
-    plant(folder, line, ground, far)
+    trees = os.path.basename(place.scene)[:-len(".daidalos")]
+    plant(place.folder("land/" + trees), line, ground, far, clear)
     place.add("Mountains", kind="terrain", position=[moved[0], 0, moved[1]],
               props={**props, "terrain.heights": "land/heights.png", "terrain.size": SIZE, "terrain.detail": 260,
                      # the snow of the floors, so that no edge shows where they meet
@@ -184,7 +186,7 @@ def add_surroundings(place, snowfall, moved=(0.0, 0.0)):
     for name in [*SPRUCES, *(tree for tree in LEAFY if tree != "larch")]:
         place.models(["trees/%s_snow" % name])
         place.add(name.capitalize(), kind="scatter", position=[moved[0], 0, moved[1]],
-                  props={"node.asset": "models/%s_snow.glb" % name, "scatter.places": "land/%s.txt" % name, "scatter.tint": 0.3})
+                  props={"node.asset": "models/%s_snow.glb" % name, "scatter.places": "land/%s/%s.txt" % (trees, name), "scatter.tint": 0.3})
     for name, (width, length, x, z) in snowfall.items():
         place.add("Snowfall" + name, kind="snow", size=[width, 5, length], position=[x, 8, z],
                   props={"emitter.rate": width * length * 0.45, "emitter.sizeStart": 0.03, "emitter.sizeEnd": 0.03,

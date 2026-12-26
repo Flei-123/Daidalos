@@ -24,7 +24,7 @@ PLAIN = {"rail": ([0.10, 0.065, 0.05], 0.42, 0.7)}       # colour, roughness, me
 GROUNDS = {"snow": "snow", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards",
            "trestle": "trestle", "paper": "wallpaper", "plaster": "old_plaster", "carpet": "carpet", "concrete": "concrete"}
 SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "engine", "rpm": 900, "length": 3}}
-BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 640, "gpu_ms": 8 }\n'
+BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 700, "gpu_ms": 8 }\n'
 
 
 def write_shared(project):

@@ -39,6 +39,7 @@ class Place(ProjectBuilder):
     def __init__(self, project, scene):
         super().__init__(project, scene)
         self.skin = {}                  # what blocks wear at the moment
+        self.depth = 0.0                # metres things are put lower at the moment
 
     @contextlib.contextmanager
     def wearing(self, props):
@@ -46,6 +47,19 @@ class Place(ProjectBuilder):
         before, self.skin = self.skin, props
         yield
         self.skin = before
+
+    @contextlib.contextmanager
+    def lowered(self, metres):
+        """Everything placed inside lies that much deeper: what is seen from above, built where the visitor walks elsewhere."""
+        self.depth += metres
+        yield
+        self.depth -= metres
+
+    def add(self, name, **more):
+        if self.depth and "position" in more and "parent" not in more:
+            x, y, z = more["position"]
+            more["position"] = [x, y - self.depth, z]
+        super().add(name, **more)
 
     # ---- scenery
 
@@ -89,14 +103,16 @@ class Place(ProjectBuilder):
             at = begin + width
         piece("_end", at, length, 0, height)
 
-    def room(self, name, x0, x1, z0, z1, height=3.0, color=WALL, roof=True, **gaps):
-        """Four walls; gaps: north=[(from the west, width)], west=[(from the north, width)] and so on."""
+    def room(self, name, x0, x1, z0, z1, height=3.0, color=WALL, roof=True, ceiling=(DARK, {}), **gaps):
+        """Four walls; gaps: north=[(from the west, width)], west=[(from the north, width)] and so on.
+        `ceiling`: its colour, and what it wears if not the same as the walls."""
         self.wall(name + "North", [x0, z0], [x1, z0], height, gaps.get("north", ()), color)
         self.wall(name + "South", [x0, z1], [x1, z1], height, gaps.get("south", ()), color)
         self.wall(name + "West", [x0, z0], [x0, z1], height, gaps.get("west", ()), color)
         self.wall(name + "East", [x1, z0], [x1, z1], height, gaps.get("east", ()), color)
         if roof:
-            self.block(name + "Roof", [x1 - x0 + THICK, 0.2, z1 - z0 + THICK], [(x0 + x1) / 2, height + 0.1, (z0 + z1) / 2], DARK)
+            self.block(name + "Roof", [x1 - x0 + THICK, 0.2, z1 - z0 + THICK], [(x0 + x1) / 2, height + 0.1, (z0 + z1) / 2],
+                       ceiling[0], props=ceiling[1])
 
     def floor(self, name, west, east, north, south, color=FLOOR):
         self.block(name, [east - west, 1, south - north], [(west + east) / 2, -0.5, (north + south) / 2], color)
@@ -208,7 +224,7 @@ class Place(ProjectBuilder):
 
 DUSK = ("sky=0.075,0.11,0.21 ground=0.06,0.07,0.11 ambient=0.75 exposure=1.25 fog=0.004 fog_color=0.05,0.07,0.13 "
         "shadow_extent=60")
-INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=0.7 exposure=1.3 fog=0 shadow_extent=40"
+INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=1.0 exposure=1.3 fog=0 shadow_extent=40"
 SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
        "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
        "sky.glowBegins": 85, "sky.glowFull": 10}

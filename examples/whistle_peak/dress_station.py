@@ -64,6 +64,7 @@ def dress_studio(station, west, east, north, south):
     station.dress("Microphone", KIT + "microphone", down=0.2)
     station.model("Screens", KIT + "screen_rack", [west + 0.7, 0, north + 4.1], turn=90)
     station.model("StudioChair", KIT + "park_bench_dry", [49, 0, north + 4.4], turn=180, scale=0.9)
+    panelling(station, "StudioWestSide", [west + INSIDE, south], [west + INSIDE, north], 90, gaps=[(3.6, 7.6)])
     panelling(station, "Studio", [east - INSIDE, north], [east - INSIDE, south], -90)
     panelling(station, "StudioSouthSide", [east, south - INSIDE], [west, south - INSIDE], 180, gaps=[(east - west - 7.7, east - west - 5.9)])
     for i, (recipe, x, z, turn, scale) in enumerate((("mask_shelf", east - 0.45, north + 6.4, -90, 0.9), ("costume_rack", west + 1.9, south - 0.6, 0, 1.0))):

@@ -1,13 +1,18 @@
 """Places 7 and 8: the service tunnel, the station and the broadcast room, all under roofs.
 The tunnel runs north, bends east, and comes up into the station."""
+from dress_lake import far_park
 from dress_station import dress_hall, dress_studio, dress_tunnel
-from dressing import CONCRETE, PLASTER, SNOW_SKIN
-from greybox import CREAM, DARK, HIDE, KEY, RED, SNOW, TEAL, WALL, WOOD, Place
+from dressing import BOARDS, CARPET, CONCRETE, PAPER, PLASTER
+from greybox import CREAM, DARK, HIDE, KEY, RED, TEAL, WALL, WOOD, Place
+from surroundings import add_surroundings
 
 HALF = 1.6              # of the tunnel's width
 HEIGHT = 2.8
 BEND = -58              # z of the long wall where it turns east
 HALL_WEST, HALL_EAST, HALL_NORTH, HALL_SOUTH = 34, 54, -66, -48
+ABOVE_THE_PARK = 12     # metres from its ground to the floor of the station
+VIEW = 39, 128          # x of the main street, and how far south of its middle the window is
+UNDER_THE_STATION = -55, 30, 70, 222    # west, east, north, south in the numbers of the park: no tree grows through the floor
 STUDIO = 42, 56, HALL_NORTH - 9.4, HALL_NORTH - 0.4        # west, east, north, south
 
 
@@ -17,6 +22,7 @@ def build(out):
         tunnel(station)
     with station.wearing(PLASTER):
         hall(station)
+    with station.wearing(PAPER):
         broadcast_room(station)
     valley(station, STUDIO[2])
     dress_tunnel(station, HALF, BEND, HALL_WEST)
@@ -69,8 +75,10 @@ def tunnel(station):
 
 def hall(station):
     """The station: benches, a clock, the staff room with the last key."""
-    station.floor("HallFloor", HALL_WEST, HALL_EAST + 1, HALL_NORTH - 1, HALL_SOUTH + 1)
-    station.room("Hall", HALL_WEST, HALL_EAST, HALL_NORTH, HALL_SOUTH, 5, CREAM,
+    with station.wearing(BOARDS):
+        station.floor("HallFloor", HALL_WEST, HALL_EAST + 1, HALL_NORTH - 0.2, HALL_SOUTH + 1, CREAM)
+        station.floor("StaffFloor", HALL_EAST + 1, HALL_EAST + 6, -57, -50, CREAM)
+    station.room("Hall", HALL_WEST, HALL_EAST, HALL_NORTH, HALL_SOUTH, 5, CREAM, ceiling=(WOOD, BOARDS),
                  west=[(8, 3.2)], north=[(14, 1.6)], east=[(12, 1.4)])
     station.mark("HallEntry", [HALL_WEST + 1.5, 0.45, BEND + HALF], "trigger.js{flag=station,radius=3}")
     station.mark("HallCheckpoint", [HALL_WEST + 3, 0.45, BEND + HALF], "checkpoint.js")
@@ -81,9 +89,8 @@ def hall(station):
         station.block("Clock", [1.2, 1.2, 0.2], [44, 3.6, HALL_NORTH + 0.3], TEAL)
     station.hideout("HallLocker", [HALL_WEST + 1.2, HALL_SOUTH - 1.2], [0, 1])
     station.hideout("PosterBox", [HALL_EAST - 1.2, HALL_NORTH + 1.2], [1, 0])
-    station.lamp("HallLamp", [44, 4.4, -57], 9, 16)
+    station.lamp("HallLamp", [44, 4.4, -57], 16, 18)
     station.television("TV1", [36, 1.9, HALL_NORTH + 0.6], turn=20)
-    station.floor("StaffFloor", HALL_EAST, HALL_EAST + 6, -57, -50)
     station.room("StaffRoom", HALL_EAST + 0.3, HALL_EAST + 5, -56.4, -50.6, 2.8, west=[(1.9, 2)])
     with station.wearing(station.HIDDEN):
         station.block("StaffDesk", [0.8, 0.8, 2], [HALL_EAST + 4.2, 0.4, -53.4], WOOD)
@@ -94,7 +101,8 @@ def hall(station):
 def broadcast_room(station):
     """A wall of screens, a microphone, a window to the road."""
     west, east, north, south = STUDIO
-    station.floor("StudioFloor", west - 1, east + 1, north - 1, south + 1)
+    with station.wearing(CARPET):
+        station.floor("StudioFloor", west - 1, east + 1, north - 1, south + 0.2, RED)
     with station.wearing(station.HIDDEN):
         station.door("StudioDoor", [1.6, 2.2, 0.12], [48.8, 1.1, HALL_NORTH + 0.3], [1.7, 0, 0], RED, needs="studio key")
     station.wall("StudioWest", [west, north], [west, south], 3.4)
@@ -102,25 +110,27 @@ def broadcast_room(station):
     station.wall("StudioSouth", [west, south], [east, south], 3.4, gaps=[(5.9, 1.8)])
     station.wall("StudioSill", [west, north], [east, north], 1)
     station.wall("StudioLintel", [west, north], [east, north], 0.6, base=2.8)
-    station.block("StudioRoof", [east - west, 0.2, south - north], [(west + east) / 2, 3.5, (north + south) / 2], DARK)
+    with station.wearing(BOARDS):
+        station.block("StudioRoof", [east - west, 0.2, south - north], [(west + east) / 2, 3.5, (north + south) / 2], WOOD)
     with station.wearing(station.HIDDEN):
         station.block("Console", [4, 0.9, 1], [49, 0.45, north + 1.8], WOOD)
         station.thing("Microphone", [0.14, 0.4, 0.14], [49, 1.1, north + 1.8], "microphone.js")
     for i in range(6):
         station.television("TV%d" % (i + 2), [west + 0.7, 0.9 + 0.75 * (i // 3), north + 3 + (i % 3) * 1.1], turn=90)
-    station.lamp("StudioLamp", [49, 3, north + 4.5], 5, 9)
+    station.lamp("StudioLamp", [49, 3, north + 4.5], 8, 11)
     station.mark("Ending", [49, 1, north + 2], "ending.js")
     station.mark("InStudio", [49, 0.45, south - 2.6], "trigger.js{flag=studio,radius=1.8}")
     station.mark("Threshold", [48.8, 0.45, HALL_NORTH + 1.3])
 
 
 def valley(station, north):
-    """The road below the window, and who comes up it."""
-    # high enough to be seen over the sill from the microphone
-    with station.wearing(SNOW_SKIN):
-        station.ornament("Valley", [260, 1, 260], [49, -13, north - 145], SNOW)
-    for i in range(8):
-        name = "Headlights%d" % i
-        station.mark(name, [30 + i * 6 + (i % 2) * 5, -11.6 + i * 0.3, north - 160 + i * 8])
-        for side in (-1, 1):
-            station.ornament("%s_%d" % (name, side), [1.4, 0.9, 0.9], [side * 1.6, 0, 0], DARK, kind="sphere", parent=name)
+    """The park below the window, and who comes to its gate."""
+    west, south = VIEW[0], north - VIEW[1]
+    with station.lowered(ABOVE_THE_PARK):
+        add_surroundings(station, {}, (west, south), clear=UNDER_THE_STATION)
+        far_park(station, (west, south))
+        for i in range(8):
+            name = "Headlights%d" % i
+            station.mark(name, [west + (2.6 if i % 2 else -2.6), 0.6, south + 37 + i * 5])
+            for side in (-1, 1):
+                station.ornament("%s_%d" % (name, side), [0.5, 0.5, 0.3], [side * 0.75, 0, 0], DARK, kind="sphere", parent=name)
