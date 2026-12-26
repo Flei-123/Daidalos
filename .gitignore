@@ -33,3 +33,6 @@ examples/graphics_target/project/
 examples/valley/project/
 examples/lake/project/
 dist/
+
+# built by examples/night_watch/build.py
+examples/night_watch/project/

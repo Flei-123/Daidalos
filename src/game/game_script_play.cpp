@@ -16,12 +16,16 @@ static dai_body body_of(double id) {
     return (ent && state().scene) ? dai_scene_body(state().scene, ent) : 0;
 }
 
-static int sp_key(const char *name, void *) {
+bool held(const char *name) {
     uint32_t codes[2];
-    int n = key_codes(name, codes);
+    const int n = name ? key_codes(name, codes) : 0;
     for (int i = 0; i < n; ++i)
-        if (state().input.held.count(codes[i])) return 1;
-    return 0;
+        if (state().input.held.count(codes[i])) return true;
+    return false;
+}
+
+static int sp_key(const char *name, void *) {
+    return held(name) || held(pad_alias(name)) ? 1 : 0;
 }
 
 static int sp_get_vel(double id, double *xyz, void *) {
@@ -59,9 +63,12 @@ static int sp_grounded(double id, void *) {
     return (v[1] > -0.35 && v[1] < 0.35) ? 1 : 0;
 }
 
+// The right stick looks around like the mouse: a full tilt is this far per tick.
+const double PAD_LOOK_PIXELS = 12.0;
+
 static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
-    if (dx) *dx = state().input.mouse_dx;
-    if (dy) *dy = state().input.mouse_dy;
+    if (dx) *dx = state().input.mouse_dx + state().input.pad.axes[PAD_RX] * PAD_LOOK_PIXELS;
+    if (dy) *dy = state().input.mouse_dy + state().input.pad.axes[PAD_RY] * PAD_LOOK_PIXELS;
     if (buttons) *buttons = state().input.mouse_buttons;
 }
 

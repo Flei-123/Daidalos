@@ -307,6 +307,18 @@ function frame() {
 }
 ```
 
+## Rays and ways
+
+`physics.raycast(from, direction, max, {ignore: self})` asks what is there,
+`nav.path(from, to)` how to get there on foot. Both are described in
+docs/GAME_API.md.
+
+## Story game parts
+
+`kit.enemy` (patrol, sight, hearing, chase), `kit.use` / `kit.door` /
+`kit.lever` / `kit.pickup` (look and use, inventory) and `game.changeScene` are
+in docs/GAME_API.md; `examples/night_watch/` uses all of them.
+
 ## Spawning
 
 A behaviour has no `editor` — a game that can add arbitrary nodes and save over
@@ -458,6 +470,11 @@ include("lib/math.js");
 A host that does not bind it (`dai_script_bind_include`) leaves `include`
 undefined.
 
+## Gamepad
+
+`input.key("e")` is also true for the pad button that stands for it, and
+`input.pad()` reads sticks and triggers. Table: `docs/GAME_API.md`, Gamepad.
+
 ## Saving
 
 `store` keeps strings between runs, one file per key:
@@ -482,6 +499,14 @@ Where the save dir is:
 |---|---|
 | runtime | `--save-dir DIR`, else `$DAI_SAVE_DIR`, else `<project dir>/saves`, else `<exe dir>/saves` |
 | editor | `<project>/saves` |
+
+Two prefixes never reach the disk. Behaviours use them to tell each other
+things, and a rewind rebuilds them like the rest of the run:
+
+| key | lives |
+|---|---|
+| `run-...` | as long as the run, across scene changes |
+| `scene-...` | as long as the scene |
 
 The runtime prints `save dir: <path>` once at start-up. The shared
 implementation is `include/dai_store_host.inl`; a host that does not call

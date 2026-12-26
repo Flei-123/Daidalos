@@ -1,5 +1,8 @@
 #include "key_names.hpp"
 
+#include "gamepad.hpp"
+
+#include "dai_input.h"
 #include "dai_render.h"
 
 #include <cstring>
@@ -22,6 +25,13 @@ const Named NAMES[] = {
     { "alt", DAI_KEY_ALT_L, DAI_KEY_ALT_R },
 };
 
+const struct { const char *key, *pad; } PAD_ALIASES[] = {
+    { "space", "pad-a" },   { "enter", "pad-a" },     { "return", "pad-a" },
+    { "e", "pad-x" },       { "shift", "pad-lb" },    { "c", "pad-b" },
+    { "escape", "pad-start" }, { "esc", "pad-start" },
+    { "up", "pad-up" },     { "down", "pad-down" },   { "left", "pad-left" }, { "right", "pad-right" },
+};
+
 char lower(char c) { return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c; }
 
 }  // namespace
@@ -36,6 +46,11 @@ int key_codes(const char *name, uint32_t out[2]) {
     }
     std::string wanted(name);
     for (char &c : wanted) c = lower(c);
+    for (int i = 0; i < PAD_BUTTON_COUNT; ++i) {
+        if (wanted != PAD_BUTTON_NAMES[i]) continue;
+        out[0] = DAI_SRC_PAD(i);
+        return 1;
+    }
     for (const Named &k : NAMES) {
         if (wanted != k.name) continue;
         out[0] = k.first;
@@ -43,6 +58,15 @@ int key_codes(const char *name, uint32_t out[2]) {
         return k.second ? 2 : 1;
     }
     return 0;
+}
+
+const char *pad_alias(const char *name) {
+    if (!name) return nullptr;
+    std::string wanted(name);
+    for (char &c : wanted) c = lower(c);
+    for (const auto &alias : PAD_ALIASES)
+        if (wanted == alias.key) return alias.pad;
+    return nullptr;
 }
 
 }  // namespace daigame

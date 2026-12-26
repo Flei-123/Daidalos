@@ -38,9 +38,9 @@ def bot(dai, check, project, out_dir):
     found = dai.ok("playtest", project=project, ticks=900, styles=["goal"],
                    out=os.path.join(out_dir, "walled"))
     kinds = {f["kind"]: f for f in found["findings"]}
-    check("stuck" in kinds and "too_hard" in kinds, "a walled goal is reported: %s" % found["findings"])
-    if "stuck" in kinds:
-        stuck = kinds["stuck"]
+    check(list(kinds) == ["unreachable"], "a walled goal is reported: %s" % found["findings"])
+    if "unreachable" in kinds:
+        stuck = kinds["unreachable"]
         check(os.path.getsize(stuck["picture"]) > 1000 and stuck["tick"] > 0, "with picture: %s" % stuck)
         loaded = dai.ok("state.load", file=stuck["state"], project=project, verify=True)
         check(loaded["tick"] == stuck["tick"] and loaded["match"], "the finding loads: %s" % loaded)

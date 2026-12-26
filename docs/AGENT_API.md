@@ -192,6 +192,39 @@ Measures the downloaded recordings once and writes the instruments.
 
 - `library` (string): recorded instruments (default: AULOS_LIBRARY or ~/.cache/aulos/vsco2)
 
+## nav.info
+
+The walkable ground of the running game: size, blocked points, bake time, checksum.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+
+## nav.map
+
+PNG of the walkable ground from above (+x right, +z down): grey by height, red blocked, black none, a path in yellow.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `out*` (string): PNG file to write
+- `from` (any): draw the path from here
+- `to` (any): to here
+- `scale` (integer): pixels per cell (default 4)
+
+## nav.path
+
+Way on foot between two points: complete, or partial up to the nearest point.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `from*` (any): [x,y,z] or a node name
+- `to*` (any): [x,y,z] or a node name
+
 ## perf
 
 Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memory; judges <scene>.budget.json.
@@ -212,16 +245,18 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## playtest
 
-A bot plays the scene (goal, random, idle): stuck, too hard, too easy, errors, budget.
+A bot plays the scene (goal, random, idle): unreachable, stuck, too hard, too easy, errors, budget. The goal bot walks around walls and uses things.
 
 - `project` (string): project directory
 - `scene` (string): scene inside the project
 - `ticks` (integer): longest run per style (default 3600)
 - `seed` (integer): seed of game and bot (default 1)
 - `styles` (array): of goal, random, idle (default all)
+- `goals` (array): node names to deal with in order (default: game.objective)
 - `out` (string): directory for a picture and a state file per finding
 
 ## project.create
@@ -261,6 +296,7 @@ Several moments of one run in a single contact sheet (480x270 per picture).
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## render.shot
 
@@ -283,6 +319,7 @@ One clean picture (960x540 unless sized), optionally after stepping.
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## scene.add
 
@@ -396,6 +433,7 @@ Runs exactly N ticks (starts the run if needed); a hit stop holds the world for 
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
 - `mouse` (array): [dx,dy,buttons] mouse movement per tick
+- `pad` (array): [lx,ly,rx,ry,lt,rt] gamepad sticks and triggers for the whole call; buttons go in hold as pad-a, pad-x ...
 
 ## sim.stop
 

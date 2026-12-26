@@ -11,6 +11,10 @@ namespace daigame {
 // otherwise) and returns how many; 0 means the name is unknown.
 int key_codes(const char *name, uint32_t out[2]);
 
+// The gamepad button that also counts as this key ("e" -> "pad-x"), so a game
+// written for the keyboard plays with a pad; nullptr without one.
+const char *pad_alias(const char *name);
+
 }  // namespace daigame
 
 #endif

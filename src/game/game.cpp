@@ -79,9 +79,7 @@ std::string node_name_of_body(dai_body body) {
     if (!body) return "world";
     for (dai_node n : all_nodes(g.doc)) {
         const dai_entity e = dai_doc_sync_entity(g.sync, n);
-        if (!e || dai_scene_body(g.scene, e) != body) continue;
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK) return r.name;
+        if (e && dai_scene_body(g.scene, e) == body) return node_name(n);
     }
     return "?";
 }
@@ -95,7 +93,7 @@ void record_contacts() {
     for (uint32_t i = 0; i < n; ++i) {
         // Resting contacts report no impulse and would fill the log every tick.
         if (contacts[i].impulse <= 0.0f) continue;
-        g.events.push_back(Event{ dai_current_tick(g.world), "contact",
+        g.events.push_back(Event{ run_tick(), "contact",
                                   node_name_of_body(contacts[i].a),
                                   node_name_of_body(contacts[i].b), contacts[i].impulse });
     }
@@ -138,15 +136,16 @@ void log(const char *fmt, ...) {
     if (g_sink) g_sink(g_sink_user, line);
 }
 
-bool load_run(std::string *error) {
+bool load_run(const std::string &scene, std::string *error) {
     State &g = state();
     if (!create_world(error)) return false;
     std::string load_error;
-    if (!load_scene(g.doc, g.boot.scene, &load_error)) {
-        if (error) *error = "cannot load the startup scene: " + load_error;
+    enter_scene(scene);
+    if (!load_scene(g.doc, scene, &load_error)) {
+        if (error) *error = "cannot load " + scene + ": " + load_error;
         return false;
     }
-    log("scene '%s': %u nodes", g.boot.scene, dai_doc_count(g.doc));
+    log("scene '%s': %u nodes", scene.c_str(), dai_doc_count(g.doc));
     return true;
 }
 
@@ -164,6 +163,7 @@ void unload_run() {
     State &g = state();
     stop_scripts();
     silence_audio();
+    release_navigation();
     release_blockouts();
     if (g.sync) dai_doc_sync_destroy(g.sync);
     if (g.doc) dai_doc_destroy(g.doc);
@@ -179,6 +179,7 @@ void unload_run() {
     g.input.held.clear();
     g.input.mouse_dx = g.input.mouse_dy = 0;
     g.input.mouse_buttons = 0;
+    g.input.pad = PadState();
     g.gui_cmds.clear();
     g.errors.clear();
     g.events.clear();
@@ -205,7 +206,7 @@ bool start(const Options &options, std::string *error) {
     read_boot_config();
     // Before the world, so a script that plays in init() already has a backend.
     open_audio();
-    if (!load_run(error)) return false;
+    if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;
     finish_load();
     g.gui_w = (float)(options.width ? options.width : (uint32_t)g.boot.width);

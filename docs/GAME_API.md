@@ -3,6 +3,16 @@
 No editor needed: write behaviours, play them with `sim.step`, jump around in
 time, let the bot test them, and hold the scene to a budget and a style.
 
+A complete small story game (doors, key, lever, guard, two scenes, gamepad) with
+nothing but behaviours and `scene.add`: `examples/night_watch/`. The parts:
+creatures, looking and using, changing scenes, gamepad, rays, ways and the
+playtest bot, each in a section below.
+
+Behaviours of different nodes share no variables. They talk through `kit.flag`,
+the inventory and `store` keys starting with `run-` or `scene-`
+(docs/SCRIPTING.md, Saving). `script.eval` and `sim.step` inputs are both
+recorded, so evaluate nothing between two seeks that should replay the same run.
+
 ## The run as data
 
 Every run is deterministic: seed + inputs rebuild any moment of it.
@@ -20,7 +30,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `game.player(node, "walk"\|"fly")`, `game.objective(node)` | tells the playtest bot what to steer where |
+| `game.player(node, "walk"\|"fly", facing)`, `game.objective(node)` | tells the playtest bot what to steer where; `facing` is kit.walk's |
 | `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
 | `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
 | `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`) |
@@ -33,11 +43,11 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `kit.walk(self, {speed, jump, facing})` | WASD/arrows, space jumps |
+| `kit.walk(self, {speed, jump, facing, run, sneak})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
-| `kit.chase(self, target, {speed, sight, reach})` | returns `idle`, `chase` or `reach` |
-| `kit.patrol(self, [[x,y,z], ...], {speed})` | walks a route |
+| `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
+| `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | keyboard menu, returns the chosen item |
 | `kit.gameMenu(slot)` | escape opens Resume/Save/Load/Restart; does not pause the world |
@@ -52,22 +62,185 @@ function frame() {
 }
 ```
 
+## Creatures: senses and behaviour
+
+Call every frame and act on what it returns:
+
+```js
+function frame() {
+    var e = kit.enemy(self, { target: scene.find("Player"), route: [[-6, 0, -4], [6, 0, -4]] });
+    if (e.reached) game.lose("caught");
+}
+```
+
+It returns `{state, changed, sees, reached, spot}`; `spot` is where it thinks
+the target is.
+
+| `state` | what it does | leaves it |
+|---|---|---|
+| `patrol` | walks `route` round and round, stands without one | sight or a noise |
+| `investigate` | walks to what it glimpsed or heard, looks around | `lookTime` of nothing |
+| `chase` | runs after the target | `memory` seconds without sight |
+| `search` | tries spots around the last known one | `searchTime` |
+| `giveup` | walks back to its route (or where it started) | arriving |
+
+| option | default | meaning |
+|---|---|---|
+| `speed`, `chaseSpeed` | 1.8, 3.5 | m/s |
+| `reach` | 1.2 | m at which `reached` is true |
+| `sight`, `fov`, `near` | 12, 110, 1.2 | m, degrees; closer than `near` needs no angle |
+| `eyes` | 0.5 | m above the node's origin |
+| `notice` | 0.25 | s in view before it chases; shorter glimpses are only investigated |
+| `hearing` | 1 | factor on the reach of noises |
+| `memory`, `lookTime`, `searchTime` | 1, 2, 8 | seconds |
+
+| call | does |
+|---|---|
+| `kit.sees(viewer, target, {range, fov, eyes, top, near})` | cone, distance and walls (rays) |
+| `kit.noise(node or [x,y,z], radius, kind)` | something audible within `radius` m: sneaking 1.5, walking 6, running 14 |
+| `kit.hears(listener, ear, {hearing, muffle, eyes})` | loudest new noise `{at, radius, kind, by}` or `null`; `ear` is `{}` kept by the caller; walls halve the reach |
+
+`kit.walk` makes footstep noises by itself. Make your own for doors, thrown
+things or a radio.
+
+## Looking at things and using them
+
+The thing says what it is, the player looks. Both halves run every frame:
+
+```js
+// on the door (a kinematic body)
+function frame() { kit.door(self, { needs: "red key", slide: [2.2, 0, 0] }); }
+// on the key
+function frame() { kit.pickup(self, { item: "red key" }); }
+// on the player
+function frame() {
+    kit.walk(self);
+    kit.use(self);              // hint on screen, E uses
+}
+```
+
+| call | does |
+|---|---|
+| `kit.use(player, {from, eyes, range, aim, key, hint})` | returns `{target, text, locked, progress, used}`; `from` is a camera node for first person, else the body looks along its heading |
+| `kit.usable(self, {text, hold, needs, locked, gives})` | makes a thing usable; returns `used`, `locked` or `null` |
+| `kit.forget(node)` | it cannot be used any more |
+| `kit.door(self, {needs, slide, seconds, hold, open, close, locked})` | true while open; unlocking is kept; audible |
+| `kit.lever(self, {flag, on, hold, needs, text})` | true while on; `flag` mirrors it |
+| `kit.pickup(self, {item, text, hold})` | into the inventory, out of the scene |
+| `kit.give(item)`, `kit.has(item)`, `kit.take(item)`, `kit.items()` | the inventory |
+| `kit.flag(name)`, `kit.flag(name, value)` | named states of the run |
+
+The key to use is the nearest thing in the middle of the view within `aim` (25)
+degrees and `range` (2.5) metres that no wall hides. `hold` is in seconds.
+
+## Changing scenes
+
+```js
+// on the player of every scene
+function init() { kit.arrive(self); }
+// wherever the passage is
+game.changeScene("scenes/cellar.daidalos", { spawn: "Entry" });
+```
+
+| call | does |
+|---|---|
+| `game.changeScene(scene, {spawn})` | at the end of this tick the other scene is loaded and its behaviours start |
+| `game.scene()`, `game.spawn()` | the loaded scene; the spawn name asked for, or `null` |
+| `kit.arrive(self)` | moves to the node named `spawn` (make it `kind=empty`) |
+| `kit.keep(node, value)`, `kit.keep(node)` | what a thing should remember about itself for the next visit |
+
+- A scene is always loaded fresh. What travels: the inventory, flags,
+  `kit.keep` (doors, levers and pickups use it), progress and every `run-` store
+  key. Things are told apart by scene and **node name**.
+- Ticks run on; rewind, saves and replays work across changes.
+- A scene that does not exist is a script error and the run stays where it is.
+
+## Gamepad
+
+The first pad plugged in (XInput on Windows, evdev on Linux) plays every game
+written for the keyboard, because its buttons also count as keys:
+
+| pad | also counts as | in the kit |
+|---|---|---|
+| `pad-a` | `space`, `enter` | jump, choose |
+| `pad-x` | `e` | use |
+| `pad-b` | `c` | sneak |
+| `pad-lb` | `shift` | run, boost |
+| `pad-start` | `escape` | menu |
+| `pad-up/down/left/right` | the arrow keys | walk, menu |
+| `pad-y`, `pad-rb`, `pad-back`, `pad-ls`, `pad-rs`, `pad-lt`, `pad-rt` | nothing | free for the game |
+
+- `input.pad()` is `{connected, lx, ly, rx, ry, lt, rt}`; sticks -1..1 with
+  right and **down** positive, triggers 0..1, dead zones already applied.
+- `kit.walk` and `kit.fly` use the left stick; a gentle tilt walks slowly and
+  quietly. The right stick adds to `input.mouseDX()`/`DY()`.
+- Without a device: `sim.step pad=[lx,ly,rx,ry,lt,rt] hold=["pad-x"]`. Pad
+  input is on the timeline like keys, so replays and saves repeat it.
+
+## `physics.*`: rays
+
+`physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the
+nearest hit `{node, point, normal, distance}` or `null`. `node` is `null` for
+a hit without one. `ignore` takes a node or a list; each counts with its
+children, so pass `self` to look out of your own body. Triggers are passed
+through unless `sensors: true`. Points are `[x, y, z]`. From C:
+`dai_raycast_filtered()` in `include/dai_query.h`.
+
+## `nav.*`: walking around things
+
+The walkable ground comes from the collision of the scene, terrain included.
+**Static** bodies are floor and wall, **kinematic** bodies (doors, lifts) block
+the ground where they are right now, **dynamic** bodies and triggers are not
+seen. Move a door aside and the way is open on the next question.
+
+| call | does |
+|---|---|
+| `nav.setup({cellSize, radius, height, step, slope, min, max})` | in `init()`; defaults 0.25, 0.35, 1.8, 0.4 m, 45 degrees |
+| `nav.path(from, to)` | `{complete, points}` after `from`, or `null`; points or nodes |
+| `nav.nearest(point)` | the walkable point next to it, or `null` |
+| `nav.role(node, "obstacle"\|"ignore"\|"auto")` | overrides what the motion type says |
+
+`complete: false` means the path ends at the reachable point nearest the goal.
+To check a level: `nav.path from=Player to=Exit`, `nav.map out=ground.png
+from=.. to=..` (grey ground, red blocked, black nothing, yellow path) and
+`nav.info` (size, bake time, checksum). The answer depends only on the world's
+state, so replays and rewinds get the same one. From C: `include/dai_nav.h`.
+
 ## Playtest bot
 
-`playtest out=findings/` plays the scene three times: `goal` heads for
-`game.objective`, `random` mashes keys, `idle` does nothing. Findings:
+`playtest out=findings/` plays the scene three times: `goal` heads for the
+goals, `random` mashes keys, `idle` does nothing. Findings:
 
 | kind | means |
 |---|---|
+| `unreachable` | no way to the goal, or a thing does not answer; the message says what is missing |
 | `stuck` | the goal bot does not get away from a spot, detours included |
 | `too_hard` | the goal bot loses or never wins |
 | `too_easy` | random or idle play wins |
 | `script_error` | a behaviour threw |
 | `over_budget` | a limit of the budget was broken |
 
-Each finding has the tick, a picture and a state file for `state.load`. The bot
-steers in a straight line: a level that needs a route (stairs behind a wall)
-reports `stuck` or `too_hard` although a person could solve it.
+Each finding has the tick, a picture and a state file for `state.load`.
+
+**Where the goal bot goes.** `game.objective(node)` in a behaviour (change it as
+the story moves on), or `goals=["Stairs","Exit"]`: node names dealt with in
+order, a usable one is used, any other is walked up to. It walks on the same
+ground as `nav.path`, hops up steps, holds `E` as long as a thing asks and
+follows `game.changeScene`. While the way is shut it uses what it can reach:
+first things that `give` an item (keys), then doors and levers, so a level with
+a key behind a locked door needs no more than the goal behind it.
+
+Make your level testable:
+- `game.player(node, "walk"|"fly")` (`kit.walk` and `kit.fly` do it);
+- things the bot should work are `kit.usable` ones (`kit.door`, `kit.lever`,
+  `kit.pickup` are);
+- a passage (stairs, exit) is a `kind=empty` node with a behaviour that reacts
+  to the player being near.
+
+Limits: it does not sneak or hide from enemies, does not turn a mouse-look
+camera (use `kit.use` without `from`, or expect `unreachable`), does not solve
+puzzles that need a thing used twice, and only walks to named goals in the
+scene it is in.
 
 ## Budget: `<scene>.budget.json`
 

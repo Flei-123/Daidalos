@@ -13,6 +13,7 @@
 #include "dai_doc.h"
 #include "dai_font.h"
 #include "dai_gltf.h"
+#include "dai_nav.h"
 #include "dai_scene.h"
 #include "dai_script.h"
 #include "dai_strings.h"
@@ -55,6 +56,7 @@ struct Input {
     double mouse_dx = 0, mouse_dy = 0;
     int mouse_buttons = 0;
     int mouse_have = 0, mouse_last_x = 0, mouse_last_y = 0;
+    PadState pad;                   // connected and axes; the buttons are in `held`
     // Window keys that were down while a save loaded: ignored until released,
     // or the key that asked for the load would ask again on the first tick.
     std::set<std::string> held_back;
@@ -131,10 +133,16 @@ struct Run {
     Shake shake;
     std::string save_request, load_request;     // handled between two ticks
     bool restart_request = false;
+    std::string scene_request;
     double accumulator = 0;
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
     LandRun land;
+    // Store keys that are not written to disk, see game_store.cpp.
+    std::map<std::string, std::string> memory;
+    // As the behaviours set them up, see game_nav.cpp.
+    dai_nav_settings nav_settings = dai_nav_settings_default();
+    std::map<dai_node, dai_nav_role> nav_roles;
 };
 
 struct Feel {
@@ -190,6 +198,9 @@ struct State {
     PhaseTimes times;
 
     Run run;
+    std::string scene_path;     // the scene that is loaded; boot.scene is where a run begins
+    uint64_t tick_base = 0;     // ticks spent in scenes before this one, see run_tick()
+    dai_nav *nav = nullptr;    // of this world, made on first use
     Feel feel;
     dai_particles *particles = nullptr;
     Timeline timeline;
@@ -216,6 +227,9 @@ void release_assets();
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
 void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
+// The bodies of a node and of everything under it: the whole object.
+void bodies_under(dai_node node, std::vector<dai_body> *out);
+void release_navigation();
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
@@ -224,19 +238,24 @@ const dai_script_audio_host *audio_host();
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
 double tick_seconds();                  // length of one tick
-void sample_window();                   // window keys and mouse become inputs
+void sample_window();                   // window keys, mouse and gamepad become inputs
 void apply_due_inputs();
 
-bool load_run(std::string *error);      // world, scene and, once playing, behaviours
+bool load_run(const std::string &scene, std::string *error);   // a new world with this scene
 void finish_load();                     // after the renderer exists or was kept
 void unload_run();
-void handle_requests();                 // game.save() / load() / restart()
+void handle_requests();                 // game.changeScene() / save() / load() / restart()
+void change_scene(const std::string &scene);
+void enter_scene(const std::string &scene);    // notes which one is loaded
+void release_land();
 void hold_back_window_keys();
 void restart_fresh();                   // the level again, with an empty history
 void fast_forward(uint64_t tick);
 
 std::map<std::string, std::string> read_store(const std::string &dir);
 void write_store(const std::string &dir, const std::map<std::string, std::string> &values);
+void bind_store(dai_script *s);
+std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory);
 
 void parse_feel(const std::string &text);
 bool consume_freeze();                  // true: this tick stands still
