@@ -12,6 +12,7 @@
 //   [7] levels inside a .glb arrive as levels, not as extra meshes
 //   [8] a map of the sun shows nothing finer than its texels, and still a shadow
 //   [9] a caster behind the camera is drawn when its shadow falls into the picture, not otherwise
+//  [10] the mirror of the water is as coarse as its smaller picture allows
 
 #include "daidalos.h"
 #include "dai_render.h"
@@ -238,6 +239,32 @@ static void check_shadow_receivers() {
     dai_render_destroy(r);
 }
 
+// Triangles of a plate above a lake, in the picture and in the water, where it is just
+// large enough for its fine level.
+static void check_mirror_detail() {
+    const uint32_t FINE = 2 * 16 * 16, COARSE = 2 * 2 * 2;
+    dai_render_desc desc = {};
+    desc.width = 160; desc.height = 90; desc.msaa = 1; desc.shadow_size = 1024;
+    dai_renderer *r = dai_render_create(&desc, nullptr, 0);
+    const Grid fine = make_grid(16, 1.0f), coarse = make_grid(2, 1.0f);
+    const dai_mesh_lod_level levels[2] = { level_of(fine, 0), level_of(coarse, 0.2f) };
+    const dai_mesh mesh = dai_render_mesh_create_lods(r, levels, 2);
+    dai_water_desc water = {};
+    water.level = -2;
+    water.min_x = water.min_z = -100; water.max_x = water.max_z = 100;
+    dai_render_water(r, &water);
+    dai_render_quality(r, DAI_QUALITY_HIGH);
+    CHECK(triangles_at(r, mesh, 9.0f) == FINE, "the picture itself lost detail");
+    CHECK(dai_render_last_mirror_triangles(r) == COARSE, "a mirror of half the lines draws %u triangles", dai_render_last_mirror_triangles(r));
+    dai_render_quality(r, DAI_QUALITY_ULTRA);
+    triangles_at(r, mesh, 9.0f);
+    CHECK(dai_render_last_mirror_triangles(r) == FINE, "a mirror with all lines draws %u triangles", dai_render_last_mirror_triangles(r));
+    dai_render_water(r, nullptr);
+    triangles_at(r, mesh, 9.0f);
+    CHECK(dai_render_last_mirror_triangles(r) == 0, "triangles in a mirror without water");
+    dai_render_destroy(r);
+}
+
 int main() {
     char err[256] = {0};
     dai_render_desc desc = {};
@@ -254,6 +281,7 @@ int main() {
     check_shadow_cache();
     check_shadow_detail();
     check_shadow_receivers();
+    check_mirror_detail();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

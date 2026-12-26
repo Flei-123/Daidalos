@@ -233,11 +233,16 @@ void record_finish(dai_renderer *r) {
                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
+uint32_t triangles_of(const dai_renderer *r, const std::vector<DrawRange> &ranges) {
+    uint32_t sum = 0;
+    for (const DrawRange &g : ranges) sum += r->meshes[g.mesh].index_count / 3 * g.count;
+    return sum;
+}
+
 void count_statistics(dai_renderer *r, const DrawList &draws, uint32_t shadow_maps_drawn) {
     r->last_draws = (uint32_t)(draws.color.size() + draws.glass.size()) + shadow_maps_drawn;
-    r->last_triangles = 0;
-    for (const std::vector<DrawRange> *ranges : { &draws.color, &draws.glass })
-        for (const DrawRange &g : *ranges) r->last_triangles += r->meshes[g.mesh].index_count / 3 * g.count;
+    r->last_triangles = triangles_of(r, draws.color) + triangles_of(r, draws.glass);
+    r->last_mirror_triangles = triangles_of(r, draws.mirror) + triangles_of(r, draws.mirror_glass);
     vk_terrain_statistics(r, &r->last_draws, &r->last_triangles);
 }
 

@@ -414,6 +414,7 @@ struct dai_renderer {
     std::set<dai_texture> hidden_displays;      // drawn by the newest finished frame, and not a pixel to be seen
     uint32_t last_triangles = 0;
     uint32_t last_shadow_triangles = 0;
+    uint32_t last_mirror_triangles = 0;
 
     std::vector<float> joints;  // mat4 each, all characters
     uint64_t joint_hash = 0;    // of the pose, for what rays meet

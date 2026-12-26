@@ -58,7 +58,8 @@ renderer's job.
 
 While one level takes over from the next, from 15 % above its limit to 15 %
 below, both are drawn: each in its share of a fine pattern, so every sample is
-covered exactly once (`src/rhi_vulkan_lod.hpp`, `shaders/include/fade.glsl`). The
+covered exactly once (`src/rhi_vulkan_lod.hpp`, `shaders/include/fade.glsl`). A picture
+with fewer lines, like a screen or the mirror of the water, changes levels earlier. The
 shares follow the distance, not time. In a film the pattern moves from sub-picture to
 sub-picture and averages out. Objects, scattered copies, shadows and mirrors all use
 it; only traced reflections show one level at a time. A film keeps fine levels longer

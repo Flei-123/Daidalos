@@ -127,6 +127,8 @@ DAI_API uint32_t dai_render_last_triangles(dai_renderer *r);
 /* Triangles of objects and scattered copies in the shadow maps the last frame drew;
  * a map that still held true counts nothing. */
 DAI_API uint32_t dai_render_last_shadow_triangles(dai_renderer *r);
+/* And those of the picture the water mirrors, 0 without one. */
+DAI_API uint32_t dai_render_last_mirror_triangles(dai_renderer *r);
 
 /* ---- textures and materials -------------------------------------------- */
 

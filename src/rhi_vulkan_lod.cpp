@@ -4,6 +4,7 @@
 // together.
 
 #include "rhi_vulkan_lod.hpp"
+#include "rhi_vulkan_water.hpp"
 
 #include <cstdio>
 
@@ -59,6 +60,10 @@ float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in) {
 LodRule::LodRule(const dai_renderer *r)
     : bias(bias_of(r, r->side_view ? (float)r->side_lines : FULL_PICTURE_LINES)), eye_{ r->eye[0], r->eye[1], r->eye[2] },
       ortho_(r->ortho_size), tan_half_(tanf(r->fov * 3.14159265f / 360.0f)) {}
+
+LodRule::LodRule(const dai_renderer *r, const Reflection &mirror) : LodRule(r) {
+    bias = bias_of(r, FULL_PICTURE_LINES * mirror.lines);
+}
 
 LodRule::LodRule(const dai_renderer *r, const LampEye &lamp)
     : bias(bias_of(r, lamp.lines)), eye_{ lamp.at.x, lamp.at.y, lamp.at.z }, ortho_(0.0f), tan_half_(lamp.tan_half) {}
@@ -152,5 +157,6 @@ void dai_render_quality(dai_renderer *r, int quality) {
 
 uint32_t dai_render_last_triangles(dai_renderer *r) { return r ? r->last_triangles : 0; }
 uint32_t dai_render_last_shadow_triangles(dai_renderer *r) { return r ? r->last_shadow_triangles : 0; }
+uint32_t dai_render_last_mirror_triangles(dai_renderer *r) { return r ? r->last_mirror_triangles : 0; }
 
 } // extern "C"

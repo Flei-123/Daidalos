@@ -169,6 +169,7 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     out->ray_viewproj = mat_mul(proj, out->view);
     clip_below(&proj, out->view, level);
     out->viewproj = mat_mul(proj, out->view);
+    out->lines = scale_of(r);
     out->eye[0] = r->eye[0]; out->eye[1] = 2.0f * level - r->eye[1]; out->eye[2] = r->eye[2];
     return true;
 }

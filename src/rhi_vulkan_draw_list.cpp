@@ -139,7 +139,7 @@ Scattered pick_scattered(dai_renderer *r, const ShadowSetup &shadow, const Refle
     s.color = vk_scatter_pick_seen(r, camera);
     if (mirror) {
         mirrored.box.push_back(Frustum(mirror->viewproj));
-        s.mirror = vk_scatter_pick(r, ScatterView::Mirror, mirrored, LodRule(r));
+        s.mirror = vk_scatter_pick(r, ScatterView::Mirror, mirrored, LodRule(r, *mirror));
     }
     s.instances += s.color.instances + s.mirror.instances;
     return s;
@@ -227,8 +227,13 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     out->casters = (uint32_t)throwing.size() + scattered.instances;
     const Casters casters = pick_casters(r, inst, count, throwing, shadow, mirror);
 
+    std::vector<LodMeshes> mirrored_lods(mirror ? count : 0);
+    if (mirror) {
+        const LodRule by_mirror(r, *mirror);
+        for (uint32_t i = 0; i < count; ++i) levels += (mirrored_lods[i] = vk_select_lods(r, by_mirror, inst[i])).count;
+    }
     // the camera and the mirror show every instance at worst
-    const size_t bytes = (casters.instances + levels * (mirror ? 2 : 1) + scattered.instances) * sizeof(dai_render_instance);
+    const size_t bytes = (casters.instances + levels + scattered.instances) * sizeof(dai_render_instance);
     if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
@@ -245,8 +250,8 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
         if (frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             mirrored.push_back(i);
     const std::vector<uint32_t> mirrored_glass = take_glass(r, inst, &mirrored);
-    append_sorted(r, inst, levels_of(mirrored, lods), &out->mirror, &written);
+    append_sorted(r, inst, levels_of(mirrored, mirrored_lods), &out->mirror, &written);
     vk_scatter_append(r, scattered.mirror, &out->mirror, &written);
-    append(r, inst, levels_of(mirrored_glass, lods), &out->mirror_glass, &written);
+    append(r, inst, levels_of(mirrored_glass, mirrored_lods), &out->mirror_glass, &written);
     return true;
 }

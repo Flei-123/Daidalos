@@ -34,6 +34,8 @@ struct LodPick {
 // Decides the level of detail of many instances in one frame.
 struct LodRule {
     explicit LodRule(const dai_renderer *r);                // for the camera
+    // For the mirror of the water: the camera decides, for the lines that picture has.
+    LodRule(const dai_renderer *r, const Reflection &mirror);
     // For the shadow map of a lamp. By its own eye, so the map stays as it is wherever
     // the camera goes, and one that a screen's view shares is not drawn twice.
     LodRule(const dai_renderer *r, const LampEye &lamp);

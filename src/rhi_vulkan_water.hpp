@@ -22,6 +22,7 @@ struct Reflection {
     // view rays cannot be rebuilt from `viewproj`, which the sky needs.
     Mat4 ray_viewproj;
     float eye[3];
+    float lines;           // of its picture, for each one of the camera's
 };
 // False when no mirrored pass is wanted: quality below HIGH, no water, or the
 // camera is under the surface.
