@@ -47,8 +47,7 @@ declare namespace fx {
     type Switch = "auto" | "off" | "on" | boolean;
     interface Look {
         /** Post chain on the finished picture, 0..1. */
-        bloom?: number; threshold?: number; knee?: number; vignette?: number;
-        grain?: number; aberration?: number; scanlines?: number;
+        vignette?: number; grain?: number; aberration?: number; scanlines?: number;
         /** Render effects, include/dai_effects.h. Naming one switches them on;
             what stays "auto" follows the quality level. */
         enabled?: boolean;
@@ -58,6 +57,8 @@ declare namespace fx {
         reflections?: Switch; reflection_strength?: number;
         spot_shadows?: Switch;
         antialias?: "auto" | "off" | "fxaa" | "taa";
+        bloom?: Switch; bloom_strength?: number;
+        light_shafts?: Switch; shaft_strength?: number;
         depth_of_field?: Switch;
         focus_distance?: number; focus_range?: number; blur_size?: number;
         night_vision?: number;
