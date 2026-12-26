@@ -95,6 +95,8 @@ struct Film : Lane {
     // holds. The slack absorbs times like 0.1 that have no exact binary value.
     int picture_at(double seconds) const { return (int)std::ceil(seconds * fps - 1e-6); }
     int pictures() const { return picture_at(duration()); }
+    // First picture of `shot` that no longer shows the shot before it.
+    int dissolved_at(const Shot &shot) const { return picture_at(shot.start + shot.dissolve); }
     // Index of the shot that is on screen at `time`.
     size_t shot_at(double time) const {
         size_t i = 0;

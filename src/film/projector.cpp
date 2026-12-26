@@ -122,13 +122,15 @@ bool Projector::outgoing(size_t shot, int index, Picture *out, std::string *erro
     const Shot &before = film_.shots[shot - 1], &after = film_.shots[shot];
     if (tail_of_ != shot) {
         tail_.clear();
-        const int first = film_.picture_at(after.start);
-        for (int i = first; i / (double)film_.fps < after.start + after.dissolve; ++i)
+        for (int i = film_.picture_at(after.start); i < film_.dissolved_at(after); ++i)
             if (!take(before, i / (double)film_.fps, before.end + after.dissolve, &tail_[i], error)) return false;
         tail_of_ = shot;
     }
     const auto found = tail_.find(index);
-    if (found == tail_.end()) return false;
+    if (found == tail_.end()) {
+        *error = "picture " + std::to_string(index) + " of the dissolve into '" + after.name + "' was not taken";
+        return false;
+    }
     *out = found->second;
     return true;
 }
@@ -139,7 +141,7 @@ bool Projector::picture(int index, Picture *out, std::string *error) {
     const Shot &shot = film_.shots[at];
     const double local = time - shot.start, left = shot.end - time, frame = 1.0 / film_.fps;
     Picture under;
-    const bool dissolving = shot.dissolve > 0 && local < shot.dissolve;
+    const bool dissolving = shot.dissolve > 0 && index < film_.dissolved_at(shot);
     if (dissolving && !outgoing(at, index, &under, error)) return false;
     if (!take(shot, time, shot.end, out, error)) return false;
     if (dissolving) {

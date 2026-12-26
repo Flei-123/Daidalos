@@ -27,7 +27,7 @@ shot fall 0 1
   cam.target 0,1,0
   cam.fov 45
 
-shot turn 1 2 dissolve=0.3 subject=Box
+shot turn 1 2 dissolve=0.4 subject=Box
   cam.orbit @Box
   cam.angle 0 40
   cam.radius 6

@@ -164,6 +164,17 @@ void test_short_shots() {
     CHECK(film.pictures() == 3 && film.picture_at(0.1) == 1, "one picture each: %d", film.pictures());
 }
 
+// 15.6 - 15 is a hair less than 0.6: picture 468 once counted as dissolving,
+// while the shot before had only been taken up to 467.
+void test_dissolve_end() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("fps 30\nscene s\nshot a 0 15\nshot b 15 20 dissolve=0.6\n", &film, &error), "%s",
+          error.c_str());
+    CHECK(film.dissolved_at(film.shots[1]) == 468, "18 pictures dissolve: up to %d", film.dissolved_at(film.shots[1]));
+    CHECK(film.dissolved_at(film.shots[0]) == 0, "a hard cut dissolves nothing");
+}
+
 void test_marks() {
     Film film;
     std::string error;
@@ -315,6 +326,7 @@ int main() {
     test_errors();
     test_examples();
     test_short_shots();
+    test_dissolve_end();
     test_marks();
     test_curves();
     test_pixels();
