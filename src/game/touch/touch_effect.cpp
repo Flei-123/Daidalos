@@ -5,6 +5,7 @@
 #include "../game_state.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace daigame {
 namespace {
@@ -29,6 +30,8 @@ const Spray SPRAYS[] = {
     { Matter::SNOW,  DAI_BLEND_FLAKE, 0.9f, 70, 3.5f, 1.0f, 1.0f, 0.5f, 0.06f, 0.035f, 0.005f, { 0.75f, 0.78f, 0.85f }, 1.0f },
 };
 
+const float HEAVIEST = 12.0f;
+const float MOST_GRAINS = 1500.0f;     // one touch must not empty the pool of the whole scene
 const float THROWN = 0.6f;              // of the speed of a hit, what the hardest thrown grains leave with
 
 float speed_of(const Spray &spray, const Touch &t) {
@@ -60,9 +63,14 @@ dai_emitter_desc describe(const Spray &spray, const Touch &t) {
     return d;
 }
 
+// A crate drops with some 300 Ns, a car that falls off its rails with a hundred times that.
+float heaviness_of(const Touch &t) {
+    return t.kind == TouchKind::HIT ? std::min(std::sqrt(std::max(t.impulse / 300.0f, 1.0f)), HEAVIEST) : 1.0f;
+}
+
 uint32_t grains_of(const Spray &spray, const Touch &t) {
     const float share = t.kind == TouchKind::HIT ? t.strength : 0.25f * t.strength;
-    return (uint32_t)std::min(spray.grains * 2 * std::max(1.0f, t.effect), spray.grains * share * t.effect);
+    return (uint32_t)std::min(spray.grains * share * heaviness_of(t) * t.effect, MOST_GRAINS);
 }
 
 }  // namespace

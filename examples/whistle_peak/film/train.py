@@ -18,9 +18,6 @@ def car_place(front, number):
     return [x, y + RIDE_HEIGHT, z], track.rotation(metres)
 
 
-CRASH_SPRAY = 20
-
-
 def add_cars(place, front, motion="static", scripts=()):
     """`scripts`: one behaviour per car, for a train that moves by itself."""
     for number in range(CARS):
@@ -31,7 +28,7 @@ def add_cars(place, front, motion="static", scripts=()):
         place.dress("Car%d" % number, "park_kit/coaster_car")
         # sparks on rails, and the snow of the road where it lands (docs/TOUCH.md)
         place.order("scene.set", project=place.project, scene=place.scene, node="Car%d" % number,
-                    props={"touch.material": "metal", "touch.effect": CRASH_SPRAY})
+                    props={"touch.material": "metal"})
 
 
 def add_rider(place):
