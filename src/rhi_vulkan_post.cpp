@@ -9,6 +9,7 @@
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -19,7 +20,19 @@ struct PostPush {
     float p1[4];
     float p2[4];
     float p3[4];
+    float p4[4];
 };
+
+// White balance as one factor per channel. Divided by its own luma, so a warmer
+// picture is not a brighter one.
+void white_balance(float warmth, float tint, float gain[3]) {
+    const float WARMTH_STOPS = 0.35f, TINT_STOPS = 0.2f;
+    gain[0] = std::exp2(WARMTH_STOPS * warmth + 0.5f * TINT_STOPS * tint);
+    gain[1] = std::exp2(-TINT_STOPS * tint);
+    gain[2] = std::exp2(-WARMTH_STOPS * warmth + 0.5f * TINT_STOPS * tint);
+    const float luma = 0.2126f * gain[0] + 0.7152f * gain[1] + 0.0722f * gain[2];
+    for (int i = 0; i < 3; ++i) gain[i] /= luma;
+}
 
 }  // namespace
 
@@ -153,6 +166,7 @@ VkImage vk_post_record(dai_renderer *r) {
     c.p3[1] = 1.0f / (float)r->height;
     c.p3[2] = fx.contrast;
     c.p3[3] = fx.saturation;
+    white_balance(fx.warmth, fx.tint, c.p4);
 
     FullscreenPass pass;
     pass.target = r->post_rt_view;

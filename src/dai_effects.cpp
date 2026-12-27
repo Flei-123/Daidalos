@@ -54,6 +54,8 @@ const Field kFields[] = {
     { "lift", nullptr, nullptr, &dai_effects::lift, -1.0f },
     { "contrast", nullptr, nullptr, &dai_effects::contrast, -1.0f },
     { "saturation", nullptr, nullptr, &dai_effects::saturation, -1.0f },
+    { "warmth", nullptr, nullptr, &dai_effects::warmth, -1.0f },
+    { "tint", nullptr, nullptr, &dai_effects::tint, -1.0f },
     { "lod_bias", nullptr, nullptr, &dai_effects::lod_bias },
 };
 const float kMostRays = 64.0f;      // a picture must not keep the graphics card busy for seconds
@@ -112,6 +114,8 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     fill(&out.blur_size, 6.0f);
     fill(&out.lod_bias, 1.0f);
     out.night_vision = std::fmin(out.night_vision, 1.0f);
+    out.warmth = std::fmin(out.warmth, 1.0f);
+    out.tint = std::fmin(out.tint, 1.0f);
     return out;
 }
 

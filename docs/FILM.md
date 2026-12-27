@@ -92,7 +92,7 @@ bank (or `bank <file>`).
 
 **Footage**: `footage <file|folder> [at= offset= speed= end= fps=]` in a shot, see below.
 
-**Colour**: `fx.gamma`, `fx.lift`, `fx.contrast`, `fx.saturation`, see below.
+**Colour**: `fx.gamma`, `fx.lift`, `fx.contrast`, `fx.saturation`, `fx.warmth`, `fx.tint`, see below.
 
 **Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
 
@@ -217,7 +217,8 @@ shot logo 34 40 fade_in=0.4 from=0.85,0.96,1        # a flash: from a colour
 shot end 40 44 fade_out=0.75 to=0,0,0
 ```
 
-`fx.gamma`, `fx.lift` (blacks), `fx.contrast` and `fx.saturation` are changes: `0`
+`fx.gamma`, `fx.lift` (blacks), `fx.contrast`, `fx.saturation`, `fx.warmth` (1 late
+sun, -1 moonlight) and `fx.tint` (magenta, below 0 green) are changes: `0`
 leaves the picture alone (`saturation -1` is black and white; ffmpeg's
 `eq=gamma=1.24` is `gamma 0.24`). They are render effects like any other, so
 `effects gamma=0.1` in a shot holds for that shot and a track changes inside it;

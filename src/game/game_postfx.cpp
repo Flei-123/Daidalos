@@ -52,7 +52,10 @@ void apply_postfx() {
     fx.lift = look.lift;
     fx.contrast = look.contrast;
     fx.saturation = look.saturation;
-    const bool graded = look.gamma != 0.0f || look.lift != 0.0f || look.contrast != 0.0f || look.saturation != 0.0f;
+    fx.warmth = look.warmth;
+    fx.tint = look.tint;
+    const bool graded = look.gamma != 0.0f || look.lift != 0.0f || look.contrast != 0.0f || look.saturation != 0.0f ||
+                        look.warmth != 0.0f || look.tint != 0.0f;
     const bool named = look.vignette > 0.0f || look.grain > 0.0f || look.aberration > 0.0f || graded;
     const bool wanted = g.fx_on || (look.enabled && named);
     fx.enabled = wanted ? 1 : 0;

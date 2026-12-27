@@ -163,7 +163,7 @@ the quality level:
 | `depth_of_field`, `night_vision` | - | - | - | - |
 | `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
 | `vignette`, `grain`, `aberration` | - | - | - | - |
-| `gamma`, `lift`, `contrast`, `saturation` (colour grade) | - | - | - | - |
+| `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint` (colour grade) | - | - | - | - |
 | `lod_bias` (levels of detail, see above) | 1 | 1 | 1 | 1 |
 
 The rows from `tone_curve` to the grade are a look, so no level switches them on (the last two of them are
