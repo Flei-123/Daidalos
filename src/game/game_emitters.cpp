@@ -134,6 +134,12 @@ dai_particles *particles() {
     return g.particles;
 }
 
+bool switch_particles(bool on) {
+    const bool before = state().feel.particles;
+    state().feel.particles = on;
+    return before;
+}
+
 void start_emitters() {
     if (!state().feel.particles) return;
     look_for_emitters();

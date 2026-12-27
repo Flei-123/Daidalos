@@ -12,6 +12,12 @@
 
 namespace daifilm {
 
+// Seconds of the film; by default all of it.
+struct Span {
+    double from = 0, to = 1e9;
+    bool meets(const Shot &shot) const { return shot.start < to && shot.end > from; }
+};
+
 struct Moment {
     View view;
     std::string effects;            // for daigame::override_effects()
@@ -23,7 +29,7 @@ public:
 
     // Loads every shot's scene once and resolves every name in the film, so a
     // typo is found before the first picture and not after ten minutes.
-    bool check_names(std::string *error);
+    bool check_names(std::string *error, Span span = Span());
 
     // `time` is in film seconds; it may lie outside the shot (dissolves).
     bool show(const Shot &shot, double time, Moment *out, std::string *error);
@@ -44,6 +50,7 @@ private:
     void tick();
     bool follows() const;
     bool start_following(const Shot &shot, std::string *error);
+    void probe(const Shot &shot, const std::string &name);
     Follow follow_at(double local) const;
     View view_at(double local) const;
     void sample_trail(const std::vector<daigame::Heard> &heard);
@@ -60,7 +67,7 @@ private:
 };
 
 // `film` plus what its shots make heard by themselves, for the mix.
-bool with_touch_sounds(const Film &film, Stage &stage, Film *out, std::string *error);
+bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std::string *error);
 
 // Where a node stands right now, for "@Node".
 bool node_place(const std::string &name, float out[3]);

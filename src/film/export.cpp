@@ -70,15 +70,15 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
         return false;
     }
     Stage stage(film);
-    if (!stage.check_names(error)) return false;
+    const Span span{ first / (double)film.fps, last / (double)film.fps };
+    if (!stage.check_names(error, span)) return false;
     Projector projector(film, stage, what.project);
     if (!projector.screens().open_all(error) || !projector.titles().open_all(error)) return false;
     Mix mix;
-    Film heard;
-    if (!with_touch_sounds(film, stage, &heard, error)) return false;
+    Film heard = film;
     const std::string bank = bank_path(film, what.project);
-    // A film without any bank has no events to play them with.
-    if (bank.empty()) heard.sounds = film.sounds;
+    // A film without any bank has no events to play touches with.
+    if (!bank.empty() && !with_touch_sounds(film, stage, span, &heard, error)) return false;
     if (!mix_film(heard, what.project, bank, &mix, error)) return false;
     const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;
     TempFile scratch("film.wav");
