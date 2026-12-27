@@ -28,7 +28,16 @@ Vignette, grain and colour fringe are render effects too, so they go wherever
 effects go (`docs/RENDERING.md`): the camera's `camera.effects` text, `fx.set`,
 a film's `effects` line or `fx.<name>` track, and `effects=` on `render.shot`.
 
+Three looks carry the usual mixtures by name; a pair beside the look wins over it:
+
+| `look=` | |
+|---|---|
+| `plain` | nothing |
+| `cinema` | a little contrast, grain, vignette and bloom; films start with it |
+| `lamplight` | warm, more contrast, glowing lamps: streets, fairs and rooms at night |
+
 ```
+effects quality=high look=lamplight grain=0
 effects quality=high vignette=0.35 grain=0.02 aberration=0.003
 effects gamma=0.24 contrast=0.12 saturation=0.05 lift=0.02
 ```

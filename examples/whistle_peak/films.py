@@ -14,7 +14,7 @@ STUTTER = [(0, True), (0.12, False), (0.2, True), (0.26, False), (0.55, True)]
 HEAD = """size 1920x1080
 fps 30
 scene scenes/park.daidalos
-effects quality=ultra
+effects quality=ultra look=lamplight
 """
 WALK = """shot walk 0 15 warmup=8 fade_in=0.8 fade_out=0.6
   cam.eye 0:0.7,1.7,58 3:0.5,1.75,47 6:0,1.9,32 8:-0.2,2,21 11:0.3,2.1,5 15:0,3.3,-9
