@@ -1,5 +1,6 @@
 // Daidalos test suite. Every claim in the README has to survive this file.
 #include "daidalos.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -386,6 +387,39 @@ static void test_null_backend() {
     g_backend = DAI_PHYSICS_TALOS;
 }
 
+// The sweep that keeps a fast body from tunnelling stops it itself: that impact counts too.
+static void test_fast_impacts() {
+    std::printf("\n[9b] a hard landing is reported as well as a soft one\n");
+    for (const float speed : { 5.0f, 18.0f, 60.0f }) {
+        dai_config cfg{};
+        cfg.backend = DAI_PHYSICS_TALOS;
+        dai_world *w = nullptr;
+        if (dai_create(&cfg, &w) != DAI_OK) { CHECK(false, "no world"); return; }
+        dai_body_desc floor{};
+        floor.shape = DAI_SHAPE_BOX; floor.motion = DAI_STATIC;
+        floor.half_extent = { 20, 0.5f, 20 };
+        floor.position = { 0, -0.5f, 0 };
+        floor.rotation = { 0, 0, 0, 1 };
+        dai_body_create(w, &floor);
+        dai_body_desc box = floor;
+        box.motion = DAI_DYNAMIC;
+        box.half_extent = { 0.6f, 0.35f, 1.2f };
+        box.position = { 0, 6, 0 };
+        box.density = 500;
+        dai_body_set_velocity(w, dai_body_create(w, &box), { 0, -speed, 0 }, { 0, 0, 0 });
+        const float mass = 500 * 8 * 0.6f * 0.35f * 1.2f;
+        float hardest = 0;
+        for (int i = 0; i < 90; ++i) {
+            dai_step(w);
+            std::vector<dai_contact> seen(dai_poll_contacts(w, nullptr, 0));
+            dai_poll_contacts(w, seen.data(), (uint32_t)seen.size());
+            for (const dai_contact &c : seen) hardest = std::max(hardest, c.impulse);
+        }
+        CHECK(hardest > 0.8f * mass * speed, "landing at %.0f m/s: %.0f Ns", speed, hardest);
+        dai_destroy(w);
+    }
+}
+
 static void test_queries_talos() {
     std::printf("\n[10] Raycast und Kontakte auf dem Talos-Backend\n");
     Game g; dai_world *w = make_world(&g);
@@ -638,6 +672,7 @@ int main() {
     test_interpolation_and_stats();
     test_perf();
     test_null_backend();
+    test_fast_impacts();
     test_queries_talos();
     test_hinge_motor();
     test_slider_piston();
