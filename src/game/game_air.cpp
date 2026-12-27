@@ -43,7 +43,7 @@ void set_clouds(const dai_node_desc &r, double seconds, double late, dai_painted
     sky->cloud_change = land.cloud_shapes.mean(dai_vec3{ r.sky_cloud_change, 0, 0 }, late, seconds).x;
 }
 
-void show_sky(const dai_node_desc &r, double seconds, double late) {
+dai_painted_sky show_sky(const dai_node_desc &r, double seconds, double late) {
     const dai_environment &env = state().lights.shown.environment;
     dai_painted_sky sky{};
     read_stops(r, r.sky_sunward, sky.sunward_stops, &sky.sunward_count);
@@ -59,13 +59,24 @@ void show_sky(const dai_node_desc &r, double seconds, double late) {
     sky.stars_up = r.sky_stars_up;
     sky.time = (float)seconds;
     dai_render_painted_sky(state().renderer, &sky);
+    return sky;
 }
 
-void show_air(const dai_node_desc &r, float level, double seconds, double late) {
+// Haze without a colour of its own takes the sky's above the horizon: with any other
+// distant mountains stand before the sky like cardboard.
+void horizon_haze(const dai_painted_sky &sky, dai_air *air) {
+    if (!sky.sunward_count) return;
+    air->sunward_color = sky.sunward_stops[0].color;
+    air->haze_color = sky.away_count ? sky.away_stops[0].color : air->sunward_color;
+    air->sunward = sky.sunward;
+}
+
+void show_air(const dai_node_desc &r, const dai_painted_sky &sky, float level, double seconds, double late) {
     dai_air air{};
     air.haze = r.air_haze;
     air.haze_height = r.air_haze_height;
     air.haze_color = r.air_haze_color;
+    if (is_zero(r.air_haze_color)) horizon_haze(sky, &air);
     if (!is_zero(r.air_sunward_color)) {
         air.sunward_color = r.air_sunward_color;
         air.sunward = toward(r.air_toward);
@@ -85,9 +96,10 @@ void apply_air(float alpha) {
     const double late = since_tick(alpha), seconds = land_seconds(late);
     dai_node_desc r{};
     dai_vec3 at{};
-    if (land_record(land.sky, &r) && r.sky) show_sky(r, seconds, late);
+    dai_painted_sky sky{};
+    if (land_record(land.sky, &r) && r.sky) sky = show_sky(r, seconds, late);
     else dai_render_painted_sky(state().renderer, nullptr);
-    if (land_record(land.air, &r) && r.air && live_transform(land.air, &at, nullptr)) show_air(r, at.y, seconds, late);
+    if (land_record(land.air, &r) && r.air && live_transform(land.air, &at, nullptr)) show_air(r, sky, at.y, seconds, late);
     else dai_render_air(state().renderer, nullptr);
 }
 

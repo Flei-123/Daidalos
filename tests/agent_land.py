@@ -186,6 +186,14 @@ def picture_checks(dai, check, project, out, png_samples):
             check(not filecmp.cmp(before, shot("no_" + name, quality), shallow=False), "%s is seen" % name)
             dai.ok("scene.set", project=project, node=node, props={name: on})
     check(filecmp.cmp(whole, shot("again"), shallow=False), "switched on again it is the same picture")
+    shown = dai.ok("scene.inspect", project=project, detail=True)["nodes"]
+    before = next(n["props"] for n in shown if n["name"] == "Air")
+    kept = {name: before.get(name, [0, 0, 0]) for name in ("air.hazeColor", "air.sunwardColor")}
+    dai.ok("scene.set", project=project, node="Air", props={"air.hazeColor": [0.2, 0.2, 0.4], "air.sunwardColor": [1.5, 0.6, 0.2]})
+    horizon = shot("haze_named")
+    dai.ok("scene.set", project=project, node="Air", props={"air.hazeColor": [0, 0, 0], "air.sunwardColor": [0, 0, 0]})
+    check(filecmp.cmp(horizon, shot("haze_of_sky"), shallow=False), "haze without a colour takes the sky's at the horizon")
+    dai.ok("scene.set", project=project, node="Air", props=kept)
 
 
 def film_checks(dai, check, project, out):
