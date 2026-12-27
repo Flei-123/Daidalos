@@ -19,6 +19,8 @@ dai state.events kind=touch ...        # what was heard: event, both nodes, stre
 | `earth` | brown dust |
 | `snow` | snow dust and clods |
 
+The harder the hit, the more comes off and the faster it flies.
+
 A node's material is `touch.material`; left empty it is read from the words of
 its material file and name (`rail`, `timber`, `snow`, ...), else wood. The bare
 world is snow or earth where there is a terrain, else stone. When two differ,

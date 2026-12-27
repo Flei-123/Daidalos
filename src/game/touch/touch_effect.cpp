@@ -29,6 +29,13 @@ const Spray SPRAYS[] = {
     { Matter::SNOW,  DAI_BLEND_FLAKE, 0.9f, 70, 3.5f, 1.0f, 1.0f, 0.5f, 0.06f, 0.035f, 0.005f, { 0.75f, 0.78f, 0.85f }, 1.0f },
 };
 
+const float THROWN = 0.6f;              // of the speed of a hit, what the hardest thrown grains leave with
+
+float speed_of(const Spray &spray, const Touch &t) {
+    const float usual = spray.speed * (0.5f + t.strength);
+    return t.kind == TouchKind::HIT && spray.blend != DAI_BLEND_SMOKE ? std::max(usual, THROWN * t.speed) : usual;
+}
+
 dai_emitter_desc describe(const Spray &spray, const Touch &t) {
     dai_emitter_desc d = dai_emitter_desc_default();
     d.direction = { 0, 1, 0 };
@@ -36,7 +43,7 @@ dai_emitter_desc describe(const Spray &spray, const Touch &t) {
     d.blend = spray.blend;
     d.lifetime = spray.life;
     d.lifetime_jitter = 0.5f;
-    d.speed = spray.speed * (0.5f + t.strength);
+    d.speed = speed_of(spray, t);
     d.speed_jitter = 0.7f;
     d.gravity = spray.gravity;
     d.drag = spray.drag;

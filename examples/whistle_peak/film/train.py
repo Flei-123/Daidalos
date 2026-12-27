@@ -18,7 +18,7 @@ def car_place(front, number):
     return [x, y + RIDE_HEIGHT, z], track.rotation(metres)
 
 
-CRASH_SPRAY = 8
+CRASH_SPRAY = 20
 
 
 def add_cars(place, front, motion="static", scripts=()):
