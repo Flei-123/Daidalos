@@ -4,6 +4,7 @@
 
 #include "dai_baked_light.h"
 #include "half_float.hpp"
+#include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_image.hpp"
 
 #include <algorithm>
@@ -87,9 +88,11 @@ dai_baked_light completed(const dai_baked_light *light, const StandIn &empty) {
 
 void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
     const VkImageLayout layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    const VkDescriptorImageInfo images[5] = {
+    const VkDescriptorImageInfo images[6] = {
         { b.sampler, b.irradiance.view, layout }, { b.sampler, b.direction.view, layout },
         { b.sampler, b.probes[0].view, layout }, { b.sampler, b.probes[1].view, layout },
+        { b.sampler, b.probes[2].view, layout },
+        // the walls of the live grid; baked probes are never asked for theirs
         { b.sampler, b.probes[2].view, layout },
     };
     const VkDescriptorBufferInfo rects{ b.rects.buf, 0, VK_WHOLE_SIZE };
@@ -101,7 +104,7 @@ void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
     }
     w[0].dstBinding = BIND_LIGHT_MAP; w[0].pImageInfo = &images[0];
     w[1].dstBinding = BIND_LIGHT_DIRECTION; w[1].pImageInfo = &images[1];
-    w[2].dstBinding = BIND_PROBES; w[2].pImageInfo = &images[2]; w[2].descriptorCount = 3;
+    w[2].dstBinding = BIND_PROBES; w[2].pImageInfo = &images[2]; w[2].descriptorCount = 4;
     w[3].dstBinding = BIND_LIGHT_RECTS; w[3].pBufferInfo = &rects;
     w[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     vk_frame_sets_write(r, w, 4);
@@ -139,6 +142,7 @@ bool replace(dai_renderer *r, const dai_baked_light *light) {
     b->active = light != nullptr;
     place_probes(l, light && light->probes, b);
     write_descriptors(r, *b);
+    vk_bounce_unbound(r);      // the live probes have to be put back
     release(r, r->baked_light);
     r->baked_light = b;
     return true;
@@ -152,6 +156,8 @@ void vk_baked_light_destroy(dai_renderer *r) {
     release(r, r->baked_light);
     r->baked_light = nullptr;
 }
+
+void vk_baked_light_bind(dai_renderer *r) { write_descriptors(r, *r->baked_light); }
 
 bool vk_baked_light_active(const dai_renderer *r) { return r->baked_light && r->baked_light->active; }
 

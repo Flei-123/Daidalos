@@ -269,8 +269,9 @@ enum ScenePassBits : uint32_t {
     SCENE_OVER_PICTURE = 1 << 17,   // after the scene, whose depth is a picture then (shaders/particle.frag)
     SCENE_SMOKE_SHADOW = 1 << 18,   // shaders/include/smoke_shadow.glsl
     SCENE_CHARRED      = 1 << 19,   // shaders/include/charred.glsl
+    SCENE_LIVE_PROBES  = 1 << 20,   // the probe grid filled every frame (shaders/include/live_probes.glsl)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 20;
+const uint32_t SCENE_PASS_BIT_COUNT = 21;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -278,6 +279,7 @@ struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
+struct dai_bounce;          // src/rhi_vulkan_bounce.cpp
 struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
@@ -367,6 +369,8 @@ struct dai_renderer {
     dai_sky_image *sky_image = nullptr;
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any
+    dai_bounce *bounce = nullptr;   // made by the first frame with live probes
+    bool integrated = false;        // graphics that shares the processor's memory and power
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     std::vector<dai_particle> particles;
     uint32_t particle_count = 0;
@@ -548,8 +552,10 @@ void vk_rain_draw(dai_renderer *r);         // into the scene pass, last
 // Points the frame's descriptors at images that always exist. false = no memory.
 bool vk_baked_light_init(dai_renderer *r);
 bool vk_baked_light_active(const dai_renderer *r);
+void vk_baked_light_bind(dai_renderer *r);      // binding 7 and the light map, as last given
 void vk_baked_light_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_baked_light_destroy(dai_renderer *r);
+void vk_bounce_destroy(dai_renderer *r);
 
 // ---- what smooth surfaces reflect (src/rhi_vulkan_reflection_probes.cpp) -----
 bool vk_reflection_probes_init(dai_renderer *r);

@@ -56,7 +56,7 @@ bool build_pipelines(dai_renderer *r, dai_particle_pass *p) {
     over.depth_test = false;
     over.depth = VK_FORMAT_UNDEFINED;
     over.resolved = true;
-    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_HAZE | SCENE_AIR | SCENE_SMOKE_SHADOW;
+    const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_HAZE | SCENE_AIR | SCENE_SMOKE_SHADOW;
     p->pipes[INTO_PASS] = vk_create_scene_pipeline(r, s, lit);
     p->pipes[OVER_PICTURE] = vk_create_scene_pipeline(r, over, lit);
     return p->pipes[INTO_PASS] && p->pipes[OVER_PICTURE];

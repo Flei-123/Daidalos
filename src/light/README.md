@@ -12,5 +12,7 @@ of light probes for everything that moves through it.
   `src/agent/commands/cmd_light.cpp` (`light.bake`, `light.status`).
 - The GPU side is `src/rhi_vulkan_baked_light.cpp` and
   `shaders/include/baked_light.glsl`.
+- Light bounced live uses the same probe textures, filled every frame:
+  `src/rhi_vulkan_bounce*.cpp`, `shaders/bounce.frag`, `tests/test_bounce.cpp`.
 - Tests: `tests/test_light_bake.cpp`, `tests/test_baked_light.cpp`,
   `tests/agent_light.py`. How to use it: `docs/LIGHTING.md`.

@@ -25,6 +25,7 @@ struct PipelineSpec {
     VkCompareOp depth_op = VK_COMPARE_OP_LESS;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment
+    uint32_t color_count = 1;                   // attachments, all of `color` and blended alike
     uint32_t pass = 0;                          // ScenePassBits it always has
     VkFormat depth = VK_FORMAT_D32_SFLOAT;      // UNDEFINED = no depth attachment
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;      // a ScenePipeline follows the targets instead

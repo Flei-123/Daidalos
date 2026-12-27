@@ -21,6 +21,7 @@ vkCmdBindVertexBuffers
 vkCmdBlitImage
 vkCmdCopyBuffer
 vkCmdCopyBufferToImage
+vkCmdCopyImage
 vkCmdCopyImageToBuffer
 vkCmdDraw
 vkCmdDrawIndexed

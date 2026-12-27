@@ -442,6 +442,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_postfx.cpp $VKLIBS -o build/test_postfx
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_lod.cpp $VKLIBS -o build/test_lod
     J $CXX $FLAGS $ARCH -Iinclude tests/test_hdr.cpp $VKLIBS -o build/test_hdr
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_bounce.cpp $VKLIBS -o build/test_bounce
     J $CXX $FLAGS $ARCH -Iinclude tests/test_effects.cpp $VKLIBS -o build/test_effects
     J $CXX $FLAGS $ARCH -Iinclude tests/test_baked_light.cpp $VKLIBS -o build/test_baked_light
     J $CXX $FLAGS $ARCH -Iinclude tests/test_reflection_probes.cpp $VKLIBS -o build/test_reflection_probes
