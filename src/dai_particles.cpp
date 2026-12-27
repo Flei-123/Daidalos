@@ -38,6 +38,7 @@ struct Particle {
     float rot, spin;
     uint32_t emitter;
     float seed;
+    float grown;        // times the emitter's size; only flames differ
     bool resting;       // lies where it came down
 };
 
@@ -59,6 +60,16 @@ dai_vec3 turned(const dai_quat &q, const dai_vec3 &v) {
     const dai_vec3 t{ 2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x) };
     return { v.x + q.w * t.x + q.y * t.z - q.z * t.y, v.y + q.w * t.y + q.z * t.x - q.x * t.z,
              v.z + q.w * t.z + q.x * t.y - q.y * t.x };
+}
+
+// Equal flames spread evenly over a box stack into a block. A fire is a mound: tall
+// tongues over its middle, small ones at its flanks, and no two the same height.
+const float FLANK_LOSS = 0.55f;                   // share of its size a tongue at the edge loses
+const float SMALLEST = 0.55f, TALLEST = 1.45f;    // by chance; squared chance, so few are tall
+
+float tongue_size(float across, float deep, float chance) {
+    const float out = std::fmin(across * across + deep * deep, 1.0f);
+    return (1.0f - FLANK_LOSS * out) * (SMALLEST + (TALLEST - SMALLEST) * chance * chance);
 }
 
 dai_vec3 lerp3(dai_vec3 a, dai_vec3 b, float t) {
@@ -195,8 +206,9 @@ static void spawn_one(dai_particles *p, Emitter &e, uint32_t emitter_index, floa
     q.frame0 = e.d.atlas_frames > 1 ? (e.rng.next() % e.d.atlas_frames) : 0;
     q.seed = e.rng.unit();
     const dai_vec3 &box = e.d.box;
-    const dai_vec3 in_box = turned(e.d.turn, { box.x * 0.5f * e.rng.sym(), box.y * 0.5f * e.rng.sym(),
-                                               box.z * 0.5f * e.rng.sym() });
+    const float across = e.rng.sym(), above = e.rng.sym(), deep = e.rng.sym();
+    const dai_vec3 in_box = turned(e.d.turn, { box.x * 0.5f * across, box.y * 0.5f * above, box.z * 0.5f * deep });
+    q.grown = e.d.blend == DAI_BLEND_FLAME ? tongue_size(across, deep, e.rng.unit()) : 1.0f;
     const float early = dt - since;
     q.age = -early;
     q.px = e.d.position.x + in_box.x - e.vel_x * since - q.vx * early;
@@ -323,7 +335,7 @@ static dai_particle shown(const Particle &q, const dai_emitter_desc &d, float la
     const float age = q.age + late, t = age / q.life;
     dai_particle o{};
     o.position = { q.px + q.vx * late, q.py + q.vy * late, q.pz + q.vz * late };
-    o.size = d.size_start + (d.size_end - d.size_start) * t;
+    o.size = (d.size_start + (d.size_end - d.size_start) * t) * q.grown;
     o.color = lerp3(d.color_start, d.color_end, t);
     o.alpha = d.alpha_start + (d.alpha_end - d.alpha_start) * t;
     if (d.fade_in > 0.0f && t < d.fade_in) o.alpha *= t / d.fade_in;
@@ -331,7 +343,8 @@ static dai_particle shown(const Particle &q, const dai_emitter_desc &d, float la
     o.blend = (uint32_t)d.blend;
     if (d.atlas_frames > 1)     // walk the flipbook, or one cell, chosen at birth
         o.frame = d.atlas_animate ? (uint32_t)((float)d.atlas_frames * t) % d.atlas_frames : q.frame0;
-    o.axis = { q.vx * d.stretch, q.vy * d.stretch, q.vz * d.stretch };
+    const float drawn = d.stretch * q.grown;
+    o.axis = { q.vx * drawn, q.vy * drawn, q.vz * drawn };
     o.softness = d.softness;
     o.age = t;
     o.seconds = age;

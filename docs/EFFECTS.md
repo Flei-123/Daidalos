@@ -13,7 +13,8 @@ dai scene.set node=Smoke props='{"emitter.wind":[1.5,0.4,0],"emitter.rate":20}'
 
 `kind` is a preset (`include/dai_emitter_presets.h`): numbers to begin with, all of them
 can be changed. `size` is the space the particles start in. Fire, smoke and dust grow with
-it, snow and sparks become more. Particles leave along the node's own +y.
+it, snow and sparks become more. The flames of one emitter form a mound, tallest over its
+middle and each of its own size. Particles leave along the node's own +y.
 
 | `emitter.` | |
 |---|---|

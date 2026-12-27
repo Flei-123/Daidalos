@@ -302,6 +302,34 @@ int main(int argc, char **argv) {
         dai_particles_destroy(p);
     }
 
+    // ---- 9. flames make a mound: tall over the middle, small at the flanks, no two alike
+    {
+        dai_particles *p = dai_particles_create(2048);
+        dai_emitter_desc d = dai_emitter_desc_default();
+        d.blend = DAI_BLEND_FLAME;
+        d.rate = 0.0f; d.lifetime = 10.0f; d.speed = 0.0f; d.gravity = 0.0f; d.drag = 0.0f;
+        d.turbulence = 0.0f; d.wind = { 0, 0, 0 };
+        d.box = { 2.0f, 0.0f, 2.0f };
+        d.size_start = d.size_end = 1.0f;
+        dai_particles_burst(p, dai_particles_add(p, &d), 1000);
+        std::vector<dai_particle> out(1000);
+        const uint32_t n = dai_particles_fill(p, out.data(), 1000, dai_vec3{ 0, 0, 10 });
+        double middle = 0, flank = 0;
+        int in_middle = 0, at_flank = 0;
+        float least = 1e9f, most = 0;
+        for (uint32_t i = 0; i < n; ++i) {
+            const float x = out[i].position.x - d.position.x, z = out[i].position.z - d.position.z;
+            const float off = std::sqrt(x * x + z * z), size = out[i].size;
+            least = std::fmin(least, size); most = std::fmax(most, size);
+            if (off < 0.5f) { middle += size; ++in_middle; }
+            else if (off > 1.0f) { flank += size; ++at_flank; }
+        }
+        CHECK(in_middle && at_flank && middle / in_middle > 1.4 * flank / at_flank,
+              "flames at the flanks are as large as in the middle");
+        CHECK(most > 2.5f * least, "all flames about one size (%.2f..%.2f)", least, most);
+        dai_particles_destroy(p);
+    }
+
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
