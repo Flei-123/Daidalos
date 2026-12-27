@@ -20,7 +20,9 @@ from project_builder import RECIPES
 PLACES = [place_park, place_theatre, place_lake, place_station]
 # What it reflects and shines in, and how strongly it shines.
 GLOWING = {"bulb": ([1, 0.36, 0.07], 2.4), "bulb_off": ([0.42, 0.38, 0.31], 0), "headlight": ([1, 0.95, 0.8], 30)}
-PLAIN = {"rail": ([0.10, 0.065, 0.05], 0.42, 0.7)}       # colour, roughness, metallic
+# colour, roughness, metallic
+PLAIN = {"rail": ([0.10, 0.065, 0.05], 0.42, 0.7), "paint_red": ([0.36, 0.035, 0.025], 0.4, 0.2),
+         "paint_cream": ([0.72, 0.6, 0.4], 0.45, 0.1)}
 # Tiling grounds: name of the material, graph of examples/models/park_kit/textures.
 GROUNDS = {"snow": "snow", "snow_broken": "snow_broken", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards",
            "trestle": "trestle", "paper": "wallpaper", "plaster": "old_plaster", "carpet": "carpet", "concrete": "concrete"}

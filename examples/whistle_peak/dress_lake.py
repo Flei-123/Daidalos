@@ -2,6 +2,7 @@
 import math
 import random
 
+import rides
 from dressing import KIT, SHOP_HEIGHT, way_edges
 from dress_square import HORSE_PLACES, horses, ring_drifts, theatre_house
 from dress_street import EASTERN, WESTERN
@@ -98,6 +99,7 @@ def far_park(lake, moved):
     for i, (x, z, reach) in enumerate([(0, 15, 24), (0, -10, 24), (0, -54, 22), (0, -74, 16), (0, 36, 16)]):
         lake.lamp("FarLamp%d" % i, [west + x, 4.6, south + z], 26, reach, WARM)
     theatre_house(lake, west, south - 79.8)
+    rides.add_rides(lake, moved)
     for name, recipe, x, z in (("Base", "carousel_base", 0, -54), ("Roof", "carousel_roof", 0, -54), ("Theatre", "theatre_front", 0, -79.8), ("Arch", "gate_sign", 0, 30.9)):
         lake.model("Far" + name, KIT + recipe, [west + x, 4.15 if name == "Arch" else 0, south + z])
     for name, recipe, x, y, z in (("Ring", "carousel_bulbs", 0, 0, -54), ("Canopy", "theatre_bulbs", 0, 0, -79.8), ("ArchBulbs", "gate_sign", 0, 4.15, 30.9)):

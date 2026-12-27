@@ -6,6 +6,8 @@ cue, `start` in the clip, length, gain in dB, and what differs from a plain cut.
 import recordings
 
 SOFT = {"fade": (0.6, 0.9)}
+# Close recordings carry far more treble than a mix with music bears; a layer's own filter wins.
+TOP_CUT = {"filter": "lowpass", "cutoff": 6000}
 
 CUES = {
     # wind in the empty park, a lamp sputtering on
@@ -20,6 +22,8 @@ CUES = {
     # wood and steel give way
     "snap": (1.8, [(164472, 0.0, 0.0, 0.9, 0, {"freq": 0.6}), (340495, 0.06, 0.0, 1.7, -5, {}),
                    (400866, 0.3, 0.0, 1.3, -9, {})]),
+    # a tube set comes on: the sputter of the lamp recording, cut short
+    "switch_on": (0.5, [(396240, 0.0, 0.3, 0.35, -4, {"fade": (0.01, 0.2)})]),
     "sparks": (2.0, [(396240, 0.0, 0.3, 2.0, -6, {})]),
     "fall": (3.6, [(172407, 0.0, 0.0, 3.6, -3, {"freq": 0.8, "fade": (0.2, 0.2)}),
                    (95067, 0.6, 3.0, 2.9, -10, {"fade": (0.8, 0.1)})]),
@@ -35,6 +39,6 @@ CUES = {
 
 def add_sounds(place):
     for name, (duration, lines) in CUES.items():
-        layers = [recordings.layer(recordings.clip(place, number), at, start, length, gain, **more)
+        layers = [recordings.layer(recordings.clip(place, number), at, start, length, gain, **{**TOP_CUT, **more})
                   for number, at, start, length, gain, more in lines]
         recordings.build(place, name, duration, layers)

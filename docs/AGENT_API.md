@@ -17,7 +17,7 @@ This description of every command and parameter, as JSON.
 
 ## asset.import
 
-Downloads a photographed surface as a material, a sky with the light it gives, or a finished model as .glb with levels of detail, and lists its licence.
+Downloads a photographed surface as a material, a sky with the light it gives, a finished model as .glb with levels of detail, or a recorded sound as .wav, and lists its licence.
 
 - `source*` (string): name from asset.sources
 - `id*` (string): asset id from asset.search
@@ -42,11 +42,11 @@ Downloads what assets/library/licences.json lists and is not on disk.
 
 ## asset.search
 
-Searches a library on the net, most popular first.
+Searches a library on the net: surfaces, skies, models or recorded sounds.
 
 - `source*` (string): name from asset.sources
 - `words*` (string): what it shows, for example: worn asphalt
-- `kind` (string): surface (default), sky or model
+- `kind` (string): surface (default), sky, model or sound
 - `limit` (integer): answers, 1..100 (default 20)
 
 ## asset.sources

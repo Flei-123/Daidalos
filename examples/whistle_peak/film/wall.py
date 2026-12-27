@@ -25,9 +25,13 @@ def names():
     return ["Wall%d_%d" % cell for cell in sorted(cells, key=distance)]
 
 
-def add_wall(place):
+def add_views(place):
     for view, eye, look, degrees in VIEWS:
         place.add(view, kind="camera", position=eye, look_at=look, props={"camera.fov": degrees})
+
+
+def add_wall(place):
+    add_views(place)
     x, z = MIDDLE
     step_x, step_y = CASE_WIDTH + 0.06, CASE_HEIGHT + 0.07
     with place.wearing({"material": "timber.daimat"}):

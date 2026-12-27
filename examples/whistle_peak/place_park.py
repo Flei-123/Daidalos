@@ -1,5 +1,7 @@
 """Places 1 to 3: the road and the gate, main street, the carousel. South to north."""
 import coaster
+import rides
+from litter import add_litter
 from dress_road import dress_road, front_lights
 from dress_square import HORSE_PLACES, dress_carousel, dress_square, dress_theatre
 from dressing import CARPET, PAPER
@@ -26,6 +28,7 @@ def buildings(park):
     road_and_gate(park)
     main_street(park)
     carousel_square(park)
+    rides.add_rides(park)
 
 
 def road_and_gate(park):
@@ -54,6 +57,7 @@ def road_and_gate(park):
     park.pin(1, [9.2, 0.1, GATE + 0.7])
     park.lamp("BoothLamp", [6.9, 2.4, GATE + 2], 2.2, 4.5)
     dress_road(park, GATE)
+    add_litter(park, "road_litter", (-4.5, 4.5, GATE + 1, 62), 420, 5)
     front_lights(park, GATE)
 
 
@@ -108,6 +112,7 @@ def main_street(park):
         park.thing("Poster", [1, 1.4, 0.06], [-3.6, 1.6, STREET_END + 0.4], "clue.js", tune="sl", item="street tune",
                    text="@use.look", sound="poster")
     park.pin(3, [3.6, 1.16, 3])
+    add_litter(park, "street_litter", (-HALF_STREET, HALF_STREET, STREET_END, GATE - 1), 750, 9)
     street_end(park, STREET_END)
 
 
@@ -146,7 +151,7 @@ def carousel(park, x, z):
     """A ring of horses that turns, over a platform that does not have to."""
     park.block("Platform", [14, 0.1, 14], [x, 0.05, z], WOOD, kind="cylinder")
     park.block("Hub", [2.4, 4.6, 2.4], [x, 2.3, z], CREAM, kind="cylinder")
-    park.mark("Carousel", [x, 0, z], "carousel.js")
+    park.mark("Carousel", [x, 0, z], "ride.js{speed=0.5,sound=gate,caption=@sound.carousel}")
     dress_carousel(park, x, z, HORSE_PLACES)
     # wide wet prints, far too large for a visitor
     with park.wearing({"renderer.enabled": 1}):

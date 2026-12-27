@@ -1,32 +1,33 @@
 {
   "daitex": 1,
-  "name": "Setts under trodden snow, 6 m: bare on the crowns, white in the joints and in patches",
+  "name": "Setts under trodden snow, 6 m: muddy where people walked",
   "resolution": 2048,
   "seed": 94,
   "tiling_m": 6,
   "relief_m": 0.022,
 
   "nodes": [
-    { "id": "setts", "type": "cells", "params": { "cells": 40, "jitter": 0.5 } },
-    { "id": "crowns", "type": "levels", "in": "setts.edge", "params": { "in_min": 0.02, "in_max": 0.42, "gamma": 0.6 } },
-    { "id": "tilt", "type": "mix", "in": "crowns", "in_b": "setts.id", "params": { "factor": 0.22 } },
-    { "id": "pits", "type": "noise", "kind": "perlin", "params": { "cells": 110, "octaves": 4, "gain": 0.6 } },
-    { "id": "stone_height", "type": "mix", "in": "tilt", "in_b": "pits", "params": { "factor": 0.12 } },
-    { "id": "drifts", "type": "noise", "kind": "perlin", "params": { "cells": 5, "octaves": 5, "gain": 0.55, "seed": 4 } },
-    { "id": "trodden", "type": "noise", "kind": "perlin", "params": { "cells": 52, "octaves": 6, "gain": 0.70, "seed": 6 } },
-    { "id": "cover", "type": "mix", "in": "drifts", "in_b": "trodden", "params": { "factor": 0.26 } },
-    { "id": "snow_height", "type": "levels", "in": "cover", "params": { "in_min": 0.30, "in_max": 0.66, "out_min": 0.12, "out_max": 1 } },
-    { "id": "lie", "type": "height_blend", "in": "stone_height", "in_b": "snow_height", "params": { "cover": 0.70, "soft": 0.16 } },
-    { "id": "stone", "type": "colorramp", "in": "setts.id", "stops": [
-      { "t": 0.0, "rgb": [ 0.105, 0.105, 0.115 ] },
-      { "t": 0.6, "rgb": [ 0.175, 0.170, 0.170 ] },
-      { "t": 1.0, "rgb": [ 0.250, 0.235, 0.215 ] } ] },
-    { "id": "snow", "type": "colorramp", "in": "trodden", "stops": [
-      { "t": 0.25, "rgb": [ 0.50, 0.54, 0.60 ] },
-      { "t": 0.65, "rgb": [ 0.82, 0.86, 0.91 ] } ] },
-    { "id": "colour", "type": "mix", "in": "stone", "in_b": "snow", "fac": "lie.mask" },
-    { "id": "rough", "type": "levels", "in": "lie.mask", "params": { "out_min": 0.42, "out_max": 0.80 } }
+    {"id": "setts", "type": "cells", "params": {"cells": 40, "jitter": 0.5}},
+    {"id": "crowns", "type": "levels", "in": "setts.edge", "params": {"in_min": 0.02, "in_max": 0.42, "gamma": 0.6}},
+    {"id": "tilt", "type": "mix", "in": "crowns", "in_b": "setts.id", "params": {"factor": 0.22}},
+    {"id": "pits", "type": "noise", "kind": "perlin", "params": {"cells": 110, "octaves": 4, "gain": 0.6}},
+    {"id": "stone_height", "type": "mix", "in": "tilt", "in_b": "pits", "params": {"factor": 0.12}},
+    {"id": "drifts", "type": "noise", "kind": "perlin", "params": {"cells": 5, "octaves": 5, "gain": 0.55, "seed": 4}},
+    {"id": "trodden", "type": "noise", "kind": "perlin", "params": {"cells": 52, "octaves": 6, "gain": 0.7, "seed": 6}},
+    {"id": "cover", "type": "mix", "in": "drifts", "in_b": "trodden", "params": {"factor": 0.26}},
+    {"id": "snow_height", "type": "levels", "in": "cover", "params": {"in_min": 0.3, "in_max": 0.66, "out_min": 0.12, "out_max": 1}},
+    {"id": "lie", "type": "height_blend", "in": "stone_height", "in_b": "snow_height", "params": {"cover": 0.7, "soft": 0.16}},
+    {"id": "stone", "type": "colorramp", "in": "setts.id", "stops": [{"t": 0.0, "rgb": [0.105, 0.105, 0.115]}, {"t": 0.6, "rgb": [0.175, 0.17, 0.17]}, {"t": 1.0, "rgb": [0.25, 0.235, 0.215]}]},
+    {"id": "snow", "type": "colorramp", "in": "trodden", "stops": [{"t": 0.25, "rgb": [0.5, 0.54, 0.6]}, {"t": 0.65, "rgb": [0.82, 0.86, 0.91]}]},
+    {"id": "colour", "type": "mix", "in": "stone", "in_b": "snow", "fac": "lie.mask"},
+    {"id": "rough", "type": "levels", "in": "lie.mask", "params": {"out_min": 0.42, "out_max": 0.8}},
+    {"id": "grime", "type": "noise", "kind": "perlin", "params": {"cells": 13, "octaves": 5, "gain": 0.65, "seed": 17}},
+    {"id": "mud_mask", "type": "levels", "in": "grime", "params": {"in_min": 0.47, "in_max": 0.64, "out_max": 0.8}},
+    {"id": "mud", "type": "const", "rgb": [0.17, 0.13, 0.095]},
+    {"id": "muddy", "type": "mix", "in": "colour", "in_b": "mud", "fac": "mud_mask"},
+    {"id": "mud_rough", "type": "const", "rgb": [0.38, 0.38, 0.38]},
+    {"id": "thaw_rough", "type": "mix", "in": "rough", "in_b": "mud_rough", "fac": "mud_mask"}
   ],
 
-  "out": { "base_color": "colour", "roughness": "rough", "metallic": 0, "height": "lie.height" }
+  "out": {"base_color": "muddy", "roughness": "thaw_rough", "metallic": 0, "height": "lie.height"}
 }

@@ -6,6 +6,7 @@ import functools
 import os
 
 import coaster
+import rides
 import numpy as np
 from ice import add_ice
 from terrain_png import write_heights
@@ -153,6 +154,7 @@ def heights():
     x, z = np.meshgrid(line, line)
     far = np.minimum(away_from(x, z, WEST, EAST, NORTH, ROAD_NORTH), away_from(x, z, ROAD_WEST, ROAD_EAST, ROAD_NORTH, SOUTH))
     out = lake(x, z, dice)
+    far = np.minimum(far, away_from(x, z, *rides.FAIRGROUND))
     far = np.minimum(np.minimum(far, away_from(x, z, *SHORE)), np.maximum(-out, 0) * 0.8)
     ridge = mountains(x, z, dice)
     # Open to the south, where the valley and the evening sky are.

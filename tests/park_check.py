@@ -3,6 +3,7 @@ key thing is missing. On its own, because a chapter takes minutes, not seconds.
 
     python3 tests/park_check.py [build/dai]"""
 import glob
+import math
 import os
 import re
 import subprocess
@@ -44,6 +45,35 @@ def far_carousel_has_its_horses(project):
         with open(os.path.join(project, "scenes", scene + ".daidalos")) as f:
             horses.append(f.read().count("asset models/carousel_horse_"))
     check(horses[0] == horses[1] > 0, "horses on the square and seen from the coaster: %s" % horses)
+
+
+def rides_turn(dai, project):
+    """The wheel goes round and its gondolas keep hanging; the lake sees the same rides."""
+    cars = []
+    for scene in ("park", "lake"):
+        with open(os.path.join(project, "scenes", scene + ".daidalos")) as f:
+            cars.append(f.read().count("asset models/gondola.glb"))
+    check(cars[0] == cars[1] > 0, "gondolas in the park and seen from the lake: %s" % cars)
+    scene = "scenes/park.daidalos"
+    with open(os.path.join(project, scene)) as f:
+        whole = f.read()
+    dai.ok("scene.set", project=project, scene=scene, node="Wheel", script="ride.js{axis=z,speed=1,flag=,hung=Gondola}")
+
+    def gondola():
+        return dai.ok("state.query", project=project, nodes=["Gondola0"], detail=True)["nodes"][0]
+
+    dai.ok("sim.start", project=project, scene=scene)
+    dai.ok("sim.step", project=project, scene=scene, ticks=1)
+    before = gondola()
+    dai.ok("sim.step", project=project, scene=scene, ticks=120)
+    after = gondola()
+    dai.ok("sim.stop")
+    moved = math.dist(before["pos"], after["pos"])
+    check(moved > 3, "the wheel stands still: gondola moved %.2f m" % moved)
+    same = abs(sum(a * b for a, b in zip(before["quat"], after["quat"])))
+    check(same > 0.999, "the gondola tips over: %s %s" % (before, after))
+    with open(os.path.join(project, scene), "w") as f:
+        f.write(whole)
 
 
 def play(dai, project, **args):
@@ -116,6 +146,7 @@ def main():
         far_carousel_has_its_horses(project)
         dai = test_agent.Dai()
         film_holds_together(dai, project)
+        rides_turn(dai, project)
         plays_to_the_end(dai, project)
         for scene, names in KEY_THINGS.items():
             for name in names:

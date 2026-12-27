@@ -4,7 +4,7 @@ import math
 import os
 
 import numpy as np
-from coaster import write
+from recipe_parts import write
 
 CLUSTERS = 170
 THICK = 0.05                            # half height of a floe; its middle lies at the water line
@@ -12,12 +12,14 @@ SKIRT = 2.0                             # metres of open water at least between 
 
 
 def floe(dice, x, y, z, size):
-    """A slab with a ragged outline: a flat loft whose width changes along its length."""
-    turn = dice.uniform(0, math.tau)
-    half = [math.cos(turn) * size / 2, 0, math.sin(turn) * size / 2]
-    widths = [0.08, *dice.uniform(0.15, 0.65, 5), 0.06]
-    return {"type": "loft", "path": [[x - half[0], y, z - half[2]], [x + half[0], y, z + half[2]]],
-            "radius": [[i / 6, width * size, THICK] for i, width in enumerate(widths)], "segments": 7, "rings": 6}
+    """A slab broken off the sheet: a few straight edges of unequal length, longer than wide."""
+    corners = int(dice.integers(4, 8))
+    ways = (np.arange(corners) + dice.uniform(-0.35, 0.35, corners)) * math.tau / corners
+    reach = dice.uniform(0.5, 1.0, corners) * size / 2
+    narrow = dice.uniform(0.45, 0.85)
+    outline = [[float(r * math.cos(w)), float(r * math.sin(w) * narrow)] for w, r in zip(ways, reach)]
+    return {"type": "plate", "outline": outline, "depth": 2 * THICK, "at": [x, y, z],
+            "rotate": [-90, float(dice.uniform(0, 360)), 0]}
 
 
 def add_ice(place, out_at, region, water, clear, moved):

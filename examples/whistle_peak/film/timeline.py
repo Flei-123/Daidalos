@@ -1,6 +1,6 @@
 """The film file: sixteen bars at 96 beats a minute, 40 seconds. A shot is (name, scene, bars, lines)."""
 import films
-from film import blaze, camera, ride_shots, scenes, street, wall, wreck
+from film import blaze, camera, finale, ride_shots, rides, scenes, street, wall, wreck
 
 FPS = 30
 HEAD = """size 1920x1080
@@ -12,6 +12,9 @@ SOUNDTRACK = """music music/whistle_peak_film.wav fade_out=1.5
 bank assets/audio/bank.json
 """
 BAR = 2.5                               # seconds at this tempo
+# The engine's wet ground, by shot. Much of it mirrors the lamps in the road, but turns open snow
+# into an ice rink: the shots that look over snow only get a little.
+WET = {"wall": 0.8, "street": 0.75, "break": 0.3, "impact": 0.8, "hit": 0.85, "fire": 0.25, "after": 0.25}
 
 def wall_shot(seconds):
     return ("  cam.eye 0.5,1.25,45.8 0,1.4,44.2\n  cam.target 0,1.45,40\n  cam.lens 38\n  cam.focus @Wall1_1\n"
@@ -57,8 +60,8 @@ def impact_shot(seconds):
 def hit_shot(seconds):
     """Close where the first car comes down: snow flies, then it burns."""
     return ("  cam.eye -4.8,0.8,57.6 -4.2,1.0,58.4\n  cam.target -0.8,1.4,51.6 1.2,0.9,54\n  cam.lens 30\n"
-            "  cam.shake 0.01 %.2f:0.01 %.2f:0.13 %.2f:0.03\n" % (blaze.STRIKE, blaze.STRIKE + 0.04, seconds)
-            + "  cam.shake_rate 14\n  env.exposure 1.3\n  Rider.screen.brightness 1.5\n  Tilly.anim startled\n"
+            "  cam.shake 0.02 %.2f:0.02 %.2f:0.3 %.2f:0.05\n" % (blaze.STRIKE, blaze.STRIKE + 0.04, seconds)
+            + "  cam.shake_rate 17\n  env.exposure 1.3\n  Rider.screen.brightness 1.5\n  Tilly.anim startled\n"
             + "  SnowfallStreet.emitter.rate 0\n  SnowfallSquare.emitter.rate 0\n  SnowfallVerge.emitter.rate 120\n" + blaze.strike_tracks(seconds))
 
 
@@ -69,11 +72,8 @@ def fire_shot(seconds):
 
 
 def after_shot(seconds):
-    x, y, z = scenes.LOST_TV
-    eye = lambda back: "%.2f,%.2f,%.2f" % (x - back * 0.12, y + 0.14 + back * 0.04, z + back)
-    return ("  cam.eye %s %s\n  cam.target %.2f,%.2f,%.2f\n  cam.lens 40\n  cam.near 0.05\n  cam.focus @LostTV\n"
-            % (eye(2.6), eye(1.95), x + 0.3, y + 0.24, z)
-            + "  env.exposure 0.95\n  Tilly.anim idle\n  LostTV.screen.brightness 1.5\n" + blaze.fire_tracks(60, 10) + blaze.put_out() + sparks_off())
+    return (finale.shot(scenes.LOST_TV) + "  env.exposure 1.15\n  Tilly.anim idle\n" + blaze.fire_tracks(45, 9) + blaze.put_out()
+            + sparks_off())
 
 
 SHOTS = [("wall", scenes.PARK, 2, wall_shot, ""),
@@ -87,12 +87,14 @@ SHOTS = [("wall", scenes.PARK, 2, wall_shot, ""),
          ("impact", scenes.CRASH, 1, impact_shot, "warmup=1.0 speed=0.5"),
          ("hit", scenes.CRASH, 0.5, hit_shot, "warmup=2.25 speed=0.5"),
          ("fire", scenes.CRASH, 1, fire_shot, "warmup=6"),
-         ("after", scenes.CRASH, 1.5, after_shot, "warmup=6 fade_out=1.2")]
+         ("after", scenes.CRASH, 1.5, after_shot, "warmup=6 fade_out=0.8")]
 # event, seconds of the film, volume: the effects lie on top of the score and must not clip it
-SOUNDS = [("wake", 0.0, 0.35), ("whistle_short", 1.6, 0.6), ("whistle_long", 2.1, 0.6), ("street", 5.0, 0.4),
+SOUNDS = [("wake", 0.0, 0.35), ("whistle_short", 1.6, 0.35), ("whistle_long", 2.1, 0.35), ("street", 5.0, 0.4),
           ("climb", 10.0, 0.42), ("top", 17.5, 0.32), ("eyes", 22.5, 0.35), ("drop", 25.0, 0.55), ("snap", 28.4, 0.55),
           ("sparks", 28.45, 0.25), ("fall", 29.2, 0.4), ("crash", 32.8, 0.55), ("thud", 33.5, 0.32), ("fire", 33.75, 0.55),
-          ("whistle_short", 38.6, 0.6)]
+          ("whistle_short", 38.6, 0.35)]
+LAST_SHOT = BAR * sum(bars for _, _, bars, _, _ in SHOTS[:-1])
+SOUNDS += [("switch_on", LAST_SHOT + at, 0.3) for at in finale.switch_times()]
 
 
 def burning_lamps(nodes, shot):
@@ -113,6 +115,7 @@ def film_text(project, sounds_too=True, fps=FPS):
         seconds = bars * BAR
         text += "shot %s %g %g scene=scenes/%s.daidalos %s%s\n" % (
             name, start, start + seconds, scene, options, " fade_in=0.8" if name == "wall" else "")
-        text += lines(seconds) + "  cam.far 6000\n" + burning_lamps(nodes[scene], name)
+        text += (lines(seconds) + "  cam.far 6000\n" + burning_lamps(nodes[scene], name) + rides.tracks(start, seconds)
+                 + "  env.wet %g\n" % WET.get(name, 0))
         start += seconds
     return text

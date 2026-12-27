@@ -8,7 +8,7 @@ title "Daidalos headless engine (build/dai, served to MCP by tools/dai_mcp.py)"
 action daidalos.api read "This description of every command and parameter, as JSON."
   returns text string "The command's JSON answer"
 
-action daidalos.asset_import write "Downloads a photographed surface as a material, a sky with the light it gives, or a finished model as .glb with levels of detail, and lists its licence."
+action daidalos.asset_import write "Downloads a photographed surface as a material, a sky with the light it gives, a finished model as .glb with levels of detail, or a recorded sound as .wav, and lists its licence."
   arg source string required "name from asset.sources"
   arg id string required "asset id from asset.search"
   arg project string optional "project directory (default: DAI_PROJECT)"
@@ -27,10 +27,10 @@ action daidalos.asset_restore write "Downloads what assets/library/licences.json
   arg project string optional "project directory (default: DAI_PROJECT)"
   returns text string "The command's JSON answer"
 
-action daidalos.asset_search read "Searches a library on the net, most popular first."
+action daidalos.asset_search read "Searches a library on the net: surfaces, skies, models or recorded sounds."
   arg source string required "name from asset.sources"
   arg words string required "what it shows, for example: worn asphalt"
-  arg kind string optional "surface (default), sky or model"
+  arg kind string optional "surface (default), sky, model or sound"
   arg limit int optional "answers, 1..100 (default 20)"
   returns text string "The command's JSON answer"
 

@@ -1,5 +1,5 @@
 """The two scenes of the film: the park with the train on its rails, and the night it leaves them."""
-from film import blaze, ride_lights, shore, street, train, wall, wreck
+from film import blaze, finale, ride_lights, shore, street, train, wall, wreck
 from film.backdrop import film_set
 from greybox import attach
 
@@ -31,7 +31,8 @@ def build_crash_scene(out):
 
 def add_aftermath(place):
     place.television("LostTV", list(LOST_TV), turn=14)
-    place.mark("Words", [0, 0, 0], attach("film_words.js", screen="LostTV", words="Again?", at=7.2))
+    place.mark("Words", [0, 0, 0], attach("film_words.js", screen="LostTV", words="Again?", at=7.5))
+    finale.add_sets(place, LOST_TV)
     place.models(["park/parade"])
     place.add("Edge", kind="empty", position=list(EDGE), rotation=[0, 35, 0],
               props={"node.asset": "models/parade.glb", "renderer.enabled": 0})

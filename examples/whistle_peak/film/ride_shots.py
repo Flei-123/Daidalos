@@ -3,11 +3,11 @@ from film import camera, ride_lights, track, train, wreck
 
 CLIMB = (30.0, 82.0)                    # metres of line the first car covers in each shot
 CHAIN = (84.0, 90.0)                    # metres for the close look at the wheels on the chain
-TOP = (226.0, 258.0)              # the descent towards the park
-# The crane over the theatre that looks down the square and the lit street: from, to, at.
-CRANE = ((10.0, 26.0, -77.0), (4.0, 17.0, -72.0), (0.0, 1.0, -30.0))
+TOP = (222.0, 272.0)              # the descent towards the park
+# The crane beside the theatre: carousel, chair swing and big wheel stand one behind the other. From, to, at.
+CRANE = ((-24.0, 27.0, -82.0), (-14.0, 18.0, -73.0), (20.0, 5.0, -38.0))
 EYES = (146.0, 156.0)
-DROP = (wreck.BREAK - 33.0, wreck.BREAK - wreck.LEAD - 0.5)
+DROP = (wreck.BREAK - 46.0, wreck.BREAK - wreck.LEAD - 0.5)
 
 
 def run(span, seconds):
@@ -20,12 +20,16 @@ def rider_at(front):
 
 
 def climb(seconds):
+    """Just ahead of the train, looking back down the hill: the lit park and its rides stand behind it."""
     front = run(CLIMB, seconds)
     return (train.car_tracks(seconds, front)
-            + camera.keys("cam.eye", seconds, lambda at: camera.beside(front(at) - 12 + 3 * at / seconds, right=7.0 - 6.0 * at / seconds,
-                                                                       up=3.6 - 1.8 * at / seconds))
-            + camera.keys("cam.target", seconds, lambda at: camera.beside(front(at) - 2, up=0.7))
-            + "  cam.lens 30\n  cam.shake 0.012\n  cam.shake_rate 7\n")
+            + camera.keys("cam.eye", seconds, lambda at: camera.beside(front(at) + 6.5 - 2.5 * at / seconds,
+                                                                       right=6.5 - 2.0 * at / seconds, up=1.3 - 0.7 * at / seconds))
+            + camera.keys("cam.target", seconds, lambda at: camera.beside(front(at) - 2.5, up=2.0))
+            + ride_lights.lit_tracks(seconds, lambda at: camera.beside(front(at) + 2.0, right=3.0, up=2.6),
+                                     lambda at: camera.beside(front(at) - 4.0, right=-2.0, up=2.0))
+            + "  cam.lens 27\n  cam.near 0.05\n  cam.shake 0.014\n  cam.shake_rate 7\n  env.exposure 1.8\n"
+            + "  RiderCase.transform.rotation 0,143,0\n")
 
 
 def chain(seconds):
@@ -60,9 +64,12 @@ def eyes(seconds):
 
 
 def drop(seconds):
+    """Close beside the train on the lake side and a little slower: it pulls ahead over the lit park."""
     front = run(DROP, seconds)
-    post = camera.beside(wreck.BREAK + 1.5, right=-2.6, up=0.5)
+    beside_train = lambda at: front(at) - 1.0 - 6.0 * at / seconds
     return (train.car_tracks(seconds, front, step=0.1)
-            + "  cam.eye %.2f,%.2f,%.2f\n" % tuple(post)
-            + camera.keys("cam.target", seconds, lambda at: track.point(front(at) - 1.5), step=0.1)
-            + ride_lights.dark_tracks() + "  cam.lens 28\n  cam.shake 0.035\n  cam.shake_rate 11\n")
+            + camera.keys("cam.eye", seconds, lambda at: camera.beside(beside_train(at), right=5.2, up=1.5), step=0.1)
+            + camera.keys("cam.target", seconds, lambda at: camera.beside(front(at) - 2.5, right=-2.0, up=-0.2), step=0.1)
+            + ride_lights.lit_tracks(seconds, lambda at: camera.beside(front(at) + 1.0, right=3.0, up=2.0),
+                                     lambda at: camera.beside(front(at) - 4.0, right=-2.0, up=2.0))
+            + "  cam.lens 24 20\n  cam.shake 0.025 %.2f:0.08\n  cam.shake_rate 12\n  env.exposure 1.7\n" % seconds)
