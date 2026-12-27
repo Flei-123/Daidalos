@@ -65,7 +65,10 @@ SceneLight scene_light() {
 void apply_lights(float alpha) {
     State &g = state();
     if (!g.renderer || !g.doc) return;
-    if ((g.lights.frame++ % RESCAN_FRAMES) == 0) rescan(&g.lights);
+    // A lamp that is off is not on the list; switched on, it must shine in this very picture.
+    const uint64_t lamps = dai_doc_lamp_revision(g.doc);
+    if ((g.lights.frame++ % RESCAN_FRAMES) == 0 || lamps != g.lights.lamps) rescan(&g.lights);
+    g.lights.lamps = lamps;
     SceneLight &light = g.lights.shown;
     const double moment = land_seconds(since_tick(alpha));
     light = read_light(g.lights, &moment);

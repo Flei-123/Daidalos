@@ -53,6 +53,7 @@ struct dai_doc {
     dai_node next_id = 1;              // never reused, even after delete + undo
     uint64_t rev_counter = 1;
     uint64_t revision = 0;
+    uint64_t lamp_revision = 0;         // nodes that came, went or became (no) lamp
 
     int                              tx_depth = 0;
     std::string                      tx_name;

@@ -94,6 +94,7 @@ struct LightCache {
     SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
     uint64_t frame = 0;
+    uint64_t lamps = 0;                 // dai_doc_lamp_revision the lists were read at
 };
 
 // The .light file next to the scene, see game_baked_light.cpp.

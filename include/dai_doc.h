@@ -652,6 +652,9 @@ DAI_API const char *dai_doc_undo_name(const dai_doc *d);
 DAI_API const char *dai_doc_redo_name(const dai_doc *d);
 /* Bumps on every committed change - cheap "is this unsaved" check. */
 DAI_API uint64_t    dai_doc_revision(const dai_doc *d);
+/* Moves when nodes come or go and when one is switched on or off as a lamp: whoever
+ * keeps a list of the lamps reads it again then. */
+DAI_API uint64_t    dai_doc_lamp_revision(const dai_doc *d);
 
 /* ---- text format ------------------------------------------------------- */
 

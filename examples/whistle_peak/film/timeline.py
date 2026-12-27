@@ -2,8 +2,9 @@
 import films
 from film import blaze, camera, ride_shots, scenes, street, wall, wreck
 
+FPS = 30
 HEAD = """size 1920x1080
-fps 30
+fps %d
 tempo 96 4
 effects quality=ultra vignette=0.25
 """
@@ -103,11 +104,11 @@ def burning_lamps(nodes, shot):
     return text
 
 
-def film_text(project, sounds_too=True):
+def film_text(project, sounds_too=True, fps=FPS):
     nodes = {scene: films.scene_nodes(project, scene) for scene in (scenes.PARK, scenes.CRASH)}
     # Sounds stand before the first shot: inside a shot their times would count from its start.
     sounds = "".join("sound %s %g volume=%g\n" % sound for sound in SOUNDS) if sounds_too else ""
-    text, start = HEAD + (SOUNDTRACK if sounds_too else "") + sounds + "scene scenes/%s.daidalos\n" % scenes.PARK, 0.0
+    text, start = HEAD % fps + (SOUNDTRACK if sounds_too else "") + sounds + "scene scenes/%s.daidalos\n" % scenes.PARK, 0.0
     for name, scene, bars, lines, options in SHOTS:
         seconds = bars * BAR
         text += "shot %s %g %g scene=scenes/%s.daidalos %s%s\n" % (

@@ -242,6 +242,31 @@ def camera_checks(dai, check, project, out, png_samples):
     check(corner(dark) < corner(plain), "vignette= darkens the corners")
 
 
+LAMP_FILM = """
+size 64x36
+fps 10
+effects quality=low
+scene scenes/main.daidalos
+shot night 0 0.5
+  cam.eye 0,3,4
+  cam.target 0,0,0
+  env.exposure 1
+  CheckLamp.light.enabled ease=hold 0:0 0.2:1
+"""
+
+
+def lamp_checks(dai, check, project, out, png_samples):
+    """A lamp a film switches on shines in that picture, not at the next look for lamps."""
+    dai.ok("scene.add", project=project, name="CheckGround", size=[20, 0.2, 20], position=[0, -0.1, 0])
+    dai.ok("scene.add", project=project, name="CheckLamp", kind="light", position=[0, 1, 0], intensity=60, range=12,
+           props={"light.enabled": 0})
+    write(project, "lamp.film", LAMP_FILM)
+    made = os.path.join(out, "lamp")
+    dai.ok("film.render", project=project, film="lamp.film", out=made, samples=1)
+    bright = lambda number: sum(sum(p[:3]) for p in png_samples(os.path.join(made, "f%05d.png" % number))[2])
+    check(bright(3) > bright(1) * 1.1, "the lamp switched on at 0.2 s shines at 0.3 s: %d -> %d" % (bright(1), bright(3)))
+
+
 def film_checks(dai, check, tmp, png_samples):
     project, out = os.path.join(tmp, "Film"), os.path.join(tmp, "film-out")
     os.makedirs(out, exist_ok=True)
@@ -255,6 +280,9 @@ def film_checks(dai, check, tmp, png_samples):
     rebuild_checks(dai, check, project, out)
     music_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
+    lamps = os.path.join(tmp, "Lamps")
+    build(dai, lamps)
+    lamp_checks(dai, check, lamps, out, png_samples)
     recording_checks(dai, check, tmp, png_samples)
     title_checks(dai, check, tmp, project, png_samples)
 

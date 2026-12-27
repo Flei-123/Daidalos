@@ -83,6 +83,7 @@ bool is_descendant(const dai_doc *d, dai_node candidate, dai_node of) {
 
 void apply_record(dai_doc *d, dai_node id, bool exists, const dai_node_desc &rec) {
     structure_changed(d);
+    d->lamp_revision++;
     if (exists) {
         Node &n = d->nodes[id];
         n.d = rec;
@@ -313,6 +314,7 @@ const char *dai_doc_redo_name(const dai_doc *d) {
     return (d && !d->redo.empty()) ? d->redo.back().name.c_str() : "";
 }
 uint64_t dai_doc_revision(const dai_doc *d) { return d ? d->revision : 0; }
+uint64_t dai_doc_lamp_revision(const dai_doc *d) { return d ? d->lamp_revision : 0; }
 
 // ------------------------------------------------------------------ nodes
 
@@ -458,6 +460,7 @@ dai_result dai_doc_set(dai_doc *d, dai_node n, const dai_node_desc *desc) {
     fixed.name[DAI_NODE_NAME_MAX - 1] = 0;
     fixed.asset[sizeof(fixed.asset) - 1] = 0;
     if (fixed.parent != node->d.parent || std::strcmp(fixed.name, node->d.name) != 0) structure_changed(d);
+    if (fixed.light != node->d.light) d->lamp_revision++;
     node->d = fixed;
     bump_subtree(d, n);
     return DAI_OK;
