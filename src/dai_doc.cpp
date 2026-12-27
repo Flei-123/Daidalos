@@ -206,8 +206,8 @@ dai_node_desc dai_node_desc_default(void) {
     d.lights_sag = 0.3f;
     d.lights_spacing = 0.4f;
     d.lights_size = 0.05f;
-    d.lights_color = { 1.0f, 0.55f, 0.18f };
-    d.lights_brightness = 6.0f;
+    d.lights_color = { 1.0f, 0.42f, 0.1f };
+    d.lights_brightness = 2.4f;
     d.lights_lit = 1.0f;
     d.lights_lamps = 2;
     d.lights_range = 8.0f;

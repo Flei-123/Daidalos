@@ -20,17 +20,24 @@ const float BULB_TALL = 1.35f;              // a bulb is taller than wide
 const dai_vec3 WIRE_COLOR{ 0.02f, 0.02f, 0.02f };
 const dai_vec3 GLASS_COLOR{ 0.12f, 0.11f, 0.10f };
 
-// A drawn out octahedron: eight triangles read as a glowing bulb.
+// A six sided drop: round enough up close, 24 triangles a bulb.
 void add_bulb(MeshData &mesh, dai_vec3 at, float size) {
-    const dai_vec3 ways[4] = { { 1, 0, 0 }, { 0, 0, -1 }, { -1, 0, 0 }, { 0, 0, 1 } };
-    for (float up : { 1.0f, -1.0f })
-        for (int i = 0; i < 4; ++i) {
-            const dai_vec3 a = ways[i], b = ways[(i + 1) % 4], tip{ 0, up, 0 };
-            const auto put = [&](dai_vec3 d) {
-                return dai_vec3{ at.x + d.x * size, at.y + d.y * size * BULB_TALL, at.z + d.z * size };
-            };
-            if (up > 0) mesh.triangle(put(a), put(b), put(tip), a, b, tip);
-            else mesh.triangle(put(b), put(a), put(tip), b, a, tip);
+    const int SIDES = 6;
+    const float RINGS[][2] = { { 0, -BULB_TALL }, { 0.85f, -0.7f }, { 0.85f, 0.45f }, { 0.35f, BULB_TALL } };    // radius, height
+    const auto normal = [&](int ring, int side) {
+        const float a = side * 6.2831853f / SIDES, y = RINGS[ring][1] / BULB_TALL;
+        const float flat = std::sqrt(std::max(0.0f, 1 - y * y));
+        return dai_vec3{ flat * std::cos(a), y, flat * std::sin(a) };
+    };
+    const auto point = [&](int ring, int side) {
+        const float a = side * 6.2831853f / SIDES, r = RINGS[ring][0] * size;
+        return dai_vec3{ at.x + r * std::cos(a), at.y + RINGS[ring][1] * size, at.z + r * std::sin(a) };
+    };
+    for (int ring = 0; ring + 1 < 4; ++ring)
+        for (int i = 0; i < SIDES; ++i) {
+            if (ring > 0)
+                mesh.triangle(point(ring, i), point(ring + 1, i), point(ring, i + 1), normal(ring, i), normal(ring + 1, i), normal(ring, i + 1));
+            mesh.triangle(point(ring, i + 1), point(ring + 1, i), point(ring + 1, i + 1), normal(ring, i + 1), normal(ring + 1, i), normal(ring + 1, i + 1));
         }
 }
 
@@ -118,7 +125,7 @@ void add_lamps(dai_node node, const dai_node_desc &r, const WornMeshes &worn, do
         const dai_vec3 local = rotate(worn.rotation, worn.marks[(size_t)((i + 0.5f) * shining / count)]);
         const dai_vec3 at{ worn.position.x + local.x, worn.position.y + local.y, worn.position.z + local.z };
         // as bright together as the bulbs they stand for
-        const float power = r.lights_brightness * 0.08f * std::sqrt((float)shining / count) * breath_of(r, node + i, moment);
+        const float power = r.lights_brightness * 0.2f * std::sqrt((float)shining / count) * breath_of(r, node + i, moment);
         lamps->push_back(dai_light_point(at, r.lights_color, power, r.lights_range));
     }
 }
