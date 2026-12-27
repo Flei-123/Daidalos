@@ -5,7 +5,7 @@ from greybox import attach
 
 PARK, CRASH = "film_park", "film_crash"
 LOST_TV = (4.6, 0.24, 63.0)             # the one television that lies in the snow afterwards
-EDGE = (-5.5, 0.0, 47.0)                # beyond the reach of the firelight
+EDGE = (-9.5, 0.0, 53.5)                # beyond the reach of the firelight
 
 
 def build_park_scene(out):
