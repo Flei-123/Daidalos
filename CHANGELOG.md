@@ -13,6 +13,11 @@ notes (`tools/release/package.py`).
 - Charred wood with embers in its cracks as a property of a material (`charred`, `embers`).
 - Screens that show a camera, a thing or an interface live, also as a picture tube
   (`docs/SCREENS.md`).
+- Looks by name: `look=cinema`, `look=lamplight`, `look=plain`, and `warmth`, `tint` for single
+  steps (`docs/POSTFX.md`). Films wear `cinema` and focus on the subject of a shot by themselves;
+  `effects look=plain` gives the picture of before (`docs/FILM.md`).
+- Haze without a colour of its own takes the painted sky's in every direction (`docs/LAND.md`).
+- A still or a short part of a film renders without playing the sound of all of it first.
 
 ## 2026.12.26-1
 
