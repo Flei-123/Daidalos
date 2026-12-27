@@ -58,6 +58,15 @@ const Field kFields[] = {
     { "tint", nullptr, nullptr, &dai_effects::tint, -1.0f },
     { "lod_bias", nullptr, nullptr, &dai_effects::lod_bias },
 };
+struct Look { const char *name, *text; };
+// "cinema" suits any scene; "lamplight" is for warm lamps in a blue evening.
+const Look kLooks[] = {
+    { "plain", "" },
+    { "cinema", "contrast=0.08 grain=0.015 vignette=0.2 bloom_strength=1.3" },
+    { "lamplight", "warmth=0.35 contrast=0.12 saturation=-0.08 grain=0.03 vignette=0.25 bloom_strength=1.6" },
+};
+const uint32_t kLookCount = sizeof(kLooks) / sizeof(kLooks[0]);
+
 const float kMostRays = 64.0f;      // a picture must not keep the graphics card busy for seconds
 const uint32_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 
@@ -73,6 +82,18 @@ bool parse_number(const char *text, float lowest, float *out) {
     if (end == text || *end || !std::isfinite(v) || v < lowest) return false;
     *out = v;
     return true;
+}
+
+bool wear_look(const char *name, dai_effects *fx) {
+    for (const Look &look : kLooks) {
+        if (std::strcmp(look.name, name)) continue;
+        for (float dai_effects::*part : { &dai_effects::vignette, &dai_effects::grain, &dai_effects::aberration, &dai_effects::gamma,
+                                          &dai_effects::lift, &dai_effects::contrast, &dai_effects::saturation, &dai_effects::warmth,
+                                          &dai_effects::tint, &dai_effects::bloom_strength })
+            fx->*part = 0;
+        return dai_effects_parse(look.text, fx, nullptr, nullptr, 0) != 0;
+    }
+    return false;
 }
 
 void choose(int *mode, int automatic) {
@@ -138,6 +159,8 @@ int dai_effects_set(dai_effects *fx, const char *key, const char *value) {
 
 const char *dai_effects_key(uint32_t index) { return index < kFieldCount ? kFields[index].key : nullptr; }
 
+const char *dai_look_name(uint32_t index) { return index < kLookCount ? kLooks[index].name : nullptr; }
+
 int dai_quality_from_name(const char *name) { return name ? index_of(kQualityNames, name) : -1; }
 
 int dai_effects_parse(const char *text, dai_effects *fx, int *quality, char *err, size_t err_size) {
@@ -155,6 +178,9 @@ int dai_effects_parse(const char *text, dai_effects *fx, int *quality, char *err
             const int named = dai_quality_from_name(value.c_str());
             ok = named >= 0;
             if (ok) { level = named; parsed.enabled = 1; }
+        } else if (key == "look") {
+            ok = wear_look(value.c_str(), &parsed);
+            if (ok) parsed.enabled = 1;
         } else {
             ok = dai_effects_set(&parsed, key.c_str(), value.c_str()) != 0;
         }

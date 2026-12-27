@@ -47,6 +47,6 @@ def lamp_track(node, group):
     stumbles = STUMBLES.get(group, ())
     if not stumbles:
         return films.wake(node, wakes)
-    on, off, target = (1, 0, ".light.enabled") if "light" in node else ("bulb.daimat", "bulb_off.daimat", ".material")
+    target, on, off = films.switch(node)
     blinks = " ".join("%.2f:%s %.2f:%s" % (at, off, at + BLINK, on) for at in stumbles)
-    return "  %s%s ease=hold %s %s\n" % (node["name"], target, films.keys(wakes, on, off), blinks)
+    return "  %s ease=hold %s %s\n" % (target, films.keys(wakes, on, off), blinks)

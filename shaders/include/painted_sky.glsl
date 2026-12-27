@@ -4,18 +4,12 @@
 
 #include "gradient_noise.glsl"
 #include "heaped_clouds.glsl"
+#include "sky_gradient.glsl"
 
 const float CLOUD_BASE = 0.06;      // keeps the cloud layer finite at the horizon
 const float STREAKS = 3.2, FIELDS = 0.8, WARP = 0.9;       // clouds per unit of the layer
 const vec3 STREAK_SHAPE = vec3(0.42, 1.5, 1.0);
 const float STARS = 210.0, STAR_SIZE = 0.075;
-
-vec3 sky_gradient(vec4 stop[SKY_STOPS], float up) {
-    vec3 c = stop[0].rgb;
-    for (int i = 1; i < SKY_STOPS; ++i)
-        c = mix(c, stop[i].rgb, clamp((up - stop[i - 1].w) / max(stop[i].w - stop[i - 1].w, 1e-5), 0.0, 1.0));
-    return c;
-}
 
 // How much of the sky behind them the clouds cover.
 float cloud_cover(vec3 dir) {
@@ -46,9 +40,8 @@ float stars(vec3 dir) {
 }
 
 vec3 painted_sky(vec3 dir) {
-    float ahead = dot(normalize(dir.xz + vec2(1e-6, 0.0)), F.sky_glow.xz);
-    float glow = smoothstep(F.sky_glow.y, F.sky_glow.w, ahead);
-    vec3 air = mix(sky_gradient(F.sky_away, dir.y), sky_gradient(F.sky_sunward, dir.y), glow);
+    float glow = sky_glow(dir);
+    vec3 air = clear_sky(dir);
     if (F.cloud_shape.x <= 0.0 && F.sky_stars.x <= 0.0 && F.sky_stars.w <= 0.0) return air;
     vec4 heaps = heaped_clouds(dir);
     float cover = cloud_cover(dir) * mix(0.5, 1.0, glow);

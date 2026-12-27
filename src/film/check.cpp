@@ -73,13 +73,6 @@ float angle_between(dai_vec3 a, dai_vec3 b) {
     return std::acos(c) * 57.29578f;
 }
 
-std::string subject_of(const Shot &shot) {
-    if (!shot.subject.empty()) return shot.subject;
-    for (const Track &track : shot.tracks)
-        if (track.target == "cam.target" && track.keys[0].value.follows_node) return track.keys[0].value.word;
-    return "";
-}
-
 void judge_picture(const Film &film, const Shot &shot, double time, const Look &look, const daigame::Camera &camera,
                    Report &report) {
     if (look.mean < BLACK_MEAN) report.add("black", shot.name, time, "the picture is nearly black");

@@ -55,14 +55,22 @@ def keys(wakes, on, off):
     return " ".join("%.2f:%s" % (at, value) for at, value in [(0, off)] + [(wakes + d, on if lit else off) for d, lit in STUTTER])
 
 
-def wake(node, wakes):
+def switch(node):
+    """The property that switches a string, a lamp or a bulb, and what it says on and off."""
+    if "lights" in node:
+        return node["name"] + ".lights.lit", 1, 0
     if "light" in node:
-        return "  %s.light.enabled ease=hold %s\n" % (node["name"], keys(wakes, 1, 0))
-    return "  %s.material ease=hold %s\n" % (node["name"], keys(wakes, "bulb.daimat", "bulb_off.daimat"))
+        return node["name"] + ".light.enabled", 1, 0
+    return node["name"] + ".material", "bulb.daimat", "bulb_off.daimat"
+
+
+def wake(node, wakes):
+    target, on, off = switch(node)
+    return "  %s ease=hold %s\n" % (target, keys(wakes, on, off))
 
 
 def burn(node):
-    return "  %s %s\n" % ((node["name"] + ".light.enabled", 1) if "light" in node else (node["name"] + ".material", "bulb.daimat"))
+    return "  %s %s\n" % switch(node)[:2]
 
 
 def lamps(nodes):

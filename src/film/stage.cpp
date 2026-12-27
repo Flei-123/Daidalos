@@ -193,7 +193,7 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
     if (shot.footage) {
         if (shot_ != &shot && !start_take(shot, error)) return false;
         out->view = View{ scene_camera_, 0 };
-        out->effects = effects_text(shot, local, 0);
+        out->effects = effects_text(shot, local, out->view);
         return true;
     }
     const double length = tick_length();
@@ -209,7 +209,7 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
     apply(local);
     daigame::set_moment(simulated(local) - ticks_ * length);
     out->view = view_at(local);
-    out->effects = effects_text(shot, local, out->view.focus);
+    out->effects = effects_text(shot, local, out->view);
     return true;
 }
 
@@ -264,7 +264,7 @@ bool Stage::check_names(std::string *error, Span span) {
     for (const Shot &shot : film_.shots) {
         if (!span.meets(shot)) continue;
         if (!start_take(shot, error)) return false;
-        std::vector<std::string> texts{ effects_text(shot, 0, 0) };
+        std::vector<std::string> texts{ effects_text(shot, 0, View{}) };
         for (const Binding &b : bindings_) {
             if (b.kind == TargetKind::CLIP) {
                 for (const Key &key : b.track->keys)
@@ -280,7 +280,7 @@ bool Stage::check_names(std::string *error, Span span) {
         dai_effects effects{};
         int quality = DAI_QUALITY_MEDIUM;
         char why[256] = { 0 };
-        if (!dai_effects_parse(effects_text(shot, 0, 0).c_str(), &effects, &quality, why, sizeof(why))) {
+        if (!dai_effects_parse(effects_text(shot, 0, View{}).c_str(), &effects, &quality, why, sizeof(why))) {
             *error = "shot '" + shot.name + "': " + why;
             return false;
         }

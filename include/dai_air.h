@@ -19,7 +19,8 @@ typedef struct dai_air {
     float    haze;          /* per metre at height 0: a third of the light is left
                              * after 1 / haze metres. 0 = none                  */
     float    haze_height;   /* metres in which it falls to a third, 0 -> 1200   */
-    dai_vec3 haze_color;    /* linear radiance of haze that fills the view      */
+    dai_vec3 haze_color;    /* linear radiance of haze that fills the view.
+                             * 0,0,0 -> the painted sky behind it (dai_sky.h)   */
     dai_vec3 sunward_color; /* the same towards `sunward`, where dawn is        */
     dai_vec3 sunward;       /* 0,0,0 -> the haze has one colour                 */
 

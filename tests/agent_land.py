@@ -186,14 +186,23 @@ def picture_checks(dai, check, project, out, png_samples):
             check(not filecmp.cmp(before, shot("no_" + name, quality), shallow=False), "%s is seen" % name)
             dai.ok("scene.set", project=project, node=node, props={name: on})
     check(filecmp.cmp(whole, shot("again"), shallow=False), "switched on again it is the same picture")
-    shown = dai.ok("scene.inspect", project=project, detail=True)["nodes"]
-    before = next(n["props"] for n in shown if n["name"] == "Air")
-    kept = {name: before.get(name, [0, 0, 0]) for name in ("air.hazeColor", "air.sunwardColor")}
-    dai.ok("scene.set", project=project, node="Air", props={"air.hazeColor": [0.2, 0.2, 0.4], "air.sunwardColor": [1.5, 0.6, 0.2]})
-    horizon = shot("haze_named")
-    dai.ok("scene.set", project=project, node="Air", props={"air.hazeColor": [0, 0, 0], "air.sunwardColor": [0, 0, 0]})
-    check(filecmp.cmp(horizon, shot("haze_of_sky"), shallow=False), "haze without a colour takes the sky's at the horizon")
-    dai.ok("scene.set", project=project, node="Air", props=kept)
+    haze_checks(dai, check, project, shot, png_samples)
+
+
+def haze_checks(dai, check, project, shot, png_samples):
+    """Thick haze without a colour of its own: the far land fades into the sky behind it."""
+    def steps(name, colour):
+        dai.ok("scene.set", project=project, node="Air", props={"air.haze": 5, "air.hazeColor": colour})
+        _, height, seen = png_samples(shot(name))
+        width = len(seen) // ((height + 3) // 4)
+        rows = [seen[at:at + width] for at in range(0, len(seen), width)]
+        return max(abs(a - b) for above, below in zip(rows, rows[1:]) for p, q in zip(above, below) for a, b in zip(p[:3], q[:3]))
+    before = {"air.haze": 0.01, "air.hazeColor": [0.1, 0.2, 0.5]}
+    dai.ok("scene.set", project=project, node="Heaven", props={"sky.clouds": 0, "sky.heaps": 0})
+    own, sky = steps("haze_own", [0, 1, 0]), steps("haze_sky", [0, 0, 0])
+    check(own > 60 and sky < 20, "haze without a colour is the sky behind it: largest step %d, with a colour %d" % (sky, own))
+    dai.ok("scene.set", project=project, node="Heaven", props={"sky.clouds": 0.8, "sky.heaps": 0.5})
+    dai.ok("scene.set", project=project, node="Air", props=before)
 
 
 def film_checks(dai, check, project, out):

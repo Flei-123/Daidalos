@@ -139,7 +139,7 @@ the lake.
 |---|---|
 | `air.haze` | per metre: a third of the light is left after 1 / haze metres |
 | `air.hazeHeight` | metres in which it falls to a third, 0 = 1200 |
-| `air.hazeColor`, `air.sunwardColor`, `air.toward` | radiance of haze that fills the view, towards the dawn (0 = the same), and where that is (0 = the sun). No `air.hazeColor` = the colours of `sky.sunward` and `sky.away` at the horizon: best with a painted sky, other colours make mountains look like cardboard |
+| `air.hazeColor`, `air.sunwardColor`, `air.toward` | radiance of haze that fills the view, towards the dawn (0 = the same), and where that is (0 = the sun). No `air.hazeColor` = the colour of the painted sky behind it, which is nearly always best: with another one far mountains look like cardboard |
 | `air.banks`, `air.bankSize` | 0 = the ground fog is even .. 1 = in patches; metres from one to the next, 0 = 80 |
 | `air.drift` | `[x,0,z]` metres per second the banks wander |
 

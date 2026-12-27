@@ -139,8 +139,9 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
         camera.look = dai_vec3{ camera.look.x + b.x * shake * 1.5f, camera.look.y + b.y * shake * 1.5f,
                                 camera.look.z + b.z * shake * 1.5f };
     }
-    if (const Binding *focus = camera_value(bindings, "focus"))
-        view.focus = focus_metres(*focus, time, camera.eye, place);
+    const Binding *focus = camera_value(bindings, "focus");
+    view.focus_named = focus != nullptr;
+    if (focus) view.focus = focus_metres(*focus, time, camera.eye, place);
     return view;
 }
 
