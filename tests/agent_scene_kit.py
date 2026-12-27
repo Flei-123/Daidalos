@@ -63,6 +63,12 @@ def film_sound_checks(dai, check, project, out):
     dai.ok("film.render", project=project, film="chase.film", out=folder, samples=1)
     wav = os.path.join(folder, "audio.wav")
     check(os.path.exists(wav) and any(open(wav, "rb").read()[44:]), "a film mixes the touches of its shots by itself")
+    part = os.path.join(out, "heard_part")
+    os.makedirs(part, exist_ok=True)
+    dai.ok("film.render", project=project, film="chase.film", out=part, samples=1, **{"from": 0.5, "to": 0.7})
+    whole, slice_ = (open(path, "rb").read()[44:] for path in (wav, os.path.join(part, "audio.wav")))
+    begin = len(whole[:int(0.5 * 48000) * 4])
+    check(slice_ and whole[begin:begin + len(slice_)] == slice_, "a part of a film sounds like the same seconds of the whole")
 
 
 def lights_checks(dai, check, project, out, mean_colour):

@@ -38,6 +38,8 @@ void clear_poses();
 // How many seconds after its last tick the game is shown, for what runs on
 // between two ticks (water). Holds until the next call or take.
 void set_moment(double seconds);
+// Off: nothing lets go of particles, and a run costs a fraction. Answers what it was.
+bool switch_particles(bool on);
 // Where the film looks from; swarms with the target "camera" come there.
 void set_viewer(dai_vec3 eye);
 

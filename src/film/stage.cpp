@@ -11,6 +11,8 @@ namespace daifilm {
 
 // Metres at which a touch is half as loud as at the camera.
 static const float HALF_AS_LOUD_AT = 8.0f;
+// Seconds a touch may ring on into the shots after its own.
+static const double RINGS_ON = 4.0;
 namespace {
 
 double tick_length() {
@@ -27,6 +29,17 @@ std::string environment_of(const std::vector<Binding> &bindings) {
     }
     return "";
 }
+
+// A run nobody sees goes without particles: falling snow alone is most of its cost.
+class Unseen {
+public:
+    Unseen() : before_(daigame::switch_particles(false)) {}
+    ~Unseen() { daigame::switch_particles(before_); }
+    Unseen(const Unseen &) = delete;
+    Unseen &operator=(const Unseen &) = delete;
+private:
+    bool before_;
+};
 
 }  // namespace
 
@@ -79,6 +92,16 @@ bool Stage::start_following(const Shot &shot, std::string *error) {
     }
     if (probing_) return true;
     probing_ = true;
+    probe(shot, name);
+    const bool again = start_take(shot, error);
+    probing_ = false;
+    return again;
+}
+
+// Runs the take to its middle and keeps where the node is there.
+void Stage::probe(const Shot &shot, const std::string &name) {
+    const Unseen unseen;
+    float at[3] = { 0, 0, 0 };
     const long middle = (long)std::floor(simulated((shot.end - shot.start) * 0.5) / tick_length() + 1e-6);
     while (ticks_ < middle) {
         tick();
@@ -87,9 +110,6 @@ bool Stage::start_following(const Shot &shot, std::string *error) {
     node_place(name, at);
     anchor_ = { at[0], at[1], at[2] };
     anchor_heading_ = trail_.heading();
-    const bool again = start_take(shot, error);
-    probing_ = false;
-    return again;
 }
 
 Follow Stage::follow_at(double local) const {
@@ -202,6 +222,7 @@ void Stage::tick() {
 
 bool Stage::listen(const Shot &shot, std::vector<Sound> *out, std::string *error) {
     if (shot.footage) return true;
+    const Unseen unseen;
     if (!start_take(shot, error)) return false;
     daigame::take_heard();
     const double length = tick_length();
@@ -228,17 +249,20 @@ bool Stage::listen(const Shot &shot, std::vector<Sound> *out, std::string *error
     return true;
 }
 
-bool with_touch_sounds(const Film &film, Stage &stage, Film *out, std::string *error) {
+bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std::string *error) {
     *out = film;
+    span.from -= RINGS_ON;
     for (const Shot &shot : film.shots)
-        if (!stage.listen(shot, &out->sounds, error)) return false;
+        if (span.meets(shot) && !stage.listen(shot, &out->sounds, error)) return false;
     std::stable_sort(out->sounds.begin(), out->sounds.end(),
                      [](const Sound &a, const Sound &b) { return a.time < b.time; });
     return true;
 }
 
-bool Stage::check_names(std::string *error) {
+bool Stage::check_names(std::string *error, Span span) {
+    const Unseen unseen;
     for (const Shot &shot : film_.shots) {
+        if (!span.meets(shot)) continue;
         if (!start_take(shot, error)) return false;
         std::vector<std::string> texts{ effects_text(shot, 0, 0) };
         for (const Binding &b : bindings_) {
