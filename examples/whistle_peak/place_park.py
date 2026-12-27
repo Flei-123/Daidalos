@@ -56,7 +56,7 @@ def road_and_gate(park):
     park.pin(1, [9.2, 0.1, GATE + 0.7])
     park.lamp("BoothLamp", [6.9, 2.4, GATE + 2], 2.2, 4.5)
     dress_road(park, GATE)
-    park.litter("RoadLitter", [0, GATE + 1], [0, 62], 9, 0.5, seed=5)
+    park.litter("RoadLitter", [0, GATE + 1], [0, 62], 9, 0.76, seed=5)
     front_lights(park, GATE)
 
 

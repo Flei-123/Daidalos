@@ -18,7 +18,7 @@ const struct { dai_vec3 color; float roughness; } LOOKS[DIRT_LAYERS] = {
     { { 0.055f, 0.038f, 0.024f }, 0.55f },  // mud
     { { 0.020f, 0.018f, 0.016f }, 0.04f },  // puddle
     { { 0.028f, 0.022f, 0.018f }, 0.35f },  // tracks
-    { { 0.42f, 0.36f, 0.26f }, 0.85f },     // paper
+    { { 0.68f, 0.58f, 0.42f }, 0.85f },     // paper
     { { 0.07f, 0.045f, 0.025f }, 0.9f },    // twigs and clods
     { { 0.55f, 0.56f, 0.60f }, 0.95f },     // dirty snow
 };

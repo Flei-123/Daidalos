@@ -12,12 +12,13 @@
 namespace daigame {
 namespace {
 
-enum { WIRE, DEAD, LIT, PARTS = LIT + 2 };
+// DARK holds wire and unlit bulbs in one mesh: a draw call less for every string.
+enum { DARK, LIT, PARTS = LIT + 2 };
 static_assert(PARTS <= WornMeshes::PARTS, "too many parts");
 const int FLICKER_GROUPS = 2;
 const float WIRE_THICK = 0.008f;            // metres, half
 const float BULB_TALL = 1.35f;              // a bulb is taller than wide
-const dai_vec3 WIRE_COLOR{ 0.02f, 0.02f, 0.02f };
+const dai_vec3 DARK_COLOR{ 0.05f, 0.045f, 0.04f };
 const dai_vec3 GLASS_COLOR{ 0.12f, 0.11f, 0.10f };
 
 // A six sided drop: round enough up close, 24 triangles a bulb.
@@ -82,14 +83,14 @@ void build(dai_node node, const dai_node_desc &r, WornMeshes *worn) {
     const StringShape shape = string_shape(spec_of(r));
     MeshData parts[PARTS];
     for (const std::vector<dai_vec3> &wire : shape.wires)
-        for (size_t i = 0; i + 1 < wire.size(); ++i) add_wire(parts[WIRE], wire[i], wire[i + 1]);
+        for (size_t i = 0; i + 1 < wire.size(); ++i) add_wire(parts[DARK], wire[i], wire[i + 1]);
     const size_t lit = lit_count(r, shape.bulbs.size());
     const size_t groups = r.lights_flicker > 0 ? FLICKER_GROUPS : 1;       // a steady string is one draw less
     for (size_t i = 0; i < shape.bulbs.size(); ++i) {
         const bool dead = i >= lit || bulb_chance(node, (uint32_t)i) < r.lights_broken;
         dai_vec3 at = shape.bulbs[i];
         at.y -= r.lights_size * BULB_TALL;              // it hangs below the wire
-        add_bulb(parts[dead ? DEAD : LIT + (int)(i % groups)], at, r.lights_size);
+        add_bulb(parts[dead ? DARK : LIT + (int)(i % groups)], at, r.lights_size);
         if (!dead) worn->marks.push_back(at);
     }
     for (int i = 0; i < PARTS; ++i) worn->meshes[i] = parts[i].upload(state().renderer);
@@ -97,7 +98,7 @@ void build(dai_node node, const dai_node_desc &r, WornMeshes *worn) {
 
 dai_material_desc look_of(int part, const dai_node_desc &r, float breath) {
     dai_material_desc look = dai_material_desc_default();
-    look.base_color = part == WIRE ? WIRE_COLOR : GLASS_COLOR;
+    look.base_color = part == DARK ? DARK_COLOR : GLASS_COLOR;
     look.roughness = 0.4f;
     if (part < LIT) return look;
     const float glow = r.lights_brightness * breath;
