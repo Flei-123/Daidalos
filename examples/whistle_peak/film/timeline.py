@@ -6,7 +6,7 @@ FPS = 30
 HEAD = """size 1920x1080
 fps %d
 tempo 96 4
-effects quality=ultra vignette=0.25
+effects quality=ultra look=lamplight
 """
 SOUNDTRACK = """music music/whistle_peak_film.wav fade_out=1.5
 bank assets/audio/bank.json
@@ -16,8 +16,12 @@ BAR = 2.5                               # seconds at this tempo
 # into an ice rink: the shots that look over snow only get a little.
 WET = {"wall": 0.8, "street": 0.75, "break": 0.3, "impact": 0.8, "hit": 0.85, "fire": 0.25, "after": 0.25}
 
+# What is sharp: metres, or a node the camera stays with.
+FOCUS = {"wall": "@Wall1_1", "street": "9", "top": "30", "fire": "@LostTV", "after": "@LostTV"}
+
+
 def wall_shot(seconds):
-    return ("  cam.eye 0.5,1.25,45.8 0,1.4,44.2\n  cam.target 0,1.45,40\n  cam.lens 38\n  cam.focus @Wall1_1\n"
+    return ("  cam.eye 0.5,1.25,45.8 0,1.4,44.2\n  cam.target 0,1.45,40\n  cam.lens 38\n"
             "  Tilly.anim wave\n  env.exposure 0:0.7 1.2:1.2\n" + wall.wake_tracks(0.5, 0.11))
 
 
@@ -115,7 +119,7 @@ def film_text(project, sounds_too=True, fps=FPS):
         seconds = bars * BAR
         text += "shot %s %g %g scene=scenes/%s.daidalos %s%s\n" % (
             name, start, start + seconds, scene, options, " fade_in=0.8" if name == "wall" else "")
-        text += (lines(seconds) + "  cam.far 6000\n" + burning_lamps(nodes[scene], name) + rides.tracks(start, seconds)
+        text += (lines(seconds) + "  cam.far 6000\n  cam.focus %s\n" % FOCUS.get(name, "@Rider") + burning_lamps(nodes[scene], name) + rides.tracks(start, seconds)
                  + "  env.wet %g\n" % WET.get(name, 0))
         start += seconds
     return text

@@ -72,11 +72,18 @@ run over the whole film.
 | `<node>.anim` | a clip of a skinned model (`flap`); `anim_speed`, or `anim_time` to key its seconds |
 | `cam.eye/target` | position and look-at |
 | `cam.lens` / `cam.fov` | focal length in mm (full frame) / vertical degrees |
-| `cam.focus` | metres or `@Node`: that is sharp, the rest blurs |
+| `cam.focus` | metres or `@Node`: that is sharp, the rest blurs; 0 = all sharp. Without it the camera focuses on its subject, see "Look" |
 | `cam.orbit/angle/radius/height` | circle around a point |
 | `cam.shake`, `cam.shake_rate`, `cam.seed` | hand held, metres |
 | `cam.shift` | moves the picture up behind the lens, in halves of its height: a high horizon with upright walls |
 | `cam.roll`, `cam.near`, `cam.far` | tilt in degrees, clip planes (0.1 / 500) |
+
+**Look**: every film wears `look=cinema`: a little contrast, grain, vignette and bloom, and the
+camera focuses on the subject of the shot (`subject=`, else the node of `cam.target` or `cam.follow`)
+up to 25 m away. `effects look=lamplight` is for warm lamps in the night, `look=plain` shows the scene
+as it is with everything sharp; the line works for the film and inside a shot, and anything named beside it wins
+(`effects look=lamplight grain=0`). Recordings and footage start plain. The looks are listed in docs/POSTFX.md.
+Fog in the colour of the sky costs one line in the scene: `air.haze` without colours (docs/LAND.md).
 
 **Beats**: `pulse <target> <amount> <times | on <mark> | every=1beat> [decay= attack=]`
 adds to the value and fades away.

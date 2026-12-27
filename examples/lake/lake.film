@@ -4,7 +4,7 @@
 size 2580x1080
 fps 24
 scene scenes/lake.daidalos
-effects quality=ultra tone_curve=neutral vignette=0.16 grain=0.003
+effects look=plain quality=ultra tone_curve=neutral vignette=0.16 grain=0.003
 fx.saturation 0.06
 
 shot flight 0 12 fade_in=1.3 fade_out=0.6 to=0.6,0.95,1

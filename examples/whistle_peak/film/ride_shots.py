@@ -60,7 +60,7 @@ def eyes(seconds):
             + camera.keys("cam.target", seconds, lambda at: camera.beside(rider_at(front(at)) - 0.7, up=1.02), step=0.1)
             + ride_lights.lit_tracks(seconds, lambda at: camera.beside(rider_at(front(at)) - 2.0, right=1.3, up=2.0),
                                      lambda at: camera.beside(rider_at(front(at)) + 0.6, right=-1.2, up=2.1))
-            + "  cam.lens 46\n  cam.near 0.05\n  cam.focus @Rider\n  env.exposure 1.5\n")
+            + "  cam.lens 46\n  cam.near 0.05\n  env.exposure 1.5\n")
 
 
 def drop(seconds):

@@ -178,7 +178,7 @@ the same names:
 | `dai` / MCP | `effects="quality=ultra"` on `render.shot`, `render.sheet` and `perf`, for that call |
 
 In a running game the later row wins, field by field. `enabled=off` switches all
-of them off, a `quality` alone switches the level's effects on.
+of them off, a `look=` (docs/POSTFX.md) brings several at once, a `quality` alone switches the level's effects on.
 
 A frame, in order:
 

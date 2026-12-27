@@ -122,7 +122,14 @@ void check_names() {
                             sizeof(err)), "%s", err);
     CHECK(quality == DAI_QUALITY_HIGH && parsed.enabled && parsed.occlusion == DAI_OCCLUSION_SSAO &&
           parsed.depth_of_field == DAI_EFFECT_ON && parsed.focus_distance == 4.5f, "text read wrongly");
-    for (const char *bad : { "occlusion=lots", "bloom=1", "quality", "night_vision=dark" }) {
+    CHECK(dai_effects_parse("grain=0.5 look=lamplight vignette=0", &parsed, &quality, err, sizeof(err)), "%s", err);
+    CHECK(parsed.warmth > 0 && parsed.vignette == 0.0f && parsed.grain > 0 && parsed.grain < 0.5f,
+          "a look replaces what stands before it, what stands behind wins");
+    for (int i = 0; dai_look_name(i); ++i) {
+        const std::string text = std::string("look=") + dai_look_name(i);
+        CHECK(dai_effects_parse(text.c_str(), &parsed, &quality, err, sizeof(err)), "%s: %s", text.c_str(), err);
+    }
+    for (const char *bad : { "look=shiny", "occlusion=lots", "bloom=1", "quality", "night_vision=dark" }) {
         dai_effects before = parsed;
         CHECK(!dai_effects_parse(bad, &parsed, &quality, err, sizeof(err)) && err[0], "accepted '%s'", bad);
         CHECK(!std::memcmp(&before, &parsed, sizeof(before)), "'%s' changed something", bad);

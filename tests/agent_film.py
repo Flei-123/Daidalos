@@ -267,6 +267,33 @@ def lamp_checks(dai, check, project, out, png_samples):
     check(bright(3) > bright(1) * 1.1, "the lamp switched on at 0.2 s shines at 0.3 s: %d -> %d" % (bright(1), bright(3)))
 
 
+LOOK = """
+size 192x108
+fps 10
+scene scenes/main.daidalos
+{looks}
+shot near 0 0.1 subject=Box
+  cam.eye 0,1,4
+  cam.target 0,1,0
+{lines}
+"""
+
+
+def look_checks(dai, check, project, out):
+    """A film that says nothing wears a look and focuses on its subject; naming them gives the same or switches them off."""
+    def picture(name, looks="", lines=""):
+        write(project, "look.film", LOOK.format(looks=looks, lines=lines))
+        dai.ok("film.render", project=project, film="look.film", out=os.path.join(out, name), samples=1)
+        with open(os.path.join(out, name, "f00000.png"), "rb") as f:
+            return f.read()
+    silent, sharp = picture("look_silent"), picture("look_sharp", lines="  cam.focus 0")
+    plain = picture("look_plain", "effects look=plain")
+    check(silent == picture("look_named", "effects look=cinema"), "a film without a look wears cinema")
+    check(silent != sharp, "the camera focuses on the subject; cam.focus 0 makes all sharp")
+    check(plain not in (silent, sharp), "look=plain shows the scene as it is")
+    check(plain == picture("look_back", "effects look=lamplight", "  effects look=plain"), "the look of a shot replaces the film's")
+
+
 def film_checks(dai, check, tmp, png_samples):
     project, out = os.path.join(tmp, "Film"), os.path.join(tmp, "film-out")
     os.makedirs(out, exist_ok=True)
@@ -280,6 +307,7 @@ def film_checks(dai, check, tmp, png_samples):
     rebuild_checks(dai, check, project, out)
     music_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
+    look_checks(dai, check, project, out)
     lamps = os.path.join(tmp, "Lamps")
     build(dai, lamps)
     lamp_checks(dai, check, lamps, out, png_samples)
