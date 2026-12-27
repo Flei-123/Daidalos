@@ -56,6 +56,15 @@ def touch_checks(dai, check, project):
     dai.ok("scene.set", node="Crate", props={"touch.sound": 1, "touch.effect": 1}, **scene)
 
 
+def walking_checks(dai, check, project):
+    scene = new_scene(dai, project, "walk", "ambient=1")
+    add_crate(dai, scene, name="Walker", height=0.31)
+    dai.ok("script.write", path="walker.js", source="function frame() { self.velocity = [2, 0, 0]; }\n",
+           attach="Walker", **scene)
+    scrapes = [e for e in events(dai, scene, 120, "touch") if not e["a"].endswith("_hit")]
+    check(not scrapes, "a figure its script walks does not scrape: %d" % len(scrapes))
+
+
 def film_sound_checks(dai, check, project, out):
     dai.ok("sound.build", project=project, name="touch_metal_hit", template="impact")
     folder = os.path.join(out, "heard")
@@ -142,6 +151,7 @@ def scene_kit_checks(dai, check, tmp, mean_colour):
     os.makedirs(out, exist_ok=True)
     dai.ok("project.create", path=project)
     touch_checks(dai, check, project)
+    walking_checks(dai, check, project)
     camera_checks(dai, check, project, out, mean_colour)
     film_sound_checks(dai, check, project, out)
     lights_checks(dai, check, project, out, mean_colour)

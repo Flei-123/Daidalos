@@ -48,10 +48,13 @@ struct TouchPair {
 struct TouchMemory {
     std::map<std::pair<dai_body, dai_body>, TouchPair> pairs;
     std::map<dai_body, BodyMotion> motion;
+    std::map<dai_body, uint64_t> steered;       // tick + 1 a script last set its velocity
     float budget = 0;               // touches that may still be reported
     uint32_t bursts = 0;            // made so far, seeds their dice
 };
 
+// A body its script keeps moving is a figure walking, not a thing being dragged.
+void note_steered(dai_body body);
 std::vector<Touch> sense_touches();             // of the tick just simulated
 void sound_touches(const std::vector<Touch> &touches);
 void burst_touches(const std::vector<Touch> &touches);

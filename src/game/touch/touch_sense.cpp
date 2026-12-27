@@ -21,6 +21,7 @@ const uint64_t AGAIN_TICKS = 6;        // between two hits of one pair
 const uint64_t DRAG_TICKS = 12;        // between two slide or roll sounds of one pair
 const float BUDGET_PER_TICK = 0.6f;    // about 36 touches a second for the whole scene
 const float BUDGET_MOST = 6.0f;
+const uint64_t STEER_TICKS = 3;        // one write is a throw, writes that keep coming are steering
 
 dai_vec3 minus(dai_vec3 a, dai_vec3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 dai_vec3 plus(dai_vec3 a, dai_vec3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
@@ -81,6 +82,18 @@ bool rolls(const Side &s, dai_vec3 point) {
     return speed > ROLL_SPEED && length(s.motion.angular) > 1.0f && length(s.velocity_at(point)) < ROLL_SLIP * speed;
 }
 
+bool steered(dai_body body, uint64_t now) {
+    const auto &all = state().run.touch.steered;
+    const auto found = all.find(body);
+    return found != all.end() && now - found->second < STEER_TICKS;
+}
+
+// Figures scrape along the floor all the time and bump into each other: that is their scripts' sound.
+bool walking(const dai_contact &c, TouchKind kind, uint64_t now) {
+    const bool a = steered(c.a, now), b = steered(c.b, now);
+    return kind == TouchKind::HIT ? a && b : a || b;
+}
+
 // false: nothing to notice.
 bool judge(const dai_contact &c, const Bodies &bodies, TouchPair *pair, uint64_t now, Touch *t) {
     const bool fresh = !pair->seen || now - pair->seen > APART_TICKS;
@@ -105,6 +118,7 @@ bool judge(const dai_contact &c, const Bodies &bodies, TouchPair *pair, uint64_t
     } else {
         return false;
     }
+    if (walking(c, t->kind, now)) return false;
     t->a = a.node;
     t->b = b.node;
     t->point = c.point;
@@ -184,6 +198,8 @@ std::vector<Touch> sense_touches() {
     remember_motion(bodies);
     return out;
 }
+
+void note_steered(dai_body body) { state().run.touch.steered[body] = run_tick() + 1; }
 
 void update_touches() {
     const std::vector<Touch> touches = sense_touches();

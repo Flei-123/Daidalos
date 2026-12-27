@@ -37,4 +37,7 @@ from the camera.
 0.6 m/s or more; one pair sounds at most every 6 ticks (dragging every 12); the
 whole scene about 36 a second, the strongest first.
 
+A figure its script keeps moving (walking, chasing) neither scrapes nor thuds into another figure:
+its steps and blows are the script's sounds. A body set in motion once is a thing again.
+
 Code: `src/game/touch/`. Test: `tests/agent_scene_kit.py`.

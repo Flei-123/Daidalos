@@ -1,6 +1,7 @@
 // input.* and body.* for behaviours. Keys come from the window, from the
 // scripted input of the agent tool, or both.
 #include "game_state.hpp"
+#include "touch/touch.hpp"
 
 #include <cstring>
 #include "key_names.hpp"
@@ -46,6 +47,7 @@ static void sp_set_vel(double id, const double *xyz, void *) {
     dai_body_get_velocity(state().world, b, &l, &a);        // keep the spin
     dai_body_set_velocity(state().world, b,
                           dai_vec3{ (float)xyz[0], (float)xyz[1], (float)xyz[2] }, a);
+    note_steered(b);
 }
 
 static void sp_impulse(double id, const double *xyz, void *) {
