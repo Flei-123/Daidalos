@@ -184,7 +184,7 @@ std::vector<Touch> sense_touches() {
     const uint64_t now = run_tick() + 1;
     const Bodies bodies;
     for (const dai_contact &c : contacts) {
-        TouchPair &pair = memory.pairs[{ c.a, c.b }];
+        TouchPair &pair = memory.pairs[std::minmax(c.a, c.b)];     // one landing may name them either way round
         Touch t;
         if (!judge(c, bodies, &pair, now, &t)) continue;
         allow(&t);
