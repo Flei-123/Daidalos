@@ -92,12 +92,14 @@ typedef struct dai_effects {
     int   tone_curve;          /* dai_tone_curve                               */
     float night_vision;        /* 0..1, dark parts lose colour and turn blue   */
 
-    /* Colour grade of the finished picture (dai_postfx). All four are changes:
+    /* Colour grade of the finished picture (dai_postfx). All are changes:
      * 0 leaves the picture alone, negative values go the other way. */
     float gamma;               /* -0.9..3, midtones: brightness to 1/(1+gamma) */
     float lift;                /* -1..1, raises or sinks the blacks            */
     float contrast;            /* -1..3, spread around the middle grey         */
     float saturation;          /* -1..3, -1 is black and white                 */
+    float warmth;              /* -1..1, lamplight above 0, moonlight below    */
+    float tint;                /* -1..1, magenta above 0, green below          */
 
     float lod_bias;            /* 0 -> 1, times dai_render_lod_bias(): half of it
                                 * keeps every level of detail twice as far     */

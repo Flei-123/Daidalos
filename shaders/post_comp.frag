@@ -16,6 +16,7 @@ layout(push_constant) uniform Push {
     vec4 p1;   // x = scanlines, y = frame_index (as float), z = gamma, w = lift
     vec4 p2;   // xyz = flash colour, w = flash amount
     vec4 p3;   // xy = 1/width, 1/height of the destination, z = contrast, w = saturation
+    vec4 p4;   // rgb = white balance, 1 = none
 } P;
 
 // Deterministic hash. The engine's whole contract is
@@ -37,7 +38,7 @@ float hash12(vec2 p) {
 // The grade on display colours; every value is a change and 0 does nothing
 // (include/dai_effects.h). The gamma floor keeps the exponent finite.
 vec3 graded(vec3 c) {
-    c = pow(max(c, 0.0), vec3(1.0 / max(1.0 + P.p1.z, 0.1)));
+    c = pow(max(c * P.p4.rgb, 0.0), vec3(1.0 / max(1.0 + P.p1.z, 0.1)));
     c += P.p1.w * (1.0 - c);
     c = (c - 0.5) * (1.0 + P.p3.z) + 0.5;
     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -84,7 +85,7 @@ void main() {
     color += P.p2.rgb * P.p2.w;
 
     // before the lens and the sensor: the grade develops the scene, not the grain
-    if (P.p1.zw != vec2(0.0) || P.p3.zw != vec2(0.0)) color = graded(color);
+    if (P.p1.zw != vec2(0.0) || P.p3.zw != vec2(0.0) || P.p4.rgb != vec3(1.0)) color = graded(color);
 
     // ---- vignette ---------------------------------------------------------
     // smoothstep from the middle outwards. The inner edge sits at 0.35 so the

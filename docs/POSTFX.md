@@ -33,10 +33,11 @@ effects quality=high vignette=0.35 grain=0.02 aberration=0.003
 effects gamma=0.24 contrast=0.12 saturation=0.05 lift=0.02
 ```
 
-The four grade values are changes, 0 leaves the picture alone: `gamma` moves the
+The grade values are changes, 0 leaves the picture alone: `gamma` moves the
 midtones (brightness to `1/(1+gamma)`), `lift` the blacks, `contrast` the spread
-around middle grey, `saturation` the colour (`-1` is black and white). Negative
-values go the other way.
+around middle grey, `saturation` the colour (`-1` is black and white), `warmth` the white point
+(`1` is late sun, `-1` moonlight) and `tint` what is left of it (magenta above 0,
+green below). The last two keep the brightness of a grey. Negative values go the other way.
 
 A running game merges them with what a script asked for (`hud` flash,
 scanlines) and seeds the grain from the tick, so a replay grains alike.
@@ -208,5 +209,5 @@ it on, and the picture waiting to be presented is still the processed one.
 
 - **The glow of bright light, depth of field, occlusion, antialiasing.** They need
   linear light, depth or earlier frames: `docs/RENDERING.md`, `include/dai_effects.h`.
-- **No colour grading, no lens flare, no dirt mask.** The last two need an
-  authored texture; the chain needs no assets.
+- **No lens flare, no dirt mask.** They need an authored texture; the chain needs
+  no assets.

@@ -18,6 +18,7 @@
 #include "daidalos.h"
 #include "dai_render.h"
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -460,6 +461,19 @@ int main(int argc, char **argv) {
         const Frame lifted = graded(0, 0.2f, 0, 0);
         CHECK(lifted.at(2, 2)[0] >= 50 && lifted.at(2, 2)[0] <= 52, "[8d] lift raises black: %d", lifted.at(2, 2)[0]);
         const Frame flat = graded(0, 0, -1, 0);
+        const auto balanced = [&](float warmth, float tint) {
+            dai_postfx fx = base_fx();
+            fx.warmth = warmth; fx.tint = tint;
+            dai_render_postfx(r, &fx);
+            dai_render_frame(r, &orange, 1);
+            const Frame frame = grab(r);
+            const uint8_t *q = frame.at(320, 180);
+            return std::array<int, 3>{ q[0], q[1], q[2] };
+        };
+        const auto none = balanced(0, 0), warm = balanced(1, 0), cold = balanced(-1, 0), green = balanced(0, -1);
+        CHECK(warm[0] * none[2] > none[0] * warm[2] && cold[0] * none[2] < none[0] * cold[2],
+              "[8f] warmth moves red against blue: %d/%d, %d/%d, %d/%d", cold[0], cold[2], none[0], none[2], warm[0], warm[2]);
+        CHECK(green[1] > none[1] && green[0] < none[0], "[8g] a tint below 0 is green: %d %d", none[1], green[1]);
         CHECK(flat.at(2, 2)[0] >= 127 && flat.at(320, 180)[0] <= 128, "[8e] contrast -1 is middle grey: %d %d",
               flat.at(2, 2)[0], flat.at(320, 180)[0]);
         dai_render_postfx(r, nullptr);
