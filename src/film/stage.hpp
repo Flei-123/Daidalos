@@ -44,7 +44,8 @@ private:
     bool start_take(const Shot &shot, std::string *error);
     void apply(double local);
     void write_properties(double local, bool transforms);
-    std::string effects_text(const Shot &shot, double local, float focus) const;
+    std::string effects_text(const Shot &shot, double local, const View &view) const;
+    std::string subject_focus(const Shot &shot, dai_vec3 eye) const;
     void write_environment(double local);
     double simulated(double local) const;
     void tick();
@@ -67,6 +68,9 @@ private:
 };
 
 // `film` plus what its shots make heard by themselves, for the mix.
+// The node a shot is about: subject=, else what cam.target or cam.follow names. "" for none.
+std::string subject_of(const Shot &shot);
+
 bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std::string *error);
 
 // Where a node stands right now, for "@Node".

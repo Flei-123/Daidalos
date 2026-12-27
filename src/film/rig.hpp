@@ -14,6 +14,7 @@ namespace daifilm {
 struct View {
     daigame::Camera camera;
     float focus = 0;                // metres that are sharp, 0 = no depth of field
+    bool focus_named = false;       // the shot has a cam.focus
 };
 
 // What the shot does not say comes from `fallback` (the scene's own camera).

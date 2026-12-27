@@ -7,6 +7,7 @@
 
 #include "gradient_noise.glsl"
 #include "noise.glsl"
+#include "sky_gradient.glsl"
 
 layout(constant_id = 12) const bool AIR = false;    // set per pipeline, see ScenePassBits
 
@@ -69,6 +70,14 @@ vec3 view_begins(vec3 seen) {
     return below <= 0.0 ? F.cam_pos.xyz : mix(F.cam_pos.xyz, seen, clamp(below / max(seen.y - F.cam_pos.y, 1e-4), 0.0, 1.0));
 }
 
+// Haze without a colour of its own (marked by a cosine no direction has) is the sky
+// behind it: with any other, mountains far away stand before the sky like cardboard.
+vec3 haze_color(vec3 dir) {
+    if (F.haze_from.w > 1.0) return clear_sky(dir);
+    float ahead = dot(dir, F.haze_from.xyz);
+    return mix(F.haze.rgb, F.haze_sunward.rgb, clamp((ahead - F.haze_from.w) / (0.995 - F.haze_from.w), 0.0, 1.0));
+}
+
 // What `metres` of air leave of the light from behind them, and what they add.
 struct Air { float clear; vec3 glow; };
 
@@ -77,8 +86,7 @@ Air air_between(vec3 from, vec3 dir, float metres) {
     float mist = even * even + ground_fog_depth(from, dir, metres);
     if (!AIR) return Air(exp(-mist), F.fog_color.rgb * (1.0 - exp(-mist)));
     float haze = F.haze.w * layer_depth(from.y, dir.y, metres, F.haze_sunward.w);
-    float ahead = dot(dir, F.haze_from.xyz);
-    vec3 color = mix(F.haze.rgb, F.haze_sunward.rgb, clamp((ahead - F.haze_from.w) / (0.995 - F.haze_from.w), 0.0, 1.0));
+    vec3 color = haze > 0.0 ? haze_color(dir) : vec3(0.0);
     float all = mist + haze, clear = exp(-all);
     // both lie along the whole way, so each gives its share of the light
     return Air(clear, (F.fog_color.rgb * mist + color * haze) * ((1.0 - clear) / max(all, 1e-6)));

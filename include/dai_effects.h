@@ -125,6 +125,11 @@ DAI_API const char *dai_effects_key(uint32_t index);
 DAI_API int dai_effects_parse(const char *text, dai_effects *fx, int *quality,
                               char *err, size_t err_size);
 
+/* A look is a name for grade, grain, vignette and glow that belong together:
+ * "look=lamplight" in dai_effects_parse() replaces all of them, and what the text
+ * names after it changes single ones. NULL past the end. */
+DAI_API const char *dai_look_name(uint32_t index);
+
 /* "low", "medium", "high", "ultra" -> dai_quality, -1 when unknown. */
 DAI_API int dai_quality_from_name(const char *name);
 

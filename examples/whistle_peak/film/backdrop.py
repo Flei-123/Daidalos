@@ -5,7 +5,7 @@ import math
 
 import coaster
 import place_park
-from greybox import Place
+from greybox import Place, attach
 from surroundings import LAKE_SCENE, PARK_SNOWFALL, add_lake, add_surroundings
 
 # Garlands the game does not have: the film's square and street shine more.
@@ -26,9 +26,16 @@ def add_tent(place):
         place.bulbs("FilmTent%d" % i, [x, TENT_TOP, z], rim, lamp=4 if i % 2 else 0)
 
 
+class FilmPlace(Place):
+    """Its lamps burn from the start: the film keys them, and light.bake sees them lit."""
+
+    def mark(self, name, position, script=None):
+        super().mark(name, position, attach("lamps.js", always="true") if script and script.startswith("lamps.js") else script)
+
+
 def film_set(out, name, gap=None):
     """A new film scene `name`; `gap` breaks the coaster's rails between two samples of its line."""
-    place = Place(out, "scenes/%s.daidalos" % name)
+    place = FilmPlace(out, "scenes/%s.daidalos" % name)
     place_park.buildings(place)
     place.screen_star()
     place.daylight("valley")
