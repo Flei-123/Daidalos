@@ -9,12 +9,12 @@ def noise(duration, cutoff, kind="highpass", decay=None, mix=0.2, gain=0, attack
 
 
 RECIPES = {"chain": noise(2.4, 900, "bandpass", sustain=0.7, gain=-10),
-           "sparks": noise(2.0, 5000, sustain=0.5, gain=-6),
+           "sparks": noise(2.0, 3200, "bandpass", sustain=0.5, gain=-12),
            "fire": noise(2.6, 700, "lowpass", sustain=0.8, gain=-8, attack=0.4)}
 TEMPLATES = {"rush": {"template": "whoosh", "length": 2.5, "size": 2},
              "snap": {"template": "impact", "size": 1.2, "tone": 0.9},
-             "crash": {"template": "impact", "size": 3, "tone": 0.3},
-             "thud": {"template": "impact", "size": 2, "tone": 0.1}}
+             "crash": {"template": "impact", "size": 2.4, "tone": 0.4},
+             "thud": {"template": "impact", "size": 1.4, "tone": 0.2}}
 
 
 def add_sounds(place):

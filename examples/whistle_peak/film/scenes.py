@@ -1,5 +1,5 @@
 """The two scenes of the film: the park with the train on its rails, and the night it leaves them."""
-from film import blaze, shore, train, wall, wreck
+from film import blaze, ride_lights, shore, street, train, wall, wreck
 from film.backdrop import film_set
 from greybox import attach
 
@@ -14,6 +14,8 @@ def build_park_scene(out):
     train.add_cars(place, 30.0)
     train.add_rider(place)
     wall.add_wall(place)
+    street.add_weather(place)
+    ride_lights.add_ride_lights(place)
     return place
 
 
