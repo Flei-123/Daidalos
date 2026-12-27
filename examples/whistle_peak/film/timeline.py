@@ -45,7 +45,7 @@ def sparks_off():
 
 
 def break_shot(seconds):
-    return ("  cam.eye 2,12.5,54 1,11,53\n  cam.target @Car0 @Car1\n  cam.lens 32\n"
+    return ("  cam.eye 2,12.5,54 1,11,53\n  cam.target @Car0Model @Car1Model\n  cam.lens 27\n"
             "  cam.shake 0.05\n  cam.shake_rate 12\n  Rider.screen.brightness 1.5\n  Tilly.anim startled\n")
 
 
