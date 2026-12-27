@@ -103,8 +103,15 @@ bool sky_files(Asset &asset, Installed *out, std::vector<File> *files, std::stri
     return true;
 }
 
+bool sound_files(Asset &asset, std::vector<File> *files, std::string *why) {
+    if (asset.maps.size() != 1) return fail(why, asset.id + " came without its clip");
+    files->push_back({ asset.id + ".wav", std::move(asset.maps[0].file) });
+    return true;
+}
+
 bool files_of(Asset &asset, const Order &order, Installed *out, std::vector<File> *files, std::string *why) {
     if (asset.kind == Kind::SKY) return sky_files(asset, out, files, why);
+    if (asset.kind == Kind::SOUND) return sound_files(asset, files, why);
     if (asset.kind == Kind::MODEL) return make_model(asset, order.triangles, files, &out->models, &out->warnings, why);
     return surface_files(asset, order, out, files, why);
 }

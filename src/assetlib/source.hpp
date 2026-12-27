@@ -17,13 +17,15 @@ using Bytes = std::vector<uint8_t>;
 using Fetch = std::function<bool(const std::string &url, Bytes *body, std::string *why)>;
 Fetch net_fetch();
 
-enum class Kind { SURFACE, SKY, MODEL };
+enum class Kind { SURFACE, SKY, MODEL, SOUND };
 const char *kind_name(Kind kind);
 bool kind_from(const std::string &name, Kind *kind);
+/* One bit per kind, for what a source offers. */
+constexpr unsigned offer(Kind kind) { return 1u << (unsigned)kind; }
 
-/* What a downloaded picture is for. ORM is occlusion, roughness and metallic in
+/* What a downloaded file is for. ORM is occlusion, roughness and metallic in
  * red, green and blue, as the engine wants it. */
-enum class Role { COLOR, NORMAL, ORM, OCCLUSION, ROUGHNESS, METALLIC, HEIGHT, SKY };
+enum class Role { COLOR, NORMAL, ORM, OCCLUSION, ROUGHNESS, METALLIC, HEIGHT, SKY, SOUND };
 
 struct Map { Role role; Bytes file; };
 
@@ -52,7 +54,7 @@ struct Hit { std::string id, name; };
 struct Source {
     const char *name, *title, *home;
     const char *licence, *licence_url;     /* read on the source's own page */
-    bool skies, models;                    /* next to surfaces: what this engine can read of them */
+    unsigned kinds;                        /* offer() bits: what this engine can read of them */
     bool (*search)(Kind kind, const std::string &words, size_t limit, const Fetch &fetch, std::vector<Hit> *hits,
                    std::string *why);
     bool (*download)(const Request &request, const Fetch &fetch, Asset *asset, std::string *why);
@@ -63,7 +65,7 @@ bool offers(const Source &source, Kind kind);
 const std::vector<Source> &sources();
 const Source *find_source(const std::string &name);
 
-extern const Source POLY_HAVEN, AMBIENT_CG;
+extern const Source POLY_HAVEN, AMBIENT_CG, FSD50K;
 
 /* An id becomes part of a URL and of a path, so it is letters, digits, - and _. */
 bool id_is_valid(const std::string &id);

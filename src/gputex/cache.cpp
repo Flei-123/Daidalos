@@ -1,5 +1,6 @@
 #include "cache.hpp"
 
+#include "../dai_cache_dir.hpp"
 #include "../dai_file.hpp"
 #include "compress.hpp"
 #include "ktx2.hpp"
@@ -19,11 +20,6 @@ namespace fs = std::filesystem;
 
 /* Beyond the limit the files unused for longest go, down to the target. */
 const uint64_t SIZE_LIMIT = 2048ull << 20, SIZE_TARGET = 1024ull << 20;
-
-std::string env(const char *name) {
-    const char *value = std::getenv(name);
-    return value ? value : "";
-}
 
 fs::path file_of(const std::string &key) { return fs::path(cache_dir()) / (key + ".ktx2"); }
 
@@ -52,15 +48,9 @@ void trim() {
 } // namespace
 
 std::string cache_dir() {
-    const std::string chosen = env("DAI_TEXTURE_CACHE");
+    const std::string chosen = daicache::env("DAI_TEXTURE_CACHE");
     if (!chosen.empty()) return chosen == "off" ? "" : chosen;
-#ifdef _WIN32
-    const std::string base = env("LOCALAPPDATA");
-#else
-    const std::string home = env("HOME"), xdg = env("XDG_CACHE_HOME");
-    const std::string base = !xdg.empty() ? xdg : home.empty() ? "" : home + "/.cache";
-#endif
-    return base.empty() ? "" : base + "/daidalos/textures";
+    return daicache::user_dir("textures");
 }
 
 std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose) {

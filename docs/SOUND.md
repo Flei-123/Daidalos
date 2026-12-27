@@ -95,6 +95,21 @@ middle, clipping, `wrong_notes`, a file shorter than the score.
 
 ## Effects
 
+**Recordings first.** Synthesized noise and sines are heard as exactly that: a
+chain, a fire or a whistle made of them sounds like a test tone. For anything
+that exists in the real world take a recording (`asset.search source=fsd50k`,
+CC0) or an instrument of the music library, and cut it with a `sample` layer:
+
+```
+dai asset.search source=fsd50k words="rusty gate"
+dai asset.import source=fsd50k id=394673 project=game
+dai sound.build  project=game name=gate recipe='{"duration": 2.5, "layers": [
+  {"source": "sample", "file": "game/assets/library/fsd50k/394673/394673.wav",
+   "start": 0.0, "length": 2.5}]}'
+```
+
+Templates and synth layers are for placeholders and for things nobody can record.
+
 ```
 dai sound.build project=game name=door_open template=door seed=3 variations=4
 dai sound.templates template=impact size=2          # the recipe, ready to edit

@@ -1,6 +1,6 @@
-# Free surfaces, skies and models
+# Free surfaces, skies, models and sounds
 
-Photographed materials, HDR skies and finished models from the net, for commands and agents:
+Photographed materials, HDR skies, finished models and recorded sounds from the net, for commands and agents:
 
 ```
 build/dai asset.sources
@@ -10,6 +10,8 @@ build/dai asset.search  source=polyhaven kind=sky words="night street"
 build/dai asset.import  source=polyhaven id=potsdamer_platz project=MyGame
 build/dai asset.search  source=polyhaven kind=model words="armchair"
 build/dai asset.import  source=polyhaven id=ArmChair_01 resolution=2 project=MyGame
+build/dai asset.search  source=fsd50k words="chain ratchet"
+build/dai asset.import  source=fsd50k id=171510 project=MyGame
 build/dai asset.licences project=MyGame
 build/dai asset.restore  project=MyGame
 ```
@@ -20,12 +22,17 @@ build/dai asset.restore  project=MyGame
 |---|---|---|
 | `polyhaven` (Poly Haven) | surfaces, skies, models | CC0 1.0, https://polyhaven.com/license |
 | `ambientcg` (ambientCG) | surfaces | CC0 1.0, https://docs.ambientcg.com/license/ |
+| `fsd50k` (FSD50K, clips from Freesound) | sounds | CC0 clips only, per clip, https://zenodo.org/records/4060432 |
 
 CC0: free for any use, also commercial, credit not required. Poly Haven asks
 programs that use its API to name themselves and to show users where the assets
 come from; the engine does the first, answers and the licence list the second.
 
 ambientCG's skies are OpenEXR, which the engine does not read.
+
+FSD50K's 51,000 clips carry the licence their uploader chose; the others are never
+offered. Index and clips are fetched from a copy pinned to one commit and kept in the
+user cache (`~/.cache/daidalos/library`), so they are downloaded once.
 
 ## What lands in the project
 
@@ -38,6 +45,7 @@ ambientCG's skies are OpenEXR, which the engine does not read.
 | `<id>.daimat` | the material, projected in the world at its real size (`docs/MATERIALS.md`) |
 | `<id>.daitex` | only with `graph=true`: the same surface for model recipes (`"texture": ".../<id>.daitex"`, `docs/MODELLING.md`) and other graphs |
 | `<id>.hdr` | a sky |
+| `<id>.wav` | a sound, for a `sample` layer of `sound.build` (`docs/SOUND.md`) |
 | `<id>.glb` | a model with its pictures and levels of detail; a collection gives `<id>_a.glb`, `<id>_b.glb`, ... |
 
 `tile_m` is what the source says one repeat covers. Where it says nothing the

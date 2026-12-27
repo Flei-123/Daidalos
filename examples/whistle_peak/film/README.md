@@ -14,6 +14,7 @@ Entry: `../build_film.py`, which builds the park first and adds two scenes of it
   lamps that travel with the close looks at the train.
 - `wreck.py` the crash. Only the start is given (`scripts/film_throw.js`), physics does the rest.
 - `timeline.py`, `ride_shots.py`, `camera.py` the film file.
-- `sounds.py`, `whistle_peak_film.score` effects and music.
+- `sounds.py`, `whistle_peak_film.score` effects (cut from CC0 recordings, see
+  `../recordings.py`) and music. No synth tones: a film sounds like its sources.
 
 Test: `tests/park_check.py` builds the film too and runs `film.info` on it.

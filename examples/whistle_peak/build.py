@@ -13,6 +13,7 @@ import place_park
 import place_station
 import place_theatre
 import films
+import recordings
 from greybox import HERE
 from project_builder import RECIPES
 
@@ -24,6 +25,12 @@ PLAIN = {"rail": ([0.10, 0.065, 0.05], 0.42, 0.7)}       # colour, roughness, me
 GROUNDS = {"snow": "snow", "snow_broken": "snow_broken", "road": "snowy_road", "paving": "snowy_paving", "timber": "old_boards",
            "trestle": "trestle", "paper": "wallpaper", "plaster": "old_plaster", "carpet": "carpet", "concrete": "concrete"}
 SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "engine", "rpm": 900, "length": 3}}
+# The game's notes, played by real instruments: recording, seconds, playback rate (a list glides).
+PICCOLO = "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav"
+MUSIC_BOX = "Percussion/Glock/glock_medium_C5.wav"
+NOTES = {"whistle_short": (PICCOLO, 0.18, 1.0), "whistle_long": (PICCOLO, 0.7, [[0, 1.0], [0.7, 1.12]]),
+         "organ_short": (MUSIC_BOX, 0.5, 1.0), "organ_long": (MUSIC_BOX, 1.2, 1.26),
+         "voice": ("Woodwinds/Bassoon/sus/PSBassoon_A3_v1_1.wav", 0.6, [[0, 1.0], [0.6, 0.82]])}
 BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 700, "gpu_ms": 8 }\n'
 
 
@@ -52,19 +59,9 @@ def add_grounds(place):
                     out=os.path.join(place.folder("ground"), name), material=os.path.join(place.project, "assets", name + ".daimat"))
 
 
-def tone(length, start, end):
-    """A tin whistle: a sine with a little breath."""
-    return {"duration": length, "tail": 0.5, "peak": -3,
-            "layers": [{"source": "sine", "freq": [[0, start], [length, end]], "attack": 0.02, "decay": length, "sustain": 0.6},
-                       {"source": "white", "filter": "highpass", "cutoff": 3000, "decay": length, "sustain": 0.1, "gain": -24}],
-            "fx": [{"type": "reverb", "decay": 1.6, "mix": 0.25}]}
-
-
 def add_sounds(place):
-    recipes = {"whistle_short": tone(0.18, 1568, 1580), "whistle_long": tone(0.7, 1568, 1760), "organ_short": tone(0.3, 523, 523),
-               "organ_long": tone(0.8, 659, 659), "voice": tone(0.6, 220, 180)}
-    for name, recipe in recipes.items():
-        place.order("sound.build", project=place.project, name=name, recipe=recipe)
+    for name, (path, length, rate) in NOTES.items():
+        recordings.note(place, name, path, length, rate)
     for name, options in SOUNDS.items():
         place.order("sound.build", project=place.project, name=name, **options)
 

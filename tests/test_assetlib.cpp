@@ -284,6 +284,38 @@ void test_search() {
               hits[0].id == "dry_road", "every word counts, the popular one first: %zu %s", hits.size(), why.c_str());
 }
 
+const std::string FSD = "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/ccf1acaff12f3f4a4c10052dddafbb6d22152c9b/";
+
+void test_fsd50k() {
+    Net net;
+    const std::string cc0 = "\"license\":\"http://creativecommons.org/publicdomain/zero/1.0/\",\"uploader\":\"ann\"";
+    net.text(FSD + "metadata/dev_clips_info_FSD50K.json",
+             "{\"11\":{\"title\":\"Room tone\",\"description\":\"a chain rattles\",\"tags\":[]," + cc0 + "},"
+             "\"12\":{\"title\":\"Winch\",\"description\":\"\",\"tags\":[\"Chain\"]," + cc0 + "},"
+             "\"13\":{\"title\":\"Chain by\",\"tags\":[],\"license\":\"http://creativecommons.org/licenses/by/3.0/\"}}");
+    net.text(FSD + "metadata/eval_clips_info_FSD50K.json", "{}");
+    net.text(FSD + "clips/dev/12.wav", "RIFF clip");
+
+    const daiasset::Source *source = daiasset::find_source("fsd50k");
+    std::vector<daiasset::Hit> hits;
+    std::string why;
+    CHECK(source && daiasset::offers(*source, daiasset::Kind::SOUND) && !daiasset::offers(*source, daiasset::Kind::SURFACE),
+          "a source of sounds offers nothing else");
+    CHECK(source && source->search(daiasset::Kind::SOUND, "chain", 10, net.fetch(), &hits, &why) && hits.size() == 2 &&
+              hits[0].id == "12" && hits[1].id == "11",
+          "only CC0 clips, a tag before a description: %zu %s", hits.size(), why.c_str());
+
+    daiasset::Installed done;
+    CHECK(install(net, order("fsd50k", "12"), &done, &why), "a sound installs: %s", why.c_str());
+    CHECK(done.entry.authors == "ann" && done.entry.licence == "CC0-1.0" && done.entry.kind == daiasset::Kind::SOUND,
+          "with author and licence: %s %s", done.entry.authors.c_str(), done.entry.licence.c_str());
+    CHECK(fs::exists(PROJECT + "/assets/library/fsd50k/12/12.wav"), "the clip is in the project");
+    daiasset::Licences licences(PROJECT);
+    CHECK(licences.load(&why) && licences.find("fsd50k", "12"), "and in the list: %s", why.c_str());
+    CHECK(!install(net, order("fsd50k", "13"), &done, &why) && why.find("not CC0") != std::string::npos,
+          "another licence is refused: %s", why.c_str());
+}
+
 } // namespace
 
 int main() {
@@ -298,6 +330,7 @@ int main() {
     fs::create_directories(PROJECT + "/assets");
     test_sky();
     test_search();
+    test_fsd50k();
     fs::remove_all(PROJECT);
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

@@ -5,8 +5,8 @@ seed    11
 humanize 9 0.07
 master  lufs=-15 reverb=2.6 predelay=30
 
-inst box    = synth:bell vol=-7 send=0.6
-inst organ  = synth:organ vol=-13 send=0.4 pan=-0.2
+inst box    = glockenspiel vol=-7 send=0.6
+inst organ  = organ_pipes vol=-13 send=0.4 pan=-0.2
 inst vln    = violins send=0.35
 inst vla    = violas send=0.35
 inst vc     = cellos send=0.3
@@ -16,10 +16,10 @@ inst harp   = harp send=0.4
 inst timp   = timpani
 inst drum   = kick vol=-4
 inst metal  = crash vol=-6
-inst drop   = synth:sub_drop vol=-4
-inst braam  = synth:braam vol=-7
-inst rise   = synth:riser vol=-12
-inst drone  = synth:sub_bass vol=-16
+inst drop   = gong vol=-6
+inst braam  = trombones vol=-5
+inst rise   = swell vol=-8
+inst drone  = basses vol=-12
 
 # the screens wake: the four notes of the whistle, on a music box
 section wake 2 chords="D D"
@@ -55,12 +55,12 @@ section fall 1 chords="Dm"
  dyn mf<ff
  vc @spic: arp "1 5 8 5" step=1/16
  drum:     kick "X.x.X.x.X.XxXXXX" step=1/16
- rise:     d4:4
+ rise:     swell "X---" end
 
 section crash 2 chords="Dm Dm"
  dyn ff>mp
  braam: d2:4 | r:4
- drop:  d1:2 r:2 | r:4
+ drop:  gong "X..............." once
  metal: crash "X..............." once
  cb @pizz: r:4 | d2:1 r:3
 

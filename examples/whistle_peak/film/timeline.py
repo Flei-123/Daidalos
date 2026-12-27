@@ -89,10 +89,10 @@ SHOTS = [("wall", scenes.PARK, 2, wall_shot, ""),
          ("fire", scenes.CRASH, 1, fire_shot, "warmup=6"),
          ("after", scenes.CRASH, 1.5, after_shot, "warmup=6 fade_out=1.2")]
 # event, seconds of the film, volume: the effects lie on top of the score and must not clip it
-SOUNDS = [("whistle_short", 1.6, 0.7), ("whistle_long", 2.1, 0.7), ("chain", 10.0, 0.5), ("chain", 12.5, 0.5),
-          ("chain", 15.0, 0.5), ("chain", 17.5, 0.35), ("rush", 25.0, 0.5), ("snap", 28.4, 0.5), ("sparks", 28.45, 0.25),
-          ("crash", 32.8, 0.5), ("thud", 33.5, 0.32), ("fire", 33.75, 0.6), ("fire", 36.2, 0.45),
-          ("whistle_short", 38.6, 0.7)]
+SOUNDS = [("wake", 0.0, 0.35), ("whistle_short", 1.6, 0.6), ("whistle_long", 2.1, 0.6), ("street", 5.0, 0.4),
+          ("climb", 10.0, 0.42), ("top", 17.5, 0.32), ("eyes", 22.5, 0.35), ("drop", 25.0, 0.55), ("snap", 28.4, 0.55),
+          ("sparks", 28.45, 0.25), ("fall", 29.2, 0.4), ("crash", 32.8, 0.55), ("thud", 33.5, 0.32), ("fire", 33.75, 0.55),
+          ("whistle_short", 38.6, 0.6)]
 
 
 def burning_lamps(nodes, shot):

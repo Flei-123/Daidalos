@@ -153,6 +153,6 @@ bool search(Kind kind, const std::string &words, size_t limit, const Fetch &fetc
 } // namespace
 
 const Source POLY_HAVEN = { "polyhaven", "Poly Haven", "https://polyhaven.com", "CC0-1.0", "https://polyhaven.com/license",
-                            true, true, search, download };
+                            offer(Kind::SURFACE) | offer(Kind::SKY) | offer(Kind::MODEL), search, download };
 
 } // namespace daiasset
