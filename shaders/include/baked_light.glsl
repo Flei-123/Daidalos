@@ -1,11 +1,16 @@
 // Light computed beforehand (docs/LIGHTING.md): a light map for what stands
-// still, probes in a grid for everything else. Both give irradiance / pi.
+// still, probes in a grid for everything else. Both give irradiance / pi. With
+// LIVE_PROBES the grid is the one filled every frame (include/live_probes.glsl).
 // Needs include/frame.glsl first.
 
 layout(constant_id = 2) const bool BAKED_LIGHT = false;     // set per pipeline, see ScenePassBits
 layout(set = 0, binding = 5) uniform sampler2DArray uLightMap;
 layout(set = 0, binding = 6) uniform sampler2DArray uLightDirection;
-layout(set = 0, binding = 7) uniform sampler3D uProbes[3];  // per colour: mean of radiance * xyz, mean radiance
+layout(constant_id = 20) const bool LIVE_PROBES = false;
+// per colour: mean of radiance * xyz, mean radiance; [3] = walls of the live grid
+layout(set = 0, binding = 7) uniform sampler3D uProbes[4];
+
+#include "live_probes.glsl"
 
 const vec3 NO_LIGHT_MAP = vec3(0.0, 0.0, -1.0);
 bool has_light_map(vec3 place) { return BAKED_LIGHT && place.z > -0.5; }
@@ -23,6 +28,7 @@ vec3 map_light(vec3 place, vec3 N) {
 
 // `inside` fades out over the last step around the grid.
 vec3 probe_light(vec3 world, vec3 N, out float inside) {
+    if (LIVE_PROBES) return live_probe_light(world, N, inside);
     float spacing = F.probe_scale.w;
     // a little off the surface: the probe behind a wall knows the other room
     vec3 at = (world + N * spacing * 0.3 - F.probe_origin.xyz) * F.probe_scale.xyz;

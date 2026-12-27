@@ -3,6 +3,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -65,6 +66,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     u.quality[0] = r->quality == DAI_QUALITY_LOW ? 1.0f : 2.0f;
     u.quality[1] = r->quality == DAI_QUALITY_LOW ? 0.0f : 16.0f;
     vk_baked_light_uniforms(r, &u);
+    vk_bounce_uniforms(r, &u);
     vk_reflection_probes_uniforms(r, &u);
     vk_sky_uniforms(r, &u);
     vk_painted_sky_uniforms(r, &u);

@@ -102,6 +102,8 @@ bool vk_rays_init(dai_renderer *r);     // r->rays_dsl, set 2 of the world's pip
 bool vk_rays_active(const dai_renderer *r);
 // Everything the rays of this frame can find. false = no memory, draw without.
 bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
+// Of the frame last prepared.
+void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]);
 void vk_rays_record(dai_renderer *r);
 void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout);
 void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u);

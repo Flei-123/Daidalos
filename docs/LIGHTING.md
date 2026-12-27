@@ -142,7 +142,7 @@ a light map unless it is cut out (leaves), has more than 20,000 triangles, moves
 all, neither as a shadow nor as a reflection.
 
 A lamp is drawn live and only its echo is baked, so it may flicker or be switched
-off; the echo stays. `light.bake` = 1 on a lamp puts its direct light into the map
+off; the echo stays (live bounced light, below, has no baked echo). `light.bake` = 1 on a lamp puts its direct light into the map
 as well: soft shadows, no cost per picture for the maps' surfaces, but it must not
 change while the game runs.
 
@@ -152,6 +152,43 @@ An object that is moved after baking goes back to its own mesh and the probes.
 Walls built from one piece look better than walls built from several: light is
 smoothed within an object, not across two that meet. Cut the window out of the
 wall (`csg.op`, docs/BLOCKOUT.md).
+
+## Bounced light, live
+
+    fx.set({ bounce: "high" })          effects="quality=high bounce=medium"
+
+Light that surfaces throw on each other, computed while the game runs: lamps that
+move, flicker or are switched off take their bounced light with them, a red wall
+colours what stands beside it, and a closed room is as dark as its lamps leave it.
+Nothing is baked. Rays go through the scene's triangles from a grid of probes, a
+share of them in every picture; surfaces read the probes where they would use
+the ambient light.
+
+| `bounce` | probes | rays each | probes per picture |
+|---|---|---|---|
+| `off` | - | - | - |
+| `medium` | 1 m apart, at most 24 x 8 x 24 | 24 | 1024 |
+| `high` | 0.75 m apart, at most 32 x 12 x 32 | 32 | 3072 |
+
+`auto` (the default) means medium at quality high, high at ultra, off below, and
+off at every level on integrated graphics. A game offers its player the three
+values; `off` costs nothing and draws what was drawn without it.
+
+The grid lies around the box of all meshes while that fits and follows the camera
+where it does not. A lamp that changes arrives over a few pictures (a sixth of a
+second in a room). A still picture and every picture of a film compute the whole
+grid first, so they do not depend on what was drawn before.
+
+**With baked light** (`light.bake`) nothing is counted twice: what has a light map
+keeps it, and the map wins. Everything that reads probes (what moves, carries a
+behaviour or has `renderer.bake` 2, particles) reads the live ones instead of the
+baked ones.
+
+Limits: terrain, water and see-through materials are not met by the rays, so they
+throw no light and stop none (they still receive it). A wall stops light when a
+probe line across it meets it; keep walls of a room thicker than a few
+centimetres and without gaps. Point lamps without `light.shadow` shine through
+walls, live and bounced.
 
 ## Reflections
 

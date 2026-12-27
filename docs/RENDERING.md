@@ -146,7 +146,7 @@ Intel Iris Xe has not been measured.
 
 ## Render effects (`dai_render_effects`)
 
-Bloom, contact occlusion, traced reflections, spot light shadows, edge smoothing,
+Bloom, contact occlusion, traced reflections, live bounced light, spot light shadows, edge smoothing,
 depth of field and night vision. `include/dai_effects.h` is the reference. They are
 off until something asks for them; then every effect that is not named follows
 the quality level:
@@ -155,6 +155,7 @@ the quality level:
 |---|---|---|---|---|
 | `occlusion` | - | SSAO | GTAO | GTAO |
 | `reflections` (traced) | - | - | - | on |
+| `bounce` (live bounced light, docs/LIGHTING.md) | - | - | medium | high |
 | `spot_shadows` | - | 2 lights, 1024 | 4 lights, 1024 | 4 lights, 2048 |
 | `antialias` | - | FXAA | TAA | TAA |
 | multisampling | 4x | 4x | TAA instead | TAA instead |

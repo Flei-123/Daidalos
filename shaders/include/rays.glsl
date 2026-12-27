@@ -40,6 +40,10 @@ const float MISSED = 1e30;
 const int   STACK = 64;             // two trees of at most DEEPEST levels each
 const int   MOST_STEPS = 2048;      // a broken tree must not hang the graphics card
 
+// Also meet triangles from behind: the probes of the live grid must know when
+// they sit inside something.
+bool two_sided_rays = false;
+
 struct RayHit {
     float dist;
     uint  instance, triangle;       // instance = NOBODY: nothing hit
@@ -92,7 +96,7 @@ void ray_triangle(uint index, uint instance, vec3 from, vec3 dir, bool shadow, i
     RayTriangle t = gRayTriangles.items[index];
     vec3 p = cross(dir, t.ac);
     float det = dot(t.ab, p);
-    if (shadow ? det == 0.0 : det <= 0.0) return;
+    if (shadow || two_sided_rays ? det == 0.0 : det <= 0.0) return;
     float scale = 1.0 / det;
     vec3 s = from - t.a;
     float u = dot(s, p) * scale;

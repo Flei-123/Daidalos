@@ -55,9 +55,11 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
     bool has_color = s.color != VK_FORMAT_UNDEFINED;
     const VkPipelineColorBlendAttachmentState blend = blend_of(s.blend);
     VkPipelineColorBlendStateCreateInfo cb{ VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO };
-    cb.attachmentCount = has_color ? 1 : 0; cb.pAttachments = &blend;
+    const std::vector<VkPipelineColorBlendAttachmentState> blends(s.color_count, blend);
+    const std::vector<VkFormat> colors(s.color_count, s.color);
+    cb.attachmentCount = has_color ? s.color_count : 0; cb.pAttachments = blends.data();
     VkPipelineRenderingCreateInfo prc{ VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
-    prc.colorAttachmentCount = has_color ? 1 : 0; prc.pColorAttachmentFormats = &s.color;
+    prc.colorAttachmentCount = cb.attachmentCount; prc.pColorAttachmentFormats = colors.data();
     prc.depthAttachmentFormat = s.depth;
 
     VkGraphicsPipelineCreateInfo gp{ VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO };

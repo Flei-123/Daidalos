@@ -90,6 +90,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) { r->phys = d; break; }
     }
     VkPhysicalDeviceProperties props; vkGetPhysicalDeviceProperties(r->phys, &props);
+    r->integrated = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
     std::snprintf(r->device_name, sizeof(r->device_name), "%s (Vulkan %u.%u.%u)",
         props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
         VK_API_VERSION_MINOR(props.apiVersion), VK_API_VERSION_PATCH(props.apiVersion));
@@ -185,7 +186,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[4].binding = 4;      // spot shadow maps
     // 5..8: light map, its directions, probes, its rectangles (rhi_vulkan_baked_light.cpp)
     for (uint32_t b = 5; b < 8; ++b) { lb[b] = lb[1]; lb[b].binding = b; }
-    lb[7].descriptorCount = 3;
+    lb[7].descriptorCount = 4;      // the fourth is what the live grid knows of walls
     lb[8] = lb[2];
     lb[8].binding = 8;
     lb[8].stageFlags |= VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -311,6 +312,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_sky_destroy(r);
         vk_area_lamps_destroy(r);
         vk_rays_destroy(r);
+        vk_bounce_destroy(r);
         vk_terrain_destroy(r);
         vk_scatter_destroy(r);
         if (r->layout) vkDestroyPipelineLayout(r->dev, r->layout, nullptr);

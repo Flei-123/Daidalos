@@ -14,6 +14,7 @@ namespace {
 
 const char *const kSwitchNames[] = { "auto", "off", "on", nullptr };
 const char *const kOcclusionNames[] = { "auto", "off", "ssao", "gtao", nullptr };
+const char *const kBounceNames[] = { "auto", "off", "medium", "high", nullptr };
 const char *const kAntialiasNames[] = { "auto", "off", "fxaa", "taa", nullptr };
 const char *const kToneNames[] = { "auto", "aces", "neutral", nullptr };
 const char *const kBoolNames[] = { "off", "on", nullptr };
@@ -35,6 +36,7 @@ const Field kFields[] = {
     { "reflections", kSwitchNames, &dai_effects::reflections, nullptr },
     { "reflection_strength", nullptr, nullptr, &dai_effects::reflection_strength },
     { "reflection_rays", nullptr, nullptr, &dai_effects::reflection_rays },
+    { "bounce", kBounceNames, &dai_effects::bounce, nullptr },
     { "spot_shadows", kSwitchNames, &dai_effects::spot_shadows, nullptr },
     { "antialias", kAntialiasNames, &dai_effects::antialias, nullptr },
     { "bloom", kSwitchNames, &dai_effects::bloom, nullptr },
@@ -117,6 +119,7 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     const bool ultra = on && quality >= DAI_QUALITY_ULTRA;
     choose(&out.occlusion, high ? DAI_OCCLUSION_GTAO : medium ? DAI_OCCLUSION_SSAO : DAI_OCCLUSION_OFF);
     choose(&out.reflections, ultra ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
+    choose(&out.bounce, ultra ? DAI_BOUNCE_HIGH : high ? DAI_BOUNCE_MEDIUM : DAI_BOUNCE_OFF);
     choose(&out.spot_shadows, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);
     choose(&out.antialias, high ? DAI_ANTIALIAS_TAA : medium ? DAI_ANTIALIAS_FXAA : DAI_ANTIALIAS_OFF);
     choose(&out.bloom, medium ? DAI_EFFECT_ON : DAI_EFFECT_OFF);

@@ -69,6 +69,7 @@ test_postfx
 test_lod
 test_hdr
 test_effects
+test_bounce
 test_baked_light
 test_reflection_probes
 test_rays

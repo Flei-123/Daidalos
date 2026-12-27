@@ -26,6 +26,7 @@ struct Slot {
 
 struct dai_rays {
     Meshes meshes;
+    Node bounds{};                      // of everything rays can meet
     std::vector<Instance> instances;
     std::vector<Material> materials;
     dai_ray_pictures *pictures = nullptr;
@@ -116,6 +117,7 @@ void gather(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     }
     s.meshes.finish();
     const Tree top = build_tree(boxes, 1);
+    s.bounds = found.empty() ? Node{} : top.nodes[0];
     s.instances.clear();
     for (uint32_t i : top.order) {
         s.instances.push_back(found[i]);
@@ -246,6 +248,11 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
     if (!upload_all(r, slot)) return false;
     write_descriptors(r, *slot);
     return true;
+}
+
+void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]) {
+    std::copy_n(r->rays->bounds.lo, 3, low);
+    std::copy_n(r->rays->bounds.hi, 3, high);
 }
 
 void vk_rays_record(dai_renderer *r) { vk_ray_pictures_record(r, r->rays->pictures); }

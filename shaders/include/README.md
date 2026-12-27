@@ -9,6 +9,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `lighting.glsl` - shadow, lights, ambient and fog for every lit surface
 - `shadow_maps.glsl`, `area_shadow.glsl` - shadows of sun, spots and area lamps out of their maps
 - `area_lamps.glsl` - light and highlight of a glowing rectangle
+- `baked_light.glsl`, `live_probes.glsl`, `probe_grid.glsl` - light map and probes; the live grid's reader and layout
 - `light_rects.glsl` - where on the light map each mesh lies
 - `rays.glsl`, `ray_surface.glsl`, `ray_sampling.glsl` - what a ray meets, what is there, and where to send it
 - `tone_curve.glsl` - scene light to display colours and back, for `tonemap.frag` and `temporal.frag`

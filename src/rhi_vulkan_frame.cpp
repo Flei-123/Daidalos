@@ -15,6 +15,7 @@
 #include "rhi_vulkan_lamp_grid.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
@@ -330,7 +331,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
                   | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
                   | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
                   | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
-    if (!r->side_view && vk_rays_active(r) && vk_rays_prepare(r, inst, count)) r->scene_pass |= SCENE_RAYS;
+    const bool mirrors = !r->side_view && vk_rays_active(r);
+    const bool rays_ready = !r->side_view && (mirrors || vk_bounce_active(r)) && vk_rays_prepare(r, inst, count);
+    if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
+    r->scene_pass |= vk_bounce_prepare(r, rays_ready);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return DAI_ERR_OUT_OF_MEMORY;
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
@@ -338,10 +342,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
 
     vk_frame_begin(r);
     vk_display_record(r);       // first: rays copy the pictures they show
-    if (r->scene_pass & SCENE_RAYS) vk_rays_record(r);
+    if (rays_ready) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     if (shadow.smoke) vk_smoke_shadow_record(r);
     vk_timing_mark(r, "shadows");
+    if (rays_ready && vk_bounce_active(r)) {
+        vk_bounce_record(r);
+        vk_timing_mark(r, "bounce");
+    }
     if (mirrored) {
         mirrored = record_mirror(r, draws);
         vk_timing_mark(r, "mirror");
@@ -380,7 +388,9 @@ extern "C" void dai_render_moment(dai_renderer *r, uint32_t number) {
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     if (!r) return DAI_ERR_INVALID_ARG;
     vk_antialias_cut(r);
+    vk_bounce_still(r, true);
     dai_result result = dai_render_frame(r, inst, count);
     while (result == DAI_OK && vk_antialias_unfinished(r)) result = dai_render_frame(r, inst, count);
+    vk_bounce_still(r, false);
     return result;
 }

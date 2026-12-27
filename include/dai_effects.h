@@ -56,6 +56,15 @@ typedef enum dai_tone_curve {
                               * midtones come out darker                       */
 } dai_tone_curve;
 
+/* Light that surfaces throw on each other, computed while the game runs
+ * (docs/LIGHTING.md). On integrated graphics AUTO means OFF. */
+typedef enum dai_bounce_level {
+    DAI_BOUNCE_AUTO = 0,
+    DAI_BOUNCE_OFF,
+    DAI_BOUNCE_MEDIUM,       /* probes 1 m apart                               */
+    DAI_BOUNCE_HIGH          /* probes 0.75 m apart, more rays                 */
+} dai_bounce_level;
+
 typedef struct dai_effects {
     int   enabled;             /* 0 -> none of this runs                       */
 
@@ -67,6 +76,8 @@ typedef struct dai_effects {
     float reflection_strength; /* 0 -> 1                                       */
     float reflection_rays;     /* per pixel and picture, 0 -> 1, up to 64: less
                                 * noise at the full price, for films           */
+
+    int   bounce;              /* dai_bounce_level                             */
 
     int   spot_shadows;        /* dai_effect_switch: spots nearest the camera  */
     int   antialias;           /* dai_antialias                                */
