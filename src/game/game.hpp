@@ -75,6 +75,8 @@ struct Heard {
     dai_vec3 point{};
 };
 std::vector<Heard> take_heard();        // those since the last call
+// The bank sound.build writes into a project, as a path inside it; empty when there is none.
+std::string written_bank(const std::string &project);
 
 // Accumulated milliseconds per phase since start().
 struct PhaseTimes {

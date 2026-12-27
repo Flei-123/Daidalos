@@ -54,7 +54,8 @@ bool encode(const Film &film, Projector &projector, Encoder &encoder, int first,
 }  // namespace
 
 std::string bank_path(const Film &film, const std::string &project) {
-    const std::string bank = !film.bank.empty() ? film.bank : std::string(daigame::boot().audio_bank);
+    std::string bank = !film.bank.empty() ? film.bank : std::string(daigame::boot().audio_bank);
+    if (bank.empty()) bank = daigame::written_bank(project);
     return bank.empty() ? "" : project + "/" + bank;
 }
 

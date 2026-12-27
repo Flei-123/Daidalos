@@ -118,7 +118,7 @@ std::string bank_of_project(bool archived) {
     const State &g = state();
     if (g.boot.audio_bank[0]) return g.boot.audio_bank;
     const bool there = archived ? dai_vfs_exists(DEFAULT_BANK) != 0
-                                : std::ifstream(g.options.project_dir + "/" + DEFAULT_BANK).good();
+                                : !written_bank(g.options.project_dir).empty();
     return there ? DEFAULT_BANK : "";
 }
 
@@ -148,6 +148,10 @@ void record_music_changes() {
 }
 
 }  // namespace
+
+std::string written_bank(const std::string &project) {
+    return std::ifstream(project + "/" + DEFAULT_BANK).good() ? DEFAULT_BANK : "";
+}
 
 const dai_script_audio_host *audio_host() { return &g_audio_host; }
 
