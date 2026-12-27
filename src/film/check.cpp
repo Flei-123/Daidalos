@@ -151,7 +151,19 @@ void judge_cuts(const Film &film, Report &report) {
     }
 }
 
+// An event after the last picture is not in the track at all, which the mix cannot show.
+void judge_late_sounds(const Film &film, Report &report) {
+    for (const Sound &sound : film.sounds) {
+        if (sound.time < film.duration()) continue;
+        char text[160];
+        std::snprintf(text, sizeof(text), "line %d: sound '%.48s' starts at %.2f s, after the film ends at %.2f s",
+                      sound.line, sound.event.c_str(), sound.time, film.duration());
+        report.add("sound", film.shots.back().name, film.duration(), text);
+    }
+}
+
 bool judge_sound(const Film &film, const std::string &project, Report &report, std::string *error) {
+    judge_late_sounds(film, report);
     Mix mix;
     if (!mix_film(film, project, bank_path(film, project), &mix, error)) return false;
     char text[120];

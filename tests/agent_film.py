@@ -99,6 +99,8 @@ shot listen 0 0.5
   cam.target 0,1,0
 """
 
+LATE_SOUND = MUSIC.replace("music music/tone.wav\n", "bank music/bank.json\nsound beep 0.1\nsound beep 0.7\n")
+
 OFF_BEAT = DARK.replace("bright 0 0.5", "bright 0 0.6").replace("black 0.5 1", "black 0.6 1")
 
 
@@ -219,6 +221,11 @@ def music_checks(dai, check, project, out):
     write(project, "silent.film", MUSIC.replace("tone.wav", "silence.wav"))
     found = dai.ok("film.check", project=project, film="silent.film").get("findings", [])
     check(any(f["kind"] == "sound" and "silent" in f["message"] for f in found), "a silent track is told: %s" % found)
+    write(project, "music/bank.json", '{"events":[{"name":"beep","sample":"tone.wav"}]}')
+    write(project, "late.film", LATE_SOUND)
+    found = dai.ok("film.check", project=project, film="late.film").get("findings", [])
+    late = [f["message"] for f in found if "after the film ends" in f["message"]]
+    check(len(late) == 1 and "0.70" in late[0], "a sound past the end is told, one inside is not: %s" % found)
 
 
 def camera_checks(dai, check, project, out, png_samples):
