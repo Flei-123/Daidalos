@@ -232,7 +232,7 @@ def add_surroundings(place, snowfall, moved=(0.0, 0.0), clear=(0, 0, 0, 0)):
                   props={"emitter.rate": width * length * 0.45, "emitter.sizeStart": 0.03, "emitter.sizeEnd": 0.03,
                          "emitter.life": 9, "emitter.warmup": 9, "emitter.wind": [0.35, 0, 0.1]})
     # night mist in the colour of the sky behind it: far things fall back, lamps stand out
-    place.add("Air", kind="air", position=[0, 2, 0], props={"air.haze": 0.0012})
+    place.add("Air", kind="air", position=[0, 2, 0], props={"air.haze": 0.0004})
     return height_at(line, ground)
 
 

@@ -29,9 +29,9 @@ def add_cars(place, front, motion="static", scripts=()):
         props = dict(place.HIDDEN, **({"rigidbody.enabled": 0} if motion == "static" else {}))
         place.block("Car%d" % number, SIZE, position, TEAL, motion=motion, rotation=rotation, props=props, **more)
         place.dress("Car%d" % number, "park_kit/coaster_car")
-        # a car that lands on the road throws up its snow (docs/TOUCH.md)
+        # sparks on rails, and the snow of the road where it lands (docs/TOUCH.md)
         place.order("scene.set", project=place.project, scene=place.scene, node="Car%d" % number,
-                    props={"touch.material": "snow", "touch.effect": CRASH_SPRAY})
+                    props={"touch.material": "metal", "touch.effect": CRASH_SPRAY})
 
 
 def add_rider(place):
