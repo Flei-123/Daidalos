@@ -20,7 +20,8 @@ def rider_at(front):
 def climb(seconds):
     front = run(CLIMB, seconds)
     return (train.car_tracks(seconds, front)
-            + camera.keys("cam.eye", seconds, lambda at: camera.beside(front(at) - 12, right=2.6, up=2.6 - 1.2 * at / seconds))
+            + camera.keys("cam.eye", seconds, lambda at: camera.beside(front(at) - 12 + 3 * at / seconds, right=7.0 - 6.0 * at / seconds,
+                                                                       up=3.6 - 1.8 * at / seconds))
             + camera.keys("cam.target", seconds, lambda at: camera.beside(front(at) - 2, up=0.7))
             + "  cam.lens 30\n  cam.shake 0.012\n  cam.shake_rate 7\n")
 
@@ -31,7 +32,7 @@ def top(seconds):
     return (train.car_tracks(seconds, front)
             + camera.keys("cam.eye", seconds, lambda at: camera.beside(front(at) - 10.5, right=1.4, up=3.4 + 1.2 * at / seconds))
             + camera.keys("cam.target", seconds, look)
-            + "  cam.lens 30\n  cam.shake 0.008\n  env.exposure 1.5\n")
+            + "  cam.lens 30 44\n  cam.shake 0.008\n  env.exposure 1.5\n")
 
 
 def eyes(seconds):

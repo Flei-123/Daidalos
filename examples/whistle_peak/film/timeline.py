@@ -18,7 +18,7 @@ STREET_WAKE = {"StreetLights4": 0.3, "StreetLights3": 0.8, "StreetLights0": 1.4,
 
 
 def wall_shot(seconds):
-    return ("  cam.eye 0.5,1.25,45.6 0,1.4,43.4\n  cam.target 0,1.45,40\n  cam.lens 38\n  cam.focus @Wall1_1\n"
+    return ("  cam.eye 0.5,1.25,45.8 0,1.4,44.2\n  cam.target 0,1.45,40\n  cam.lens 38\n  cam.focus @Wall1_1\n"
             "  Tilly.anim wave\n  env.exposure 0:0.7 1.2:1.2\n" + wall.wake_tracks(0.5, 0.11))
 
 
@@ -63,7 +63,7 @@ def after_shot(seconds):
     x, y, z = scenes.LOST_TV
     eye = lambda back: "%.2f,%.2f,%.2f" % (x - back * 0.12, y + 0.14 + back * 0.04, z + back)
     return ("  cam.eye %s %s\n  cam.target %.2f,%.2f,%.2f\n  cam.lens 40\n  cam.near 0.05\n  cam.focus @LostTV\n"
-            % (eye(2.4), eye(1.6), x + 0.3, y + 0.24, z)
+            % (eye(2.6), eye(1.95), x + 0.3, y + 0.24, z)
             + "  env.exposure 0.95\n  Tilly.anim idle\n  LostTV.screen.brightness 1.5\n" + fire_tracks(60, 10) + sparks_off())
 
 
