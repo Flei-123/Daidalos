@@ -67,7 +67,7 @@ def film_sound_checks(dai, check, project, out):
     os.makedirs(part, exist_ok=True)
     dai.ok("film.render", project=project, film="chase.film", out=part, samples=1, **{"from": 0.5, "to": 0.7})
     whole, slice_ = (open(path, "rb").read()[44:] for path in (wav, os.path.join(part, "audio.wav")))
-    begin = len(whole[:int(0.5 * 48000) * 4])
+    begin = 24000 * 4                       # half a second of 48 kHz stereo at 16 bits
     check(slice_ and whole[begin:begin + len(slice_)] == slice_, "a part of a film sounds like the same seconds of the whole")
 
 
