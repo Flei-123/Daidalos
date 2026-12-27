@@ -3,6 +3,7 @@
 #define DAI_FILM_RIG_HPP
 
 #include "bindings.hpp"
+#include "follow.hpp"
 #include "game.hpp"
 
 #include <string>
@@ -16,8 +17,12 @@ struct View {
 };
 
 // What the shot does not say comes from `fallback` (the scene's own camera).
+// `follow`: null unless the shot says cam.follow.
 View film_view(const std::vector<Binding> &bindings, double time, const daigame::Camera &fallback,
-               const NodePlace &place);
+               const NodePlace &place, const Follow *follow, float aspect);
+
+// The word of a camera track at `time`, "" without one.
+std::string camera_word(const std::vector<Binding> &bindings, const char *name, double time);
 
 }  // namespace daifilm
 

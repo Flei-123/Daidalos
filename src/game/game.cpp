@@ -112,6 +112,8 @@ void after_physics(double dt) {
     if (g.options.record_events) record_contacts();
     g.gui_cmds.clear();
     run_scripts(dt);
+    update_touches();
+    update_swarms(dt);
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     update_land(dt);
@@ -164,6 +166,7 @@ void finish_load() {
     dai_doc_sync_apply(g.sync);
     update_land(0);
     start_emitters();
+    expect_touch_effects();
     log("live: %u entities", dai_scene_count(g.scene));
 }
 
@@ -192,6 +195,8 @@ void unload_run() {
     g.gui_cmds.clear();
     g.errors.clear();
     g.events.clear();
+    g.heard.clear();
+    g.has_viewer = false;
     g.fx = dai_postfx{};
     g.fx_on = false;
     g.flash_decay = 0;

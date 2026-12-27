@@ -38,6 +38,8 @@ void clear_poses();
 // How many seconds after its last tick the game is shown, for what runs on
 // between two ticks (water). Holds until the next call or take.
 void set_moment(double seconds);
+// Where the film looks from; swarms with the target "camera" come there.
+void set_viewer(dai_vec3 eye);
 
 // The ground and the water surface at a place of the world. false: none there.
 bool ground_height(float x, float z, float *y);

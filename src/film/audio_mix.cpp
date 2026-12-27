@@ -110,7 +110,7 @@ bool add_sounds(const Film &film, const std::string &bank, Mix *mix, std::string
             std::snprintf(event.name, sizeof(event.name), "%s", sound.event.c_str());
             event.volume = sound.volume;
             event.pitch = sound.pitch;
-            if (!dai_audio_play_ex(mixer.get(), &event, (int)SILENT_BUS)) {
+            if (!dai_audio_play_ex(mixer.get(), &event, (int)SILENT_BUS) && !sound.optional) {
                 *error = "line " + std::to_string(sound.line) + ": the bank has no event '" + sound.event + "'";
                 return false;
             }

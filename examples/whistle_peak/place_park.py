@@ -1,7 +1,6 @@
 """Places 1 to 3: the road and the gate, main street, the carousel. South to north."""
 import coaster
 import rides
-from litter import add_litter
 from dress_road import dress_road, front_lights
 from dress_square import HORSE_PLACES, dress_carousel, dress_square, dress_theatre
 from dressing import CARPET, PAPER
@@ -57,7 +56,7 @@ def road_and_gate(park):
     park.pin(1, [9.2, 0.1, GATE + 0.7])
     park.lamp("BoothLamp", [6.9, 2.4, GATE + 2], 2.2, 4.5)
     dress_road(park, GATE)
-    add_litter(park, "road_litter", (-4.5, 4.5, GATE + 1, 62), 420, 5)
+    park.litter("RoadLitter", [0, GATE + 1], [0, 62], 9, 0.5, seed=5)
     front_lights(park, GATE)
 
 
@@ -112,7 +111,7 @@ def main_street(park):
         park.thing("Poster", [1, 1.4, 0.06], [-3.6, 1.6, STREET_END + 0.4], "clue.js", tune="sl", item="street tune",
                    text="@use.look", sound="poster")
     park.pin(3, [3.6, 1.16, 3])
-    add_litter(park, "street_litter", (-HALF_STREET, HALF_STREET, STREET_END, GATE - 1), 750, 9)
+    park.litter("StreetLitter", [0, STREET_END], [0, GATE - 1], 2 * HALF_STREET, 1.0, seed=9)
     street_end(park, STREET_END)
 
 

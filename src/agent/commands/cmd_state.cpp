@@ -55,6 +55,12 @@ Json live_node(dai_node node, const dai_node_desc &r, bool detail) {
     dai_vec3 linear{}, angular{};
     if (body && dai_body_get_velocity(daigame::world(), body, &linear, &angular) == DAI_OK)
         item.set("vel", Json::vec3(linear));
+    const std::vector<dai_vec3> walkers = daigame::swarm_walkers(node);
+    if (!walkers.empty()) {
+        Json places = Json::array();
+        for (const dai_vec3 &p : walkers) places.push(Json::vec3(p));
+        item.set("walkers", places);
+    }
     return item;
 }
 
@@ -116,7 +122,7 @@ void register_state_commands() {
                   state_query });
     add_command({ "state.events", "Contacts, sounds, progress, wins and losses of the run (newest last).",
                   join_params(session_params(), {
-                      { "kind", STRING, false, "contact, audio, music, progress, win or lose" },
+                      { "kind", STRING, false, "contact, touch, audio, music, progress, win or lose" },
                       { "since", INTEGER, false, "from this tick on" },
                       { "limit", INTEGER, false, "at most this many (default 50)" } }),
                   state_events });

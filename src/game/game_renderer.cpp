@@ -60,6 +60,7 @@ void close_renderer() {
     release_sky();
     release_land();
     release_glows();
+    release_made_shapes();
     release_assets();
     if (g.ui) dai_ui_destroy(g.ui);
     if (g.font) dai_font_free(g.font);
@@ -95,10 +96,10 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
                       shaken.fov, shaken.near_plane, shaken.far_plane);
     dai_render_lens_shift(g.renderer, 0, shaken.shift);
     // A model asset draws several parts per entity.
-    g.instances.resize(std::max<size_t>(4096, dai_scene_count(g.scene) * 4));
+    g.instances.resize(std::max<size_t>(8192, dai_scene_count(g.scene) * 4));
     hide_posed_nodes();
-    const uint32_t n = add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
-                                                            (uint32_t)g.instances.size(), alpha));
+    const uint32_t n = add_made_shapes(add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
+                                                            (uint32_t)g.instances.size(), alpha)));
     apply_effects();
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now

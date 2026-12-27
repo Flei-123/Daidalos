@@ -1,6 +1,6 @@
 """The fire after the crash: the moment a car strikes the snow and catches, and the wreck burning.
 Positions are where the physics puts the cars (wreck.py); measure them again when the throw changes."""
-from film import camera, snowburst
+from film import camera
 
 SOOT = [0.04, 0.035, 0.035]             # wood and paint burn nearly black
 # Where each fire burns (on the car, not beside it), its width, and whether it makes smoke. Several
@@ -28,8 +28,6 @@ def add_fires(place):
 
 def add_strike(place):
     """What the first car throws up where it lands, and the flames that take hold of it."""
-    x, _, z = SLIDE[1][1]
-    snowburst.add_snowburst(place, [x, 0.25, z])
     place.add("Catch", kind="fire", size=[0.9, 0.2, 0.7], position=list(SLIDE[0][1]),
               props={"emitter.rate": 0, "emitter.warmup": 0, "light.intensity": 0, "light.range": 14,
                      "light.flicker": 0.6})
@@ -37,8 +35,7 @@ def add_strike(place):
 
 def strike_tracks(seconds):
     path = " ".join("%.2f:%.2f,%.2f,%.2f" % (at, x, y + 0.1, z) for at, (x, y, z) in SLIDE)
-    return (snowburst.burst_tracks(STRIKE)
-            + "  Catch.transform.position ease=linear %s\n" % path
+    return ("  Catch.transform.position ease=linear %s\n" % path
             + "  Catch.emitter.rate 0:0 %.2f:0 %.2f:25 %.2f:80\n" % (CATCHES, CATCHES + 0.15, seconds)
             # no spike: a flash of one or two pictures reads as a fault, to the eye and to film.check
             + "  Catch.light.intensity 0:0 %.2f:0 %.2f:16 %.2f:20\n" % (CATCHES, CATCHES + 0.4, seconds))

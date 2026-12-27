@@ -24,6 +24,7 @@ from agent_kit import kit_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
+from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
 from agent_nav import nav_checks
 from agent_rays import rays_checks
@@ -378,6 +379,7 @@ def main():
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
+        scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         text_checks(dai, check, tmp)
         vehicle_checks(dai, check, tmp)

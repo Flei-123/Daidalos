@@ -507,7 +507,7 @@ Contacts, sounds, progress, wins and losses of the run (newest last).
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
-- `kind` (string): contact, audio, music, progress, win or lose
+- `kind` (string): contact, touch, audio, music, progress, win or lose
 - `since` (integer): from this tick on
 - `limit` (integer): at most this many (default 50)
 
@@ -577,6 +577,12 @@ Photographs a texture on a ball and a board into one PNG.
 ## texture.templates
 
 The surfaces that ship with the engine.
+
+## touch.sounds
+
+Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
+
+- `project` (string): project directory (default: DAI_PROJECT)
 
 ## version
 

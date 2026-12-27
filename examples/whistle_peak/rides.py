@@ -4,7 +4,7 @@ import math
 import os
 
 from greybox import WARM
-from recipe_parts import BULB, beam, cable, write
+from recipe_parts import beam, cable, write
 
 FAIRGROUND = (26.0, 68.0, -48.0, -8.0)      # west, east, north, south: levelled and kept free of trees
 WHEEL, WHEEL_TURN = (54.0, -34.0), -58      # the wheel's plane looks west-south-west and east-north-east
@@ -12,7 +12,8 @@ RADIUS, HUB, DEPTH = 15.0, 17.5, 1.1        # of the wheel, its axle above the g
 GONDOLAS, SPOKES, BULB_STEP = 12, 12, 1.3
 SWING = (35.0, -19.0)
 MAST, CROWN, CHAIN, FLARE, CHAIRS = 9.0, 5.2, 4.6, 34, 14      # metres, metres, metres, degrees, seats
-LAMP_GLASS = dict(BULB, scale=[3.0, 3.0, 3.0])      # a lamp of true size is less than a pixel from across the park
+RIDE_BULB, RIDE_SHINE = 0.16, 5.0       # a lamp of true size is less than a pixel from across the park
+RIDE_GLOW = [1.0, 0.45, 0.12]
 
 
 def ring(radius, z=0.0, y=0.0, steps=48):
@@ -40,13 +41,7 @@ def wheel_parts():
     for x, y, _ in ring(RADIUS, steps=SPOKES):
         steel.append(beam([x, y, -DEPTH], [x, y, DEPTH], 0.09, 5))
     red.append(beam([0, 0, -DEPTH - 0.5], [0, 0, DEPTH + 0.5], 0.8, 12))
-    bulbs = []
-    for z in (-DEPTH - 0.16, DEPTH + 0.16):
-        for radius in (RADIUS, RADIUS * 0.6):
-            bulbs += ring(radius, z, steps=round(math.tau * radius / BULB_STEP))
-        for x, y, _ in ring(1.0, steps=SPOKES):
-            bulbs += [[x * r, y * r, z] for r in (2.0, 4.0, 6.0, 7.6, 10.8, 12.4, 13.8)]
-    return steel, red, bulbs
+    return steel, red
 
 
 def frame_parts():
@@ -91,8 +86,7 @@ def swing_parts():
             steel.append(beam(spot(hang, 0.2, aside), spot(low, drop, aside), 0.025, 3))
         seats.append(beam(spot(low, drop, -0.34), spot(low, drop, 0.34), 0.13, 6))
         seats.append(beam(spot(low + 0.12, drop), spot(low - 0.1, drop - 0.6), 0.1, 5))
-    bulbs = floor_ring(CROWN + 0.32, -0.25) + floor_ring(CROWN * 0.55, 1.2, 20)
-    return steel, red, cream + seats, bulbs
+    return steel, red, cream + seats
 
 
 def _solid(folder, name, **colours):
@@ -101,20 +95,15 @@ def _solid(folder, name, **colours):
     return write(folder, name, parts, [0, 0, 0], [0.4, 0.12])
 
 
-def _glass(folder, name, places):
-    return write(folder, name, [("bulb", [LAMP_GLASS], {"copies": places})], [0, 0, 0], [0.3])
-
-
 def recipes(folder):
     os.makedirs(folder, exist_ok=True)
-    steel, red, bulbs = wheel_parts()
-    out = {"wheel": _solid(folder, "big_wheel", rail=steel, paint_red=red), "wheel_bulbs": _glass(folder, "big_wheel_bulbs", bulbs),
+    steel, red = wheel_parts()
+    out = {"wheel": _solid(folder, "big_wheel", rail=steel, paint_red=red),
            "frame": _solid(folder, "big_wheel_frame", paint_cream=frame_parts())}
     steel, red, cream = gondola_parts()
     out["gondola"] = _solid(folder, "gondola", rail=steel, paint_red=red, paint_cream=cream)
-    steel, red, cream, bulbs = swing_parts()
+    steel, red, cream = swing_parts()
     out["swing"] = _solid(folder, "swing_top", rail=steel, paint_red=red, paint_cream=cream)
-    out["swing_bulbs"] = _glass(folder, "swing_bulbs", bulbs)
     out["mast"] = _solid(folder, "swing_mast", paint_cream=mast_parts())
     return out
 
@@ -138,6 +127,21 @@ def _lit(place, group, position, flag, lamps):
                   props={"light.color": WARM})
 
 
+def wheel_wires():
+    """An inner ring and the spokes, as runs of hooks in the wheel's plane."""
+    spokes = ring(1.0, steps=SPOKES)
+    inner = " ".join("%.1f,%.1f,0" % (x * RADIUS * 0.6, y * RADIUS * 0.6) for x, y, _ in spokes + spokes[:1])
+    return "|".join([inner] + ["%.1f,%.1f,0 %.1f,%.1f,0" % (x * 2, y * 2, x * 13.8, y * 13.8) for x, y, _ in spokes])
+
+
+def _strung(place, name, parent, position, radius, wires, rotation=(0, 0, 0)):
+    """Bulbs that turn with the ride: large, or they vanish seen from across the park."""
+    place.add(name, kind="lights", parent=parent, position=position, rotation=list(rotation),
+              props={"lights.ring": radius, "lights.points": wires, "lights.sag": 0, "lights.spacing": BULB_STEP,
+                     "lights.size": RIDE_BULB, "lights.color": RIDE_GLOW, "lights.brightness": RIDE_SHINE,
+                     "lights.lamps": 0})
+
+
 def add_wheel(place, made, at, flag):
     x, z = at
     place.add("WheelStand", kind="empty", position=[x, 0, z], rotation=[0, WHEEL_TURN, 0])
@@ -149,7 +153,8 @@ def add_wheel(place, made, at, flag):
     for number in range(GONDOLAS):
         place.model("Gondola%d" % number, made["gondola"], gondola_place(number), parent="Wheel")
     _lit(place, "WheelLights", [x, HUB, z], flag, [([-9, -7, 6], 26, 24), ([9, -7, -6], 26, 24)])
-    place.model("WheelLightsGlass", made["wheel_bulbs"], [0, 0, 0], parent="Wheel", props={"material": "bulb.daimat"})
+    for face, z in enumerate((-DEPTH - 0.16, DEPTH + 0.16)):
+        _strung(place, "WheelString%d" % face, "Wheel", [0, 0, z], RADIUS, wheel_wires())
 
 
 def add_swing(place, made, at, flag):
@@ -158,4 +163,5 @@ def add_swing(place, made, at, flag):
     place.add("SwingTop", kind="empty", position=[x, MAST, z], script="ride.js{axis=y,speed=0.7,flag=%s}" % flag)
     place.model("SwingCanopy", made["swing"], [0, 0, 0], parent="SwingTop")
     _lit(place, "SwingLights", [x, MAST, z], flag, [([0, -2.5, 4], 14, 14), ([0, -2.5, -4], 14, 14)])
-    place.model("SwingLightsGlass", made["swing_bulbs"], [0, 0, 0], parent="SwingTop", props={"material": "bulb.daimat"})
+    _strung(place, "SwingRim", "SwingTop", [0, 0.25, 0], CROWN + 0.32, "", rotation=[90, 0, 0])
+    _strung(place, "SwingCrown", "SwingTop", [0, -1.2, 0], CROWN * 0.55, "", rotation=[90, 0, 0])

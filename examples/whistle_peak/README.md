@@ -24,7 +24,6 @@ story away. Play first, read later.**
   floor, sign and goods, panels a wall and names what plain walls wear.
 - `rides.py` the big wheel and the chair swing on the meadow east of the square (park and lake
   see the same ones); `scripts/ride.js` turns every ride.
-- `litter.py` scraps, cups, twigs and slush on the road and main street.
 - `recipe_parts.py` is what the scripts that make recipes up share.
 - `coaster.py` makes the timber, rails and wired bulbs along `TRACK` as recipes, for the lake and
   for the park. `surroundings.py` makes up the valley: mountains, forest, lake, snowfall; `ice.py` the floes on the lake.

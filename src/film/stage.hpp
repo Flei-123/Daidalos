@@ -28,6 +28,9 @@ public:
     // `time` is in film seconds; it may lie outside the shot (dissolves).
     bool show(const Shot &shot, double time, Moment *out, std::string *error);
 
+    // What the shot makes heard by itself, as sounds of the film.
+    bool listen(const Shot &shot, std::vector<Sound> *out, std::string *error);
+
     // Forget the running take, so the next show() starts over.
     void reset() { shot_ = nullptr; }
 
@@ -38,6 +41,12 @@ private:
     std::string effects_text(const Shot &shot, double local, float focus) const;
     void write_environment(double local);
     double simulated(double local) const;
+    void tick();
+    bool follows() const;
+    bool start_following(const Shot &shot, std::string *error);
+    Follow follow_at(double local) const;
+    View view_at(double local) const;
+    void sample_trail(const std::vector<daigame::Heard> &heard);
 
     const Film &film_;
     const Shot *shot_ = nullptr;
@@ -45,7 +54,13 @@ private:
     std::string environment_;       // the scene's own text, before any track
     daigame::Camera scene_camera_;
     long ticks_ = 0;
+    bool probing_ = false;
+    Trail trail_;
+    dai_vec3 anchor_{}, anchor_heading_{ 0, 0, 1 };   // of the followed node, mid shot
 };
+
+// `film` plus what its shots make heard by themselves, for the mix.
+bool with_touch_sounds(const Film &film, Stage &stage, Film *out, std::string *error);
 
 // Where a node stands right now, for "@Node".
 bool node_place(const std::string &name, float out[3]);

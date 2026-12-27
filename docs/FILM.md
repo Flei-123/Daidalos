@@ -99,6 +99,27 @@ bank (or `bank <file>`).
 **Studio light**: area lamps (docs/LIGHTING.md) and `effects quality=ultra reflection_rays=4`. Metal and gloss
 live off what they mirror: a large lamp out of the picture, its edge moving over the product.
 
+## Cameras that follow
+
+No rail metres by hand: name the node and the kind of ride.
+
+```
+shot run 0 3
+  cam.follow Car1
+  cam.move chase                 # chase, low (just above the ground), flyby, impact
+  cam.frame Rider,Arch           # these stay in the picture, too
+```
+
+| | |
+|---|---|
+| `cam.follow` | the node |
+| `cam.move` | `chase` behind it, `low` close over the ground, `flyby` stands and lets it rush past, `impact` stands low at the side and shakes with its touches (docs/TOUCH.md) |
+| `cam.radius`, `cam.angle`, `cam.height`, `cam.lens` | change the move's own: metres, degrees (0 behind, 90 right), metres, mm |
+| `cam.frame` | comma separated nodes; the lens widens, then the camera steps back, until all fit |
+
+`flyby` and `impact` place themselves where the node is in the middle of the
+shot. Jumping to a moment gives the same picture as playing up to it.
+
 ## Recordings on a material
 
 A screen capture plays on any material: the name a model gives it

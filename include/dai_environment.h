@@ -25,6 +25,8 @@ typedef struct dai_environment {
     float    ground_fog;       /* density per metre at y = 0                   */
     float    ground_fog_height;/* metres above which a third of it is left     */
     float    wet;              /* 0..1, see dai_weather.h                      */
+    float    touch_sound;      /* loudness of touches, 0 = silent (docs/TOUCH.md) */
+    float    touch_effect;     /* how much flies off them, 0 = nothing          */
     float    rain;             /* 0..1                                         */
     char     sky_picture[128]; /* a .hdr under assets/, "" = a painted sky. Gives
                                 * sky, ground and, without a light node for it,

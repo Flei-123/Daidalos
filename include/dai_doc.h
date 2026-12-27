@@ -557,6 +557,45 @@ typedef struct dai_node_desc {
     /* A lamp that burns: 0 steady .. 1 nearly goes out. A function of time and node,
      * so every run and every picture of a film sees the same fire. */
     float    light_flicker;
+    /* Touches (docs/TOUCH.md): what this is made of ("" = read from material and
+     * name), and how loud and how much it throws when touched, 0 = not at all. */
+    char     touch_material[16];
+    float    touch_sound;
+    float    touch_effect;
+
+    /* A string of lights (docs/LIGHT_STRINGS.md), in the node's own space. */
+    int      lights;
+    char     lights_points[768];    /* "x,y,z x,y,z | ..." : runs of hooks       */
+    float    lights_ring;           /* > 0: a circle of this radius instead      */
+    float    lights_sag;            /* metres a span hangs through               */
+    float    lights_spacing;        /* metres between bulbs                      */
+    float    lights_size;           /* half width of a bulb                      */
+    dai_vec3 lights_color;
+    float    lights_brightness;
+    float    lights_broken;         /* 0..1, share of dead bulbs                 */
+    float    lights_flicker;        /* 0 steady .. 1                             */
+    float    lights_lit;            /* 0..1, share switched on, from the start   */
+    int      lights_lamps;          /* real lamps along it                       */
+    float    lights_range;          /* of those lamps                            */
+
+    /* Dirty ground (docs/DIRT.md): along a way or over the node's size, laid on
+     * whatever is solid below. The shares are 0..1. */
+    int      dirt;
+    char     dirt_points[512];      /* "x,z x,z ...", node space; "" = the area  */
+    dai_vec3 dirt_size;             /* area: x by z metres                       */
+    float    dirt_width;            /* of the way                                */
+    float    dirt_mud, dirt_puddles, dirt_ruts, dirt_snow;
+    float    dirt_litter;           /* pieces per square metre                   */
+    int      dirt_seed;
+
+    /* A swarm (docs/SWARM.md): copies of the node's model that walk to a goal. */
+    int      swarm;
+    int      swarm_count;
+    char     swarm_target[64];      /* a node, or "camera"                       */
+    dai_vec3 swarm_area;            /* where they start: x by z around the node  */
+    float    swarm_speed, swarm_spacing, swarm_stop;
+    char     swarm_clip[32], swarm_idle[32];
+    int      swarm_seed;
     int      light_shadow;          /* point: 1 = throws shadows, too            */
 
     /* ---- Screen: the node shows a live picture (docs/SCREENS.md) and, on top of it,

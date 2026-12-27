@@ -18,7 +18,8 @@ function light(on) {
     if (on === lit) return;
     lit = on;
     scene.children(self).forEach(function (child) {
-        if (node.getNum(+child, "light.range") > 0) node.setNum(+child, "light.enabled", on ? 1 : 0);
+        if (node.getNum(+child, "lights.enabled")) node.setNum(+child, "lights.lit", on ? 1 : 0);
+        else if (node.getNum(+child, "light.range") > 0) node.setNum(+child, "light.enabled", on ? 1 : 0);
         else node.setStr(+child, "material", on ? "bulb.daimat" : "bulb_off.daimat");
     });
 }

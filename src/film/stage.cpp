@@ -8,6 +8,9 @@
 #include <cmath>
 
 namespace daifilm {
+
+// Metres at which a touch is half as loud as at the camera.
+static const float HALF_AS_LOUD_AT = 8.0f;
 namespace {
 
 double tick_length() {
@@ -53,7 +56,71 @@ bool Stage::start_take(const Shot &shot, std::string *error) {
     scene_camera_ = shot.footage ? daigame::Camera{} : daigame::game_camera();
     shot_ = &shot;
     ticks_ = 0;
-    return true;
+    trail_.clear();
+    return !follows() || start_following(shot, error);
+}
+
+bool Stage::follows() const { return !camera_word(bindings_, "follow", 0).empty(); }
+
+// The take is run once to its middle to learn where a standing camera has to
+// be, then loaded again. Deterministic, so the second run is the first.
+bool Stage::start_following(const Shot &shot, std::string *error) {
+    const std::string name = camera_word(bindings_, "follow", 0);
+    float at[3];
+    if (!node_place(name, at)) {
+        *error = "shot '" + shot.name + "': cam.follow: no node '" + name + "'";
+        return false;
+    }
+    const std::string move = camera_word(bindings_, "move", 0);
+    Move known = Move::CHASE;
+    if (!move.empty() && !move_named(move, &known)) {
+        *error = "shot '" + shot.name + "': cam.move is chase, low, flyby or impact, not '" + move + "'";
+        return false;
+    }
+    if (probing_) return true;
+    probing_ = true;
+    const long middle = (long)std::floor(simulated((shot.end - shot.start) * 0.5) / tick_length() + 1e-6);
+    while (ticks_ < middle) {
+        tick();
+        sample_trail(daigame::take_heard());
+    }
+    node_place(name, at);
+    anchor_ = { at[0], at[1], at[2] };
+    anchor_heading_ = trail_.heading();
+    const bool again = start_take(shot, error);
+    probing_ = false;
+    return again;
+}
+
+Follow Stage::follow_at(double local) const {
+    Follow f;
+    float at[3] = { 0, 0, 0 };
+    node_place(camera_word(bindings_, "follow", local), at);
+    f.subject = { at[0], at[1], at[2] };
+    f.anchor = anchor_;
+    const Move none = Move::CHASE;
+    Move move = none;
+    move_named(camera_word(bindings_, "move", local), &move);
+    // a standing camera is set up once; a moving one turns with the node
+    f.heading = move == Move::FLYBY || move == Move::IMPACT ? anchor_heading_ : trail_.heading();
+    f.jolt = trail_.jolt(simulated(local));
+    for (const std::string &name : comma_names(camera_word(bindings_, "frame", local)))
+        if (node_place(name, at)) f.others.push_back({ at[0], at[1], at[2] });
+    return f;
+}
+
+View Stage::view_at(double local) const {
+    const float aspect = (float)film_.width / (float)film_.height;
+    if (!follows()) return film_view(bindings_, local, scene_camera_, node_place, nullptr, aspect);
+    const Follow follow = follow_at(local);
+    return film_view(bindings_, local, scene_camera_, node_place, &follow, aspect);
+}
+
+void Stage::sample_trail(const std::vector<daigame::Heard> &heard) {
+    if (!follows()) return;
+    float at[3];
+    if (node_place(camera_word(bindings_, "follow", 0), at))
+        trail_.sample({ at[0], at[1], at[2] }, heard, ticks_ * tick_length());
 }
 
 // A change to the document (a new asset above all) may rebuild a node from it and
@@ -98,6 +165,7 @@ void Stage::apply(double local) {
     }
     write_environment(local);
     daigame::show_changes();
+    daigame::set_viewer(view_at(local).camera.eye);
 }
 
 bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error) {
@@ -114,16 +182,58 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
     if (other || ticks_at(std::max(0.0, shot.warmup + local * shot.speed)) < ticks_)
         if (!start_take(shot, error)) return false;
     const long wanted = ticks_at(simulated(local));
-    // tracks are written before each tick as playing would do it
     while (ticks_ < wanted) {
-        apply(std::max(0.0, (ticks_ * length - shot.warmup) / shot.speed));
-        daigame::step();
-        ++ticks_;
+        tick();
+        sample_trail(daigame::take_heard());
     }
     apply(local);
     daigame::set_moment(simulated(local) - ticks_ * length);
-    out->view = film_view(bindings_, local, scene_camera_, node_place);
+    out->view = view_at(local);
     out->effects = effects_text(shot, local, out->view.focus);
+    return true;
+}
+
+// Tracks are written before each tick, as playing would do it.
+void Stage::tick() {
+    apply(std::max(0.0, (ticks_ * tick_length() - shot_->warmup) / shot_->speed));
+    daigame::step();
+    ++ticks_;
+}
+
+bool Stage::listen(const Shot &shot, std::vector<Sound> *out, std::string *error) {
+    if (shot.footage) return true;
+    if (!start_take(shot, error)) return false;
+    daigame::take_heard();
+    const double length = tick_length();
+    const long last = (long)std::floor(simulated(shot.end - shot.start) / length + 1e-6);
+    while (ticks_ < last) {
+        tick();
+        const double local = (ticks_ * length - shot.warmup) / shot.speed;
+        const std::vector<daigame::Heard> heard = daigame::take_heard();
+        sample_trail(heard);
+        for (const daigame::Heard &h : heard) {
+            if (local < 0) continue;            // warmup is not in the film
+            const dai_vec3 eye = view_at(local).camera.eye;
+            const float away = std::hypot(h.point.x - eye.x, std::hypot(h.point.y - eye.y, h.point.z - eye.z));
+            Sound s;
+            s.event = h.event;
+            s.time = shot.start + local;
+            s.volume = h.volume / (1.0f + away / HALF_AS_LOUD_AT);
+            s.pitch = h.pitch;
+            s.optional = true;
+            out->push_back(s);
+        }
+    }
+    shot_ = nullptr;
+    return true;
+}
+
+bool with_touch_sounds(const Film &film, Stage &stage, Film *out, std::string *error) {
+    *out = film;
+    for (const Shot &shot : film.shots)
+        if (!stage.listen(shot, &out->sounds, error)) return false;
+    std::stable_sort(out->sounds.begin(), out->sounds.end(),
+                     [](const Sound &a, const Sound &b) { return a.time < b.time; });
     return true;
 }
 

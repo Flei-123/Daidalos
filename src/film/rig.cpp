@@ -92,19 +92,38 @@ void orbit(const Values &values, daigame::Camera *camera) {
     if (named && !camera_value(values.bindings, "target")) camera->look = centre;
 }
 
+// The move's own distances unless the shot says others.
+void follow_move(const Values &values, const Follow &follow, float aspect, daigame::Camera *camera) {
+    Move move = Move::CHASE;
+    move_named(camera_word(values.bindings, "move", values.time), &move);
+    FollowOffsets offsets = offsets_of(move);
+    values.number("radius", &offsets.radius);
+    values.number("angle", &offsets.angle);
+    values.number("height", &offsets.height);
+    values.number("lens", &offsets.lens);
+    place_follow_camera(move, follow, offsets, camera);
+    if (!follow.others.empty()) keep_in_picture(follow, aspect, camera);
+}
+
 }  // namespace
 
+std::string camera_word(const std::vector<Binding> &bindings, const char *name, double time) {
+    const Binding *b = camera_value(bindings, name);
+    return b ? b->word(time) : std::string();
+}
+
 View film_view(const std::vector<Binding> &bindings, double time, const daigame::Camera &fallback,
-               const NodePlace &place) {
+               const NodePlace &place, const Follow *follow, float aspect) {
     const Values values{ bindings, time, place };
     View view;
     daigame::Camera &camera = view.camera;
     camera = fallback;
     values.vector("eye", &camera.eye);
     values.vector("target", &camera.look);
-    orbit(values, &camera);
+    if (!follow) orbit(values, &camera);
     float lens = 0, shake = 0, rate = 0.7f, seed = 1;
-    if (values.number("lens", &lens) && lens > 0) camera.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / lens) * 180 / PI;
+    if (!follow && values.number("lens", &lens) && lens > 0) camera.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / lens) * 180 / PI;
+    if (follow) follow_move(values, *follow, aspect, &camera);
     values.number("fov", &camera.fov);
     values.number("roll", &camera.roll);
     values.number("shift", &camera.shift);
@@ -112,7 +131,9 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
     values.number("far", &camera.far_plane);
     values.number("shake_rate", &rate);
     values.number("seed", &seed);
-    if (values.number("shake", &shake) && shake > 0) {
+    values.number("shake", &shake);
+    if (follow) shake += follow->jolt;
+    if (shake > 0) {
         const dai_vec3 a = wobble(time, rate, (uint32_t)seed), b = wobble(time, rate * 1.3f, (uint32_t)seed + 101);
         camera.eye = dai_vec3{ camera.eye.x + a.x * shake, camera.eye.y + a.y * shake, camera.eye.z + a.z * shake };
         camera.look = dai_vec3{ camera.look.x + b.x * shake * 1.5f, camera.look.y + b.y * shake * 1.5f,

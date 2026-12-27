@@ -73,7 +73,12 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     Projector projector(film, stage, what.project);
     if (!projector.screens().open_all(error) || !projector.titles().open_all(error)) return false;
     Mix mix;
-    if (!mix_film(film, what.project, bank_path(film, what.project), &mix, error)) return false;
+    Film heard;
+    if (!with_touch_sounds(film, stage, &heard, error)) return false;
+    const std::string bank = bank_path(film, what.project);
+    // A film without any bank has no events to play them with.
+    if (bank.empty()) heard.sounds = film.sounds;
+    if (!mix_film(heard, what.project, bank, &mix, error)) return false;
     const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;
     TempFile scratch("film.wav");
     Encoder encoder;

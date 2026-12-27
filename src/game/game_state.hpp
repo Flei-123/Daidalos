@@ -8,6 +8,9 @@
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
+#include "shapes/worn_meshes.hpp"
+#include "swarm/swarm_steer.hpp"
+#include "touch/touch.hpp"
 
 #include "dai_audio.h"
 #include "dai_doc.h"
@@ -90,6 +93,8 @@ struct MaterialCache {
 struct LightCache {
     std::vector<dai_node> nodes;        // those that carry a light
     std::vector<dai_node> glows;        // and those that glow
+    std::vector<dai_node> strings;      // and strings of lights
+    std::vector<dai_node> dirt;         // and dirty ground
     std::vector<dai_node> screens;      // and those that show a picture
     SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
@@ -163,6 +168,12 @@ struct WornEmitter {
     bool on = false;
 };
 
+// The walkers of a swarm node, see swarm/game_swarm.cpp.
+struct WornSwarm {
+    std::vector<Walker> walkers;
+    bool started = false;
+};
+
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
     Goal goal;
@@ -180,6 +191,8 @@ struct Run {
     // As the behaviours set them up, see game_nav.cpp.
     dai_nav_settings nav_settings = dai_nav_settings_default();
     std::map<dai_node, dai_nav_role> nav_roles;
+    TouchMemory touch;
+    std::map<dai_node, WornSwarm> swarms;
 };
 
 struct Feel {
@@ -232,6 +245,8 @@ struct State {
     GroundCache ground;
     std::vector<WornScatter> scatters;
     std::vector<WornGlow> glows;
+    std::vector<WornMeshes> strings_of_light;
+    std::vector<WornMeshes> dirty_grounds;
     std::vector<WornScreen> screens;
     bool screens_held = false;          // hold_screens()
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
@@ -242,6 +257,8 @@ struct State {
     uint64_t tick_base = 0;     // ticks spent in scenes before this one, see run_tick()
     dai_nav *nav = nullptr;    // of this world, made on first use
     Feel feel;
+    dai_vec3 viewer{};          // the film camera, what a swarm calls "camera"
+    bool has_viewer = false;
     dai_particles *particles = nullptr;
     std::vector<WornEmitter> emitters;
     uint32_t emitters_seen_among = 0;       // nodes there were when they were last looked for
@@ -250,6 +267,7 @@ struct State {
 
     std::vector<ScriptError> errors;
     std::vector<Event> events;
+    std::vector<Heard> heard;               // touch sounds of this run, with record_events
     dai_script *console = nullptr;   // the eval() context
 };
 
@@ -277,6 +295,8 @@ const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
 const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
+// audio.play() of a behaviour, for the engine's own sounds.
+void play_at(const char *event, const double *pos, double volume, double pitch);
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
 double tick_seconds();                  // length of one tick
@@ -333,6 +353,12 @@ void apply_lights(float alpha);
 // Dresses the glowing nodes among `nodes` and adds the lamps that carry their light.
 void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lamps);
 void release_glows();
+void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std::vector<dai_light> *lamps);
+void update_swarms(double dt);              // once per tick
+void apply_dirt(const std::vector<dai_node> &nodes);
+uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
+void release_made_shapes();
+void place_worn(dai_node node, WornMeshes *worn);   // where the node stands now
 const dailight::PhotoSky *photo_sky(const dai_environment &env);
 void light_from_sky(const dailight::PhotoSky &sky, SceneLight *light);
 void release_sky();

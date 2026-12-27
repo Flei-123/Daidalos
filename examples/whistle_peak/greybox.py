@@ -23,7 +23,9 @@ EYES = 1.1
 THICK = 0.3
 UPRIGHT = 40             # rigidbody.freeze: does not tip over x and z
 LOWEST = -0.85           # the bulbs in the middle of a garland
-GARLAND = 12.0                          # metres of the model
+GARLAND = 12.0                          # metres a span is when it hangs SAG low
+SAG, BULB_APART = 0.75, 0.4
+GLOW, GLOW_STRENGTH = [1.0, 0.36, 0.07], 2.4      # as bulb.daimat
 
 
 def attach(script, **values):
@@ -166,14 +168,26 @@ class Place(ProjectBuilder):
     def bulbs(self, name, start, end, lamp=11, script="lamps.js", **values):
         """A garland with one real lamp of the brightness `lamp` below its middle, asleep until a whistle or a flag."""
         middle = [(a + b) / 2 for a, b in zip(start, end)]
-        turn = math.degrees(math.atan2(start[2] - end[2], end[0] - start[0]))
-        scale = math.dist(start, end) / GARLAND
         self.mark(name, middle, attach(script, **values))
-        self.model(name + "Cable", "park_kit/garland_street", middle, turn, scale, part="cable")
-        self.lit(name, "garland_street", [0, 0, 0], turn, scale)
+        self.string(name + "Glass", [start, end], middle, parent=name)
         if lamp:
             self.add(name + "Lamp", kind="light", position=[0, LOWEST, 0], intensity=lamp, range=15, parent=name,
                      props={"light.color": WARM})
+
+    def litter(self, name, start, end, width, per_metre, seed):
+        """What people dropped and the wind left along a way; start and end are x, z."""
+        self.add(name, kind="dirt", props={"dirt.points": "%g,%g %g,%g" % (*start, *end), "dirt.width": width,
+                                           "dirt.litter": per_metre, "dirt.mud": 0, "dirt.puddles": 0,
+                                           "dirt.ruts": 0, "dirt.seed": seed})
+
+    def string(self, name, hooks, middle=(0, 0, 0), parent=None):
+        """Bulbs on a wire between the hooks, which hang through like real ones; hooks are places of the scene."""
+        points = " ".join(",".join("%.2f" % (a - b) for a, b in zip(hook, middle)) for hook in hooks)
+        span = math.dist(hooks[0], hooks[1])
+        where = {"parent": parent} if parent else {"position": list(middle)}
+        self.add(name, kind="lights", props={"lights.points": points, "lights.sag": round(SAG * span / GARLAND, 2),
+                                             "lights.spacing": BULB_APART, "lights.color": GLOW,
+                                             "lights.brightness": GLOW_STRENGTH, "lights.lamps": 0}, **where)
 
     def lit(self, group, model, offset, turn=0, scale=1.0, part="bulb", number=0):
         """The glass of a model's lamps, which `group` (a mark with lamps.js) switches."""

@@ -67,6 +67,15 @@ struct Event {
     float value;                // impulse, or volume
 };
 
+// A sound the engine asked for by itself (a touch), for a film to mix.
+struct Heard {
+    uint64_t tick = 0;
+    std::string event;
+    float volume = 1, pitch = 1;
+    dai_vec3 point{};
+};
+std::vector<Heard> take_heard();        // those since the last call
+
 // Accumulated milliseconds per phase since start().
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
@@ -202,6 +211,7 @@ struct Use { uint64_t seq = 0; bool locked = false; };    // seq 0: never
 Use last_use(dai_node node);                               // only of the last ticks
 const std::string &current_scene();
 std::string node_name(dai_node node);
+std::vector<dai_vec3> swarm_walkers(dai_node node);   // where they are now, empty for no swarm
 dai_node node_named(const std::string &name);              // DAI_INVALID_NODE without one
 // Nothing solid between `from` and the node; `self` does not count.
 bool clear_line(dai_vec3 from, dai_node target, dai_node self);

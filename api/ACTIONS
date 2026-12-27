@@ -411,7 +411,7 @@ action daidalos.state_events read "Contacts, sounds, progress, wins and losses o
   arg scene string optional "scene relative to the project"
   arg seed int optional "random seed of a newly started run (default 1)"
   arg feel string optional "game feel of a new run: off, or e.g. 'shake=off hitstop=off'"
-  arg kind string optional "contact, audio, music, progress, win or lose"
+  arg kind string optional "contact, touch, audio, music, progress, win or lose"
   arg since int optional "from this tick on"
   arg limit int optional "at most this many (default 50)"
   returns text string "The command's JSON answer"
@@ -465,6 +465,10 @@ action daidalos.texture_render write "Photographs a texture on a ball and a boar
   returns text string "The command's JSON answer"
 
 action daidalos.texture_templates read "The surfaces that ship with the engine."
+  returns text string "The command's JSON answer"
+
+action daidalos.touch_sounds write "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent."
+  arg project string optional "project directory (default: DAI_PROJECT)"
   returns text string "The command's JSON answer"
 
 action daidalos.version read "The release this engine is."

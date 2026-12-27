@@ -151,6 +151,10 @@ void record_music_changes() {
 
 const dai_script_audio_host *audio_host() { return &g_audio_host; }
 
+void play_at(const char *event, const double *pos, double volume, double pitch) {
+    audio_play(event, pos, volume, pitch, nullptr);
+}
+
 void open_audio() {
     State &g = state();
     if (!g.options.load_audio) return;

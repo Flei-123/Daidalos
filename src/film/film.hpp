@@ -26,6 +26,7 @@ struct Sound {
     double time = 0;                // film seconds
     float volume = 1, pitch = 1;
     int line = 0;
+    bool optional = false;          // heard in the game itself: skipped if the bank has no such event
 };
 
 struct Music {

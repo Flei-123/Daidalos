@@ -3,8 +3,7 @@ the road down. Only the start is given; where things end up is the physics' work
 import random
 
 import coaster
-from dressing import KIT
-from greybox import DARK, GARLAND, WARM, WOOD, attach
+from greybox import DARK, WARM, WOOD, attach
 from film import camera, track, train
 
 GAP = (752, 774)                        # samples of coaster.line() without rails: high up, west of the road
@@ -94,10 +93,9 @@ def add_falling_arch(place):
                     props={"material": "timber.daimat", "rigidbody.density": POLE_DENSITY})
     place.block("ArchBeam", [ARCH_SPAN + 0.4, 0.3, 0.3], [x, top + 0.15, z], WOOD, motion="dynamic",
                 props={"material": "timber.daimat", "rigidbody.density": BEAM_DENSITY})
-    scale = ARCH_SPAN / GARLAND
     for number, offset in enumerate((-0.2, 0.2)):
-        for part, props in (("cable", {}), ("bulb", {"material": "bulb.daimat"})):
-            place.model("ArchString%d_%s" % (number, part), KIT + "garland_street", [0, -0.15 - 0.45 * number, offset],
-                        scale=scale, part=part, parent="ArchBeam", props=dict(props))
+        height = -0.15 - 0.45 * number
+        place.string("ArchString%d" % number, [[-ARCH_SPAN / 2, height, offset], [ARCH_SPAN / 2, height, offset]],
+                     parent="ArchBeam")
     place.add("ArchGlow", kind="light", parent="ArchBeam", position=[0, -0.8, 0.8], intensity=6, range=10,
               props={"light.color": WARM, "light.flicker": 0.8})
