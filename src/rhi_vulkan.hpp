@@ -370,7 +370,7 @@ struct dai_renderer {
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any
     dai_bounce *bounce = nullptr;   // made by the first frame with live probes
-    bool integrated = false;        // graphics that shares the processor's memory and power
+    bool discrete = false;          // a graphics card of its own, not integrated or software
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit
     std::vector<dai_particle> particles;
     uint32_t particle_count = 0;

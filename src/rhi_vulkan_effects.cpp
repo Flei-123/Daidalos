@@ -275,7 +275,7 @@ bool vk_effects_need_depth(const dai_renderer *r) {
 bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
     // the suggestion for this machine: its bounce costs more than it has to spare
-    if (r->integrated && r->effects.bounce == DAI_BOUNCE_AUTO) r->active.bounce = DAI_BOUNCE_OFF;
+    if (!r->discrete && r->effects.bounce == DAI_BOUNCE_AUTO) r->active.bounce = DAI_BOUNCE_OFF;
     const VkSampleCountFlagBits samples = vk_antialias_averages(r) ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
     if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
     if (r->side_view) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets

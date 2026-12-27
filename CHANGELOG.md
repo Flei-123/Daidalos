@@ -6,7 +6,7 @@ notes (`tools/release/package.py`).
 ## Unreleased
 
 - Light bounces off surfaces live, also from lamps that move or flicker, without baking:
-  `bounce=off|medium|high|auto`, on at quality high and ultra except on integrated graphics
+  `bounce=off|medium|high|auto`, on at quality high and ultra with a graphics card of its own
   (`docs/LIGHTING.md`).
 - Fire, smoke, sparks, snow and dust as parts of a scene: smoke takes the light and the
   shadows of the scene and throws one, fires light their surroundings, sparks bounce

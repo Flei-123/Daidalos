@@ -89,12 +89,12 @@ public:
         dai_render_camera(r, from, at, { 0, 1, 0 }, fov, 0.05f, 100);
     }
 
-    // On top of a level without any smoothing or glow.
+    // On top of a level without any smoothing, glow or bounced light.
     void effects(const std::string &more) {
         dai_effects fx = {};
         int quality = DAI_QUALITY_MEDIUM;
         char err[128] = { 0 };
-        const std::string text = "quality=ultra occlusion=off antialias=off bloom=off light_shafts=off " + more;
+        const std::string text = "quality=ultra occlusion=off antialias=off bloom=off light_shafts=off bounce=off " + more;
         CHECK(dai_effects_parse(text.c_str(), &fx, &quality, err, sizeof(err)), "%s", err);
         dai_render_quality(r, quality);
         dai_render_effects(r, &fx);

@@ -90,7 +90,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         if (p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) { r->phys = d; break; }
     }
     VkPhysicalDeviceProperties props; vkGetPhysicalDeviceProperties(r->phys, &props);
-    r->integrated = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    r->discrete = props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
     std::snprintf(r->device_name, sizeof(r->device_name), "%s (Vulkan %u.%u.%u)",
         props.deviceName, VK_API_VERSION_MAJOR(props.apiVersion),
         VK_API_VERSION_MINOR(props.apiVersion), VK_API_VERSION_PATCH(props.apiVersion));

@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -194,6 +195,16 @@ void test_lamp(dai_renderer *r, Room room) {
           "the red light does not leave with the lamp: %.3f / %.3f", redness(left, FLOOR_RIGHT), redness(right, FLOOR_RIGHT));
 }
 
+// The suggestion for a machine; only a software renderer is certain in a test.
+void test_auto(dai_renderer *r, const Room &room) {
+    if (!std::strstr(dai_render_device_name(r), "llvmpipe")) return;
+    std::printf("[2b] auto without a graphics card\n");
+    set_effects(r, OFF);
+    const Picture off = draw(r, room, true);
+    set_effects(r, "quality=high antialias=off");
+    CHECK(draw(r, room, true) == off, "auto bounces light in software");
+}
+
 // The camera's half and the lamp's half are separate rooms.
 void test_wall(dai_renderer *r, Room room, dai_material matt) {
     std::printf("[5] solid wall\n");
@@ -225,6 +236,7 @@ int main(int argc, char **argv) {
     const dai_material matt = dai_render_material_create(r, &d);
     const Room room = closed_room(matt);
     test_colour(r, room, argc > 1 ? argv[1] : "");
+    test_auto(r, room);
     test_lamp(r, room);
     test_wall(r, room, matt);
     test_still(r, room);

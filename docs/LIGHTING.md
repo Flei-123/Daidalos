@@ -171,7 +171,8 @@ the ambient light.
 | `high` | 0.75 m apart, at most 32 x 12 x 32 | 32 | 3072 |
 
 `auto` (the default) means medium at quality high, high at ultra, off below, and
-off at every level on integrated graphics. A game offers its player the three
+off at every level without a graphics card of its own (integrated graphics,
+software rendering). A game offers its player the three
 values; `off` costs nothing and draws what was drawn without it.
 
 The grid lies around the box of all meshes while that fits and follows the camera

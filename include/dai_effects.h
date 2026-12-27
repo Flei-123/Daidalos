@@ -57,7 +57,8 @@ typedef enum dai_tone_curve {
 } dai_tone_curve;
 
 /* Light that surfaces throw on each other, computed while the game runs
- * (docs/LIGHTING.md). On integrated graphics AUTO means OFF. */
+ * (docs/LIGHTING.md). Without a graphics card of its own AUTO
+ * means OFF. */
 typedef enum dai_bounce_level {
     DAI_BOUNCE_AUTO = 0,
     DAI_BOUNCE_OFF,
