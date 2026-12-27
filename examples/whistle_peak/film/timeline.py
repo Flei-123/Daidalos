@@ -60,7 +60,7 @@ def impact_shot(seconds):
 def hit_shot(seconds):
     """Close where the first car comes down: snow flies, then it burns."""
     return ("  cam.eye -4.8,0.8,57.6 -4.2,1.0,58.4\n  cam.target -0.8,1.4,51.6 1.2,0.9,54\n  cam.lens 30\n"
-            "  cam.shake 0.015 %.2f:0.015 %.2f:0.15 %.2f:0.03\n" % (blaze.STRIKE, blaze.STRIKE + 0.04, seconds)
+            "  cam.shake 0.015 %.2f:0.015 %.2f:0.15 %.2f:0.03\n" % (blaze.STRIKE, blaze.STRIKE + 0.15, seconds)
             + "  cam.shake_rate 12\n  env.exposure 1.3\n  Rider.screen.brightness 1.5\n  Tilly.anim startled\n"
             + "  SnowfallStreet.emitter.rate 0\n  SnowfallSquare.emitter.rate 0\n  SnowfallVerge.emitter.rate 120\n" + blaze.strike_tracks(seconds))
 

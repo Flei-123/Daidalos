@@ -40,8 +40,8 @@ def strike_tracks(seconds):
     return (snowburst.burst_tracks(STRIKE)
             + "  Catch.transform.position ease=linear %s\n" % path
             + "  Catch.emitter.rate 0:0 %.2f:0 %.2f:25 %.2f:80\n" % (CATCHES, CATCHES + 0.15, seconds)
-            + "  Catch.light.intensity 0:0 %.2f:0 %.2f:26 %.2f:12 %.2f:20\n"
-            % (CATCHES, CATCHES + 0.12, CATCHES + 0.35, seconds))
+            # no spike: a flash of one or two pictures reads as a fault, to the eye and to film.check
+            + "  Catch.light.intensity 0:0 %.2f:0 %.2f:16 %.2f:20\n" % (CATCHES, CATCHES + 0.4, seconds))
 
 
 def fire_tracks(rate=90, light=14, grows=0.0):
