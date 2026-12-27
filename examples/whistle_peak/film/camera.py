@@ -19,5 +19,10 @@ def beside(metres, right=0.0, up=0.0):
     return [x - hz / flat * right, y + up, z + hx / flat * right]
 
 
+def ramp(target, start, end, seconds):
+    """A number that goes from `start` to `end` over `seconds` and stays there."""
+    return "  %s 0:%g %.2f:%g\n" % (target, start, seconds, end)
+
+
 def between(start, end, share):
     return [a + (b - a) * share for a, b in zip(start, end)]

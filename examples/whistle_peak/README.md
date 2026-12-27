@@ -23,7 +23,7 @@ story away. Play first, read later.**
   theatre, lake, station. `dressing.py` puts one house together from ground floor, upper
   floor, sign and goods, panels a wall and names what plain walls wear.
 - `coaster.py` makes the timber, rails and wired bulbs along `TRACK` as recipes, for the lake and
-  for the park. `surroundings.py` makes up the valley: mountains, forest, lake, snowfall.
+  for the park. `surroundings.py` makes up the valley: mountains, forest, lake, snowfall; `ice.py` the floes on the lake.
 - Lights come in groups: one node with `lamps.js`, below it glowing bulbs and two or three
   real lamps per house. The group wakes, stutters and sleeps as one.
 - `films.py` writes two films into the project: `walk.film`, 15 seconds through gate and

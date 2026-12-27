@@ -12,6 +12,20 @@ SWANS = [(33.5, -17.5, 200, 0), (36.4, -22, 160, 4), (46.2, -18.6, 215, 0), (47.
 WATER_LINE = -0.85
 
 
+SHORE_THINGS = [
+            ("park_bench", 7, -4.5, 180), ("park_bench", 31, -4.8, 176), ("park_bench", 79, -5, 184), ("lamp_post", -1.5, 3.2, 0), ("lamp_post", 38, 3.2, 0),
+            ("lamp_post", 62, -2.8, 0), ("lamp_post", 86, 3.2, 0), ("waste_bin", 9.2, -4.4, 180), ("waste_bin", 81.4, 3.6, 0), ("left_behind", 34.5, -8.4, 40),
+            ("cafe_set", 50, 8.6, 200), ("cafe_set", 53.4, 9.8, 90), ("barrel_and_crate", 65.8, 8.8, 170), ("barrel_and_crate", 22.4, 9.2, 190),
+            ("sledge", 5.4, 7.4, 120), ("loudspeakers", 1.5, 10.5, 200), ("loudspeakers", 57, -11.5, 20), ("snow_shovel", 34.9, 7.0, 180),
+            ("poster_board", 80.5, 10.6, 190), ("kiosk_ice", 91.8, 11.2, 180), ("ladder_and_bulbs", 48.8, 11.6, 190)]
+
+
+def furnish_shore(place, west=0.0, south=0.0):
+    """Benches, lamp posts and what lies about on the shore, moved by `west` and `south` metres."""
+    for i, (recipe, x, z, turn) in enumerate(SHORE_THINGS):
+        place.model("ShoreThing%d" % i, KIT + recipe, [west + x, 0, south + z], turn)
+
+
 def dress_shore(lake, shore, boats, televisions, jetty):
     dice = random.Random(4)
     for i in range(boats):
@@ -36,13 +50,7 @@ def dress_shore(lake, shore, boats, televisions, jetty):
     for i in range(26):
         lake.model("Ice%d" % i, KIT + "ice_floes", [-8 + i * 5.0 + dice.uniform(-2, 2), WATER_LINE, shore - 3.2 - dice.uniform(0, 4) - 7 * (i % 3)],
                    turn=dice.uniform(0, 360), scale=dice.uniform(0.7, 1.2))
-    for i, (recipe, x, z, turn) in enumerate([
-            ("park_bench", 7, -4.5, 180), ("park_bench", 31, -4.8, 176), ("park_bench", 79, -5, 184), ("lamp_post", -1.5, 3.2, 0), ("lamp_post", 38, 3.2, 0),
-            ("lamp_post", 62, -2.8, 0), ("lamp_post", 86, 3.2, 0), ("waste_bin", 9.2, -4.4, 180), ("waste_bin", 81.4, 3.6, 0), ("left_behind", 34.5, -8.4, 40),
-            ("cafe_set", 50, 8.6, 200), ("cafe_set", 53.4, 9.8, 90), ("barrel_and_crate", 65.8, 8.8, 170), ("barrel_and_crate", 22.4, 9.2, 190),
-            ("sledge", 5.4, 7.4, 120), ("loudspeakers", 1.5, 10.5, 200), ("loudspeakers", 57, -11.5, 20), ("snow_shovel", 34.9, 7.0, 180),
-            ("poster_board", 80.5, 10.6, 190), ("kiosk_ice", 91.8, 11.2, 180), ("ladder_and_bulbs", 48.8, 11.6, 190)]):
-        lake.model("ShoreThing%d" % i, KIT + recipe, [x, 0, z], turn)
+    furnish_shore(lake)
     for i in range(12):
         x = (-7.5, 3, 18, 40.5, 47.5, 63.5, 82.5, 98.5, 106, 111.5, 114, -9)[i]
         lake.model("ShoreTree%d" % i, "trees/spruce_d_snow", [x, -0.1, 16.6 + dice.uniform(0, 1.6)], turn=i * 67, scale=dice.uniform(0.8, 1.25))

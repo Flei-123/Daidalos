@@ -7,6 +7,7 @@ import os
 
 import coaster
 import numpy as np
+from ice import add_ice
 from terrain_png import write_heights
 from wood import LEAFY, SPRUCES, write_places
 
@@ -17,6 +18,7 @@ SHORE = (18.0, 140.0, -76.0, -44.0)     # the level strip beside the lake: west,
 THEATRE = (-30.0, 19.0, -128.0, -60.0)  # the lake keeps 3 to 13 m away from it
 LAKE = (105.0, -190.0, 190.0, 130.0)    # middle and radii of the water
 LAKE_BED, WATER = -4.0, -0.8
+JETTY_X = 66.0            # the lake scene's jetty, in the numbers of the park scene: straight banks only there
 LAKE_SCENE = (-26.0, 60.0)              # what the lake scene adds to x and z
 BELOW = -0.5
 PEAKS = 1050.0
@@ -79,13 +81,23 @@ def road_middle(z):
     return 26 * (1 - np.cos(np.clip(z - 74, 0, 400) / 62))
 
 
+def tongues(along, seed, from_jetty=np.inf):
+    """Metres the land reaches further into the lake at `along` metres of a straight bank."""
+    dice = np.random.default_rng(SEED + seed)
+    wide = hills(along, np.zeros_like(along), 17.0, dice)[0]
+    fine = hills(along, np.zeros_like(along), 5.0, dice)[0]
+    return np.maximum(2.5 + 9 * wide + 3 * fine, 0) * smooth(6, 16, from_jetty)
+
+
 def lake(x, z, dice):
     """Metres from the shore out onto the water, negative on land."""
     west, east, north, south = SHORE
     middle_x, middle_z, wide, long = LAKE
     round_ = (1 - np.hypot((x - middle_x) / wide, (z - middle_z) / long)) * long + 9 * hills(x, z, 45.0, dice)[0]
-    before_the_path = np.minimum(np.minimum(x - west - 4, east - x), np.minimum(z + 130, north + 2 - z))
-    out = np.maximum(np.minimum(round_, north + 2 - z), before_the_path)
+    # Land only grows into the water: the shore path and what stands on it stay dry.
+    bank_z = north + 2 - tongues(x, 91, np.abs(x - JETTY_X))
+    before_the_path = np.minimum(np.minimum(x - west - 4 - tongues(z, 92), east - x), np.minimum(z + 130, bank_z - z))
+    out = np.maximum(np.minimum(round_, bank_z - z), before_the_path)
     # Its own dice: one more draw from the shared ones would move every mountain.
     bank = 3 + 5 * (1 + hills(x, z, 19.0, np.random.default_rng(SEED + 7))[0])
     return np.minimum(out, away_from(x, z, *THEATRE) - bank)
@@ -229,4 +241,6 @@ def add_lake(place, moved):
     place.add("Lake", kind="water", position=[(west + east) / 2 + moved[0], WATER, (north + south) / 2 + moved[1]],
               size=[east - west, 0, south - north],
               props={"water.color": [0.006, 0.014, 0.022], "water.deepColor": [0.0015, 0.004, 0.009], "water.deepAt": 3,
-                     "water.waveSize": 7, "water.waveStrength": 0.22, "water.gusts": 0.8, "water.flow": [0.05, 0, 0.12]})
+                     "water.waveSize": 4, "water.waveStrength": 0.45, "water.gusts": 0.8, "water.flow": [0.05, 0, 0.12]})
+    add_ice(place, lambda x, z: lake(x, z, np.random.default_rng(SEED)), (west, east, north, SHORE[2] + 6), WATER,
+            (JETTY_X - 9, JETTY_X + 9, SHORE[2] - 45, SHORE[2] + 6), moved)

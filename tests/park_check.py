@@ -77,10 +77,28 @@ def misses(dai, project, scene, name):
         f.write(whole)
 
 
+def lake_keeps_off_the_path():
+    """The ragged bank only grows into the water: the shore path stays dry, the jetty stands in it."""
+    sys.path += [os.path.join(ROOT, "examples", "whistle_peak"), os.path.join(ROOT, "tools")]
+    import numpy as np
+    import surroundings
+
+    def out_at(x, z):
+        return surroundings.lake(np.array(x, float), np.array(z, float), np.random.default_rng(surroundings.SEED))
+
+    path = np.linspace(20, 138, 200)
+    check(out_at(path, np.full_like(path, -73.0)).max() < 0, "the lake reaches the shore path")
+    reach = np.linspace(-108, -80, 40)
+    check(out_at(np.full_like(reach, surroundings.JETTY_X), reach).min() > 0, "land under the jetty")
+
+
 def film_holds_together(dai, project):
     """The film file parses, and its crash still happens: the train takes the arch over the road down."""
     info = dai.ok("film.info", project=project, film="whistle_peak.film")
-    check(info.get("seconds") == 40 and len(info.get("shots", [])) == 10, "whistle_peak.film: %s" % info)
+    check(info.get("seconds") == 40 and len(info.get("shots", [])) == 12, "whistle_peak.film: %s" % info)
+    with open(os.path.join(project, "whistle_peak.film")) as f:
+        text = f.read()
+    check("\nsound " not in text[text.index("\nshot "):], "a sound inside a shot counts from that shot, not from the film")
     scene = "scenes/film_crash.daidalos"
     dai.ok("sim.start", project=project, scene=scene)
     dai.ok("sim.step", project=project, scene=scene, ticks=240)
@@ -93,6 +111,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         project = os.path.join(folder, "Park")
         build(project)
+        lake_keeps_off_the_path()
         snow_breaks_the_edges(project)
         far_carousel_has_its_horses(project)
         dai = test_agent.Dai()
