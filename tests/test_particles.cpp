@@ -57,10 +57,29 @@ int main(int argc, char **argv) {
     {
         dai_particles *p = dai_particles_create(64);
         dai_emitter_desc d = dai_emitter_desc_default();
-        d.rate = 10000.0f; d.lifetime = 100.0f;
-        dai_particles_add(p, &d);
-        for (int i = 0; i < 60; ++i) dai_particles_update(p, 1.0f / 60.0f);
+        d.rate = 0.0f; d.lifetime = 100.0f;
+        dai_particles_burst(p, dai_particles_add(p, &d), 1000);
         CHECK(dai_particles_count(p) == 64, "capacity 64 but %u particles are live", dai_particles_count(p));
+        dai_particles_destroy(p);
+    }
+
+    // ---- 2b. a full pool is shared: what is lit later still gets its particles
+    {
+        dai_particles *p = dai_particles_create(200);
+        dai_emitter_desc d = dai_emitter_desc_default();
+        d.rate = 1000.0f; d.lifetime = 2.0f; d.lifetime_jitter = 0.0f;
+        dai_particles_add(p, &d);                       // alone it asks for 2000
+        for (int i = 0; i < 180; ++i) dai_particles_update(p, 1.0f / 60.0f);
+        dai_emitter_desc late = d;
+        late.rate = 20.0f; late.lifetime = 2.0f; late.position = { 100, 0, 0 };
+        dai_particles_add(p, &late);                    // asks for 40
+        for (int i = 0; i < 180; ++i) dai_particles_update(p, 1.0f / 60.0f);
+        static dai_particle out[200];
+        const uint32_t n = dai_particles_fill_at(p, out, 200, { 0, 0, 10 }, 0.0f);
+        uint32_t of_late = 0;
+        for (uint32_t i = 0; i < n; ++i) if (out[i].position.x > 50.0f) ++of_late;
+        CHECK(of_late >= 36 && of_late <= 42, "the small emitter has %u particles of the 40 it asks for", of_late);
+        CHECK(n >= 170, "the large emitter left the pool at %u of 200", n);
         dai_particles_destroy(p);
     }
 

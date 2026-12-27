@@ -54,7 +54,9 @@ and shows its folds where a lamp shines on it. Wood that burns is a matter of it
 every render of a film show the same fire. Within a picture of a film each exposure sees
 them where they are at its moment, and sparks blur along their way.
 
-**Cost.** One run has 8192 particles for all emitters. What costs is the area smoke covers
+**Cost.** One run has 8192 particles for all emitters. Where they ask for more (`rate` times
+`life`), small emitters get all of theirs and the large ones split the rest: snow gets thinner,
+a fire lit later still burns. What costs is the area smoke covers
 on screen, layer over layer: fewer and larger puffs are cheaper than many. Smoke that takes
 light is drawn after the lit scene and before bloom and lens.
 

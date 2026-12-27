@@ -14,13 +14,18 @@ SHOPS = 6                                       # on either side, 10 m each
 
 def build(out):
     park = Place(out, "scenes/park.daidalos")
-    road_and_gate(park)
-    main_street(park)
-    carousel_square(park)
+    buildings(park)
     park.inhabitants([0, 60], light="valley")
     ground = add_surroundings(park, PARK_SNOWFALL)
     coaster.build(park, ground, moved=(-LAKE_SCENE[0], -LAKE_SCENE[1]))
     return park
+
+
+def buildings(park):
+    """What stands in the park, without anybody in it; the film sets itself up on the same."""
+    road_and_gate(park)
+    main_street(park)
+    carousel_square(park)
 
 
 def road_and_gate(park):

@@ -12,7 +12,7 @@ import tempfile
 import test_agent
 from test_agent import DAI, ROOT, check
 
-BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build.py")
+BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build_film.py")
 LONGEST = 22000                         # ticks; the bot needs about six minutes of play
 SEEDS = (1, 2, 3)
 DECISIONS = {"Microphone": "the park opens", "Parade": "the park sleeps"}     # who gets the whistle: what follows
@@ -77,6 +77,18 @@ def misses(dai, project, scene, name):
         f.write(whole)
 
 
+def film_holds_together(dai, project):
+    """The film file parses, and its crash still happens: the train takes the arch over the road down."""
+    info = dai.ok("film.info", project=project, film="whistle_peak.film")
+    check(info.get("seconds") == 40 and len(info.get("shots", [])) == 10, "whistle_peak.film: %s" % info)
+    scene = "scenes/film_crash.daidalos"
+    dai.ok("sim.start", project=project, scene=scene)
+    dai.ok("sim.step", project=project, scene=scene, ticks=240)
+    beam = dai.ok("state.query", project=project, nodes=["ArchBeam"]).get("nodes", [{}])[0]
+    check(beam.get("pos", [0, 9, 0])[1] < 3.5, "the arch over the road still stands: %s" % beam)
+    dai.ok("sim.stop")
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         project = os.path.join(folder, "Park")
@@ -84,6 +96,7 @@ def main():
         snow_breaks_the_edges(project)
         far_carousel_has_its_horses(project)
         dai = test_agent.Dai()
+        film_holds_together(dai, project)
         plays_to_the_end(dai, project)
         for scene, names in KEY_THINGS.items():
             for name in names:

@@ -146,17 +146,22 @@ class Place(ProjectBuilder):
                 self.block("%sSide%d" % (name, i), [0.08 + depth[0] * 0.8, 2.1, 0.08 + depth[1] * 0.8],
                            [x + side[0] * 0.47 * i, 1.05, z + side[1] * 0.47 * i], HIDE)
 
-    def television(self, name, position, turn=0):
-        """A tube television; tilly.js decides which one is on."""
-        self.block(name + "Case", [0.72, 0.62, 0.5], position, WOOD, rotation=[0, turn, 0], props=self.HIDDEN)
-        self.dress(name + "Case", "park_kit/tube_television")
+    def television(self, name, position, turn=0, parent=None, motion="static"):
+        """A tube television; tilly.js decides which one is on. With a `parent` or a dynamic
+        `motion` the screen hangs on its case and goes wherever that goes."""
+        case = name + "Case"
+        attached = parent is not None or motion != "static"
+        props = dict(self.HIDDEN, **({"rigidbody.enabled": 0} if parent else {}))
+        self.add(case, size=[0.72, 0.62, 0.5], position=position, rotation=[0, turn, 0], color=WOOD, motion=motion,
+                 props={**self.skin, **props}, **({"parent": parent} if parent else {}))
+        self.dress(case, "park_kit/tube_television")
         away = math.radians(turn)
         front = [position[0] + math.sin(away) * 0.27, position[1], position[2] + math.cos(away) * 0.27]
-        self.add(name, size=[0.6, 0.46, 0.03], position=front, rotation=[0, turn, 0], color=[0.02, 0.02, 0.03],
-                 tag="television",
+        place = {"parent": case, "position": [0, 0, 0.27]} if attached else {"position": front, "rotation": [0, turn, 0]}
+        self.add(name, size=[0.6, 0.46, 0.03], color=[0.02, 0.02, 0.03], tag="television",
                  props={"rigidbody.enabled": 0, "screen.enabled": 1, "screen.source": "Tilly", "screen.tube": 1,
                         "screen.width": 320, "screen.height": 240, "screen.fps": 12, "screen.background": [0.05, 0.06, 0.08],
-                        "screen.brightness": 0})
+                        "screen.brightness": 0}, **place)
 
     def bulbs(self, name, start, end, lamp=11, script="lamps.js", **values):
         """A garland with one real lamp of the brightness `lamp` below its middle, asleep until a whistle or a flag."""
@@ -200,10 +205,17 @@ class Place(ProjectBuilder):
         self.add("Eyes", kind="camera", position=[start[0], STAND + EYES, start[1]], rotation=[0, facing, 0], tag="MainCamera",
                  props={"camera.fov": 68})
         self.mark("Chapter", [0, 0, 0], "chapter.js")
+        self.screen_star("tilly.js")
+        self.daylight(light)
+
+    def screen_star(self, script=None):
+        """The one on the screens stands far below the ground; `script` decides what she does, a film keys it."""
         self.models(["park/tilly"])
-        self.add("Tilly", kind="empty", position=[0, -60, 0], script="tilly.js",
+        self.add("Tilly", kind="empty", position=[0, -60, 0], **({"script": script} if script else {}),
                  props={"node.asset": "models/tilly.glb", "renderer.enabled": 1})
         self.lamp("TillyLamp", [0.8, -58.2, 2], 5, 6)
+
+    def daylight(self, light):
         surroundings, sky = LIGHTS[light]
         self.add("Surroundings", kind="empty", props={"environment": surroundings})
         if sky:

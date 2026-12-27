@@ -5,6 +5,7 @@
 #include "dai_particles.h"
 
 #include "particles/air_current.hpp"
+#include "particles/fair_share.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -44,6 +45,7 @@ struct Emitter {
     dai_emitter_desc d{};
     Rng rng;
     float accum = 0.0f;
+    float share = 1.0f;             // of its rate, when the pool is too small for all
     bool  active = true;
     bool  alive = true;
     uint32_t living = 0;        // particles that still read its description
@@ -229,11 +231,21 @@ static void emit(dai_particles *p, uint32_t index, float dt) {
     e.vel_z = (e.d.position.z - e.last_z) / dt;
     e.last_x = e.d.position.x; e.last_y = e.d.position.y; e.last_z = e.d.position.z;
     if (!e.active || e.d.rate <= 0.0f) return;
-    e.accum += e.d.rate * dt;
+    const float rate = e.d.rate * e.share;
+    e.accum += rate * dt;
     while (e.accum >= 1.0f) {
         e.accum -= 1.0f;
-        spawn_one(p, e, index, std::min(e.accum / e.d.rate, dt), dt);
+        spawn_one(p, e, index, std::min(e.accum / rate, dt), dt);
     }
+}
+
+static void share_pool(dai_particles *p) {
+    std::vector<float> demands;
+    demands.reserve(p->emitters.size());
+    for (const Emitter &e : p->emitters)
+        demands.push_back(e.alive && e.active && e.d.rate > 0 ? e.d.rate * e.d.lifetime : 0.0f);
+    const std::vector<float> shares = daiparticles::fair_shares(demands, (float)p->cap);
+    for (size_t i = 0; i < shares.size(); ++i) p->emitters[i].share = shares[i];
 }
 
 static void push(const dai_emitter_desc &d, float seconds, float dt, Particle *q) {
@@ -277,6 +289,7 @@ void dai_particles_update(dai_particles *p, float dt) {
     if (!p || dt <= 0.0f) return;
     if (dt > 0.25f) dt = 0.25f;                  // a stalled frame must not teleport everything
     p->seconds += dt;
+    share_pool(p);
     for (uint32_t i = 0; i < p->emitters.size(); ++i) emit(p, i, dt);
 
     for (size_t i = 0; i < p->live.size(); ) {

@@ -29,6 +29,7 @@ story away. Play first, read later.**
 - `films.py` writes two films into the project: `walk.film`, 15 seconds through gate and
   street, and `visit.film`, on to the carousel, the theatre, the shore and the coaster:
   `build/dai film.render project=examples/whistle_peak/project film=visit.film out=visit.mp4`
+- `build_film.py` adds the 40 s film `whistle_peak.film` with its own scenes (`film/`).
 - Budget: 1080p `high` under 8 ms on an RTX 3060 (`scenes/*.budget.json`).
 - Test: `tests/park_check.py`, own line in `tools/run_tests.sh` (about ten minutes, so
   not part of `tests/test_agent.py`).

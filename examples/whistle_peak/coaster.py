@@ -78,25 +78,38 @@ def cable(points, thick, sides=6):
 class Stretch:
     """The timber between two marks, in metres from its first point."""
 
-    def __init__(self, samples, dice):
+    def __init__(self, samples, dice, broken=()):
         self.samples, self.dice = samples, dice
+        self.broken = broken                    # ids of the samples where rails, stringers and sleepers are gone
         self.wood, self.iron, self.snow, self.bulbs = [], [], [], []
 
     def every(self, metres):
         return self.samples[::max(1, round(metres / SPAN))]
 
     def rails(self, after):
-        run = self.samples[::2] + [after]
-        for side in (-GAUGE, GAUGE):
-            self.iron.append(cable([at(s, side, -BELOW_CAR) for s in run], 0.045, 7))
-            self.wood.append(cable([at(s, side, -BELOW_CAR - 0.15) for s in run], 0.095, 6))
+        for run in self.whole_runs(self.samples[::2] + [after]):
+            for side in (-GAUGE, GAUGE):
+                self.iron.append(cable([at(s, side, -BELOW_CAR) for s in run], 0.045, 7))
+                self.wood.append(cable([at(s, side, -BELOW_CAR - 0.15) for s in run], 0.095, 6))
         for sample in self.every(TIE):
+            if id(sample) in self.broken:
+                continue
             self.wood.append(beam(at(sample, -0.95, -BELOW_CAR - 0.30), at(sample, 0.95, -BELOW_CAR - 0.30), 0.065, 5))
         for start in range(2, len(self.samples) - 8, 9):
             if self.dice.random() < 0.55 and abs(self.samples[start][3][1]) < 0.35:
                 heap = [at(s, self.dice.uniform(-0.1, 0.1), -BELOW_CAR - 0.21) for s in self.samples[start:start + 6]]
                 self.snow.append({"type": "loft", "path": heap, "radius": [[0, 0.02, 0.01], [0.3, 0.33, 0.07], [0.7, 0.28, 0.06], [1, 0.02, 0.01]],
                                   "segments": 8, "rings": 10})
+
+    def whole_runs(self, samples):
+        """The pieces of a run that the break left; one piece where nothing is broken."""
+        runs = [[]]
+        for sample in samples:
+            if id(sample) in self.broken:
+                runs.append([])
+            else:
+                runs[-1].append(sample)
+        return [run for run in runs if len(run) > 1]
 
     def walkway(self, after):
         """Planks and a handrail beside the chain; the winters have taken some of both."""
@@ -198,21 +211,24 @@ def write(folder, name, parts, corner, lods):
     return path[:-len(".json")]
 
 
-def recipes(folder, ground, free):
+def recipes(folder, ground, free, gap=None):
     """Writes the recipes; answers with (timber, bulbs, where both stand) for each stretch."""
     os.makedirs(folder, exist_ok=True)
     whole, out = line(), []
+    broken = {id(s) for s in whole[gap[0]:gap[1]]} if gap else set()
     for i in range(len(TRACK) - 1):
         samples = [s for s in whole if s[0] == i]
         after = next((s for s in whole if s[0] == i + 1), whole[-1])
-        stretch = Stretch(samples, random.Random(i))
+        stretch = Stretch(samples, random.Random(i), broken)
         stretch.rails(after)
         if i in LIFT:
             stretch.walkway(after)
         stretch.trestles(ground, free)
         stretch.lights(after)
         corner = TRACK[i]
-        timber = write(folder, "coaster_%02d" % i, [("trestle.daimat", stretch.wood, {}), ("rail.daimat", stretch.iron, {}),
+        # a broken stretch is a model of its own: the whole one stays for the other scenes of the project
+        name = "coaster_%02d%s" % (i, "_broken" if broken.intersection(map(id, samples)) else "")
+        timber = write(folder, name, [("trestle.daimat", stretch.wood, {}), ("rail.daimat", stretch.iron, {}),
                                                     ("snow.daimat", stretch.snow, {})], corner, [0.5, 0.25])
         bulbs = write(folder, "coaster_bulbs_%02d" % i, [("bulb", [BULB], {"copies": stretch.bulbs})], corner, [0.5, 0.2])
         out.append((timber, bulbs, corner))
@@ -225,11 +241,12 @@ def may_stand(x, z):
     return not any(west < x < east and north < z < south for west, east, north, south in kept)
 
 
-def build(place, ground, moved=(0.0, 0.0), lights=None):
-    """Puts the coaster into a scene. `lights`: the group of lamps its bulbs belong to, a mark at the origin; none = they stay dark."""
+def build(place, ground, moved=(0.0, 0.0), lights=None, gap=None):
+    """Puts the coaster into a scene. `lights`: the group of lamps its bulbs belong to, a mark at the origin; none = they stay dark.
+    `gap`: first and last sample of line() where the rails are broken."""
     folder = os.path.join(place.project, "recipes")
     glass = {"parent": lights, "props": {"material": "bulb.daimat"}} if lights else {"props": {"material": "bulb_off.daimat"}}
-    for i, (timber, bulbs, (x, y, z)) in enumerate(recipes(folder, ground, may_stand)):
+    for i, (timber, bulbs, (x, y, z)) in enumerate(recipes(folder, ground, may_stand, gap)):
         corner = [x + moved[0], y, z + moved[1]]
         place.model("Coaster%d" % i, timber, corner)
         place.model("CoasterBulbs%d" % i, bulbs, corner, **glass)
