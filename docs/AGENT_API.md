@@ -134,6 +134,25 @@ Whether the baked light still fits the scene: fresh, stale or missing.
 - `bounces` (integer): how often light is thrown back (default: as last time, else 4)
 - `probe_spacing` (number): metres between light probes (default: as last time, else 0 = by the size of the scene)
 
+## loc.check
+
+Missing, unused and hardcoded texts, unequal placeholders, plural forms, recordings.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+
+## loc.fit
+
+Every language through menus and subtitles: what is cut off or lacks a character.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `scene` (string): scene with the menus
+
+## loc.pseudo
+
+Writes the pseudo language qps: accented and 35 % longer texts.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+
 ## model.build
 
 Builds a model recipe into a textured, rigged .glb and reports the mesh check.
@@ -596,6 +615,40 @@ The surfaces that ship with the engine.
 Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
 
 - `project` (string): project directory (default: DAI_PROJECT)
+
+## ui.click
+
+Click an element by id; fails when it is hidden, disabled or covered. Steps one tick.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+- `id*` (string): element id from ui.dump
+
+## ui.dump
+
+Every UI element: id, role, text, rect in pixels, visible, enabled, focused, clipped.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+- `width` (integer): lay out for a picture this wide (with height)
+- `height` (integer): and this high
+
+## ui.nav
+
+Press a direction, accept or cancel as keys or a pad would.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+- `press*` (string): up, down, left, right, accept, cancel
 
 ## version
 
