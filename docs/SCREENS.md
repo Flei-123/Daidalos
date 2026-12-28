@@ -11,6 +11,7 @@ dai scene.add name=TV kind=box size='[1.2,0.9,0.05]' position='[0,1,0]' \
 | `screen.` | |
 |---|---|
 | `source` | name of a node. A camera: what it sees. Anything else: that thing and its children, alone, from its front (+z), as large as it fits. Empty: `background` |
+| `mirror` | 1: a mirror instead, see docs/MIRRORS.md |
 | `material` | of the node's model, the one that is the screen; empty = all of it |
 | `width`, `height` | pixels, 640 x 480; the shape should be that of the surface |
 | `fps` | pictures per second, 25; 0 = one for every picture of the game |
@@ -50,7 +51,7 @@ the exposures of one picture all see the same screen.
 
 Limits: no larger than the frame itself (it is drawn into the frame's own buffers), without
 occlusion, traced reflections and light shafts. A screen glows but throws no light: put an
-area lamp in front of it. Mirrors and other screens show a screen as the camera last saw it.
+area lamp in front of it. Reflections and other screens show a screen as the camera last saw it.
 On a thin box the picture is on all sides.
 
 Where it lives: `src/game/game_screens.cpp`, `screen_views.cpp`; `dai_render_side_view()`

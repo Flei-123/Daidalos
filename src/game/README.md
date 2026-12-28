@@ -32,7 +32,7 @@ so both behave the same.
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
-  and who sees them (docs/SCREENS.md).
+  and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
 - `gamepad.*` one pad's state and dead zones; `gamepad_xinput.cpp`,

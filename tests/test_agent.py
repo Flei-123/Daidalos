@@ -29,6 +29,7 @@ from agent_models import FLAPPER, model_checks
 from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
+from agent_mirrors import mirror_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
@@ -422,6 +423,7 @@ def main():
         slime_checks(dai, check, tmp, mean_colour)
         decal_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
+        mirror_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         text_checks(dai, check, tmp)

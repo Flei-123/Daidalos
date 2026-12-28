@@ -18,6 +18,10 @@ ScreenView screen_view(const dai_node_desc &screen);
 // The size of its picture, within what is sensible.
 void screen_size(const dai_node_desc &screen, uint32_t *width, uint32_t *height);
 
+// The finest level of a part and where one of its corners is in the space of the model.
+bool read_part(const dai_render_part &part, std::vector<dai_vertex> *vertices, std::vector<uint32_t> *indices);
+dai_vec3 point_of_part(const dai_render_part &part, const dai_vec3 &corner);
+
 // Where the shining part of a model is, in its own space.
 ScreenFace read_screen_face(const std::vector<dai_render_part> &parts);
 // ...and where that is now; the box around the node when it is not a model.

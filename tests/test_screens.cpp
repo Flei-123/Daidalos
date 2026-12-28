@@ -67,6 +67,28 @@ void check_shows_its_view(Stage &s) {
           "the ball is %f %f and on the display %f %f", real.r, real.g, there.r, there.g);
 }
 
+// A lens shifted to the right moves the ball to the left.
+void check_shift(Stage &s) {
+    Studio studio(s);
+    dai_side_view v = studio.view();
+    v.shift_right = 0.8f;
+    studio.take(v);
+    const Picture p = s.draw(1);
+    const Rgb middle = p.middle(), left = p.at(WIDTH / 10, HEIGHT / 2);
+    CHECK(left.r > 100 && middle.r < 0.5 * left.r, "the shifted ball is %f in the middle and %f on the left", middle.r, left.r);
+}
+
+void check_unseen(Stage &s) {
+    Studio studio(s);
+    s.things.back().flags |= DAI_RI_UNSEEN;
+    studio.take(studio.view());
+    const Rgb shown = s.draw(1).middle();
+    CHECK(shown.r > 100, "a side view leaves out what only the camera must not see: %f", shown.r);
+    s.look({ 50, 0, 5 }, { 50, 0, 0 });
+    const Rgb straight = s.draw(1).middle();
+    CHECK(straight.r < 60, "the camera sees the unseen ball: %f", straight.r);
+}
+
 void check_way_up(Stage &s) {
     Studio studio(s);
     dai_side_view v = studio.view();
@@ -190,6 +212,8 @@ int main() {
     Stage s;
     if (!s.open()) return finish("test_screens");
     check_shows_its_view(s);
+    check_shift(s);
+    check_unseen(s);
     check_way_up(s);
     check_leaves_the_frame_alone(s);
     check_wider_than_the_frame(s);
