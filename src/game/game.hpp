@@ -122,10 +122,13 @@ struct SceneLight {
     dai_environment environment = dai_environment_default();
     dai_host_sun sun;
     std::vector<dai_light> lamps;
+    std::vector<dai_node> owners;       // the node of each lamp
     dailight::SkyDome dome;             // empty without a photographed sky
     float brightest_sky = 0;
 };
 SceneLight scene_light();
+// The lamp group a node is baked and dimmed with, empty = none.
+std::string light_group_of(dai_node node);
 // False for what physics or a behaviour of its own moves.
 bool stands_still(const dai_node_desc &node);
 

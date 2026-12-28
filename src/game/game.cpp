@@ -111,6 +111,8 @@ void after_physics(double dt) {
     auto mark = std::chrono::high_resolution_clock::now();
     if (g.options.record_events) record_contacts();
     g.gui_cmds.clear();
+    update_power();         // behaviours see this tick's grid
+    update_eyes();
     run_scripts(dt, "frame");
     update_touches();
     update_swarms(dt);

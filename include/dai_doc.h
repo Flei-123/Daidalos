@@ -610,6 +610,22 @@ typedef struct dai_node_desc {
     float    screen_brightness;
     float    screen_tube;           /* 0..1, how much of a picture tube it is    */
     dai_vec3 screen_background;     /* 0..1, behind a thing or where nothing is  */
+
+    /* ---- Power grid (docs/POWER.md). A node with a supply or a feed is on the
+     * grid, every other one is always powered. Watts, seconds. ---------------- */
+    char     power_from[64];        /* name of the node that feeds this one      */
+    float    power_supply;          /* a generator: what it can give             */
+    float    power_fuse;            /* a fuse: what it carries before it trips   */
+    float    power_load;            /* a consumer: what it takes                 */
+    int      power_off;             /* 1 = switched off                          */
+    float    power_battery;         /* how long it lasts without the feed        */
+    int      power_emergency;       /* 1 = works only while the feed is gone     */
+    float    power_delay;           /* goes dark this long after the feed did    */
+    float    power_start;           /* flickers this long when it comes back     */
+
+    char     light_group[32];       /* lamps and glowing things that are baked
+                                       and dimmed together; empty = power_from   */
+    float    light_pattern;         /* spot: 0..1 how much of the glass pattern  */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */

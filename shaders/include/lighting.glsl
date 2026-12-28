@@ -11,7 +11,6 @@
 #include "reflection_probes.glsl"
 #include "fog.glsl"
 #include "sky.glsl"
-#include "light_rects.glsl"
 #include "rays.glsl"
 #include "ray_sampling.glsl"
 
@@ -205,6 +204,8 @@ void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use,
     sum.grazing += radiance * (share.grazing * visible.y / PI);
 }
 
+#include "lamp_glass.glsl"
+
 // A point lamp reaches everything around it: the wide filter costs a picture 0.6 ms for
 // each, the one the hardware has 0.1 ms (RTX 3060, 1080p).
 int shadow_blur(Light lg) { return lg.type > 0.5 ? int(F.quality.x) : 0; }
@@ -229,6 +230,7 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
         to_light /= dist;
         float atten = lamp_falloff(lg, to_light, dist) / max(dist2, 0.01);
         if (atten <= 0.0001) continue;
+        atten *= lamp_glass(lg, to_light);
 
         float ndl = facing / dist;
         vec3 radiance = lg.color * (lg.intensity * atten * ndl);

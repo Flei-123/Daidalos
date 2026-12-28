@@ -164,6 +164,7 @@ void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lam
             worn.node = node;
             dress(r, &worn);
         }
+        r.glow_brightness *= power_level(node);
         light_up(r, &worn);
         add_lamps(node, r, worn.plate, lamps);
         // every frame: whenever the scene rebuilds the entity it wears the model again

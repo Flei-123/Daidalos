@@ -366,3 +366,8 @@ that turns red (`checks/budget.json`, run with `check`):
 
 `style.check` lists every node that breaks a rule. In `checks/`:
 `{ "cmd": "style.check", "expect": { "count": 0 } }`.
+
+## Power, flashlight and eyes
+
+`kit.powered(n)`, `powerChanged()`, `kit.power.*`, `kit.flashlight` and
+`kit.eyes`: docs/POWER.md.

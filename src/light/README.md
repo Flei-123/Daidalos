@@ -6,6 +6,8 @@ of light probes for everything that moves through it.
 - `baked_light.hpp` the result as plain data, `light_file.cpp` the `.light` file
   next to a scene. Both are part of the core: a shipped game reads them.
 - `photo_sky.*` a photographed sky: the picture, a small copy for the baker, its sun.
+- Lamp groups are kept apart in `BakedLight::groups`, so the game can dim them
+  (`src/game/game_lamp_groups.cpp`, `src/rhi_vulkan_light_groups.cpp`).
 - `bake/` turns a scene into a `BakedLight`. Part of the modelling archive
   (`tools/build_model_lib.sh`), no renderer, no game. Entry point `bake/bake.hpp`.
 - Callers: `src/game/game_baked_light.cpp` (wears the result),

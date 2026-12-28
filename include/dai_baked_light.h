@@ -19,7 +19,7 @@ extern "C" {
 typedef struct dai_light_rect {
     float    scale[2], offset[2];     /* from the mesh's 0..1 to the page's */
     float    page;
-    float    unused[3];
+    float    unused[3];               /* the renderer's */
 } dai_light_rect;
 
 typedef struct dai_baked_light {
@@ -35,10 +35,23 @@ typedef struct dai_baked_light {
     const float *probes;                      /* 12 each, x fastest: per colour the
                                                * mean of radiance * x, y, z and the
                                                * mean radiance                    */
+
+    /* Lamp groups: what each group's lamps put into the map and the probes, kept
+     * apart so that it can be dimmed. Neither holds what the arrays above hold.
+     * Group after group, each laid out like the array it adds to; no direction. */
+    uint32_t        group_count;              /* at most DAI_LIGHT_GROUPS         */
+    const uint32_t *group_irradiance;
+    const float    *group_probes;
 } dai_baked_light;
+
+#define DAI_LIGHT_GROUPS 32
 
 /* Copied, stays until changed; NULL goes back to the plain ambient light. */
 DAI_API dai_result dai_render_baked_light(dai_renderer *r, const dai_baked_light *light);
+
+/* How bright each group burns, 1 = as baked. Costs a few bytes of upload, so
+ * it may be called every frame. New baked light starts with every group at 1. */
+DAI_API void dai_render_light_groups(dai_renderer *r, const float *factors, uint32_t count);
 
 /* A mesh in a light map never bends, so its second UV set travels where the
  * joint weights would: the vertex stays as small as it was. */

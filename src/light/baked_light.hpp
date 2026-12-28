@@ -48,6 +48,16 @@ struct ProbeGrid {
     size_t size() const { return (size_t)count[0] * count[1] * count[2]; }
 };
 
+/* What one group of lamps and glowing things adds, kept apart so it can be
+ * dimmed while the game runs (docs/LIGHTING.md). Laid out like the plain map and
+ * probes; no direction. */
+struct LightGroup {
+    std::string name;
+    float power = 0;                        /* summed intensity of its lamps as baked */
+    std::vector<uint32_t> irradiance;       /* RGB9E5, page after page */
+    std::vector<float>    probes;           /* 12 per probe, as ProbeGrid::values */
+};
+
 /* What the user asked for; kept, so that the next bake asks for the same. */
 struct BakeSettings {
     float    texels_per_metre = 10;
@@ -66,6 +76,7 @@ struct BakedLight {
     std::vector<ChartedMesh> meshes;
     std::vector<LitPart>     parts;
     ProbeGrid probes;
+    std::vector<LightGroup> groups;         /* none of them is in the arrays above */
 };
 
 /* Shared exponent colour, exact on every machine. Negative and huge values are

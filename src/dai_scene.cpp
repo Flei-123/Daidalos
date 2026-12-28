@@ -263,6 +263,12 @@ dai_result dai_scene_set_material(dai_scene *s, dai_entity e, uint32_t material)
     return DAI_OK;
 }
 
+dai_result dai_scene_set_power(dai_scene *s, dai_entity e, float power) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    s->ents[e].power = power;
+    return DAI_OK;
+}
+
 dai_result dai_scene_set_name(dai_scene *s, dai_entity e, const char *name) {
     if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
     s->ents[e].name = name ? name : "";

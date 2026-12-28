@@ -24,6 +24,7 @@
 #include "dai_render.h"
 #include <cmath>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 typedef int (*dai_lights_live_fn)(void *user, dai_node node, dai_vec3 *pos, dai_quat *rot);
@@ -93,6 +94,7 @@ static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 p
     L.outer_deg = r.light == 2 ? cone : 0.0f;
     L.baked = r.light_bake != 0;
     L.shadow = r.light_shadow != 0;
+    L.pattern = r.light_pattern > 1.0f ? 1.0f : r.light_pattern > 0.0f ? r.light_pattern : 0.0f;
     if (L.type == DAI_LIGHT_AREA) {
         L.right = dai_lights_host_right(rotation);
         L.width = r.light_width > 0.0f ? r.light_width : 1.0f;
@@ -102,12 +104,26 @@ static inline dai_light dai_lights_host_light(const dai_node_desc &r, dai_vec3 p
     return L;
 }
 
+/* The group a lamp or glowing thing is baked and dimmed with: what it says, else
+ * the branch of the power grid that feeds it (docs/POWER.md). Empty = none. */
+static inline std::string dai_light_group_of(const dai_doc *doc, dai_node node) {
+    dai_node_desc r{};
+    for (dai_node at = node; at && dai_doc_get(doc, at, &r) == DAI_OK; at = r.parent) {
+        if (at == node && r.light_group[0]) return r.light_group;
+        // What hangs below a consumer shares it. Emergency lamps burn exactly when
+        // their feed does not, so their echo needs a factor of its own.
+        if (r.power_from[0])
+            return std::string(r.power_from) + (r.power_emergency > 0 ? " emergency" : "");
+    }
+    return {};
+}
+
 /* The lights as plain data. Appends nothing for the sun, that goes to `sun`. `moment`,
  * in seconds, is what burning ones are read at; null leaves them steady. */
 static inline void dai_lights_host_read(dai_doc *doc, dai_lights_live_fn live, void *user,
                                  const std::vector<dai_node> *candidates,
                                  std::vector<dai_light> *lights, dai_host_sun *sun,
-                                 const double *moment = nullptr) {
+                                 const double *moment = nullptr, std::vector<dai_node> *owners = nullptr) {
     static std::vector<dai_node> ids;
     if (candidates) {
         ids = *candidates;
@@ -127,6 +143,7 @@ static inline void dai_lights_host_read(dai_doc *doc, dai_lights_live_fn live, v
         if (moment && lr.light_flicker > 0) dai_lights_host_burn(lr.light_flicker, id, *moment, &light);
         if (lr.light != 3) {
             lights->push_back(light);
+            if (owners) owners->push_back(id);      // which node each entry of `lights` is
             continue;
         }
         sun->to_sun = dai_lights_host_facing(wr);

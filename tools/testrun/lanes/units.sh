@@ -17,6 +17,7 @@ test_save
 test_input
 test_nav
 test_gamepad
+test_power
 test_editor
 test_editor_live
 test_doc

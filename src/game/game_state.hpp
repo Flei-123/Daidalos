@@ -8,6 +8,8 @@
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
+#include "power/game_power.hpp"
+#include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
 #include "swarm/swarm_steer.hpp"
 #include "touch/touch.hpp"
@@ -195,6 +197,8 @@ struct Run {
     std::map<dai_node, dai_nav_role> nav_roles;
     TouchMemory touch;
     std::map<dai_node, WornSwarm> swarms;
+    PowerRun power;
+    EyesRun eyes;
 };
 
 struct Feel {
@@ -255,6 +259,7 @@ struct State {
     std::vector<WornMeshes> dirty_grounds;
     std::vector<WornScreen> screens;
     bool screens_held = false;          // hold_screens()
+    bool filming = false;               // a film directs the run (restart_take)
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
     PhaseTimes times;
 
@@ -368,6 +373,8 @@ void release_glows();
 void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std::vector<dai_light> *lamps);
 void update_swarms(double dt);              // once per tick
 void apply_dirt(const std::vector<dai_node> &nodes);
+// Sets how bright each lamp group of the baked light burns, game_lamp_groups.cpp.
+void dim_lamp_groups(const std::vector<dai_light> &lamps, const std::vector<dai_node> &owners);
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
 void release_made_shapes();
 void place_worn(dai_node node, WornMeshes *worn);   // where the node stands now

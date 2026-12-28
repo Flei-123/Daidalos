@@ -7,6 +7,8 @@
 #include "smoothing.hpp"
 #include "tracer.hpp"
 
+#include "dai_baked_light.h"
+
 #include <algorithm>
 #include <chrono>
 
@@ -174,6 +176,38 @@ struct Digest {
     template <class... T> void values(const T &...v) { (bytes(&v, sizeof(v)), ...); }
 };
 
+// The scene as one group sees it: only its lamps and glowing things, no sun or
+// sky. group -1 is the rest, with both. Light adds up, so the sum of all of
+// them is what one bake of everything would give.
+BakeScene seen_by(const BakeScene &scene, int group) {
+    BakeScene one = scene;
+    one.lamps.clear();
+    for (const BakeLamp &l : scene.lamps)
+        if (l.group == group) one.lamps.push_back(l);
+    for (BakeObject &o : one.objects)
+        if (o.group != group) o.emission = Rgb{};
+    if (group >= 0) {
+        one.sun = Rgb{};
+        one.sky = BakeSky{};
+    }
+    return one;
+}
+
+LightGroup bake_group(const BakeScene &scene, int group, const LightPoints &points) {
+    const BakeScene one = seen_by(scene, group);
+    const Tracer tracer(one, points);
+    Baker baker(points, tracer);
+    baker.run(one.settings);
+    BakedLight alone;
+    write_pages(baker, &alone);
+    LightGroup made;
+    made.name = scene.groups[group];
+    for (const BakeLamp &l : one.lamps) made.power += std::max({ l.color.r, l.color.g, l.color.b });
+    made.irradiance = std::move(alone.irradiance);
+    made.probes = bake_probes(one, tracer, points, baker.leaving).values;
+    return made;
+}
+
 } // namespace
 
 uint64_t bake_key(const BakeScene &scene) {
@@ -196,20 +230,31 @@ uint64_t bake_key(const BakeScene &scene) {
     d.values(scene.to_sun, scene.sun, scene.sky.above, scene.sky.below, s.texels_per_metre, s.samples, s.bounces,
              s.probe_spacing, scene.sky.dome.brightness, scene.sky.dome.turn);
     d.list(scene.sky.dome.rgb);
+    for (const std::string &name : scene.groups) d.bytes(name.c_str(), name.size() + 1);
+    if (!scene.groups.empty()) {    // scenes without groups keep the key they had
+        for (const BakeLamp &l : scene.lamps) d.values(l.group);
+        for (const BakeObject &o : scene.objects) d.values(o.group);
+    }
     return d.hash ? d.hash : 1;
 }
 
 bool bake(const BakeScene &scene, BakedLight *out, BakeReport *report, std::string *error) {
     const auto start = std::chrono::steady_clock::now();
     *out = BakedLight();
+    if (scene.groups.size() > DAI_LIGHT_GROUPS) {
+        *error = "more than " + std::to_string(DAI_LIGHT_GROUPS) + " lamp groups (light.group, power.from)";
+        return false;
+    }
     LightPoints points;
     if (!build_points(scene, &points, error)) return false;
-    const Tracer tracer(scene, points);
+    const BakeScene rest = scene.groups.empty() ? scene : seen_by(scene, -1);
+    const Tracer tracer(rest, points);
     Baker baker(points, tracer);
     baker.run(scene.settings);
     write_pages(baker, out);
     write_parts(scene, points, out);
-    out->probes = bake_probes(scene, tracer, points, baker.leaving);
+    out->probes = bake_probes(rest, tracer, points, baker.leaving);
+    for (int g = 0; g < (int)scene.groups.size(); ++g) out->groups.push_back(bake_group(scene, g, points));
     out->key = bake_key(scene);
     out->settings = scene.settings;
 
@@ -219,6 +264,7 @@ bool bake(const BakeScene &scene, BakedLight *out, BakeReport *report, std::stri
         ++(o.width ? report->mapped : report->unmapped);
     }
     report->probes = out->probes.size();
+    report->groups = (uint32_t)out->groups.size();
     report->seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     return true;
 }

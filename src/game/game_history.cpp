@@ -42,6 +42,7 @@ bool restart_take(const std::string &scene, std::string *error) {
     // taken again from the fresh scene, so a take does not depend on the one before
     release_reflections();
     release_baked_light();
+    g.filming = true;
     g.timeline = Timeline();
     return restart(error);
 }
@@ -80,6 +81,8 @@ std::string state_checksum() {
         mix_text(&hash, entry.first);
         mix_text(&hash, entry.second);
     }
+    power_digest(&hash);
+    eyes_digest(&hash);
     mix(&hash, &g.run.goal.outcome, sizeof(g.run.goal.outcome));
     mix(&hash, &g.run.goal.progress, sizeof(g.run.goal.progress));
     char text[20];

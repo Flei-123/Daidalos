@@ -5,6 +5,7 @@
 
 #include "dai_baked_light.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <tuple>
@@ -53,7 +54,10 @@ public:
     }
 
     void add_light(const daigame::SceneLight &light) {
-        for (const dai_light &l : light.lamps) add_lamp(l);
+        for (size_t i = 0; i < light.lamps.size(); ++i) {
+            add_lamp(light.lamps[i]);
+            if (i < light.owners.size()) out_.lamps.back().group = group_of(light.owners[i]);
+        }
         out_.to_sun = vector(light.sun.to_sun);
         out_.sun = rgb(light.sun.color, light.sun.intensity);
         out_.sky.above = rgb(light.environment.sky, light.environment.ambient);
@@ -81,12 +85,23 @@ private:
         const Rgb colour = rgb(surface.albedo) * rgb(piece.color);
         o.albedo = colour * (1 - glow);
         o.emission = rgb(surface.emissive) * (1 - glow) + colour * glow;
+        if (dailight::brightness(o.emission) > 0) o.group = group_of(node);
         o.identity.node = node;
         o.identity.part = part;
         o.identity.position = piece.position;
         o.identity.rotation = piece.rotation;
         o.identity.scale = piece.scale;
         out_.objects.push_back(o);
+    }
+
+    // The index of the node's lamp group, a new one for a new name; -1 = none.
+    int group_of(dai_node node) {
+        const std::string name = daigame::light_group_of(node);
+        if (name.empty()) return -1;
+        const auto known = std::find(out_.groups.begin(), out_.groups.end(), name);
+        if (known != out_.groups.end()) return (int)(known - out_.groups.begin());
+        out_.groups.push_back(name);
+        return (int)out_.groups.size() - 1;
     }
 
     // One shape for all pieces that are the same mesh at the same size.

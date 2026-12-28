@@ -19,6 +19,7 @@ struct BakeObject {
     bool     mapped = true;     /* gets a light map; otherwise it only blocks and reflects */
     Rgb      albedo, emission;
     LitPart  identity;          /* node, part, transform; the rest is filled in */
+    int      group = -1;        /* BakeScene::groups its glow belongs to, -1 = none */
 };
 
 struct BakeLamp {
@@ -30,6 +31,7 @@ struct BakeLamp {
     bool   area = false;        /* a rectangle that shines to its front */
     V3     half_right, half_up; /* from its middle to its edges */
     bool   full = false;        /* its direct light goes into the map too */
+    int    group = -1;          /* BakeScene::groups, -1 = none */
 };
 
 struct BakeSky {
@@ -54,11 +56,13 @@ struct BakeScene {
     Rgb sun;                        /* colour times intensity */
     BakeSky      sky;
     BakeSettings settings;
+    std::vector<std::string> groups;    /* lamp groups, each baked on its own */
 };
 
 struct BakeReport {
     size_t   triangles = 0, texels = 0, probes = 0;
     uint32_t mapped = 0, unmapped = 0;      /* objects */
+    uint32_t groups = 0;
     double   seconds = 0;
 };
 

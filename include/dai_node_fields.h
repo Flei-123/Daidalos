@@ -201,6 +201,17 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("toucheffect", "touch.effect", touch_effect, NUMBER),
     DAI_FIELD("lshadow", "light.shadow", light_shadow, INTEGER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
+    DAI_FIELD("powerfrom", "power.from", power_from, TEXT),
+    DAI_FIELD("powersupply", "power.supply", power_supply, NUMBER),
+    DAI_FIELD("powerfuse", "power.fuse", power_fuse, NUMBER),
+    DAI_FIELD("powerload", "power.load", power_load, NUMBER),
+    DAI_FIELD("poweroff", "power.off", power_off, INTEGER),
+    DAI_FIELD("powerbattery", "power.battery", power_battery, NUMBER),
+    DAI_FIELD("poweremergency", "power.emergency", power_emergency, INTEGER),
+    DAI_FIELD("powerdelay", "power.delay", power_delay, NUMBER),
+    DAI_FIELD("powerstart", "power.start", power_start, NUMBER),
+    DAI_FIELD("lgroup", "light.group", light_group, TEXT),
+    DAI_FIELD("lpattern", "light.pattern", light_pattern, NUMBER),
 };
 #undef DAI_FIELD
 
