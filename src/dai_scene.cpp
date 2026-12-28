@@ -230,6 +230,15 @@ dai_result dai_scene_set_visible(dai_scene *s, dai_entity e, int visible) {
     return DAI_OK;
 }
 
+static uint8_t as_byte(float share) { return (uint8_t)(std::min(std::max(share, 0.0f), 1.0f) * 255.0f + 0.5f); }
+
+dai_result dai_scene_set_glass_wear(dai_scene *s, dai_entity e, float cracks, float drops) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    s->ents[e].cracks = as_byte(cracks);
+    s->ents[e].drops = as_byte(drops);
+    return DAI_OK;
+}
+
 dai_result dai_scene_set_render(dai_scene *s, dai_entity e, uint32_t mesh,
                                 float roughness, float emissive, uint32_t flags) {
     if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;

@@ -1,0 +1,74 @@
+// Slime nodes (docs/SLIME.md): a column in a pipe or tank, or runs on a wall. The shape is
+// made anew for every picture out of the node's properties and the time of the game.
+#include "../game_state.hpp"
+#include "slime_shape.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+namespace daigame {
+namespace {
+
+float share(float v) { return std::min(std::max(v, 0.0f), 1.0f); }
+
+SlimeSpec spec_of(const dai_node_desc &r, double moment) {
+    SlimeSpec s;
+    s.width = std::max(r.slime_size.x, 0.02f);
+    s.height = std::max(r.slime_size.y, 0.02f);
+    s.depth = r.slime_size.z > 0 ? r.slime_size.z : s.depth;
+    s.level = share(r.slime_level);
+    s.travel = r.slime_travel + (float)(r.slime_speed * moment);
+    s.seconds = (float)moment;
+    s.thickness = share(r.slime_thickness);
+    s.bubbles = share(r.slime_bubbles);
+    s.strands = share(r.slime_strands);
+    s.fall = std::max(r.slime_fall, 0.0f);
+    s.seed = (uint32_t)r.slime_seed;
+    return s;
+}
+
+bool on_wall(const dai_node_desc &r) { return !std::strcmp(r.slime_shape, "wall"); }
+
+std::string look_of(const dai_node_desc &r) {
+    char key[96];
+    std::snprintf(key, sizeof(key), "%g %g %g %g", r.slime_color.x, r.slime_color.y, r.slime_color.z, r.slime_roughness);
+    return key;
+}
+
+void dress(const dai_node_desc &r, WornMeshes *worn) {
+    dai_material_desc look = dai_material_desc_default();
+    look.base_color = r.slime_color;
+    look.roughness = std::min(std::max(r.slime_roughness, 0.045f), 1.0f);
+    look.slime = 1;
+    worn->wear(state().renderer, 0, look);
+}
+
+void shape(const dai_node_desc &r, const SlimeSpec &spec, WornMeshes *worn) {
+    const std::string made_of((on_wall(r) ? "w" : "p") + std::string((const char *)&spec, sizeof(spec)));
+    if (made_of == worn->content) return;
+    worn->content = made_of;
+    if (worn->meshes[0]) dai_render_mesh_destroy(state().renderer, worn->meshes[0]);
+    worn->meshes[0] = (on_wall(r) ? slime_on_wall(spec) : slime_in_pipe(spec)).upload(state().renderer);
+}
+
+}  // namespace
+
+void apply_slime(const std::vector<dai_node> &nodes, double moment) {
+    State &g = state();
+    std::vector<WornMeshes> kept;
+    for (dai_node node : nodes) {
+        dai_node_desc r{};
+        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.slime || r.disabled) continue;
+        bool made = false;
+        kept.push_back(take_worn(g.slimes, node, look_of(r), &made));
+        WornMeshes &worn = kept.back();
+        place_worn(node, &worn);
+        if (made) dress(r, &worn);
+        shape(r, spec_of(r, moment), &worn);
+    }
+    g.slimes.swap(kept);
+    for (WornMeshes &gone : kept) gone.release(g.renderer);
+}
+
+}  // namespace daigame

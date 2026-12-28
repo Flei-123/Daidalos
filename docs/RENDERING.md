@@ -95,6 +95,14 @@ the last time (`src/rhi_vulkan_caster_trace.hpp`), so a merry-go-round two hundr
 metres away costs one redraw in several frames. Colours and glow do not count. `perf` reports
 `shadow_triangles`, the most a frame put into its maps.
 
+## Glass
+
+Glass is drawn after everything solid, from far to near. Thin panes are blended: the shader has
+a second output that says how much of each colour stays (dual source blending). Glass that bends
+light ends the pass once, copies picture and depth, halves the copy five times if some
+of it is rough, and goes on in a second pass that reads the copy. Without such glass
+neither copy nor images exist. Usage: docs/GLASS.md.
+
 ## Water
 
 `dai_render_water` draws one horizontal lake: ripples, Fresnel, depth colour and

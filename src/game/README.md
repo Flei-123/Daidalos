@@ -14,6 +14,7 @@ so both behave the same.
   the ground for the physics; `game_ground.cpp`, `game_water.cpp`,
   `game_scatter.cpp`, `game_air.cpp` show them (docs/LAND.md, `src/land/`),
   `game_glow.cpp` edge-lit glass, its shape from `glow_plate.cpp` (docs/LIGHTING.md),
+  `slime/` thick masses in pipes and on walls (docs/SLIME.md),
   `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
   capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,

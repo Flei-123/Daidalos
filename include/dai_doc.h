@@ -610,6 +610,23 @@ typedef struct dai_node_desc {
     float    screen_brightness;
     float    screen_tube;           /* 0..1, how much of a picture tube it is    */
     dai_vec3 screen_background;     /* 0..1, behind a thing or where nothing is  */
+
+    /* What has happened to the glass of the node (docs/GLASS.md), 0..1 each. */
+    float    glass_cracks, glass_drops;
+
+    /* Slime (docs/SLIME.md): a thick mass in a pipe or on a wall. */
+    int      slime;
+    char     slime_shape[16];       /* "pipe" or "wall"                          */
+    dai_vec3 slime_size;            /* metres: inner width, height, depth of runs */
+    float    slime_level;           /* 0..1 of the height it reaches             */
+    float    slime_travel;          /* metres the mass has moved on              */
+    float    slime_speed;           /* metres a second it moves by itself        */
+    float    slime_thickness;       /* 0 like oil .. 1 like tar                  */
+    float    slime_bubbles, slime_strands;      /* 0..1                          */
+    float    slime_fall;            /* metres that drops fall below a wall       */
+    dai_vec3 slime_color;
+    float    slime_roughness;
+    int      slime_seed;
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */

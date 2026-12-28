@@ -32,6 +32,7 @@ void rescan(LightCache *cache) {
     cache->glows.clear();
     cache->strings.clear();
     cache->dirt.clear();
+    cache->slime.clear();
     cache->screens.clear();
     cache->surroundings = DAI_INVALID_NODE;
     for (dai_node n : all_nodes(state().doc)) {
@@ -41,6 +42,7 @@ void rescan(LightCache *cache) {
         if (r.glow) cache->glows.push_back(n);
         if (r.lights) cache->strings.push_back(n);
         if (r.dirt) cache->dirt.push_back(n);
+        if (r.slime) cache->slime.push_back(n);
         if (r.screen) cache->screens.push_back(n);
         if (r.environment[0] && cache->surroundings == DAI_INVALID_NODE) cache->surroundings = n;
     }
@@ -79,6 +81,7 @@ void apply_lights(float alpha) {
     apply_glows(g.lights.glows, &light.lamps);
     apply_light_strings(g.lights.strings, moment, &light.lamps);
     apply_dirt(g.lights.dirt);
+    apply_slime(g.lights.slime, moment);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());

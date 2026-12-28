@@ -79,6 +79,9 @@ DAI_API dai_result dai_scene_set_color(dai_scene *s, dai_entity e, dai_vec3 colo
  * paints the object black the moment anyone touches the field. */
 DAI_API dai_result dai_scene_color(const dai_scene *s, dai_entity e, dai_vec3 *out);
 DAI_API dai_result dai_scene_set_visible(dai_scene *s, dai_entity e, int visible);
+/* 0..1 each, on whatever of it is glass. The material may have some of its own;
+ * the larger one shows. */
+DAI_API dai_result dai_scene_set_glass_wear(dai_scene *s, dai_entity e, float cracks, float drops);
 /* Graphics side only - shape and size stay with the body. mesh 0xFFFFFFFF
  * keeps the current mesh. */
 DAI_API dai_result dai_scene_set_render(dai_scene *s, dai_entity e, uint32_t mesh,

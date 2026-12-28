@@ -16,6 +16,10 @@ VkPipelineColorBlendAttachmentState blend_of(Blend mode) {
     b.blendEnable = VK_TRUE;
     b.srcColorBlendFactor = b.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
     b.dstColorBlendFactor = b.dstAlphaBlendFactor = mode == Blend::Sum ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    if (mode == Blend::Filtered) {
+        b.dstColorBlendFactor = VK_BLEND_FACTOR_SRC1_COLOR;
+        b.dstAlphaBlendFactor = VK_BLEND_FACTOR_SRC1_ALPHA;
+    }
     b.colorBlendOp = b.alphaBlendOp = VK_BLEND_OP_ADD;
     return b;
 }
@@ -100,6 +104,7 @@ static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t p
     if (found != pipe->variants.end()) return found->second;
     PipelineSpec spec = pipe->spec;
     spec.pass |= pass;
+    spec.depth_write |= (pass & spec.depth_write_with) != 0;
     if (!spec.resolved) spec.samples = r->samples;
     VkPipeline made = VK_NULL_HANDLE;
     if (!vk_build_pipeline(r, spec, &made)) return VK_NULL_HANDLE;

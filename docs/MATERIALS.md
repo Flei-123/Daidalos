@@ -68,9 +68,12 @@ A normal map keeps only x and y, z follows from them.
 
 `transparency` (0..1, no map) lets light from behind through: about 0.95 for a
 window, less for tinted glass. Such a surface is drawn after everything solid,
-casts no shadow, keeps its reflections and is left out of `light.bake`. It bends
-no light. glTF brings it in as `alphaMode: BLEND` with an alpha below 1 or as
+casts no shadow, keeps its reflections and is left out of `light.bake`. With a
+`thickness` (metres) it bends what is behind it by `refraction`; `cracks` and `drops` go on
+top: docs/GLASS.md. glTF brings it in as `alphaMode: BLEND` with an alpha below 1 or as
 `KHR_materials_transmission`.
+
+`slime` (0..1, not on glass) gives a surface the thick, wet, folded skin of docs/SLIME.md.
 
 `translucency` (0..1, `dai_material_desc` and glTF's
 `KHR_materials_diffuse_transmission`) is for thin leaves: that share of the sun's

@@ -95,6 +95,7 @@ struct LightCache {
     std::vector<dai_node> glows;        // and those that glow
     std::vector<dai_node> strings;      // and strings of lights
     std::vector<dai_node> dirt;         // and dirty ground
+    std::vector<dai_node> slime;
     std::vector<dai_node> screens;      // and those that show a picture
     SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
@@ -253,6 +254,7 @@ struct State {
     std::vector<WornGlow> glows;
     std::vector<WornMeshes> strings_of_light;
     std::vector<WornMeshes> dirty_grounds;
+    std::vector<WornMeshes> slimes;
     std::vector<WornScreen> screens;
     bool screens_held = false;          // hold_screens()
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
@@ -368,6 +370,7 @@ void release_glows();
 void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std::vector<dai_light> *lamps);
 void update_swarms(double dt);              // once per tick
 void apply_dirt(const std::vector<dai_node> &nodes);
+void apply_slime(const std::vector<dai_node> &nodes, double moment);
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
 void release_made_shapes();
 void place_worn(dai_node node, WornMeshes *worn);   // where the node stands now

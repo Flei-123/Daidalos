@@ -11,6 +11,10 @@
 struct DrawRange {
     uint32_t mesh, material, first, count;
     bool fading;        // its instances have a PatternShare (rhi_vulkan_lod.hpp)
+    // of glass alone, see rhi_vulkan_glass.hpp
+    bool bends = false;
+    bool worn = false;
+    bool new_picture = false;
 };
 
 // src/rhi_vulkan_material.cpp. Has the surface holes, so that its fragments decide

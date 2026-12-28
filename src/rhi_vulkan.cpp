@@ -7,6 +7,7 @@
 
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_scatter.hpp"
@@ -118,6 +119,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     f2.pNext = &f13;
     f2.features.depthClamp = VK_TRUE;
     f2.features.imageCubeArray = VK_TRUE;       // reflection probes
+    f2.features.dualSrcBlend = VK_TRUE;         // glass dims each colour by a share of its own
     VkPhysicalDeviceFeatures has{};
     vkGetPhysicalDeviceFeatures(r->phys, &has);
     f2.features.textureCompressionBC = has.textureCompressionBC;
@@ -258,14 +260,15 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("data sampler failed"); }
 
     if (!vk_rays_init(r)) { dai_render_destroy(r); return fail("ray descriptor layout failed"); }
+    if (!vk_glass_init(r)) { dai_render_destroy(r); return fail("glass descriptors failed"); }
 
     // ---- pipelines
-    VkDescriptorSetLayout sets[3] = { r->dsl, r->mat_dsl, r->rays_dsl };
+    VkDescriptorSetLayout sets[4] = { r->dsl, r->mat_dsl, r->rays_dsl, r->behind_dsl };
     VkPushConstantRange pcr{};
     pcr.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     pcr.size = sizeof(MaterialPush);
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 3; plci.pSetLayouts = sets;
+    plci.setLayoutCount = 4; plci.pSetLayouts = sets;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     vkCreatePipelineLayout(r->dev, &plci, nullptr, &r->layout);
 
@@ -308,6 +311,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_weather_destroy(r);
         vk_particles_destroy(r);
         vk_side_view_destroy(r);
+        vk_glass_destroy(r);
         vk_smoke_shadow_destroy(r);
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);

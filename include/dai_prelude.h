@@ -404,6 +404,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/inventory.inl"
 #include "kit/use.inl"
 #include "kit/things.inl"
+#include "kit/slime.inl"
 #include "kit/ride.inl"
 #include "kit/captions.inl"
 #include "kit/tunes.inl"

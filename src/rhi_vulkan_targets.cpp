@@ -3,6 +3,7 @@
 
 #include "dai_png.hpp"
 #include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -52,6 +53,7 @@ bool create_all(dai_renderer *r, uint32_t width, uint32_t height, VkSampleCountF
     // resize samples freed memory.
     vk_post_free_targets(r);
     vk_effects_free_targets(r);   // likewise, rebuilt on demand
+    vk_glass_free_targets(r);     // likewise
     vk_reflection_destroy(r);     // half the frame's size, rebuilt on demand
     vk_targets_destroy(r);
     r->width = width;
@@ -90,10 +92,10 @@ bool vk_targets_create(dai_renderer *r) {
                      &r->color_rt)) return false;
     if (msaa && !make_target(r, { r->hdr_format, r->samples, attach, color }, &r->hdr_ms)) return false;
     if (msaa && !make_target(r, { DAI_DISPLAY_FORMAT, r->samples, attach, color }, &r->color_ms)) return false;
-    // Without multisampling the effects read this very image (rhi_vulkan_effects.cpp);
+    // Without multisampling the effects read this very image (rhi_vulkan_effects.cpp) and glass copies it;
     // with it they get a resolved copy.
     const VkImageUsageFlags depth_usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT
-                                        | (msaa ? 0 : VK_IMAGE_USAGE_SAMPLED_BIT);
+                                        | (msaa ? 0 : VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     return make_target(r, { VK_FORMAT_D32_SFLOAT, r->samples, depth_usage, VK_IMAGE_ASPECT_DEPTH_BIT }, &r->depth);
 }
 

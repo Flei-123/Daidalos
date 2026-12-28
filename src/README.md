@@ -31,6 +31,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_timing.cpp` | GPU time of a frame and of each of its passes |
 | `rhi_vulkan_sight.cpp` | which displays are behind something else, by occlusion queries |
 | `frame_times.hpp` | medians of both over many frames, for `dai perf` and `tools/hall` |
+| `rhi_vulkan_glass.cpp`, `_glass_order.cpp`, `_scene_targets.cpp` | the picture behind bending glass; which glass needs one; the images the scene is drawn into (docs/GLASS.md) |
 | `rhi_vulkan_terrain.cpp`, `dai_terrain_lod.cpp` | terrain drawing; node selection (no Vulkan) |
 | `rhi_vulkan_scatter.cpp` | thousands of copies of one model: cells, levels, far stage |
 | `rhi_vulkan_texture_read.cpp` | a material's colour map back in memory |

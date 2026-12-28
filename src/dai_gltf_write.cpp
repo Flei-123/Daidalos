@@ -148,6 +148,9 @@ std::string material_json(const daigltf::Material &m) {
     std::string extensions;
     if (m.transparency > 0)
         add_item(extensions, "\"KHR_materials_transmission\":{\"transmissionFactor\":" + fnum(m.transparency) + "}");
+    if (m.thickness > 0)
+        add_item(extensions, "\"KHR_materials_volume\":{\"thicknessFactor\":" + fnum(m.thickness) +
+                             "},\"KHR_materials_ior\":{\"ior\":" + fnum(m.refraction) + "}");
     if (m.translucency > 0)
         add_item(extensions, "\"KHR_materials_diffuse_transmission\":{\"diffuseTransmissionFactor\":" + fnum(m.translucency) + "}");
     if (!extensions.empty()) out += ",\"extensions\":{" + extensions + "}";
@@ -239,13 +242,15 @@ std::string scene_json(Blob &blob, const daigltf::Scene &s) {
     const std::string animations = animation_list(blob, s);
     std::string extensions;
     if (has_lods) add_item(extensions, "\"MSFT_lod\"");
-    bool has_glass = false, has_leaves = false;
+    bool has_glass = false, has_thick_glass = false, has_leaves = false;
     for (const daigltf::Material &m : s.materials) {
         add_item(materials, material_json(m));
         has_glass = has_glass || m.transparency > 0;
+        has_thick_glass = has_thick_glass || m.thickness > 0;
         has_leaves = has_leaves || m.translucency > 0;
     }
     if (has_glass) add_item(extensions, "\"KHR_materials_transmission\"");
+    if (has_thick_glass) add_item(extensions, "\"KHR_materials_volume\",\"KHR_materials_ior\"");
     if (has_leaves) add_item(extensions, "\"KHR_materials_diffuse_transmission\"");
     for (size_t i = 0; i < s.images.size(); ++i) {
         const int v = blob.view(s.images[i].data(), s.images[i].size(), 0);

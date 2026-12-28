@@ -201,6 +201,21 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("toucheffect", "touch.effect", touch_effect, NUMBER),
     DAI_FIELD("lshadow", "light.shadow", light_shadow, INTEGER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
+    DAI_FIELD("glasscracks", "glass.cracks", glass_cracks, NUMBER),
+    DAI_FIELD("glassdrops", "glass.drops", glass_drops, NUMBER),
+    DAI_FIELD("slime", "slime.enabled", slime, INTEGER),
+    DAI_FIELD("slimeshape", "slime.shape", slime_shape, TEXT),
+    DAI_FIELD("slimesize", "slime.size", slime_size, VECTOR),
+    DAI_FIELD("slimelevel", "slime.level", slime_level, NUMBER),
+    DAI_FIELD("slimetravel", "slime.travel", slime_travel, NUMBER),
+    DAI_FIELD("slimespeed", "slime.speed", slime_speed, NUMBER),
+    DAI_FIELD("slimethickness", "slime.thickness", slime_thickness, NUMBER),
+    DAI_FIELD("slimebubbles", "slime.bubbles", slime_bubbles, NUMBER),
+    DAI_FIELD("slimestrands", "slime.strands", slime_strands, NUMBER),
+    DAI_FIELD("slimefall", "slime.fall", slime_fall, NUMBER),
+    DAI_FIELD("slimecolor", "slime.color", slime_color, VECTOR),
+    DAI_FIELD("slimeroughness", "slime.roughness", slime_roughness, NUMBER),
+    DAI_FIELD("slimeseed", "slime.seed", slime_seed, INTEGER),
 };
 #undef DAI_FIELD
 

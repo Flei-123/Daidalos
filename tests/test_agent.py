@@ -30,6 +30,7 @@ from agent_screens import screen_checks
 from agent_nav import nav_checks
 from agent_rays import rays_checks
 from agent_scene_change import scene_change_checks
+from agent_slime import slime_checks
 from agent_sound import sound_checks
 from agent_story import story_checks
 from agent_texts import text_checks
@@ -380,6 +381,7 @@ def main():
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
+        slime_checks(dai, check, tmp)
         screen_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)

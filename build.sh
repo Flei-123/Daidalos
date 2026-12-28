@@ -447,6 +447,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_smoke.cpp $VKLIBS -o build/test_smoke
     J $CXX $FLAGS $ARCH -Iinclude tests/test_point_shadow.cpp $VKLIBS -o build/test_point_shadow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_charred.cpp $VKLIBS -o build/test_charred
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_slime.cpp src/game/slime/slime_{pipe,wall,sheet}.cpp src/game/shapes/mesh_data.cpp $VKLIBS -o build/test_slime
     J $CXX $FLAGS $ARCH -Iinclude tests/test_shadow_holes.cpp $VKLIBS -o build/test_shadow_holes
     J $CXX $FLAGS $ARCH -Iinclude tests/test_screens.cpp $VKLIBS -o build/test_screens
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape

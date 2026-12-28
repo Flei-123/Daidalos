@@ -97,6 +97,20 @@ bool read_pictures(const Json &cutout, std::vector<const Json *> &out) {
     return count > 0;
 }
 
+bool read_glass(const Json &j, Material &m, std::string *err) {
+    m.transparency = number(j, "transparency", 0);
+    if (m.transparency < 0 || m.transparency > 1) return fail(err, "material " + m.name + ": \"transparency\" is 0..1");
+    if (m.gradient.empty() && m.transparency > 0)
+        return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
+    m.thickness = number(j, "thickness", 0);
+    m.refraction = number(j, "refraction", m.refraction);
+    if (m.thickness < 0) return fail(err, "material " + m.name + ": \"thickness\" is metres of glass");
+    if (m.refraction < 1 || m.refraction > 3) return fail(err, "material " + m.name + ": \"refraction\" is 1..3, glass has 1.5");
+    if (m.transparency <= 0 && (m.thickness > 0 || j.get("refraction")))
+        return fail(err, "material " + m.name + ": \"thickness\" and \"refraction\" belong to glass, give it a \"transparency\"");
+    return true;
+}
+
 bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textures, Material &m, std::string *err) {
     m.color = vector3(j, "color", m.color);
     m.roughness = number(j, "roughness", m.roughness);
@@ -120,10 +134,7 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
         m.ramp_axis = axis_of(text(j, "along"));
         if (m.ramp_axis < 0) return fail(err, "material " + m.name + ": a gradient runs \"along\" x, y or z");
     }
-    m.transparency = number(j, "transparency", 0);
-    if (m.transparency < 0 || m.transparency > 1) return fail(err, "material " + m.name + ": \"transparency\" is 0..1");
-    if (m.gradient.empty() && m.transparency > 0)
-        return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
+    if (!read_glass(j, m, err)) return false;
     m.translucency = number(j, "translucency", 0);
     if (m.translucency < 0 || m.translucency > 1) return fail(err, "material " + m.name + ": \"translucency\" is 0..1");
     if (m.gradient.empty() && !m.cut() && m.translucency > 0)

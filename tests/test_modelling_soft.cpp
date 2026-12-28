@@ -173,6 +173,17 @@ void test_glass_is_seen_through() {
           "a baked material took a transparency it cannot carry");
 }
 
+void test_thick_glass_bends() {
+    Model model;
+    std::string err;
+    CHECK(model_of(R"("pane":{"gradient":[[1,1,1],[1,1,1]],"transparency":0.9,"thickness":0.02,"refraction":1.6})", model, &err),
+          "%s", err.c_str());
+    CHECK(model.surfaces.size() == 2 && near(model.surfaces[1].thickness, 0.02, 1e-6) &&
+          near(model.surfaces[1].refraction, 1.6, 1e-6), "the pane lost its thickness or its refraction");
+    CHECK(!model_of(R"("pane":{"gradient":[[1,1,1],[1,1,1]],"thickness":0.02})", model, &err) && !err.empty(),
+          "a solid material took a thickness of glass");
+}
+
 void test_leaves_let_light_through() {
     Model model;
     std::string err;
@@ -202,6 +213,7 @@ int main() {
     test_fallen_leaves_lie_flat();
     test_broken_cloth_is_refused();
     test_glass_is_seen_through();
+    test_thick_glass_bends();
     test_a_part_that_swings_away_leaves_no_shadow();
     test_leaves_let_light_through();
     test_no_level_loses_a_surface();

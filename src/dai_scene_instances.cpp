@@ -69,6 +69,8 @@ dai_render_instance piece(const Renderable &r, dai_vec3 position, dai_quat rotat
     o.roughness = r.roughness;
     o.emissive = r.emissive;
     o.flags = r.flags;
+    o.cracks = r.cracks;
+    o.drops = r.drops;
     return o;
 }
 

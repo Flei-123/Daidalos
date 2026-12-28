@@ -5,6 +5,10 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- Glass bends light, swallows it by its thickness and blurs it when rough; cracks and running drops
+  per node (`docs/GLASS.md`). Black behind clear glass stays black.
+- Slime that creeps up a pipe, fills a tank or runs down a wall, driven by a pump in a script
+  (`docs/SLIME.md`, `kit.slime`).
 - Light bounces off surfaces live, also from lamps that move or flicker, without baking:
   `bounce=off|medium|high|auto`, on at quality high and ultra with a graphics card of its own
   (`docs/LIGHTING.md`).

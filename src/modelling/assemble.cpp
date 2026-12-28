@@ -90,6 +90,8 @@ bool dress(const Recipe &recipe, const Material &m, Surface &out, std::string *e
     out.metallic = m.metallic;
     out.emissive = m.emissive;
     out.transparency = m.transparency;
+    out.thickness = m.thickness;
+    out.refraction = m.refraction;
     out.translucency = m.translucency;
     if (!m.cut()) { out.maps = ramp_maps(m); return true; }
     out.cutoff = kCutoff;

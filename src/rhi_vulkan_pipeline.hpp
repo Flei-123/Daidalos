@@ -7,7 +7,9 @@
 
 #include <map>
 
-enum class Blend { Opaque, Premultiplied, Sum, DepthOnly };     // DepthOnly leaves the colour as it is
+// DepthOnly leaves the colour as it is. Filtered: a second output of the shader says how
+// much of each colour stays of what is there.
+enum class Blend { Opaque, Premultiplied, Sum, DepthOnly, Filtered };
 
 struct PipelineSpec {
     const char *vert = nullptr;                 // SPIR-V file name
@@ -22,6 +24,7 @@ struct PipelineSpec {
     bool depth_clamp = false;
     bool depth_test = true;
     bool depth_write = true;
+    uint32_t depth_write_with = 0;              // ScenePassBits that make it write its depth after all
     VkCompareOp depth_op = VK_COMPARE_OP_LESS;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment

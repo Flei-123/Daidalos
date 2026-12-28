@@ -29,6 +29,7 @@ struct Renderable {
     float    emissive = 0.0f;
     uint32_t flags = 0;
     uint32_t material = 0;
+    uint8_t  cracks = 0, drops = 0;     // on its glass, 255 = all over
     bool     visible = true;
     bool     alive = false;
     // The colour above was PICKED FOR IT out of the palette, not chosen by

@@ -12,6 +12,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_lamp_grid.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
@@ -26,76 +27,6 @@
 #include <cstdio>
 
 namespace {
-
-void attach_target(dai_renderer *r, const Image &image, VkImageAspectFlags aspect) {
-    if (!image.image) return;
-    const bool depth = aspect == VK_IMAGE_ASPECT_DEPTH_BIT;
-    // the resolve of a depth buffer is done by the colour output stage
-    vk_barrier(r->cmd, image.image, aspect, VK_IMAGE_LAYOUT_UNDEFINED,
-               depth ? VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, 0,
-               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
-               depth ? VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT
-                     : VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
-}
-
-// `ms` is what is drawn into with multisampling, `image` what comes out.
-VkRenderingAttachmentInfo color_attachment(const Image &image, const Image &ms) {
-    VkRenderingAttachmentInfo ca{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    const bool msaa = ms.view != VK_NULL_HANDLE;
-    ca.imageView = msaa ? ms.view : image.view;
-    ca.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    ca.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    ca.storeOp = msaa ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
-    if (msaa) {
-        ca.resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-        ca.resolveImageView = image.view;
-        ca.resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    }
-    return ca;
-}
-
-VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r) {
-    // Depth survives the pass only when the line overlay will test against it
-    // or an effect reads it; storing multisampled depth is real bandwidth on
-    // integrated graphics.
-    const bool effects = vk_effects_need_depth(r), msaa = r->samples != VK_SAMPLE_COUNT_1_BIT;
-    VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-    da.imageView = r->depth.view; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    da.storeOp = r->lines_count || (effects && !msaa) ? VK_ATTACHMENT_STORE_OP_STORE
-                                                      : VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    da.clearValue.depthStencil = { 1.0f, 0 };
-    if (effects && msaa) {
-        // an average of two depths is a surface that exists nowhere
-        da.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;
-        da.resolveImageView = r->scene_effects->depth.view;
-        da.resolveImageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    }
-    return da;
-}
-
-void begin_scene_pass(dai_renderer *r) {
-    for (const Image *img : { &r->hdr, &r->hdr_ms }) attach_target(r, *img, VK_IMAGE_ASPECT_COLOR_BIT);
-    attach_target(r, r->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
-    if (vk_effects_need_depth(r)) attach_target(r, r->scene_effects->depth, VK_IMAGE_ASPECT_DEPTH_BIT);
-
-    VkRenderingAttachmentInfo color = color_attachment(r->hdr, r->hdr_ms);
-    float clear[3];
-    vk_display_to_scene(r, r->clear, clear);
-    color.clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
-    const VkRenderingAttachmentInfo depth = depth_attachment(r);
-
-    VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    // the view on a screen is a corner of the targets, the rest is not worth clearing
-    ri.renderArea = r->side_view ? VkRect2D{ { 0, 0 }, { (uint32_t)r->world_clip[2], (uint32_t)r->world_clip[3] } }
-                                 : VkRect2D{ { 0, 0 }, { r->width, r->height } };
-    ri.layerCount = 1;
-    ri.colorAttachmentCount = 1;
-    ri.pColorAttachments = &color;
-    ri.pDepthAttachment = &depth;
-    vkCmdBeginRendering(r->cmd, &ri);
-}
 
 // What is cut out or fades has to find its holes before its depth is known. For a
 // card that is cheap and saves lighting every card behind it; the leaves of a tree
@@ -144,9 +75,11 @@ void draw_sky(dai_renderer *r) {
     vkCmdDraw(r->cmd, 3, 1, 0, 0);
 }
 
-void bind_view(dai_renderer *r, uint32_t ubo_offset) {
+// `behind`: glass may read the picture of what is behind it.
+void bind_view(dai_renderer *r, uint32_t ubo_offset, bool behind = false) {
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &ubo_offset);
     vk_rays_bind(r, r->layout, r->scene_pass & SCENE_RAYS);
+    vk_glass_bind(r, behind);
 }
 
 // Everything the water mirrors. false = the mirrored targets are unavailable.
@@ -169,10 +102,30 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
     return true;
 }
 
+// Glass from far to near, over a picture of what is behind it. Glass in front of other
+// bending glass starts a new pass, whose picture shows that one too.
+void record_bending_glass(dai_renderer *r, const std::vector<DrawRange> &glass) {
+    for (size_t first = 0, end; first < glass.size(); first = end) {
+        for (end = first + 1; end < glass.size() && !glass[end].new_picture;) ++end;
+        const std::vector<DrawRange> together(glass.begin() + first, glass.begin() + end);
+        vk_glass_take_picture(r, first == 0);
+        vk_scene_targets_reopen(r);
+        for (int view = 0; view < vk_view_count(r); ++view) {
+            if (!vk_set_view_rect(r, view)) continue;
+            bind_view(r, (uint32_t)view * r->ubo_stride, true);
+            draw_meshes(r, r->pipe_glass, together);
+        }
+        vkCmdEndRendering(r->cmd);
+    }
+    vk_glass_finish(r);
+    vk_timing_mark(r, "glass");
+}
+
 // One world pass per view: view 0 is the Scene (editor camera), view 1 the
 // Game panel next to it (game camera).
 void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
-    begin_scene_pass(r);
+    const bool bends = std::any_of(draws.glass.begin(), draws.glass.end(), [](const DrawRange &g) { return g.bends; });
+    vk_scene_targets_open(r, bends);
     for (int view = 0; view < vk_view_count(r); ++view) {
         if (!vk_set_view_rect(r, view)) continue;
         bind_view(r, (uint32_t)view * r->ubo_stride);
@@ -191,10 +144,14 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_sky(r);
         vk_water_draw(r, dyn, mirrored && view == 0);
         bind_view(r, dyn);
-        draw_meshes(r, r->pipe_glass, draws.glass);
+        if (!bends) draw_meshes(r, r->pipe_glass, draws.glass);
+        // before glass that bends: what falls behind a window has to be seen in it
         vk_rain_draw(r);
     }
     vkCmdEndRendering(r->cmd);
+    if (!bends) return;
+    vk_timing_mark(r, "scene");
+    record_bending_glass(r, draws.glass);
 }
 
 uint32_t record_shadows(dai_renderer *r, DrawList &draws, const ShadowSetup &shadow) {
@@ -343,6 +300,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
+    const bool glass_ready = vk_glass_prepare(r, &draws);
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vk_frame_begin(r);
@@ -376,7 +334,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     count_statistics(r, draws, shadow_maps_drawn);
     if (!r->side_view) r->have_frame = true;
     r->view2_active = 0;   // the host re-arms the second view every frame
-    const char *missing = !water_ready ? "water" : !effects_ready ? "render effects"
+    const char *missing = !water_ready ? "water" : !effects_ready ? "render effects" : !glass_ready ? "the picture behind glass"
                         : r->pipeline_missing ? "a pipeline" : nullptr;
     r->pipeline_missing = false;
     if (missing) {

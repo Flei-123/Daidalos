@@ -216,6 +216,7 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
 
     if (!parts.empty())
         dai_scene_set_parts(s->scene, e, parts.data(), (uint32_t)parts.size());
+    dai_scene_set_glass_wear(s->scene, e, r.glass_cracks, r.glass_drops);
 
     Live l;
     l.entity = e;
@@ -386,6 +387,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
                 dai_scene_set_color(s->scene, l.entity, r.color);
             dai_scene_set_visible(s->scene, l.entity, !invisible(r));
             dai_scene_set_render(s->scene, l.entity, r.mesh, r.roughness, r.emissive, r.render_flags);
+            dai_scene_set_glass_wear(s->scene, l.entity, r.glass_cracks, r.glass_drops);
             dai_scene_set_name(s->scene, l.entity, r.name);
         }
         l.built = r;

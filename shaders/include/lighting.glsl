@@ -81,6 +81,14 @@ vec3 reflected_share(vec3 f0, float roughness, float ndv) {
     return f0 * ab.x + ab.y;
 }
 
+// What glass does not let through it mostly swallows. Only what is hardly clear at all is
+// milky and scatters light of its own: on clear glass that would lie over everything
+// behind it like a veil.
+const float MILKY = 0.5, CLEAR = 0.85;      // transparency
+float scattering_share(float transparency) {
+    return (1.0 - transparency) * (1.0 - smoothstep(MILKY, CLEAR, transparency));
+}
+
 // Share of the light behind a surface that comes out on this side: what its two
 // faces reflect does not.
 float passing_light(Surface s) {
@@ -281,7 +289,7 @@ vec3 light_through(Surface s, vec3 L, bool seen) {
 // without mirroring anything. `sun_visibility` is the shadow term for the debug view.
 vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounce, out float sun_visibility) {
     vec3 N = s.normal;
-    vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? 1.0 - s.transparency : 1.0));
+    vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? scattering_share(s.transparency) : 1.0));
     float a = s.roughness * s.roughness;
 
     vec3 L = normalize(F.sun_dir.xyz);

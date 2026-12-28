@@ -23,6 +23,7 @@ layout(location = 11) in vec4  inWeights;
 layout(location = 12) in uvec2 iSkin;      // x = first joint matrix, y = joint count
 layout(location = 13) in vec4  iUV;        // xy = tiling override (0,0 = use material), zw = offset
 layout(location = 14) in uint  iLightMap;  // 1 + its rectangle, 0 = none
+layout(location = 15) in uint  iOwn;       // cracks and drops, a byte each, then the group of its decals
 
 #include "include/frame.glsl"
 
@@ -34,8 +35,11 @@ layout(location = 4) flat out uint vFlags;
 layout(location = 5) out vec2 vUV;
 layout(location = 6) out vec3 vLightMap;     // uv and page, page -1 = none
 layout(location = 7) out vec3 vBody;         // metres on the body, however it turns and bends
+layout(location = 9) flat out uint vOwn;     // iOwn
 
 layout(constant_id = 19) const bool CHARRED = false;    // set per pipeline, see ScenePassBits
+layout(constant_id = 22) const bool WORN = false;
+layout(constant_id = 23) const bool SLIME = false;
 
 // The depth pass and the lighting pass are two pipelines: without this the same
 // vertex may land a rounding error apart, and the surface flickers.
@@ -85,7 +89,8 @@ void main() {
     vNormal = normalize(rotq(iRot, n));
     vColor  = iColor;
     vWorld  = world;
-    vBody   = CHARRED ? inPos * iScale : vec3(0.0);
+    vBody   = CHARRED || WORN || SLIME ? inPos * iScale : vec3(0.0);
+    vOwn    = iOwn;
     vMat    = iMat.yz;
     vFlags  = iFlags;
     // Tiling: the instance wins when it says anything, otherwise the material.

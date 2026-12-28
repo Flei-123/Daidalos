@@ -39,6 +39,8 @@ struct Material {
     std::vector<V3>    gradient;
     int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
     double             transparency = 0;   /* glass: gradient materials only */
+    double             thickness = 0;      /* metres of glass light crosses; above 0 it bends the view */
+    double             refraction = 1.5;   /* refractive index of that glass */
     double             translucency = 0;   /* leaves: gradient and cutout materials */
     double             embers = 0;         /* how bright charred layers glow */
     /* A cutout: the parts of each picture to take, see cutout.hpp. */

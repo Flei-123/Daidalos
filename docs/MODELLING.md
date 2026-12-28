@@ -177,6 +177,8 @@ through and lights them from behind (0.4), at next to no gloss.
 darkens nothing in the baked occlusion. A closed body is enough, only the side
 towards the viewer is drawn. Glass over a room needs a room: cut the body hollow
 (`coupe.json`), or stand a dark or lit box behind the pane (`street/window.json`).
+`"thickness"` (metres) and `"refraction"` (1.5) make it bend what is behind it, and its colour
+is then that of 1 cm of glass (docs/GLASS.md).
 
 `{ "cutout": { "parts": [...], "size": 512 }, "roughness" }` is a picture with
 holes, taken of modelled parts from straight above: x -0.5..0.5 goes across it,
