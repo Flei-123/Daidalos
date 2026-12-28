@@ -186,6 +186,14 @@ int dai_audio_device_restart(dai_audio_backend *b) {
 #endif
 }
 
+int dai_audio_event_exists(dai_audio_backend *b, const char *name) {
+#ifndef DAI_NO_AUDIO
+    return b && name ? aul_event_exists(b->sys, name) : 0;
+#else
+    (void)b; (void)name; return 0;
+#endif
+}
+
 int dai_audio_music_exists(dai_audio_backend *b, const char *name) {
 #ifndef DAI_NO_AUDIO
     return b && name ? aul_music_exists(b->sys, name) : 0;

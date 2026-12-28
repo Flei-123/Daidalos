@@ -25,6 +25,7 @@ struct Options {
     std::string project_dir;   // "" when the VFS was mounted from an archive
     std::string scene;         // VFS path; "" = what boot.cfg names
     std::string save_dir;      // "" = the session picks project_dir/saves
+    std::string save_root;     // an exported game: where every game has a folder of its own, by its title
     bool render = false;       // create a renderer (needs a Vulkan device)
     uint32_t width = 0;        // 0 = what boot.cfg names
     uint32_t height = 0;

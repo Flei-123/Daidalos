@@ -152,6 +152,7 @@ typedef struct dai_audio_music_change {
     double   seconds;           /* music time                                */
 } dai_audio_music_change;
 
+DAI_API int  dai_audio_event_exists(dai_audio_backend *b, const char *name);
 DAI_API int  dai_audio_music_exists(dai_audio_backend *b, const char *name);
 DAI_API int  dai_audio_music_start(dai_audio_backend *b, const char *name, float intensity);
 DAI_API void dai_audio_music_intensity(dai_audio_backend *b, float intensity);

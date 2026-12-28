@@ -31,6 +31,11 @@ void enter_scene(const std::string &scene) {
     g.run.memory[SCENE_KEY] = scene;
 }
 
+bool has_scene_of(const std::map<std::string, std::string> &memory) {
+    const auto scene = memory.find(SCENE_KEY);
+    return scene != memory.end() && dai_vfs_exists(scene->second.c_str());
+}
+
 void change_scene(const std::string &scene) {
     State &g = state();
     if (!dai_vfs_exists(scene.c_str())) {

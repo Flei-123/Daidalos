@@ -54,13 +54,24 @@ double keep(const CallArgs &a) {
     return store_put(a.text, run.dump()) ? 1 : 0;
 }
 
-double recall(const CallArgs &a) {
-    const std::string text = store_take(a.text);
+// False for a run this game cannot go on with: none, or one in a scene it does not have (any more).
+bool read_kept(const std::string &slot, std::map<std::string, std::string> *memory) {
+    const std::string text = store_take(slot);
     daijson::Document doc;
     std::string error;
-    if (text.empty() || !doc.parse(text.data(), text.size(), &error) || !doc.root()) return 0;
+    if (text.empty() || !doc.parse(text.data(), text.size(), &error) || !doc.root()) return false;
+    for (const daijson::Member &m : doc.root()->members) (*memory)[m.key] = m.value->string();
+    return has_scene_of(*memory);
+}
+
+double kept(const CallArgs &a) {
     std::map<std::string, std::string> memory;
-    for (const daijson::Member &m : doc.root()->members) memory[m.key] = m.value->string();
+    return read_kept(a.text, &memory) ? 1 : 0;
+}
+
+double recall(const CallArgs &a) {
+    std::map<std::string, std::string> memory;
+    if (!read_kept(a.text, &memory)) return 0;
     state().run.memory = std::move(memory);
     return 1;
 }
@@ -76,7 +87,8 @@ const NumberCall CALLS[] = {
     { "pause", pause },   { "paused", is_paused }, { "pauseAsked", pause_asked },
     { "quit", quit },     { "volume", volume },    { "language", language },
     { "fullscreen", fullscreen },
-    { "keep", keep },     { "recall", recall },    { "forget", forget },
+    { "keep", keep },     { "kept", kept },        { "recall", recall },
+    { "forget", forget },
 };
 
 }  // namespace

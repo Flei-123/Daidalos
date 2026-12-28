@@ -53,7 +53,7 @@ R"JS(
     function autosave(o) {
         if (!o.slot || (waited += state.dt) < 1) return;
         waited = 0;
-        var now = JSON.stringify([game.scene(), kit.shared("run-checkpoint", 0), kit.items()]);
+        var now = JSON.stringify([game.scene(), kit.shared("run-checkpoint", 0), kit.shared("run-flags", 0), kit.items()]);
         if (now === kept) return;
         kept = now;
         game.keep(o.slot);
@@ -61,7 +61,7 @@ R"JS(
 
     function close() { page = ""; game.pause(false); }
 
-    function hasSave(o) { return !!o.slot && typeof store !== "undefined" && store.get(o.slot) !== null; }
+    function hasSave(o) { return !!o.slot && game.kept(o.slot); }
 
     // Always loads the scene anew, also the one behind the title: forget() empties what its behaviours
     // have announced, and they remember having announced it.

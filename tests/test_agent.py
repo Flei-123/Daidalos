@@ -262,6 +262,31 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
+def project_settings(project):
+    """Without the title."""
+    path = os.path.join(project, "settings", "project.txt")
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return "daidalos-project-settings 1\n"
+    with open(path) as f:
+        return "".join(line for line in f if not line.startswith("app-name"))
+
+
+def saves_of_two_games(dai, project, out_dir):
+    """Exports lying side by side each keep their saves in a folder of their own."""
+    folder = os.path.join(out_dir, "downloads")
+    os.makedirs(folder)
+    settings = project_settings(project)
+    for title in ("First Game", "Second"):
+        with open(os.path.join(project, "settings", "project.txt"), "w") as f:
+            f.write(settings.rstrip("\n") + "\napp-name %s\n" % title)
+        game = os.path.join(folder, title)
+        dai.ok("export", project=project, out=game)
+        run = subprocess.run([game, "--headless", "2"], capture_output=True, text=True, timeout=120, cwd=out_dir)
+        place = "downloads/saves/" + title.lower().replace(" ", "-")
+        check(place in run.stdout, "%s saves into its own folder: %s" % (title, run.stdout[-300:]))
+
+
 def textures(dai, out_dir):
     assets = os.path.join(out_dir, "surfaces", "assets")
     os.makedirs(assets)
@@ -371,6 +396,7 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
+        saves_of_two_games(dai, project, tmp)
         model_checks(dai, check, tmp, png_samples, mean_colour)
         textures(dai, tmp)
         asset_library(dai, tmp)

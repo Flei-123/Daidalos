@@ -510,7 +510,7 @@ Where the save dir is:
 
 | host | save dir |
 |---|---|
-| runtime | `--save-dir DIR`, else `$DAI_SAVE_DIR`, else `<project dir>/saves`, else `<exe dir>/saves` |
+| runtime | `--save-dir DIR`, else `$DAI_SAVE_DIR`, else `<project dir>/saves`, else `<exe dir>/saves/<title of the game>` |
 | editor | `<project>/saves` |
 
 Two prefixes never reach the disk. Behaviours use them to tell each other

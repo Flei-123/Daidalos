@@ -30,6 +30,20 @@ void record(const char *kind, const std::string &name, const std::string &detail
         g.events.push_back(Event{ run_tick(), kind, name, detail, (float)value });
 }
 
+// A parsed bank says nothing about sound coming out: a closed device or a misspelled event looks
+// identical otherwise. One line each, once.
+void report_start(const char *event, uint32_t voice) {
+    State &g = state();
+    if (voice) {
+        if (!g.audio_reported_ok) log("audio: first event '%s' started (voice %u) - the mixer is running", event, voice);
+        g.audio_reported_ok = true;
+        return;
+    }
+    if (!g.audio_reported_bad.insert(event).second) return;
+    if (dai_audio_event_exists(g.audio, event)) log("audio: event '%s' did not start: no free voice, or the device never opened", event);
+    else log("audio: the bank has no event '%s'", event);
+}
+
 double audio_play(const char *event, const double *pos, double volume, double pitch, void *) {
     State &g = state();
     if (!event || !*event) return 0;
@@ -46,17 +60,8 @@ double audio_play(const char *event, const double *pos, double volume, double pi
         ev.is_3d = 1;
         ev.position = dai_vec3{ (float)pos[0], (float)pos[1], (float)pos[2] };
     }
-    uint32_t voice = dai_audio_play_ex(g.audio, &ev, DAI_AUDIO_BUS_EVENT);
-    // A parsed bank says nothing about sound coming out: a closed device or a
-    // misspelled event looks identical otherwise. One line each, once.
-    if (voice && !g.audio_reported_ok) {
-        g.audio_reported_ok = true;
-        log("audio: first event '%s' started (voice %u) - the mixer is running", event, voice);
-    } else if (!voice && !g.audio_reported_bad) {
-        g.audio_reported_bad = true;
-        log("audio: event '%s' did NOT start - no voice. Wrong event name, "
-            "no free voice, or the device never opened. THE GAME IS SILENT.", event);
-    }
+    const uint32_t voice = dai_audio_play_ex(g.audio, &ev, DAI_AUDIO_BUS_EVENT);
+    report_start(event, voice);
     return (double)voice;
 }
 
