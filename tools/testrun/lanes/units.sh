@@ -27,6 +27,7 @@ test_talos
 test_surfaces
 test_vehicle
 test_font
+test_uikit
 test_svg
 test_keys
 test_euler

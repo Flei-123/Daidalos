@@ -405,6 +405,8 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_droneshow.cpp \
 Jwait
 ./build/test_droneshow
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp $FONT_SRC -o build/test_font
+# -std=c++20 for Clay, src/uikit/layout_clay.cpp
+J $CXX $FLAGS $ARCH -std=c++20 -Iinclude -Isrc tests/test_uikit.cpp src/uikit/*.cpp $FONT_SRC -o build/test_uikit
 # The SVG rasteriser: no renderer, no font, no window - it turns text into
 # coverage, so the test reads the coverage back.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp \
