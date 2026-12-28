@@ -1,5 +1,7 @@
 """The one UI and its languages through build/dai: ui.dump, ui.click, ui.nav, replays, loc.*."""
 import os
+import subprocess
+import sys
 
 PANEL_JS = """function frame() {
     let a = ui.show(ui.column({ id: "panel", anchor: "center" }, [
@@ -90,6 +92,19 @@ def languages(dai, check, project):
     check(fit["overflow"] == [] and fit["missing_glyphs"] == [], "every language fits: %s" % fit)
 
 
+def app_windows(dai, check, tmp):
+    example = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "app_windows", "build.py")
+    project = os.path.join(tmp, "Desk")
+    built = subprocess.run([sys.executable, example, project], capture_output=True, text=True)
+    check(built.returncode == 0, "the app window example builds: %s" % built.stderr)
+    dai.ok("sim.start", project=project, scene="scenes/desk.daidalos")
+    dai.ok("sim.step", ticks=240)
+    found = elements(dai.ok("ui.dump"))
+    check(set(found) >= {"mail", "download"}, "both windows are on the monitor: %s" % sorted(found))
+    check(not any(e["clipped"] for e in found.values()), "no window is cut off: %s" % found)
+    dai.ok("sim.stop")
+
+
 def ui_checks(dai, check, tmp):
     project = os.path.join(tmp, "Ui")
     build(dai, project)
@@ -99,3 +114,4 @@ def ui_checks(dai, check, tmp):
     replayed(dai, check)
     dai.ok("sim.stop")
     languages(dai, check, project)
+    app_windows(dai, check, tmp)
