@@ -258,7 +258,8 @@ struct State {
 
     dai_audio_backend *audio = nullptr;
     VoiceLines voices;                  // synthesised lines, see game_voice.cpp
-    bool audio_reported_ok = false, audio_reported_bad = false;
+    bool audio_reported_ok = false;
+    std::set<std::string> audio_reported_bad;   // events that did not start
     std::string music_name;             // the set audio.music() started
     double audio_frames_due = 0;        // headless mixing, see game_audio.cpp
     bool capturing = false;
@@ -365,6 +366,7 @@ void unload_run();
 void handle_requests();                 // game.changeScene() / save() / load() / restart()
 void change_scene(const std::string &scene);
 void enter_scene(const std::string &scene);    // notes which one is loaded
+bool has_scene_of(const std::map<std::string, std::string> &memory);    // the one that run was in
 void release_land();
 void hold_back_window_keys();
 void restart_fresh();                   // the level again, with an empty history
@@ -374,6 +376,7 @@ std::map<std::string, std::string> read_store(const std::string &dir);
 void write_store(const std::string &dir, const std::map<std::string, std::string> &values);
 void bind_store(dai_script *s);
 // One value of the store, as a behaviour would write and read it.
+std::string pick_save_dir(const Options &options, const std::string &title);
 bool store_put(const std::string &key, const std::string &value);
 std::string store_take(const std::string &key);
 std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory);

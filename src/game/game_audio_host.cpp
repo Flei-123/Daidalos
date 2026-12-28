@@ -35,14 +35,14 @@ namespace {
 // misspelled event looks identical otherwise. One line each, once.
 void tell_first(const char *event, uint32_t voice) {
     State &g = state();
-    if (voice && !g.audio_reported_ok) {
+    if (voice) {
+        if (!g.audio_reported_ok) log("audio: first event '%s' started (voice %u) - the mixer is running", event, voice);
         g.audio_reported_ok = true;
-        log("audio: first event '%s' started (voice %u) - the mixer is running", event, voice);
-    } else if (!voice && !g.audio_reported_bad) {
-        g.audio_reported_bad = true;
-        log("audio: event '%s' did NOT start - no voice. Wrong event name, "
-            "no free voice, or the device never opened. THE GAME IS SILENT.", event);
+        return;
     }
+    if (!g.audio_reported_bad.insert(event).second) return;
+    if (dai_audio_event_exists(g.audio, event)) log("audio: event '%s' did not start: no free voice, or the device never opened", event);
+    else log("audio: the bank has no event '%s'", event);
 }
 
 dai_vec3 vec3_of(const double *p) { return { (float)p[0], (float)p[1], (float)p[2] }; }

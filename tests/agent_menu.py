@@ -87,6 +87,14 @@ def pause_and_settings(dai, check):
     check(moved(dai, "a") > 0.5, "walking again after the pause")
 
 
+def flags_are_kept(dai, check):
+    """What the story remembers is written down while playing, not only at a checkpoint."""
+    dai.ok("sim.step", ticks=90)
+    dai.ok("script.eval", code="kit.flag('showered', true)")
+    dai.ok("sim.step", ticks=90)
+    check("showered" in stored(dai, "progress").get("run-flags", ""), "a flag reaches the kept run by itself")
+
+
 def leave_and_continue(dai, check):
     dai.ok("sim.step", ticks=90)            # long enough for the autosave
     press(dai, "escape", "down", "down", "down", "enter")   # Back to the title
@@ -94,6 +102,16 @@ def leave_and_continue(dai, check):
     check(stored(dai, "progress") is not None, "the run was kept")
     press(dai, "enter")                     # Continue
     check(moved(dai, "d") > 0.5, "Continue goes on playing")
+
+
+def foreign_save(dai, check):
+    """A run in a scene this game does not have is no run to go on with."""
+    before = dai.ok("script.eval", code="kit.flag('mine', true); game.keep('mine'); game.scene()")["value"]
+    dai.ok("script.eval", code="store.set('foreign', JSON.stringify({'run-scene': 'scenes/nowhere.daidalos', 'run-flags': '{}'}))")
+    taken = dai.ok("script.eval", code="[game.kept('mine'), game.kept('foreign'), game.recall('foreign'), game.kept('none')].join()")["value"]
+    check(taken == "true,false,false,false", "only a run of this game can be taken up: %s" % taken)
+    after = dai.ok("script.eval", code="kit.flag('mine') && game.scene()")["value"]
+    check(after == before, "a refused run leaves the one being played alone: %s" % after)
 
 
 def spoken_in_the_language(dai, check):
@@ -109,7 +127,9 @@ def menu_checks(dai, check, out_dir):
     dai.ok("sim.start", project=project, menu=True)
     title_then_play(dai, check)
     pause_and_settings(dai, check)
+    flags_are_kept(dai, check)
     leave_and_continue(dai, check)
+    foreign_save(dai, check)
     spoken_in_the_language(dai, check)
     check(dai.ok("state.errors")["errors"] == [], "no script errors in the menu")
     dai.ok("sim.stop")

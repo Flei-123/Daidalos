@@ -6,7 +6,9 @@
 #include "dai_store_host.inl"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 
@@ -32,6 +34,18 @@ std::vector<std::string> store_keys(const std::string &dir) {
 
 std::string store_file(const std::string &dir, const std::string &key) {
     return dir + "/" + key + STORE_SUFFIX;
+}
+
+// A title as the name of a folder on any system; bytes outside ASCII as hex digits, so two titles stay two.
+std::string folder_name(const std::string &title) {
+    std::string name;
+    for (const unsigned char c : title) {
+        char hex[3];
+        std::snprintf(hex, sizeof(hex), "%02x", c);
+        if (c >= 0x80) name += hex;
+        else name += std::isalnum(c) ? (char)std::tolower(c) : '-';
+    }
+    return name.empty() ? "game" : name;
 }
 
 const char RUN_PREFIX[] = "run-";
@@ -64,6 +78,15 @@ int store_remove(const char *key, void *) {
 }
 
 }  // namespace
+
+std::string pick_save_dir(const Options &o, const std::string &title) {
+    if (!o.save_dir.empty()) return o.save_dir;
+    const char *env = std::getenv("DAI_SAVE_DIR");
+    if (env && *env) return env;
+    if (!o.project_dir.empty()) return o.project_dir + "/saves";
+    // Two games lie in one folder of downloads; neither may go on with the save of the other.
+    return (o.save_root.empty() ? "saves" : o.save_root) + "/" + folder_name(title);
+}
 
 void bind_store(dai_script *s) {
     g_store_dir.dir = state().save_dir;

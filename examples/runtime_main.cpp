@@ -270,11 +270,9 @@ int run(const Arguments &args, const char *self) {
     daigame::Options options;
     options.project_dir = project_dir;
     if (args.save_dir) options.save_dir = args.save_dir;
-    else if (project_dir.empty() && !std::getenv("DAI_SAVE_DIR")) {
-        const std::string exe = self;
-        const size_t slash = exe.find_last_of("/\\");
-        if (slash != std::string::npos) options.save_dir = exe.substr(0, slash) + "/saves";
-    }
+    const std::string exe = self;
+    const size_t slash = exe.find_last_of("/\\");
+    if (slash != std::string::npos) options.save_root = exe.substr(0, slash) + "/saves";
     // A screenshot needs a renderer but no window, which is what a machine with
     // a GPU and no display can do.
     options.render = !args.headless_frames || args.shot;

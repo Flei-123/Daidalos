@@ -383,6 +383,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         quit: function () { call("quit"); },
         // The run (inventory, flags, checkpoint) as one value on the disk, and back.
         keep: function (slot) { return call("keep", slot) === 1; },
+        kept: function (slot) { return call("kept", slot) === 1; },
         recall: function (slot) { return call("recall", slot) === 1; },
         forget: function () { call("forget"); },
         language: function (code) { call("language", code); },
