@@ -14,6 +14,7 @@ HZ = 60
 SHOT = {"width": 480, "height": 270}
 PANE = "daidalos-material 1\ncolor 0.95 0.98 0.97\nroughness 0.05\ntransparency 0.97\nthickness 0.012\nrefraction 1.5\n"
 HULL_TOP, HALF = 0.5, 1.2       # above the boat's middle; the middle of the hero capsule above its feet
+FOOT_RADIUS = 0.3
 
 LIFT_JS = """function moveFloors() {
     var at = kit.lift(self, { floors: [{ name: "Top", y: 0 }, { name: "Deep", y: -20 }], speed: 6, accel: 3 });
@@ -48,7 +49,8 @@ def add(dai, project, name, **more):
 
 
 def node(dai, name):
-    return dai.ok("state.query", nodes=[name])["nodes"][0]
+    pos, rot = value(dai, 'var n = scene.find("%s"); [node.getPos(n), node.getRot(n)]' % name)
+    return {"pos": pos, "rot": rot}
 
 
 def lift_on_the_grid(dai, check, out_dir):
@@ -85,6 +87,15 @@ def in_frame_of(boat, point):
             z + 2 * (w * cz + ux * cy - uy * cx)]
 
 
+def touching(boat, hero):
+    """Where the upright capsule's round underside rests on the tilted deck, in the boat's
+    frame: its middle alone wanders as the deck tilts under it."""
+    x, y, z, w = boat["rot"]
+    up = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)]
+    drop = [FOOT_RADIUS * up[i] + (HALF - FOOT_RADIUS if i == 1 else 0) for i in range(3)]
+    return in_frame_of(boat, [hero["pos"][i] - drop[i] for i in range(3)])
+
+
 def build_boat(dai, project):
     dai.ok("project.create", path=project)
     add(dai, project, "Sea", kind="water", position=[0, 0, 0], size=[2000, 0, 2000],
@@ -117,14 +128,14 @@ def boat_in_a_storm(dai, check, out_dir):
         heights.append(boat["pos"][1])
         hull.append(abs(boat["pos"][1] - surface[0]))
         barrel.append(abs(loose["pos"][1] - surface[1]))
-        deck.append(in_frame_of(boat, hero["pos"]))
+        deck.append(touching(boat, hero))
         view = value(dai, "kit.cutscene.view()")
         camera.append(math.dist(in_frame_of(boat, view["eye"]), EYE))
     check(max(heights) - min(heights) > 1, "the boat rides the waves: %.2f m" % (max(heights) - min(heights)))
     check(sum(hull) / len(hull) < 0.8, "and stays at the surface: %.2f m off on average" % (sum(hull) / len(hull)))
     check(sum(barrel) / len(barrel) < 0.8, "so does a loose barrel: %.2f m" % (sum(barrel) / len(barrel)))
     off = max(math.dist(p, deck[0]) for p in deck)
-    check(off < 0.1 and deck[0][1] > HULL_TOP, "the player stands firm on the deck: %.3f m, %s" % (off, deck[0]))
+    check(off < 0.05 and abs(deck[0][1] - HULL_TOP) < 0.05, "the player stands firm on the deck: %.3f m, %s" % (off, deck[0]))
     check(max(camera) < 0.05, "the sequence's camera rides the boat: %.3f m off" % max(camera))
     dai.ok("sim.stop")
 
@@ -138,49 +149,53 @@ def captions_of_the_sequence(dai, check, out_dir):
 
 
 def middle(png_samples, path):
-    """Mean colour of the middle of the picture, which the pane covers."""
+    """The pixels in the middle of the picture, which the pane covers."""
     width, height, pixels = png_samples(path)
     across, down = width // 4, height // 4
-    inner = [pixels[y * across + x] for y in range(down * 2 // 5, down * 3 // 5)
-             for x in range(across * 2 // 5, across * 3 // 5)]
-    return [sum(p[i] for p in inner) / len(inner) for i in range(3)]
+    return [pixels[y * across + x][:3] for y in range(down * 2 // 5, down * 3 // 5)
+            for x in range(across * 2 // 5, across * 3 // 5)]
 
 
-def build_window(dai, project):
+def mean(pixels):
+    return [sum(p[i] for p in pixels) / len(pixels) for i in range(3)]
+
+
+# The pane is authored where it is seen: a change of a node's values puts it back there.
+def build_window(dai, project, strength, drops):
     dai.ok("project.create", path=project)
     add(dai, project, "Sea", kind="water", position=[0, 0, 0], size=[400, 0, 400], props={"water.seaHeight": 0.5})
-    add(dai, project, "Weather", kind="storm", props={"storm.strength": 0})
-    with open(os.path.join(project, "pane.daimat"), "w") as out:
+    add(dai, project, "Weather", kind="storm", props={"storm.strength": strength})
+    os.makedirs(os.path.join(project, "assets"), exist_ok=True)
+    with open(os.path.join(project, "assets", "pane.daimat"), "w") as out:
         out.write(PANE)
-    add(dai, project, "Pane", position=[0, -50, 0], size=[1.2, 1.2, 0.012], motion="static",
-        props={"material": "pane.daimat"})
+    add(dai, project, "Pane", position=[0, 3.5, 7], size=[1.2, 1.2, 0.012], motion="static",
+        props={"material": "pane.daimat", "glass.drops": drops})
     add(dai, project, "Eyes", kind="camera", position=[0, 4, 8], look_at=[0, 0, 0], tag="MainCamera")
 
 
 def glass_before_the_sea(dai, check, out_dir, png_samples):
-    project = os.path.join(out_dir, "Window")
-    build_window(dai, project)
-    dai.ok("sim.start", project=project, seed=5)
-
-    def picture(name):
-        dai.ok("sim.step", ticks=1)
-        path = os.path.join(out_dir, name + ".png")
-        dai.ok("render.shot", out=path, **SHOT)
-        return middle(png_samples, path)
-
-    def pane(z):
-        value(dai, 'node.setPos(scene.find("Pane"), 0, %f, %f)' % ((2, z) if z else (-50, 0)))
-
-    for name, strength, drops in (("dry", 0, 0), ("rain", 0.45, 0.7)):
-        value(dai, 'storm.blend(%f, 0); node.setNum(scene.find("Pane"), "glass.drops", %f)' % (strength, drops))
-        pane(0)
+    seen = {}
+    for name, strength, drops in (("dry", 0, 0), ("rain", 0.45, 0), ("wet", 0.45, 0.8)):
+        project = os.path.join(out_dir, "Window_" + name)
+        build_window(dai, project, strength, drops)
+        dai.ok("sim.start", project=project, seed=5)
         dai.ok("sim.step", ticks=5 * HZ)
-        bare = picture("sea_" + name)
-        pane(4)
-        behind = picture("glass_" + name)
-        apart = max(abs(a - b) for a, b in zip(bare, behind))
-        check(apart < 30, "%s: the sea is seen through the pane: %s without, %s with" % (name, bare, behind))
-    dai.ok("sim.stop")
+
+        def picture(kind):
+            path = os.path.join(out_dir, "%s_%s.png" % (kind, name))
+            dai.ok("render.shot", out=path, **SHOT)
+            return middle(png_samples, path)
+
+        behind = picture("glass")
+        value(dai, 'node.setPos(scene.find("Pane"), 0, -50, 0)')
+        dai.ok("sim.step", ticks=1)
+        bare = picture("sea")
+        apart = max(abs(a - b) for a, b in zip(mean(bare), mean(behind)))
+        check(apart < 30, "%s: the sea is seen through the pane: %s without, %s with" % (name, mean(bare), mean(behind)))
+        seen[name] = behind
+        dai.ok("sim.stop")
+    changed = sum(1 for a, b in zip(seen["rain"], seen["wet"]) if sum(abs(i - j) for i, j in zip(a, b)) > 12)
+    check(changed > len(seen["rain"]) / 50, "drops show on the wet pane: %d of %d pixels" % (changed, len(seen["rain"])))
 
 
 def seam_checks(dai, check, out_dir, png_samples):

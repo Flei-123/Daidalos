@@ -36,13 +36,13 @@ static void test_lookup() {
     int logged = 0;
     catalog.load("de-AT",
                  [](const std::string &code) {
-                     if (code == "de") return table("de", "coins.one {count} Münze\ncoins.other {count} Münzen\n");
+                     if (code == "de") return table("de", "coins.one {count} Münze\ncoins.other {count} Münzen\n");  // english: ok (German test data)
                      return code == "en" ? table("en", "only.english Yes\n") : std::string();
                  },
                  [&](const std::string &) { ++logged; });
     const daiui::Value one = args(1), three = args(3);
-    CHECK(catalog.text("@coins", &one) == "1 Münze", "one: %s", catalog.text("@coins", &one).c_str());
-    CHECK(catalog.text("@coins", &three) == "3 Münzen", "other: %s", catalog.text("@coins", &three).c_str());
+    CHECK(catalog.text("@coins", &one) == "1 Münze", "one: %s", catalog.text("@coins", &one).c_str());   // english: ok
+    CHECK(catalog.text("@coins", &three) == "3 Münzen", "other: %s", catalog.text("@coins", &three).c_str());   // english: ok
     CHECK(catalog.text("@only.english", nullptr) == "Yes", "English stands in");
     CHECK(catalog.text("@ui.back", nullptr) != "ui.back", "the engine brings its words");
     CHECK(catalog.text("plain", nullptr) == "plain", "words stay words");

@@ -26,7 +26,7 @@ panel.coins.one {count} %(one)s
 panel.coins.other {count} %(other)s
 """
 
-WORDS = {"en": dict(code="en", title="Counter", add="Add", off="Off", one="coin", other="coins"),
+WORDS = {"en": dict(code="en", title="Counter", add="Add", off="Off", one="coin", other="coins"),  # english: ok (German test data)
          "de": dict(code="de", title="Zähler", add="Dazu", off="Aus", one="Münze", other="Münzen")}
 
 
