@@ -15,15 +15,15 @@ function window_(id, title, x, y, children) {
 
 function mail(t) {
     ui.show(window_("mail", "Mail", 80, 70, [
-        ui.text({ text: "Tickets for Saturday" }),
+        ui.text({ text: "Tickets for Saturday", class: "ink" }),
         ui.text({ text: "Your two tickets are attached.", class: "muted" }),
-        ui.button({ id: "open", text: "Open", selected: t > 2.4 }),
+        ui.button({ id: "open", text: "Open", class: "chip", selected: t > 2.4 }),
     ]), { screen: SCREEN });
 }
 
 function download(t) {
     ui.show(window_("download", "Download", 180 + 460 * ramp(t, 3, 1.2), 300, [
-        ui.text({ text: "tickets.pdf" }),
+        ui.text({ text: "tickets.pdf", class: "ink" }),
         ui.progress({ id: "bytes", value: ramp(t, 3.2, 3), min: 0, max: 1, width: 420 }),
     ]), { screen: SCREEN });
 }
