@@ -19,7 +19,7 @@ function nearest(player) {
 // Very still is the warning: something that hunts is near.
 function danger(player) {
     var parade = scene.find("Parade");
-    return kit.shared("scene-parade", false) && kit.distance(parade, player) < STILL_WITHIN;
+    return kit.shared("scene-parade", "off") !== "off" && kit.distance(parade, player) < STILL_WITHIN;
 }
 
 function write(tv, words) {

@@ -1,0 +1,38 @@
+title   Whistle Peak, an empty park
+tempo   72
+key     D
+seed    7
+humanize 14 0.1
+master  lufs=-24 reverb=3.4 predelay=35
+loop
+
+# The four notes of the whistle (d f# e a, long short short long) and a lot of air around them.
+inst box   = glockenspiel vol=-8 send=0.6
+inst harp  = harp vol=-9 send=0.5 pan=0.3
+inst organ = organ_pipes vol=-17 send=0.5 pan=-0.25
+inst vla   = violas vol=-12 send=0.45
+inst vc    = cellos vol=-11 send=0.35
+
+section call 4 chords="D D Bm Bm"
+ dyn pp<mp
+ box:   d5:2 f#5:1 e5:1 | a5:4 | r:4 | r:4
+ harp:  r:4 | r:4 | b3:2 f#4:2 | r:4
+ organ: [d4 a4]:8 | r:8
+ vc:    d3:8 | b2:8
+
+section rest 4 chords="G G A A"
+ dyn pp
+ box:   r:4 | r:4 | r:2 e5:1 a4:1 | r:4
+ harp:  g3:2 d4:2 | r:4 | r:4 | r:4
+ vla:   r:8 | [c#4 e4]:8
+
+section again 4 chords="Bm G D D"
+ dyn p<mp>p
+ box:   d5:2 f#5:1 e5:1 | b5:4 | a5:2 f#5:2 | d5:4
+ harp:  b3:1 d4:1 f#4:2 | g3:1 b3:1 d4:2 | d3:1 a3:1 f#4:2 | r:4
+ organ: [b3 f#4]:4 | [b3 g4]:4 | [a3 f#4]:8
+ vc:    b2:4 | g2:4 | d3:8
+
+section silence 6 chords="D D D D D D"
+ dyn pp
+ box:   r:4 | r:4 | r:4 | r:2 a5:2 | r:4 | r:4

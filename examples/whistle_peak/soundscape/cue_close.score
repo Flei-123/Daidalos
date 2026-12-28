@@ -1,0 +1,16 @@
+title   Whistle Peak, good night
+tempo   60
+key     Dm
+seed    6
+humanize 16 0.1
+master  lufs=-22 reverb=4.0 predelay=40
+
+inst box = glockenspiel vol=-8 send=0.7
+inst vc  = cellos vol=-12 send=0.45
+inst vla = violas vol=-16 send=0.5
+
+section fade 4 chords="Dm Bb Gm Dm"
+ dyn mp>pp
+ box:  d5:2 f5:1 e5:1 | a4:4 | r:2 e5:2 | d5:4
+ vc:   d3:4 | bb2:4 | g2:4 | d2:4
+ vla:  [a3 f4]:4 | [bb3 f4]:4 | [bb3 d4]:4 | r:4

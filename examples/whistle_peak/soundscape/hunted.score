@@ -1,0 +1,44 @@
+title   Whistle Peak, the other one
+tempo   96
+key     Dm
+seed    23
+humanize 12 0.1
+master  lufs=-19 reverb=2.4 predelay=25
+loop
+
+# unease: the theme in minor, far off and broken
+inst low    = basses vol=-10 send=0.4
+inst glass  = violins vol=-20 send=0.6 width=1.4
+inst box    = glockenspiel vol=-14 send=0.8 pan=-0.3
+# tension
+inst heart  = kick vol=-9 send=0.1
+inst pluck  = cellos vol=-9 send=0.2
+# chase
+inst run    = violas vol=-8 send=0.2 pan=0.2
+inst drive  = cellos vol=-7 send=0.15
+inst horns  = horns vol=-9 send=0.4
+inst timp   = timpani vol=-7
+
+section one 4 chords="Dm Dm Bb A"
+ dyn pp<p
+ low:    d2:8 | bb1:4 | a1:4
+ glass @trem: r:4 | [a5 bb5]:8 | r:4
+ box:    r:4 | r:4 | d5:2 f5:1 e5:1 | r:4
+ heart:  kick "o..o............"
+ pluck @pizz: arp "1 1 5 1" step=1/8
+ drive @spic: arp "1 5 8 5" step=1/16
+ run @spic:   arp "5 8 5 3" step=1/8
+ timp:   d2:1 r:3 | r:4 | bb1:1 r:3 | a1:1 r:1 a1:1 a1:1
+ horns:  d4:2 f4:1 e4:1 | a4:4 | r:4 | r:4
+
+section two 4 chords="Dm Gm Bb A"
+ dyn pp<p
+ low:    d2:4 | g2:4 | bb1:4 | a1:4
+ glass @trem: r:8 | [e5 f5]:8
+ box:    r:4 | r:4 | r:4 | r:2 a4:2
+ heart:  kick "o..o....o..o...."
+ pluck @pizz: arp "1 1 5 1" step=1/8
+ drive @spic: arp "1 5 8 5" step=1/16
+ run @spic:   arp "5 8 5 3" step=1/8
+ timp:   d2:1 r:3 | g2:1 r:3 | bb1:1 r:3 | a1:1 a1:1 a1:1 a1:1
+ horns:  d4:2 f4:1 e4:1 | g4:4 | f4:4 | e4:4

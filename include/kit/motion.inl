@@ -14,6 +14,8 @@ R"JS(
     var strides = {};
     var SLOW_TILT = 0.5;        // a stick pushed less than this sneaks
     var STRIDE_SECONDS = 0.35;
+    var STEP_REACH = 2.5;       // m below the origin of a body that still counts as its floor
+    var LOUDEST_STEP = 14;      // noise radius of a running step, played at full volume
     // Shift runs, C sneaks; how loud the steps are follows.
     function gait(o, tilt) {
         if (input.key("c") || o.low) return { speed: o.speed * o.sneak, noise: 1.5 };
@@ -21,10 +23,20 @@ R"JS(
         if (tilt < SLOW_TILT) return { speed: o.speed, noise: 1.5 };    // the tilt slows it already
         return { speed: o.speed, noise: 6 };
     }
-    function footsteps(n, moving, radius) {
+    // The recording of the floor: event `<steps>_<material>`; a bank without it stays silent.
+    function stepSound(n, steps, radius) {
+        var floor = physics.raycast(node.getPos(+n), [0, -1, 0], STEP_REACH, { ignore: +n });
+        if (floor) audio.play(steps + "_" + physics.matter(floor.node), Math.sqrt(radius / LOUDEST_STEP));
+    }
+
+    function footsteps(n, moving, radius, steps) {
         var left = (strides[+n] || 0) - state.dt;
         if (!moving || !body.grounded(+n)) { strides[+n] = 0; return; }
-        if (left <= 0) { kit.noise(n, radius, "step"); left = STRIDE_SECONDS; }
+        if (left <= 0) {
+            kit.noise(n, radius, "step");
+            if (steps) stepSound(n, steps, radius);
+            left = STRIDE_SECONDS;
+        }
         strides[+n] = left;
     }
 
@@ -39,13 +51,13 @@ R"JS(
         var dx = x * c + z * s, dz = z * c - x * s;
         var g = gait(o, x || z ? Math.min(1, tilt) : 1);
         body.setVel(+n, dx * g.speed, up, dz * g.speed);
-        footsteps(n, x || z, g.noise);
+        footsteps(n, x || z, g.noise, o.steps);
         return [dx, dz];
     };
 
     // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
     kit.walk = function (n, opts) {
-        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4 });
+        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4, steps: "" });
         var held = kit.carried(n);
         game.player(n, held ? "held" : "walk", o.facing);
         if (held) return;

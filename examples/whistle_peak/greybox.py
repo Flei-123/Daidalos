@@ -219,6 +219,7 @@ class Place(ProjectBuilder):
         self.add("Eyes", kind="camera", position=[start[0], STAND + EYES, start[1]], rotation=[0, facing, 0], tag="MainCamera",
                  props={"camera.fov": 68})
         self.mark("Chapter", [0, 0, 0], "chapter.js")
+        self.mark("Mood", [0, 0, 0], "mood.js")
         self.screen_star("tilly.js")
         self.daylight(light)
 

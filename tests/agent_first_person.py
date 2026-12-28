@@ -6,7 +6,7 @@ PIXELS_PER_RADIAN = 1 / 0.0025          # kit.firstPerson's default sensitivity
 
 PLAYER = """
 function frame() {
-    var me = kit.firstPerson(self, { camera: scene.find("Eyes") });
+    var me = kit.firstPerson(self, { camera: scene.find("Eyes"), steps: "step" });
     store.set("run-me", JSON.stringify(me));
     store.set("run-look", JSON.stringify(kit.use(self, { from: scene.find("Eyes") })));
 }
@@ -111,6 +111,25 @@ def uses_what_it_looks_at(dai, check):
     check(value(dai, "kit.items()") == ["high"], "it takes that one: %s" % value(dai, "kit.items()"))
 
 
+def sounds_its_floor(dai, check):
+    def heard(keys):
+        since = len(dai.ok("state.events", kind="audio", limit=500)["events"])
+        dai.ok("sim.step", ticks=40, hold=keys)
+        return {e["a"] for e in dai.ok("state.events", kind="audio", limit=500)["events"][since:]}
+
+    stand(dai, 0, -5)
+    look(dai, 0, 0)
+    check(heard(["w"]) == {"step_wood"}, "a floor with no material sounds like wood")
+    check(heard([]) == set(), "standing still is silent")
+    value(dai, "node.setStr(scene.find('Floor'), 'touch.material', 'stone')")
+    check(heard(["s"]) == {"step_stone"}, "the touch material of the floor picks the step")
+    # the script's names must stay in step with the engine's list
+    for material in ("metal", "wood", "stone", "earth", "snow"):
+        value(dai, "node.setStr(scene.find('Floor'), 'touch.material', '%s')" % material)
+        named = value(dai, "physics.matter(scene.find('Floor'))")
+        check(named == material, "physics.matter says %s for %s" % (named, material))
+
+
 def hides(dai, check):
     stand(dai, -6, 5.6)
     look(dai, math.pi, 0)
@@ -139,5 +158,6 @@ def first_person_checks(dai, check, out_dir):
     ducks(dai, check)
     uses_what_it_looks_at(dai, check)
     hides(dai, check)
+    sounds_its_floor(dai, check)
     check(dai.ok("state.errors")["errors"] == [], "no script errors in first person: %s" % dai.ok("state.errors"))
     dai.ok("sim.stop")

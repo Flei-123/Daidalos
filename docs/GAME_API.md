@@ -45,8 +45,8 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `kit.walk(self, {speed, jump, facing, run, sneak})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
-| `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch})` | the player's own eyes (below); `{yaw, pitch, height}` |
+| `kit.walk(self, {speed, jump, facing, run, sneak, steps})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
+| `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}` |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
@@ -124,7 +124,10 @@ the target is.
 | `kit.posture(node, top, hidden)` | how high its head is above its origin, and whether it is out of sight; `kit.firstPerson` says it |
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
-`kit.walk` and `kit.firstPerson` make footstep noises by themselves. Make your own for
+`kit.walk` and `kit.firstPerson` make footstep noises by themselves. To hear them, pass
+`steps: "step"`: each stride plays the bank event `step_<material>` with the touch material of the
+floor (`metal wood stone earth snow`, docs/TOUCH.md; also `physics.matter(node)`), quieter when
+sneaking. A bank without the event stays silent. Make your own for
 doors, thrown things or a radio.
 
 ### Hiding, sitting, riding
@@ -241,6 +244,8 @@ a hit without one. `ignore` takes a node or a list; each counts with its
 children, so pass `self` to look out of your own body. Triggers are passed
 through unless `sensors: true`. Points are `[x, y, z]`. From C:
 `dai_raycast_filtered()` in `include/dai_query.h`.
+
+`physics.matter(node)` names its touch material (`node` null: the ground of the scene).
 
 ## `nav.*`: walking around things
 

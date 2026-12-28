@@ -53,6 +53,9 @@ struct TouchMemory {
     uint32_t bursts = 0;            // made so far, seeds their dice
 };
 
+// What a node is made of for touches; no node: the ground of the scene.
+Matter matter_of_node(dai_node node);
+
 // A body its script keeps moving is a figure walking, not a thing being dragged.
 void note_steered(dai_body body);
 std::vector<Touch> sense_touches();             // of the tick just simulated

@@ -20,6 +20,15 @@ R"JS(
                  point: [hit[2], hit[3], hit[4]], normal: [hit[5], hit[6], hit[7]] };
     }
 
-    globalThis.physics = { raycast: raycast };
+    // Order of daigame::Matter.
+    var MATTERS = ["metal", "wood", "stone", "earth", "snow"];
+
+    // What a node is made of for touches (docs/TOUCH.md), null: the bare world.
+    function matter(n) {
+        var found = list("matter", "", n === null || n === undefined ? 0 : Number(n));
+        return found ? MATTERS[found[0]] : "";
+    }
+
+    globalThis.physics = { raycast: raycast, matter: matter };
 })();
 )JS"
