@@ -3,15 +3,14 @@
 R"JS(
 (function () {
     var kit = globalThis.kit;
-    var CHECKPOINT = "run-checkpoint", TEXT = 24;
+    var CHECKPOINT = "run-checkpoint";
 
     // The one thing to do now: words at the top of the screen, and where the playtest bot
     // heads for. Call every frame.
     kit.goal = function (target, text) {
         if (target !== null && +target > 0) game.objective(target);
         if (!text) return;
-        var width = gui.textWidth(text, TEXT);
-        gui.text((gui.size()[0] - width) / 2, 24, text, TEXT, 0xE0FFFFFF);
+        ui.show(ui.column({ id: "goal", class: "plate", anchor: "top", y: 32 }, [ui.text({ text: text, class: "goal" })]));
     };
 
     // An empty node the player passes: kit.retry comes back to it. True on that tick.

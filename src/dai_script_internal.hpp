@@ -3,6 +3,7 @@
 #define DAI_SCRIPT_INTERNAL_HPP
 
 #include "dai_script.h"
+#include "dai_script_ui.h"
 #include "creature/creature.hpp"
 
 extern "C" {
@@ -16,13 +17,11 @@ extern "C" {
 struct dai_script {
     JSRuntime *rt = nullptr;
     JSContext *ctx = nullptr;
-    dai_ui *ui = nullptr;
+    dai_script_ui_host ui;
     dai_script_node_host nodes{};
     dai_script_play_host play{};
     int has_play = 0;
     int has_nodes = 0;
-    dai_script_gui_host gui{};
-    int has_gui = 0;
     dai_script_anim_host anim{};
     int has_anim = 0;
     dai_script_editor_host editor{};

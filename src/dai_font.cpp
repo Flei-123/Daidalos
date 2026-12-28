@@ -62,6 +62,9 @@ uint32_t dai_utf8_next(const char *s, uint32_t *offset) {
     return cp;
 }
 
+static dai_font *font_from_data(dai_font *f, float pixel_height, const uint32_t *ranges, uint32_t range_pairs,
+                                char *err, size_t err_len);
+
 dai_font *dai_font_load(const char *path, float pixel_height,
                         const uint32_t *ranges, uint32_t range_pairs,
                         char *err, size_t err_len) {
@@ -79,7 +82,15 @@ dai_font *dai_font_load(const char *path, float pixel_height,
     bool read_ok = std::fread(f->data.data(), 1, (size_t)n, fp) == (size_t)n;
     std::fclose(fp);
     if (!read_ok) { delete f; return bail("short read"); }
+    return font_from_data(f, pixel_height, ranges, range_pairs, err, err_len);
+}
 
+static dai_font *font_from_data(dai_font *f, float pixel_height, const uint32_t *ranges, uint32_t range_pairs,
+                                char *err, size_t err_len) {
+    auto bail = [&](const char *m) -> dai_font * {
+        if (err && err_len) std::snprintf(err, err_len, "%s", m);
+        return nullptr;
+    };
     f->r.p = f->data.data();
     f->r.size = f->data.size();
     uint32_t tag = f->r.u32(0);
@@ -104,8 +115,10 @@ dai_font *dai_font_load(const char *path, float pixel_height,
     f->line_gap = (float)f->r.s16(hhea + 8);
     f->scale = pixel_height / f->units_per_em;
 
-    static const uint32_t kDefault[4] = { 32, 126, 160, 255 };
-    if (!ranges || !range_pairs) { ranges = kDefault; range_pairs = 2; }
+    // Latin with its accents, typographic quotes and dashes, the euro and arrows
+    static const uint32_t kDefault[] = { 32, 126, 160, 383, 0x2010, 0x2027, 0x2039, 0x203A, 0x20AC, 0x20AC,
+                                         0x2190, 0x2193 };
+    if (!ranges || !range_pairs) { ranges = kDefault; range_pairs = sizeof(kDefault) / sizeof(kDefault[0]) / 2; }
 
     // rasterise everything first, then pack: shelf packing needs the sizes
     struct Raster { uint32_t cp; std::vector<uint8_t> px; int w, h; float bx, by, adv; };
@@ -200,7 +213,7 @@ void dai_font_free(dai_font *f) { delete f; }
  * keep their real pixels, the layout gets logical ones. f->scale is only read
  * by line_height/ascent after this point, so scaling it here is enough. */
 static void font_to_logical(dai_font *f, float div) {
-    if (!f || div <= 1.0001f) return;
+    if (!f || std::fabs(div - 1.0f) <= 0.0001f) return;   // below 1 too: a window under design size
     float inv = 1.0f / div;
     for (auto &kv : f->glyphs) {
         dai_glyph &g = kv.second;
@@ -219,6 +232,23 @@ dai_font *dai_font_load_ui_scaled(float pixel_height, float scale,
     dai_font *f = dai_font_load_ui(real, err, err_len);
     if (!f) return nullptr;
     font_to_logical(f, real / pixel_height);
+    return f;
+}
+
+dai_font *dai_font_load_memory(const void *data, size_t size, float pixel_height, float scale,
+                               char *err, size_t err_len) {
+    if (!(scale > 0.0f)) scale = 1.0f;
+    float real = (float)(int)(pixel_height * scale + 0.5f);
+    if (real < 2.0f) real = 2.0f;
+    if (!data || !size) {
+        if (err && err_len) std::snprintf(err, err_len, "bad arguments");
+        return nullptr;
+    }
+    dai_font *f = new dai_font();
+    const uint8_t *bytes = (const uint8_t *)data;
+    f->data.assign(bytes, bytes + size);
+    f = font_from_data(f, real, nullptr, 0, err, err_len);
+    if (f) font_to_logical(f, real / pixel_height);
     return f;
 }
 

@@ -20,7 +20,6 @@
 #include "dai_nav.h"
 #include "dai_scene.h"
 #include "dai_script.h"
-#include "dai_strings.h"
 #include "voice_lines.hpp"
 #include "dai_ui.h"
 #include "dai_vfs.h"
@@ -30,17 +29,25 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <chrono>
+#include <memory>
 #include <vector>
+
+namespace daiui { struct Value; struct Action; }
 
 namespace daigame {
 
-struct GuiCmd {
-    int kind;                       // 0 text, 1 rect, 2 image
-    float x, y, w, h, size;
-    uint32_t color;
-    std::string text;
-    dai_node screen;                // in the scene, DAI_INVALID_NODE = the player's
-};
+// Milliseconds since `mark`, which moves to now: for PhaseTimes.
+inline double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
+    const auto now = std::chrono::high_resolution_clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(now - *mark).count();
+    *mark = now;
+    return ms;
+}
+
+struct GameUi;
+// An action of the player or of ui.click, recorded and handed to the behaviours.
+void deliver_ui_action(const daiui::Action &action);
 
 // What one of the two kinds of picture shows of the UI, ready to draw.
 struct UiPicture {
@@ -204,7 +211,6 @@ struct Feel {
     bool shake = true, hitstop = true, particles = true, sound = true;
 };
 
-struct SizedFont { dai_font *font; dai_texture texture; };
 
 struct State {
     Options options;
@@ -218,17 +224,12 @@ struct State {
 
     dai_renderer *renderer = nullptr;
     std::string render_problem;         // of the last frame, told once
-    std::map<uint64_t, SizedFont> sized_fonts;      // game_fonts.cpp
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
 
-    dai_ui *ui = nullptr;
-    dai_font *font = nullptr;
-    dai_strings *strings = nullptr;
-    std::vector<GuiCmd> gui_cmds;
-    float gui_w = 0, gui_h = 0;             // of the player's picture
-    dai_node gui_screen = DAI_INVALID_NODE; // where the running behaviour draws, gui.screen()
+    std::shared_ptr<GameUi> ui;                     // game_ui.cpp
+    float view_width = 0, view_height = 0;          // of the player's picture, pixels
 
     Input input;
     std::vector<RunningScript> scripts;
@@ -304,7 +305,6 @@ void release_navigation();
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
-const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
 const dai_script_voice_host *voice_host();
 double start_music(const char *name, double intensity);     // 0 = no such set
@@ -370,8 +370,7 @@ void record_script_error(const std::string &script, const char *phase,
                          const std::string &message);
 
 bool open_renderer(std::string *error);
-void open_ui_font(dai_renderer *r);     // game_fonts.cpp
-void close_ui_font();
+void release_ui();                      // game_ui.cpp: with the renderer, its textures go
 void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
@@ -429,7 +428,10 @@ void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
 uint32_t add_posed_models(uint32_t count);
-void load_strings(const std::string &language);
+void load_strings(const std::string &language, const std::string &table = std::string());
+// "@key" to the words of the loaded language; anything else is already the words.
+std::string translate(const std::string &text, const daiui::Value *args = nullptr);
+std::string current_language();     // "" before load_strings
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);
 void clear_script_effects();

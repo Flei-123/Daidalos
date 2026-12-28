@@ -15,7 +15,7 @@
 namespace daigame {
 
 struct InputEvent {
-    enum Kind { KEY, MOUSE, EVAL, PAD };
+    enum Kind { KEY, MOUSE, EVAL, PAD, UI };
     uint64_t tick = 0;
     Kind kind = KEY;
     std::string text;       // key name or code

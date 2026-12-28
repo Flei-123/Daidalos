@@ -26,8 +26,8 @@ function ojCardLines(B, L, lines, size) {
   var u = L.u, y = B.y + 92 * u;
   for (var i = 0; i < lines.length; i++) {
     var k = lines[i][1], col = k === "gold" ? OJ_COL.gold : (k === "dim" ? OJ_COL.dim : OJ_COL.text);
-    if (k !== "gap") gui.text(B.x + 40 * u, y, lines[i][0], size, col);
-    if (lines[i].length > 2) gui.text(B.x + 40 * u + B.col, y, lines[i][2], size, col);
+    if (k !== "gap") OJ_OPS.push(["text", B.x + 40 * u, y, String(lines[i][0]), size, col]);
+    if (lines[i].length > 2) OJ_OPS.push(["text", B.x + 40 * u + B.col, y, String(lines[i][2]), size, col]);
     y += 30 * u;
   }
 }
@@ -35,13 +35,13 @@ function ojCardLines(B, L, lines, size) {
 function ojJobCardDraw(G) {
   var L = ojUiScale(), u = L.u, ts = 30 * u, size = 19 * u, title = "JOB #1: DISMANTLE THE EIFFEL TOWER";
   var lines = ojCardText(G), B = ojCardBox(L, lines, title, ts, size);
-  gui.rect(0, 0, L.W, L.H, 0x60000000);
+  OJ_OPS.push(["rect", 0, 0, L.W, L.H, 0x60000000]);
   ojPanel(B.x, B.y, B.w, B.h, u, true);
-  gui.text(B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  CONTRACT", 16 * u, OJ_COL.dim);
-  gui.text(B.x + 40 * u, B.y + 46 * u, title, ts, OJ_COL.gold);
+  OJ_OPS.push(["text", B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  CONTRACT", 16 * u, OJ_COL.dim]);
+  OJ_OPS.push(["text", B.x + 40 * u, B.y + 46 * u, String(title), ts, OJ_COL.gold]);
   ojCardLines(B, L, lines, size);
   var btn = "Enter: take the job", bs = 22 * u, bw = ojTextW(btn, bs) + 40 * u;
-  gui.rect(B.x + B.w / 2 - bw / 2, B.y + B.h - 58 * u, bw, bs + 20 * u, OJ_COL.gold);
+  OJ_OPS.push(["rect", B.x + B.w / 2 - bw / 2, B.y + B.h - 58 * u, bw, bs + 20 * u, OJ_COL.gold]);
   ojTextC(B.x + B.w / 2, B.y + B.h - 48 * u, btn, bs, OJ_COL.ink);
 }
 
@@ -75,10 +75,10 @@ function ojEndingLines(G) {
 function ojEndingDraw(G) {
   var L = ojUiScale(), u = L.u, ts = 30 * u, size = 20 * u, title = "JOB DONE: THE EIFFEL TOWER IS GONE";
   var lines = ojEndingLines(G), B = ojCardBox(L, lines, title, ts, size);
-  gui.rect(0, 0, L.W, L.H, OJ_COL.backdrop);
+  OJ_OPS.push(["rect", 0, 0, L.W, L.H, OJ_COL.backdrop]);
   ojPanel(B.x, B.y, B.w, B.h, u, true);
-  gui.text(B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  JOB #1 COMPLETE", 16 * u, OJ_COL.dim);
-  gui.text(B.x + 40 * u, B.y + 46 * u, title, ts, OJ_COL.gold);
+  OJ_OPS.push(["text", B.x + 40 * u, B.y + 22 * u, "ODD JOBS  -  JOB #1 COMPLETE", 16 * u, OJ_COL.dim]);
+  OJ_OPS.push(["text", B.x + 40 * u, B.y + 46 * u, String(title), ts, OJ_COL.gold]);
   ojCardLines(B, L, lines, size);
   ojTextC(B.x + B.w / 2, B.y + B.h - 46 * u, "Next job: 10 million dominoes (coming soon)", 17 * u, OJ_COL.dim);
 }

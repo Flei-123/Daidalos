@@ -385,6 +385,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         forget: function () { call("forget"); },
         language: function (code) { call("language", code); },
         volume: function (what, gain) { call("volume", what, gain); },
+        textSize: function (scale) { call("textSize", "", scale); },
+        reducedMotion: function (on) { call("reducedMotion", "", on ? 1 : 0); },
         fullscreen: function (on) { call("fullscreen", "", on ? 1 : 0); }
     };
 })();
@@ -396,6 +398,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 // The kit parts, core first.
 #include "kit/core.inl"
 #include "kit/held.inl"
+#include "kit/ui.inl"
 #include "kit/motion.inl"
 #include "kit/camera.inl"
 #include "kit/first_person.inl"

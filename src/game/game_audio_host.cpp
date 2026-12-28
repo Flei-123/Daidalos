@@ -51,8 +51,8 @@ double host_play(const char *event, const dai_script_sound *sound, void *) {
     State &g = state();
     if (!event || !*event) return 0;
     // "@key": the string table of the language names the sound, so a spoken line has one per tongue.
-    char named[sizeof(dai_audio_event::name)] = { 0 };
-    if (*event == '@') event = dai_strings_resolve(g.strings, event, named, sizeof(named));
+    const std::string named = *event == '@' ? translate(event) : std::string();
+    if (!named.empty()) event = named.c_str();
     record_sound_event("audio", event, sound->switch_value ? sound->switch_value : "", sound->volume);
     if (!sounds()) return 0;
     dai_audio_event ev{};

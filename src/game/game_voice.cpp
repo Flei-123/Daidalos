@@ -11,14 +11,12 @@ constexpr size_t REMEMBERED_STARTS = 64;       // handles voice.info can still a
 constexpr const char *SPEECH_BUS = "sfx";
 
 const char *host_text(const char *text, char *buf, size_t n, void *) {
-    return *text == '@' ? dai_strings_resolve(state().strings, text, buf, n) : text;
+    if (*text != '@') return text;
+    std::snprintf(buf, n, "%s", translate(text).c_str());
+    return buf;
 }
 
-const char *host_language(void *) {
-    const dai_strings *strings = state().strings;
-    const char *lang = strings ? dai_strings_lang(strings) : nullptr;
-    return lang && !std::strncmp(lang, "de", 2) ? "de" : "en";
-}
+const char *host_language(void *) { return current_language().compare(0, 2, "de") ? "en" : "de"; }
 
 const VoiceLine *line_for(const char *request, char *error, size_t error_len) {
     VoiceLines &lines = state().voices;

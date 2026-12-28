@@ -28,7 +28,6 @@ DAI_API dai_script *dai_script_create(char *err, size_t err_len);
 DAI_API void        dai_script_destroy(dai_script *s);
 
 /* Makes a UI available to scripts as the global `ui` object. */
-DAI_API void dai_script_bind_ui(dai_script *s, dai_ui *ui);
 
 /* The scene a script may touch, as the globals `scene` and `node`:
  *   scene.find("Crate")          -> node id as a number (or -1)
@@ -237,39 +236,7 @@ typedef struct dai_script_play_host {
 } dai_script_play_host;
 DAI_API void dai_script_bind_play(dai_script *s, const dai_script_play_host *host);
 
-/* Immediate mode UI for the GAME, as the global `gui`.
- *
- *   function frame() {
- *       gui.text(20, 20, "Score: " + score, 28, 0xFFFFFFFF);
- *       if (gui.button(20, 60, 160, 34, "Restart")) restart();
- *   }
- *
- * Coordinates are pixels from the top left of the view. This is the same
- * model dai_ui uses and the same one the editor is written in: a frame says
- * what should be on the screen, and nothing has to be deleted afterwards. A
- * retained tree would need creation, destruction and an owner for every
- * label - and the first bug it produces is a menu from the last game still
- * hanging there after a restart.
- *
- * The Text and Image COMPONENTS are the other half: they are for what is
- * always there, they are placed with a mouse, and they survive without a
- * script running. Use those for a HUD, this for anything conditional. */
-typedef struct dai_script_gui_host {
-    void (*text)(double x, double y, const char *utf8, double size, double rgba, void *user);
-    void (*rect)(double x, double y, double w, double h, double rgba, void *user);
-    void (*image)(double x, double y, double w, double h, const char *path, double rgba, void *user);
-    /* Returns 1 on the frame the button is released over itself. */
-    int  (*button)(double x, double y, double w, double h, const char *label, void *user);
-    /* The view's size in pixels, so a script can lay out against the middle
-     * or the right edge without being told how big the window is. */
-    void (*size)(double *w, double *h, void *user);
-    void *user;
-    double (*text_width)(const char *utf8, double size, void *user);
-    /* Where the calls above draw from now on: the node of a screen in the scene, by
-     * name, "" the player's picture. Returns 0 when there is no such screen. */
-    int    (*screen)(const char *name, void *user);
-} dai_script_gui_host;
-DAI_API void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host);
+/* The global `ui` of a behaviour is bound by dai_script_bind_ui, dai_script_ui.h. */
 
 
 #include "dai_script_audio.h"

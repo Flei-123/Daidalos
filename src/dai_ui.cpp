@@ -665,6 +665,18 @@ void dai_ui_text_defocus(dai_ui *ui) {
 
 // ---------------------------------------------------------------- drawing
 
+void dai_ui_triangles(dai_ui *ui, uint32_t texture, const dai_ui_vertex *vertices, uint32_t count,
+                      float x, float y) {
+    if (!ui || !vertices || !ui->take(count)) return;
+    auto &b = ui->batch((dai_texture)texture);
+    for (uint32_t i = 0; i < count; ++i) {
+        dai_ui_vertex v = vertices[i];
+        v.x += x;
+        v.y += y;
+        b.verts.push_back(v);
+    }
+}
+
 void dai_ui_rect(dai_ui *ui, float x, float y, float w, float h, uint32_t color) {
     if (!ui || w <= 0 || h <= 0) return;
     // Solid rectangles come out of the font atlas too - it reserves a block of
@@ -2988,11 +3000,12 @@ const AcEntry AC_JS[] = {
     { "node.setRot(",      "id, x, y, z, w" },
     { "node.setText(",     "id, \"...\" - the Text component" },
     { "scene.find(",       "\"name\" -> id, or -1" },
-    { "gui.text(",         "x, y, text, size, colour" },
-    { "gui.rect(",         "x, y, w, h, colour" },
-    { "gui.image(",        "x, y, w, h, path, tint" },
-    { "gui.button(",       "x, y, w, h, label -> clicked?" },
-    { "gui.size()",        "[width, height] of the view" },
+    { "ui.show(",          "tree, {screen} -> what the player did" },
+    { "ui.column(",        "{id, anchor, gap}, children" },
+    { "ui.row(",           "{id}, children" },
+    { "ui.text(",          "{text, class}" },
+    { "ui.button(",        "{id, text}" },
+    { "ui.viewport()",     "[width, height] in layout units" },
     { "print(",            "one line into the Console" },
     { "state.dt",          "seconds this frame" },
     { "self",              "the node this script is on" },

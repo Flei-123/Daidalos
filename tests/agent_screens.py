@@ -3,9 +3,7 @@ taken and by whom, in the game and in a film (docs/SCREENS.md)."""
 import os
 
 SIGN_JS = """function frame() {
-    gui.screen("Sign");
-    var size = gui.size();
-    gui.rect(0, 0, size[0], size[1], 0xFF00FF00);
+    ui.show(ui.box({ id: "sign", width: "100%", height: "100%", background: "#00ff00" }), { screen: "Sign" });
 }
 """
 

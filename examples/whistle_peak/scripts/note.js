@@ -2,5 +2,5 @@
 let words = "";
 
 function frame() {
-    if (kit.usable(self, { text: "@use.read", extra: true }) === "used") kit.caption(words, { seconds: 9 });
+    if (kit.usable(self, { text: "@use.read", extra: true }) === "used") kit.note(words, { seconds: 9 });
 }

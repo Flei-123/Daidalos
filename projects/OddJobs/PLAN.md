@@ -213,12 +213,12 @@ The ui module provides these functions:
 
 - `ojDrawUi(G)` draws the HUD, aim ring, hint, shop, job card and ending, in that order on top of each other.
 - `ojHudDraw(G)` shows all six values: Money, Tool, "x.x % of the tower gone", Bolts removed, Girders down, and Time (mm:ss). It also shows a fuel bar when the jetpack is owned, a crosshair, and context prompts ("E: open shop", "E: pick up girder", "E: sell girder").
-- `ojRingDraw(G)` draws the progress ring around the crosshair out of gui.rect segments, while `aim.progress > 0`.
+- `ojRingDraw(G)` draws the progress ring around the crosshair out of rectangle segments, while `aim.progress > 0`.
 - `ojShopDraw(G)` shows every tool and mobility item with its price, speed or effect, and its state (owned, affordable, or still needed). Keys 1–9 buy through `intent.buy`. It also shows the money.
 - `ojJobCardDraw(G)` shows the title "JOB #1: DISMANTLE THE EIFFEL TOWER", the 18,038 iron parts and 2.5 million rivets flavour, the starting kit, and "Enter: take the job".
 - `ojEndingDraw(G)` shows the time, bolts, money earned, and girders.
 
-Layout is computed from `gui.size()`, and has to work at 1280×720 and at 1920×1080. There is no text measure call, so assume a glyph width of 0.6 × size. Text is never clipped, panels never overlap, and dark panels sit at least at alpha 0xC0.
+Layout is computed from `ui.viewport()`, and has to work at 1280×720 and at 1920×1080. There is no text measure call, so assume a glyph width of 0.6 × size. Text is never clipped, panels never overlap, and dark panels sit at least at alpha 0xC0.
 
 `ojAutoIntent(G, dt)` is the brain. It takes the job card, works the nearest workable bolt, carries fallen girders to the truck, walks to the van and buys the next affordable upgrade (ordered by priority), and climbs or flies once mobility allows. It prints `OJ auto <what>` on each goal change.
 

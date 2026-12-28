@@ -9,8 +9,8 @@ function frame() {
     time += state.dt;
     if (time < at) return;
     var shown = words.slice(0, 1 + Math.floor((time - at) / LETTER));
-    gui.screen(screen);
-    var size = gui.size();
-    gui.text((size[0] - gui.textWidth(words, HEIGHT)) / 2, size[1] - HEIGHT - 20, shown, HEIGHT, 0xFFFFF2D0);
-    gui.screen("");
+    // as wide as the whole line, so the letters do not move while they appear
+    ui.show(ui.column({ id: "film-words " + screen, anchor: "bottom", margin: 20 }, [
+        ui.text({ text: shown, size: HEIGHT, color: "#d0f2ff", width: ui.textWidth(words, HEIGHT) + 4 })
+    ]), { screen: screen });
 }

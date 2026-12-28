@@ -17,7 +17,8 @@ Json phase_averages(int ticks) {
     Json out = Json::object();
     out.set("physics", t.physics / ticks).set("scripts", t.scripts / ticks)
        .set("sync", t.sync / ticks).set("materials", t.materials / ticks)
-       .set("lights", t.lights / ticks).set("render", t.render / ticks);
+       .set("lights", t.lights / ticks).set("render", t.render / ticks)
+       .set("ui_layout", t.ui / ticks).set("ui_paint", t.ui_paint / ticks);
     return out;
 }
 

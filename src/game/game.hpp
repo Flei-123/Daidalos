@@ -20,6 +20,7 @@
 #include <vector>
 
 typedef struct dai_audio_backend dai_audio_backend;
+#include "dai_uikit.h"
 
 namespace daigame {
 
@@ -86,6 +87,8 @@ std::string written_bank(const std::string &project);
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0, render = 0;
+    double ui = 0;                      // layout of the UI per tick
+    double ui_paint = 0;                // its triangles, part of render
     uint64_t screen_pictures = 0;       // taken for screens in the scene, however many show each
 };
 
@@ -134,7 +137,20 @@ bool stands_still(const dai_node_desc &node);
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
-void set_picture_size(int width, int height);   // what gui.size() answers until the next picture
+void set_picture_size(int width, int height);   // what the UI is laid out for until the next picture
+
+// ---- the UI for whoever cannot look (docs/UI.md) --------------------------
+// Every element of the last tick's UI, in pixels of the picture.
+std::vector<daiui::Element> ui_elements();
+// The same action a player's click makes. False with the reason when a player could not click it.
+bool ui_click(const std::string &id, std::string *error);
+// A language for the running game; `table` replaces the project's (the pseudo language).
+void set_language(const std::string &language, const std::string &table = std::string());
+// The keys whose words do not fit the screen as a subtitle or a note at the largest settings.
+std::vector<std::string> ui_fit_texts(const std::vector<std::pair<std::string, std::string>> &texts,
+                                      int width, int height);
+// The characters the UI font has no picture for, "" when all are there.
+std::string ui_missing_glyphs(const std::string &text);
 // While held, the screens in the scene keep their pictures: the exposures that make
 // one picture of a film all see the same one.
 void hold_screens(bool held);

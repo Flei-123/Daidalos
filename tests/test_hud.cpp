@@ -57,7 +57,8 @@ static const char *resolve(const char *text, void *) {
 static Box run(dai_ui *ui, dai_doc *doc, float w, float h) {
     dai_ui_input in{};
     dai_ui_begin(ui, w, h, &in);
-    dai_hud_draw(ui, doc, 0, 0, w, h, 1.0f, resolve, nullptr);
+    dai_hud_frame();
+    dai_hud_draw(ui, doc, 0, 0, w, h, resolve, nullptr);
     dai_ui_end(ui);
     return measure(ui);
 }

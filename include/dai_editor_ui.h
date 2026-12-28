@@ -15,14 +15,13 @@
 
 #include "dai_editor.h"
 #include "dai_ui.h"
+#include "dai_hud.h"   // the in-game HUD, engine side
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct dai_editor_ui dai_editor_ui;
-
-#include "dai_hud.h"   // the in-game HUD, engine side
 
 /* The Localisation window's data lives in the panel; the FILES belong to the
  * host, which is the one that knows where Assets/Strings is. `load` fills the

@@ -51,6 +51,20 @@ static void check_opentype(const char *path) {
     dai_font_free(f);
 }
 
+// A window under the design size scales below 1; widths must stay in logical units there.
+static void check_scaled_below_one(const char *path) {
+    char err[256] = {0};
+    dai_font *plain = dai_font_load(path, 30.0f, nullptr, 0, err, sizeof(err));
+    dai_font *small = dai_font_load_ui_scaled(30.0f, 2.0f / 3.0f, err, sizeof(err));
+    CHECK(plain && small, "loading %s failed: %s", path, err);
+    if (plain && small) {
+        const float ratio = dai_font_measure(small, "Settings", nullptr) / dai_font_measure(plain, "Settings", nullptr);
+        CHECK(std::fabs(ratio - 1.0f) < 0.08f, "scale 2/3 changes the logical width by %.2f", ratio);
+    }
+    dai_font_free(plain);
+    dai_font_free(small);
+}
+
 int main(int argc, char **argv) {
     const char *path = argc > 1 ? argv[1] : "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
     char err[256] = {0};
@@ -123,6 +137,7 @@ int main(int argc, char **argv) {
     CHECK(same, "rgba expansion does not match the coverage atlas");
 
     dai_font_free(f);
+    check_scaled_below_one(path);
     check_opentype("/usr/share/fonts/opentype/urw-base35/NimbusSans-Regular.otf");
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

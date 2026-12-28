@@ -1,0 +1,7 @@
+.window { background: #f4f2ecf8; border: 1px #00000030; border-radius: 16px; padding: 24px; gap: 14px;
+          box-shadow: 0px 18px 48px #00000070; transition: 220ms; rise: 40px; color: #1d2230; }
+.ink { text-shadow: transparent; }
+.window-title { font-size: 34px; font-weight: bold; color: #1d2230; text-shadow: transparent; }
+.muted { color: #5a6070; text-shadow: transparent; }
+.chip { background: #00000014; text-shadow: transparent; }
+.chip:selected { background: #ffb347; }

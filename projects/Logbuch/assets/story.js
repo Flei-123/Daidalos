@@ -106,43 +106,51 @@ function handlePress() {
     }
 }
 
+var ops = [];       // what paintUI draws this frame, shown as one UI element
+
 function drawUI() {
-    var sz = gui.size();
+    ops = [];
+    paintUI();
+    ui.show(ui.draw({ id: "story", width: "100%", height: "100%", ops: ops }));
+}
+
+function paintUI() {
+    var sz = ui.viewport();
     var w = sz[0], h = sz[1];
 
     if (truthTimer > 0) {
-        gui.rect(w * 0.15, h * 0.18, w * 0.7, h * 0.3, 0xC0101828);
-        gui.text(w * 0.2, h * 0.22, "ADLERSTEIN - UNTERSUCHT", 30, 0xFFFFD27F);
-        gui.text(w * 0.2, h * 0.30, TRUTH_TEXT, 24, 0xFFF0E6C8);
-        gui.text(w * 0.2, h * 0.42, "[E] weiter", 18, 0xFF8899AA);
+        ops.push(["rect", w * 0.15, h * 0.18, w * 0.7, h * 0.3, 0xC0101828]);
+        ops.push(["text", w * 0.2, h * 0.22, "ADLERSTEIN - UNTERSUCHT", 30, 0xFFFFD27F]);
+        ops.push(["text", w * 0.2, h * 0.30, String(TRUTH_TEXT), 24, 0xFFF0E6C8]);
+        ops.push(["text", w * 0.2, h * 0.42, "[E] weiter", 18, 0xFF8899AA]);
         return;
     }
 
     if (afterTimer > 0) {
-        gui.rect(0, h - 190, w, 190, 0xC0141420);
-        gui.text(30, h - 170, "DAS LOG", 20, 0xFFFFD27F);
-        gui.text(30, h - 135, AFTER_LIE, 24, 0xFFF0E6C8);
+        ops.push(["rect", 0, h - 190, w, 190, 0xC0141420]);
+        ops.push(["text", 30, h - 170, "DAS LOG", 20, 0xFFFFD27F]);
+        ops.push(["text", 30, h - 135, String(AFTER_LIE), 24, 0xFFF0E6C8]);
         return;
     }
 
-    gui.rect(0, h - 150, w, 150, 0xB0141420);
+    ops.push(["rect", 0, h - 150, w, 150, 0xB0141420]);
     if (mode === "log" && currentLine.length) {
-        gui.text(30, h - 130, "DAS LOG", 20, 0xFFFFD27F);
-        gui.text(30, h - 95, currentLine, 26, 0xFFF0E6C8);
-        gui.text(30, h - 45, "[E] weiterlesen", 18, 0xFF8899AA);
+        ops.push(["text", 30, h - 130, "DAS LOG", 20, 0xFFFFD27F]);
+        ops.push(["text", 30, h - 95, String(currentLine), 26, 0xFFF0E6C8]);
+        ops.push(["text", 30, h - 45, "[E] weiterlesen", 18, 0xFF8899AA]);
     } else if (mode === "roam" || mode === "truth") {
         if (distToStone() < STONE_RANGE && liesFound === 0) {
-            gui.text(30, h - 95, "[E] Adlerstein untersuchen", 24, 0xFFFFD27F);
+            ops.push(["text", 30, h - 95, "[E] Adlerstein untersuchen", 24, 0xFFFFD27F]);
         } else if (liesFound > 0) {
-            gui.text(30, h - 95, "Der Adlerstein schweigt.", 22, 0xFF99AABB);
+            ops.push(["text", 30, h - 95, "Der Adlerstein schweigt.", 22, 0xFF99AABB]);
         } else {
-            gui.text(30, h - 95, "Salzbrand. Der Hafen schlaeft.", 22, 0xFFCCD6E0);
+            ops.push(["text", 30, h - 95, "Salzbrand. Der Hafen schlaeft.", 22, 0xFFCCD6E0]);
         }
     }
 
-    gui.text(30, 30, "Entlarvte Luegen: " + liesFound + "/1", 22, 0xFFFFFFFF);
+    ops.push(["text", 30, 30, "Entlarvte Luegen: " + liesFound + "/1", 22, 0xFFFFFFFF]);
     if (liesFound > 0) {
-        gui.text(30, 60, "Das Log wird dich nicht mehr so leicht anluegen.", 18, 0xFF99CCAA);
+        ops.push(["text", 30, 60, "Das Log wird dich nicht mehr so leicht anluegen.", 18, 0xFF99CCAA]);
     }
 }
 

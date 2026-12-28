@@ -35,8 +35,8 @@ typedef struct dai_glyph {
 } dai_glyph;
 
 /* Loads a .ttf/.otf and rasterises `pixel_height` sized glyphs for the
- * given codepoint ranges into one atlas. Pass ranges = NULL for ASCII 32..126
- * plus the Latin-1 supplement, which covers German, French and Spanish. */
+ * given codepoint ranges into one atlas. Pass ranges = NULL for ASCII, Latin-1 and
+ * Latin Extended-A plus typographic punctuation: the European languages. */
 DAI_API dai_font *dai_font_load(const char *path, float pixel_height,
                                 const uint32_t *ranges, uint32_t range_pairs,
                                 char *err, size_t err_len);
@@ -64,6 +64,10 @@ DAI_API const char *dai_font_ui_path(void);
  * display gets sharp text without a different layout. */
 DAI_API dai_font *dai_font_load_ui_scaled(float pixel_height, float scale,
                                           char *err, size_t err_len);
+
+/* The same as dai_font_load_ui_scaled from a font file already in memory (a game's own font). */
+DAI_API dai_font *dai_font_load_memory(const void *data, size_t size, float pixel_height, float scale,
+                                       char *err, size_t err_len);
 
 /* Where the solid texel is. Every atlas reserves a small block of full
  * coverage, so a UI that draws its rectangles from this texture needs no second

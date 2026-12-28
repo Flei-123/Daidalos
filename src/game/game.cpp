@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "game_ui.hpp"
 #include "key_names.hpp"
 
 #include "dai_project.h"
@@ -17,13 +18,6 @@ void *g_sink_user = nullptr;
 State g_state;
 
 const uint32_t MAX_CONTACTS_PER_TICK = 256;
-
-double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
-    const auto now = std::chrono::high_resolution_clock::now();
-    const double ms = std::chrono::duration<double, std::milli>(now - *mark).count();
-    *mark = now;
-    return ms;
-}
 
 std::string pick_save_dir(const Options &o) {
     if (!o.save_dir.empty()) return o.save_dir;
@@ -110,8 +104,11 @@ void after_physics(double dt) {
     State &g = state();
     auto mark = std::chrono::high_resolution_clock::now();
     if (g.options.record_events) record_contacts();
-    g.gui_cmds.clear();
+    ui_before_scripts();
     run_scripts(dt, "frame");
+    g.times.scripts += since_ms(&mark);
+    ui_after_scripts(dt);
+    g.times.ui += since_ms(&mark);
     update_touches();
     update_swarms(dt);
     g.times.scripts += since_ms(&mark);
@@ -192,7 +189,7 @@ void unload_run() {
     g.input.mouse_dx = g.input.mouse_dy = 0;
     g.input.mouse_buttons = 0;
     g.input.pad = PadState();
-    g.gui_cmds.clear();
+    release_ui();               // its layers, focus and project style belong to this run
     g.errors.clear();
     g.events.clear();
     g.heard.clear();
@@ -221,11 +218,12 @@ bool start(const Options &options, std::string *error) {
     read_boot_config();
     // Before the world, so a script that plays in init() already has a backend.
     open_audio();
+    load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
     if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;
     finish_load();
-    g.gui_w = (float)(options.width ? options.width : (uint32_t)g.boot.width);
-    g.gui_h = (float)(options.height ? options.height : (uint32_t)g.boot.height);
+    g.view_width = (float)(options.width ? options.width : (uint32_t)g.boot.width);
+    g.view_height = (float)(options.height ? options.height : (uint32_t)g.boot.height);
     return true;
 }
 
@@ -268,8 +266,11 @@ void step() {
     update_audio(tick_seconds());       // also during a hit stop: music goes on
     g.times.audio += since_ms(&mark);
     if (g.run.paused) {
-        g.gui_cmds.clear();
+        ui_before_scripts();
         run_scripts(tick_seconds(), "paused");
+        g.times.scripts += since_ms(&mark);
+        ui_after_scripts(tick_seconds());
+        g.times.ui += since_ms(&mark);
         handle_requests();
         return;
     }

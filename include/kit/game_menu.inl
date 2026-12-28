@@ -1,52 +1,59 @@
-/* kit.gameMenu: title, pause and settings of a whole game. Part of DAI_JS_PRELUDE. */
+/* kit.gameMenu: title, pause and settings of a whole game. Its words are the keys "ui.*"
+ * (src/loc/words, a project's tables win). Part of DAI_JS_PRELUDE. */
 R"JS(
 (function () {
     var kit = globalThis.kit;
-    var WORDS = {
-        en: { go: "Continue", start: "New game", settings: "Settings", quit: "Quit", resume: "Resume",
-              retry: "Back to the last checkpoint", leave: "Back to the title", back: "Back", language: "Language",
-              quality: "Picture", bounce: "Bounced light", brightness: "Brightness", fullscreen: "Full screen",
-              volume: "Volume", music: "Music", mouse: "Looking speed", low: "low", medium: "medium", high: "high",
-              ultra: "ultra", auto: "automatic", off: "off", on: "on", paused: "Paused" },
-        de: { go: "Weiterspielen", start: "Neues Spiel", settings: "Einstellungen", quit: "Beenden", resume: "Weiter",
-              retry: "Zurück zum letzten Speicherpunkt", leave: "Zum Titelbild", back: "Zurück", language: "Sprache",
-              quality: "Grafik", bounce: "Abprallendes Licht", brightness: "Helligkeit", fullscreen: "Vollbild",
-              volume: "Lautstärke", music: "Musik", mouse: "Mausgeschwindigkeit", low: "niedrig", medium: "mittel",
-              high: "hoch", ultra: "ultra", auto: "automatisch", off: "aus", on: "an", paused: "Pause" }
+
+    function choice(values, words) {
+        return { options: values, display: words ? function (v) { return "@ui." + v; } : null };
+    }
+    function percent(min, max, step, zero) {
+        return { min: min, max: max, step: step,
+                 display: function (v) { return Math.round((v + (zero || 0)) * 100) + " %"; } };
+    }
+    function onOff() { return { display: function (v) { return v ? "@ui.on" : "@ui.off"; } }; }
+
+    // The settings page: one entry per row. A new setting is one line here, its default in
+    // settings.inl and its words "ui.<name>".
+    var SETTINGS = {
+        language: {},       // filled from opts.languages
+        quality: choice(["low", "medium", "high", "ultra"], true),
+        bounce: choice(["auto", "off", "medium", "high"], true),
+        brightness: percent(-0.4, 1, 0.1, 0.5),
+        fullscreen: onOff(),
+        volume: percent(0, 1, 0.1),
+        music: percent(0, 1, 0.1),
+        mouse: percent(0.2, 3, 0.1),
+        textSize: percent(0.8, 1.6, 0.1),
+        captionSize: percent(0.8, 1.8, 0.2),
+        captionBackground: onOff(),
+        reducedMotion: onOff()
     };
-    // What a row steps through: a list of values, or numbers from, to, step and shown as percent.
-    var STEPS = {
-        quality: ["low", "medium", "high", "ultra"], bounce: ["auto", "off", "medium", "high"], fullscreen: [false, true],
-        brightness: { from: -0.4, to: 1, step: 0.1, zero: 0.5 }, volume: { from: 0, to: 1, step: 0.1 },
-        music: { from: 0, to: 1, step: 0.1 }, mouse: { from: 0.2, to: 3, step: 0.1 }
-    };
-    var ROWS = ["language", "quality", "bounce", "brightness", "fullscreen", "volume", "music", "mouse"];
     var BEGUN = "run-begun";          // set once the player is past the title
     var page = "", ready = false, kept = "", waited = 0;
 
-    function words() { return WORDS[kit.setting("language", "en")] || WORDS.en; }
-
-    function shown(name, o) {
-        var value = kit.setting(name), w = words(), steps = STEPS[name];
-        if (name === "language") return (o.languages.filter(function (l) { return l[0] === value; })[0] || o.languages[0])[1];
-        if (steps.step) return Math.round((value + (steps.zero || 0)) * 100) + " %";
-        return typeof value === "boolean" ? (value ? w.on : w.off) : w[value];
-    }
-
-    function turned(name, by, o) {
-        var value = kit.setting(name), steps = STEPS[name];
-        if (steps && steps.step) return kit.clamp(Math.round((value + by * steps.step) * 10) / 10, steps.from, steps.to);
-        var list = name === "language" ? o.languages.map(function (l) { return l[0]; }) : steps;
-        return list[(Math.max(0, list.indexOf(value)) + by + list.length) % list.length];
+    function row(name, o) {
+        var entry = SETTINGS[name], value = kit.setting(name);
+        var out = { id: name, text: "@ui." + name, value: value, options: entry.options,
+                    min: entry.min, max: entry.max, step: entry.step };
+        if (entry.display) out.display = entry.display(value);
+        if (name === "language") {
+            var found = o.languages.filter(function (l) { return l[0] === value; })[0] || o.languages[0];
+            out.options = o.languages.map(function (l) { return l[0]; });
+            out.value = found[0];
+            out.display = found[1];
+        }
+        return out;
     }
 
     function settings(o) {
-        var w = words();
-        var rows = ROWS.filter(function (name) { return name !== "language" || o.languages.length > 1; })
-                       .map(function (name) { return { id: name, text: w[name], value: shown(name, o) }; });
-        var answer = kit.menuPage(w.settings, rows.concat([{ id: "back", text: w.back }]));
-        if (kit.pressed("escape") || (answer && answer.id === "back")) { page = "menu"; return; }
-        if (answer) kit.choose(answer.id, turned(answer.id, answer.turn, o));
+        var rows = Object.keys(SETTINGS)
+            .filter(function (name) { return name !== "language" || o.languages.length > 1; })
+            .map(function (name) { return row(name, o); });
+        var answer = kit.menuPage("menu-settings", "@ui.settings", rows.concat([{ id: "back", text: "@ui.back" }]));
+        if (!answer) return;
+        if (answer.action === "cancel" || answer.id === "back") page = "menu";
+        else if (answer.action === "change") kit.choose(answer.id, answer.value);
     }
 
     // Where the run stands, written down whenever something worth keeping happened.
@@ -88,20 +95,19 @@ R"JS(
     }
 
     function list(ids) {
-        var w = words();
-        return ids.map(function (id) { return { id: id, text: w[id] }; });
+        return ids.map(function (id) { return { id: id, text: "@ui." + id }; });
     }
 
     function title(o) {
         var ids = (hasSave(o) ? ["go"] : []).concat(["start", "settings", "quit"]);
-        var answer = kit.menuPage(o.title, list(ids), o.note);
-        if (answer) act(answer.id, o);
+        var answer = kit.menuPage("menu-title", o.title, list(ids), o.note);
+        if (answer && answer.action === "click") act(answer.id, o);
     }
 
     function pause(o) {
         var ids = ["resume", "retry", "settings"].concat(o.start ? ["leave"] : [], ["quit"]);
-        var answer = kit.menuPage(words().paused, list(ids), o.note);
-        if (kit.pressed("escape")) return close();
+        var answer = kit.menuPage("menu-pause", "@ui.paused", list(ids), o.note);
+        if (answer && answer.action === "cancel") return close();
         if (answer) act(answer.id, o);
     }
 
@@ -109,6 +115,8 @@ R"JS(
     // stands still behind its title; later escape opens the pause. True while a menu is open.
     kit.gameMenu = function (opts) {
         var o = kit.options(opts, { title: "", note: "", slot: "", start: "", languages: [], defaults: {} });
+        // asked every time, or a key still held after the menu closes would read as a new press
+        var escape = kit.pressed("escape");
         if (!ready) { ready = true; kit.loadSettings(o.defaults); }
         if (page === "settings") { settings(o); return true; }
         if (o.start && !kit.shared(BEGUN, false)) {
@@ -117,9 +125,9 @@ R"JS(
         }
         if (game.paused()) { pause(o); return true; }
         page = "";
-        if ((kit.pressed("escape") || game.pauseAsked()) && game.pause()) {
+        if ((escape || game.pauseAsked()) && game.pause()) {
             page = "menu";
-            kit.menuTop(words().paused);
+            ui.forget("menu-pause");        // a new pause begins at its first row
         }
         else autosave(o);
         return page !== "";

@@ -23,10 +23,9 @@ function danger(player) {
 }
 
 function write(tv, words) {
-    gui.screen(node.getStr(+tv, "node.name"));
-    var size = gui.size(), height = 26;
-    gui.text((size[0] - gui.textWidth(words, height)) / 2, size[1] - height - 14, words, height, 0xFFFFF2D0);
-    gui.screen("");
+    ui.show(ui.column({ id: "tilly-words", anchor: "bottom", margin: 14 },
+                      [ui.text({ text: words, size: 26, color: "#d0f2ff" })]),
+            { screen: node.getStr(+tv, "node.name") });
 }
 
 function frame() {

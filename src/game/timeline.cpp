@@ -5,7 +5,7 @@
 namespace daigame {
 namespace {
 
-const char *const KIND_NAMES[] = { "key", "mouse", "eval", "pad" };
+const char *const KIND_NAMES[] = { "key", "mouse", "eval", "pad", "ui" };
 
 // The writer rounds to six digits; a replayed mouse delta must be bit exact.
 daijson::Json exact(double v) {
@@ -32,6 +32,7 @@ daijson::Json event_to_json(const InputEvent &event) {
     out.set("tick", event.tick).set("kind", KIND_NAMES[event.kind]);
     if (event.kind == InputEvent::KEY) out.set("key", event.text).set("down", event.down);
     if (event.kind == InputEvent::EVAL) out.set("code", event.text);
+    if (event.kind == InputEvent::UI) out.set("action", event.text);
     if (event.kind == InputEvent::MOUSE)
         out.set("dx", exact(event.dx)).set("dy", exact(event.dy)).set("buttons", event.buttons);
     if (event.kind == InputEvent::PAD) {
@@ -49,6 +50,9 @@ InputEvent event_from_json(const daijson::Value *value) {
     if (kind == "eval") {
         event.kind = InputEvent::EVAL;
         event.text = value->str_at("code");
+    } else if (kind == "ui") {
+        event.kind = InputEvent::UI;
+        event.text = value->str_at("action");
     } else if (kind == "mouse") {
         event.kind = InputEvent::MOUSE;
         event.dx = value->num_at("dx", 0);

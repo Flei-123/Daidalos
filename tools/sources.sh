@@ -21,8 +21,11 @@ compile() {
     files=$(sources "$group")       # on its own line: errexit sees it fail
     for file in $files; do
         object="$OBJ_DIR/$(object_name "$file")"
+        local std=
+        # Clay's header needs C++20; the later -std wins over the one in $FLAGS
+        [ "$file" = src/uikit/layout_clay.cpp ] && std=-std=c++20
         # shellcheck disable=SC2086
-        J $CXX $FLAGS $ARCH -Iinclude -Isrc "$@" -c "$file" -o "$object"
+        J $CXX $FLAGS $ARCH $std -Iinclude -Isrc "$@" -c "$file" -o "$object"
         OBJS="$OBJS $object"
     done
 }

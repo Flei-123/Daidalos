@@ -1,5 +1,6 @@
 // Behaviours: one QuickJS context per script entry of a node.
 #include "game_state.hpp"
+#include "game_ui.hpp"
 #include "script_params.hpp"
 
 #include "dai_prelude.h"
@@ -28,7 +29,7 @@ const dai_script_include_host g_include_host = { include_read, include_release, 
 void bind_hosts(dai_script *s) {
     dai_script_bind_nodes(s, node_host());
     dai_script_bind_play(s, play_host());
-    dai_script_bind_gui(s, gui_host());
+    dai_script_bind_ui(s, ui_script_host());
     dai_script_bind_audio(s, audio_host());
     dai_script_bind_voice(s, voice_host());
     dai_script_bind_fx(s, fx_host());
@@ -182,7 +183,6 @@ void run_scripts(double dt, const char *hook) {
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.
         dai_script_set_number(g.scripts[i].script, "dt", dt);
-        g.gui_screen = DAI_INVALID_NODE;        // each begins on the player's screen
         dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
         const dai_result called = dai_script_call(g.scripts[i].script, hook, err, sizeof(err));
         if (called != DAI_OK && called != DAI_ERR_NOT_FOUND && err[0])

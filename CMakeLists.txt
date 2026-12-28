@@ -177,6 +177,8 @@ if(DAI_WITH_VULKAN AND Vulkan_FOUND)
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     COMMENT "embedding shaders")
   dai_sources(DAI_VK_SOURCES render model_view particles font ui)
+  # Clay's header needs C++20
+  set_source_files_properties(src/uikit/layout_clay.cpp PROPERTIES COMPILE_OPTIONS -std=c++20)
   # Native (C++) behaviours carry their header as text.
   add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/dai_native_header.cpp

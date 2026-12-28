@@ -20,28 +20,28 @@ function ojShopRight(S) {
 }
 
 function ojShopHeader(G, S, y, title) {
-  gui.text(S.x + S.pad, y + 6 * S.u, title, 15 * S.u, OJ_COL.dim);
-  gui.rect(S.x + S.pad, y + 26 * S.u, S.w - S.pad * 2, Math.max(1, S.u), OJ_COL.line);
+  OJ_OPS.push(["text", S.x + S.pad, y + 6 * S.u, String(title), 15 * S.u, OJ_COL.dim]);
+  OJ_OPS.push(["rect", S.x + S.pad, y + 26 * S.u, S.w - S.pad * 2, Math.max(1, S.u), OJ_COL.line]);
   return y + S.rh;
 }
 
 function ojShopRow(G, S, y, n, it) {
   var st = ojShopState(G, it), sel = G.ui.shopSel === n - 1, c = S.x + S.pad;
-  if (sel) gui.rect(S.x + 8 * S.u, y - 4 * S.u, S.w - 16 * S.u, S.rh - 2 * S.u, OJ_COL.sel);
-  gui.text(c, y, String(n), S.size, OJ_COL.gold);
-  gui.text(c + 36 * S.u, y, it.name, S.size, G.owned[it.id] ? OJ_COL.dim : OJ_COL.text);
-  gui.text(c + 250 * S.u, y, ojMoney(it.price), S.size, OJ_COL.text);
-  gui.text(c + 360 * S.u, y, OJ_EFFECT[it.id] || "", S.size * 0.9, OJ_COL.dim);
-  gui.text(ojShopRight(S) - ojTextW(st[0], S.size), y, st[0], S.size, st[1]);
+  if (sel) OJ_OPS.push(["rect", S.x + 8 * S.u, y - 4 * S.u, S.w - 16 * S.u, S.rh - 2 * S.u, OJ_COL.sel]);
+  OJ_OPS.push(["text", c, y, String(String(n)), S.size, OJ_COL.gold]);
+  OJ_OPS.push(["text", c + 36 * S.u, y, String(it.name), S.size, G.owned[it.id] ? OJ_COL.dim : OJ_COL.text]);
+  OJ_OPS.push(["text", c + 250 * S.u, y, String(ojMoney(it.price)), S.size, OJ_COL.text]);
+  OJ_OPS.push(["text", c + 360 * S.u, y, String(OJ_EFFECT[it.id] || ""), S.size * 0.9, OJ_COL.dim]);
+  OJ_OPS.push(["text", ojShopRight(S) - ojTextW(st[0], S.size), y, String(st[0]), S.size, st[1]]);
 }
 
 function ojShopDraw(G) {
   var L = ojUiScale(), S = ojShopLayout(L), u = S.u;
-  gui.rect(0, 0, L.W, L.H, OJ_COL.backdrop);
+  OJ_OPS.push(["rect", 0, 0, L.W, L.H, OJ_COL.backdrop]);
   ojPanel(S.x, S.y, S.w, S.h, u, true);
-  gui.text(S.x + S.pad, S.y + 18 * u, "JOB VAN - TOOLS AND GEAR", 28 * u, OJ_COL.gold);
+  OJ_OPS.push(["text", S.x + S.pad, S.y + 18 * u, "JOB VAN - TOOLS AND GEAR", 28 * u, OJ_COL.gold]);
   var m = "Cash " + ojMoney(G.money);
-  gui.text(ojShopRight(S) - ojTextW(m, 22 * u), S.y + 22 * u, m, 22 * u, OJ_COL.text);
+  OJ_OPS.push(["text", ojShopRight(S) - ojTextW(m, 22 * u), S.y + 22 * u, String(m), 22 * u, OJ_COL.text]);
   var rows = ojShopRows(), y = S.y + 70 * u, n = 0;
   y = ojShopHeader(G, S, y, "TOOLS");
   for (var i = 0; i < rows.length; i++) {

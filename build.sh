@@ -229,6 +229,7 @@ EVKLIBS="build/libdaidalos_editor.a $VKLIBS"
 Jwait
 echo "-- every source file is in tools/sources.txt, and only there"
 python3 tools/check_sources.py
+python3 tools/check_ui_ways.py
 echo "-- leak test: no talos.h outside src/physics_talos*"
 if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then
     echo "   !! a Talos type escaped the backend (files listed above)"; exit 1
@@ -405,6 +406,9 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_droneshow.cpp \
 Jwait
 ./build/test_droneshow
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_font.cpp $FONT_SRC -o build/test_font
+# -std=c++20 for Clay, src/uikit/layout_clay.cpp
+J $CXX $FLAGS $ARCH -std=c++20 -Iinclude -Isrc tests/test_uikit.cpp src/uikit/*.cpp $FONT_SRC -o build/test_uikit
+J $CXX $FLAGS $ARCH -std=c++20 -Iinclude -Isrc tests/test_loc.cpp src/loc/*.cpp src/dai_strings.cpp -o build/test_loc
 # The SVG rasteriser: no renderer, no font, no window - it turns text into
 # coverage, so the test reads the coverage back.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp \
@@ -476,7 +480,7 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_euler.cpp -o build/test_euler
 Jwait
 ./build/test_euler
 # The HUD, measured through the draw list: no GPU, no window, real coordinates.
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp $FONT_SRC \
+J $CXX $FLAGS $ARCH -std=c++20 -Iinclude -Isrc tests/test_hud.cpp src/dai_ui.cpp $FONT_SRC src/uikit/*.cpp \
     src/dai_svg.cpp src/dai_icons.cpp src/dai_tr.cpp src/dai_strings.cpp \
     src/dai_editor_ui.cpp src/dai_dock.cpp src/dai_show_ui.cpp src/hud/*.cpp \
     build/libdaidalos_model.a $ELIBS -o build/test_hud

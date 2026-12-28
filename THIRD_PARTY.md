@@ -1,12 +1,13 @@
 # Third party material in Daidalos
 
-Two small libraries are committed under `thirdparty/`, unmodified, so that the
+Three small libraries are committed under `thirdparty/`, unmodified, so that the
 build needs no download:
 
 | Library | Used for | Licence | Version |
 |---|---|---|---|
 | meshoptimizer (`thirdparty/meshoptimizer`, simplifier + allocator only) | triangle budgets and LODs | MIT, (c) 2016-2026 Arseny Kapoulkine | v1.3, commit 9e1f07b |
 | xatlas (`thirdparty/xatlas`) | UV unwrap | MIT, (c) 2018-2020 Jonathan Young | commit f700c77 |
+| Clay (`thirdparty/clay`, one header) | UI layout, behind `src/uikit/layout.hpp` | zlib, (c) 2024 Nic Barker | v0.14 |
 
 Why these: both are dependency free, widely used (xatlas in Godot and others,
 meshoptimizer in most game engines), deterministic when run single threaded,
