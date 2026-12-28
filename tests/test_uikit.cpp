@@ -185,7 +185,22 @@ static void test_scroll_and_clip() {
     CHECK(find(ui.dump(), "row9")->visible, "the list follows the focus");
 }
 
+// The note is dark on paper only if its colour reaches the text inside it.
+static void test_colour_is_inherited() {
+    Context ui{ Host{} };
+    ui.set_view("", 1920, 1080);
+    Node paper = node("column", "paper");
+    paper.set("class", "note");
+    paper.children.push_back(node("text", "words", "Read me"));
+    frame(ui, paper);
+    bool ink = false;
+    for (const Batch &batch : ui.paint(""))
+        for (const dai_ui_vertex &v : batch.vertices) ink = ink || (v.color & 0x00FFFFFFu) == 0x0018232Au;   // #2a2318 as BGR, any fade
+    CHECK(ink, "the text of a note is not drawn in the note's colour");
+}
+
 int main() {
+    test_colour_is_inherited();
     test_layout();
     test_input();
     test_modal_and_focus();

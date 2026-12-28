@@ -213,7 +213,7 @@ void dai_font_free(dai_font *f) { delete f; }
  * keep their real pixels, the layout gets logical ones. f->scale is only read
  * by line_height/ascent after this point, so scaling it here is enough. */
 static void font_to_logical(dai_font *f, float div) {
-    if (!f || div <= 1.0001f) return;
+    if (!f || std::fabs(div - 1.0f) <= 0.0001f) return;   // below 1 too: a window under design size
     float inv = 1.0f / div;
     for (auto &kv : f->glyphs) {
         dai_glyph &g = kv.second;

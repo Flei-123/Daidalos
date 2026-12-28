@@ -49,6 +49,9 @@ void draw_surface(Canvas &c, const Box &box, const Rect &r, float alpha) {
     c.painter.border(r, s.radius, s.border, with_alpha(s.border_color, alpha * (s.border_color >> 24) / 255.0f));
 }
 
+// room for "100 %" plus the half knob that stands past the end of the track
+constexpr float VALUE_EMS = 4.2f;
+
 void draw_control(Canvas &c, const Box &box, const Rect &r, float alpha) {
     const Style &s = box.style;
     const Rect room{ r.x + r.w - s.padding[1] - s.border - s.control_width, r.y, s.control_width, r.h };
@@ -61,7 +64,7 @@ void draw_control(Canvas &c, const Box &box, const Rect &r, float alpha) {
     if (box.kind == Kind::SLIDER) {
         const double low = box.node.number("min", 0), high = box.node.number("max", 1);
         const float at = high > low ? (float)((box.node.number("value", low) - low) / (high - low)) : 0;
-        const float t = std::max(0.0f, std::min(1.0f, at)), space = face.size * 3.4f;
+        const float t = std::max(0.0f, std::min(1.0f, at)), space = face.size * VALUE_EMS;
         const Rect track{ room.x, middle - 4, room.w - space, 8 };
         c.painter.rect(track, 4, groove);
         c.painter.rect({ track.x, track.y, track.w * t, track.h }, 4, accent);

@@ -10,7 +10,7 @@ R"JS(
     kit.goal = function (target, text) {
         if (target !== null && +target > 0) game.objective(target);
         if (!text) return;
-        ui.show(ui.column({ id: "goal", anchor: "top", y: 16 }, [ui.text({ text: text, class: "goal" })]));
+        ui.show(ui.column({ id: "goal", class: "plate", anchor: "top", y: 32 }, [ui.text({ text: text, class: "goal" })]));
     };
 
     // An empty node the player passes: kit.retry comes back to it. True on that tick.

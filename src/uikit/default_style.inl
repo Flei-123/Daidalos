@@ -4,7 +4,8 @@ R"FSS(
     --accent: #ffb347; --surface: #141a2ae8; --surface-raised: #232c44; --text: #f2eee4; --muted: #a9adbd;
     --on-accent: #1b1406; --scrim: #05070cb0; --radius: 14px;
 }
-* { color: var(--text); accent-color: var(--accent); }
+/* inherited from the root; a `*` rule would stop every container handing its colour down */
+root { color: var(--text); accent-color: var(--accent); }
 text { font-size: 24px; text-shadow: #000000a0; }
 .h1 { font-size: 56px; font-weight: bold; color: var(--accent); }
 .h2 { font-size: 34px; font-weight: bold; }

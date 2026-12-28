@@ -136,7 +136,7 @@ bool build_tree(const BuildContext &context, const Node &root, Tree *out, std::s
     out->modal = root.flag("modal", false);
     out->z = (int)root.number("layer", 0);
     Builder builder{ context, *out, error, {} };
-    Style base;
+    const Style base = context.sheet.resolve("root", "", {}, 0, Style());
     return builder.add(root, -1, base);
 }
 
