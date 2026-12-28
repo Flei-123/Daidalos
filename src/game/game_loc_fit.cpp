@@ -5,24 +5,40 @@
 namespace daigame {
 namespace {
 
-constexpr double LINE_SIZE = 28 * 1.8;  // kit captions at the largest subtitle setting
+constexpr double CAPTION_SIZE = 28 * 1.8;  // kit captions at the largest subtitle setting
 constexpr float LARGEST_TEXT = 1.6f;    // the largest text size the settings offer
 
-daiui::Node text_node(const std::string &klass, const std::string &words) {
+daiui::Node node_of(const char *type, const char *klass) {
     daiui::Node node;
-    node.type = "text";
-    node.props = { { "class", daiui::Value(klass) }, { "text", daiui::Value(words) },
-                   { "size", daiui::Value(LINE_SIZE) } };
+    node.type = type;
+    node.set("class", klass);
     return node;
 }
 
-bool overflows(daiui::Context &context, const char *block, const char *line, const char *anchor,
-               const std::string &words) {
-    daiui::Node root;
-    root.type = "column";
-    root.props = { { "id", daiui::Value("loc-probe") }, { "class", daiui::Value(block) },
-                   { "anchor", daiui::Value(anchor) } };
-    root.children.push_back(text_node(line, words));
+// The two places a long text can end up in, built as kit.captions and kit.note build them.
+daiui::Node caption_of(const std::string &words) {
+    daiui::Node line = node_of("text", "caption-text");
+    line.set("text", words);
+    line.set("size", CAPTION_SIZE);
+    daiui::Node row = node_of("row", "caption");
+    row.children.push_back(line);
+    daiui::Node root = node_of("column", "captions");
+    root.set("anchor", "bottom");
+    root.children.push_back(row);
+    return root;
+}
+
+daiui::Node note_of(const std::string &words) {
+    daiui::Node line = node_of("text", "note-text");
+    line.set("text", words);
+    daiui::Node root = node_of("column", "note");
+    root.set("anchor", "center");
+    root.children.push_back(line);
+    return root;
+}
+
+bool overflows(daiui::Context &context, daiui::Node root) {
+    root.set("id", "loc-probe");
     std::string error;
     if (!context.declare(root, "", &error)) return false;
     context.commit(0);
@@ -42,8 +58,7 @@ std::vector<std::string> ui_fit_texts(const std::vector<std::pair<std::string, s
     context.set_view("", (float)width, (float)height);
     std::vector<std::string> out;
     for (const auto &entry : texts)
-        if (overflows(context, "captions", "caption-text", "bottom", entry.second) ||
-            overflows(context, "note", "note-text", "center", entry.second))
+        if (overflows(context, caption_of(entry.second)) || overflows(context, note_of(entry.second)))
             out.push_back(entry.first);
     return out;
 }

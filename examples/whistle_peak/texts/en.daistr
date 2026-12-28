@@ -30,7 +30,6 @@ use.listen      Listen
 use.read        Read
 use.hide        Hide
 use.leave       Get out
-use.bulkhead    Hold to turn the wheel
 use.musicbox    Wind up the music box
 use.horn        Sound the boat horn
 use.crank       Turn the crank
