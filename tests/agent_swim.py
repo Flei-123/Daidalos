@@ -65,6 +65,8 @@ def swimming(dai, check):
     dai.ok("sim.step", ticks=150, hold=["c"])
     deep = eyes(dai)
     check(deep < -2, "C dives: %.2f" % deep)
+    heard = [e for e in dai.ok("state.events")["events"] if e.get("a") == "underwater"]
+    check(heard and heard[-1].get("b") == "on", "the ears are under water too: %s" % heard)
     check(1.5 < breath(dai)["air"] < 4.5 and breath(dai)["under"], "under water the air goes: %s" % breath(dai))
     end = dai.ok("sim.step", ticks=240, hold=["c"])["tick"]
     check(said(dai)[-3:] == ["under", "low", "out"], "the game hears of it: %s" % said(dai))
