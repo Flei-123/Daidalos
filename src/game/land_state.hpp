@@ -4,6 +4,8 @@
 
 #include "land/far_card.hpp"
 #include "land/heightmap.hpp"
+#include "sea/splash.hpp"
+#include "sea/storm.hpp"
 
 #include "dai_doc.h"
 #include "dai_scatter.h"
@@ -49,6 +51,7 @@ struct Drift {
 struct LandRun {
     // the first enabled ones
     dai_node terrain = DAI_INVALID_NODE, water = DAI_INVALID_NODE, sky = DAI_INVALID_NODE, air = DAI_INVALID_NODE;
+    dai_node storm = DAI_INVALID_NODE;
     std::vector<dai_node> scatters;
     uint64_t revision = 0;          // of the document the nodes were looked for in
     uint32_t ticks_since_search = 0;
@@ -57,6 +60,8 @@ struct LandRun {
     bool has_shore = false;
     float shore = 0;                // the water level the run began with
     Drift waves, clouds, cloud_shapes, mist;
+    StormRun weather;
+    SplashRun splashes;
     std::string sky_error;          // already in the log
     double moment = 0;              // seconds after the last tick, see set_moment()
 };

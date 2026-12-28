@@ -79,6 +79,7 @@ void apply_lights(float alpha) {
     apply_glows(g.lights.glows, &light.lamps);
     apply_light_strings(g.lights.strings, moment, &light.lamps);
     apply_dirt(g.lights.dirt);
+    light_storm(since_tick(alpha), &light);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());

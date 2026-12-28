@@ -24,7 +24,7 @@ const char *motion_name(int motion) {
 }
 
 const char *land_kind(const dai_node_desc &r) {
-    return r.terrain ? "terrain" : r.water ? "water" : r.sky ? "sky" : r.air ? "air" : "scatter";
+    return r.terrain ? "terrain" : r.water ? "water" : r.sky ? "sky" : r.air ? "air" : r.storm ? "storm" : "scatter";
 }
 
 // One component of a node, by the names scene.set takes in props.

@@ -143,7 +143,7 @@ const NumberCall CALLS[] = {
 };
 
 // Domains register here; see script_calls.hpp.
-CallTable (*const TABLES[])() = { session_calls, shell_calls, query_calls, nav_calls, pad_calls, pose_calls };
+CallTable (*const TABLES[])() = { session_calls, shell_calls, query_calls, nav_calls, pad_calls, pose_calls, sea_calls };
 
 template <typename Entry>
 const Entry *find_call(const Entry *entries, size_t count, const char *name) {

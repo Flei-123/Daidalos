@@ -12,8 +12,9 @@ layout(location = 0) out vec3 vColor;
 layout(location = 1) out vec2 vAcross;      // x = -1..1 over the streak, y = 0..1 along it
 
 const vec3 BOX = vec3(16.0, 12.0, 16.0);    // metres
-const vec3 FALL = vec3(0.6, -8.5, 0.25);    // metres per second
+const float FALL = 8.5;                     // metres per second
 const float EXPOSED = 0.045;                // seconds a drop is seen moving
+const float LONGEST = 0.75;                 // metres of a streak, or a hurricane draws lines across the picture
 const float HALF_WIDTH = 0.0014;
 const vec2 IN_FOCUS = vec2(0.8, 3.0);       // metres: nearer drops blur away in a real lens
 
@@ -42,18 +43,20 @@ void main() {
     const vec2 CORNER[6] = vec2[6](vec2(-1, 0), vec2(1, 0), vec2(1, 1), vec2(-1, 0), vec2(1, 1), vec2(-1, 1));
     vec2 corner = CORNER[gl_VertexIndex % 6];
     vec3 share = scattered_place(uint(gl_VertexIndex / 6));
-    vec3 moved = share * BOX + FALL * (0.85 + 0.3 * share.z) * F.weather.z;
+    vec3 moved = share * BOX;
+    moved.y -= FALL * (0.85 + 0.3 * share.z) * F.weather.z;
+    moved.xz += F.rain_wind.zw;
     vec3 at = F.cam_pos.xyz + mod(moved - F.cam_pos.xyz, BOX) - 0.5 * BOX;
 
-    vec3 along = normalize(FALL);
+    vec3 falls = vec3(F.rain_wind.x, -FALL, F.rain_wind.y), along = normalize(falls);
     vec3 across = normalize(cross(along, at - F.cam_pos.xyz));
     float away = length(at - F.cam_pos.xyz);
     // thinner than a pixel it would flicker: keep the width, take the light down
     float half_pixel = away * 0.0011, half_width = max(HALF_WIDTH, half_pixel);
-    vec3 world = at + across * corner.x * half_width + FALL * EXPOSED * corner.y;
+    vec3 world = at + across * corner.x * half_width + along * min(length(falls) * EXPOSED, LONGEST) * corner.y;
     gl_Position = F.viewproj * vec4(world, 1.0);
     if (away < IN_FOCUS.x || open_to_sky(at) < 0.5) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     float seen = smoothstep(IN_FOCUS.x, IN_FOCUS.y, away) * (1.0 - smoothstep(0.35, 0.5, away / BOX.x));
-    vColor = light_at(at) * (HALF_WIDTH / half_width) * seen;
+    vColor = light_at(at) * (HALF_WIDTH / half_width) * seen * (FALL / length(falls));   // faster, so shorter at each place
     vAcross = corner;
 }

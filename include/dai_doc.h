@@ -451,6 +451,8 @@ typedef struct dai_node_desc {
     float    water_wave_strength;   /* 0 = a mirror                              */
     dai_vec3 water_flow;            /* metres per second, x and z                */
     float    water_gusts;           /* 0..1, wind roughens it in patches          */
+    float    water_sea_height;      /* metres, trough to crest of the higher waves, 0 = a level lake */
+    float    water_sea_length;      /* metres from crest to crest, 0 -> by the height */
 
     /* Many copies of the model in `asset`: from a file of places, or by rule on
      * the terrain (without one on the node's own height). */
@@ -505,6 +507,17 @@ typedef struct dai_node_desc {
     float    air_banks;             /* 0..1, how much the fog lies in patches    */
     float    air_bank_size;         /* metres, 0 -> 80                           */
     dai_vec3 air_drift;             /* metres per second, x and z                */
+
+    /* The weather of the whole scene behind one number (docs/SEA.md): waves, wind,
+     * rain, clouds and spray follow `strength`. The others say what 1 means. */
+    int      storm;
+    float    storm_strength;        /* 0 calm .. 1 hurricane                     */
+    dai_vec3 storm_wind;            /* metres per second, x and z                */
+    float    storm_rain;            /* 0..1, see dai_weather.h                   */
+    float    storm_fog;             /* density per metre on top of the environment's */
+    float    storm_lightning;       /* strikes per minute                        */
+    float    storm_spray;           /* how much flies where waves hit, 1 = as in nature */
+    int      storm_seed;            /* another number, other lightning           */
 
     /* ---- Glow: the node's model is edge-lit glass (dai_glow.h). Its solid parts
      * glow, its transparent ones carry light at their bevels, and two lamps take
@@ -612,9 +625,9 @@ typedef struct dai_node_desc {
     dai_vec3 screen_background;     /* 0..1, behind a thing or where nothing is  */
 } dai_node_desc;
 
-/* It is ground, water, a forest, the sky or the air: nothing at the node itself. */
+/* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */
 static inline int dai_node_is_land(const dai_node_desc *r) {
-    return r->terrain || r->water || r->scatter || r->sky || r->air;
+    return r->terrain || r->water || r->scatter || r->sky || r->air || r->storm;
 }
 
 /* What `blockout` holds. The numbers are the file format, so they never move -

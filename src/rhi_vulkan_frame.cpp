@@ -189,7 +189,7 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_meshes(r, r->pipe_known, draws.color, Part::Card);
         draw_meshes(r, r->pipe_mesh, draws.color, Part::CutOut);
         draw_sky(r);
-        vk_water_draw(r, dyn, mirrored && view == 0);
+        vk_water_draw(r, view, mirrored);
         bind_view(r, dyn);
         draw_meshes(r, r->pipe_glass, draws.glass);
         vk_rain_draw(r);
@@ -331,7 +331,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_smoke_shadow_fit(r, &shadow);
     r->scene_pass = (shadow.lamps ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
                   | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
-                  | (r->wetness > 0.0f && shadow.rain ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
+                  | ((r->wetness > 0.0f && shadow.rain) || r->storm.spot_count ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
                   | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
                   | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
                   | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
@@ -344,6 +344,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
+    const bool water_ready = vk_water_make(r);
 
     vk_frame_begin(r);
     vk_display_record(r);       // first: rays copy the pictures they show
@@ -360,7 +361,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         vk_timing_mark(r, "mirror");
     }
     // after the mirrored targets exist, so the surface can be pointed at them
-    bool water_ready = vk_water_prepare(r, mirrored ? &mirror : nullptr);
+    if (water_ready) vk_water_prepare(r, mirrored ? &mirror : nullptr);
     record_scene(r, draws, mirrored);
     vk_timing_mark(r, "scene");
     if (r->side_view) {

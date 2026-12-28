@@ -393,6 +393,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "script/physics.inl"
 #include "script/nav.inl"
 #include "script/pad.inl"
+#include "script/sea.inl"
 // The kit parts, core first.
 #include "kit/core.inl"
 #include "kit/held.inl"

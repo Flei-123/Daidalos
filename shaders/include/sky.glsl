@@ -37,6 +37,11 @@ vec3 sky_radiance(vec3 dir, bool with_sun) {
     return c;
 }
 
+// For rough water: many facets of it share a pixel.
+vec3 blurred_sky(vec3 dir) {
+    return PAINTED_SKY && F.sky_picture.x <= 0.0 ? blurred_painted_sky(dir) : sky_radiance(dir, false);
+}
+
 // As the camera sees it. A reflection probe is taken without the sun.
 vec3 sky_radiance(vec3 dir) { return sky_radiance(dir, F.reflections.z < 0.5); }
 #endif

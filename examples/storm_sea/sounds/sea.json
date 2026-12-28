@@ -1,0 +1,7 @@
+{"duration": 11, "tail": 0, "peak": -5, "layers": [
+  {"source": "brown", "voices": 2, "width": 1, "filter": "lowpass",
+   "cutoff": [[0, 160], [4, 700], [6, 420], [11, 150]],
+   "amp": {"rel": [[0, 0], [0.36, 1], [0.6, 0.55], [1, 0]]}, "gain": 2},
+  {"source": "white", "voices": 2, "width": 1, "filter": "bandpass", "q": 0.5,
+   "cutoff": [[0, 900], [4.2, 3200], [11, 1200]],
+   "amp": {"rel": [[0, 0], [0.3, 0.25], [0.4, 1], [0.7, 0.35], [1, 0]]}, "gain": -13}]}

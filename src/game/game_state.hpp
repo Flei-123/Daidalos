@@ -5,6 +5,7 @@
 #include "game.hpp"
 #include "glow_plate.hpp"
 #include "land_state.hpp"
+#include "sea/sea.hpp"
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
@@ -249,6 +250,7 @@ struct State {
     Reflections reflections;
     WornSky sky;
     GroundCache ground;
+    SeaCache sea;
     std::vector<WornScatter> scatters;
     std::vector<WornGlow> glows;
     std::vector<WornMeshes> strings_of_light;
@@ -274,7 +276,7 @@ struct State {
     bool quit_asked = false;
     std::vector<ScriptError> errors;
     std::vector<Event> events;
-    std::vector<Heard> heard;               // touch sounds of this run, with record_events
+    std::vector<Heard> heard;               // touches, waves and thunder of this run, with record_events
     dai_script *console = nullptr;   // the eval() context
 };
 
@@ -304,6 +306,7 @@ const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
 // audio.play() of a behaviour, for the engine's own sounds.
 void play_at(const char *event, const double *pos, double volume, double pitch);
+void sound_at(const Heard &sound);      // the same, and a film mixes it later (touch/touch_sound.cpp)
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
 double tick_seconds();                  // length of one tick

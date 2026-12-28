@@ -1,5 +1,6 @@
 // Per frame, per view uniforms. Mirrors FrameUBO in src/rhi_vulkan.hpp.
 const int SKY_STOPS = 10;     // DAI_SKY_STOPS
+const int WET_SPOTS = 16;     // DAI_WET_SPOTS
 const int CASCADES = 3, LAMP_MAPS = 22;     // DAI_SHADOW_CASCADES, DAI_LAMP_MAPS
 
 layout(set = 0, binding = 0) uniform Frame {
@@ -45,6 +46,12 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cloud_high;
     vec4 cloud_shape;         // x = cover, yz = where the wind has moved them, w = how far they have changed
     mat4 smoke_viewproj;      // read with SMOKE_SHADOW only, see include/smoke_shadow.glsl
+    // include/dai_storm.h
+    vec4 rain_wind;           // xy = metres per second the rain is blown along x and z, zw = metres it has been
+    vec4 lightning;           // xyz = towards the strike, w = light it throws on the clouds, 0 = none
+    vec4 lightning_bolt;      // x = brightness of the bolt itself, y = number that shapes it
+    vec4 wet_spot[WET_SPOTS]; // xyz = middle, w = radius, 0 = no more of them
+    vec4 wet_much[WET_SPOTS / 4];       // 0..1, one number per spot
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the lamps,

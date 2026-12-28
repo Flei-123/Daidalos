@@ -462,6 +462,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sea.cpp src/sea/*.cpp -o build/test_sea
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sea_picture.cpp src/sea/*.cpp $VKLIBS -o build/test_sea_picture
     J $CXX $FLAGS $ARCH -Iinclude tests/test_lod_fade.cpp $VKLIBS -o build/test_lod_fade
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_scatter.cpp src/land/{far_card,card_drawing}.cpp $VKLIBS -o build/test_scatter
     # Cheap and load bearing: dai_key must stay bit identical to the X11

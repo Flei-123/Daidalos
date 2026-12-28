@@ -1,8 +1,10 @@
-// The water surface: one quad, everything else happens per pixel in
-// shaders/water.frag.
+// The water surface: one quad when it is level, a grid that waves move when it is a sea
+// (rhi_vulkan_sea.cpp). Everything else happens per pixel in shaders/water.frag.
 
 #include "rhi_vulkan_water.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_sea.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "dai_terrain_lod.hpp"
 
@@ -25,7 +27,10 @@ struct WaterUBO {
     float pane[4];
     float waves[4];
     float drift[4];
+    SeaValues sea;
 };
+const uint32_t kPictures = 8;           // bindings of the set, one of them the block above
+const uint32_t kBlock = 4;
 
 } // namespace
 
@@ -34,7 +39,7 @@ struct dai_water {
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set[FRAMES_IN_FLIGHT] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
-    ScenePipeline *pipe = nullptr;
+    ScenePipeline *level = nullptr, *sea = nullptr;
     VkSampler clamp = VK_NULL_HANDLE;    // the mirror must not wrap around
     GpuBuffer ubo[FRAMES_IN_FLIGHT];
     dai_texture ripples = 0;
@@ -67,16 +72,14 @@ bool build_descriptors(dai_renderer *r, dai_water *w) {
     si.magFilter = si.minFilter = VK_FILTER_LINEAR;
     si.addressModeU = si.addressModeV = si.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     if (vkCreateSampler(r->dev, &si, nullptr, &w->clamp) != VK_SUCCESS) return false;
-    VkDescriptorSetLayoutBinding b[6]{};
-    for (uint32_t i = 0; i < 4; ++i)
-        b[i] = { i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
-    b[4] = { 4, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1,
-             VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
-    b[5] = { 5, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    VkDescriptorSetLayoutBinding b[kPictures]{};
+    for (uint32_t i = 0; i < kPictures; ++i)
+        b[i] = { i, i == kBlock ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
+                 VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
     VkDescriptorSetLayoutCreateInfo dlc{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    dlc.bindingCount = 6; dlc.pBindings = b;
+    dlc.bindingCount = kPictures; dlc.pBindings = b;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &w->dsl) != VK_SUCCESS) return false;
-    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 * FRAMES_IN_FLIGHT },
+    VkDescriptorPoolSize ps[2] = { { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (kPictures - 1) * FRAMES_IN_FLIGHT },
                                    { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo dpc{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     dpc.maxSets = FRAMES_IN_FLIGHT; dpc.poolSizeCount = 2; dpc.pPoolSizes = ps;
@@ -88,19 +91,29 @@ bool build_descriptors(dai_renderer *r, dai_water *w) {
 }
 
 bool build_pipeline(dai_renderer *r, dai_water *w) {
-    VkDescriptorSetLayout sets[2] = { r->dsl, w->dsl };
+    // no surface of the water sends rays, but a sea is lit by the code that can
+    VkDescriptorSetLayout sets[3] = { r->dsl, w->dsl, r->rays_dsl };
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    plci.setLayoutCount = 2; plci.pSetLayouts = sets;
+    plci.setLayoutCount = 3; plci.pSetLayouts = sets;
+    const VkPushConstantRange level{ VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(SeaLevel) };
+    plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &level;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &w->layout) != VK_SUCCESS) return false;
     PipelineSpec s;
     s.vert = "water.vert.spv"; s.frag = "water.frag.spv";
     s.layout = w->layout;
     s.blend = Blend::Premultiplied;   // the shore fades into what is underneath
     s.color = r->hdr_format;
-    w->pipe = vk_create_scene_pipeline(r, s, SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_HAZE |
-                                             SCENE_AREA_LAMPS | SCENE_PAINTED_SKY | SCENE_AIR | SCENE_FINE_WATER |
-                                             SCENE_SMOKE_SHADOW);
-    return w->pipe != nullptr;
+    const uint32_t reads = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_HAZE | SCENE_AREA_LAMPS |
+                           SCENE_PAINTED_SKY | SCENE_AIR | SCENE_FINE_WATER | SCENE_SMOKE_SHADOW;
+    w->level = vk_create_scene_pipeline(r, s, reads);
+    const VkVertexInputBindingDescription grid{ 0, 2 * sizeof(float), VK_VERTEX_INPUT_RATE_VERTEX };
+    const VkVertexInputAttributeDescription point{ 0, 0, VK_FORMAT_R32G32_SFLOAT, 0 };
+    s.vert = "sea.vert.spv";
+    s.binds = &grid; s.bind_count = 1;
+    s.attrs = &point; s.attr_count = 1;
+    s.pass = SCENE_SEA;
+    w->sea = vk_create_scene_pipeline(r, s, reads | SCENE_SEA);
+    return w->level && w->sea;
 }
 
 bool create_water(dai_renderer *r) {
@@ -160,57 +173,83 @@ void write_set(dai_renderer *r, dai_water *w, const TerrainFootprint *t) {
         return VkDescriptorImageInfo{ sampler, r->textures[i].view, READ };
     };
     dai_texture map = r->water_desc.normal_map ? r->water_desc.normal_map : w->ripples;
-    VkDescriptorImageInfo info[4] = { texture(map, r->tex_sampler), texture(0, w->clamp),
+    VkDescriptorImageInfo info[kPictures] = { texture(map, r->tex_sampler), texture(0, w->clamp),
                                       texture(t ? t->height : 0, r->data_sampler),
                                       texture(t ? t->weights : 0, r->tex_sampler) };
-    VkDescriptorImageInfo depth = texture(0, w->clamp);
+    info[5] = texture(0, r->depth_sampler);         // read point by point; not every card filters depth
     if (vk_reflection_view(r)) {
         info[1].imageView = vk_reflection_view(r);
-        depth.imageView = vk_reflection_depth(r);
+        info[5].imageView = vk_reflection_depth(r);
     }
+    info[6] = { r->data_sampler, vk_sea_moved(r), READ };
+    info[7] = { r->tex_sampler, vk_sea_slopes(r), READ };
     VkDescriptorBufferInfo bi{ w->ubo[r->slot].buf, 0, sizeof(WaterUBO) };
-    VkWriteDescriptorSet wr[6]{};
-    for (uint32_t i = 0; i < 6; ++i) {
+    VkWriteDescriptorSet wr[kPictures]{};
+    for (uint32_t i = 0; i < kPictures; ++i) {
         wr[i] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         wr[i].dstSet = w->set[r->slot]; wr[i].dstBinding = i; wr[i].descriptorCount = 1;
-        wr[i].descriptorType = i == 4 ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        if (i == 4) wr[i].pBufferInfo = &bi;
-        else wr[i].pImageInfo = i < 4 ? &info[i] : &depth;
+        wr[i].descriptorType = i == kBlock ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        if (i == kBlock) wr[i].pBufferInfo = &bi;
+        else wr[i].pImageInfo = &info[i];
     }
-    vkUpdateDescriptorSets(r->dev, 6, wr, 0, nullptr);
+    vkUpdateDescriptorSets(r->dev, kPictures, wr, 0, nullptr);
+}
+
+// How far from the eye there is water to be seen.
+float reach_of(const dai_renderer *r, const float *eye) {
+    const dai_water_desc &d = r->water_desc;
+    const float x = fmaxf(fabsf(d.min_x - eye[0]), fabsf(d.max_x - eye[0]));
+    const float z = fmaxf(fabsf(d.min_z - eye[2]), fabsf(d.max_z - eye[2]));
+    return fminf(fmaxf(x, z), r->zfar);
 }
 
 } // namespace
 
-bool vk_water_prepare(dai_renderer *r, const Reflection *mirror) {
-    if (!r->water_on) return true;
-    if (!r->water && !create_water(r)) return false;
+bool vk_water_make(dai_renderer *r) {
+    return !r->water_on || (vk_sea_make(r) && (r->water || create_water(r)));
+}
+
+void vk_water_prepare(dai_renderer *r, const Reflection *mirror) {
+    if (!r->water_on) return;
+    vk_sea_record(r);
     TerrainFootprint foot{};
     const TerrainFootprint *t = vk_terrain_footprint(r, &foot) ? &foot : nullptr;
     WaterUBO u = water_values(r->water_desc, t);
     mirror_values(r, mirror, &u);
+    vk_sea_values(r, &u.sea);
     std::memcpy(r->water->ubo[r->slot].mapped, &u, sizeof(u));
     write_set(r, r->water, t);
-    return true;
 }
 
-void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool fine) {
+void vk_water_draw(dai_renderer *r, int view, bool mirrored) {
     dai_water *w = r->water;
-    if (!r->water_on || !w) return;
-    if (!vk_bind_scene_pipeline(r, w->pipe, fine ? SCENE_FINE_WATER : 0)) return;
+    if (!r->water_on || !w || !vk_sea_moved(r)) return;
+    const bool sea = vk_sea_active(r);
+    // high waves need no mirrored pass to be drawn finely
+    const bool fine = view == 0 && (mirrored || (sea && !r->side_view && r->quality >= DAI_QUALITY_HIGH));
+    if (!vk_bind_scene_pipeline(r, sea ? w->sea : w->level, fine ? SCENE_FINE_WATER : 0)) return;
+    const uint32_t ubo_offset = (uint32_t)view * r->ubo_stride;
     VkDescriptorSet sets[2] = { r->frame->dset, w->set[r->slot] };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, w->layout, 0, 2, sets, 1, &ubo_offset);
-    vkCmdDraw(r->cmd, 6, 1, 0, 0);
+    vk_rays_bind(r, w->layout, false);
+    if (!sea) {
+        vkCmdDraw(r->cmd, 6, 1, 0, 0);
+        return;
+    }
+    const float *eye = view == 0 ? r->eye : r->view2_eye;
+    vk_sea_draw(r, w->layout, eye, fabsf(eye[1] - r->water_desc.level), reach_of(r, eye));
 }
 
 void vk_water_destroy(dai_renderer *r) {
     vk_reflection_destroy(r);
+    vk_sea_destroy(r);
     dai_water *w = r->water;
     if (!w) return;
     vkDeviceWaitIdle(r->dev);
     dai_render_texture_destroy(r, w->ripples);
     for (GpuBuffer &ubo : w->ubo) vk_free_buffer(r, &ubo);
-    vk_destroy_scene_pipeline(r, &w->pipe);
+    vk_destroy_scene_pipeline(r, &w->level);
+    vk_destroy_scene_pipeline(r, &w->sea);
     if (w->layout) vkDestroyPipelineLayout(r->dev, w->layout, nullptr);
     if (w->pool) vkDestroyDescriptorPool(r->dev, w->pool, nullptr);
     if (w->dsl) vkDestroyDescriptorSetLayout(r->dev, w->dsl, nullptr);

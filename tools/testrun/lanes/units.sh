@@ -97,6 +97,8 @@ test_shadow_kept
 test_surface_detail
 test_terrain
 test_water
+test_sea
+test_sea_picture
 test_land
 test_scatter
 "

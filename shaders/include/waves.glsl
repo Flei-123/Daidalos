@@ -25,12 +25,13 @@ float gust(vec2 at) {
     return mix(1.0, mix(CALM, 1.7, wind), W.waves.w);
 }
 
-// `width` and `length_seen` are what the pixel covers of the water across and along `ahead`.
-Waves waves_at(vec2 xz, vec2 ahead, float width, float length_seen) {
+// `width` and `length_seen` are what the pixel covers of the water across and along `ahead`,
+// `first` the longest octave wanted.
+Waves waves_at(vec2 xz, vec2 ahead, float width, float length_seen, int first) {
     Waves w = Waves(vec2(0.0), vec2(0.0), mat2(vec2(-W.waves.y, W.waves.x), W.waves.xy));
     vec2 at = transpose(w.way) * (xz - W.drift.xy);
-    float strength = W.motion.z * OCTAVE_SLOPE * gust(at), per_metre = W.surface.w / LONGEST;
-    for (int i = 0; i < WAVE_OCTAVES; ++i) {
+    float strength = W.motion.z * OCTAVE_SLOPE * gust(at), per_metre = W.surface.w / LONGEST * exp2(float(first));
+    for (int i = first; i < WAVE_OCTAVES; ++i) {
         float turn = CROSSING * (float(i & 1) * 2.0 - 1.0);
         mat2 crossed = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 travel = w.way * crossed[1];

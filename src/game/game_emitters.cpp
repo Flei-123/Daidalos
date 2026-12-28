@@ -50,7 +50,8 @@ dai_emitter_desc describe(dai_node node, const dai_node_desc &r) {
     d.speed = r.emitter_speed; d.speed_jitter = r.emitter_speed_jitter;
     d.spread_deg = r.emitter_spread;
     d.gravity = r.emitter_gravity; d.drag = r.emitter_drag;
-    d.wind = r.emitter_wind; d.turbulence = r.emitter_turbulence; d.eddy_size = r.emitter_eddy;
+    const dai_vec3 storm = wind_at(d.position);
+    d.wind = dai_vec3{ r.emitter_wind.x + storm.x, r.emitter_wind.y, r.emitter_wind.z + storm.z }; d.turbulence = r.emitter_turbulence; d.eddy_size = r.emitter_eddy;
     d.size_start = r.emitter_size_start; d.size_end = r.emitter_size_end;
     d.alpha_start = r.emitter_alpha_start; d.alpha_end = r.emitter_alpha_end;
     d.fade_in = r.emitter_fade_in;

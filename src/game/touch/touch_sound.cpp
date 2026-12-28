@@ -24,6 +24,12 @@ float pitch_of(const Touch &t) {
 
 }  // namespace
 
+void sound_at(const Heard &h) {
+    const double at[3] = { h.point.x, h.point.y, h.point.z };
+    play_at(h.event.c_str(), at, h.volume, h.pitch);
+    if (state().heard.size() < MAX_HEARD) state().heard.push_back(h);
+}
+
 void sound_touches(const std::vector<Touch> &touches) {
     State &g = state();
     for (const Touch &t : touches) {
@@ -34,9 +40,7 @@ void sound_touches(const std::vector<Touch> &touches) {
         h.volume = t.sound * (0.2f + 0.8f * t.strength) * (t.kind == TouchKind::HIT ? 1.0f : DRAG_LOUDNESS);
         h.pitch = pitch_of(t);
         h.point = t.point;
-        const double at[3] = { t.point.x, t.point.y, t.point.z };
-        play_at(h.event.c_str(), at, h.volume, h.pitch);
-        if (g.heard.size() < MAX_HEARD) g.heard.push_back(h);
+        sound_at(h);
         if (g.options.record_events)
             g.events.push_back(Event{ h.tick, "touch", h.event, name_of(t.a) + "|" + name_of(t.b), t.strength });
     }

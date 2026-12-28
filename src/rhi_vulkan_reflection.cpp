@@ -3,6 +3,7 @@
 // a mirrored thing is, so waves can bend the ray and not just the picture.
 
 #include "rhi_vulkan_water.hpp"
+#include "rhi_vulkan_sea.hpp"
 #include "rhi_vulkan_frame.hpp"
 
 namespace {
@@ -158,8 +159,8 @@ void set_viewport(dai_renderer *r, const dai_reflection *f) {
 
 bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) {
     float level = r->water_desc.level;
-    if (r->side_view || !r->water_on || r->quality < DAI_QUALITY_HIGH || r->ortho_size > 0.0f || r->eye[1] <= level)
-        return false;
+    if (r->side_view || !r->water_on || r->quality < DAI_QUALITY_HIGH || r->ortho_size > 0.0f ||
+        r->eye[1] <= level || vk_sea_mirror_share(r) <= 0.0f) return false;
     Mat4 mirror = mat_identity();
     mirror.m[5] = -1.0f;
     mirror.m[13] = 2.0f * level;
