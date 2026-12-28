@@ -39,13 +39,13 @@ float apparent(const daicull::Box &b, dai_vec3 eye) {
     const dai_vec3 size{ b.hi.x - b.lo.x, b.hi.y - b.lo.y, b.hi.z - b.lo.z };
     const float face = std::max({ size.x * size.y, size.y * size.z, size.x * size.z });
     const dai_vec3 at = daicull::rotated(daicull::inverse(b.turn), eye);
-    float far = 0;
+    float apart = 0;
     for (int i = 0; i < 3; ++i) {
         const float d = std::max({ daicull::axis(b.lo, i) - daicull::axis(at, i),
                                    daicull::axis(at, i) - daicull::axis(b.hi, i), 0.0f });
-        far += d * d;
+        apart += d * d;
     }
-    return face / std::max(far, 1.0f);
+    return face / std::max(apart, 1.0f);
 }
 
 std::vector<daicull::Box> occluders(const dai_renderer *r, const dai_render_instance *inst,
