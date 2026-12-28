@@ -40,3 +40,6 @@ examples/night_watch/project/
 
 # built by examples/whistle_peak/build.py
 examples/whistle_peak/project/
+
+# written by every test run; the shots that are tracked stay tracked
+.gauntlet-shots/*
