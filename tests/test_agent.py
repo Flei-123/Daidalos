@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import zlib
 
 from agent_area_lamp import area_lamp_checks
@@ -64,13 +65,17 @@ function frame() {
 passed = failed = 0
 
 
+COUNTING = threading.Lock()              # park_check plays side by side
+
+
 def check(ok, what):
     global passed, failed
-    if ok:
-        passed += 1
-    else:
-        failed += 1
-        print("  FAIL %s" % what)
+    with COUNTING:
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+            print("  FAIL %s" % what)
     return ok
 
 

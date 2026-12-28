@@ -31,8 +31,9 @@ things that only shine take a `reflection` box (docs/LIGHTING.md), lakes mirror 
 (docs/RENDERING.md), traced reflections come with `quality=ultra`.
 
 **Cost.** The scene once more at the size of the glass, for every picture of the game, as
-long as the mirror is in sight and not behind something: see Cost in docs/SCREENS.md. Two
-mirrors in one view cost twice.
+long as the mirror is in sight and not behind something. Measured in the Oil Rig bathroom at
+1920x1080 (RTX 3060, `dai perf`, mirror 900 lines high filling a third of the picture): 1.5 ms of
+GPU at `high` (7.4 to 8.9), 1.7 ms at `medium` (3.1 to 4.8). Two mirrors in one view cost twice.
 
 Limits: flat glass only. A mirror in a mirror shows what the player last saw in it. The
 picture has no occlusion and no light shafts, as on any screen.
