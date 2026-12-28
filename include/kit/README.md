@@ -1,7 +1,8 @@
 # include/kit
 
 Ready made JavaScript parts (`kit.*`) for behaviours: movement, first person, camera, senses, creatures,
-usable things and inventory, hiding places and rides, tunes, captions, goals and checkpoints, clips, menus.
+usable things and inventory, hiding places and rides, tunes, captions, goals and checkpoints, clips, menus
+(lists in `menu.inl`, a game's title and pause in `game_menu.inl`, choices in `settings.inl`).
 
 - Included by `include/dai_prelude.h`, so every host of behaviours has them.
 - `core.inl` must load first; each file is one raw string that the prelude appends.
@@ -15,4 +16,4 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
   has its own copy of what is written here, so whatever many nodes run every
   tick belongs there, not into JavaScript.
 - Tests: `tests/agent_kit.py`, `tests/agent_enemy.py`,
-  `tests/agent_use.py`, `tests/agent_first_person.py`, `tests/agent_story.py` (part of `tests/test_agent.py`). Reference: `docs/GAME_API.md`.
+  `tests/agent_menu.py`, `tests/agent_use.py`, `tests/agent_first_person.py`, `tests/agent_story.py` (part of `tests/test_agent.py`). Reference: `docs/GAME_API.md`.

@@ -53,8 +53,8 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
 | `kit.clip(node, name, {once, speed})` | plays a clip of its model; another name starts that one. True when a `once` clip has ended |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
-| `kit.menu(title, items)` | keyboard menu, returns the chosen item |
-| `kit.gameMenu(slot)` | escape opens Resume/Save/Load/Restart; does not pause the world |
+| `kit.menu(title, items)` | a list to choose from with keys, pad or mouse, returns the chosen item |
+| `kit.gameMenu(opts)` | title, pause and settings of a whole game (below) |
 
 A whole dragon:
 
@@ -65,6 +65,34 @@ function frame() {
     game.objective(scene.find("Ring"));
 }
 ```
+
+## Title, pause and settings
+
+```js
+var MENU = { title: "My Game", slot: "progress", start: "scenes/first.daidalos",
+             languages: [["de", "Deutsch"], ["en", "English"]], defaults: { language: "de" } };
+function frame() { if (kit.gameMenu(MENU)) return; /* play */ }
+function paused() { kit.gameMenu(MENU); }
+```
+
+One node of every scene makes both calls. A new run stands still behind the title (New game,
+Continue when `slot` holds a run, Settings, Quit). Escape, or leaving the window, pauses:
+Resume, last checkpoint, Settings, back to the title, Quit. Settings are language, picture
+quality, bounced light, brightness, full screen, volume, music and looking speed; only what
+`defaults` names or the player chose is applied, everything else stays as the scene has it.
+The run is written to `slot` by itself at checkpoints, new items and scene changes.
+
+While the game is paused no tick passes and only `paused()` of behaviours runs. The playtest
+bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
+menu writes during a pause is not part of a replay.
+
+| call | does |
+|---|---|
+| `game.pause(on)`, `game.paused()`, `game.pauseAsked()` | stand still and go on; `pauseAsked` once after the window lost the player |
+| `game.quit()` | ends the shipped game |
+| `game.keep(slot)`, `game.recall(slot)`, `game.forget()` | the run (items, flags, checkpoint) as one value of `store` |
+| `game.language(code)`, `game.volume("all"\|"music"\|"effects", gain)`, `game.fullscreen(on)` | what a menu changes |
+| `kit.loadSettings(defaults)`, `kit.choose(name, value)`, `kit.setting(name, fallback)` | the player's choices, kept on the disk |
 
 ## First person
 
@@ -122,6 +150,7 @@ the target is.
 | `kit.hears(listener, ear, {hearing, muffle, eyes})` | loudest new noise `{at, radius, kind, by}` or `null`; `ear` is `{}` kept by the caller; walls halve the reach |
 
 | `kit.posture(node, top, hidden)` | how high its head is above its origin, and whether it is out of sight; `kit.firstPerson` says it |
+| `kit.say("@key", {at, seconds, range})` | a spoken line: caption and, where the string table has `key.sound`, that recording in the player's language (`audio.play("@key.sound")`) |
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
 `kit.walk` and `kit.firstPerson` make footstep noises by themselves. Make your own for

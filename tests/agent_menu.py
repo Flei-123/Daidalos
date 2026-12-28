@@ -1,0 +1,105 @@
+"""kit.gameMenu: title, pause, settings and going on with an earlier run, driven through build/dai."""
+import json
+import os
+
+HERO = """
+var MENU = { title: "Test", slot: "progress", start: "%s",
+             languages: [["en", "English"], ["de", "Deutsch"]] };
+function frame() { if (kit.gameMenu(MENU)) return; kit.walk(self, {speed: 4}); }
+function paused() { kit.gameMenu(MENU); }
+"""
+
+
+def write_texts(project):
+    folder = os.path.join(project, "assets", "Strings")
+    os.makedirs(folder, exist_ok=True)
+    for code in ("de", "en"):
+        with open(os.path.join(folder, code + ".daistr"), "w") as f:
+            f.write("daidalos-strings 1\nlang %s\nname %s\n\nhello.sound hello_%s\n" % (code, code, code))
+
+
+def build(dai, project):
+    dai.ok("project.create", path=project)
+    write_texts(project)
+    dai.ok("scene.add", project=project, name="Floor", size=[60, 1, 60], position=[0, -0.5, 0],
+           motion="static", color=[0.4, 0.5, 0.4])
+    dai.ok("scene.add", project=project, name="Hero", size=[1, 1, 1], position=[0, 0.5, 0],
+           motion="dynamic", color=[0.9, 0.3, 0.2])
+    dai.ok("sim.start", project=project)
+    scene = dai.ok("script.eval", code="game.scene()")["value"]
+    dai.ok("sim.stop")
+    with open(os.path.join(project, "assets", "hero.js"), "w") as f:
+        f.write(HERO % scene)
+    dai.ok("scene.set", project=project, node="Hero", props={"script": "hero.js"})
+
+
+def press(dai, *keys):
+    for key in keys:
+        dai.ok("sim.step", ticks=1, hold=[key])
+        dai.ok("sim.step", ticks=1)
+
+
+def moved(dai, key):
+    """How far the hero gets while `key` is held."""
+    def place():
+        return dai.ok("state.query", nodes=["Hero"])["nodes"][0]["pos"]
+    before = place()
+    dai.ok("sim.step", ticks=20, hold=[key])
+    after = place()
+    return abs(after[0] - before[0]) + abs(after[2] - before[2])
+
+
+def tick(dai):
+    return dai.ok("sim.step", ticks=1)["tick"]
+
+
+def stored(dai, key):
+    value = dai.ok("script.eval", code="store.get('%s')" % key)["value"]
+    return None if value is None else json.loads(value)
+
+
+def title_then_play(dai, check):
+    check(tick(dai) == tick(dai) and moved(dai, "a") < 0.01, "a new run stands still behind its title")
+    press(dai, "enter")                     # New game
+    check(moved(dai, "w") > 0.5, "New game starts the walking")
+    check(dai.ok("script.eval", code="game.scene()")["value"], "the run knows its scene after New game")
+
+
+def pause_and_settings(dai, check):
+    press(dai, "escape")
+    check(tick(dai) == tick(dai) and moved(dai, "a") < 0.01, "escape stops the world")
+    press(dai, "down", "down", "enter")     # Settings
+    press(dai, "down", "left")              # picture: high -> medium
+    check(stored(dai, "settings")["quality"] == "medium", "a chosen setting is written down")
+    press(dai, "up", "right")
+    check(stored(dai, "settings")["language"] == "de", "the language can be changed")
+    press(dai, "escape", "escape")
+    check(moved(dai, "a") > 0.5, "walking again after the pause")
+
+
+def leave_and_continue(dai, check):
+    dai.ok("sim.step", ticks=90)            # long enough for the autosave
+    press(dai, "escape", "down", "down", "down", "enter")   # Back to the title
+    check(moved(dai, "a") < 0.01, "back at the title")
+    check(stored(dai, "progress") is not None, "the run was kept")
+    press(dai, "enter")                     # Continue
+    check(moved(dai, "d") > 0.5, "Continue goes on playing")
+
+
+def spoken_in_the_language(dai, check):
+    dai.ok("script.eval", code="game.language('de'); kit.say('@hello')")
+    dai.ok("sim.step", ticks=1)
+    names = [event["a"] for event in dai.ok("state.events", kind="audio")["events"]]
+    check(names[-1:] == ["hello_de"], "a spoken line has the recording of the language: %s" % names)
+
+
+def menu_checks(dai, check, out_dir):
+    project = os.path.join(out_dir, "Menu")
+    build(dai, project)
+    dai.ok("sim.start", project=project)
+    title_then_play(dai, check)
+    pause_and_settings(dai, check)
+    leave_and_continue(dai, check)
+    spoken_in_the_language(dai, check)
+    check(dai.ok("state.errors")["errors"] == [], "no script errors in the menu")
+    dai.ok("sim.stop")

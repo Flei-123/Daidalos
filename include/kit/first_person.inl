@@ -22,6 +22,7 @@ R"JS(
         var o = kit.options(opts, { camera: null, speed: 3.2, run: 1.7, sneak: 0.45, jump: 0, eyes: 1.1, duck: 0.4,
                                     sensitivity: 0.0025, maxPitch: 1.4 });
         var me = heads[+n] || (heads[+n] = { yaw: heading(n), pitch: 0, height: o.eyes });
+        o.sensitivity *= kit.setting("mouse", 1);
         me.yaw -= input.mouseDX() * o.sensitivity;
         me.pitch = kit.clamp(me.pitch - input.mouseDY() * o.sensitivity, -o.maxPitch, o.maxPitch);
         var held = kit.carried(n);

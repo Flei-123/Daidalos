@@ -71,6 +71,16 @@ void bind_store(dai_script *s) {
     dai_script_bind_store(s, &host);
 }
 
+bool store_put(const std::string &key, const std::string &value) {
+    return store_write(key.c_str(), value.data(), value.size(), nullptr) != 0;
+}
+
+std::string store_take(const std::string &key) {
+    const auto values = read_store(state().save_dir);
+    const auto found = values.find(key);
+    return found == values.end() ? std::string() : found->second;
+}
+
 std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory) {
     std::map<std::string, std::string> kept;
     for (const auto &entry : memory)

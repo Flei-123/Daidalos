@@ -373,7 +373,19 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
         burst: function (preset, x, y, z) { call("burst", preset, x, y, z); },
         tick: function () { return call("tick"); },
-        over: function () { return call("over") === 1; }
+        over: function () { return call("over") === 1; },
+        // While paused only paused() of behaviours runs. Answers whether it stands still now.
+        pause: function (on) { return call("pause", "", on === false ? 0 : 1) === 1; },
+        paused: function () { return call("paused") === 1; },
+        pauseAsked: function () { return call("pauseAsked") === 1; },
+        quit: function () { call("quit"); },
+        // The run (inventory, flags, checkpoint) as one value on the disk, and back.
+        keep: function (slot) { return call("keep", slot) === 1; },
+        recall: function (slot) { return call("recall", slot) === 1; },
+        forget: function () { call("forget"); },
+        language: function (code) { call("language", code); },
+        volume: function (what, gain) { call("volume", what, gain); },
+        fullscreen: function (on) { call("fullscreen", "", on ? 1 : 0); }
     };
 })();
 )JS"
@@ -397,7 +409,9 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/tunes.inl"
 #include "kit/story.inl"
 #include "kit/feel.inl"
+#include "kit/settings.inl"
 #include "kit/menu.inl"
+#include "kit/game_menu.inl"
 ;
 
 #endif /* DAI_PRELUDE_H */

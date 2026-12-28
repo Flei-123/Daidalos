@@ -204,6 +204,16 @@ bool handle_escape(dai_window *win, bool *was_down) {
     return true;
 }
 
+// A game with a menu of its own (paused() in a behaviour) keeps the mouse. Whoever leaves the window
+// finds the menu open, and any click into the picture takes the mouse again.
+void keep_mouse(dai_window *win) {
+    if (dai_window_mouse_captured(win)) return;
+    daigame::ask_to_pause();
+    uint32_t buttons = 0;
+    dai_window_mouse(win, nullptr, nullptr, &buttons);
+    if (buttons) dai_window_mouse_capture(win, 1);
+}
+
 void run_window(dai_window *win) {
     dai_renderer *r = daigame::renderer();
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
@@ -219,7 +229,9 @@ void run_window(dai_window *win) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         if (dt > 0.25) dt = 0.25;          // a dragged window is not a jump
-        if (!handle_escape(win, &escape_was_down)) break;
+        if (daigame::has_menu()) keep_mouse(win);
+        else if (!handle_escape(win, &escape_was_down)) break;
+        if (daigame::quit_asked()) break;
 
         const float alpha = daigame::advance(dt);
         uint32_t width = dai_render_width(r), height = dai_render_height(r);

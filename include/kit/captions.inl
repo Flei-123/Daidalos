@@ -33,6 +33,15 @@ R"JS(
         }
     };
 
+    // A line somebody speaks: its words and, where the string table names one under "<key>.sound",
+    // the recording in the player's language. `key` as "@voice.0".
+    kit.say = function (key, opts) {
+        var o = kit.options(opts, { at: null, seconds: 3, range: 20 });
+        if (o.at === null) audio.play(key + ".sound");
+        else { var p = kit.point(o.at); audio.play3d(key + ".sound", p[0], p[1], p[2]); }
+        kit.caption(key, o);
+    };
+
     // The one way to make a noise that counts: heard by the player (opts.play, an event of
     // the sound bank), by creatures (radius) and read by whoever plays without sound.
     kit.sound = function (n, opts) {

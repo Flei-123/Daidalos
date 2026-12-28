@@ -428,6 +428,21 @@ void dai_window_resize(dai_window *w, uint32_t width, uint32_t height) {
     XFlush(w->dpy);
 }
 
+void dai_window_fullscreen(dai_window *w, int on) {
+    if (!w || !w->dpy || !w->win) return;
+    // Asked of the window manager, which knows the screens and puts the window back afterwards.
+    XEvent e{};
+    e.xclient.type = ClientMessage;
+    e.xclient.window = w->win;
+    e.xclient.message_type = XInternAtom(w->dpy, "_NET_WM_STATE", False);
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = on ? 1 : 0;       // _NET_WM_STATE_ADD, _NET_WM_STATE_REMOVE
+    e.xclient.data.l[1] = (long)XInternAtom(w->dpy, "_NET_WM_STATE_FULLSCREEN", False);
+    e.xclient.data.l[3] = 1;                // asked by an application
+    XSendEvent(w->dpy, DefaultRootWindow(w->dpy), False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    XFlush(w->dpy);
+}
+
 void dai_window_tool_style(dai_window *w, int on) {
     if (!w || !w->dpy || !w->win) return;
     // _NET_WM_WINDOW_TYPE_UTILITY is the freedesktop way to say "this is a

@@ -21,6 +21,7 @@ from agent_first_person import first_person_checks
 from agent_gamepad import gamepad_checks
 from agent_history import history_checks
 from agent_kit import kit_checks
+from agent_menu import menu_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
@@ -375,6 +376,7 @@ def main():
         asset_library(dai, tmp)
         history_checks(dai, check, tmp)
         kit_checks(dai, check, tmp)
+        menu_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)

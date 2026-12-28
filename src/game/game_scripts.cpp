@@ -170,7 +170,7 @@ void start_scripts() {
     log("scripts: %u running", (unsigned)g.scripts.size());
 }
 
-void run_scripts(double dt) {
+void run_scripts(double dt, const char *hook) {
     State &g = state();
     const double time_ms = (double)run_tick() * 1000.0 /
                            (g.boot.tick_hz > 0 ? g.boot.tick_hz : 60);
@@ -183,9 +183,9 @@ void run_scripts(double dt) {
         dai_script_set_number(g.scripts[i].script, "dt", dt);
         g.gui_screen = DAI_INVALID_NODE;        // each begins on the player's screen
         dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
-        const dai_result called = dai_script_call(g.scripts[i].script, "frame", err, sizeof(err));
+        const dai_result called = dai_script_call(g.scripts[i].script, hook, err, sizeof(err));
         if (called != DAI_OK && called != DAI_ERR_NOT_FOUND && err[0])
-            record_script_error(g.scripts[i].path, "frame", err);
+            record_script_error(g.scripts[i].path, hook, err);
     }
 }
 

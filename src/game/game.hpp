@@ -35,6 +35,8 @@ struct Options {
     uint32_t seed = 1;
     // Keep a history of contacts and sounds for a test or an agent to read.
     bool record_events = false;
+    // False: game.pause() does nothing, for whoever plays by ticks.
+    bool pausable = true;
     // Game feel switches: "" or "on", "off", or e.g. "shake=off hitstop=off".
     std::string feel;
 };
@@ -101,6 +103,11 @@ float advance(double dt);
 // Exactly one tick: due recorded inputs, physics, behaviours. During a hit stop
 // the world stands still and the tick counter with it.
 void step();
+
+// A game that defines paused() has a menu of its own: escape and leaving are its business.
+bool has_menu();
+bool quit_asked();          // game.quit() was called
+void ask_to_pause();        // the window lost the player: kit.gameMenu opens
 
 Camera game_camera();       // the MainCamera node, or a framing of the scene
 Camera framing_camera();    // sees everything, whatever cameras exist

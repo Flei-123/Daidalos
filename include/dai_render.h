@@ -608,6 +608,8 @@ DAI_API void dai_window_source_rect(dai_window *w, int x, int y, int width, int 
 DAI_API int  dai_window_move(dai_window *w, int x, int y);
 DAI_API int  dai_window_position(dai_window *w, int *x, int *y);
 DAI_API void dai_window_resize(dai_window *w, uint32_t width, uint32_t height);
+/* The whole screen it is on, without a frame; off puts it back where it was. */
+DAI_API void dai_window_fullscreen(dai_window *w, int on);
 /* Borderless and always on top, the way a tool palette floats. */
 DAI_API void dai_window_tool_style(dai_window *w, int on);
 

@@ -18,7 +18,7 @@ so both behave the same.
   capture (formats: docs/SOUND.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
-  calls and saves, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
+  calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
   and who sees them (docs/SCREENS.md).

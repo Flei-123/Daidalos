@@ -33,6 +33,9 @@ void record(const char *kind, const std::string &name, const std::string &detail
 double audio_play(const char *event, const double *pos, double volume, double pitch, void *) {
     State &g = state();
     if (!event || !*event) return 0;
+    // "@key": the string table of the language names the sound, so a spoken line has one per tongue.
+    char named[sizeof(dai_audio_event::name)] = { 0 };
+    if (*event == '@') event = dai_strings_resolve(g.strings, event, named, sizeof(named));
     record("audio", event, "", volume > 0 ? volume : 1.0);
     if (!sounds()) return 0;
     dai_audio_event ev{};

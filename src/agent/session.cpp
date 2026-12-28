@@ -62,7 +62,7 @@ void stop_session() {
 }
 
 Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_t height,
-                     const std::string &feel) {
+                     const std::string &feel, bool pausable) {
     stop_session();
     if (dai_vfs_mount_dir(ref.project.c_str(), 0) != DAI_OK)
         return Result::fail(code::PROJECT, dai_vfs_last_error());
@@ -81,6 +81,7 @@ Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_
     options.seed = seed;
     options.record_events = true;
     options.feel = feel;
+    options.pausable = pausable;
     std::string error;
     bool started = daigame::start(options, &error);
     if (!started && error.rfind("renderer failed", 0) == 0) {

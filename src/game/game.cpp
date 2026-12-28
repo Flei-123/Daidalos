@@ -111,7 +111,7 @@ void after_physics(double dt) {
     auto mark = std::chrono::high_resolution_clock::now();
     if (g.options.record_events) record_contacts();
     g.gui_cmds.clear();
-    run_scripts(dt);
+    run_scripts(dt, "frame");
     update_touches();
     update_swarms(dt);
     g.times.scripts += since_ms(&mark);
@@ -257,7 +257,8 @@ float advance(double dt) {
         step();
     }
     if (g.run.accumulator >= step_dt) g.run.accumulator = 0;
-    return (float)(g.run.accumulator / step_dt);
+    // Between two ticks there is something to blend, during a pause there is not.
+    return g.run.paused ? 1.0f : (float)(g.run.accumulator / step_dt);
 }
 
 void step() {
@@ -266,6 +267,12 @@ void step() {
     auto mark = std::chrono::high_resolution_clock::now();
     update_audio(tick_seconds());       // also during a hit stop: music goes on
     g.times.audio += since_ms(&mark);
+    if (g.run.paused) {
+        g.gui_cmds.clear();
+        run_scripts(tick_seconds(), "paused");
+        handle_requests();
+        return;
+    }
     if (consume_freeze()) return;
     dai_step(g.world);
     g.times.physics += since_ms(&mark);

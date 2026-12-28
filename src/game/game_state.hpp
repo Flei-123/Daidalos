@@ -185,6 +185,8 @@ struct Run {
     double accumulator = 0;
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
+    bool paused = false;        // only paused() of behaviours runs, no tick passes
+    bool pause_asked = false;   // by the window, answered by game.pauseAsked()
     LandRun land;
     // Store keys that are not written to disk, see game_store.cpp.
     std::map<std::string, std::string> memory;
@@ -265,6 +267,7 @@ struct State {
     Timeline timeline;
     std::map<std::string, std::string> store_origin;    // script store when the run began
 
+    bool quit_asked = false;
     std::vector<ScriptError> errors;
     std::vector<Event> events;
     std::vector<Heard> heard;               // touch sounds of this run, with record_events
@@ -317,6 +320,9 @@ void fast_forward(uint64_t tick);
 std::map<std::string, std::string> read_store(const std::string &dir);
 void write_store(const std::string &dir, const std::map<std::string, std::string> &values);
 void bind_store(dai_script *s);
+// One value of the store, as a behaviour would write and read it.
+bool store_put(const std::string &key, const std::string &value);
+std::string store_take(const std::string &key);
 std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory);
 
 void parse_feel(const std::string &text);
@@ -340,7 +346,7 @@ void start_scene_audio();               // "play on start" sources
 void silence_audio();                   // the run ends, the bank stays
 
 void start_scripts();
-void run_scripts(double dt);
+void run_scripts(double dt, const char *hook);     // frame(), or paused() during a pause
 void stop_scripts();
 void record_script_error(const std::string &script, const char *phase,
                          const std::string &message);

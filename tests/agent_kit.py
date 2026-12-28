@@ -3,7 +3,7 @@ import math
 import os
 
 SCRIPTS = {
-    "hero.js": ('Hero', 'function frame() { if (kit.gameMenu("slot")) return; kit.walk(self, {speed: 4}); }'),
+    "hero.js": ('Hero', 'function frame() { kit.walk(self, {speed: 4}); }'),
     "dragon.js": ('Dragon', 'function frame() { kit.fly(self, {speed: 10}); }'),
     "eye.js": ('Camera', 'function frame() { kit.follow(self, scene.find("Hero"), {smooth: 0});\n'
               '                     store.set("scene-view", gui.size().join("x")); }'),
@@ -75,25 +75,6 @@ def chase_and_hit(dai, check, project):
     check(len(sounds) == 1, "kit.hit asks for its sound once: %s" % sounds)
 
 
-def menu(dai, check, project):
-    def press(key):
-        dai.ok("sim.step", ticks=1, hold=[key])
-        dai.ok("sim.step", ticks=1)
-
-    dai.ok("sim.start", project=project)
-    dai.ok("sim.step", ticks=30)
-    press("escape")
-    held = where(dai, "Hero")
-    dai.ok("sim.step", ticks=20, hold=["a"])
-    check(abs(where(dai, "Hero")[0] - held[0]) < 0.1, "no walking while the menu is open")
-    press("down")
-    press("enter")
-    check(dai.ok("script.eval", code="game.hasSave('slot')")["value"] is True, "the menu saves")
-    dai.ok("sim.step", ticks=20, hold=["d"])
-    check(where(dai, "Hero")[0] > 1, "walking again after the menu closed")
-    check(dai.ok("state.errors")["errors"] == [], "no script errors in the kit")
-
-
 def feel_picture(dai, check, project, out_dir):
     pictures = []
     for switch in ("on", "off"):
@@ -117,6 +98,5 @@ def kit_checks(dai, check, out_dir):
     flight(dai, check, project)
     walking_and_camera(dai, check, project)
     chase_and_hit(dai, check, project)
-    menu(dai, check, project)
     feel_picture(dai, check, project, out_dir)
     dai.ok("sim.stop")

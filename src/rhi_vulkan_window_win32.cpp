@@ -32,6 +32,8 @@ struct dai_window : Presenter {
     HWND hwnd = nullptr;
     bool open = true;
     bool resized = false;
+    WINDOWPLACEMENT windowed{};     // where it was before it filled the screen
+    LONG_PTR windowed_style = 0;    // 0: it does not fill the screen
 
     bool keys[256] = {};
     int mouse_x = 0, mouse_y = 0;
@@ -145,6 +147,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     // Virtual key codes are what the host gets here, mapped through the same
     // hash the other backends use, so dai_window_key_down stays one function.
     case WM_KEYDOWN: case WM_SYSKEYDOWN:
+        if (msg == WM_SYSKEYDOWN && wp == VK_F4) break;     // Windows makes a WM_CLOSE of it
         set_key(w, wp, true);
         // Escape is NOT quit. It cancels a menu, a rename, a drag - and an
         // editor that shuts down when you back out of a text field loses
@@ -712,6 +715,27 @@ void dai_window_resize(dai_window *w, uint32_t width, uint32_t height) {
     AdjustWindowRectEx(&rc, style, FALSE, ex);
     SetWindowPos(w->hwnd, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top,
                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void dai_window_fullscreen(dai_window *w, int on) {
+    if (!w || !w->hwnd || (on != 0) == (w->windowed_style != 0)) return;
+    if (!on) {
+        SetWindowLongPtrW(w->hwnd, GWL_STYLE, w->windowed_style);
+        SetWindowPlacement(w->hwnd, &w->windowed);
+        SetWindowPos(w->hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        w->windowed_style = 0;
+        return;
+    }
+    MONITORINFO screen{};
+    screen.cbSize = sizeof(screen);
+    w->windowed.length = sizeof(w->windowed);
+    if (!GetMonitorInfoW(MonitorFromWindow(w->hwnd, MONITOR_DEFAULTTONEAREST), &screen) ||
+        !GetWindowPlacement(w->hwnd, &w->windowed)) return;
+    w->windowed_style = GetWindowLongPtrW(w->hwnd, GWL_STYLE);
+    SetWindowLongPtrW(w->hwnd, GWL_STYLE, w->windowed_style & ~(LONG_PTR)WS_OVERLAPPEDWINDOW);
+    const RECT &r = screen.rcMonitor;
+    SetWindowPos(w->hwnd, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
 }
 
 void dai_window_tool_style(dai_window *w, int on) {

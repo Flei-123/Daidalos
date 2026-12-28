@@ -58,7 +58,7 @@ Result with_renderer(Opened &film, int width, int height, Result (*work)(Opened 
             film.ref.scene = shot.scene;
             break;
         }
-    Result result = start_session(film.ref, 1, (uint32_t)width, (uint32_t)height);
+    Result result = start_session(film.ref, 1, (uint32_t)width, (uint32_t)height, "", false);
     if (result.ok && !daigame::renderer()) result = Result::fail(code::RENDER, session().render_error);
     if (result.ok) result = work(film, args);
     stop_session();

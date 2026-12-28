@@ -249,6 +249,16 @@ dai_result dai_script_reload(dai_script *s, char *err, size_t err_len) {
     return dai_script_load(s, s->last_path.c_str(), err, err_len);
 }
 
+int dai_script_defines(dai_script *s, const char *fn) {
+    if (!s || !fn) return 0;
+    JSValue g = JS_GetGlobalObject(s->ctx);
+    JSValue f = JS_GetPropertyStr(s->ctx, g, fn);
+    const int defined = JS_IsFunction(s->ctx, f) ? 1 : 0;
+    JS_FreeValue(s->ctx, f);
+    JS_FreeValue(s->ctx, g);
+    return defined;
+}
+
 dai_result dai_script_call(dai_script *s, const char *fn, char *err, size_t err_len) {
     if (!s || !fn) return DAI_ERR_INVALID_ARG;
     JSValue g = JS_GetGlobalObject(s->ctx);

@@ -373,6 +373,8 @@ DAI_API dai_result dai_script_load(dai_script *s, const char *path, char *err, s
 DAI_API dai_result dai_script_reload(dai_script *s, char *err, size_t err_len);
 /* Calls a global function taking no arguments, e.g. the per frame draw(). */
 DAI_API dai_result dai_script_call(dai_script *s, const char *fn, char *err, size_t err_len);
+/* 1 when the script has a function of that name. */
+DAI_API int dai_script_defines(dai_script *s, const char *fn);
 
 /* How many times a script error has been swallowed - a HUD can show it. */
 DAI_API uint32_t dai_script_error_count(const dai_script *s);

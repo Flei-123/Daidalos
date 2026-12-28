@@ -56,6 +56,7 @@ void restart_fresh() {
 void fast_forward(uint64_t tick) {
     State &g = state();
     g.run.replaying = true;
+    g.run.paused = false;               // a pause has no ticks to go through
     while (run_tick() < tick) step();
     apply_due_inputs();
     g.run.replaying = false;

@@ -360,6 +360,12 @@ void dai_window_resize(dai_window *w, uint32_t width, uint32_t height) {
     w->pending_w = width; w->pending_h = height;
 }
 
+void dai_window_fullscreen(dai_window *w, int on) {
+    if (!w || !w->toplevel) return;
+    if (on) xdg_toplevel_set_fullscreen(w->toplevel, nullptr);
+    else xdg_toplevel_unset_fullscreen(w->toplevel);
+}
+
 void dai_window_tool_style(dai_window *w, int on) { (void)w; (void)on; }
 
 void dai_window_size(dai_window *w, uint32_t *width, uint32_t *height) {
