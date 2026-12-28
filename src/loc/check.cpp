@@ -34,7 +34,7 @@ void each_match(const std::string &line, const std::regex &pattern, const Found 
 }
 
 void scan_line(const std::string &line, const Place &place, Usage *usage, std::vector<Finding> *out) {
-    static const std::regex KEY(R"RE((?:["']|textstr\s+)@([A-Za-z][\w.\-]*))RE");
+    static const std::regex KEY(R"RE((?:["'=]|textstr\s+)@([A-Za-z][\w.\-]*))RE");
     static const std::regex SAID(R"RE(kit\.say\(\s*["']@([\w.\-]+)["'])RE");
     static const std::regex HARD(
         R"RE((?:\b(?:text|title|label|caption|hint|locked|open|close)\s*:\s*|kit\.(?:caption|note|say)\(\s*)(["'])([^"'@]*[A-Za-z]{2}[^"']*)\1)RE");

@@ -137,6 +137,7 @@ UiPicture lay_out_ui(dai_node screen, float w, float h) {
     std::string name;
     dai_node_desc r{};
     if (screen != DAI_INVALID_NODE && dai_doc_get(state().doc, screen, &r) == DAI_OK) name = r.name;
+    auto mark = std::chrono::high_resolution_clock::now();
     ui.context->set_view(name, w, h);
     // a still picture before the first tick: nothing but the scene's own HUD exists yet
     if (!ui.committed) ui_after_scripts(0);
@@ -145,6 +146,7 @@ UiPicture lay_out_ui(dai_node screen, float w, float h) {
         out.counts.push_back((uint32_t)b.vertices.size());
         out.textures.push_back((dai_texture)b.texture);
     }
+    state().times.ui_paint += since_ms(&mark);
     return out;
 }
 

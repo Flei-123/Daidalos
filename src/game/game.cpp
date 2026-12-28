@@ -19,13 +19,6 @@ State g_state;
 
 const uint32_t MAX_CONTACTS_PER_TICK = 256;
 
-double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
-    const auto now = std::chrono::high_resolution_clock::now();
-    const double ms = std::chrono::duration<double, std::milli>(now - *mark).count();
-    *mark = now;
-    return ms;
-}
-
 std::string pick_save_dir(const Options &o) {
     if (!o.save_dir.empty()) return o.save_dir;
     const char *env = std::getenv("DAI_SAVE_DIR");
@@ -113,7 +106,9 @@ void after_physics(double dt) {
     if (g.options.record_events) record_contacts();
     ui_before_scripts();
     run_scripts(dt, "frame");
+    g.times.scripts += since_ms(&mark);
     ui_after_scripts(dt);
+    g.times.ui += since_ms(&mark);
     update_touches();
     update_swarms(dt);
     g.times.scripts += since_ms(&mark);
@@ -273,7 +268,9 @@ void step() {
     if (g.run.paused) {
         ui_before_scripts();
         run_scripts(tick_seconds(), "paused");
+        g.times.scripts += since_ms(&mark);
         ui_after_scripts(tick_seconds());
+        g.times.ui += since_ms(&mark);
         handle_requests();
         return;
     }

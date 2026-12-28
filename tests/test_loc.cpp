@@ -55,14 +55,14 @@ static void test_check() {
     CheckInput input;
     input.tables["en"] = { { "a", "{n} left" }, { "lone", "x" }, { "hi.sound", "hi_en" } , { "hi", "Hi" } };
     input.tables["de"] = { { "a", "noch da" } };
-    input.sources = { { "s.js", "kit.say('@hi');\nui.text({ text: '@a' });\nkit.note('Plain words');\n" } };
+    input.sources = { { "s.js", "kit.say('@hi');\nui.text({ text: '@a' });\nkit.note('Plain words');\n" "// script door.js{locked=@lone}\n  script x.js{locked=@lone}\n" } };
     input.sound_banks = "{\"name\": \"hi_en\"}";
     const std::vector<Finding> found = check(input);
     CHECK(of_kind(found, "hardcoded") == 1, "hardcoded");
     CHECK(of_kind(found, "placeholders") == 1, "placeholders");
     CHECK(of_kind(found, "missing") > 0, "missing");
     CHECK(of_kind(found, "recording") > 0, "recording");
-    CHECK(of_kind(found, "unused") == 1, "unused: %d", of_kind(found, "unused"));
+    CHECK(of_kind(found, "unused") == 0, "unused: %d", of_kind(found, "unused"));
 }
 
 static void test_pseudo() {

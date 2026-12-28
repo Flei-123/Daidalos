@@ -5,17 +5,6 @@
 #include <chrono>
 
 namespace daigame {
-namespace {
-
-double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
-    const auto now = std::chrono::high_resolution_clock::now();
-    const double ms = std::chrono::duration<double, std::milli>(now - *mark).count();
-    *mark = now;
-    return ms;
-}
-
-}  // namespace
-
 bool open_renderer(std::string *error) {
     State &g = state();
     dai_render_desc desc{};

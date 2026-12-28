@@ -2,6 +2,8 @@ daidalos-strings 1
 lang de
 name Deutsch
 
+game.title Whistle Peak
+
 goal.gate       Der Park ist zu. Jemand muss einen Schlüssel für das Kassenhaus dagelassen haben.
 goal.lever      Öffne das Tor vom Kassenhaus aus.
 goal.lost       Die Hauptstraße. Das Fundbüro ist offen.

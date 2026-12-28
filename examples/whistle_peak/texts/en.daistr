@@ -2,6 +2,8 @@ daidalos-strings 1
 lang en
 name English
 
+game.title Whistle Peak
+
 goal.gate       The park is shut. Somebody must have left a key for the ticket booth.
 goal.lever      Open the gate from inside the booth.
 goal.lost       Main street. The lost property office is open.

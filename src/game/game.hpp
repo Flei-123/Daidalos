@@ -86,6 +86,8 @@ std::string written_bank(const std::string &project);
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0, render = 0;
+    double ui = 0;                      // layout of the UI per tick
+    double ui_paint = 0;                // its triangles, part of render
     uint64_t screen_pictures = 0;       // taken for screens in the scene, however many show each
 };
 

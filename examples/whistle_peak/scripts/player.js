@@ -1,5 +1,5 @@
 // The visitor. Everything it can do is in the kit; what it is after says chapter.js.
-var MENU = { title: "Whistle Peak", slot: "progress", start: "scenes/park.daidalos",
+var MENU = { title: "@game.title", slot: "progress", start: "scenes/park.daidalos",
              languages: [["de", "Deutsch"], ["en", "English"]], defaults: { language: "de" } };
 
 function init() { kit.arrive(self); }
