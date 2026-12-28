@@ -1,5 +1,7 @@
 #include "stage.hpp"
 
+#include "moment.hpp"
+
 #include "dai_effects.h"
 #include "dai_environment.h"
 #include "staging.hpp"
@@ -20,16 +22,6 @@ double tick_length() {
     return 1.0 / (hz > 0 ? hz : 60);
 }
 
-// The first node with an environment keeps its text for the tracks to edit.
-std::string environment_of(const std::vector<Binding> &bindings) {
-    for (const Binding &b : bindings) {
-        dai_node_desc r{};
-        if (b.kind == TargetKind::ENVIRONMENT && dai_doc_get(daigame::document(), b.node, &r) == DAI_OK)
-            return r.environment;
-    }
-    return "";
-}
-
 // A run nobody sees goes without particles: falling snow alone is most of its cost.
 class Unseen {
 public:
@@ -42,16 +34,6 @@ private:
 };
 
 }  // namespace
-
-bool node_place(const std::string &name, float out[3]) {
-    const dai_node node = dai_doc_find(daigame::document(), name.c_str());
-    dai_vec3 position{};
-    if (!node || !daigame::live_transform(node, &position, nullptr)) return false;
-    out[0] = position.x;
-    out[1] = position.y;
-    out[2] = position.z;
-    return true;
-}
 
 double Stage::simulated(double local) const {
     return std::max(0.0, shot_->warmup + local * shot_->speed);
@@ -143,48 +125,9 @@ void Stage::sample_trail(const std::vector<daigame::Heard> &heard) {
         trail_.sample({ at[0], at[1], at[2] }, heard, ticks_ * tick_length());
 }
 
-// A change to the document (a new asset above all) may rebuild a node from it and
-// drop the pose it has in the running game. So everything else is written and
-// synced first, transforms are laid on afterwards.
-void Stage::write_properties(double local, bool transforms) {
-    for (const Binding &b : bindings_) {
-        if (b.kind != TargetKind::PROPERTY || (!b.track && b.pulses.empty())) continue;
-        if ((b.name.rfind("transform.", 0) == 0) != transforms) continue;
-        if (b.word_valued) {
-            daigame::write_property_word(b.node, b.name, b.word(local));
-            continue;
-        }
-        std::vector<float> v = b.numbers(local, node_place);
-        v.resize(3, 0.0f);
-        daigame::write_property(b.node, b.name, v.data());
-    }
-}
-
 // Writes everything that is not the camera or an effect into the running game.
 void Stage::apply(double local) {
-    daigame::clear_poses();
-    write_properties(local, false);
-    daigame::show_changes();
-    write_properties(local, true);
-    for (const Binding &b : bindings_) {
-        if (b.kind != TargetKind::CLIP) continue;
-        float seconds = (float)simulated(local);
-        for (const Binding &other : bindings_) {
-            if (other.node != b.node) continue;
-            if (other.kind == TargetKind::CLIP_SPEED) seconds *= other.numbers(local, node_place)[0];
-        }
-        for (const Binding &other : bindings_)
-            if (other.node == b.node && other.kind == TargetKind::CLIP_TIME) seconds = other.numbers(local, node_place)[0];
-        daigame::set_pose(b.node, b.word(local), seconds);
-    }
-    // last, so that it aims from where the node has just been put
-    for (const Binding &b : bindings_) {
-        if (b.kind != TargetKind::AIM || !b.track) continue;
-        const std::vector<float> point = b.numbers(local, node_place);
-        daigame::aim_node(b.node, point.data());
-    }
-    write_environment(local);
-    daigame::show_changes();
+    apply_bindings(bindings_, environment_, local, simulated(local));
     daigame::set_viewer(view_at(local).camera.eye);
 }
 

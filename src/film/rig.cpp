@@ -105,6 +105,42 @@ void follow_move(const Values &values, const Follow &follow, float aspect, daiga
     if (!follow.others.empty()) keep_in_picture(follow, aspect, camera);
 }
 
+dai_vec3 rotated(const dai_quat &q, const dai_vec3 &v) {
+    const dai_vec3 t{ 2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x) };
+    return { v.x + q.w * t.x + q.y * t.z - q.z * t.y, v.y + q.w * t.y + q.z * t.x - q.x * t.z,
+             v.z + q.w * t.z + q.x * t.y - q.y * t.x };
+}
+
+// Degrees a tilting node turns the picture around the view axis.
+float tilt_of(const dai_quat &q, const daigame::Camera &camera) {
+    const dai_vec3 f{ camera.look.x - camera.eye.x, camera.look.y - camera.eye.y, camera.look.z - camera.eye.z };
+    const dai_vec3 up = rotated(q, dai_vec3{ 0, 1, 0 });
+    dai_vec3 right{ -f.z, 0, f.x };     // f x (0,1,0)
+    const float flat = std::hypot(right.x, right.z), length = std::sqrt(f.x * f.x + f.y * f.y + f.z * f.z);
+    if (flat < 1e-5f || length < 1e-5f) return 0;
+    right.x /= flat;
+    right.z /= flat;
+    const dai_vec3 level{ (right.y * f.z - right.z * f.y) / length, (right.z * f.x - right.x * f.z) / length,
+                          (right.x * f.y - right.y * f.x) / length };
+    const float across = up.x * right.x + up.z * right.z;
+    const float along = up.x * level.x + up.y * level.y + up.z * level.z;
+    return std::atan2(across, along) * 180 / PI;
+}
+
+// cam.space: eye and target are places in that node's own frame, so the camera
+// rides a boat or a lift with it.
+void carry(const std::string &node_name, daigame::Camera *camera) {
+    const dai_node node = dai_doc_find(daigame::document(), node_name.c_str());
+    dai_vec3 position{};
+    dai_quat q{ 0, 0, 0, 1 };
+    if (!node || !daigame::live_transform(node, &position, &q)) return;
+    for (dai_vec3 *point : { &camera->eye, &camera->look }) {
+        const dai_vec3 r = rotated(q, *point);
+        *point = dai_vec3{ position.x + r.x, position.y + r.y, position.z + r.z };
+    }
+    camera->roll += tilt_of(q, *camera);
+}
+
 }  // namespace
 
 std::string camera_word(const std::vector<Binding> &bindings, const char *name, double time) {
@@ -139,6 +175,8 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
         camera.look = dai_vec3{ camera.look.x + b.x * shake * 1.5f, camera.look.y + b.y * shake * 1.5f,
                                 camera.look.z + b.z * shake * 1.5f };
     }
+    const std::string space = camera_word(bindings, "space", time);
+    if (!space.empty()) carry(space, &camera);
     const Binding *focus = camera_value(bindings, "focus");
     view.focus_named = focus != nullptr;
     if (focus) view.focus = focus_metres(*focus, time, camera.eye, place);

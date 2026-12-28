@@ -815,6 +815,7 @@ typedef struct dai_postfx {
     float grain;              /* 0..1, noise amplitude. typical 0.04 */
     float aberration;         /* 0..~0.01, radial channel split at the corners */
     float scanlines;          /* 0..1, darkening of every second row. typical 0.1 */
+    float lids;               /* 0..1, eyelids closed over the picture, 1 = black */
 
     /* Colour grade, all changes with 0 = none; see dai_effects. */
     float gamma, lift, contrast, saturation, warmth, tint;

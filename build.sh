@@ -420,7 +420,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scatter_rules,sky_stops}.cpp \
     src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
-    src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size}.cpp \
+    src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
     src/film/title/parse_title.cpp -o build/test_film
 # Titles: layout, painting and what film.check says about them.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_titles.cpp \

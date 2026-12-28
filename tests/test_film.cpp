@@ -3,6 +3,7 @@
 //
 //   ./build/test_film
 
+#include "blink.hpp"
 #include "curve.hpp"
 #include "parse.hpp"
 #include "pixels.hpp"
@@ -318,6 +319,26 @@ void test_display_size() {
 
 }  // namespace
 
+// The options a sequence in the running game uses, and the eyelids of a blink.
+void test_sequence_options() {
+    Film film;
+    std::string error;
+    const char *text = "scene scenes/a.daidalos\n"
+                       "shot a 0 4 from_player=1\n"
+                       "  cam.space Boat\n"
+                       "shot b 4 8 blink=1 to_player=2\n"
+                       "shot c 8 12 blink=2 tired=1\n";
+    CHECK(parse_film(text, &film, &error), "sequence options parse: %s", error.c_str());
+    CHECK(near(film.shots[0].from_player, 1) && near(film.shots[1].to_player, 2), "handover times");
+    CHECK(film.shots[2].tired && !film.shots[1].tired, "a tired blink");
+    CHECK(lids_at(film, 2) == 0 && lids_at(film, 4) == 1 && lids_at(film, 8) == 1, "shut at the cuts");
+    CHECK(lids_at(film, 3.6) > 0 && lids_at(film, 3.6) < 1 && lids_at(film, 4.6) == 0, "closes and opens");
+    // the tired eyes sink again after half opening
+    CHECK(lids_at(film, 8.65) > lids_at(film, 8.45), "a heavy blink sags");
+    CHECK(!parse_film("scene s\nshot a 0 1\nshot b 1 2 blink=3\n", &film, &error) &&
+          error.find("blink") != std::string::npos, "a blink longer than its shots");
+}
+
 int main() {
     test_times();
     test_parse();
@@ -332,6 +353,7 @@ int main() {
     test_pixels();
     test_videos();
     test_display_size();
+    test_sequence_options();
     std::printf("film: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

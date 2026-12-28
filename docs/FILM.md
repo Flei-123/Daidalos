@@ -71,6 +71,7 @@ run over the whole film.
 | `<node>.aim` | a point or `@Node`: turns a lamp (the front of any node) to it |
 | `<node>.anim` | a clip of a skinned model (`flap`); `anim_speed`, or `anim_time` to key its seconds |
 | `cam.eye/target` | position and look-at |
+| `cam.space` | a node whose frame eye and target are in ("In the game") |
 | `cam.lens` / `cam.fov` | focal length in mm (full frame) / vertical degrees |
 | `cam.focus` | metres or `@Node`: that is sharp, the rest blurs; 0 = all sharp. Without it the camera focuses on its subject, see "Look" |
 | `cam.orbit/angle/radius/height` | circle around a point |
@@ -105,6 +106,44 @@ bank (or `bank <file>`).
 
 **Studio light**: area lamps (docs/LIGHTING.md) and `effects quality=ultra reflection_rays=4`. Metal and gloss
 live off what they mirror: a large lamp out of the picture, its edge moving over the product.
+
+## In the game
+
+The same file plays inside the running game, on the scene as it stands:
+
+```js
+function init()  { kit.cutscene.play("film/arrival.film", { skip: "space", hold: 1 }); }
+function frame() {
+    kit.cutscene.update({ player: self });          // captions, sounds, skip bar
+    kit.firstPerson(self, { camera: scene.find("Eyes") });
+    kit.captions(scene.find("Eyes"));
+}
+```
+
+While it plays, behaviours read no key, mouse or pad. `say` lines become captions
+(`say 1 3 @voice.anna` also speaks, `kit.say`), `sound` lines play from the sound
+bank, tracks write into the running scene, `fx.*` and `effects` apply except
+`quality=` and `antialias=`. Ignored in the game: `scene`, `size`, `speed=`,
+`warmup=`, `dissolve=`, fades, `music`, `video`, `footage`, title styles and the
+default look. The `scene` line is still needed to render the file as a film;
+the renderer in turn ignores `from_player=` and `to_player=`.
+
+The sequence is counted in ticks: a save, a replay and a rewind arrive at the
+same state. Holding the skip key fast forwards it behind shut eyes, so nothing
+is left out. `kit.cutscene.status()` answers `{playing, done, time, length,
+shot, held, skipping}`, `kit.cutscene.view()` where the picture looks from.
+
+| Shot option | |
+|---|---|
+| `blink=<s>` | the cut into this shot is a blink: lids close before it, open after it |
+| `tired=1` | heavy lids that fall late, open halfway, sag and open again |
+| `from_player=<s>` | ease from the player's view into the shot's |
+| `to_player=<s>` | ease, at the end of the shot, back into the player's view: no jump |
+
+`cam.space <node>` reads `cam.eye` and `cam.target` in that node's frame (give
+plain numbers, not `@Node`), so the camera rides a boat and tilts with it.
+The eyelids are the effect `fx.lids` (0..1), usable as a track of its own.
+Example: `examples/arrival`.
 
 ## Cameras that follow
 

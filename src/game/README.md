@@ -18,6 +18,8 @@ so both behave the same.
   capture (formats: docs/SOUND.md).
 - `game_lamp_groups.cpp` dims the lamp groups of the baked light, `game_eyes.cpp`
   adapts the exposure (`kit.eyes`), `power/` is the power grid (docs/POWER.md).
+- `game_cutscene.cpp` hooks a sequence of `src/film/live/` into tick, camera and
+  input, `cutscene_calls.cpp` is `kit.cutscene`. Test: `tests/agent_cutscene.py`.
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes

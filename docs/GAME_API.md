@@ -108,6 +108,9 @@ function frame() {
 }
 ```
 
+`kit.cutscene.play(file, {skip, hold})`, `.update({player})`, `.stop()`, `.status()` play a
+film file in the running game (docs/FILM.md "In the game").
+
 Mouse or right stick looks, W goes where it looks, shift runs, C ducks. `eyes` (1.1) and
 `duck` (0.4) are the height of the camera above the body's origin. The body keeps its
 size, so make it no higher than a ducked player: 0.5 x 0.9 x 0.5 m passes under anything

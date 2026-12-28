@@ -1,0 +1,132 @@
+#include "moment.hpp"
+
+#include "staging.hpp"
+
+#include <cstdio>
+#include <sstream>
+
+namespace daifilm {
+namespace {
+
+std::string number_text(const std::vector<float> &v) {
+    std::string out;
+    char part[32];
+    for (float n : v) {
+        std::snprintf(part, sizeof(part), "%s%.6g", out.empty() ? "" : ",", n);
+        out += part;
+    }
+    return out;
+}
+
+std::string value_text(const Binding &b, double local) {
+    return b.word_valued ? b.word(local) : number_text(b.numbers(local, node_place));
+}
+
+// The pairs of `text` without those of `keys`.
+std::string without(const std::string &text, const std::vector<std::string> &keys) {
+    std::istringstream in(text);
+    std::string pair, out;
+    while (in >> pair) {
+        bool named = false;
+        for (const std::string &key : keys) named |= pair.compare(0, key.size() + 1, key + "=") == 0;
+        if (!named) out += (out.empty() ? "" : " ") + pair;
+    }
+    return out;
+}
+
+void write_environment(const std::vector<Binding> &bindings, const std::string &environment, double local) {
+    std::vector<std::string> keys;
+    std::string pairs;
+    dai_node node = DAI_INVALID_NODE;
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::ENVIRONMENT) continue;
+        const std::string value = value_text(b, local);
+        node = b.node;
+        keys.push_back(b.name);
+        if (!value.empty()) pairs += " " + b.name + "=" + value;
+    }
+    if (node) daigame::write_property_word(node, "environment", without(environment, keys) + pairs);
+}
+
+// A change to the document (a new asset above all) may rebuild a node from it and
+// drop the pose it has in the running game. So everything else is written and
+// synced first, transforms are laid on afterwards.
+void write_properties(const std::vector<Binding> &bindings, double local, bool transforms) {
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::PROPERTY || (!b.track && b.pulses.empty())) continue;
+        if ((b.name.rfind("transform.", 0) == 0) != transforms) continue;
+        if (b.word_valued) {
+            daigame::write_property_word(b.node, b.name, b.word(local));
+            continue;
+        }
+        std::vector<float> v = b.numbers(local, node_place);
+        v.resize(3, 0.0f);
+        daigame::write_property(b.node, b.name, v.data());
+    }
+}
+
+void write_clips(const std::vector<Binding> &bindings, double local, double simulated) {
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::CLIP) continue;
+        float seconds = (float)simulated;
+        for (const Binding &other : bindings)
+            if (other.node == b.node && other.kind == TargetKind::CLIP_SPEED)
+                seconds *= other.numbers(local, node_place)[0];
+        for (const Binding &other : bindings)
+            if (other.node == b.node && other.kind == TargetKind::CLIP_TIME)
+                seconds = other.numbers(local, node_place)[0];
+        daigame::set_pose(b.node, b.word(local), seconds);
+    }
+}
+
+}  // namespace
+
+bool node_place(const std::string &name, float out[3]) {
+    const dai_node node = dai_doc_find(daigame::document(), name.c_str());
+    dai_vec3 position{};
+    if (!node || !daigame::live_transform(node, &position, nullptr)) return false;
+    out[0] = position.x;
+    out[1] = position.y;
+    out[2] = position.z;
+    return true;
+}
+
+std::string environment_of(const std::vector<Binding> &bindings) {
+    for (const Binding &b : bindings) {
+        dai_node_desc r{};
+        if (b.kind == TargetKind::ENVIRONMENT && dai_doc_get(daigame::document(), b.node, &r) == DAI_OK)
+            return r.environment;
+    }
+    return "";
+}
+
+void apply_bindings(const std::vector<Binding> &bindings, const std::string &environment, double local,
+                    double simulated) {
+    daigame::clear_poses();
+    write_properties(bindings, local, false);
+    daigame::show_changes();
+    write_properties(bindings, local, true);
+    write_clips(bindings, local, simulated);
+    // last, so that it aims from where the node has just been put
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::AIM || !b.track) continue;
+        const std::vector<float> point = b.numbers(local, node_place);
+        daigame::aim_node(b.node, point.data());
+    }
+    write_environment(bindings, environment, local);
+    daigame::show_changes();
+}
+
+std::string effect_values(const std::vector<Binding> &bindings, double local) {
+    std::string text;
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::EFFECT) continue;
+        const bool word = b.track && b.track->keys[0].value.numbers.empty();
+        const std::vector<float> v = word ? std::vector<float>() : b.numbers(local, node_place);
+        if (!word && v.empty()) continue;
+        text += " " + b.name + "=" + (word ? b.word(local) : number_text(v));
+    }
+    return text;
+}
+
+}  // namespace daifilm

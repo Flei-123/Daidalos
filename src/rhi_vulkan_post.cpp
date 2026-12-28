@@ -146,6 +146,7 @@ VkImage vk_post_record(dai_renderer *r) {
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 
     PostPush c{};
+    c.p0[0] = fx.lids;
     c.p0[1] = fx.vignette;
     c.p0[2] = fx.grain;
     c.p0[3] = fx.aberration;

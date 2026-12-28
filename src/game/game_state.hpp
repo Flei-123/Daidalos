@@ -9,6 +9,7 @@
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
 #include "power/game_power.hpp"
+#include "game_cutscene.hpp"
 #include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
 #include "swarm/swarm_steer.hpp"
@@ -34,6 +35,11 @@
 
 namespace daigame {
 
+// The MainCamera node's view, whatever a sequence shows.
+Camera node_camera();
+// A key or its pad button as behaviours read it, also while a sequence holds the input.
+bool script_key_down(const char *name);
+
 struct GuiCmd {
     int kind;                       // 0 text, 1 rect, 2 image
     float x, y, w, h, size;
@@ -52,6 +58,7 @@ struct UiPicture {
 // Who asked for which render effects, see game_effects.cpp.
 struct EffectLayers {
     std::map<std::string, std::string> script;      // fx.set(), by field
+    std::string sequence;       // the sequence playing now; `host` wins over it
     std::string host;
     std::string applied;        // what the renderer was last told
     dai_effects resolved{};     // the text above, parsed: the look for the post chain
@@ -199,6 +206,7 @@ struct Run {
     std::map<dai_node, WornSwarm> swarms;
     PowerRun power;
     EyesRun eyes;
+    CutsceneRun cutscene;
 };
 
 struct Feel {

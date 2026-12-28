@@ -26,7 +26,7 @@ bool held(const char *name) {
 }
 
 static int sp_key(const char *name, void *) {
-    return held(name) || held(pad_alias(name)) ? 1 : 0;
+    return !cutscene_holds_input() && script_key_down(name) ? 1 : 0;
 }
 
 static int sp_get_vel(double id, double *xyz, void *) {
@@ -69,6 +69,12 @@ static int sp_grounded(double id, void *) {
 const double PAD_LOOK_PIXELS = 12.0;
 
 static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
+    if (cutscene_holds_input()) {
+        if (dx) *dx = 0;
+        if (dy) *dy = 0;
+        if (buttons) *buttons = 0;
+        return;
+    }
     if (dx) *dx = state().input.mouse_dx + state().input.pad.axes[PAD_RX] * PAD_LOOK_PIXELS;
     if (dy) *dy = state().input.mouse_dy + state().input.pad.axes[PAD_RY] * PAD_LOOK_PIXELS;
     if (buttons) *buttons = state().input.mouse_buttons;
@@ -79,6 +85,8 @@ static dai_script_play_host g_play_host = {
 };
 
 }  // namespace
+
+bool script_key_down(const char *name) { return held(name) || held(pad_alias(name)); }
 
 const dai_script_play_host *play_host() { return &g_play_host; }
 

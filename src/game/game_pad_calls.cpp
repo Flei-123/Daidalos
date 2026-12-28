@@ -6,7 +6,7 @@ namespace daigame {
 namespace {
 
 void pad_state(const CallArgs &, std::vector<double> *out) {
-    const PadState &pad = state().input.pad;
+    const PadState pad = cutscene_holds_input() ? PadState{} : state().input.pad;
     out->push_back(pad.connected ? 1 : 0);
     for (float v : pad.axes) out->push_back(v);
 }

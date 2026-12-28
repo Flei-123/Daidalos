@@ -17,6 +17,7 @@ void *g_sink_user = nullptr;
 State g_state;
 
 const uint32_t MAX_CONTACTS_PER_TICK = 256;
+const int SKIP_TICKS_PER_FRAME = 30;
 
 double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
     const auto now = std::chrono::high_resolution_clock::now();
@@ -203,6 +204,7 @@ void unload_run() {
     g.fx_on = false;
     g.flash_decay = 0;
     g.effects.script.clear();
+    g.effects.sequence.clear();
     g.effects.applied.clear();
     g.effects.resolved = dai_effects{};
     g.poses.clear();
@@ -259,6 +261,12 @@ float advance(double dt) {
         step();
     }
     if (g.run.accumulator >= step_dt) g.run.accumulator = 0;
+    // A skip is time run fast, not left out: the state is the watched one.
+    for (int n = 0; cutscene_hurry() && n < SKIP_TICKS_PER_FRAME; ++n) {
+        g.run.replaying = true;         // unheard
+        step();
+        g.run.replaying = false;
+    }
     // Between two ticks there is something to blend, during a pause there is not.
     return g.run.paused ? 1.0f : (float)(g.run.accumulator / step_dt);
 }
@@ -276,9 +284,11 @@ void step() {
         return;
     }
     if (consume_freeze()) return;
+    cutscene_before_tick();
     dai_step(g.world);
     g.times.physics += since_ms(&mark);
     after_physics(tick_seconds());
+    cutscene_after_tick();
     handle_requests();
 }
 

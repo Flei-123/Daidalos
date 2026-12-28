@@ -1,5 +1,7 @@
 # src/film
 
+Shipped with every game: the runtime plays sequences with the same parser.
+
 A film from one text file (format and craft: docs/FILM.md), rendered by the
 running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 (`film.info`, `.render`, `.sheet`, `.check`).
@@ -7,6 +9,9 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 | File | |
 |---|---|
 | `film.hpp` | the film as data |
+| `moment.cpp` | what a shot writes into the scene at a moment, for the renderer and the game |
+| `blink.cpp` | the eyelids of `blink=` cuts |
+| `live/` | the same film played inside the running game |
 | `parse*.cpp`, `words.cpp`, `time_value.cpp` | the file format; new statements go into the table in `parse.cpp` |
 | `track.hpp` | a value that changes over time, for tracks and title options |
 | `curve.cpp` | keys, easing, pulses |

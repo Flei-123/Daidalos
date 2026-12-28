@@ -171,8 +171,8 @@ UiPicture lay_out_ui(dai_node screen, float w, float h) {
     return copy_of(g.ui);
 }
 
+// An empty picture is sent too: the renderer keeps the last one until it is told.
 void draw_ui(const UiPicture &ui) {
-    if (ui.counts.empty()) return;
     dai_render_ui(state().renderer, ui.vertices.data(), (uint32_t)ui.vertices.size(), ui.counts.data(),
                   ui.textures.data(), (uint32_t)ui.counts.size());
 }
