@@ -1,6 +1,9 @@
 """Flat mirrors (docs/MIRRORS.md): the scene from the other side of the glass, live, at any
 quality, with what the player's camera does not see of itself."""
+import json
 import os
+
+from agent_models import FLAPPER
 
 VIEW = dict(eye=[0, 1, 3], target=[0, 1, 0], width=320, height=180, effects="quality=low")
 MIRROR = {"screen.enabled": 1, "screen.mirror": 1, "screen.height": 256}
@@ -61,6 +64,19 @@ def mirror_checks(dai, check, tmp, png_samples):
     dai.ok("scene.set", node="Body", props={"transform.position": [0, 1, 7]}, **scene)
     check(shot("no-body-2", eye=[0, 1, 4.5], target=[0, 1, 9])(0.5) == straight, "the camera looks at it and sees nothing")
     dai.ok("scene.set", node="Body", props={"transform.position": [0, 1, 40]}, **scene)
+
+    # the same for one that moves its limbs
+    with open(os.path.join(project, "flapper.json"), "w") as f:
+        json.dump(FLAPPER, f)
+    dai.ok("model.build", recipe=os.path.join(project, "flapper.json"), out=os.path.join(project, "assets", "flapper.glb"))
+    dai.ok("scene.add", name="Flapper", size=[1, 1, 1], position=[0, 0.4, 7],
+           props={"node.asset": "flapper.glb", "rigidbody.enabled": 0}, **scene)
+    dai.ok("script.write", path="flap.js", source='function frame() { kit.clip(self, "flap"); }', attach="Flapper", **scene)
+    away = dict(eye=[0, 1, 4.5], target=[0, 1, 9], ticks=3)
+    check(shot("limbs", **away)(0.5) != straight, "a moving model stands there")
+    dai.ok("scene.set", node="Flapper", props={"renderer.unseenByPlayer": 1}, **scene)
+    check(shot("no-limbs", **away)(0.5) == straight, "a moving model is left out as well")
+    dai.ok("scene.remove", node="Flapper", **scene)
 
     # the glass of a model, found by its material whatever its picture coordinates are
     with open(os.path.join(project, "pane.json"), "w") as f:
