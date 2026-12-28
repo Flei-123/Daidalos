@@ -19,6 +19,8 @@ so both behave the same.
   `game_voice.cpp` the `voice.*` calls (synthesised lines);
   `game_sound_scene.cpp` sounds in the world: following nodes, walls, reverb
   zones (formats: docs/SOUND.md, gate: tests/agent_sound_events.py).
+- `game_ride.cpp` + `ride/` riders on moving floors, `game_float.cpp` + `float/` floating
+  nodes (docs/MOVING.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes

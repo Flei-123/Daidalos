@@ -29,6 +29,19 @@ R"JS(
         return found ? MATTERS[found[0]] : "";
     }
 
-    globalThis.physics = { raycast: raycast, matter: matter };
+    // Radians the floor under a node has turned it since last asked: add it to a
+    // heading a script keeps itself (the body is turned already).
+    function groundTurn(n) {
+        var found = list("groundTurn", "", Number(n));
+        return found ? found[0] : 0;
+    }
+
+    // What stands on a node right now: how many, and their walking speed summed.
+    function load(n) {
+        var found = list("load", "", Number(n));
+        return found ? { count: found[0], speed: found[1] } : { count: 0, speed: 0 };
+    }
+
+    globalThis.physics = { raycast: raycast, matter: matter, groundTurn: groundTurn, load: load };
 })();
 )JS"

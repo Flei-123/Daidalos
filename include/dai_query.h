@@ -15,6 +15,18 @@ typedef struct dai_ray_filter {
     int skip_sensors;           /* 1: triggers do not stop the ray */
 } dai_ray_filter;
 
+/* What a body is, as far as standing on it or riding with it is concerned. */
+typedef struct dai_body_info {
+    dai_vec3 half_extent;       /* of the box around the shape, about the body origin */
+    float round_radius;         /* of a round underside (capsule, sphere), else 0 */
+    int      motion;            /* dai_motion */
+    uint32_t frozen;            /* dai_freeze mask */
+    int      sensor;
+} dai_body_info;
+
+/* 1 = filled. */
+DAI_API int dai_body_get_info(dai_world *w, dai_body b, dai_body_info *out);
+
 /* The nearest hit that passes `filter` (null = everything, like dai_raycast). */
 DAI_API int dai_raycast_filtered(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance,
                                  const dai_ray_filter *filter, dai_ray_hit *out);

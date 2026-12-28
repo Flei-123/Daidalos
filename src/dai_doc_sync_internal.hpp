@@ -23,6 +23,13 @@ struct Live {
     dai_vehicle_desc vehicle_desc{};                  // what it was built from
 };
 
+// A solid body below a moving one, in the carrier body's frame.
+struct Part {
+    dai_body body, carrier;
+    dai_vec3 position;
+    dai_quat rotation;
+};
+
 }  // namespace daisync
 
 struct dai_doc_sync {
@@ -34,6 +41,7 @@ struct dai_doc_sync {
     std::unordered_map<dai_node, daisync::Live> live;
     std::unordered_map<dai_entity, dai_node> by_entity;
     std::unordered_map<dai_body, dai_node>   by_body;
+    std::vector<daisync::Part> parts;
     bool zero_velocities = false;
 };
 
@@ -57,7 +65,14 @@ inline BodyFrame body_frame(const dai_doc_sync *s, dai_node n, const dai_node_de
     return { { position.x + offset.x, position.y + offset.y, position.z + offset.z }, daimath::conjugate(rotation) };
 }
 
-// Lets body-less nodes ride on the moving body above them.
+// Whether physics never moves the body of this node.
+inline bool is_fixed(const dai_node_desc &r) {
+    return r.motion == DAI_STATIC || r.no_rigidbody || (r.disabled_comps & DAI_COMP_RIGIDBODY);
+}
+
+uint32_t collision_group(const dai_doc_sync *s, dai_node n, const dai_node_desc &r);
+
+// Lets body-less nodes and solid parts ride on the moving body above them.
 void sync_followers(dai_doc_sync *s);
 
 // Builds, rebuilds and removes the vehicles of the document's chassis nodes and

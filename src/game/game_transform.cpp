@@ -77,12 +77,14 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
         dai_doc_commit(state().doc);
         return;
     }
-    // A node with children is a pivot: writing only its body would leave the
-    // children standing where they were, because their own revision never
-    // moved. The document is the only place the hierarchy is resolved from,
-    // so a parent goes there as well.
+    // In a hierarchy the body alone is not enough: the children of a pivot would
+    // stay where they were, and a child would jump back to its authored place
+    // the next time its parent moves. The document is the only place the
+    // hierarchy is resolved from, so such a node goes there as well.
     dai_node kids[1];
-    if (dai_doc_children(state().doc, n, kids, 1) > 0) write_live_pose(n, pos, rot);
+    dai_node_desc placed{};
+    const bool child = dai_doc_get(state().doc, n, &placed) == DAI_OK && placed.parent != DAI_INVALID_NODE;
+    if (child || dai_doc_children(state().doc, n, kids, 1) > 0) write_live_pose(n, pos, rot);
     dai_transform t{};
     if (dai_body_get(state().world, b, &t) != DAI_OK) return;
     if (rot) t.rotation = *rot;

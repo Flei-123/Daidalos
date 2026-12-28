@@ -5,6 +5,8 @@
 
 #include "dai_query.h"
 
+#include <cmath>
+
 namespace daigame {
 namespace {
 
@@ -34,7 +36,30 @@ void matter(const CallArgs &a, std::vector<double> *out) {
     out->assign({ (double)matter_of_node((dai_node)(uint32_t)a.at(0)) });
 }
 
-const ListCall LISTS[] = { { "raycast", raycast }, { "matter", matter } };
+// values: a node. Answers how far its floor has turned it since last asked.
+void ground_turn(const CallArgs &a, std::vector<double> *out) {
+    out->assign({ (double)ride_take_turn((dai_node)(uint32_t)a.at(0)) });
+}
+
+// values: a node. Answers how many stand on it and how fast they walk on it, summed.
+void load(const CallArgs &a, std::vector<double> *out) {
+    const State &g = state();
+    const uint32_t floor = (uint32_t)a.at(0);
+    double count = 0, speed = 0;
+    for (const auto &entry : g.run.ride.riders) {
+        if (entry.second.floor != floor || !floor) continue;
+        std::vector<dai_body> body;
+        bodies_under(entry.first, &body);
+        dai_vec3 linear{}, angular{};
+        if (!body.empty()) dai_body_get_velocity(g.world, body.front(), &linear, &angular);
+        count += 1;
+        speed += std::sqrt(linear.x * linear.x + linear.z * linear.z);
+    }
+    out->assign({ count, speed });
+}
+
+const ListCall LISTS[] = { { "raycast", raycast }, { "matter", matter }, { "groundTurn", ground_turn },
+                           { "load", load } };
 
 }  // namespace
 

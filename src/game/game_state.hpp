@@ -2,6 +2,8 @@
 #ifndef DAI_GAME_STATE_HPP
 #define DAI_GAME_STATE_HPP
 
+#include "ride/ride.hpp"
+#include "float/float.hpp"
 #include "game.hpp"
 #include "glow_plate.hpp"
 #include "land_state.hpp"
@@ -185,6 +187,8 @@ struct WornSwarm {
 
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
+    dairide::State ride;       // who stands on which moving floor
+    std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
     Shake shake;
@@ -300,6 +304,15 @@ void release_assets();
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
 void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
 // The bodies of a node and of everything under it: the whole object.
+// Riding on moving floors (game_ride.cpp): the parts of one tick.
+void update_floats(double dt);    // nodes with float.enabled, once per tick
+void ride_step();                // dai_step with floors and parts in place
+void ride_carry();               // after scripts moved floors
+void ride_settle();              // end of the tick
+dai_vec3 ride_momentum(dai_node n);     // floor speed an airborne rider kept
+bool ride_standing(dai_node n);
+float ride_take_turn(dai_node n);       // yaw the floor turned it since last asked
+
 void bodies_under(dai_node node, std::vector<dai_body> *out);
 void release_navigation();
 

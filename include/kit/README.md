@@ -11,9 +11,11 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - Everything reads input through `input.key`, so replays and the playtest bot drive it.
 - `scene-` store keys carry what parts tell each other (noises, uses), so a
   rewind rebuilds it.
+- `lift.inl`, `gangway.inl`, `valve.inl`: moving machinery (docs/MOVING.md); the first two
+  are called from `moveFloors()`.
 - `creatures.inl` only hands on `kit.sees`, `kit.noise`, `kit.hears`, `kit.goTo`,
   `kit.halt`, `kit.enemy` and `kit.posture`: they are native, `src/creature/`. Every behaviour
   has its own copy of what is written here, so whatever many nodes run every
   tick belongs there, not into JavaScript.
 - Tests: `tests/agent_kit.py`, `tests/agent_enemy.py`,
-  `tests/agent_menu.py`, `tests/agent_use.py`, `tests/agent_first_person.py`, `tests/agent_story.py` (part of `tests/test_agent.py`). Reference: `docs/GAME_API.md`.
+  `tests/agent_menu.py`, `tests/agent_moving.py`, `tests/agent_use.py`, `tests/agent_first_person.py`, `tests/agent_story.py` (part of `tests/test_agent.py`). Reference: `docs/GAME_API.md`.

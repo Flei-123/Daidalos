@@ -206,6 +206,10 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("reverbfade", "reverb.fade", reverb_fade, NUMBER),
     DAI_FIELD("lshadow", "light.shadow", light_shadow, INTEGER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
+    DAI_FIELD("float", "float.enabled", float_enabled, INTEGER),
+    DAI_FIELD("floatbuoyancy", "float.buoyancy", float_buoyancy, NUMBER),
+    DAI_FIELD("floatdamping", "float.damping", float_damping, NUMBER),
+    DAI_FIELD("floatdraft", "float.draft", float_draft, NUMBER),
 };
 #undef DAI_FIELD
 

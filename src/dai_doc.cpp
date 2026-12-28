@@ -231,6 +231,9 @@ dai_node_desc dai_node_desc_default(void) {
     d.swarm_spacing = 0.8f;
     d.swarm_stop = 2.0f;
     d.swarm_seed = 1;
+    d.float_buoyancy = 6.0f;
+    d.float_damping = 1.5f;
+    d.float_draft = 0.5f;
     d.screen_width = 640;
     d.screen_height = 480;
     d.screen_fps = 25.0f;

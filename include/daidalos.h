@@ -189,6 +189,7 @@ typedef struct dai_body_desc {
     float      friction_rolling; /* 0 -> none, see dai_surface               */
     float      tire_grip;        /* 0 -> 1, see dai_surface                  */
     dai_vec3   torque;           /* N*m, world space, applied every tick     */
+    uint32_t   group;            /* bodies of one non-zero group never collide */
 } dai_body_desc;
 
 /* What dai_body_desc::frozen can hold. A frozen axis is one the SOLVER may

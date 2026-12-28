@@ -617,6 +617,12 @@ typedef struct dai_node_desc {
     float    screen_brightness;
     float    screen_tube;           /* 0..1, how much of a picture tube it is    */
     dai_vec3 screen_background;     /* 0..1, behind a thing or where nothing is  */
+
+    /* ---- Float: the node's body floats on the water (docs/MOVING.md). ---- */
+    int      float_enabled;
+    float    float_buoyancy;        /* spring towards the water, 1/s^2           */
+    float    float_damping;         /* 1/s                                       */
+    float    float_draft;           /* part of its height below the surface      */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */
@@ -775,6 +781,8 @@ DAI_API void dai_doc_sync_resolver(dai_doc_sync *s, dai_asset_resolve_fn fn, voi
 DAI_API void          dai_doc_sync_destroy(dai_doc_sync *s);
 /* Returns how many nodes were created, updated or destroyed. 0 = nothing to do. */
 DAI_API uint32_t      dai_doc_sync_apply(dai_doc_sync *s);
+/* Puts solid parts of moving bodies where their carriers are; once per tick. */
+DAI_API void          dai_doc_sync_move_parts(dai_doc_sync *s);
 /* Pushes live physics transforms back into the document - what "stop play mode
  * and keep the result" needs. Returns the number of nodes written. */
 DAI_API uint32_t      dai_doc_sync_pull(dai_doc_sync *s, const char *undo_name);

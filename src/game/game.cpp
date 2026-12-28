@@ -105,6 +105,11 @@ void after_physics(double dt) {
     auto mark = std::chrono::high_resolution_clock::now();
     if (g.options.record_events) record_contacts();
     ui_before_scripts();
+    // Lifts and boats move here, so that riders are in place when frame() looks.
+    update_floats(dt);
+    run_scripts(dt, "moveFloors");
+    if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
+    ride_carry();
     run_scripts(dt, "frame");
     g.times.scripts += since_ms(&mark);
     ui_after_scripts(dt);
@@ -113,6 +118,8 @@ void after_physics(double dt) {
     update_swarms(dt);
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
+    ride_carry();
+    ride_settle();
     update_land(dt);
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);
@@ -275,7 +282,7 @@ void step() {
         return;
     }
     if (consume_freeze()) return;
-    dai_step(g.world);
+    ride_step();
     g.times.physics += since_ms(&mark);
     after_physics(tick_seconds());
     handle_requests();

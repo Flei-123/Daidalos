@@ -89,6 +89,10 @@ While the game is paused no tick passes and only `paused()` of behaviours runs. 
 bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
 menu writes during a pause is not part of a replay.
 
+`moveFloors()` runs every tick before `frame()`: move lifts, boats and planks there, and riders
+are in place when `frame()` looks ([MOVING.md](MOVING.md): riding, `kit.lift`, `kit.gangway`,
+`kit.valve`, hinged doors, floating).
+
 | call | does |
 |---|---|
 | `game.pause(on)`, `game.paused()`, `game.pauseAsked()` | stand still and go on; `pauseAsked` once after the window lost the player |

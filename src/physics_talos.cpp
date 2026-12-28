@@ -93,6 +93,8 @@ inline dai_vec3 q_rot(const dai_quat &q, const dai_vec3 &v) {
     return dai_vec3{ r.x + c.x, r.y + c.y, r.z + c.z };
 }
 
+const uint32_t FIRST_GROUP_LAYER = 2, MAX_LAYERS = 32;
+
 struct Slot {
     bool        alive = false;
     tal_body_id id = TAL_INVALID_BODY_ID;
@@ -191,6 +193,23 @@ public:
 
     // ------------------------------------------------------------- bodies
 
+    // Talos filters by object layer only, so every group takes a layer of its own
+    // that does not collide with itself. 0 and 1 are static and moving.
+    uint32_t layer_of(uint32_t group, uint32_t motion_type) {
+        const uint32_t plain = (motion_type == TAL_MOTION_STATIC) ? 0u : 1u;
+        if (!group) return plain;
+        for (uint32_t i = 0; i < (uint32_t)groups.size(); ++i)
+            if (groups[i] == group) return FIRST_GROUP_LAYER + i;
+        if (FIRST_GROUP_LAYER + groups.size() >= MAX_LAYERS) {
+            std::fprintf(stderr, "talos: out of collision groups, group %u collides with itself\n", group);
+            return plain;
+        }
+        const uint32_t layer = FIRST_GROUP_LAYER + (uint32_t)groups.size();
+        groups.push_back(group);
+        tal_world_set_layer_collision(world, layer, layer, 0);
+        return layer;
+    }
+
     bool create_body(uint32_t slot, const dai_body_desc &d,
                      const std::vector<dai_compound_part> &parts) override {
         if (!world || slot >= slots.size() || slots[slot].alive) return false;
@@ -199,7 +218,7 @@ public:
 
         uint32_t mt = d.motion == DAI_DYNAMIC ? TAL_MOTION_DYNAMIC
                     : d.motion == DAI_KINEMATIC ? TAL_MOTION_KINEMATIC : TAL_MOTION_STATIC;
-        uint32_t layer = (mt == TAL_MOTION_STATIC) ? 0u : 1u;
+        uint32_t layer = layer_of(d.group, mt);
 
         tal_body_settings bs{};
         tal_body_settings_init(&bs, shape, T(d.position), mt, layer);
@@ -721,6 +740,7 @@ private:
     tal_world *world = nullptr;
     tal_body_id anchor = TAL_INVALID_BODY_ID;   // static sensor, see init()
     std::vector<Slot> slots;
+    std::vector<uint32_t> groups;       // index = layer - FIRST_GROUP_LAYER
     uint32_t slot_end = 0;             // one past the highest slot ever used
     Slot ground;              // the terrain's stand in; set_terrain owns its body
     std::vector<JointSlot> joints;
