@@ -2,7 +2,7 @@
 // camera (light_shafts.frag), or the water that mirrors it (water.frag). Needs
 // include/lighting.glsl first. What the air takes away is in fog.glsl.
 
-const int SUN_STEPS = 20, LAMP_STEPS = 6;
+const int SUN_STEPS = 20, LAMP_STEPS = 6;     // LAMP_STEPS: for who looks straight at it
 const float SUN_REACH = 60.0;               // metres; the widest shadow map ends about there
 const float FORWARD = 0.55;                 // droplets mostly throw light onwards
 
@@ -55,7 +55,7 @@ float lamp_reaches(Light lg, vec3 at, vec3 to_light, float dist) {
 
 // The samples are spread by the angle seen from the lamp, so most of them fall
 // where it is near and bright (C. Kulla, "Equiangular Sampling").
-vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise) {
+vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise, int steps) {
     vec3 to_lamp = lg.position - from;
     float along = dot(to_lamp, dir);
     float beside2 = max(dot(to_lamp, to_lamp) - along * along, 1e-4);
@@ -66,22 +66,22 @@ vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise) {
     float beside = sqrt(beside2 + lamp_width2(lg));
     float a0 = atan((first - along) / beside), a1 = atan((last - along) / beside);
     float sum = 0.0;
-    for (int i = 0; i < LAMP_STEPS; ++i) {
-        float t = along + beside * tan(mix(a0, a1, (float(i) + noise) / float(LAMP_STEPS)));
+    for (int i = 0; i < steps; ++i) {
+        float t = along + beside * tan(mix(a0, a1, (float(i) + noise) / float(steps)));
         vec3 at = from + dir * t, to_light = lg.position - at;
         float dist = max(length(to_light), 1e-3);
         to_light /= dist;
         sum += droplets(at) * clear_way(from, dir, t) * lamp_reaches(lg, at, to_light, dist) * scattered(-to_light, -dir);
     }
-    return lg.color * lg.intensity * sum * (a1 - a0) / (beside * float(LAMP_STEPS));
+    return lg.color * lg.intensity * sum * (a1 - a0) / (beside * float(steps));
 }
 
 // All directions together share what a droplet throws; light is kept over pi.
 const float SHARE_OF_ALL_DIRECTIONS = 0.25;
 
-vec3 lamps_in_air(vec3 from, vec3 dir, float metres, float noise) {
+vec3 lamps_in_air(vec3 from, vec3 dir, float metres, float noise, int steps) {
     vec3 light = vec3(0.0);
     int lamps = int(F.cascade_split.w + 0.5);
-    for (int i = 0; i < lamps; ++i) light += lamp_shaft(gLights.items[i], from, dir, metres, noise);
+    for (int i = 0; i < lamps; ++i) light += lamp_shaft(gLights.items[i], from, dir, metres, noise, steps);
     return light * SHARE_OF_ALL_DIRECTIONS;
 }

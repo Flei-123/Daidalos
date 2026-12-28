@@ -5,7 +5,8 @@
 layout(set = 1, binding = 1) uniform sampler2D uMirror;
 layout(set = 1, binding = 5) uniform sampler2D uMirrorDepth;
 
-const int MIRROR_TAPS = 6;
+// waves that move the surface break the picture up themselves
+const int MIRROR_TAPS = SEA ? 3 : 6, MIRROR_LAMP_STEPS = SEA ? 2 : LAMP_STEPS;
 const float NOTHING_THERE = 20000.0;    // metres to the sky
 
 vec4 mirror_row(int k) { return vec4(W.mirror[0][k], W.mirror[1][k], W.mirror[2][k], W.mirror[3][k]); }
@@ -38,7 +39,9 @@ vec3 mirrored_light(vec3 at, vec3 dir, float metres) {
     vec2 beyond = max(abs(uv - 0.5) - 0.48, 0.0) / 0.02;
     float outside = clamp(max(beyond.x, beyond.y), 0.0, 1.0);
     vec3 seen = textureLod(uMirror, W.pane.xy + clamp(uv, 0.0, 1.0) * W.pane.zw, 0.0).rgb;
-    return outside > 0.0 ? mix(seen, sky_radiance(dir), outside) : seen;
+    if (outside <= 0.0) return seen;
+    // every tap of a sea may end here, and clouds are followed step by step
+    return mix(seen, SEA ? blurred_sky(dir) : sky_radiance(dir), outside);
 }
 
 vec2 normal_random(vec2 u) {
@@ -67,6 +70,6 @@ vec4 lake_reflection(vec3 V, Waves waves) {
     }
     sum /= all;
     vec3 level = vec3(-V.x, V.y, -V.z);
-    sum.rgb += lamps_in_air(vWorld, level, metres, noise.x) * sum.a;
+    sum.rgb += lamps_in_air(vWorld, level, metres, noise.x, MIRROR_LAMP_STEPS) * sum.a;
     return sum;
 }

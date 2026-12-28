@@ -72,6 +72,7 @@ metres, 0 = all of the terrain) limits it.
 | `water.waveSize`, `water.waveStrength` | metres per repeat; 0 = a mirror |
 | `water.flow` | `[x,0,z]` metres per second the waves drift |
 | `water.gusts` | 0..1, wind that roughens it in patches |
+| `water.seaHeight`, `water.seaLength` | metres: real waves that move the surface, docs/SEA.md. 0 = a level lake |
 
 Depth comes from the terrain below. The waves run on the time of the simulation:
 a film that jumps to a moment shows the waves that playing up to it shows, slow

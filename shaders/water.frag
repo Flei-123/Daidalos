@@ -1,11 +1,12 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
-// Fresnel blend between the water's own colour and what it mirrors. Depth is
-// read from the terrain's heightmap, so there is no depth buffer read. With
+// Fresnel blend between the water's own colour and what it mirrors. With
 // FINE_WATER it shows the mirrored pass, broken up by waves (include/waves.glsl,
-// include/water_mirror.glsl); without, two scrolling maps and the sky.
+// include/water_mirror.glsl); without, two scrolling maps and the sky. With SEA
+// waves have moved the surface, which is lit by include/sea_light.glsl.
 
 layout(location = 0) in vec3 vWorld;
+layout(location = 1) in vec2 vRest;
 
 #include "include/frame.glsl"
 #include "include/lighting.glsl"
@@ -13,24 +14,19 @@ layout(location = 0) in vec3 vWorld;
 #include "include/water.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uRipples;
-layout(set = 1, binding = 2) uniform sampler2D uHeight;
 layout(set = 1, binding = 3) uniform sampler2D uWeights;
 
 layout(constant_id = 13) const bool FINE_WATER = false;     // set per pipeline, see ScenePassBits
+layout(constant_id = 21) const bool SEA = false;
 
+#include "include/water_ground.glsl"
 #include "include/air_light.glsl"
 #include "include/waves.glsl"
 #include "include/water_mirror.glsl"
+#include "include/sea.glsl"
+#include "include/sea_light.glsl"
 
 layout(location = 0) out vec4 outColor;
-
-vec2 ground_uv(vec2 xz) {
-    return ((xz - W.ground.xy) / W.ground.z + 0.5) / W.ground.w;
-}
-
-float ground_height(vec2 xz) {
-    return textureLod(uHeight, ground_uv(xz), 0.0).r * W.heights.y + W.heights.x;
-}
 
 vec2 mapped_slope(float distance_to_eye) {
     vec2 uv = vWorld.xz * W.surface.w;
@@ -91,15 +87,19 @@ vec4 fine_reflection(vec3 V, float away) {
     }
     float width = F.rays.z * away;
     vec2 ahead = normalize(V.xz + vec2(1e-6, 0.0));
-    return lake_reflection(V, waves_at(vWorld.xz, ahead, width, width / max(V.y, 1e-3)));
+    return lake_reflection(V, waves_at(vWorld.xz, ahead, width, width / max(V.y, 1e-3), 0));
 }
 
 void main() {
     float away = length(F.cam_pos.xyz - vWorld);
     vec3 V = (F.cam_pos.xyz - vWorld) / away;
 
-    float depth = W.shallow.w > 0.5 ? W.surface.x - ground_height(vWorld.xz) : W.surface.y;
+    float depth = W.shallow.w > 0.5 ? vWorld.y - ground_height(vWorld.xz) : W.surface.y;
     if (depth <= 0.0) discard;
+    if (SEA) {
+        outColor = sea_light(depth);
+        return;
+    }
     // the lake has its own reflection, the floor under it must not add one
     float deepness = clamp(depth / W.surface.y, 0.0, 1.0);
 

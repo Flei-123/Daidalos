@@ -6,12 +6,15 @@
 
 struct Reflection;
 
-// Creates what the surface needs on first use and writes this frame's values.
-// `mirror` is the reflected camera, null when nothing is mirrored.
-bool vk_water_prepare(dai_renderer *r, const Reflection *mirror);
-// Records the surface into the open scene pass, after the opaque geometry. `fine`
-// shows the mirrored pass; without it there are two scrolling maps and the sky.
-void vk_water_draw(dai_renderer *r, uint32_t ubo_offset, bool fine);
+// Creates what the surface needs on first use; before the frame begins.
+bool vk_water_make(dai_renderer *r);
+// Writes this frame's values. `mirror` is the reflected camera, null when nothing is
+// mirrored. Only after vk_water_make() said true.
+void vk_water_prepare(dai_renderer *r, const Reflection *mirror);
+// Records the surface into the open scene pass, after the opaque geometry. `mirrored`:
+// there is a mirrored pass to show; a level surface without it has two scrolling maps
+// and the sky.
+void vk_water_draw(dai_renderer *r, int view, bool mirrored);
 void vk_water_destroy(dai_renderer *r);
 
 // ---- planar reflection (src/rhi_vulkan_reflection.cpp) ---------------------
@@ -24,8 +27,8 @@ struct Reflection {
     float eye[3];
     float lines;           // of its picture, for each one of the camera's
 };
-// False when no mirrored pass is wanted: quality below HIGH, no water, or the
-// camera is under the surface.
+// False when no mirrored pass is wanted: quality below HIGH, no water, waves too high
+// for a mirror, or the camera is under the surface.
 bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out);
 // Where the view lies in the mirrored picture: corner and size, 0..1.
 void vk_reflection_pane(const dai_renderer *r, float *out);

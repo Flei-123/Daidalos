@@ -1,0 +1,5 @@
+{"duration": 9, "tail": 0, "peak": -8, "layers": [
+  {"source": "white", "voices": 2, "width": 1, "filter": "highpass", "cutoff": 2600,
+   "amp": {"rel": [[0, 0], [0.3, 1], [0.7, 0.9], [1, 0]]}, "gain": -4},
+  {"source": "pink", "voices": 2, "width": 1, "filter": "bandpass", "cutoff": 1100, "q": 0.6,
+   "amp": {"rel": [[0, 0], [0.3, 0.8], [0.7, 1], [1, 0]]}, "gain": -3}]}

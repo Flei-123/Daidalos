@@ -5,6 +5,7 @@
 #include "gradient_noise.glsl"
 #include "heaped_clouds.glsl"
 #include "sky_gradient.glsl"
+#include "lightning.glsl"
 
 const float CLOUD_BASE = 0.06;      // keeps the cloud layer finite at the horizon
 const float STREAKS = 3.2, FIELDS = 0.8, WARP = 0.9;       // clouds per unit of the layer
@@ -39,14 +40,22 @@ float stars(vec3 dir) {
     return light;
 }
 
+// Without the shapes of clouds and stars, for what blurs them anyway.
+vec3 blurred_painted_sky(vec3 dir) {
+    float cover = max(F.cloud_shape.x * 0.4, F.sky_stars.w * 0.85) * smoothstep(0.0, 0.25, dir.y);
+    return mix(clear_sky(dir), mix(F.cloud_low.rgb, F.cloud_high.rgb, 0.4), cover) + cloud_flash(dir, 0.6);
+}
+
 vec3 painted_sky(vec3 dir) {
     float glow = sky_glow(dir);
     vec3 air = clear_sky(dir);
-    if (F.cloud_shape.x <= 0.0 && F.sky_stars.x <= 0.0 && F.sky_stars.w <= 0.0) return air;
+    if (F.cloud_shape.x <= 0.0 && F.sky_stars.x <= 0.0 && F.sky_stars.w <= 0.0) return air + cloud_flash(dir, 0.0);
     vec4 heaps = heaped_clouds(dir);
     float cover = cloud_cover(dir) * mix(0.5, 1.0, glow);
     vec3 lit = mix(F.cloud_low.rgb, F.cloud_high.rgb, clamp((dir.y - F.cloud_low.w) / (F.cloud_high.w - F.cloud_low.w), 0.0, 1.0));
     float night = clamp((dir.y - F.sky_stars.y) * F.sky_stars.z, 0.0, 1.0) * F.sky_stars.x;
     if (night > 0.0) air += stars(dir) * night * (1.0 - cover);
-    return mix(air, lit, cover) * (1.0 - heaps.a) + heaps.rgb;
+    // heaps are brighter where they are thinner: their own light says where
+    float thick = max(cover * 0.6, heaps.a * clamp(dot(heaps.rgb, vec3(1.0)) / (dot(F.cloud_high.rgb, vec3(1.0)) + 1e-5), 0.15, 1.0));
+    return mix(air, lit, cover) * (1.0 - heaps.a) + heaps.rgb + cloud_flash(dir, thick);
 }

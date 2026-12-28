@@ -32,6 +32,7 @@ from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
 from agent_rays import rays_checks
+from agent_sea import sea_checks
 from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
 from agent_sound_events import sound_event_checks
@@ -396,6 +397,7 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
+        sea_checks(dai, check, tmp)
         enemy_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
         moving_checks(dai, check, tmp)

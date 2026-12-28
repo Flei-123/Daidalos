@@ -11,6 +11,7 @@
 #include "dai_ground.h"
 #include "dai_render.h"
 #include "dai_sky.h"
+#include "dai_storm.h"
 #include <vulkan/vulkan.h>
 #include <cmath>
 #include <cstring>
@@ -109,6 +110,11 @@ struct FrameUBO {
     float cloud_high[4];
     float cloud_shape[4];
     Mat4  smoke_viewproj;   // the smoke as the sun sees it (rhi_vulkan_smoke_shadow.cpp)
+    float rain_wind[4];     // the storm: rhi_vulkan_storm.cpp
+    float lightning[4];
+    float lightning_bolt[4];
+    float wet_spot[DAI_WET_SPOTS][4];
+    float wet_much[DAI_WET_SPOTS / 4][4];
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -220,6 +226,7 @@ struct LitPicture {
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
 struct dai_scatters;  // src/rhi_vulkan_scatter.cpp
 struct dai_water;     // src/rhi_vulkan_water.cpp
+struct dai_sea;       // src/rhi_vulkan_sea.cpp
 struct dai_reflection;  // src/rhi_vulkan_reflection.cpp
 struct dai_scene_effects;   // src/rhi_vulkan_effects.cpp
 
@@ -269,8 +276,17 @@ enum ScenePassBits : uint32_t {
     SCENE_SMOKE_SHADOW = 1 << 18,   // shaders/include/smoke_shadow.glsl
     SCENE_CHARRED      = 1 << 19,   // shaders/include/charred.glsl
     SCENE_LIVE_PROBES  = 1 << 20,   // the probe grid filled every frame (shaders/include/live_probes.glsl)
+    SCENE_SEA          = 1 << 21,   // the water has waves that move it (shaders/include/sea.glsl)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 21;
+// What a storm adds to the weather, as the host gave it (src/rhi_vulkan_storm.cpp).
+struct StormLook {
+    dai_vec2 wind{}, wind_moved{};
+    dai_lightning lightning{};
+    dai_wet_spot spots[DAI_WET_SPOTS]{};
+    uint32_t spot_count = 0;
+};
+
+const uint32_t SCENE_PASS_BIT_COUNT = 22;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -414,6 +430,7 @@ struct dai_renderer {
     dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
+    dai_sea *sea = nullptr;
     dai_ground_look ground_look{};
     bool water_on = false;
     dai_reflection *reflection = nullptr;
@@ -458,6 +475,7 @@ struct dai_renderer {
     dai_painted_sky painted_sky{};
     bool painted_sky_on = false;
     float wetness = 0.0f, rain = 0.0f, rain_seconds = 0.0f;
+    StormLook storm;
     float exposure = 0.55f;
     float clear[3] = { 0.07f, 0.08f, 0.10f };
     // The rectangle the WORLD pass draws into (pixels). 0 size = the whole
@@ -558,6 +576,7 @@ bool vk_sun_shadow_choose(dai_renderer *r);
 bool vk_weather_init(dai_renderer *r);
 void vk_weather_destroy(dai_renderer *r);
 void vk_rain_draw(dai_renderer *r);         // into the scene pass, last
+void vk_storm_uniforms(const dai_renderer *r, FrameUBO *u);     // src/rhi_vulkan_storm.cpp
 
 // ---- light computed beforehand (src/rhi_vulkan_baked_light.cpp) --------------
 // Points the frame's descriptors at images that always exist. false = no memory.

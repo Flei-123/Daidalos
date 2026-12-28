@@ -1,0 +1,9 @@
+{"duration": 2.6, "tail": 0.6, "peak": -3, "layers": [
+  {"source": "brown", "filter": "lowpass", "cutoff": [[0, 420], [0.5, 120]],
+   "attack": 0.008, "decay": 0.5, "sustain": 0, "gain": 4, "drive": 4},
+  {"source": "white", "voices": 2, "width": 0.8, "filter": "bandpass", "q": 0.5,
+   "cutoff": [[0, 1500], [0.25, 3800], [2.6, 1400]],
+   "amp": {"rel": [[0, 0], [0.05, 0.7], [0.14, 1], [0.4, 0.4], [1, 0]]}, "gain": -6},
+  {"source": "pink", "at": 0.5, "voices": 2, "width": 1, "filter": "highpass", "cutoff": 3000,
+   "amp": {"rel": [[0, 0], [0.15, 0.6], [1, 0]]}, "gain": -14}],
+ "fx": [{"type": "reverb", "decay": 1.2, "mix": 0.15}]}

@@ -39,8 +39,8 @@ void set_clouds(const dai_node_desc &r, double seconds, double late, dai_painted
     sky->cloud_low_up = r.sky_cloud_low_up;
     sky->cloud_high = times(r.sky_cloud_high, brightness);
     sky->cloud_high_up = r.sky_cloud_high_up;
-    sky->cloud_drift = land.clouds.mean(r.sky_cloud_drift, late, seconds);
-    sky->cloud_change = land.cloud_shapes.mean(dai_vec3{ r.sky_cloud_change, 0, 0 }, late, seconds).x;
+    sky->cloud_drift = land.clouds.mean(cloud_speed(r), late, seconds);
+    sky->cloud_change = land.cloud_shapes.mean(dai_vec3{ cloud_change(r), 0, 0 }, late, seconds).x;
 }
 
 void show_sky(const dai_node_desc &r, double seconds, double late) {
@@ -58,12 +58,13 @@ void show_sky(const dai_node_desc &r, double seconds, double late) {
     sky.stars = r.sky_stars * env.sky_brightness;
     sky.stars_up = r.sky_stars_up;
     sky.time = (float)seconds;
+    cloud_storm(&sky);
     dai_render_painted_sky(state().renderer, &sky);
 }
 
 void show_air(const dai_node_desc &r, float level, double seconds, double late) {
     dai_air air{};
-    air.haze = r.air_haze;
+    air.haze = r.air_haze + storm_haze();
     air.haze_height = r.air_haze_height;
     air.haze_color = r.air_haze_color;
     if (!is_zero(r.air_sunward_color)) {
@@ -78,6 +79,14 @@ void show_air(const dai_node_desc &r, float level, double seconds, double late) 
     dai_render_air(state().renderer, &air);
 }
 
+// A scene that says nothing about its air still fills with spray and rain.
+void show_storm_air(double seconds) {
+    dai_air air{};
+    air.haze = storm_haze();
+    air.time = (float)seconds;
+    dai_render_air(state().renderer, &air);
+}
+
 }  // namespace
 
 void apply_air(float alpha) {
@@ -88,6 +97,7 @@ void apply_air(float alpha) {
     if (land_record(land.sky, &r) && r.sky) show_sky(r, seconds, late);
     else dai_render_painted_sky(state().renderer, nullptr);
     if (land_record(land.air, &r) && r.air && live_transform(land.air, &at, nullptr)) show_air(r, at.y, seconds, late);
+    else if (storm_haze() > 0 && land.sky) show_storm_air(seconds);
     else dai_render_air(state().renderer, nullptr);
 }
 

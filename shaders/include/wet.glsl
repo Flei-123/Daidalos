@@ -32,11 +32,26 @@ vec2 drop_rings(vec2 at, float seconds) {
     return away / max(r, 1e-3) * ring * 0.35;
 }
 
+// Where waves have hit (dai_render_wet_spots): ragged at the edge, and longer below,
+// where it runs down.
+float splashed(vec3 at) {
+    float most = 0.0;
+    float ragged = 0.65 + 0.7 * smooth_noise(vec2(at.x + at.z, at.y * 0.35) * 2.3);
+    for (int i = 0; i < WET_SPOTS && F.wet_spot[i].w > 0.0; ++i) {
+        vec3 away = at - F.wet_spot[i].xyz;
+        away.y *= away.y < 0.0 ? 0.4 : 1.0;
+        float near = 1.0 - length(away) / (F.wet_spot[i].w * ragged);
+        most = max(most, F.wet_much[i / 4][i % 4] * smoothstep(0.0, 0.25, near));
+    }
+    return most;
+}
+
 // `ground` is the normal without its fine relief: water fills that.
 void make_wet(inout Surface s, vec3 ground) {
     if (!WET || s.transparency > 0.0) return;
     float hit = smoothstep(-0.35, 0.5, ground.y);       // walls catch less, undersides nothing
-    float wet = F.weather.x * hit * open_to_sky(s.world + ground * 0.05);
+    float wet = F.weather.x > 0.0 ? F.weather.x * hit * open_to_sky(s.world + ground * 0.05) : 0.0;
+    wet = max(wet, splashed(s.world));
     if (wet <= 0.0) return;
     float porous = clamp((s.roughness - 0.25) / 0.45, 0.0, 1.0) * (1.0 - s.metallic);
     s.albedo *= mix(1.0, SOAKED, wet * porous);

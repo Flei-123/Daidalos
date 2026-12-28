@@ -2,6 +2,7 @@
 // moment shows the waves that playing up to it shows.
 #include "game_state.hpp"
 #include "staging.hpp"
+#include "sea/sea.hpp"
 
 #include <algorithm>
 
@@ -53,7 +54,10 @@ bool water_now(dai_water_desc *out, float alpha) {
 
 void apply_water(float alpha) {
     dai_water_desc water{};
-    dai_render_water(state().renderer, water_now(&water, alpha) ? &water : nullptr);
+    const dai_water_desc *shown = water_now(&water, alpha) ? &water : nullptr;
+    dai_render_water(state().renderer, shown);
+    apply_sea(shown, alpha);
+    show_wet_spots();
 }
 
 void set_moment(double seconds) { state().run.land.moment = seconds; }

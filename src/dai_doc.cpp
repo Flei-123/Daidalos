@@ -185,6 +185,13 @@ dai_node_desc dai_node_desc_default(void) {
     d.water_wave_size = 9.0f;
     d.water_wave_strength = 0.045f;
     d.water_flow = { 0.15f, 0.0f, 0.45f };
+    d.storm_strength = 1.0f;
+    d.storm_wind = { 20.0f, 0.0f, 24.0f };
+    d.storm_rain = 1.0f;
+    d.storm_fog = 0.0015f;
+    d.storm_lightning = 8.0f;
+    d.storm_spray = 1.0f;
+    d.storm_seed = 1;
     d.scatter_density = 100.0f;
     d.scatter_slope = 40.0f;
     d.scatter_smallest = 0.8f;

@@ -3,6 +3,7 @@
 // eye in game_ground.cpp, game_water.cpp, game_scatter.cpp and game_air.cpp.
 #include "game_state.hpp"
 #include "staging.hpp"
+#include "sea/sea.hpp"
 
 #include "dai_air.h"
 #include "dai_ground.h"
@@ -26,7 +27,7 @@ void search_nodes(LandRun *land) {
     const uint64_t revision = dai_doc_revision(state().doc);
     if (land->ticks_since_search++ % SEARCH_TICKS != 0 || land->revision == revision) return;
     land->revision = revision;
-    land->terrain = land->water = land->sky = land->air = DAI_INVALID_NODE;
+    land->terrain = land->water = land->sky = land->air = land->storm = DAI_INVALID_NODE;
     land->scatters.clear();
     for (dai_node n : all_nodes(state().doc)) {
         dai_node_desc r{};
@@ -35,6 +36,7 @@ void search_nodes(LandRun *land) {
         else if (r.water) take_first(&land->water, n, "water");
         else if (r.sky) take_first(&land->sky, n, "sky");
         else if (r.air) take_first(&land->air, n, "air");
+        else if (r.storm) take_first(&land->storm, n, "storm");
         else land->scatters.push_back(n);
     }
 }
@@ -117,6 +119,7 @@ void update_land(double dt) {
     search_nodes(&land);
     if (first) find_shore(&land);
     follow_ground();
+    update_storm(dt);
     dai_node_desc r{};
     if (land.ground.map && land_record(land.terrain, &r)) {
         make_solid(r, &land);
@@ -126,9 +129,10 @@ void update_land(double dt) {
     }
     if (land_record(land.water, &r)) land.waves.go(r.water_flow, dt);
     if (land_record(land.air, &r)) land.mist.go(r.air_drift, dt);
+    update_splashes(dt);
     if (!land_record(land.sky, &r)) return;
-    land.clouds.go(r.sky_cloud_drift, dt);
-    land.cloud_shapes.go(dai_vec3{ r.sky_cloud_change, 0, 0 }, dt);
+    land.clouds.go(cloud_speed(r), dt);
+    land.cloud_shapes.go(dai_vec3{ cloud_change(r), 0, 0 }, dt);
 }
 
 double since_tick(float alpha) { return state().run.land.moment + (alpha - 1.0) * tick_seconds(); }
@@ -142,7 +146,9 @@ void release_land() {
         dai_render_ground_look(g.renderer, nullptr);
         dai_render_painted_sky(g.renderer, nullptr);
         dai_render_air(g.renderer, nullptr);
+        release_storm_look();
     }
+    release_sea();
     if (g.renderer) release_scatters();
     g.ground = GroundCache();
 }
@@ -150,10 +156,9 @@ void release_land() {
 bool ground_height(float x, float z, float *y) { return state().run.land.ground.height_at(x, z, y); }
 
 bool water_height(float x, float z, float *y) {
-    dai_water_desc water{};
-    if (!water_now(&water)) return false;
-    if (x < water.min_x || x > water.max_x || z < water.min_z || z > water.max_z) return false;
-    *y = water.level;
+    WaterPoint point;
+    if (!water_at(x, z, &point)) return false;
+    *y = point.y;
     return true;
 }
 

@@ -15,4 +15,7 @@ layout(set = 1, binding = 4) uniform Water {
     vec4 pane;        // where the view lies in it: corner and size, 0..1
     vec4 waves;       // xy = way they travel, z = their length over that of their crests, w = how much gusts matter
     vec4 drift;       // xy = metres the wind has moved them, z = seconds, w = 1 with a normal map from the host
+    // read by a sea only (include/sea.glsl), see SeaValues in src/rhi_vulkan_sea.hpp
+    vec4 sea;         // height of its waves, 0..1 how easily they foam, 1 / depth that calms them, share of the mirror
+    vec4 sea_tile[3]; // cosine and sine of its turn, 1 / metres, points per metre
 } W;

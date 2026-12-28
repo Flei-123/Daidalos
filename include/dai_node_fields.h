@@ -1,4 +1,4 @@
-/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air, glow and
+/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air, storm, glow and
  * emitter components, listed once: the scene file and the property names of scripts, films and
  * agents all read this table. What the fields mean: dai_doc.h. */
 #ifndef DAI_NODE_FIELDS_H
@@ -68,6 +68,8 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("waterwavestrength", "water.waveStrength", water_wave_strength, NUMBER),
     DAI_FIELD("waterflow", "water.flow", water_flow, VECTOR),
     DAI_FIELD("watergusts", "water.gusts", water_gusts, NUMBER),
+    DAI_FIELD("waterseaheight", "water.seaHeight", water_sea_height, NUMBER),
+    DAI_FIELD("watersealength", "water.seaLength", water_sea_length, NUMBER),
 
     DAI_FIELD("scatter", "scatter.enabled", scatter, INTEGER),
     DAI_FIELD("scatterplaces", "scatter.places", scatter_places, TEXT),
@@ -108,6 +110,15 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("airbanks", "air.banks", air_banks, NUMBER),
     DAI_FIELD("airbanksize", "air.bankSize", air_bank_size, NUMBER),
     DAI_FIELD("airdrift", "air.drift", air_drift, VECTOR),
+
+    DAI_FIELD("storm", "storm.enabled", storm, INTEGER),
+    DAI_FIELD("stormstrength", "storm.strength", storm_strength, NUMBER),
+    DAI_FIELD("stormwind", "storm.wind", storm_wind, VECTOR),
+    DAI_FIELD("stormrain", "storm.rain", storm_rain, NUMBER),
+    DAI_FIELD("stormfog", "storm.fog", storm_fog, NUMBER),
+    DAI_FIELD("stormlightning", "storm.lightning", storm_lightning, NUMBER),
+    DAI_FIELD("stormspray", "storm.spray", storm_spray, NUMBER),
+    DAI_FIELD("stormseed", "storm.seed", storm_seed, INTEGER),
 
     DAI_FIELD("glow", "glow.enabled", glow, INTEGER),
     DAI_FIELD("glowbrightness", "glow.brightness", glow_brightness, NUMBER),
