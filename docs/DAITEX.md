@@ -132,6 +132,11 @@ Two machines are compared by reading that line, not by diffing a PNG.
   is the first. Filters hand the names on, so a warped `cells` still has an
   `edge`.
 
+* **`"opacity"`** makes the graph a mark instead of a surface: it goes to the alpha
+  of `*_basecolor.png` and says where the mark covers what it is laid on
+  (docs/DECALS.md). Templates: `blood`, `rust_run`, `slime_streak`, `footprint`,
+  `crack`, `grime`.
+
 * **`"detail": true`** bakes one map, `*_detail.png`, instead of a surface: the
   close-up grain another material lays over its own maps. Red and green are the
   lean of the relief, blue is the base colour against its own average.
@@ -169,6 +174,9 @@ it reads (`src/daitex/nodes.cpp`) is also the parser's and the inspector's.
 | `scatter` | `needle` `leaf` `chip`, .height .edge .id | single pieces strewn about |
 | `gradient` | `x` `y` `radial` `diag` | a ramp |
 | `brick`, `checker`, `const` | | courses with mortar; 0 and 1; a number or `"rgb"` |
+| `patch` | `box` `ellipse` `triangle` | one shape on an empty tile: a plate, a sole, a puddle |
+| `runs` | .depth .along .id | liquid that ran down from one height |
+| `text` | | words in the letters of a font file: `"text": "NO\\nENTRY", "font": "../fonts/x.otf"` |
 | `image` | `colour` `data` `alpha` | a picture file, see above |
 | `warp` | | moves `in` about by the grey field `in_b` |
 | `mix` | `mix` `add` `sub` `mul` `min` `max` `screen` `overlay` | `in` and `in_b`, by `factor` or by the `fac` input |

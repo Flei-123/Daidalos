@@ -4,6 +4,7 @@
 #include "dai_vecmath.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -50,6 +51,14 @@ bool vk_is_glass(const dai_renderer *r, uint32_t material) { return r->materials
 
 static const MaterialPush &look_of(const dai_renderer *r, const dai_render_instance &in) {
     return r->materials[in.material < r->materials.size() ? in.material : 0].p;
+}
+
+std::pair<float, float> vk_glass_distance(const dai_renderer *r, const dai_render_instance &in) {
+    const float *e = r->meshes[in.mesh < r->meshes.size() ? in.mesh : 0].extent;
+    const dai_vec3 eye = daimath::rotate(daimath::conjugate(in.rotation), { r->eye[0] - in.position.x, r->eye[1] - in.position.y, r->eye[2] - in.position.z });
+    const auto outside = [](float at, float half) { return std::max(std::fabs(at) - std::fabs(half), 0.0f); };
+    const float x = outside(eye.x, e[0] * in.scale.x), y = outside(eye.y, e[1] * in.scale.y), z = outside(eye.z, e[2] * in.scale.z);
+    return { x * x + y * y + z * z, eye.x * eye.x + eye.y * eye.y + eye.z * eye.z };
 }
 
 bool vk_glass_worn(const dai_renderer *r, const dai_render_instance &in) {

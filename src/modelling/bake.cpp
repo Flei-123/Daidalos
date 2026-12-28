@@ -92,11 +92,11 @@ void find_high(const Bvh &high, V3 p, V3 n, double reach, V3 *hp, V3 *hn) {
     *hn = normal_at(best);
 }
 
-V3 bumped_normal(const Material &m, V3 p, V3 n, double eps, double height, double strength) {
+V3 bumped_normal(const Material &m, V3 p, V3 n, double eps, double height, double strength, const Place *place) {
     const V3 t1 = normalise(cross(std::fabs(n.y) > 0.9 ? v3(1, 0, 0) : v3(0, 1, 0), n));
     const V3 t2 = cross(n, t1);
-    double d1 = (evaluate(m, add(p, mul(t1, eps)), n, eps).height - height) / eps;
-    double d2 = (evaluate(m, add(p, mul(t2, eps)), n, eps).height - height) / eps;
+    double d1 = (evaluate(m, add(p, mul(t1, eps)), n, eps, place).height - height) / eps;
+    double d2 = (evaluate(m, add(p, mul(t2, eps)), n, eps, place).height - height) / eps;
     d1 = std::max(-2.5, std::min(2.5, d1 * strength));
     d2 = std::max(-2.5, std::min(2.5, d2 * strength));
     return normalise(sub(n, add(mul(t1, d1), mul(t2, d2))));
@@ -145,8 +145,11 @@ struct Shader {
         V3 hp, hn;
         find_high(*src.high, p, n, radius * 0.5, &hp, &hn);
         const double texel = std::max(f.texel, 1e-4);
-        const Sample s = evaluate(*src.material, hp, hn, texel);
-        const V3 detail = bumped_normal(*src.material, hp, hn, texel, s.height, in.normal_strength);
+        Place here;
+        const Place *place = nullptr;
+        if (in.form && src.material->wants_form()) { here = in.form->at(hp, hn); place = &here; }
+        const Sample s = evaluate(*src.material, hp, hn, texel, place);
+        const V3 detail = bumped_normal(*src.material, hp, hn, texel, s.height, in.normal_strength, place);
 
         /* express `detail` as x*tu + y*tv + z*n (Cramer's rule) */
         const double det = dot(f.tu, cross(f.tv, n));

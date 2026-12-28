@@ -13,6 +13,7 @@
 //  [10] a frame without bending glass has no pass for it
 //  [11] thick panes behind each other show each other
 //  [12] cracks grow in stages, [13] drops run with the time of the game
+//  [14] what is inside of glass shows through it, wherever its origin is
 
 #include "dai_render.h"
 #include "dai_weather.h"
@@ -266,6 +267,18 @@ int differing(const Picture &a, const Picture &b) {
     return n;
 }
 
+// The origin of what is inside may be nearer to the eye than that of its shell.
+void test_inside(dai_renderer *r) {
+    std::printf("[14] glass inside of glass\n");
+    dai_render_instance jar = board(0, WHITE, thick(r, 0.01f)), jam = board(0.5f, { 0.95f, 0.3f, 0.3f }, thick(r, 0.02f), 0.5f);
+    jar.scale = { 1, 1, 1 };
+    jam.scale.z = 0.3f;
+    const dai_render_instance wall = board(-2, WHITE, 0);
+    const Picture alone = draw(r, { jam, wall }), closed = draw(r, { jam, jar, wall });
+    CHECK(middle(alone)[0] > middle(alone)[1] + 40, "the jam is not red: %d %d", middle(alone)[0], middle(alone)[1]);
+    CHECK(middle(closed)[0] > middle(closed)[1] + 40, "the jar hides it: %d %d", middle(closed)[0], middle(closed)[1]);
+}
+
 void test_cracks(dai_renderer *r) {
     std::printf("[12] cracks grow in stages\n");
     const dai_render_instance wall = board(-1, GREY, 0);
@@ -318,6 +331,7 @@ int main() {
     test_rough(r);
     test_free(r);
     test_thick_order(r);
+    test_inside(r);
     test_cracks(r);
     test_drops(r);
     dai_render_destroy(r);

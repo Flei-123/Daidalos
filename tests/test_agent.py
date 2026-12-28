@@ -382,7 +382,7 @@ def main():
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
-        slime_checks(dai, check, tmp)
+        slime_checks(dai, check, tmp, mean_colour)
         decal_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)

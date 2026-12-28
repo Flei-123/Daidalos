@@ -54,9 +54,11 @@ struct Material {
 
     bool glows() const;
     bool burns() const;                    /* some layer is charred */
+    bool wants_form() const;               /* some layer lies where the shape puts it */
 };
 
-Sample evaluate(const Material &m, V3 p, V3 normal, double texel);
+/* `place`: what the shape of the model does there, for the masks that ask (wants_form). */
+Sample evaluate(const Material &m, V3 p, V3 normal, double texel, const Place *place = nullptr);
 
 /* `base_dir` is where relative .daitex paths start. */
 bool read_materials(const Json *table, const std::string &base_dir, const Skeleton &skeleton,

@@ -44,5 +44,5 @@ examples/whistle_peak/project/
 # written by every test run; the shots that are tracked stay tracked
 .gauntlet-shots/*
 
-# built by examples/rig_materials/build.py
-examples/rig_materials/project/
+# built by examples/pump_room/build.py
+examples/pump_room/project/

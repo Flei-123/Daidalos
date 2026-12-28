@@ -22,7 +22,7 @@ def build(dai, project, scene):
            props={"slime.level": 0.2, "slime.color": [0.7, 0.05, 0.05]}, **scene)
 
 
-def slime_checks(dai, check, tmp):
+def slime_checks(dai, check, tmp, mean_colour):
     project, out = os.path.join(tmp, "Slime"), os.path.join(tmp, "slime-out")
     os.makedirs(out, exist_ok=True)
     scene = dict(project=project, scene="scenes/pump.daidalos")
@@ -60,3 +60,16 @@ def slime_checks(dai, check, tmp):
     check(risen != low, "the picture shows it risen")
     pump(1)     # a changed scene starts over, otherwise the next picture goes on from here
     check(risen == shot("again", 60), "the same run gives the same picture")
+
+    def looks(name, **props):
+        dai.ok("scene.set", node="Mass", props={"slime." + key: value for key, value in props.items()}, **scene)
+        path = os.path.join(out, name + ".png")
+        dai.ok("render.shot", out=path, ticks=60, eye=[0, 0.5, 1], target=[0, 0.5, 0], fov=20, width=64, height=64, effects="quality=low", **scene)
+        return mean_colour(path)
+
+    dai.ok("scene.add", name="Behind", size=[6, 4, 0.2], position=[0, 1, -2], motion="static", color=[0.8, 0.8, 0.8], **scene)
+    tar = looks("tar", level=0.9, color=[0.006, 0.005, 0.0035])
+    honey = looks("honey", color=[0.85, 0.42, 0.04], transparency=0.95)
+    lava = looks("lava", color=[0.02, 0.015, 0.012], transparency=0, glow=[5, 0.7, 0.04], roughness=0.8)
+    check(sum(honey) > sum(tar) + 60 and honey[0] > honey[2] + 40, "honey lets light through and is yellow: %s, tar %s" % (honey, tar))
+    check(lava[0] > tar[0] + 60 and lava[0] > lava[2] + 40, "lava glows: %s" % (lava,))

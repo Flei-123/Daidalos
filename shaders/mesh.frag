@@ -94,7 +94,7 @@ void main() {
     s.transparency = M.scalars.w;
     s.translucency = GLASS ? 0.0 : M.tri.w;
     vec3 embers = char_surface(s, vBody, charred);
-    slime_surface(s, vBody, vUV.y, M.nature.z);
+    float glowing = slime_surface(s, vBody, vUV.y, M.nature.z);
     float lens = wear_glass(s, vBody, vOwn);
     lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
@@ -110,7 +110,7 @@ void main() {
         float facing = dot(gN, normalize(F.cam_pos.xyz - vWorld));
         emissive *= mix(1.0, 1.0 - facing * facing, M.tri.w);
     }
-    color += emissive + embers;
+    color += emissive * glowing + embers;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 
     vec3 through = vec3(0.0), passed = vec3(passing_light(s));

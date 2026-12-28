@@ -25,6 +25,30 @@ const std::vector<Template> &templates() {
         { "rust", "Painted steel, rust eating through, bare metal at the chips",
 #include "library/rust.inc"
         },
+        { "rust_crust", "Rust alone, orange dust over dark crust",
+#include "library/rust_crust.inc"
+        },
+        { "flakes", "A grey picture for masks: the order in which paint comes off, dark first",
+#include "library/flakes.inc"
+        },
+        { "blood", "A mark: dried blood, thrown and running down",
+#include "library/blood.inc"
+        },
+        { "rust_run", "A mark: rust washed down from a joint or a screw",
+#include "library/rust_run.inc"
+        },
+        { "slime_streak", "A mark: black slime that slid down and left a film",
+#include "library/slime_streak.inc"
+        },
+        { "footprint", "A mark: the wet print of a right boot, toes up",
+#include "library/footprint.inc"
+        },
+        { "crack", "A mark: a crack branching through paint or concrete",
+#include "library/crack.inc"
+        },
+        { "grime", "A mark: old oil and dust, thick in the middle",
+#include "library/grime.inc"
+        },
     };
     return list;
 }

@@ -39,6 +39,9 @@ bool glyf_contours(const dai_font *f, uint32_t gid, std::vector<Contour> &out);
 uint32_t glyph_index(const dai_font *f, uint32_t codepoint);
 // In font units, 0 without a pair.
 int pair_adjustment(const dai_font *f, uint32_t left_gid, uint32_t right_gid);
+uint32_t advance_of(const dai_font *f, uint32_t gid);
+// How far an H stands above the line.
+double capital_height(const dai_font *f);
 
 }  // namespace daifont
 

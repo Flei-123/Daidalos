@@ -5,6 +5,8 @@
 
 #include "mesh.hpp"
 
+#include <functional>
+
 namespace daimodel {
 
 struct Hit {
@@ -23,6 +25,8 @@ public:
     bool occluded(V3 origin, V3 dir, double max_t) const;
     /* Nearest point within max_distance. */
     bool closest(V3 p, double max_distance, Hit *hit) const;
+    /* The same among the hits that `accept` likes. */
+    bool closest(V3 p, double max_distance, const std::function<bool(const Hit &)> &accept, Hit *hit) const;
 
     const TriMesh &mesh() const { return mesh_; }
 
@@ -35,6 +39,7 @@ private:
     };
     uint32_t build(uint32_t begin, uint32_t end);
     template <class Visit> void traverse(Visit &&visit) const;
+    template <class Accept> bool closest_of(V3 p, double max_distance, Accept &&accept, Hit *hit) const;
 
     const TriMesh        &mesh_;
     std::vector<uint32_t> order_;

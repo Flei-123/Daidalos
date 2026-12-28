@@ -29,6 +29,9 @@ const Image &vk_glass_own_depth(const dai_renderer *r);
 
 // ---- src/rhi_vulkan_glass_order.cpp ----------------------------------------
 bool vk_is_glass(const dai_renderer *r, uint32_t material);
+// How near it comes to the eye, then how near its middle is: honey in a jar is farther than the
+// jar wherever their origins are.
+std::pair<float, float> vk_glass_distance(const dai_renderer *r, const dai_render_instance &in);
 bool vk_glass_bends(const dai_renderer *r, const dai_render_instance &in);
 bool vk_glass_worn(const dai_renderer *r, const dai_render_instance &in);       // cracks or drops
 // For glass sorted from far to near: which of it stands in front of other glass on the

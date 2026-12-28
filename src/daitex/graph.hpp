@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+struct dai_font;
 namespace gputex { struct Picture; }
 
 namespace daitex {
@@ -46,6 +47,8 @@ struct Node {
     float rgb[3] = { 0, 0, 0 };   /* const, when it is a colour              */
     bool  has_rgb = false;
     std::shared_ptr<const gputex::Picture> picture;   /* image: its "file"    */
+    std::string text;                                 /* text: what it says     */
+    std::shared_ptr<const dai_font> font;             /* text: its "font"       */
 };
 
 /* An output slot: a node, or a number where one value covers everything. */
@@ -65,13 +68,19 @@ struct Graph {
     bool        detail = false;   /* bakes to one close-up map, not to a surface */
     std::vector<Node> nodes;
     Slot base_color, occlusion, roughness, metallic, normal, height, emissive;
-    std::vector<std::string> files;   /* the pictures it reads               */
+    Slot opacity;                 /* where a mark covers what it is laid on  */
+    std::vector<std::string> files;   /* the pictures and fonts it reads     */
     std::string text;             /* the file, verbatim: see Param::span_at  */
     /* Things that bake but are probably not meant: an unknown node type, a
      * misspelled parameter, a node nobody reads. */
     std::vector<std::string> warnings;
 
     bool glows() const { return emissive.is_node || emissive.value > 0.0f; }
+    bool covers_all() const { return !opacity.is_node && opacity.value >= 1.0f; }
+    /* Every output, for whoever walks along what the graph is read by. */
+    std::vector<const Slot *> outputs() const {
+        return { &base_color, &opacity, &occlusion, &roughness, &metallic, &normal, &height, &emissive };
+    }
 };
 
 const uint32_t MIN_RESOLUTION = 16, MAX_RESOLUTION = 2048;

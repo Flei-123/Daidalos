@@ -24,20 +24,6 @@ struct Style {
     double height, tracking, leading, arc, align;
 };
 
-uint32_t advance_of(const dai_font *f, uint32_t gid) {
-    const uint32_t column = std::min<uint32_t>(gid, f->num_hmetrics ? f->num_hmetrics - 1u : 0u);
-    return f->num_hmetrics ? f->r.u16(f->hmtx + static_cast<size_t>(column) * 4) : 0;
-}
-
-double capital_height(const dai_font *f) {
-    std::vector<daifont::Contour> contours;
-    daifont::contours_of(f, daifont::glyph_index(f, 'H'), contours);
-    double top = 0;
-    for (const daifont::Contour &c : contours)
-        for (const daifont::Point &p : c.pts) top = std::max(top, static_cast<double>(p.y));
-    return top > 0 ? top : 0.7 * f->units_per_em;
-}
-
 bool open_font(const Json &spec, const ShapeContext &ctx, double height, Font &out, std::string *err) {
     const std::string name = text(spec, "font");
     if (name.empty()) return fail(err, "text needs a \"font\", a .ttf or .otf file seen from the recipe");
@@ -47,7 +33,7 @@ bool open_font(const Json &spec, const ShapeContext &ctx, double height, Font &o
     char why[256] = { 0 };
     out.file.reset(dai_font_load(path.c_str(), smallest, range, 1, why, sizeof(why)));
     if (!out.file) return fail(err, "font " + name + ": " + why);
-    out.unit = height / capital_height(out.file.get());
+    out.unit = height / daifont::capital_height(out.file.get());
     return true;
 }
 
@@ -112,7 +98,7 @@ std::vector<Letter> set_row(const Font &font, const std::string &row, const Styl
     while (const uint32_t cp = dai_utf8_next(row.c_str(), &at)) {
         const uint32_t glyph = daifont::glyph_index(f, cp);
         if (!out.empty()) x += daifont::pair_adjustment(f, out.back().glyph, glyph) * font.unit + style.tracking * style.height;
-        const double width = advance_of(f, glyph) * font.unit;
+        const double width = daifont::advance_of(f, glyph) * font.unit;
         out.push_back({ glyph, x, width });
         x += width;
     }

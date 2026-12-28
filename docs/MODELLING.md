@@ -144,7 +144,7 @@ says which one and where; there is no other way to draw a pattern.
 | `tile` | metres one repeat covers (default: the graph's `tiling_m`); the depth scales with it |
 | `along` | axis the texture's top points to, `x` `y` `z` (default `y`), or a list of paths (points, joints) the pattern follows: `[["tail", "hip", "neck", "head"]]`, top towards the end; `_l` paths bring their twin |
 | `relief` | times the depth of the graph |
-| `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer |
+| `tint`, `color`, `roughness`, `metallic` | tint multiplies the texture's colour, the others replace; without a texture they are the layer, and a tint alone is a film that darkens what is below |
 | `raise` | metres this layer lies higher, negative digs in (a panel gap, a seam); goes to the normal map |
 | `charred` | 0..1, how far the wood is burnt there: blocks, ash, from 0.6 on alight; 0 keeps a layer on top, like snow, clean. How bright the cracks glow is the material's `"embers"`, one number for all layered materials of a model (docs/MATERIALS.md) |
 | `strength`, `mask` | how much and where; all conditions of a mask multiply |
@@ -156,7 +156,34 @@ says which one and where; there is no other way to draw a pattern.
 | `noise_scale`, `noise`, `seed` | patches of that size |
 | `within`, `soft` | a box `[[x,y,z],[x,y,z]]` that fades out over `soft` metres |
 | `pieces` | `{ "texture", "tile", "along", "share", "soft" }`: paint that comes off in flakes instead of fading. The other conditions say how much is gone, the picture (a `.daitex`, its brightness) which pieces go first, the dark ones. `share`: up to which brightness pieces are gone where all conditions are met, 0 = none, 1 = all; how much paint that takes is up to the picture (`park_kit/textures/flakes.daitex`) |
+| `worn` | where the shape lets rust, dirt or water sit, see Weathering |
 | `lines` | near lines: `{ paths, width, soft, smooth, mirror, axis }`. With `axis` they are drawn onto the body from that direction (panel gaps), without it they lie in space (a seam, a vein beside a bone) |
+
+### Weathering
+Rust spread evenly over a body looks like the spots of a cow. It sits where parts meet, on edges and at the
+foot, and runs down from there. A material gets that ready made, on top of its own layers:
+
+```json
+"paint": { "color": [0.52, 0.53, 0.48], "roughness": 0.5,
+           "weathered": [{ "with": "rust", "amount": 0.7 }, { "with": "oil", "amount": 0.3, "seed": 4 }] }
+```
+
+`with` is `rust`, `wet` or `oil`; `amount` 0..1; `size` times all its lengths (0.3 for a lamp, 2 for a
+ship); another `seed` puts it elsewhere. The presets are plain layers in `src/modelling/weathering/`; a
+recipe can write its own with the same mask:
+
+| `worn` key | |
+|---|---|
+| `joints` | `[metres, 0..1]`: around other bodies of the model (a weld, a flange, a screw) and in inner corners; 0.12 m at most |
+| `edges` | `[metres, 0..1]`: along outer edges |
+| `foot` | `[metres, 0..1]`: from the lowest point of the model up, at most a quarter of its height |
+| `runs` | `{ "length", "width", "spacing", "wander", "amount" }`: trails that start under joints and edges and follow the surface down |
+| `everywhere` | 0..1, what falls on open ground |
+| `uneven`, `patch`, `seed` | 0..1, how much some places get and others not, and the metres of such a place; trails hang under the places that got much |
+
+The sources add up. With `pieces` (texture `flakes`) they come off in flakes instead of fading; three layers with a falling
+`share` give the stained rim, the bare metal and the rust. A weld is a thin ring or box of its own:
+without it nothing marks the seam. Two bodies count as separate when they share no points.
 
 A photographed surface works the same way: `asset.import ... graph=true` writes a
 `.daitex` for it (`docs/ASSET_LIBRARY.md`).

@@ -1,8 +1,9 @@
 // Where on a body a layer belongs: by slope, height, noise, a region, near lines
-// drawn on it, or in the pieces of a picture.
+// drawn on it, where its shape wears or gets wet, or in the pieces of a picture.
 #ifndef DAI_MODELLING_MASK_HPP
 #define DAI_MODELLING_MASK_HPP
 
+#include "form.hpp"
 #include "path.hpp"
 #include "texture.hpp"
 
@@ -29,6 +30,17 @@ struct Pieces {
     double     soft = 0.03;               /* of the picture's brightness, half the width of an edge */
 };
 
+/* Where the shape lets rust, dirt or water sit. The sources add up. */
+struct Worn {
+    struct Source { double reach = 0, amount = 0; };   /* metres until it is gone, 0..1 right there */
+    bool     on = false;
+    Source   joints, edges, foot;
+    double   runs = 0;                    /* 0..1, how strong the trails are */
+    RunStyle style;
+    double   everywhere = 0;
+    Luck     luck;
+};
+
 struct Mask {
     bool     up = false, height = false, noise = false, within = false;
     double   up_lo = 0, up_hi = 1;        /* normal.y range         */
@@ -38,13 +50,15 @@ struct Mask {
     V3       box_lo, box_hi;              /* the region of "within" */
     double   box_soft = 0;
     Strokes  strokes;
+    Worn     worn;
     Pieces   pieces;
 };
 
 bool read_mask(const Json *j, const Skeleton &skeleton, TextureCache &textures, Mask &m, std::string *err);
 
-/* `texel`: metres one pixel of the map being baked covers, 0 where nothing is baked. */
-double mask_weight(const Mask &m, V3 p, V3 normal, double texel = 0);
+/* `texel`: metres one pixel of the map being baked covers, 0 where nothing is baked. `place`: what
+ * the shape does there; without it nothing is worn. */
+double mask_weight(const Mask &m, V3 p, V3 normal, double texel = 0, const Place *place = nullptr);
 
 /* "x", "y", "z" as 0, 1, 2; anything else is -1. */
 int axis_of(const std::string &name);

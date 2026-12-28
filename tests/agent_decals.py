@@ -1,6 +1,8 @@
 """Decals as nodes and from scripts: they colour what they lie on, ride on what moves, fade with
 the time of the game, and feet leave prints (docs/DECALS.md)."""
 import os
+import struct
+import zlib
 
 BLOOD = "daidalos-material 1\ncolor 0.9 0.02 0.02\nroughness 0.4\n"
 
@@ -21,12 +23,31 @@ function frame() {
 ABOVE = dict(width=64, height=64, effects="quality=low")
 
 
+# A picture of the game's own: any shape, any size, its alpha says where it covers.
+STICKER = "daidalos-material 1\nbase_color_map sticker.png\nroughness 0.4\n"
+
+
+def write_sticker(path, width=48, height=20):
+    """The left half red, the right half clear."""
+    row = b"\0" + b"\xe6\x08\x08\xff" * (width // 2) + b"\xe6\x08\x08\0" * (width - width // 2)
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress(row * height)) + chunk(b"IEND", b""))
+
+
 def build(dai, project, scene):
     dai.ok("project.create", path=project)
     assets = os.path.join(project, "assets")
     os.makedirs(assets, exist_ok=True)
     with open(os.path.join(assets, "blood.daimat"), "w") as f:
         f.write(BLOOD)
+    with open(os.path.join(assets, "sticker.daimat"), "w") as f:
+        f.write(STICKER)
+    write_sticker(os.path.join(assets, "sticker.png"))
     dai.ok("scene.create", **scene)
     dai.ok("scene.add", name="World", kind="empty", props={"environment": "sky=1,1,1 ground=1,1,1 ambient=1 fog=0"}, **scene)
     dai.ok("scene.add", name="Floor", size=[40, 0.2, 40], position=[0, -0.1, 0], motion="static", color=[0.6, 0.6, 0.6], **scene)
@@ -48,6 +69,9 @@ def decal_checks(dai, check, tmp, mean_colour):
         return colour[0] - colour[1]
 
     check(abs(red_over(3, 0)) < 10, "a bare floor is grey")
+    dai.ok("scene.add", name="Sticker", kind="decal", size=[2, 1, 0.2], position=[-6, 0, 0], rotation=[-90, 0, 0], props={"material": "sticker.daimat"}, **scene)
+    check(red_over(-6.5, 0) > 60, "a picture of one's own lies on the floor")
+    check(abs(red_over(-5.5, 0)) < 10, "and is clear where its alpha says so")
     dai.ok("scene.add", name="Stain", kind="decal", size=[1, 1, 0.2], position=[3, 0, 0], rotation=[-90, 0, 0],
            props={"material": "blood.daimat"}, **scene)
     stain = dai.ok("scene.inspect", name="Stain", detail=True, **scene)["nodes"][0]

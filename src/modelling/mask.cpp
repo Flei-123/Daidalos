@@ -96,16 +96,56 @@ bool read_pieces(const Json &j, TextureCache &textures, Pieces &pieces, std::str
     return pieces.projection.along >= 0 || fail(err, "\"pieces\" lie \"along\" x, y or z");
 }
 
+double nearby(const Worn::Source &s, double distance) {
+    if (s.reach <= 0 || distance >= s.reach) return 0;
+    const double t = 1 - distance / s.reach;
+    return s.amount * t * t;
+}
+
+double worn_weight(const Worn &w, V3 p, V3 normal, const Place &place) {
+    const double local = 1 - (1 - nearby(w.joints, place.joint)) * (1 - nearby(w.edges, place.edge)) *
+                                 (1 - nearby(w.foot, place.foot)) * (1 - w.everywhere);
+    const double run = w.runs > 0 ? w.runs * place.form->run(w.style, p, normal) : 0;
+    return 1 - (1 - std::min(1.0, local * w.luck.at(p))) * (1 - run);
+}
+
 double pieces_weight(const Pieces &pieces, double gone, V3 p, V3 normal, double texel) {
     const double order = sample(*pieces.texture, pieces.projection, p, normal, texel).color.x;
     return smoothstep(order, order + 2 * pieces.soft, gone * pieces.share);
+}
+
+bool read_source(const Json &j, const char *key, Worn::Source &s, std::string *err) {
+    if (!j.get(key)) return true;
+    range(j, key, &s.reach, &s.amount);
+    if (s.reach > 0 && s.reach <= (std::strcmp(key, "foot") ? Form::kReach : kFar) && s.amount >= 0 && s.amount <= 1) return true;
+    return fail(err, std::string("worn \"") + key + "\" is [metres, 0..1], joints and edges reach " + std::to_string(Form::kReach) + " m at most");
+}
+
+bool read_worn(const Json &j, Worn &w, std::string *err) {
+    w.on = true;
+    if (!read_source(j, "joints", w.joints, err) || !read_source(j, "edges", w.edges, err) || !read_source(j, "foot", w.foot, err)) return false;
+    w.everywhere = number(j, "everywhere", w.everywhere);
+    w.luck.uneven = number(j, "uneven", w.luck.uneven);
+    w.luck.patch = number(j, "patch", w.luck.patch);
+    w.luck.seed = w.style.seed = static_cast<uint32_t>(integer(j, "seed", 1));
+    w.style.luck = w.luck;
+    if (const Json *runs = j.get("runs")) {
+        w.runs = number(*runs, "amount", 1);
+        w.style.length = number(*runs, "length", w.style.length);
+        w.style.width = number(*runs, "width", w.style.width);
+        w.style.spacing = number(*runs, "spacing", w.style.spacing);
+        w.style.wander = number(*runs, "wander", w.style.wander);
+        if (w.style.length <= 0 || w.style.width <= 0 || w.style.spacing < 0.005)
+            return fail(err, "worn \"runs\" have a \"length\" and \"width\" in metres, and a \"spacing\" of 0.005 at least");
+    }
+    return w.luck.patch > 0 || fail(err, "the \"patch\" of \"worn\" is a length in metres");
 }
 
 } // namespace
 
 int axis_of(const std::string &name) { return name == "x" ? 0 : name == "y" ? 1 : name == "z" ? 2 : -1; }
 
-double mask_weight(const Mask &m, V3 p, V3 normal, double texel) {
+double mask_weight(const Mask &m, V3 p, V3 normal, double texel, const Place *place) {
     double w = 1;
     double wobble = 0;
     if (m.noise) wobble = fbm(mul(p, 1.0 / m.noise_scale), 4, m.seed + 977u);
@@ -114,6 +154,7 @@ double mask_weight(const Mask &m, V3 p, V3 normal, double texel) {
     if (m.height) w *= smoothstep(m.y_lo, m.y_hi, p.y + wobble * (m.y_hi - m.y_lo));
     if (m.within) w *= within_weight(m, p);
     if (w > 0 && !m.strokes.lines.empty()) w *= stroke_weight(m.strokes, p, normal);
+    if (m.worn.on) w *= place ? worn_weight(m.worn, p, normal, *place) : 0;
     if (w > 0 && m.pieces.texture) w = pieces_weight(m.pieces, w, p, normal, texel);
     return w;
 }
@@ -133,6 +174,8 @@ bool read_mask(const Json *j, const Skeleton &skeleton, TextureCache &textures, 
         m.box_hi = vector3(box->at(1), m.box_hi);
         m.box_soft = std::max(1e-5, number(*j, "soft", 0));
     }
+    const Json *worn = j->get("worn");
+    if (worn && !read_worn(*worn, m.worn, err)) return false;
     const Json *pieces = j->get("pieces");
     if (pieces && !read_pieces(*pieces, textures, m.pieces, err)) return false;
     const Json *lines = j->get("lines");

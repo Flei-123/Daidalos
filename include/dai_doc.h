@@ -626,6 +626,9 @@ typedef struct dai_node_desc {
     float    slime_fall;            /* metres that drops fall below a wall       */
     dai_vec3 slime_color;
     float    slime_roughness;
+    float    slime_transparency;    /* 0..1; the colour is then what light keeps on
+                                     * its way through the whole mass            */
+    dai_vec3 slime_glow;            /* light its valleys give off, 1 = white      */
     int      slime_seed;
 
     /* A decal (docs/DECALS.md): the node's `material` laid on what is behind it. */

@@ -4,6 +4,7 @@
 #include "slime_shape.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -30,9 +31,24 @@ SlimeSpec spec_of(const dai_node_desc &r, double moment) {
 
 bool on_wall(const dai_node_desc &r) { return !std::strcmp(r.slime_shape, "wall"); }
 
+// Metres of mass that light crosses.
+float across(const dai_node_desc &r) {
+    const SlimeSpec s = spec_of(r, 0);
+    return on_wall(r) ? s.depth : s.width;
+}
+
+// The colour of glass is that of GLASS_TINT metres of it, that of a slime what is left of
+// white light behind all of it: the same honey in a jar and in a tank.
+dai_vec3 tint_of(const dai_node_desc &r) {
+    const float GLASS_TINT = 0.01f, power = GLASS_TINT / across(r);
+    const auto part = [&](float v) { return std::pow(std::min(std::max(v, 1e-3f), 1.0f), power); };
+    return { part(r.slime_color.x), part(r.slime_color.y), part(r.slime_color.z) };
+}
+
 std::string look_of(const dai_node_desc &r) {
-    char key[96];
-    std::snprintf(key, sizeof(key), "%g %g %g %g", r.slime_color.x, r.slime_color.y, r.slime_color.z, r.slime_roughness);
+    char key[160];
+    std::snprintf(key, sizeof(key), "%g %g %g %g %g %g %g %g %g", r.slime_color.x, r.slime_color.y, r.slime_color.z, r.slime_roughness,
+                  r.slime_glow.x, r.slime_glow.y, r.slime_glow.z, share(r.slime_transparency), across(r));
     return key;
 }
 
@@ -40,7 +56,12 @@ void dress(const dai_node_desc &r, WornMeshes *worn) {
     dai_material_desc look = dai_material_desc_default();
     look.base_color = r.slime_color;
     look.roughness = std::min(std::max(r.slime_roughness, 0.045f), 1.0f);
-    look.slime = 1;
+    look.emissive = r.slime_glow;
+    look.transparency = share(r.slime_transparency);
+    if (look.transparency > 0) {
+        look.base_color = tint_of(r);
+        look.thickness = across(r);
+    } else look.slime = 1;
     worn->wear(state().renderer, 0, look);
 }
 

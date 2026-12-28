@@ -2,6 +2,7 @@
 
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
+#include "font/font_data.hpp"
 #include "gputex/picture.hpp"
 
 #include <algorithm>
@@ -44,6 +45,7 @@ uint64_t recipe_of(const Graph &g) {
     hash.add(head.data(), head.size());
     hash.add(g.text.data(), g.text.size());
     for (const Node &n : g.nodes) {
+        if (n.font) hash.add(n.font->data.data(), n.font->data.size());
         if (!n.picture) continue;
         hash.add(&n.picture->w, sizeof(n.picture->w));
         hash.add(n.picture->rgba.data(), n.picture->rgba.size());
@@ -103,7 +105,9 @@ bool update_maps(const Graph &g, const std::string &daitex_path, MapsResult *res
     for (const MapFile &m : map_files()) {
         if (!m.wanted(g)) continue;
         const std::string path = map_path(daitex_path, m.suffix);
-        if (daiimg::write_png_rgb(path.c_str(), (b.*(m.pixels)).data(), b.size, b.size, &stamp)) continue;
+        const bool cut = m.pixels == &Bake::base_color && !g.covers_all();
+        const auto write = cut ? daiimg::write_png_rgba : daiimg::write_png_rgb;
+        if (write(path.c_str(), (b.*(m.pixels)).data(), b.size, b.size, &stamp)) continue;
         if (err) *err = "cannot write " + path;
         return false;
     }

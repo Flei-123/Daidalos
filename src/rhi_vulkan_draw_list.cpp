@@ -31,19 +31,15 @@ uint32_t material_of(const dai_renderer *r, const dai_render_instance &in) {
 
 bool is_glass(const dai_renderer *r, const dai_render_instance &in) { return vk_is_glass(r, material_of(r, in)); }
 
-// Moves what light gets through out of `order`, the farthest from the camera
-// first.
+// Moves what light gets through out of `order`, the farthest from the camera first.
 std::vector<uint32_t> take_glass(const dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *order) {
     const auto solid_end = std::stable_partition(order->begin(), order->end(),
                                                  [&](uint32_t i) { return !is_glass(r, inst[i]); });
     std::vector<uint32_t> glass(solid_end, order->end());
     order->erase(solid_end, order->end());
-    auto distance = [&](uint32_t i) {
-        const dai_vec3 &p = inst[i].position;
-        const float x = p.x - r->eye[0], y = p.y - r->eye[1], z = p.z - r->eye[2];
-        return x * x + y * y + z * z;
-    };
-    std::stable_sort(glass.begin(), glass.end(), [&](uint32_t a, uint32_t b) { return distance(a) > distance(b); });
+    std::stable_sort(glass.begin(), glass.end(), [&](uint32_t a, uint32_t b) {
+        return vk_glass_distance(r, inst[a]) > vk_glass_distance(r, inst[b]);
+    });
     return glass;
 }
 

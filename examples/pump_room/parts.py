@@ -1,21 +1,26 @@
-"""The recipes (docs/MODELLING.md) of the room of an oil rig."""
+"""The recipes (docs/MODELLING.md) of the pump room."""
 import math
 
-BORE, GLASS, RISER_HEIGHT = 0.52, 0.045, 3.4            # metres: inner radius and wall of the tube
+BORE, GLASS, COLUMN_HEIGHT = 0.52, 0.045, 3.4            # metres: inner radius and wall of the tube
 GAUGE, GAUGE_BORE, GAUGE_HEIGHT = [0.0, 0.62, 0.98], 0.075, 1.5
 WALL_Z = -1.6
 ROOM = 7.0
 
 
-def painted(color, roughness=0.5):
-    return {"color": color, "roughness": roughness, "metallic": 0.0}
+def painted(color, *weathered):
+    return {"color": color, "roughness": 0.5, "metallic": 0.0, "weathered": list(weathered)}
+
+
+def aged(kind, amount, seed=1, size=1.0):
+    return {"with": kind, "amount": amount, "seed": seed, "size": size}
 
 
 MATERIALS = {
-    "white": painted([0.52, 0.53, 0.48]),
-    "green": painted([0.075, 0.13, 0.115]),
-    "yellow": painted([0.60, 0.33, 0.03]),
-    "steel": {"color": [0.36, 0.36, 0.36], "roughness": 0.42, "metallic": 0.9},
+    "white": painted([0.52, 0.53, 0.48], aged("rust", 0.75)),
+    "green": painted([0.075, 0.13, 0.115], aged("rust", 0.7, 2), aged("oil", 0.4, 3)),
+    "yellow": painted([0.60, 0.33, 0.03], aged("rust", 0.6, 5, 0.7), aged("oil", 0.4, 6, 0.7)),
+    "floor": painted([0.24, 0.255, 0.24], aged("rust", 0.8, 7), aged("oil", 0.8, 8), aged("wet", 0.5, 9)),
+    "steel": {"color": [0.36, 0.36, 0.36], "roughness": 0.42, "metallic": 0.9, "weathered": [aged("rust", 0.6, 4, 0.4)]},
     "glass": {"gradient": [[0.962, 0.985, 0.972], [0.962, 0.985, 0.972]], "roughness": 0.05, "transparency": 0.97,
               "thickness": 0.045, "refraction": 1.5},
     "pane": {"gradient": [[0.95, 0.98, 0.965], [0.95, 0.98, 0.965]], "roughness": 0.05, "transparency": 0.97,
@@ -59,19 +64,19 @@ def recipe(name, parts, texture=1024, rays=16):
             "bake": {"size": texture, "ao_rays": rays}}
 
 
-def riser():
+def column():
     outer = BORE + GLASS
     flanges, heads = [], []
-    for i, y in enumerate((0.0, 1.62, RISER_HEIGHT - 0.22)):
+    for i, y in enumerate((0.0, 1.62, COLUMN_HEIGHT - 0.22)):
         flanges += [ring(outer - 0.01, outer + 0.13, y, 0.09), ring(outer - 0.01, outer + 0.13, y + 0.105, 0.09)]
         heads += [bolts("bolts%d" % i, outer + 0.075, y + 0.19, 16, 0.021, 0.026)]
-    collars = [ring(outer + 0.002, outer + 0.035, y, 0.10) for y in (0.20, 1.50, 1.82, RISER_HEIGHT - 0.34)]
+    collars = [ring(outer + 0.002, outer + 0.035, y, 0.10) for y in (0.20, 1.50, 1.82, COLUMN_HEIGHT - 0.34)]
     tube = {"type": "lathe", "closed": True, "segments": 96,
-            "profile": [[BORE, 0.02], [outer, 0.02], [outer, RISER_HEIGHT], [BORE, RISER_HEIGHT]]}
-    top = {"type": "lathe", "segments": 64, "at": [0, RISER_HEIGHT, 0],
+            "profile": [[BORE, 0.02], [outer, 0.02], [outer, COLUMN_HEIGHT], [BORE, COLUMN_HEIGHT]]}
+    top = {"type": "lathe", "segments": 64, "at": [0, COLUMN_HEIGHT, 0],
            "profile": [[0, 0], [outer + 0.13, 0], [outer + 0.13, 0.12], [outer - 0.05, 0.2], [0.3, 0.42], [0.3, 0.9], [0, 0.9]]}
-    rods = [pipe([around(outer + 0.075, a, 0), around(outer + 0.075, a, RISER_HEIGHT)], 0.014, 10) for a in (45, 135, 225, 315)]
-    return recipe("riser", [part("tube", "glass", tube), part("flanges", "green", *flanges), part("collars", "yellow", *collars),
+    rods = [pipe([around(outer + 0.075, a, 0), around(outer + 0.075, a, COLUMN_HEIGHT)], 0.014, 10) for a in (45, 135, 225, 315)]
+    return recipe("column", [part("tube", "glass", tube), part("flanges", "green", *flanges), part("collars", "yellow", *collars),
                             part("head", "green", top), part("rods", "steel", *rods)] + heads, 2048)
 
 
@@ -106,7 +111,7 @@ def wall():
 
 def floor():
     slabs = [box([1.15, 0.05, 1.15], [-2.9 + 1.16 * i, -0.025, -1.0 + 1.16 * k], 0.008) for i in range(6) for k in range(5)]
-    return recipe("floor", [part("slabs", "green", *slabs)], 2048)
+    return recipe("floor", [part("slabs", "floor", *slabs)], 2048)
 
 
 def pane():
@@ -120,4 +125,4 @@ def pane():
 
 
 def recipes():
-    return {"riser": riser(), "tank": tank(), "wall": wall(), "floor": floor(), "pane": pane()}
+    return {"column": column(), "tank": tank(), "wall": wall(), "floor": floor(), "pane": pane()}

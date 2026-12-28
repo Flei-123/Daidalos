@@ -8,7 +8,11 @@ notes (`tools/release/package.py`).
 - Glass bends light, swallows it by its thickness and blurs it when rough; cracks and running drops
   per node (`docs/GLASS.md`). Black behind clear glass stays black.
 - Slime that creeps up a pipe, fills a tank or runs down a wall, driven by a pump in a script
-  (`docs/SLIME.md`, `kit.slime`).
+  (`docs/SLIME.md`, `kit.slime`). Colour, clearness and glow make it honey, oil or lava.
+- Decals: any picture on any surface, moving ones too, laid, stuck and faded by scripts, footprints
+  included (`docs/DECALS.md`). Textures with an `opacity`, words and runs draw them (`docs/DAITEX.md`).
+- Rust, wet and oil that follow the shape of a model: `"weathered"` in a recipe's material
+  (`docs/MODELLING.md`).
 - Light bounces off surfaces live, also from lamps that move or flicker, without baking:
   `bounce=off|medium|high|auto`, on at quality high and ultra with a graphics card of its own
   (`docs/LIGHTING.md`).
