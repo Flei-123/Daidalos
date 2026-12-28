@@ -115,14 +115,32 @@ void Context::reset_style() {
 
 Settings &Context::settings() { return d->settings; }
 
+static void arrange(Context::Data &data, Tree &tree) {
+    const Screen &screen = data.screen(tree.screen);
+    for (Box &box : tree.boxes)
+        if (box.kind == Kind::SCROLL) box.scroll = data.memory[box.id].scroll;
+    std::string error;
+    if (!data.layout.run(tree, screen.view, data.fonts, &error)) std::fprintf(stderr, "%s\n", error.c_str());
+    clip_and_check(tree, screen.view, data.fonts);
+    for (const Box &box : tree.boxes)
+        if (box.kind == Kind::SCROLL) {
+            float &scroll = data.memory[box.id].scroll;
+            scroll = std::max(0.0f, std::min(scroll, box.content_height - box.rect.h));
+        }
+}
+
 void Context::set_view(const std::string &name, float width, float height) {
     Screen &s = d->screen(name);
     if (width <= 0 || height <= 0) return;
     // a screen in the scene is authored in its own pixels
     const float scale = name.empty() ? std::max(height / DESIGN_HEIGHT, SMALLEST_SCALE) : 1.0f;
+    if (s.px_width == width && s.px_height == height) return;
     s.px_width = width;
     s.px_height = height;
     s.view = { width / scale, height / scale, scale };
+    // a picture of another size must not show the old layout
+    for (Tree &tree : d->live)
+        if (tree.screen == name) arrange(*d, tree);
 }
 
 void Context::view_units(const std::string &name, float *width, float *height) const {
@@ -228,17 +246,7 @@ void Context::commit(double dt) {
     std::stable_sort(data.live.begin(), data.live.end(), [](const Tree &a, const Tree &b) { return a.z < b.z; });
     std::set<std::string> screens;
     for (Tree &tree : data.live) {
-        const Screen &screen = data.screen(tree.screen);
-        for (Box &box : tree.boxes)
-            if (box.kind == Kind::SCROLL) box.scroll = data.memory[box.id].scroll;
-        std::string error;
-        if (!data.layout.run(tree, screen.view, data.fonts, &error)) std::fprintf(stderr, "%s\n", error.c_str());
-        clip_and_check(tree, screen.view, data.fonts);
-        for (const Box &box : tree.boxes)
-            if (box.kind == Kind::SCROLL) {
-                float &scroll = data.memory[box.id].scroll;
-                scroll = std::max(0.0f, std::min(scroll, box.content_height - box.rect.h));
-            }
+        arrange(data, tree);
         animate(data, tree, dt_ms);
         screens.insert(tree.screen);
     }
@@ -256,8 +264,22 @@ bool Context::focus(const std::string &id) {
     return true;
 }
 
+void Context::forget_focus(const std::string &layer) {
+    for (auto &s : d->screens) {
+        d->layer_focus.erase(s.first + "\n" + layer);
+        Tree *tree = nullptr;
+        if (d->find(s.second.focus, &tree) && tree->layer == layer) s.second.focus.clear();
+    }
+}
+
 float Context::text_width(const std::string &text, float size) {
     return FontBook::width(d->fonts.face("", size, d->screen("").view.scale), text.data(), text.size());
+}
+
+Image Context::image(const std::string &path) const { return d->host.image ? d->host.image(path) : Image{}; }
+
+std::string Context::words(const std::string &text, const Value *args) const {
+    return d->host.text ? d->host.text(text, args) : text;
 }
 
 void Context::clear() {
@@ -273,6 +295,16 @@ void Context::clear() {
         s.second.hover.clear();
         s.second.press.clear();
     }
+}
+
+std::string Context::missing_glyphs(const std::string &utf8) {
+    const Face &face = d->fonts.face("", 16, 1);
+    std::string out;
+    for (uint32_t at = 0, from = 0; face.font && at < utf8.size(); from = at) {
+        const uint32_t code = dai_utf8_next(utf8.c_str(), &at);
+        if (code > ' ' && !dai_font_glyph(face.font, code)) out += utf8.substr(from, at - from);
+    }
+    return out;
 }
 
 }  // namespace daiui

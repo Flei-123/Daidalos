@@ -22,6 +22,18 @@ button:active { background: #ffffff33; }
 button:disabled, slider:disabled, toggle:disabled, choice:disabled { opacity: 0.4; }
 button.primary { background: var(--accent); color: var(--on-accent); font-weight: bold; text-shadow: transparent; }
 button.primary:focus { background: #ffc877; border: 2px #ffffff; }
+.bare { background: transparent; border: 0px transparent; padding: 0px; min-height: 0px; border-radius: 0px;
+        transition: 0ms; }
+button.bare:hover, button.bare:focus, button.bare:active { background: transparent; border: 0px transparent; }
+.menu { width: 100%; height: 100%; flex-direction: column; justify-content: center; align-items: flex-start;
+        padding: 40px 40px 40px 110px; background: linear-gradient(90deg, #05070ef2, #05070e50); transition: 180ms; }
+.menu-panel { gap: 18px; }
+.menu-list { gap: 4px; width: 660px; align-items: stretch; max-height: 800px; }
+button.menu-row { align-items: flex-start; }
+.goal { font-size: 24px; color: #ffffffe0; }
+.hint { align-items: center; gap: 10px; }
+.key-cap { color: var(--accent); font-weight: bold; }
+.captions { align-items: center; gap: 6px; margin: 0px 40px 52px 40px; }
 progress { height: 10px; width: 240px; border-radius: 5px; background: #00000080; }
 .plate { background: #101218b8; border-radius: 12px; padding: 10px 18px; gap: 6px; align-items: center; }
 .caption { background: #07090ec8; border-radius: 10px; padding: 8px 18px; gap: 12px; max-width: 1200px; }

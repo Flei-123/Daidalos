@@ -31,6 +31,7 @@ font        src/dai_font.cpp src/font/*.cpp
 ui          src/dai_svg.cpp src/dai_icons.cpp src/dai_ui.cpp src/hud/*.cpp src/dai_tr.cpp src/dai_strings.cpp
 ui          src/dai_update.cpp src/dai_native.cpp
 ui          src/uikit/*.cpp
+ui          src/loc/*.cpp
 assets      src/dai_assets.cpp
 
 # modelling core: recipe -> mesh -> textures -> glTF

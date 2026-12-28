@@ -32,8 +32,7 @@ bool open_renderer(std::string *error) {
     dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     dai_render_clear_color(g.renderer, 0.05f, 0.06f, 0.08f);
     dai_render_sky(g.renderer, 1);
-    open_ui_font(g.renderer);
-    load_strings(g.boot.language);
+    release_ui();           // textures of an earlier renderer are gone
     return true;
 }
 
@@ -46,10 +45,8 @@ void close_renderer() {
     release_glows();
     release_made_shapes();
     release_assets();
-    close_ui_font();
-    if (g.strings) dai_strings_destroy(g.strings);
+    release_ui();
     if (g.renderer) dai_render_destroy(g.renderer);
-    g.strings = nullptr;
     g.renderer = nullptr;
 }
 

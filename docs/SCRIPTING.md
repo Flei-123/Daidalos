@@ -159,39 +159,20 @@ everyone on a team sees the same labels, and the exported game starts in it.
 
 ## UI from code
 
-The Text and Image components are for what is **always there** - a score, a
-crosshair, a logo. They are placed with the mouse and they work without a
-script running.
-
-For anything **conditional** - a menu, a death screen, a debug readout - there
-is `gui`, drawn per frame:
+The Text and Image components are for what is **always there** - a score, a health bar. For
+what comes and goes, a script declares it with `ui`:
 
 ```js
 function frame() {
-    gui.text(20, 20, "Score: " + score, 28, 0xFFFFFFFF);
-    if (dead) {
-        var s = gui.size();                       // [width, height] of the view
-        gui.rect(0, 0, s[0], s[1], 0xA0000000);   // dim everything
-        gui.text(s[0] / 2 - 60, s[1] / 2 - 40, "You died", 40, 0xFFFF5555);
-        if (gui.button(s[0] / 2 - 70, s[1] / 2 + 10, 140, 36, "Restart")) restart();
-    }
+    let a = ui.show(ui.column({ id: "dead", anchor: "center", class: "panel", modal: true }, [
+        ui.text({ text: "You died", class: "h1" }),
+        ui.button({ id: "restart", text: "Restart", autofocus: true }),
+    ]));
+    if (a.clicked("restart")) restart();
 }
 ```
 
-- `gui.text(x, y, text, size, colour)`
-- `gui.rect(x, y, w, h, colour)`
-- `gui.image(x, y, w, h, "textures/heart.png", tint)`
-- `gui.button(x, y, w, h, label)` - true on the frame it is released over
-- `gui.textWidth(text, size)` - how wide `gui.text` will draw it, for right-aligned and centred labels
-- `gui.size()` - the view, so you can lay out against the middle or the right
-- `gui.screen("TV")` - from here on all of this is on that screen in the scene (docs/SCREENS.md), `gui.screen("")` back to the player's
-
-Colours are `0xAARRGGBB`. Coordinates are pixels from the top left of the view.
-
-**Immediate mode**: a frame says what should be on the screen, and nothing has
-to be deleted afterwards. A retained tree needs creation, destruction and an
-owner for every label - and its first bug is always a menu from the last game
-still hanging there after a restart.
+Elements, style sheet, input, languages and the commands for agents: [UI.md](UI.md).
 
 ## The picture as a whole
 

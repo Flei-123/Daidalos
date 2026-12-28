@@ -5,7 +5,8 @@ R"JS(
     // On the disk for the next start, in the run for the behaviours: they ask every frame.
     var DISK = "settings", RUN = "run-settings";
     var DEFAULTS = { language: "", quality: "high", bounce: "auto", brightness: 0, fullscreen: true,
-                     volume: 1, music: 1, mouse: 1 };
+                     volume: 1, music: 1, mouse: 1,
+                     textSize: 1, captionSize: 1, captionBackground: true, reducedMotion: false };
 
     kit.setting = function (name, fallback) {
         var chosen = kit.shared(RUN, null);
@@ -23,6 +24,8 @@ R"JS(
         if (own.volume !== undefined) game.volume("all", own.volume);
         if (own.music !== undefined) game.volume("music", own.music);
         game.fullscreen(kit.setting("fullscreen"));
+        if (own.textSize !== undefined) game.textSize(own.textSize);
+        if (own.reducedMotion !== undefined) game.reducedMotion(own.reducedMotion);
     }
 
     function share(own) {

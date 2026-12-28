@@ -8,15 +8,17 @@ R"JS(
     var DOT = 12, BAR = 40, GAP = 10, DIM = 0x60FFFFFF, BRIGHT = 0xFFFFFFFF;
     var mouths = {}, locks = {};
 
-    // Notes as dots and bars around x; the first `lit` of them bright.
-    kit.drawTune = function (x, y, tune, lit) {
-        var width = -GAP, i;
+    // Notes as dots and bars around x; the first `lit` of them bright. `id` tells apart two
+    // tunes shown at once.
+    kit.drawTune = function (x, y, tune, lit, id) {
+        var width = -GAP, i, ops = [];
         for (i = 0; i < tune.length; i++) width += (tune[i] === "l" ? BAR : DOT) + GAP;
         for (x -= width / 2, i = 0; i < tune.length; i++) {
             var w = tune[i] === "l" ? BAR : DOT;
-            gui.rect(x, y, w, DOT, i < lit ? BRIGHT : DIM);
+            ops.push(["rect", x, y, w, DOT, i < lit ? BRIGHT : DIM, DOT / 2]);
             x += w + GAP;
         }
+        ui.show(ui.draw({ id: id || "tune", width: "100%", height: "100%", ops: ops }));
     };
 
     function ends(notes, tune) { return notes.slice(-tune.length) === tune; }
@@ -38,7 +40,7 @@ R"JS(
         return best;
     }
     function draw(mouth, lock) {
-        var screen = gui.size(), y = screen[1] * 0.84;
+        var screen = ui.viewport(), y = screen[1] * 0.84;
         if (lock) kit.drawTune(screen[0] / 2, y, lock.tune, begun(mouth.notes, lock.tune));
         else kit.drawTune(screen[0] / 2, y, mouth.notes, mouth.notes.length);
     }
@@ -102,8 +104,8 @@ R"JS(
             shown[+n] = SHOWN_SECONDS;
         }
         if (!shown[+n]) return false;
-        var screen = gui.size();
-        kit.drawTune(screen[0] / 2, screen[1] * 0.4, o.tune, o.tune.length);
+        var screen = ui.viewport();
+        kit.drawTune(screen[0] / 2, screen[1] * 0.4, o.tune, o.tune.length, "clue-tune");
         return true;
     };
 })();

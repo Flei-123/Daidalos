@@ -2,6 +2,7 @@
 // earlier run, and what a player chooses once and keeps. `kit.gameMenu` is made of these calls;
 // docs/GAME_API.md, "Title, pause and settings".
 #include "game_state.hpp"
+#include "game_ui.hpp"
 #include "script_calls.hpp"
 
 #include "dai_audio.h"
@@ -72,10 +73,16 @@ double forget(const CallArgs &) {
     return 1;
 }
 
+double text_size(const CallArgs &a) {
+    game_ui().context->settings().text_scale = (float)std::max(0.5, std::min(2.0, a.at(0)));
+    return 0;
+}
+double reduced_motion(const CallArgs &a) { game_ui().context->settings().reduced_motion = a.at(0) != 0; return 0; }
+
 const NumberCall CALLS[] = {
     { "pause", pause },   { "paused", is_paused }, { "pauseAsked", pause_asked },
     { "quit", quit },     { "volume", volume },    { "language", language },
-    { "fullscreen", fullscreen },
+    { "fullscreen", fullscreen }, { "textSize", text_size }, { "reducedMotion", reduced_motion },
     { "keep", keep },     { "recall", recall },    { "forget", forget },
 };
 

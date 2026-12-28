@@ -26,8 +26,9 @@ function frame() {
     if (beat < end.words.length && time > end.words[beat][0]) kit.say(end.words[beat++][1], { seconds: 4.5 });
     if (lit < end.count && time > LIGHTS_FROM + lit * LIGHTS_FOR / end.count) end.lights(lit++);
     if (time > BLACK) {
-        var size = gui.size(), dark = Math.min(255, Math.floor((time - BLACK) * 200));
-        gui.rect(0, 0, size[0], size[1], dark * 0x1000000);
+        var dark = Math.min(1, (time - BLACK) * 200 / 255);
+        ui.show(ui.box({ id: "fade-out", width: "100%", height: "100%", layer: 5,
+                         background: "rgba(0,0,0," + dark.toFixed(3) + ")" }));
     }
     if (time > OVER) game.win(end.reason);
 }

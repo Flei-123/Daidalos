@@ -19,7 +19,7 @@ const KindName KINDS[] = {
 const std::set<std::string> ELEMENT_PROPS = {
     "id", "class", "style", "text", "args", "anchor", "x", "y", "autofocus", "disabled", "visible", "selected",
     "value", "min", "max", "step", "options", "display", "src", "tint", "ops", "modal", "layer", "nav", "role",
-    "hover_tint", "press_tint",
+    "hover_tint", "press_tint", "focusable",
 };
 
 std::string number_text(double v) {
@@ -105,7 +105,7 @@ struct Builder {
         box.node.type = node.type;
         box.node.props = node.props;
         box.disabled = node.flag("disabled", false) || (parent >= 0 && tree.boxes[(size_t)parent].disabled);
-        box.focusable = is_control(box.kind) && !box.disabled;
+        box.focusable = is_control(box.kind) && !box.disabled && node.flag("focusable", true);
         unsigned states = box.id.empty() || !context.states ? 0 : context.states(box.id);
         if (box.disabled) states = DISABLED;
         if (node.flag("selected", false)) states |= SELECTED;

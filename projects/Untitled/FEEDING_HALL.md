@@ -241,8 +241,8 @@ hat.
    `dai_material_host_load_tex`, `dai_matfile_from_text` und das neue
    `dai_render_texture_load_memory`.
 3. **Kein HUD.** Der Runtime band `nodes`, `play` und `audio` an die Skripte,
-   aber nie `gui` - jedes `gui.text()` lief ins Leere. Jetzt gibt es denselben
-   Sammel-und-abspielen-Weg wie im Editor (`RtGuiCmd`, `dai_script_bind_gui`),
+   aber nie eine UI-Anbindung - jeder Textaufruf lief ins Leere. Jetzt gibt es denselben
+   Sammel-und-abspielen-Weg wie im Editor (heute ersetzt durch das eine UI, docs/UI.md),
    gezeichnet in `draw_hud`.
 4. **Maus weder versteckt noch gefangen.** Es gab schlicht kein API dafuer.
    Neu: `dai_window_mouse_capture / _captured / _delta` fuer X11 (leerer

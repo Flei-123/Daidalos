@@ -3,8 +3,8 @@
 //   ./build/test_script [/tmp]
 
 #include "dai_script.h"
-#include "dai_ui.h"
-#include "dai_font.h"
+#include "dai_script_ui.h"
+#include "dai_prelude.h"
 #include "dai_store_host.inl"
 #include <cstdio>
 #include <cstdlib>
@@ -20,12 +20,6 @@ static int g_fail = 0, g_pass = 0;
     else { ++g_fail; std::printf("  FAIL "); std::printf(__VA_ARGS__); std::printf("\n"); } \
 } while (0)
 
-static uint32_t verts(dai_ui *ui) {
-    const dai_ui_draw *d = nullptr;
-    uint32_t n = dai_ui_draws(ui, &d), total = 0;
-    for (uint32_t i = 0; i < n; ++i) total += d[i].count;
-    return total;
-}
 
 static void write_file(const std::string &path, const char *text) {
     FILE *f = std::fopen(path.c_str(), "wb");
@@ -236,31 +230,42 @@ static void test_store(const std::string &dir) {
     dai_script_destroy(s);
 }
 
-static double gw_width(const char *t, double size, void *user) {
-    ++*(int *)user;
-    return std::strlen(t) * size * 0.5;
-}
-
-static void test_gui_text_width() {
+// ui.show: a tree of plain data goes into the context, what a player did comes back.
+static void test_ui_binding() {
     char err[512] = { 0 };
     dai_script *s = dai_script_create(err, sizeof(err));
     CHECK(s != nullptr, "script creation failed: %s", err);
     if (!s) return;
-    CHECK(js_num(s, "typeof gui === 'undefined' ? 1 : 0", -1) == 1.0, "gui exists before it is bound");
-    int calls = 0;
-    dai_script_gui_host est{};
-    dai_script_bind_gui(s, &est);
-    CHECK(js_num(s, "gui.textWidth('abcd', 10)", -1) == 24.0, "the estimate for four glyphs at 10 px was not 24");
-    CHECK(js_num(s, "gui.textWidth('\u00e9t\u00e9', 10)", -1) == 18.0, "the estimate counted bytes, not glyphs");
-    CHECK(js_num(s, "gui.textWidth('', 10)", -1) == 0.0, "an empty string has a width");
-    CHECK(js_num(s, "gui.textWidth()", -1) == 0.0, "no argument did not answer 0");
-    dai_script_gui_host host{};
-    host.text_width = gw_width;
-    host.user = &calls;
-    dai_script_bind_gui(s, &host);
-    CHECK(js_num(s, "gui.textWidth('abcd', 20)", -1) == 40.0, "the host's measure was not used");
-    CHECK(js_num(s, "gui.textWidth('ab')", -1) == 24.0, "the default size is not 24");
-    CHECK(calls == 2, "the host was asked %d times, not twice", calls);
+    CHECK(js_num(s, "typeof ui === 'undefined' ? 1 : 0", -1) == 1.0, "ui exists before it is bound");
+    daiui::Context context{ daiui::Host{} };
+    std::vector<daiui::Action> inbox;
+    dai_script_ui_host host;
+    host.context = &context;
+    host.inbox = &inbox;
+    dai_script_bind_ui(s, host);
+    // the kit half of the prelude expects the game bindings; only `ui` is under test
+    CHECK(dai_script_eval(s, "var node = {}, game = {}, input = {}, state = {}, scene = {};", "stubs", err, sizeof(err)) == DAI_OK, "%s", err);
+    CHECK(dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) == DAI_OK, "prelude: %s", err);
+    CHECK(dai_script_eval(s,
+          "function draw() { var a = ui.show(ui.column({ id: 'menu' }, ["
+          "  ui.button({ id: 'go', text: 'Go' }), false,"
+          "  ui.slider({ id: 'volume', min: 0, max: 1, value: 0.5 }) ]));"
+          " if (a.clicked('go')) state.clicked = 1; state.volume = a.value('volume', 0.5); }",
+          "draw.js", err, sizeof(err)) == DAI_OK, "script: %s", err);
+    CHECK(dai_script_call(s, "draw", err, sizeof(err)) == DAI_OK, "draw: %s", err);
+    context.commit(0);
+    CHECK(context.dump().size() == 3, "the column and its two controls, not %d", (int)context.dump().size());
+    inbox.push_back({ "menu", "go", "click", {} });
+    inbox.push_back({ "menu", "volume", "change", daiui::Value(0.7) });
+    inbox.push_back({ "other", "go", "click", {} });
+    CHECK(dai_script_call(s, "draw", err, sizeof(err)) == DAI_OK, "draw: %s", err);
+    CHECK(dai_script_get_number(s, "clicked", 0) == 1, "the click did not arrive");
+    CHECK(dai_script_get_number(s, "volume", 0) == 0.7, "the change did not arrive");
+    CHECK(inbox.size() == 1, "another root's action stays: %d", (int)inbox.size());
+    CHECK(dai_script_eval(s, "ui.show(ui.button({ id: 'x', onClick: function () {} }))", "fn", err, sizeof(err)) != DAI_OK,
+          "a function in the tree was accepted");
+    CHECK(dai_script_eval(s, "ui.show(ui.column({}, []))", "noid", err, sizeof(err)) != DAI_OK,
+          "a root without an id was accepted");
     dai_script_destroy(s);
 }
 
@@ -268,17 +273,12 @@ int main(int argc, char **argv) {
     std::string dir = argc > 1 ? argv[1] : "/tmp";
     char err[512] = {0};
 
-    dai_font *font = dai_font_load("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 18.0f,
-                                   nullptr, 0, err, sizeof(err));
-    CHECK(font != nullptr, "font load failed: %s", err);
-    if (!font) return 1;
-    dai_ui *ui = dai_ui_create(font, 0);
+    test_ui_binding();
 
     dai_script *s = dai_script_create(err, sizeof(err));
     CHECK(s != nullptr, "script runtime creation failed: %s", err);
     if (!s) return 1;
-    dai_script_bind_ui(s, ui);
-    std::printf("scripted ui\n");
+    std::printf("scripting\n");
 
     // ---- 1. plain evaluation and host values
     CHECK(dai_script_eval(s, "var answer = 6 * 7;", "test", err, sizeof(err)) == DAI_OK,
@@ -289,48 +289,14 @@ int main(int argc, char **argv) {
     double back = dai_script_get_number(s, "doubled", -1.0);
     CHECK(back > 119.8 && back < 120.0, "host <-> script number round trip gave %.3f", back);
 
-    // ---- 2. a script draws UI
-    const char *draw_script = R"JS(
-        function draw() {
-            ui.panel(10, 10, 260, 200, "Scripted");
-            ui.label("fps: " + state.fps.toFixed(1));
-            ui.separator();
-            if (ui.button("Reload")) state.clicked = 1;
-            state.volume = ui.slider("Volume", state.volume, 0, 1);
-            ui.progress(0.5, "half");
-            ui.panelEnd();
-        }
-    )JS";
-    dai_script_set_number(s, "volume", 0.5);
-    CHECK(dai_script_eval(s, draw_script, "draw.js", err, sizeof(err)) == DAI_OK,
-          "loading the draw script failed: %s", err);
-
-    dai_ui_input in{};
-    dai_ui_begin(ui, 800, 600, &in);
-    CHECK(dai_script_call(s, "draw", err, sizeof(err)) == DAI_OK, "calling draw() failed: %s", err);
-    dai_ui_end(ui);
-    uint32_t v = verts(ui);
-    std::printf("  script produced %u vertices\n", v);
-    CHECK(v > 200, "the scripted UI only made %u vertices", v);
-
-    // ---- 3. hot reload: change the file, reload, see the change
-    std::string path = dir + "/ui_script.js";
-    write_file(path, "function draw() { ui.panel(0,0,100,60,null); ui.label('one'); ui.panelEnd(); }");
+    // ---- 2. hot reload: change the file, reload, see the change
+    std::string path = dir + "/reload.js";
+    write_file(path, "function probe() { state.version = 1; }");
     CHECK(dai_script_load(s, path.c_str(), err, sizeof(err)) == DAI_OK, "loading from file failed: %s", err);
-    dai_ui_begin(ui, 800, 600, &in);
-    dai_script_call(s, "draw", err, sizeof(err));
-    dai_ui_end(ui);
-    uint32_t before = verts(ui);
-
-    write_file(path, "function draw() { ui.panel(0,0,300,300,'more');"
-                     " for (var i = 0; i < 8; i++) ui.label('line ' + i); ui.panelEnd(); }");
+    write_file(path, "function probe() { state.version = 2; }");
     CHECK(dai_script_reload(s, err, sizeof(err)) == DAI_OK, "hot reload failed: %s", err);
-    dai_ui_begin(ui, 800, 600, &in);
-    dai_script_call(s, "draw", err, sizeof(err));
-    dai_ui_end(ui);
-    uint32_t after = verts(ui);
-    std::printf("  before reload %u vertices, after %u\n", before, after);
-    CHECK(after > before * 2, "hot reload did not change the UI (%u -> %u)", before, after);
+    dai_script_call(s, "probe", err, sizeof(err));
+    CHECK(dai_script_get_number(s, "version", 0) == 2, "hot reload did not take the new file");
 
     // ---- 4. a broken script must not take the frame down
     uint32_t errors_before = dai_script_error_count(s);
@@ -344,11 +310,7 @@ int main(int argc, char **argv) {
     CHECK(dai_script_error_count(s) == errors_before + 2, "the runtime error was not counted");
 
     // and the runtime still works afterwards
-    dai_ui_begin(ui, 800, 600, &in);
-    CHECK(dai_script_call(s, "draw", err, sizeof(err)) == DAI_OK,
-          "the runtime broke after an error: %s", err);
-    dai_ui_end(ui);
-    CHECK(verts(ui) > 100, "drawing stopped working after a script error");
+    CHECK(dai_script_call(s, "probe", err, sizeof(err)) == DAI_OK, "the runtime broke after an error: %s", err);
 
     // ---- 5. calling something that is not a function is reported, not fatal
     CHECK(dai_script_call(s, "nope", err, sizeof(err)) == DAI_ERR_NOT_FOUND,
@@ -467,9 +429,6 @@ int main(int argc, char **argv) {
     dai_script_destroy(s);
     test_include(dir);
     test_store(dir);
-    test_gui_text_width();
-    dai_ui_destroy(ui);
-    dai_font_free(font);
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

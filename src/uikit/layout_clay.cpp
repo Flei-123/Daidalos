@@ -83,9 +83,38 @@ void declare_spring() {
     Clay__CloseElement();
 }
 
-void declare_text(Pass &pass, const Box &box, int index, const View &view) {
+// Greedy word wrap, only to decide whether a size fits its box.
+bool fits(const Face &face, const std::string &words, float width, float height, float line_height) {
+    float lines = 1, used = 0;
+    const float space = FontBook::width(face, " ", 1);
+    for (size_t from = 0; from <= words.size();) {
+        const size_t to = std::min(words.find_first_of(" \n", from), words.size());
+        const float w = FontBook::width(face, words.data() + from, to - from);
+        if (width > 0 && w > width) return false;
+        if (used > 0 && width > 0 && used + space + w > width) { ++lines; used = w; }
+        else used += (used > 0 ? space : 0) + w;
+        if (to < words.size() && words[to] == '\n') { ++lines; used = 0; }
+        from = to + 1;
+    }
+    return height <= 0 || lines * face.size * line_height <= height;
+}
+
+const Face &face_for(Pass &pass, Box &box, const View &view) {
+    Style &s = box.style;
+    const Face *face = &pass.fonts->face(s.font, s.font_size, view.scale);
+    if (!s.fit || s.height.mode != Length::UNITS) return *face;
+    const float width = s.width.mode == Length::UNITS ? s.width.value - s.padding[1] - s.padding[3] : 0;
+    // 8% a step converges fast and is not visibly quantised
+    while (s.font_size > 8 && !fits(*face, box.text.words, width, s.height.value, s.line_height)) {
+        s.font_size *= 0.92f;
+        face = &pass.fonts->face(s.font, s.font_size, view.scale);
+    }
+    return *face;
+}
+
+void declare_text(Pass &pass, Box &box, int index, const View &view) {
     const Style &s = box.style;
-    const Face &face = pass.fonts->face(s.font, s.font_size, view.scale);
+    const Face &face = face_for(pass, box, view);
     Clay_TextElementConfig config{};
     config.userData = (void *)(intptr_t)(index + 1);
     config.fontId = (uint16_t)face.index;

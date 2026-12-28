@@ -1260,74 +1260,8 @@ struct RunningScript { dai_script *s = nullptr; std::string path; dai_node node 
 static std::vector<RunningScript> g_running;
 static int g_scripts_live = 0;
 
-// ---- gui: what the scripts asked to be drawn this frame -----------------
-//
-// COLLECTED, not drawn on the spot. frame() runs while the world is being
-// stepped, long before the UI pass; drawing from there would put a label in
-// the middle of the scene geometry or, worse, into last frame's vertex
-// buffer. So the calls land in a list and the list is played back in one
-// place, which is also what makes the coordinates mean the same thing every
-// time.
-struct GuiCmd {
-    int kind;                 // 0 text, 1 rect, 2 image, 3 button
-    float x, y, w, h;
-    float size;
-    uint32_t color;
-    std::string text;
-};
-static std::vector<GuiCmd> g_gui_cmds;
-static float g_gui_x = 0, g_gui_y = 0, g_gui_w = 0, g_gui_h = 0;   // the view
-static float g_gui_mx = 0, g_gui_my = 0;
-static int   g_gui_down = 0, g_gui_released = 0;
-
-static uint32_t gui_col(double v) {
-    // JavaScript numbers are doubles; 0xFFFFFFFF survives exactly, but a
-    // negative or absurd value must not wrap into something opaque black.
-    if (!(v >= 0.0)) return 0xFFFFFFFFu;
-    if (v > 4294967295.0) return 0xFFFFFFFFu;
-    return (uint32_t)v;
-}
-
-static void gui_text_cb(double x, double y, const char *t, double size, double rgba, void *) {
-    GuiCmd c{}; c.kind = 0; c.x = (float)x; c.y = (float)y;
-    c.size = size > 0 ? (float)size : 24.0f; c.color = gui_col(rgba); c.text = t ? t : "";
-    g_gui_cmds.push_back(c);
-}
-static void gui_rect_cb(double x, double y, double w, double h, double rgba, void *) {
-    GuiCmd c{}; c.kind = 1; c.x = (float)x; c.y = (float)y; c.w = (float)w; c.h = (float)h;
-    c.color = gui_col(rgba);
-    g_gui_cmds.push_back(c);
-}
-static void gui_image_cb(double x, double y, double w, double h, const char *path,
-                         double rgba, void *) {
-    GuiCmd c{}; c.kind = 2; c.x = (float)x; c.y = (float)y; c.w = (float)w; c.h = (float)h;
-    c.color = gui_col(rgba); c.text = path ? path : "";
-    g_gui_cmds.push_back(c);
-}
-static int gui_button_cb(double x, double y, double w, double h, const char *label, void *) {
-    GuiCmd c{}; c.kind = 3; c.x = (float)x; c.y = (float)y; c.w = (float)w; c.h = (float)h;
-    c.color = 0; c.text = label ? label : "";
-    g_gui_cmds.push_back(c);
-    // The ANSWER has to come now, in the same call, because the script uses it
-    // in an if. So the hit test runs against last frame's pointer state - one
-    // frame of latency on a click, which nobody can feel, in exchange for an
-    // API that reads like every immediate mode UI ever written.
-    float px = g_gui_x + (float)x, py = g_gui_y + (float)y;
-    bool over = g_gui_mx >= px && g_gui_mx < px + (float)w &&
-                g_gui_my >= py && g_gui_my < py + (float)h;
-    return (over && g_gui_released) ? 1 : 0;
-}
-static void gui_size_cb(double *w, double *h, void *) {
-    if (w) *w = g_gui_w;
-    if (h) *h = g_gui_h;
-}
-static dai_script_gui_host g_gui_host = {
-    gui_text_cb, gui_rect_cb, gui_image_cb, gui_button_cb, gui_size_cb, nullptr
-};
-
-
 static void scripts_stop() {
-    g_gui_cmds.clear();     // or the last frame's menu stays on the screen
+    dai_hud_script_reset();     // or the last run's menu stays on the screen
     for (RunningScript &r : g_running) dai_script_destroy(r.s);
     g_running.clear();
     // Unloading the libraries on Stop is what makes editing a .cpp and
@@ -1536,7 +1470,7 @@ static void scripts_start() {
             }
             dai_script_bind_nodes(s, &g_node_host);
             dai_script_bind_play(s, &g_play_host);
-            dai_script_bind_gui(s, &g_gui_host);
+            dai_script_bind_ui(s, dai_hud_script_host());
             editor_audio_ensure();
             if (g_play_audio) dai_script_bind_audio(s, &g_editor_audio_host);
             dai_script_bind_include(s, &g_editor_include_host);
@@ -3075,6 +3009,10 @@ static int hud_var_cb(dai_node n, const char *name, char *out, size_t out_size, 
     return 0;
 }
 
+static uint32_t hud_texture_cb(const uint8_t *rgba, uint32_t width, uint32_t height, void *) {
+    return g_renderer ? (uint32_t)dai_render_texture_create(g_renderer, rgba, width, height, 0) : 0u;
+}
+
 static uint32_t hud_image_cb(const char *path, float *out_w, float *out_h, void *) {
     if (!path || !path[0] || !g_renderer || !g_assets_dir[0]) return 0;
     struct Entry { dai_texture tex; float w, h; };
@@ -3145,42 +3083,6 @@ static uint32_t hud_image_cb(const char *path, float *out_w, float *out_h, void 
     if (out_h) *out_h = e.h;
     return e.tex;
 }
-
-
-// Plays the list back into the UI draw list, clipped to the view.
-static void gui_flush(dai_ui *ui, float vx, float vy, float vw, float vh) {
-    if (g_gui_cmds.empty()) return;
-    dai_ui_clip_begin(ui, vx, vy, vw, vh);
-    const float base = dai_ui_text_height(ui) > 0.0f ? dai_ui_text_height(ui) : 13.0f;
-    for (const GuiCmd &c : g_gui_cmds) {
-        float x = vx + c.x, y = vy + c.y;
-        if (c.kind == 1) {
-            dai_ui_rect(ui, x, y, c.w, c.h, c.color);
-        } else if (c.kind == 0) {
-            float k = c.size / base;
-            dai_ui_text_scaled(ui, x + 1.0f, y + 1.0f, c.text.c_str(), 0xB0000000u, k);
-            dai_ui_text_scaled(ui, x, y, c.text.c_str(), c.color, k);
-        } else if (c.kind == 2) {
-            float iw = 0, ih = 0;
-            uint32_t tex = hud_image_cb(c.text.c_str(), &iw, &ih, nullptr);
-            if (tex) dai_ui_image_at(ui, tex, x, y, c.w > 0 ? c.w : iw, c.h > 0 ? c.h : ih,
-                                     0, 0, 1, 1, c.color);
-        } else if (c.kind == 3) {
-            bool over = g_gui_mx >= x && g_gui_mx < x + c.w &&
-                        g_gui_my >= y && g_gui_my < y + c.h;
-            const dai_ui_style *st = dai_ui_style_of(ui);
-            uint32_t bg = over ? (g_gui_down ? st->button_active : st->button_hover) : st->button;
-            dai_ui_rrect(ui, x, y, c.w, c.h, 4.0f, bg);
-            dai_ui_rect_outline(ui, x, y, c.w, c.h, 1.0f, st->panel_border);
-            float tw = dai_ui_text_width(ui, c.text.c_str());
-            dai_ui_text(ui, x + (c.w - tw) * 0.5f,
-                        y + (c.h - dai_ui_text_height(ui)) * 0.5f, c.text.c_str(), st->text);
-        }
-    }
-    dai_ui_clip_end(ui);
-    g_gui_cmds.clear();
-}
-
 
 
 static dai_ui       *g_ui = nullptr;
@@ -3713,6 +3615,7 @@ int main(int argc, char **argv) {
     // ones sitting right there in the Localisation window.
     dai_editor_ui_tr_host(panels, hud_resolve, nullptr);
     dai_hud_images(hud_image_cb, nullptr);
+    dai_hud_textures(hud_texture_cb, nullptr);
     dai_hud_vars(hud_var_cb, nullptr);
     // The font is rasterised at a REAL pixel size: 13 px laid out but drawn
     // from a texture made for 13 * 1.5 = 19.5 is sharp at 1.5x zoom, 13 * 1.5
@@ -4579,20 +4482,6 @@ int main(int argc, char **argv) {
                 if (ct && ct[0]) dai_window_clipboard_set(win, ct);
             }
         }
-        // What the script GUI needs to answer a button: where the pointer is
-        // and whether it was let go this frame, in the view the game is shown
-        // in. Taken here, once, before anything is drawn.
-        {
-            float gx2, gy2, gw2, gh2;
-            if (!dai_editor_ui_game_view_rect(panels, &gx2, &gy2, &gw2, &gh2))
-                dai_editor_ui_viewport_rect(panels, &gx2, &gy2, &gw2, &gh2);
-            g_gui_x = gx2; g_gui_y = gy2; g_gui_w = gw2; g_gui_h = gh2;
-            int down = 0;
-            dai_ui_mouse(ui, &g_gui_mx, &g_gui_my, &down, nullptr);
-            g_gui_released = (!down && g_gui_down) ? 1 : 0;
-            g_gui_down = down;
-        }
-
         // ---- dragging the selected UI element ----------------------------
         //
         // A frame around what is selected and EIGHT grips - four corners and
@@ -4769,7 +4658,7 @@ int main(int argc, char **argv) {
             // resize grips appear where the editing happens.
             if (dai_editor_ui_view(panels) == DAI_VIEW_SCENE && vw2 > 0.0f && vh2 > 0.0f) {
                 dai_hud_editable(1);
-                dai_hud_draw(ui, doc, vx2, vy2, vw2, vh2, 1.0f, hud_resolve, nullptr);
+                dai_hud_draw(ui, doc, vx2, vy2, vw2, vh2, hud_resolve, nullptr);
                 dai_hud_editable(0);
             }
 
@@ -4779,13 +4668,8 @@ int main(int argc, char **argv) {
                 // view is for editing, and a button that fired there would go
                 // off every time you tried to drag it.
                 dai_hud_interactive(dai_editor_state_get(ed) == DAI_EDITOR_PLAY);
-                dai_hud_draw(ui, doc, hx, hy, hw, hh, 1.0f, hud_resolve, nullptr);
+                dai_hud_draw(ui, doc, hx, hy, hw, hh, hud_resolve, nullptr);
                 dai_hud_interactive(0);
-                gui_flush(ui, hx, hy, hw, hh);
-            } else if (vw2 > 0.0f && vh2 > 0.0f) {
-                // No Game panel: the script's UI still has to go somewhere, or
-                // a menu drawn from code is invisible until you dock one.
-                gui_flush(ui, vx2, vy2, vw2, vh2);
             }
         }
         diag_step("ui end");

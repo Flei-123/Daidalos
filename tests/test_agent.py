@@ -33,6 +33,7 @@ from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
 from agent_story import story_checks
 from agent_texts import text_checks
+from agent_ui import ui_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_vehicle import vehicle_checks
@@ -377,6 +378,7 @@ def main():
         history_checks(dai, check, tmp)
         kit_checks(dai, check, tmp)
         menu_checks(dai, check, tmp)
+        ui_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)

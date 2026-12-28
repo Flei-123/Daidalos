@@ -606,48 +606,54 @@ function autoplay(dt, drive) {
 }
 
 /* ---- HUD ---------------------------------------------------------------- */
+var ops = [];       // what paintHud draws this frame, shown as one UI element
+
 function drawHud() {
-  if (typeof gui !== "object" || !gui) return;       /* headless: kein UI */
-  var s = gui.size(), W = s[0], H = s[1];
+  ops = [];
+  paintHud();
+  ui.show(ui.draw({ id: "hud", width: "100%", height: "100%", ops: ops }));
+}
+
+function paintHud() {
+  var s = ui.viewport(), W = s[0], H = s[1];
   var L = LEVELS[level];
 
-  gui.text(24, 22, "LEVEL " + (level + 1) + " - " + L.name +
-           (L.mode === "drive" ? "  [DRIVE]" : ""), 22, 0xFFFFE11A);
-  gui.text(24, 50, "FEED ALL HORSES  " + fed + "/" + total, 30, 0xFFFF2EA6);
-  gui.text(24, 88, "TIME " + two(timeLeft / 60) + ":" + two(timeLeft % 60), 20,
-           timeLeft < 30 ? 0xFFFF2EA6 : 0xFF57FFF0);
-  gui.text(W - 200, 22, "SCORE " + score, 22, 0xFF57FFF0);
-  if (combo > 1) gui.text(W - 200, 50, "COMBO x" + combo, 24, 0xFFFF2EA6);
-  gui.text(24, H - 44, "WINGS " + ammo, 24, 0xFFFFFFFF);
+  ops.push(["text", 24, 22, "LEVEL " + (level + 1) + " - " + L.name +
+           (L.mode === "drive" ? "  [DRIVE]" : ""), 22, 0xFFFFE11A]);
+  ops.push(["text", 24, 50, "FEED ALL HORSES  " + fed + "/" + total, 30, 0xFFFF2EA6]);
+  ops.push(["text", 24, 88, "TIME " + two(timeLeft / 60) + ":" + two(timeLeft % 60), 20, timeLeft < 30 ? 0xFFFF2EA6 : 0xFF57FFF0]);
+  ops.push(["text", W - 200, 22, "SCORE " + score, 22, 0xFF57FFF0]);
+  if (combo > 1) ops.push(["text", W - 200, 50, "COMBO x" + combo, 24, 0xFFFF2EA6]);
+  ops.push(["text", 24, H - 44, "WINGS " + ammo, 24, 0xFFFFFFFF]);
   if (LEVELS[level].mode === "drive")
-    gui.text(W - 200, H - 44, Math.round(Math.abs(vel) * 3.6) + " KM/H", 24, 0xFFFFE11A);
+    ops.push(["text", W - 200, H - 44, String(Math.round(Math.abs(vel) * 3.6) + " KM/H"), 24, 0xFFFFE11A]);
 
-  gui.rect(W / 2 - 9, H / 2 - 1, 18, 2, 0xC0FFE11A);
-  gui.rect(W / 2 - 1, H / 2 - 9, 2, 18, 0xC0FFE11A);
+  ops.push(["rect", W / 2 - 9, H / 2 - 1, 18, 2, 0xC0FFE11A]);
+  ops.push(["rect", W / 2 - 1, H / 2 - 9, 2, 18, 0xC0FFE11A]);
 
   if (phase === "title") {
-    gui.rect(0, H / 2 - 110, W, 220, 0xC0140212);
-    gui.text(W / 2 - 220, H / 2 - 70, "LEVEL " + (level + 1), 40, 0xFFFFE11A);
-    gui.text(W / 2 - 220, H / 2 - 18, L.name, 46, 0xFFFF2EA6);
-    gui.text(W / 2 - 220, H / 2 + 40, L.hint, 22, 0xFFFFFFFF);
-    gui.text(W / 2 - 220, H / 2 + 74, "ENTER", 20, 0xFF57FFF0);
+    ops.push(["rect", 0, H / 2 - 110, W, 220, 0xC0140212]);
+    ops.push(["text", W / 2 - 220, H / 2 - 70, "LEVEL " + (level + 1), 40, 0xFFFFE11A]);
+    ops.push(["text", W / 2 - 220, H / 2 - 18, String(L.name), 46, 0xFFFF2EA6]);
+    ops.push(["text", W / 2 - 220, H / 2 + 40, String(L.hint), 22, 0xFFFFFFFF]);
+    ops.push(["text", W / 2 - 220, H / 2 + 74, "ENTER", 20, 0xFF57FFF0]);
   } else if (phase === "clear") {
-    gui.rect(0, 0, W, H, 0xA0140212);
-    gui.text(W / 2 - 200, H / 2 - 60, "LEVEL CLEAR", 46, 0xFFFFE11A);
-    gui.text(W / 2 - 200, H / 2 - 4, msg, 24, 0xFFFFFFFF);
-    gui.text(W / 2 - 200, H / 2 + 34, "SCORE " + score, 28, 0xFF57FFF0);
-    gui.text(W / 2 - 200, H / 2 + 74, "ENTER FUER LEVEL " + (level + 2), 20, 0xFFFFFFFF);
+    ops.push(["rect", 0, 0, W, H, 0xA0140212]);
+    ops.push(["text", W / 2 - 200, H / 2 - 60, "LEVEL CLEAR", 46, 0xFFFFE11A]);
+    ops.push(["text", W / 2 - 200, H / 2 - 4, String(msg), 24, 0xFFFFFFFF]);
+    ops.push(["text", W / 2 - 200, H / 2 + 34, "SCORE " + score, 28, 0xFF57FFF0]);
+    ops.push(["text", W / 2 - 200, H / 2 + 74, "ENTER FUER LEVEL " + (level + 2), 20, 0xFFFFFFFF]);
   } else if (phase === "over") {
-    gui.rect(0, 0, W, H, 0xB0140212);
-    gui.text(W / 2 - 200, H / 2 - 60, "GAME OVER", 46, 0xFFFF2EA6);
-    gui.text(W / 2 - 200, H / 2 - 4, msg, 24, 0xFFFFFFFF);
-    gui.text(W / 2 - 200, H / 2 + 34, "SCORE " + score, 28, 0xFF57FFF0);
-    gui.text(W / 2 - 200, H / 2 + 74, "ENTER ODER R", 20, 0xFFFFFFFF);
+    ops.push(["rect", 0, 0, W, H, 0xB0140212]);
+    ops.push(["text", W / 2 - 200, H / 2 - 60, "GAME OVER", 46, 0xFFFF2EA6]);
+    ops.push(["text", W / 2 - 200, H / 2 - 4, String(msg), 24, 0xFFFFFFFF]);
+    ops.push(["text", W / 2 - 200, H / 2 + 34, "SCORE " + score, 28, 0xFF57FFF0]);
+    ops.push(["text", W / 2 - 200, H / 2 + 74, "ENTER ODER R", 20, 0xFFFFFFFF]);
   } else if (phase === "won") {
-    gui.rect(0, 0, W, H, 0xC0140212);
-    gui.text(W / 2 - 240, H / 2 - 70, "ALLE PFERDE SATT", 46, 0xFFFFE11A);
-    gui.text(W / 2 - 240, H / 2 - 10, "DREI LEVEL, EIN EIMER", 24, 0xFFFFFFFF);
-    gui.text(W / 2 - 240, H / 2 + 30, "ENDSTAND " + score, 30, 0xFF57FFF0);
-    gui.text(W / 2 - 240, H / 2 + 74, "ENTER FUER VON VORN", 20, 0xFFFFFFFF);
+    ops.push(["rect", 0, 0, W, H, 0xC0140212]);
+    ops.push(["text", W / 2 - 240, H / 2 - 70, "ALLE PFERDE SATT", 46, 0xFFFFE11A]);
+    ops.push(["text", W / 2 - 240, H / 2 - 10, "DREI LEVEL, EIN EIMER", 24, 0xFFFFFFFF]);
+    ops.push(["text", W / 2 - 240, H / 2 + 30, "ENDSTAND " + score, 30, 0xFF57FFF0]);
+    ops.push(["text", W / 2 - 240, H / 2 + 74, "ENTER FUER VON VORN", 20, 0xFFFFFFFF]);
   }
 }

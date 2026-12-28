@@ -9,13 +9,13 @@ var OJ_COL = { panel: ojArgb(0xE6101218), edge: ojArgb(0xFFC8A15A), text: ojArgb
                sel: ojArgb(0x60C8A15A), aim: ojArgb(0xFF7DFF9A), ink: ojArgb(0xFF101218), solid: ojArgb(0xFF14171E), backdrop: 0xC0000000, dark: ojArgb(0xC0303438) };
 
 function ojUiScale() {
-  var s = typeof gui === "object" && gui ? gui.size() : [1280, 720];
+  var s = typeof ui === "object" ? ui.viewport() : [1280, 720];
   var W = s[0] > 0 ? s[0] : 1280, H = s[1] > 0 ? s[1] : 720;
   return { W: W, H: H, u: Math.min(W / 1280, H / 720) };
 }
 
 function ojTextW(str, size) {
-  if (typeof gui === "object" && gui && typeof gui.textWidth === "function") return gui.textWidth(String(str), size);
+  if (typeof ui === "object") return ui.textWidth(String(str), size);
   return String(str).length * OJ_GLYPH * size;
 }
 
@@ -32,12 +32,12 @@ function ojClock(t) {
 }
 
 function ojPanel(x, y, w, h, u, solid) {
-  gui.rect(x, y, w, h, solid ? OJ_COL.solid : OJ_COL.panel);
-  gui.rect(x, y, w, Math.max(2, 3 * u), OJ_COL.edge);
+  OJ_OPS.push(["rect", x, y, w, h, solid ? OJ_COL.solid : OJ_COL.panel]);
+  OJ_OPS.push(["rect", x, y, w, Math.max(2, 3 * u), OJ_COL.edge]);
 }
 
 function ojTextC(cx, y, str, size, col) {
-  gui.text(cx - ojTextW(str, size) / 2, y, str, size, col);
+  OJ_OPS.push(["text", cx - ojTextW(str, size) / 2, y, String(str), size, col]);
 }
 
 function ojReachName(G) {
@@ -71,8 +71,8 @@ function ojHudDraw(G) {
   ojPanel(x, y, w, h + fuelH, u);
   for (var r = 0; r < rows.length; r++) {
     var ry = y + pad + r * lh;
-    gui.text(x + pad, ry + size * 0.1, rows[r][0], size * 0.85, OJ_COL.dim);
-    gui.text(x + pad * 2 + lw, ry, rows[r][1], size, rows[r][2]);
+    OJ_OPS.push(["text", x + pad, ry + size * 0.1, String(rows[r][0]), size * 0.85, OJ_COL.dim]);
+    OJ_OPS.push(["text", x + pad * 2 + lw, ry, String(rows[r][1]), size, rows[r][2]]);
   }
   if (G.owned.jetpack) ojFuelDraw(G, x + pad, y + h + 4 * u, w - pad * 2, u);
   ojCrosshair(L);
@@ -81,16 +81,16 @@ function ojHudDraw(G) {
 
 function ojFuelDraw(G, x, y, w, u) {
   var size = 15 * u, bw = w - ojTextW("Fuel", size) - 10 * u, bx = x + w - bw, bh = 12 * u;
-  gui.text(x, y, "Fuel", size, OJ_COL.dim);
-  gui.rect(bx, y + 2 * u, bw, bh, OJ_COL.dark);
+  OJ_OPS.push(["text", x, y, "Fuel", size, OJ_COL.dim]);
+  OJ_OPS.push(["rect", bx, y + 2 * u, bw, bh, OJ_COL.dark]);
   var f = G.fuelMax > 0 ? Math.max(0, Math.min(1, G.fuel / G.fuelMax)) : 0;
-  gui.rect(bx, y + 2 * u, bw * f, bh, f > 0.25 ? OJ_COL.fuel : OJ_COL.bad);
+  OJ_OPS.push(["rect", bx, y + 2 * u, bw * f, bh, f > 0.25 ? OJ_COL.fuel : OJ_COL.bad]);
 }
 
 function ojCrosshair(L) {
   var cx = L.W / 2, cy = L.H / 2, u = L.u, a = 9 * u, t = Math.max(2, 2 * u);
-  gui.rect(cx - a, cy - t / 2, a * 2, t, 0xD0FFFFFF);
-  gui.rect(cx - t / 2, cy - a, t, a * 2, 0xD0FFFFFF);
+  OJ_OPS.push(["rect", cx - a, cy - t / 2, a * 2, t, 0xD0FFFFFF]);
+  OJ_OPS.push(["rect", cx - t / 2, cy - a, t, a * 2, 0xD0FFFFFF]);
 }
 
 function ojProject(G, p, L) {
@@ -131,7 +131,7 @@ function ojArc(cx, cy, R, w, frac, col) {
       var dx = px + 0.5 - cx, q = 0;
       if (px <= x1 - 1 && !(xi > 0 && Math.abs(dx) < xi - 0.75)) q = Math.round(ojArcCover(dx, dy, R, w, frac) * 16);
       if (q === runQ && runN > 0 && px <= x1 - 1) { runN++; continue; }
-      if (runN > 0 && runQ > 0) gui.rect(runX, py, runN, 1, ojAlpha(col, runQ / 16));
+      if (runN > 0 && runQ > 0) OJ_OPS.push(["rect", runX, py, runN, 1, ojAlpha(col, runQ / 16)]);
       runX = px; runN = 1; runQ = q;
     }
   }
@@ -154,7 +154,7 @@ function ojRingDraw(G) {
   ojArc(cx, cy, R, w, p, OJ_COL.ring);
   var size = 16 * u, label = "Unscrewing " + Math.floor(p * 100) + " %";
   var tw = ojTextW(label, size);
-  gui.rect(cx - tw / 2 - 8 * u, cy + R + 12 * u, tw + 16 * u, size + 10 * u, OJ_COL.shade);
+  OJ_OPS.push(["rect", cx - tw / 2 - 8 * u, cy + R + 12 * u, tw + 16 * u, size + 10 * u, OJ_COL.shade]);
   ojTextC(cx, cy + R + 17 * u, label, size, OJ_COL.gold);
 }
 
@@ -172,7 +172,7 @@ function ojPromptDraw(G, L) {
   var t = ojPromptText(G);
   if (!t) return;
   var u = L.u, size = 18 * u, tw = ojTextW(t, size), y = L.H / 2 + 92 * u;
-  gui.rect(L.W / 2 - tw / 2 - 10 * u, y - 6 * u, tw + 20 * u, size + 12 * u, OJ_COL.shade);
+  OJ_OPS.push(["rect", L.W / 2 - tw / 2 - 10 * u, y - 6 * u, tw + 20 * u, size + 12 * u, OJ_COL.shade]);
   ojTextC(L.W / 2, y, t, size, OJ_COL.text);
 }
 
@@ -180,12 +180,15 @@ function ojHintDraw(G) {
   if (!G.hint.text || G.ui.card) return;
   var L = ojUiScale(), u = L.u, size = 19 * u, tw = ojTextW(G.hint.text, size);
   var y = L.H - 70 * u, col = G.hint.text.indexOf("Can't") === 0 || G.hint.text.indexOf("Too high") === 0 ? OJ_COL.bad : OJ_COL.text;
-  gui.rect(L.W / 2 - tw / 2 - 14 * u, y - 8 * u, tw + 28 * u, size + 16 * u, OJ_COL.panel);
+  OJ_OPS.push(["rect", L.W / 2 - tw / 2 - 14 * u, y - 8 * u, tw + 28 * u, size + 16 * u, OJ_COL.panel]);
   ojTextC(L.W / 2, y, G.hint.text, size, col);
 }
 
+var OJ_OPS = [];      // what this frame draws, shown as one UI element
+
 function ojDrawUi(G) {
-  if (typeof gui !== "object" || !gui || !G || (typeof OJ_SCN === "object" && OJ_SCN.clean)) return;
+  if (typeof ui !== "object" || !G || (typeof OJ_SCN === "object" && OJ_SCN.clean)) return;
+  OJ_OPS = [];
   if (!G.ui.card && !G.ui.ending && !G.ui.shop) {
     ojHudDraw(G);
     ojAimOutlineDraw(G);
@@ -195,4 +198,5 @@ function ojDrawUi(G) {
   if (G.ui.shop) ojShopDraw(G);
   if (G.ui.card) ojJobCardDraw(G);
   if (G.ui.ending) ojEndingDraw(G);
+  ui.show(ui.draw({ id: "oj-hud", width: "100%", height: "100%", ops: OJ_OPS }));
 }

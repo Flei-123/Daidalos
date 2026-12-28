@@ -2,6 +2,7 @@
 // and recorded in one place, so the recording cannot miss an input.
 #include "game_state.hpp"
 #include "key_names.hpp"
+#include "game_ui.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -163,6 +164,7 @@ void apply_due_inputs() {
         if (event->kind == InputEvent::KEY) apply_key(event->text.c_str(), event->down);
         if (event->kind == InputEvent::MOUSE) apply_mouse(event->dx, event->dy, event->buttons);
         if (event->kind == InputEvent::PAD) apply_pad(event->connected, event->axes);
+        if (event->kind == InputEvent::UI) apply_ui_event(event->text);
         if (event->kind != InputEvent::EVAL) continue;
         std::string json, error;
         eval(event->text, &json, &error);

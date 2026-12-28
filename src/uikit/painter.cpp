@@ -170,7 +170,7 @@ float Painter::glyphs(const Face &face, float x, float y, const char *utf8, size
         // on a whole real pixel, or the filter smears every edge over two
         const Rect p{ std::floor((pen + g->x0) * scale_ + 0.5f), std::floor((baseline + g->y0) * scale_ + 0.5f),
                       (g->x1 - g->x0) * scale_, (g->y1 - g->y0) * scale_ };
-        quad(face.texture, p, { g->u0, g->v0, g->u1 - g->u0, g->v1 - g->v0 }, color);
+        if (g->x1 > g->x0) quad(face.texture, p, { g->u0, g->v0, g->u1 - g->u0, g->v1 - g->v0 }, color);
         pen += g->advance;
         before = code;
     }

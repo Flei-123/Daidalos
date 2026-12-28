@@ -20,7 +20,7 @@ dai scene.add name=TV kind=box size='[1.2,0.9,0.05]' position='[0,1,0]' \
 
 **An interface on it.** Text and Image components of nodes below the screen are on the
 screen instead of the player's picture, in its pixels. A script draws there after
-`gui.screen("TV")`, until `gui.screen("")`; `gui.size()` is then that of the screen. A
+`ui.show(tree, { screen: "TV" })`; `ui.viewport("TV")` is its size. A
 screen with an interface and no source needs no picture of the scene and costs next to
 nothing.
 

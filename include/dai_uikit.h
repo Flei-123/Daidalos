@@ -123,12 +123,20 @@ public:
     // False with the reason when the element is missing, hidden, disabled or covered.
     bool click(const std::string &id, Action *action, std::string *error);
     bool focus(const std::string &id);
+    // The next time this root is shown it starts at its autofocus element again.
+    void forget_focus(const std::string &layer);
     std::string focused(const std::string &screen) const;
 
     std::vector<Element> dump() const;
+    // The characters of a text the default font cannot show.
+    std::string missing_glyphs(const std::string &utf8);
     std::vector<Batch> paint(const std::string &screen) const;
     float text_width(const std::string &text, float size);
+    // What Host::text makes of "@key" and its placeholders.
+    std::string words(const std::string &text, const Value *args) const;
     void clear();
+    // The size and texture of a picture the host knows.
+    Image image(const std::string &path) const;
 
     struct Data;        // src/uikit/context.hpp
 

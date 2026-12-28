@@ -323,6 +323,10 @@ DAI_API void dai_ui_advance(dai_ui *ui, float w, float h);
  * behind one. */
 DAI_API void dai_ui_clip_begin(dai_ui *ui, float x, float y, float w, float h);
 DAI_API void dai_ui_clip_end(dai_ui *ui);
+/* Triangles somebody else built (src/uikit's painter), moved by (x, y) into the current layer.
+ * They are not clipped here. */
+DAI_API void dai_ui_triangles(dai_ui *ui, uint32_t texture, const dai_ui_vertex *vertices, uint32_t count,
+                              float x, float y);
 
 /* ---- widgets ----------------------------------------------------------- */
 

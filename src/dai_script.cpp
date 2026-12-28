@@ -1,7 +1,7 @@
 // QuickJS embedding. See include/dai_script.h.
 //
-// The binding surface is small on purpose: the UI, a few host values, and
-// nothing that can touch the simulation. A script that throws must never take
+// The binding surface is small on purpose. The UI has its own file, dai_script_ui.cpp.
+// A script that throws must never take
 // the frame down, so every entry point catches, counts and carries on.
 
 #include "dai_script.h"
@@ -14,104 +14,11 @@
 
 namespace {
 
-uint32_t colour(JSContext *ctx, JSValueConst v, uint32_t def) {
-    if (JS_IsUndefined(v) || JS_IsNull(v)) return def;
-    uint32_t c = (uint32_t)num(ctx, v, def);
-    return c;
-}
-
-// ---- ui bindings
-
-JSValue ui_panel(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 4) return JS_UNDEFINED;
-    std::string title = argc > 4 ? str(ctx, argv[4]) : "";
-    dai_ui_panel_begin(s->ui, (float)num(ctx, argv[0]), (float)num(ctx, argv[1]),
-                       (float)num(ctx, argv[2]), (float)num(ctx, argv[3]),
-                       title.empty() ? nullptr : title.c_str());
-    return JS_UNDEFINED;
-}
-JSValue ui_panel_end(JSContext *ctx, JSValueConst, int, JSValueConst *) {
-    dai_script *s = self_of(ctx);
-    if (s->ui) dai_ui_panel_end(s->ui);
-    return JS_UNDEFINED;
-}
-JSValue ui_label(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 1) return JS_UNDEFINED;
-    dai_ui_label(s->ui, str(ctx, argv[0]).c_str());
-    return JS_UNDEFINED;
-}
-JSValue ui_button(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 1) return JS_FALSE;
-    return dai_ui_button(s->ui, str(ctx, argv[0]).c_str()) ? JS_TRUE : JS_FALSE;
-}
-JSValue ui_slider(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 4) return JS_UNDEFINED;
-    float v = (float)num(ctx, argv[1]);
-    dai_ui_slider(s->ui, str(ctx, argv[0]).c_str(), &v,
-                  (float)num(ctx, argv[2]), (float)num(ctx, argv[3]));
-    return JS_NewFloat64(ctx, v);      // scripts have no pointers: return the value
-}
-JSValue ui_progress(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 1) return JS_UNDEFINED;
-    std::string label = argc > 1 ? str(ctx, argv[1]) : "";
-    dai_ui_progress(s->ui, (float)num(ctx, argv[0]), label.empty() ? nullptr : label.c_str());
-    return JS_UNDEFINED;
-}
-JSValue ui_separator(JSContext *ctx, JSValueConst, int, JSValueConst *) {
-    dai_script *s = self_of(ctx);
-    if (s->ui) dai_ui_separator(s->ui);
-    return JS_UNDEFINED;
-}
-JSValue ui_text(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 3) return JS_UNDEFINED;
-    uint32_t col = argc > 3 ? colour(ctx, argv[3], 0xFFFFFFFFu) : 0xFFFFFFFFu;
-    dai_ui_text(s->ui, (float)num(ctx, argv[0]), (float)num(ctx, argv[1]),
-                str(ctx, argv[2]).c_str(), col);
-    return JS_UNDEFINED;
-}
-JSValue ui_rect(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 5) return JS_UNDEFINED;
-    dai_ui_rect(s->ui, (float)num(ctx, argv[0]), (float)num(ctx, argv[1]),
-                (float)num(ctx, argv[2]), (float)num(ctx, argv[3]),
-                colour(ctx, argv[4], 0xFFFFFFFFu));
-    return JS_UNDEFINED;
-}
-JSValue ui_image(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = self_of(ctx);
-    if (!s->ui || argc < 3) return JS_UNDEFINED;
-    float u0 = argc > 3 ? (float)num(ctx, argv[3]) : 0.0f;
-    float v0 = argc > 4 ? (float)num(ctx, argv[4]) : 0.0f;
-    float u1 = argc > 5 ? (float)num(ctx, argv[5]) : 1.0f;
-    float v1 = argc > 6 ? (float)num(ctx, argv[6]) : 1.0f;
-    dai_ui_image(s->ui, (uint32_t)num(ctx, argv[0]), (float)num(ctx, argv[1]),
-                 (float)num(ctx, argv[2]), u0, v0, u1, v1, 0xFFFFFFFFu);
-    return JS_UNDEFINED;
-}
 JSValue js_print(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     for (int i = 0; i < argc; ++i) std::printf("%s%s", i ? " " : "", str(ctx, argv[i]).c_str());
     std::printf("\n");
     return JS_UNDEFINED;
 }
-
-const JSCFunctionListEntry kUiFuncs[] = {
-    JS_CFUNC_DEF("panel", 5, ui_panel),
-    JS_CFUNC_DEF("panelEnd", 0, ui_panel_end),
-    JS_CFUNC_DEF("label", 1, ui_label),
-    JS_CFUNC_DEF("button", 1, ui_button),
-    JS_CFUNC_DEF("slider", 4, ui_slider),
-    JS_CFUNC_DEF("progress", 2, ui_progress),
-    JS_CFUNC_DEF("separator", 0, ui_separator),
-    JS_CFUNC_DEF("text", 4, ui_text),
-    JS_CFUNC_DEF("rect", 5, ui_rect),
-    JS_CFUNC_DEF("image", 7, ui_image),
-};
 
 void record_error(dai_script *s, char *err, size_t err_len) {
     s->errors++;
@@ -139,9 +46,6 @@ dai_script *dai_script_create(char *err, size_t err_len) {
     JS_SetContextOpaque(s->ctx, s);
 
     JSValue global = JS_GetGlobalObject(s->ctx);
-    JSValue ui = JS_NewObject(s->ctx);
-    JS_SetPropertyFunctionList(s->ctx, ui, kUiFuncs, (int)(sizeof(kUiFuncs) / sizeof(kUiFuncs[0])));
-    JS_SetPropertyStr(s->ctx, global, "ui", ui);
     JS_SetPropertyStr(s->ctx, global, "state", JS_NewObject(s->ctx));
     JS_SetPropertyStr(s->ctx, global, "print", JS_NewCFunction(s->ctx, js_print, "print", 1));
     install_creatures(s->ctx, global);
@@ -156,8 +60,6 @@ void dai_script_destroy(dai_script *s) {
     if (s->rt) JS_FreeRuntime(s->rt);
     delete s;
 }
-
-void dai_script_bind_ui(dai_script *s, dai_ui *ui) { if (s) s->ui = ui; }
 
 void dai_script_set_number(dai_script *s, const char *name, double v) {
     if (!s || !name) return;
@@ -537,69 +439,6 @@ JSValue js_body_grounded(JSContext *ctx, JSValueConst, int argc, JSValueConst *a
 // ---------------------------------------------------------------- gui
 namespace {
 
-JSValue js_gui_text(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_gui && s->gui.text && argc >= 3)
-        s->gui.text(arg_num(ctx, argv[0]), arg_num(ctx, argv[1]),
-                    str(ctx, argv[2]).c_str(),
-                    argc >= 4 ? arg_num(ctx, argv[3]) : 24.0,
-                    argc >= 5 ? arg_num(ctx, argv[4]) : (double)0xFFFFFFFFu,
-                    s->gui.user);
-    return JS_UNDEFINED;
-}
-JSValue js_gui_screen(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    const std::string name = argc >= 1 ? str(ctx, argv[0]) : std::string();
-    if (!s->has_gui || !s->gui.screen || s->gui.screen(name.c_str(), s->gui.user)) return JS_UNDEFINED;
-    return JS_ThrowReferenceError(ctx, "gui.screen: no node '%s' with screen.enabled", name.c_str());
-}
-JSValue js_gui_rect(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_gui && s->gui.rect && argc >= 4)
-        s->gui.rect(arg_num(ctx, argv[0]), arg_num(ctx, argv[1]),
-                    arg_num(ctx, argv[2]), arg_num(ctx, argv[3]),
-                    argc >= 5 ? arg_num(ctx, argv[4]) : (double)0x80000000u,
-                    s->gui.user);
-    return JS_UNDEFINED;
-}
-JSValue js_gui_image(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_gui && s->gui.image && argc >= 5)
-        s->gui.image(arg_num(ctx, argv[0]), arg_num(ctx, argv[1]),
-                     arg_num(ctx, argv[2]), arg_num(ctx, argv[3]),
-                     str(ctx, argv[4]).c_str(),
-                     argc >= 6 ? arg_num(ctx, argv[5]) : (double)0xFFFFFFFFu,
-                     s->gui.user);
-    return JS_UNDEFINED;
-}
-JSValue js_gui_button(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (!s->has_gui || !s->gui.button || argc < 5) return JS_FALSE;
-    return s->gui.button(arg_num(ctx, argv[0]), arg_num(ctx, argv[1]),
-                         arg_num(ctx, argv[2]), arg_num(ctx, argv[3]),
-                         str(ctx, argv[4]).c_str(), s->gui.user) ? JS_TRUE : JS_FALSE;
-}
-JSValue js_gui_text_width(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (argc < 1) return JS_NewFloat64(ctx, 0);
-    std::string t = str(ctx, argv[0]);
-    double size = argc >= 2 ? arg_num(ctx, argv[1]) : 24.0;
-    if (!(size > 0)) size = 24.0;
-    if (s->has_gui && s->gui.text_width) return JS_NewFloat64(ctx, s->gui.text_width(t.c_str(), size, s->gui.user));
-    size_t glyphs = 0;
-    for (unsigned char c : t) if ((c & 0xC0) != 0x80) ++glyphs;
-    return JS_NewFloat64(ctx, (double)glyphs * 0.6 * size);
-}
-JSValue js_gui_size(JSContext *ctx, JSValueConst, int, JSValueConst *) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    double w = 0, h = 0;
-    if (s->has_gui && s->gui.size) s->gui.size(&w, &h, s->gui.user);
-    JSValue arr = JS_NewArray(ctx);
-    JS_SetPropertyUint32(ctx, arr, 0, JS_NewFloat64(ctx, w));
-    JS_SetPropertyUint32(ctx, arr, 1, JS_NewFloat64(ctx, h));
-    return arr;
-}
-
 /* ------------------------------------------------------------------ audio
  * audio.play(name [, volume, pitch]) and audio.play3d(name, x, y, z [, ...]).
  * A name the bank does not know is not an error here: the host returns 0 and
@@ -801,23 +640,6 @@ JSValue js_fx_off(JSContext *ctx, JSValueConst, int, JSValueConst *) {
     dai_script *s = self_of(ctx);
     if (s && s->has_fx && s->fx.off) s->fx.off(s->fx.user);
     return JS_UNDEFINED;
-}
-
-void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host) {
-    if (!s || !host) return;
-    s->gui = *host;
-    s->has_gui = 1;
-    JSValue global = JS_GetGlobalObject(s->ctx);
-    JSValue gui = JS_NewObject(s->ctx);
-    JS_SetPropertyStr(s->ctx, gui, "text", JS_NewCFunction(s->ctx, js_gui_text, "text", 5));
-    JS_SetPropertyStr(s->ctx, gui, "rect", JS_NewCFunction(s->ctx, js_gui_rect, "rect", 5));
-    JS_SetPropertyStr(s->ctx, gui, "image", JS_NewCFunction(s->ctx, js_gui_image, "image", 6));
-    JS_SetPropertyStr(s->ctx, gui, "button", JS_NewCFunction(s->ctx, js_gui_button, "button", 5));
-    JS_SetPropertyStr(s->ctx, gui, "size", JS_NewCFunction(s->ctx, js_gui_size, "size", 0));
-    JS_SetPropertyStr(s->ctx, gui, "screen", JS_NewCFunction(s->ctx, js_gui_screen, "screen", 1));
-    JS_SetPropertyStr(s->ctx, gui, "textWidth", JS_NewCFunction(s->ctx, js_gui_text_width, "textWidth", 2));
-    JS_SetPropertyStr(s->ctx, global, "gui", gui);
-    JS_FreeValue(s->ctx, global);
 }
 
 void dai_script_bind_fx(dai_script *s, const dai_script_fx_host *host) {

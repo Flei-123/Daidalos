@@ -6,7 +6,7 @@ SCRIPTS = {
     "hero.js": ('Hero', 'function frame() { kit.walk(self, {speed: 4}); }'),
     "dragon.js": ('Dragon', 'function frame() { kit.fly(self, {speed: 10}); }'),
     "eye.js": ('Camera', 'function frame() { kit.follow(self, scene.find("Hero"), {smooth: 0});\n'
-              '                     store.set("scene-view", gui.size().join("x")); }'),
+              '                     store.set("scene-view", ui.viewport().join("x")); }'),
     "wolf.js": ('Wolf', 'function frame() {\n'
                 '    var seen = kit.enemy(self, {target: scene.find("Hero"), chaseSpeed: 3, sight: 7, fov: 360});\n'
                 '    if (seen.reached) {\n'
@@ -88,7 +88,7 @@ def feel_picture(dai, check, project, out_dir):
             pictures.append(f.read())
     dai.ok("render.shot", out=path, width=320, height=180, ticks=1)
     seen = dai.ok("script.eval", code="store.get('scene-view')")["value"]
-    check(seen == "320x180", "behaviours lay out for the picture that is asked for: %s" % seen)
+    check(seen == "480x270", "behaviours lay out in the units of the picture asked for: %s" % seen)
     check(pictures[0] != pictures[1], "shake and particles show in the picture")
 
 
