@@ -188,6 +188,7 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     d.body.no_sleeping = r.no_sleeping;
     d.body.frozen = r.freeze;
     d.body.user_data = r.user_data;
+    d.body.group = collision_group(s, n, r);
     d.mesh = r.mesh;
     // An asset path wins over the mesh index. Failing to resolve is deliberately
     // NOT fatal: the node keeps its collision shape and draws as that shape, so
@@ -401,6 +402,7 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
 
     if (changed) {
         sync_followers(s);
+        dai_doc_sync_move_parts(s);
         sync_vehicles(s, s->zero_velocities);   // after: wheels override the rigid mount
     }
     s->zero_velocities = false;

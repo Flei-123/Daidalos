@@ -153,9 +153,8 @@ class Place(ProjectBuilder):
         `motion` the screen hangs on its case and goes wherever that goes."""
         case = name + "Case"
         attached = parent is not None or motion != "static"
-        props = dict(self.HIDDEN, **({"rigidbody.enabled": 0} if parent else {}))
         self.add(case, size=[0.72, 0.62, 0.5], position=position, rotation=[0, turn, 0], color=WOOD, motion=motion,
-                 props={**self.skin, **props}, **({"parent": parent} if parent else {}))
+                 props={**self.skin, **self.HIDDEN}, **({"parent": parent} if parent else {}))
         self.dress(case, "park_kit/tube_television")
         away = math.radians(turn)
         front = [position[0] + math.sin(away) * 0.27, position[1], position[2] + math.cos(away) * 0.27]

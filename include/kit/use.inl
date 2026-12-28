@@ -5,6 +5,7 @@ R"JS(
     var kit = globalThis.kit;
     var BOARD = "scene-usables";    // {id: spec} of everything that can be used
     var EVENTS = "scene-uses";      // what was just used
+    var HOLDING = "scene-holding";  // the thing whose key is being held, and since when
     var KEPT_TICKS = 2;             // every thing runs once within that, whatever the script order
     var published = {}, heard = {}, hands = {};
 
@@ -114,6 +115,12 @@ R"JS(
         gui.rect((screen[0] - BAR) / 2, y + TEXT + 10, BAR * progress, 8, 0xFFFFFFFF);
     }
 
+    // Seconds the use key has been held on it, 0 when it is not (kit.valve).
+    kit.holding = function (n) {
+        var now = kit.shared(HOLDING, null);
+        return now && now.node === +n && game.tick() - now.tick <= KEPT_TICKS ? now.seconds : 0;
+    };
+
     // Call every frame on the player. opts.from: the node that looks (a camera),
     // default the player itself at opts.eyes above its origin. Returns
     // {target, text, locked, progress, used}; target is null without one.
@@ -128,6 +135,7 @@ R"JS(
         var locked = !!spec && kit.missing(spec).length > 0;
         var hand = hands[+n] || (hands[+n] = { target: null, held: 0, armed: true });
         var used = press(hand, target, input.key(o.key), spec, locked);
+        if (hand.held > 0) kit.share(HOLDING, { node: target, seconds: hand.held, tick: game.tick() });
         var progress = spec && spec.hold > 0 ? Math.min(1, hand.held / spec.hold) : 0;
         if (spec && o.hint) draw(o, spec, locked, progress);
         return { target: target, text: spec ? spec.text : null, locked: locked,

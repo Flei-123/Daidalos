@@ -25,6 +25,7 @@ from agent_menu import menu_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
+from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
 from agent_nav import nav_checks
@@ -389,6 +390,7 @@ def main():
         nav_checks(dai, check, tmp)
         enemy_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
+        moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)

@@ -604,6 +604,29 @@ struct RayQuery {
     const dai_ray_filter *filter;
 };
 
+// Half size of a part around its own centre; a capsule's y is only its straight section.
+dai_vec3 half_of(int shape, dai_vec3 he) {
+    switch (shape) {
+    case DAI_SHAPE_SPHERE:   return { he.x, he.x, he.x };
+    case DAI_SHAPE_CAPSULE:  return { he.x, he.y + he.x, he.x };
+    case DAI_SHAPE_CYLINDER: return { he.x, he.y, he.x };
+    default:                 return he;
+    }
+}
+
+dai_vec3 bounds_of(const dai_body_desc &d) {
+    if (d.shape != DAI_SHAPE_COMPOUND) return half_of(d.shape, d.half_extent);
+    dai_vec3 out{};
+    for (uint32_t i = 0; i < d.part_count; ++i) {
+        const dai_compound_part &p = d.parts[i];
+        const dai_vec3 h = half_of(p.shape, p.half_extent);
+        out.x = std::max(out.x, std::fabs(p.offset.x) + h.x);
+        out.y = std::max(out.y, std::fabs(p.offset.y) + h.y);
+        out.z = std::max(out.z, std::fabs(p.offset.z) + h.z);
+    }
+    return out;
+}
+
 bool ray_accepts(uint32_t slot, const void *user) {
     const RayQuery *q = static_cast<const RayQuery *>(user);
     if (slot >= q->world->slots.size() || !q->world->slots[slot].alive) return false;
@@ -616,6 +639,19 @@ bool ray_accepts(uint32_t slot, const void *user) {
 }
 
 }  // namespace
+
+int dai_body_get_info(dai_world *w, dai_body b, dai_body_info *out) {
+    if (!w || !out) return 0;
+    const BodySlot *s = resolve(w, b);
+    if (!s) return 0;
+    out->half_extent = bounds_of(s->desc);
+    const bool round = s->desc.shape == DAI_SHAPE_CAPSULE || s->desc.shape == DAI_SHAPE_SPHERE;
+    out->round_radius = round ? s->desc.half_extent.x : 0.0f;
+    out->motion = s->desc.motion;
+    out->frozen = s->desc.frozen;
+    out->sensor = s->desc.sensor;
+    return 1;
+}
 
 int dai_raycast(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance, dai_ray_hit *out) {
     return dai_raycast_filtered(w, from, dir, max_distance, nullptr, out);

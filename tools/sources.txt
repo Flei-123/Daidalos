@@ -46,7 +46,7 @@ hdr         src/dai_hdr.cpp
 # running game and agent tool
 script      src/dai_script.cpp src/dai_script_*.cpp src/creature/*.cpp
 json_write  src/dai_json_write.cpp
-game        src/game/*.cpp src/game/touch/*.cpp src/game/lights/*.cpp src/game/shapes/*.cpp src/game/dirt/*.cpp src/game/swarm/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/dai_vfs.cpp src/dai_export.cpp
+game        src/game/*.cpp src/game/touch/*.cpp src/game/lights/*.cpp src/game/shapes/*.cpp src/game/dirt/*.cpp src/game/swarm/*.cpp src/game/ride/*.cpp src/game/float/*.cpp src/film/*.cpp src/film/title/*.cpp src/land/*.cpp src/dai_vfs.cpp src/dai_export.cpp
 agent       src/agent/*.cpp src/agent/commands/*.cpp
 
 # in no build: an animation mixer nothing links yet (tests/test_anim.cpp)

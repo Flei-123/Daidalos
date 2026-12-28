@@ -1,6 +1,8 @@
 // input.* and body.* for behaviours. Keys come from the window, from the
 // scripted input of the agent tool, or both.
 #include "game_state.hpp"
+
+#include "dai_query.h"
 #include "touch/touch.hpp"
 
 #include <cstring>
@@ -36,7 +38,9 @@ static int sp_get_vel(double id, double *xyz, void *) {
     if (!b) return 0;
     dai_vec3 l{}, a{};
     if (dai_body_get_velocity(state().world, b, &l, &a) != DAI_OK) return 0;
-    xyz[0] = l.x; xyz[1] = l.y; xyz[2] = l.z;
+    // Scripts steer relative to the floor, also in the air after leaving it.
+    const dai_vec3 kept = ride_momentum((dai_node)(uint32_t)id);
+    xyz[0] = l.x - kept.x; xyz[1] = l.y - kept.y; xyz[2] = l.z - kept.z;
     return 1;
 }
 
@@ -45,9 +49,14 @@ static void sp_set_vel(double id, const double *xyz, void *) {
     if (!b || !xyz) return;
     dai_vec3 l{}, a{};
     dai_body_get_velocity(state().world, b, &l, &a);        // keep the spin
+    const dai_vec3 kept = ride_momentum((dai_node)(uint32_t)id);
     dai_body_set_velocity(state().world, b,
-                          dai_vec3{ (float)xyz[0], (float)xyz[1], (float)xyz[2] }, a);
+                          dai_vec3{ (float)xyz[0] + kept.x, (float)xyz[1] + kept.y, (float)xyz[2] + kept.z }, a);
     note_steered(b);
+    // only what physics simulates rides; a script also steers lifts this way
+    dai_body_info info{};
+    if (dai_body_get_info(state().world, b, &info) && info.motion == DAI_DYNAMIC)
+        state().run.ride.riders[(dai_node)(uint32_t)id].figure = true;
 }
 
 static void sp_impulse(double id, const double *xyz, void *) {
@@ -57,9 +66,10 @@ static void sp_impulse(double id, const double *xyz, void *) {
                          dai_vec3{ (float)xyz[0], (float)xyz[1], (float)xyz[2] });
 }
 
-// "Is there floor under me" - the same measurement the editor makes: a body
-// that is neither rising nor sinking is standing on something.
+// "Is there floor under me": a rider found a floor, or (as in the editor) the
+// body is neither rising nor sinking.
 static int sp_grounded(double id, void *) {
+    if (ride_standing((dai_node)(uint32_t)id)) return 1;
     double v[3] = { 0, 0, 0 };
     if (!sp_get_vel(id, v, nullptr)) return 0;
     return (v[1] > -0.35 && v[1] < 0.35) ? 1 : 0;

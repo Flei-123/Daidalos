@@ -11,25 +11,43 @@ R"JS(
         if (door.at === goal) return;
         var step = state.dt / o.seconds;
         door.at = door.open ? Math.min(1, door.at + step) : Math.max(0, door.at - step);
-        node.setPos(+n, door.shut[0] + o.slide[0] * door.at, door.shut[1] + o.slide[1] * door.at,
-                    door.shut[2] + o.slide[2] * door.at);
+        place(n, door, o);
+    }
+
+    // Slid by o.slide, or swung about the node itself (hinge) as far as it is open.
+    function place(n, door, o) {
+        if (!o.hinge) {
+            node.setPos(+n, door.shut[0] + o.slide[0] * door.at, door.shut[1] + o.slide[1] * door.at,
+                        door.shut[2] + o.slide[2] * door.at);
+            return;
+        }
+        var half = o.hinge.degrees * door.at * Math.PI / 360, s = Math.sin(half), c = Math.cos(half);
+        var x = o.hinge.axis === "x" ? s : 0, y = o.hinge.axis === "x" || o.hinge.axis === "z" ? 0 : s;
+        var z = o.hinge.axis === "z" ? s : 0, q = door.turned;
+        node.setRot(+n, c * q[0] + x * q[3] + y * q[2] - z * q[1],
+                    c * q[1] - x * q[2] + y * q[3] + z * q[0],
+                    c * q[2] + x * q[1] - y * q[0] + z * q[3],
+                    c * q[3] - x * q[0] - y * q[1] - z * q[2]);
     }
 
     // As the last visit left it; a door once opened stays unlocked.
     function restoreDoor(n, o) {
         var was = kit.keep(n);
-        var door = { open: !!(was && was.open), unlocked: !!was, at: 0, shut: node.getPos(+n) };
+        var door = { open: !!(was && was.open), unlocked: !!was, at: 0, shut: node.getPos(+n),
+                     turned: node.getRot(+n) };
         if (door.open) {
             door.at = 1;
-            node.setPos(+n, door.shut[0] + o.slide[0], door.shut[1] + o.slide[1], door.shut[2] + o.slide[2]);
+            place(n, door, o);
         }
         return door;
     }
 
-    // A kinematic body that slides by opts.slide metres. opts.needs: the item
-    // that unlocks it, once. Returns true while open.
+    // A kinematic body that slides by opts.slide metres, or swings about its node with
+    // opts.hinge {axis: "x"|"y"|"z", degrees}: a swing door, or a hatch about "x" (the node
+    // at the hinge, the panel below it). opts.needs: the item that unlocks it, once; with
+    // opts.hold that is prying it open. Returns true while open.
     kit.door = function (n, opts) {
-        var o = kit.options(opts, { slide: [0, 3, 0], seconds: 0.8, needs: null, locked: null,
+        var o = kit.options(opts, { slide: [0, 3, 0], hinge: null, seconds: 0.8, needs: null, locked: null,
                                     hold: 0, open: "Open door", close: "Close door" });
         var door = doors[+n] || (doors[+n] = restoreDoor(n, o));
         var outcome = kit.usable(n, { text: door.open ? o.close : o.open, hold: o.hold,

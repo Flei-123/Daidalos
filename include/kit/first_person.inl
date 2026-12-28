@@ -24,7 +24,7 @@ R"JS(
                                     sensitivity: 0.0025, maxPitch: 1.4, steps: "" });
         var me = heads[+n] || (heads[+n] = { yaw: heading(n), pitch: 0, height: o.eyes });
         o.sensitivity *= kit.setting("mouse", 1);
-        me.yaw -= input.mouseDX() * o.sensitivity;
+        me.yaw += physics.groundTurn(n) - input.mouseDX() * o.sensitivity;
         me.pitch = kit.clamp(me.pitch - input.mouseDY() * o.sensitivity, -o.maxPitch, o.maxPitch);
         var held = kit.carried(n);
         o.low = !held && (input.key("c") || low(n, o.eyes));
