@@ -24,6 +24,6 @@ void main() {
     float metres = length(world_at(pixel, depth, P.view) - F.cam_pos.xyz);
     float noise = interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * P.settings.y);
     vec3 light = sun_shafts(F.cam_pos.xyz, dir, metres, noise) * SHARE_OF_ALL_DIRECTIONS
-               + lamps_in_air(F.cam_pos.xyz, dir, metres, noise);
+               + lamps_in_air(F.cam_pos.xyz, dir, metres, noise, LAMP_STEPS);
     outColor = vec4(light * P.settings.x, 1.0);
 }

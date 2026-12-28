@@ -25,18 +25,21 @@ float foam_net(vec2 at) {
     return sqrt(nearest.y) - sqrt(nearest.x);
 }
 
-// Share of a border `wide` that a pixel shows; `pixel` in the same unit.
-float foam_thread(float net, float wide, float pixel) {
+// Share of the net's borders, `wide`, that a pixel shows; `pixel` in the same unit. Far
+// away only the share is left, and the search for the net is saved.
+float foam_thread(vec2 at, float wide, float pixel) {
+    float share = min(wide * 1.6, 1.0);
+    if (pixel >= 1.2) return share;
     float soft = 0.06 + 0.5 * wide + pixel;
-    float seen = 1.0 - smoothstep(wide - soft, wide + soft, net);
-    return mix(seen, min(wide * 1.6, 1.0), smoothstep(0.35, 1.2, pixel));       // far away only the share is left
+    float seen = 1.0 - smoothstep(wide - soft, wide + soft, foam_net(at));
+    return mix(seen, share, smoothstep(0.35, 1.2, pixel));
 }
 
 // Bubbles, for foam next to the eye; from where a pixel hides them the search is saved.
 float froth_at(vec2 at, float amount, float pixel) {
     float seen = 1.0 - smoothstep(0.25, 0.9, pixel / FROTH);
     if (seen <= 0.0) return 1.0;
-    float open = 1.0 - foam_thread(foam_net(at / FROTH), 0.12 + 0.3 * amount, pixel / FROTH);
+    float open = 1.0 - foam_thread(at / FROTH, 0.12 + 0.3 * amount, pixel / FROTH);
     return 1.0 - seen * FROTH_HOLES * (1.0 - 0.45 * amount) * open;
 }
 
@@ -51,8 +54,8 @@ float foam_at(vec2 rest, float squeezed) {
     float streaks = 0.5 + 0.5 * gradient_noise(vec3(along * vec2(0.16, 0.05), 2.0)).w;
     amount = clamp(amount * (0.35 + 1.3 * streaks), 0.0, 1.0);
     vec2 bent = along + 0.9 * vec2(gradient_noise(vec3(along * 0.45, 7.0)).w, gradient_noise(vec3(along * 0.45, 9.0)).w);
-    float coarse = foam_thread(foam_net(bent / NET), amount * amount * 1.1, pixel / NET);
-    float fine = foam_thread(foam_net(bent / FINE_NET), amount * 0.75, pixel / FINE_NET);
+    float coarse = foam_thread(bent / NET, amount * amount * 1.1, pixel / NET);
+    float fine = foam_thread(bent / FINE_NET, amount * 0.75, pixel / FINE_NET);
     float closed = min(coarse * (0.35 + 0.65 * fine) + fine * smoothstep(0.35, 0.9, amount) * 0.8, 1.0) * froth_at(bent, amount, pixel);
     float bubbles = texture(uRipples, rest * 0.83).x * 0.5 + texture(uRipples, rest.yx * 2.9).y * 0.5;
     return clamp(closed + (bubbles - 0.5) * 1.6 * closed * (1.3 - closed), 0.0, 1.0) * smoothstep(0.0, 0.25, amount);

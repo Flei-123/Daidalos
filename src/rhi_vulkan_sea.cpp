@@ -18,7 +18,7 @@ const int kCells = 96;                  // of a ring per side; a multiple of 4
 const float kFinest = 0.25f;            // metres between points beside the eye
 const float kFinestUpTo = 20.0f;        // metres above the water up to which it is that fine
 const int kMostRings = 18;
-const float kMirrorUpTo = 0.35f, kNoMirrorFrom = 1.1f;      // metres of wave height
+const float kMirrorUpTo = 0.6f, kNoMirrorFrom = 1.1f;      // metres of wave height
 
 struct IndexRange { uint32_t first = 0, count = 0; };
 

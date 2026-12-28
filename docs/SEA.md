@@ -102,9 +102,19 @@ drawn grid. Measured by `tests/test_sea_picture.cpp` with the eye 19 m up:
 
 A tick that asks for heights costs about 1.5 ms of one core once, however many places are
 asked, a picture another 1.8 ms (build server, one core). High waves
-have no mirrored pass: from 1.1 m on they show the sky and the light of lamps only.
+have no mirrored pass: from 0.6 m on it fades, from 1.1 m on they show the sky and the light of lamps only.
 
-GPU_TABLE
+On an RTX 3060, 1920x1080, `quality=high`, `examples/storm_sea`, against the same picture
+without the sea (`dai perf`, two runs each that nothing else on the card disturbed):
+
+| | sea itself (its share of depth and scene, mirrored pass) | the whole picture, more |
+|---|---|---|
+| hurricane, three views | 2.2, 2.3, 2.4 ms | 2.6 .. 3.3 ms |
+| breeze (0.45) | 1.8 ms | 2.2 ms |
+| calm | 3.4 ms, 1.2 of it the mirrored pass | 4.0 ms |
+
+The rest goes to passes that find water where there was only sky (occlusion, shafts, bounce).
+The level lake costs 4.9 ms in the first view. `quality=low` and `medium` have no mirrored pass.
 
 ## Code
 
