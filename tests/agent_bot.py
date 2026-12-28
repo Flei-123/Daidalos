@@ -83,6 +83,26 @@ def forgets_the_retired(dai, check, project):
     check(run["outcome"] == "won" and findings == [], "a creature that hunts no more is no danger: %s %s" % (run, findings))
 
 
+BED = """
+function init() { kit.hold(self, { exit: [2, 0.5, 6] }); }
+function frame() { if (kit.heldBy() && kit.usable(self, { text: "Get up" }) === "used") { kit.letGo(); kit.forget(self); } }
+"""
+
+
+def gets_up(dai, check, project):
+    """A game that starts in a bed, which hides nobody: the bot gets out of it and goes on."""
+    dai.ok("project.create", path=project)
+    put_box(dai, project, "Floor", [24, 1, 24], [0, -0.5, 0], "static")
+    dai.ok("scene.add", project=project, name="Bed", kind="empty", position=[0, 0.5, 6])
+    dai.ok("scene.add", project=project, name="Exit", kind="empty", position=[6, 0.5, -8])
+    put_box(dai, project, "Player", [0.6, 1, 0.6], [0, 0.5, 6], "dynamic")
+    for name, source in (("Bed", BED), ("Exit", EXIT),
+                         ("Player", "function frame() { kit.walk(self, { speed: 3 }); kit.use(self); }")):
+        dai.ok("script.write", project=project, path=name.lower() + ".js", source=source, attach=name)
+    run, findings = play(dai, project)
+    check(run["outcome"] == "won" and findings == [], "the bot gets up from a seat: %s %s" % (run, findings))
+
+
 def put_box(dai, project, name, size, position, motion):
     dai.ok("scene.add", project=project, name=name, size=size, position=position, motion=motion, color=[0.5, 0.4, 0.3])
 
@@ -127,6 +147,7 @@ def bot_checks(dai, check, out_dir, dai_bin):
     dai.ok("sim.stop")
     turned_controls(dai, check, good)
     forgets_the_retired(dai, check, os.path.join(out_dir, "Retired"))
+    gets_up(dai, check, os.path.join(out_dir, "Bed"))
 
 
 if __name__ == "__main__":
