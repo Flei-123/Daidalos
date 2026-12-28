@@ -110,7 +110,9 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);
-    if (!ok) log("render failed: %s", dai_render_last_error(g.renderer));
+    const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
+    if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());
+    g.render_problem = problem;
     return ok;
 }
 

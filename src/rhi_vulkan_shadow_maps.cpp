@@ -4,6 +4,7 @@
 
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_terrain.hpp"
 
@@ -15,6 +16,9 @@ namespace {
 // In texels of a map of the sun. The bias that hides self shadowing (shadow_maps.glsl)
 // starts at one, so a caster this far from its place in the map does not shade itself.
 const float UNSEEN_MOVE = 0.25f;
+
+// Particles are lit in the vertex stage.
+const VkPipelineStageFlags2 READERS = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
 
 bool same_view(const Mat4 &a, const Mat4 &b) {
     return std::equal(a.m, a.m + 16, b.m, [](float x, float y) { return std::fabs(x - y) <= 1e-6f; });
@@ -104,6 +108,10 @@ bool vk_shadow_maps_create(dai_renderer *r, uint32_t size, uint32_t layers, Shad
     if (!make_memory(r, out) || !make_view(r, *out, VK_IMAGE_VIEW_TYPE_2D_ARRAY, 0, layers, &out->array)) return false;
     for (uint32_t i = 0; i < layers; ++i)
         if (!make_view(r, *out, VK_IMAGE_VIEW_TYPE_2D, i, 1, &out->layer[i])) return false;
+    // Every set names some map, also before the first shadow is drawn into it.
+    OutsideFrame commands(r);
+    vk_barrier(r->cmd, out->image, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_2_NONE, 0, READERS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, layers);
     return true;
 }
 
@@ -122,9 +130,8 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
     // this frame must keep their contents. The pass always runs, so the image
     // ends up in the layout the descriptor set expects even with nothing drawn.
     vk_barrier(r->cmd, maps->image, VK_IMAGE_ASPECT_DEPTH_BIT,
-               maps->readable ? VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
-               VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+               VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+               READERS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
                maps->layers);
     // The light matrix of a distant cascade is texel snapped, so it only changes when
@@ -145,11 +152,10 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
         ++drawn;
         record_layer(r, *maps, i, draws, view);
     }
-    maps->readable = true;
     vk_barrier(r->cmd, maps->image, VK_IMAGE_ASPECT_DEPTH_BIT,
                VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
                VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+               READERS, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                maps->layers);
     return drawn;
 }

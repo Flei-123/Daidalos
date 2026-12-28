@@ -933,6 +933,9 @@ DAI_API double      dai_render_last_gpu_ms(dai_renderer *r);
 DAI_API const char *dai_render_gpu_pass(dai_renderer *r, uint32_t index, double *ms);
 DAI_API uint32_t    dai_render_last_draws(dai_renderer *r);
 DAI_API const char *dai_render_last_error(dai_renderer *r);
+/* 1 once the graphics card has given up: no later frame can succeed, only a new
+ * renderer. dai_render_last_error() says why. */
+DAI_API int         dai_render_lost(dai_renderer *r);
 
 #ifdef __cplusplus
 }

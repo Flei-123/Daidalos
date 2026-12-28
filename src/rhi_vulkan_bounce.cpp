@@ -85,7 +85,7 @@ void draw_slices(dai_renderer *r, int first, int slices, const Push &push) {
     if (vk_bind_scene_pipeline(r, b->pipe, SHADER_BITS)) {
         const uint32_t main_view = 0;
         vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &main_view);
-        vk_rays_bind(r, r->layout);
+        vk_rays_bind(r, r->layout, true);
         vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                            sizeof(push), &push);
         vkCmdDraw(r->cmd, 3, 1, 0, 0);

@@ -276,7 +276,7 @@ void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_
     else if (!vk_bind_scene_pipeline(r, t->pipe)) return;
     VkDescriptorSet sets[2] = { r->frame->dset, t->set[r->slot] };
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->layout, 0, 2, sets, 1, &ubo_offset);
-    if (shadow_view < 0 && (r->scene_pass & SCENE_RAYS)) vk_rays_bind(r, t->layout);
+    if (shadow_view < 0) vk_rays_bind(r, t->layout, r->scene_pass & SCENE_RAYS);
     TerrainPush push{ { r->eye[0], r->eye[1], r->eye[2], (float)shadow_view }, { daiterrain::kMorphStart, 0, 0, 0 } };
     vkCmdPushConstants(r->cmd, t->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), &push);
     VkDeviceSize off[2] = { 0, 0 };

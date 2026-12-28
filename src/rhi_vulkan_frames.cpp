@@ -62,7 +62,7 @@ bool create_slot(dai_renderer *r, FrameSlot *s) {
 
 void wait_for(dai_renderer *r, FrameSlot *s) {
     if (!s->in_flight) return;
-    vkWaitForFences(r->dev, 1, &s->fence, VK_TRUE, UINT64_MAX);
+    vk_accepted(r, vkWaitForFences(r->dev, 1, &s->fence, VK_TRUE, UINT64_MAX));
     s->in_flight = false;
     vk_timing_collect(r, s->timer);
     vk_sight_collect(r, s->sight);
@@ -126,11 +126,11 @@ void vk_frame_begin(dai_renderer *r) {
 }
 
 bool vk_frame_submit(dai_renderer *r) {
-    if (vkEndCommandBuffer(r->cmd) != VK_SUCCESS) return false;
+    if (!vk_accepted(r, vkEndCommandBuffer(r->cmd))) return false;
     vkResetFences(r->dev, 1, &r->frame->fence);
     VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
     si.commandBufferCount = 1; si.pCommandBuffers = &r->cmd;
-    r->frame->in_flight = vkQueueSubmit(r->queue, 1, &si, r->frame->fence) == VK_SUCCESS;
+    r->frame->in_flight = vk_accepted(r, vkQueueSubmit(r->queue, 1, &si, r->frame->fence));
     return r->frame->in_flight;
 }
 

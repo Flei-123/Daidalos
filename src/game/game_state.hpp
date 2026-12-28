@@ -212,6 +212,7 @@ struct State {
     std::string save_dir;
 
     dai_renderer *renderer = nullptr;
+    std::string render_problem;         // of the last frame, told once
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;

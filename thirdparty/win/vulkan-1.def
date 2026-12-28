@@ -74,6 +74,7 @@ vkEnumeratePhysicalDevices
 vkFreeCommandBuffers
 vkFreeMemory
 vkGetBufferMemoryRequirements
+vkGetDeviceProcAddr
 vkGetDeviceQueue
 vkGetImageMemoryRequirements
 vkGetPhysicalDeviceFeatures

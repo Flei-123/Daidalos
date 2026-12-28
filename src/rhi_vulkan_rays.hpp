@@ -105,8 +105,11 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
 // Of the frame last prepared.
 void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]);
 void vk_rays_record(dai_renderer *r);
-void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout);
+// Set 2 has to be bound wherever a shader names it, used or not: `any` = rays are
+// drawn, otherwise it shows nothing.
+void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout, bool any);
 void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_rays_destroy(dai_renderer *r);
+void vk_no_rays_destroy(dai_renderer *r);
 
 #endif

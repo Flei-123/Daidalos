@@ -239,6 +239,7 @@ void run_window(dai_window *win) {
         if (width && height && (width != dai_render_width(r) || height != dai_render_height(r)))
             dai_render_resize(r, width, height);
         daigame::render_frame(daigame::game_camera(), alpha, true);
+        if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
         if (profile)
             report_profile(&profiled, std::chrono::duration<double, std::milli>(

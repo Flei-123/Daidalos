@@ -146,7 +146,7 @@ void draw_sky(dai_renderer *r) {
 
 void bind_view(dai_renderer *r, uint32_t ubo_offset) {
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &ubo_offset);
-    if (r->scene_pass & SCENE_RAYS) vk_rays_bind(r, r->layout);
+    vk_rays_bind(r, r->layout, r->scene_pass & SCENE_RAYS);
 }
 
 // Everything the water mirrors. false = the mirrored targets are unavailable.
@@ -302,13 +302,18 @@ bool vk_set_view_rect(dai_renderer *r, int view) {
     return true;
 }
 
+static dai_result no_memory(dai_renderer *r, const char *for_what) {
+    std::snprintf(r->err, sizeof(r->err), "no memory for %s", for_what);
+    return DAI_ERR_OUT_OF_MEMORY;
+}
+
 extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     if (!r) return DAI_ERR_INVALID_ARG;
     if (count && !inst) return DAI_ERR_INVALID_ARG;
     auto t0 = std::chrono::high_resolution_clock::now();
 
     vk_frame_next(r);
-    if (!vk_sun_shadow_choose(r)) return DAI_ERR_OUT_OF_MEMORY;
+    if (!vk_sun_shadow_choose(r)) return no_memory(r, "the shadows of the sun");
     const bool effects_ready = vk_effects_prepare(r);
     vk_particles_prepare(r);
     vk_display_prepare(r);      // after the effects: its pictures undo their tone curve
@@ -336,8 +341,8 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
     r->scene_pass |= vk_bounce_prepare(r, rays_ready);
     DrawList draws;
-    if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return DAI_ERR_OUT_OF_MEMORY;
-    if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return DAI_ERR_OUT_OF_MEMORY;
+    if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return no_memory(r, "the list of what is drawn");
+    if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
     vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
 
     vk_frame_begin(r);

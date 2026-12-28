@@ -28,6 +28,7 @@ void vk_timing_begin(dai_renderer *r) {
 }
 
 void vk_timing_mark(dai_renderer *r, const char *pass) {
+    vk_trace_mark(r, r->cmd, pass);
     GpuTimer &t = r->frame->timer;
     if (!t.pool || t.count == MAX_GPU_PASSES) return;
     t.names[t.count++] = pass;

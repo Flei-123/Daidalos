@@ -15,6 +15,9 @@ struct Presenter {
 
     VkSurfaceKHR vk_surface = VK_NULL_HANDLE;
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    // Of its images. The window changes its size on its own, up to a whole frame
+    // earlier, and a copy past the edge of an image can lose the device.
+    VkExtent2D extent{};
     std::vector<VkImage> images;
     // One per swapchain image: the display may still wait for the semaphore of
     // the picture it shows when the next one is ready.

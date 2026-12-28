@@ -76,13 +76,14 @@ void record_blit(const Presenter &p, VkCommandBuffer cb, VkImage target) {
     VkImageBlit blit{};
     blit.srcSubresource = blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
     source_rect(p, blit.srcOffsets);
-    blit.dstOffsets[1] = { (int32_t)p.width, (int32_t)p.height, 1 };
+    blit.dstOffsets[1] = { (int32_t)p.extent.width, (int32_t)p.extent.height, 1 };
     vkCmdBlitImage(cb, vk_present_image(p.r), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                    target, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
     vk_barrier(cb, target, VK_IMAGE_ASPECT_COLOR_BIT,
                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
                VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT, 0);
+    vk_trace_mark(p.r, cb, "copy to the window");
     vkEndCommandBuffer(cb);
 }
 
@@ -108,7 +109,7 @@ bool submit_blit(const Presenter &p, const Presenter::Blit &b, VkSemaphore done)
     si.commandBufferCount = 1; si.pCommandBuffers = &b.cmd;
     si.signalSemaphoreCount = 1; si.pSignalSemaphores = &done;
     vkResetFences(p.r->dev, 1, &b.fence);
-    return vkQueueSubmit(p.r->queue, 1, &si, b.fence) == VK_SUCCESS;
+    return vk_accepted(p.r, vkQueueSubmit(p.r->queue, 1, &si, b.fence));
 }
 
 VkResult show(const Presenter &p, uint32_t index) {
@@ -154,6 +155,7 @@ bool vk_presenter_rebuild(Presenter *p) {
     if (vkCreateSwapchainKHR(r->dev, &sci, nullptr, &made) != VK_SUCCESS) return false;
     if (p->swapchain) vkDestroySwapchainKHR(r->dev, p->swapchain, nullptr);
     p->swapchain = made;
+    p->extent = extent;
     p->width = extent.width; p->height = extent.height;
     return take_images(p);
 }

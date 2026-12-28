@@ -210,6 +210,7 @@ void vk_side_view_record(dai_renderer *r) {
     const Image *scene = vk_effects_record(r);
     vk_effects_finish(r);
     vk_tonemap_offscreen(r, LitPicture{ scene->view }, r->side_pass->picture, r->side_pass->drawn);
+    vk_timing_mark(r, "screen picture");
     develop_all(r);
 }
 

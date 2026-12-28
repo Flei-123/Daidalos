@@ -1,6 +1,7 @@
 #!/bin/bash
 # Rebuilds thirdparty/win/vulkan-1.def from the Vulkan headers and the calls the
-# engine actually makes.
+# engine actually makes. With --check it changes nothing and fails on a call the
+# list lacks (the gate in build.sh).
 #
 # Windows has no libvulkan.so to link against; it has vulkan-1.dll, which the
 # graphics driver installs into System32. mingw can link against a DLL through
@@ -12,12 +13,27 @@
 # binary that refuses to start the moment one of them is referenced.
 set -e
 cd "$(dirname "$0")/.."
-grep -ohE "VKAPI_CALL vk[A-Za-z0-9]+" /usr/include/vulkan/vulkan_core.h | awk '{print $2}' | sort -u > /tmp/vk_all.txt
-grep -ohE "\bvk[A-Z][A-Za-z0-9]*" src/*.cpp src/*.hpp | sort -u > /tmp/vk_used.txt
-{ sed -n '1,/^EXPORTS$/p' thirdparty/win/vulkan-1.def
-  comm -12 /tmp/vk_all.txt /tmp/vk_used.txt
+DEF=thirdparty/win/vulkan-1.def
+
+# What stands in quotes is asked for by name at run time, the loader need not export it.
+called() {
+    comm -12 \
+        <(grep -ohE "VKAPI_CALL vk[A-Za-z0-9]+" /usr/include/vulkan/vulkan_core.h | awk '{print $2}' | sort -u) \
+        <(cat src/*.cpp src/*.hpp | sed 's/"[^"]*"//g' | grep -oE "\bvk[A-Z][A-Za-z0-9]*" | sort -u)
+}
+
+if [ "${1:-}" = "--check" ]; then
+    MISSING=$(comm -23 <(called) <(grep "^vk" "$DEF" | sort -u))
+    [ -z "$MISSING" ] || { echo "   !! run tools/make_vulkan_def.sh, missing: $MISSING"; exit 1; }
+    exit 0
+fi
+
+NEW=$(mktemp)
+{ sed -n '1,/^EXPORTS$/p' "$DEF"
+  called
   echo vkCreateWin32SurfaceKHR
   echo vkGetPhysicalDeviceWin32PresentationSupportKHR
-} > /tmp/vulkan-1.def
-mv /tmp/vulkan-1.def thirdparty/win/vulkan-1.def
-echo "$(grep -c . thirdparty/win/vulkan-1.def) lines"
+} > "$NEW"
+mv "$NEW" "$DEF"
+chmod 644 "$DEF"
+echo "$(grep -c . "$DEF") lines"

@@ -136,6 +136,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
             dwant.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
             r->has_swapchain_ext = true;
         }
+    if (const char *trace = vk_trace_extension(dexts)) dwant.push_back(trace);
 
     VkDeviceCreateInfo dci{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
     dci.pNext = &f2; dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qci;
@@ -144,6 +145,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateDevice(r->phys, &dci, nullptr, &r->dev) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("vkCreateDevice failed (dynamicRendering/sync2 missing?)"); }
     vkGetDeviceQueue(r->dev, r->qfam, 0, &r->queue);
+    vk_trace_init(r);
 
     VkCommandPoolCreateInfo pci{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -312,6 +314,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_sky_destroy(r);
         vk_area_lamps_destroy(r);
         vk_rays_destroy(r);
+        vk_no_rays_destroy(r);
         vk_bounce_destroy(r);
         vk_terrain_destroy(r);
         vk_scatter_destroy(r);

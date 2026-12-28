@@ -6,8 +6,15 @@ agent_with_actions() {
     python3 tools/check_actions.py 2>&1
 }
 
+# What the software driver swallows and a real card dies of.
+gpu_validation() {
+    DAI_SHADER_DIR="$PWD/shaders" timeout 900 python3 tests/test_gpu_validation.py 2>&1
+}
+
 if [ -x build/dai ] && have_python; then
     STRICT=1 passed_suite test_agent agent_with_actions
+    STRICT=1 passed_suite test_gpu_validation gpu_validation
 else
     absent test_agent
+    absent test_gpu_validation
 fi

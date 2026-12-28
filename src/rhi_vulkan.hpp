@@ -234,7 +234,6 @@ struct ShadowMaps {
     VkImageView array = VK_NULL_HANDLE;
     VkImageView layer[DAI_LAMP_MAPS] = {};
     uint32_t size = 0, layers = 0;
-    bool readable = false;      // has been through its first pass
     bool filled[DAI_LAMP_MAPS] = {};
     Mat4 last_viewproj[DAI_LAMP_MAPS] = {};
     CasterTrace drawn[DAI_LAMP_MAPS];
@@ -283,6 +282,14 @@ struct dai_bounce;          // src/rhi_vulkan_bounce.cpp
 struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
+
+// What set 2 shows while no rays are drawn (rhi_vulkan_rays.cpp).
+struct NoRays {
+    VkDescriptorPool pool = VK_NULL_HANDLE;
+    VkDescriptorSet set = VK_NULL_HANDLE;
+    GpuBuffer nothing;
+    Image picture;
+};
 
 struct dai_renderer {
     uint32_t width = 1280, height = 720;
@@ -347,6 +354,7 @@ struct dai_renderer {
 
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
     VkDescriptorSetLayout rays_dsl = VK_NULL_HANDLE;
+    NoRays no_rays;
     VkDescriptorPool mat_pool = VK_NULL_HANDLE;
     VkSampler tex_sampler = VK_NULL_HANDLE;     // pictures: anisotropic
     VkSampler data_sampler = VK_NULL_HANDLE;    // measured values such as heights: never anisotropic
@@ -496,6 +504,8 @@ struct dai_renderer {
 
     char device_name[256] = {0};
     char err[256] = {0};
+    bool lost = false;              // the device, for good: rhi_vulkan_lost.cpp
+    PFN_vkCmdSetCheckpointNV set_checkpoint = nullptr;      // only with DAI_GPU_TRACE
     double last_ms = 0.0;
     uint32_t last_draws = 0;
     bool have_frame = false;
@@ -595,6 +605,12 @@ void vk_timing_begin(dai_renderer *r);
 void vk_timing_mark(dai_renderer *r, const char *pass);   // everything since the last mark was `pass`
 void vk_timing_collect(dai_renderer *r, const GpuTimer &timer);     // after the fence
 void vk_timing_destroy(dai_renderer *r, GpuTimer *timer);
+
+// ---- a graphics card that gave up (src/rhi_vulkan_lost.cpp) ----------------
+const char *vk_trace_extension(const std::vector<VkExtensionProperties> &offered);     // null: not asked for or not there
+void vk_trace_init(dai_renderer *r);
+void vk_trace_mark(const dai_renderer *r, VkCommandBuffer cmd, const char *pass);   // a literal: only the pointer is kept
+bool vk_accepted(dai_renderer *r, VkResult result);        // otherwise says why in r->err
 
 // ---- displays behind walls (src/rhi_vulkan_sight.cpp) ----------------------
 void vk_sight_create(dai_renderer *r, SightQueries *s);

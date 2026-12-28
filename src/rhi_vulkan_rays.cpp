@@ -3,6 +3,8 @@
 
 #include "dai_vecmath.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_image.hpp"
+#include "rhi_vulkan_upload.hpp"
 
 #include <algorithm>
 
@@ -36,18 +38,25 @@ struct dai_rays {
 
 namespace {
 
+bool create_pool(dai_renderer *r, uint32_t sets, VkDescriptorPool *out) {
+    const VkDescriptorPoolSize sizes[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PICTURES * sets },
+                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sets } };
+    VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
+    pi.maxSets = sets; pi.poolSizeCount = 2; pi.pPoolSizes = sizes;
+    return vkCreateDescriptorPool(r->dev, &pi, nullptr, out) == VK_SUCCESS;
+}
+
+bool allocate_set(dai_renderer *r, VkDescriptorPool pool, VkDescriptorSet *out) {
+    VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    ai.descriptorPool = pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->rays_dsl;
+    return vkAllocateDescriptorSets(r->dev, &ai, out) == VK_SUCCESS;
+}
+
 bool create(dai_renderer *r) {
     dai_rays *s = r->rays = new dai_rays();
-    const VkDescriptorPoolSize sizes[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PICTURES * FRAMES_IN_FLIGHT },
-                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, FRAMES_IN_FLIGHT } };
-    VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    pi.maxSets = FRAMES_IN_FLIGHT; pi.poolSizeCount = 2; pi.pPoolSizes = sizes;
-    if (vkCreateDescriptorPool(r->dev, &pi, nullptr, &s->pool) != VK_SUCCESS) return false;
-    for (Slot &slot : s->slots) {
-        VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-        ai.descriptorPool = s->pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->rays_dsl;
-        if (vkAllocateDescriptorSets(r->dev, &ai, &slot.set) != VK_SUCCESS) return false;
-    }
+    if (!create_pool(r, FRAMES_IN_FLIGHT, &s->pool)) return false;
+    for (Slot &slot : s->slots)
+        if (!allocate_set(r, s->pool, &slot.set)) return false;
     s->pictures = vk_ray_pictures_create(r);
     return s->pictures != nullptr;
 }
@@ -207,20 +216,34 @@ bool upload_all(dai_renderer *r, Slot *slot) {
 
 // Every frame, not only what is new: a driver gives a new buffer or image the handle
 // of one that is gone, so a known handle does not say that the set still fits.
-void write_descriptors(dai_renderer *r, const Slot &slot) {
+void write_descriptors(dai_renderer *r, VkDescriptorSet set, const VkBuffer (&from)[PICTURES],
+                       const VkDescriptorImageInfo &pictures) {
     VkDescriptorBufferInfo buffers[PICTURES];
     VkWriteDescriptorSet writes[BINDINGS];
-    const VkDescriptorImageInfo pictures = vk_ray_pictures_binding(r->rays->pictures);
     for (uint32_t b = 0; b < BINDINGS; ++b) {
         VkWriteDescriptorSet &w = writes[b];
         w = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-        w.dstSet = slot.set; w.dstBinding = b; w.descriptorCount = 1;
+        w.dstSet = set; w.dstBinding = b; w.descriptorCount = 1;
         w.descriptorType = b == PICTURES ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         if (b == PICTURES) { w.pImageInfo = &pictures; continue; }
-        buffers[b] = { b == VERTICES ? r->vbo.buf : b == INDICES ? r->ibo.buf : slot.buffers[b].buf, 0, VK_WHOLE_SIZE };
+        buffers[b] = { from[b], 0, VK_WHOLE_SIZE };
         w.pBufferInfo = &buffers[b];
     }
     vkUpdateDescriptorSets(r->dev, BINDINGS, writes, 0, nullptr);
+}
+
+bool create_no_rays(dai_renderer *r) {
+    NoRays &n = r->no_rays;
+    const uint8_t black[4] = {};
+    ImageSpec texel;
+    texel.type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+    if (!create_pool(r, 1, &n.pool) || !allocate_set(r, n.pool, &n.set) || !vk_image_create(r, texel, &n.picture) ||
+        !vk_image_fill(r, texel, n.picture, black, sizeof(black)) ||
+        !vk_make_card_buffer(r, 16, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &n.nothing)) return false;
+    const VkBuffer b = n.nothing.buf;
+    write_descriptors(r, n.set, { b, b, b, b, b, b },
+                      { r->tex_sampler, n.picture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL });
+    return true;
 }
 
 } // namespace
@@ -232,7 +255,7 @@ bool vk_rays_init(dai_renderer *r) {
                  VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
     VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     li.bindingCount = BINDINGS; li.pBindings = b;
-    return vkCreateDescriptorSetLayout(r->dev, &li, nullptr, &r->rays_dsl) == VK_SUCCESS;
+    return vkCreateDescriptorSetLayout(r->dev, &li, nullptr, &r->rays_dsl) == VK_SUCCESS && create_no_rays(r);
 }
 
 bool vk_rays_active(const dai_renderer *r) {
@@ -246,7 +269,9 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
     gather_materials(r);
     Slot *slot = &r->rays->slots[r->slot];
     if (!upload_all(r, slot)) return false;
-    write_descriptors(r, *slot);
+    const GpuBuffer *b = slot->buffers;
+    write_descriptors(r, slot->set, { b[NODES].buf, b[TRIANGLES].buf, b[INSTANCES].buf, b[MATERIALS].buf, r->vbo.buf, r->ibo.buf },
+                      vk_ray_pictures_binding(r->rays->pictures));
     return true;
 }
 
@@ -257,9 +282,9 @@ void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]) {
 
 void vk_rays_record(dai_renderer *r) { vk_ray_pictures_record(r, r->rays->pictures); }
 
-void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout) {
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, &r->rays->slots[r->slot].set, 0,
-                            nullptr);
+void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout, bool any) {
+    const VkDescriptorSet *set = any ? &r->rays->slots[r->slot].set : &r->no_rays.set;
+    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, 1, set, 0, nullptr);
 }
 
 void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u) {
@@ -278,4 +303,11 @@ void vk_rays_destroy(dai_renderer *r) {
     if (s->pool) vkDestroyDescriptorPool(r->dev, s->pool, nullptr);
     delete s;
     r->rays = nullptr;
+}
+
+void vk_no_rays_destroy(dai_renderer *r) {
+    vk_image_destroy(r, &r->no_rays.picture);
+    vk_free_buffer(r, &r->no_rays.nothing);
+    if (r->no_rays.pool) vkDestroyDescriptorPool(r->dev, r->no_rays.pool, nullptr);
+    r->no_rays = NoRays{};
 }
