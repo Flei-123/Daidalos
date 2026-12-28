@@ -202,6 +202,10 @@ dai_node_desc dai_node_desc_default(void) {
     d.emitter = 0;
     d.emitter_seed = 1;
     d.touch_sound = 1.0f;
+    d.reverb_size = { 10.0f, 4.0f, 10.0f };
+    d.reverb_decay = 1.8f;
+    d.reverb_level = 0.35f;
+    d.reverb_fade = 2.0f;
     d.touch_effect = 1.0f;
     d.lights_sag = 0.3f;
     d.lights_spacing = 0.4f;

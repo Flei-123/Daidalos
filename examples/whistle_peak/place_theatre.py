@@ -29,7 +29,15 @@ def build(out):
                                 (13.5, -10), (13.5, -27.6), (0, -27.6)]):
         theatre.mark("Route%d" % i, [x, 0, z])
     theatre.inhabitants([0, 8], light="indoors")
+    hall_reverb(theatre)
     return theatre
+
+
+def hall_reverb(theatre):
+    """One big room of plaster and boards answers every step."""
+    theatre.add("HallReverb", kind="empty", position=[0, 3, (FOYER + BACK) / 2],
+                props={"reverb.enabled": 1, "reverb.size": [EAST - WEST, 6, FOYER - BACK],
+                       "reverb.decay": 1.6, "reverb.level": 0.25, "reverb.fade": 3})
 
 
 def shell(theatre):

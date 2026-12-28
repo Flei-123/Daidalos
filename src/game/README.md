@@ -14,8 +14,10 @@ so both behave the same.
   the ground for the physics; `game_ground.cpp`, `game_water.cpp`,
   `game_scatter.cpp`, `game_air.cpp` show them (docs/LAND.md, `src/land/`),
   `game_glow.cpp` edge-lit glass, its shape from `glow_plate.cpp` (docs/LIGHTING.md),
-  `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
-  capture (formats: docs/SOUND.md).
+  `game_audio.cpp` sound: the bank, autoplay sources, offline capture;
+  `game_audio_host.cpp` the `audio.*` calls of behaviours;
+  `game_sound_scene.cpp` sounds in the world: following nodes, walls, reverb
+  zones (formats: docs/SOUND.md, gate: tests/agent_sound_events.py).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes

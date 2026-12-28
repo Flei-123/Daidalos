@@ -23,10 +23,11 @@ R"JS(
         if (tilt < SLOW_TILT) return { speed: o.speed, noise: 1.5 };    // the tilt slows it already
         return { speed: o.speed, noise: 6 };
     }
-    // The recording of the floor: event `<steps>_<material>`; a bank without it stays silent.
+    // `steps` names a switch event of the bank, cased by the floor's material; a bank without it stays silent.
     function stepSound(n, steps, radius) {
         var floor = physics.raycast(node.getPos(+n), [0, -1, 0], STEP_REACH, { ignore: +n });
-        if (floor) audio.play(steps + "_" + physics.matter(floor.node), Math.sqrt(radius / LOUDEST_STEP));
+        if (floor) audio.play(steps, { switch: { surface: physics.matter(floor.node) },
+                                       volume: Math.sqrt(radius / LOUDEST_STEP) });
     }
 
     function footsteps(n, moving, radius, steps) {

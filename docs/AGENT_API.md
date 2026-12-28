@@ -478,6 +478,15 @@ Measures a sound file: loudness, bands, stereo, clicks, gaps, wrong notes, spect
 - `picture` (string): png to write
 - `profile` (string): orchestral (default) or none
 
+## sound.declare
+
+Adds or replaces a bank entry without a recipe: switch/layers/chain event, mix state, bus (aulos/README.md). Refused with the reason when the bank would not load.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `entry*` (object): the entry, with its name
+- `list` (string): events (default), states or buses
+- `bank` (string): bank to update (default assets/audio/bank.json)
+
 ## sound.record
 
 Records what the running game mixes: call without out to start, with out=file.wav to save.
@@ -499,6 +508,16 @@ The effect templates; with template= its recipe, ready to edit.
 - `length` (number): see sound.build
 - `rpm` (number): see sound.build
 - `surface` (string): see sound.build
+
+## sound.voices
+
+The running game's sounds (event, bus, volume, muffling) and why recent ones did not start or were cut off.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 
 ## state.errors
 

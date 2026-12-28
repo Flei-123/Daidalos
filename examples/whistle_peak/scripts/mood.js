@@ -22,6 +22,7 @@ var FADE = 4;                               // s
 var REACH = 30;                             // m at which an accent with a place is inaudible
 var ENDS = { "true": "cue_close", "false": "cue_open" };    // by the flag `whistle returned`
 var here, due = [], music = "", level = 0, held = 0, state_before = "off", ended = false;
+var mixes = { chase: false, pause: false };     // the bank's mix states, see soundscape/ambience.py
 
 function init() {
     here = SCENES[game.scene()];
@@ -83,6 +84,14 @@ function follow(set, intensity) {
     level = intensity;
 }
 
+function mix(name, on) {
+    if (mixes[name] === on) return;
+    mixes[name] = on;
+    audio.state(name, on);
+}
+
+function paused() { mix("pause", true); }
+
 function finish() {
     if (ended) return;
     ended = true;
@@ -91,6 +100,8 @@ function finish() {
 }
 
 function frame() {
+    mix("pause", false);
+    mix("chase", kit.shared("scene-parade", "off") === "chase");
     sprinkle();
     if (kit.flag("whistle given")) return finish();
     var hunter = kit.shared("scene-parade", "off");

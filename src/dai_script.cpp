@@ -600,71 +600,6 @@ JSValue js_gui_size(JSContext *ctx, JSValueConst, int, JSValueConst *) {
     return arr;
 }
 
-/* ------------------------------------------------------------------ audio
- * audio.play(name [, volume, pitch]) and audio.play3d(name, x, y, z [, ...]).
- * A name the bank does not know is not an error here: the host returns 0 and
- * the game carries on without that sound. */
-JSValue js_audio_play_common(JSContext *ctx, int argc, JSValueConst *argv, int spatial) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (!s->has_audio || !s->audio.play || argc < 1) return JS_NewFloat64(ctx, 0);
-    std::string name = str(ctx, argv[0]);
-    double pos[3] = { 0, 0, 0 };
-    int extra = 1;
-    if (spatial) {
-        for (int i = 0; i < 3; ++i) pos[i] = argc > i + 1 ? num(ctx, argv[i + 1]) : 0.0;
-        extra = 4;
-    }
-    double vol = argc > extra ? num(ctx, argv[extra], 1.0) : 1.0;
-    double pitch = argc > extra + 1 ? num(ctx, argv[extra + 1], 1.0) : 1.0;
-    double h = s->audio.play(name.c_str(), spatial ? pos : nullptr, vol, pitch, s->audio.user);
-    return JS_NewFloat64(ctx, h);
-}
-JSValue js_audio_play(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    return js_audio_play_common(ctx, argc, argv, 0);
-}
-JSValue js_audio_play3d(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    return js_audio_play_common(ctx, argc, argv, 1);
-}
-JSValue js_audio_stop(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_audio && s->audio.stop && argc >= 1) s->audio.stop(num(ctx, argv[0]), s->audio.user);
-    return JS_UNDEFINED;
-}
-/* audio.music(name [, intensity]), audio.intensity(x), audio.stinger(name),
- * audio.musicStop([fadeSeconds]) */
-JSValue js_audio_music(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (!s->has_audio || !s->audio.music || argc < 1) return JS_NewBool(ctx, 0);
-    const std::string name = str(ctx, argv[0]);
-    const double start = argc > 1 ? num(ctx, argv[1]) : 0.0;
-    return JS_NewBool(ctx, s->audio.music(name.c_str(), start, s->audio.user) != 0);
-}
-JSValue js_audio_intensity(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_audio && s->audio.intensity && argc >= 1) s->audio.intensity(num(ctx, argv[0]), s->audio.user);
-    return JS_UNDEFINED;
-}
-JSValue js_audio_stinger(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (!s->has_audio || !s->audio.stinger || argc < 1) return JS_NewBool(ctx, 0);
-    const std::string name = str(ctx, argv[0]);
-    return JS_NewBool(ctx, s->audio.stinger(name.c_str(), s->audio.user) != 0);
-}
-JSValue js_audio_music_stop(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_audio && s->audio.music_stop)
-        s->audio.music_stop(argc >= 1 ? num(ctx, argv[0]) : 1.0, s->audio.user);
-    return JS_UNDEFINED;
-}
-JSValue js_audio_listener(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (!s->has_audio || !s->audio.listener) return JS_UNDEFINED;
-    double pos[3] = { 0, 0, 0 }, fwd[3] = { 0, 0, -1 };
-    for (int i = 0; i < 3 && i + 0 < argc; ++i) pos[i] = num(ctx, argv[i]);
-    for (int i = 0; i < 3 && i + 3 < argc; ++i) fwd[i] = num(ctx, argv[i + 3]);
-    s->audio.listener(pos, fwd, s->audio.user);
-    return JS_UNDEFINED;
-}
 
 // The arguments of __game and __game_list: name, text, numbers.
 struct GameArgs {
@@ -709,25 +644,6 @@ void dai_script_bind_game(dai_script *s, const dai_script_game_host *host) {
     JS_SetPropertyStr(s->ctx, global, "__game_list", JS_NewCFunction(s->ctx, js_game_list, "__game_list", 6));
     JS_FreeValue(s->ctx, global);
 }
-
-void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host) {
-    if (!s || !host) return;
-    s->audio = *host;
-    s->has_audio = 1;
-    JSValue global = JS_GetGlobalObject(s->ctx);
-    JSValue audio = JS_NewObject(s->ctx);
-    JS_SetPropertyStr(s->ctx, audio, "play", JS_NewCFunction(s->ctx, js_audio_play, "play", 3));
-    JS_SetPropertyStr(s->ctx, audio, "play3d", JS_NewCFunction(s->ctx, js_audio_play3d, "play3d", 6));
-    JS_SetPropertyStr(s->ctx, audio, "stop", JS_NewCFunction(s->ctx, js_audio_stop, "stop", 1));
-    JS_SetPropertyStr(s->ctx, audio, "listener", JS_NewCFunction(s->ctx, js_audio_listener, "listener", 6));
-    JS_SetPropertyStr(s->ctx, audio, "music", JS_NewCFunction(s->ctx, js_audio_music, "music", 2));
-    JS_SetPropertyStr(s->ctx, audio, "intensity", JS_NewCFunction(s->ctx, js_audio_intensity, "intensity", 1));
-    JS_SetPropertyStr(s->ctx, audio, "stinger", JS_NewCFunction(s->ctx, js_audio_stinger, "stinger", 1));
-    JS_SetPropertyStr(s->ctx, audio, "musicStop", JS_NewCFunction(s->ctx, js_audio_music_stop, "musicStop", 1));
-    JS_SetPropertyStr(s->ctx, global, "audio", audio);
-    JS_FreeValue(s->ctx, global);
-}
-
 
 const char *const POSTFX_KEYS[] = { "vignette", "grain", "aberration", "scanlines" };
 const int POSTFX_KEY_COUNT = 4;

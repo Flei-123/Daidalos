@@ -2,7 +2,7 @@
 
 #include "paths.hpp"
 
-#include "dai_audio.h"
+#include "dai_audio_control.h"
 #include "temp_file.hpp"
 
 #include <algorithm>
@@ -132,7 +132,10 @@ bool mix_film(const Film &film, const std::string &project, const std::string &b
     out->stereo.assign((size_t)((uint64_t)film.pictures() * MIX_RATE / film.fps) * 2, 0.0f);
     for (const Music &music : film.music)
         if (!add_music(music, project, out, error)) return false;
-    return film.sounds.empty() || add_sounds(film, bank, out, error);
+    if (!film.sounds.empty() && !add_sounds(film, bank, out, error)) return false;
+    // each mixer limits itself; their sum can still leave full scale
+    dai_audio_limit(out->stereo.data(), (uint32_t)(out->stereo.size() / 2), MIX_RATE);
+    return true;
 }
 
 }  // namespace daifilm

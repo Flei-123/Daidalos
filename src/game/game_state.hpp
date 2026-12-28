@@ -13,6 +13,7 @@
 #include "touch/touch.hpp"
 
 #include "dai_audio.h"
+#include "sound_state.hpp"
 #include "dai_doc.h"
 #include "dai_font.h"
 #include "dai_gltf.h"
@@ -195,6 +196,7 @@ struct Run {
     std::map<dai_node, dai_nav_role> nav_roles;
     TouchMemory touch;
     std::map<dai_node, WornSwarm> swarms;
+    SoundScene sounds;
 };
 
 struct Feel {
@@ -302,6 +304,12 @@ const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
 const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
+double start_music(const char *name, double intensity);     // 0 = no such set
+void record_music_changes();                                // bar lines into the event log
+// game_sound_scene.cpp: nodes, walls and reverb zones
+void track_sound(uint32_t handle, dai_vec3 position, dai_node follow);
+void update_sound_scene(double dt);
+void clear_sound_scene();
 // audio.play() of a behaviour, for the engine's own sounds.
 void play_at(const char *event, const double *pos, double volume, double pitch);
 const dai_script_fx_host *fx_host();

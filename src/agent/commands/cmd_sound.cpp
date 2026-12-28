@@ -4,6 +4,8 @@
 #include "../sim_input.hpp"
 #include "../studio_bridge.hpp"
 
+#include "dai_audio_control.h"
+
 namespace daiagent {
 namespace {
 
@@ -36,6 +38,35 @@ Result sound_record(const Args &args) {
     Json reply = Json::object();
     if (out.empty()) reply.set("recording", true);
     else reply.set("file", out);
+    return Result::success(reply);
+}
+
+Json voice_json(const dai_audio_voice_info &v) {
+    Json o = Json::object();
+    o.set("event", v.event).set("bus", v.bus).set("volume", v.volume).set("pitch", v.pitch)
+     .set("lowpass_hz", v.lowpass_hz).set("occlusion", v.occlusion)
+     .set("delayed", v.delayed != 0).set("spatial", v.spatial != 0);
+    return o;
+}
+
+Result sound_voices(const Args &args) {
+    const Result ready = ensure_session(args);
+    if (!ready.ok) return ready;
+    dai_audio_backend *audio = daigame::audio_backend();
+    if (!audio) return Result::fail(code::IO, "the game has no sound bank");
+    dai_audio_voice_info voices[128];
+    dai_audio_rejection refused[32];
+    Json playing = Json::array(), rejected = Json::array();
+    const uint32_t count = dai_audio_voice_list(audio, voices, 128);
+    for (uint32_t i = 0; i < count; ++i) playing.push(voice_json(voices[i]));
+    const uint32_t refusals = dai_audio_rejections(audio, refused, 32);
+    for (uint32_t i = 0; i < refusals; ++i) {
+        Json o = Json::object();
+        o.set("event", refused[i].event).set("reason", refused[i].reason).set("seconds", refused[i].seconds);
+        rejected.push(o);
+    }
+    Json reply = Json::object();
+    reply.set("voices", playing).set("refused", rejected);
     return Result::success(reply);
 }
 
@@ -75,6 +106,10 @@ void register_sound_commands() {
                   "Records what the running game mixes: call without out to start, with out=file.wav to save.",
                   join_params(session_params(), { { "out", STRING, false, "wav to write" } }),
                   sound_record, true });
+    add_command({ "sound.voices",
+                  "The running game's sounds (event, bus, volume, muffling) and why recent ones did not "
+                  "start or were cut off.",
+                  session_params(), sound_voices, true });
 }
 
 DAI_COMMAND_MODULE(register_sound_commands)

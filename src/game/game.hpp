@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+typedef struct dai_audio_backend dai_audio_backend;
+
 namespace daigame {
 
 struct Options {
@@ -241,6 +243,7 @@ bool mix_audio(float *out, uint32_t frames);
 // Records what a run without a device mixes: "" starts, a path writes the WAV
 // and stops. false: no sound bank, or nothing was recorded.
 bool capture_audio(const std::string &path);
+dai_audio_backend *audio_backend();     // NULL: the game has no sound bank
 
 }  // namespace daigame
 

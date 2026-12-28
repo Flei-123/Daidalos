@@ -391,6 +391,13 @@ action daidalos.sound_check read "Measures a sound file: loudness, bands, stereo
   arg profile string optional "orchestral (default) or none"
   returns text string "The command's JSON answer"
 
+action daidalos.sound_declare write "Adds or replaces a bank entry without a recipe: switch/layers/chain event, mix state, bus (aulos/README.md). Refused with the reason when the bank would not load."
+  arg project string optional "project directory (default: DAI_PROJECT)"
+  arg entry string required "the entry, with its name (a JSON object)"
+  arg list string optional "events (default), states or buses"
+  arg bank string optional "bank to update (default assets/audio/bank.json)"
+  returns text string "The command's JSON answer"
+
 action daidalos.sound_record write "Records what the running game mixes: call without out to start, with out=file.wav to save."
   arg project string optional "project directory (default: the running one, DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
@@ -407,6 +414,14 @@ action daidalos.sound_templates read "The effect templates; with template= its r
   arg length string optional "see sound.build (a decimal number)"
   arg rpm string optional "see sound.build (a decimal number)"
   arg surface string optional "see sound.build"
+  returns text string "The command's JSON answer"
+
+action daidalos.sound_voices write "The running game's sounds (event, bus, volume, muffling) and why recent ones did not start or were cut off."
+  arg project string optional "project directory (default: the running one, DAI_PROJECT)"
+  arg scene string optional "scene relative to the project"
+  arg seed int optional "random seed of a newly started run (default 1)"
+  arg feel string optional "game feel of a new run: off, or e.g. 'shake=off hitstop=off'"
+  arg menu bool optional "a new run stops at the game's title and pause menu, as for a player (default false)"
   returns text string "The command's JSON answer"
 
 action daidalos.state_errors read "Script errors of the run with file and line."

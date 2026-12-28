@@ -157,9 +157,10 @@ the target is.
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
 `kit.walk` and `kit.firstPerson` make footstep noises by themselves. To hear them, pass
-`steps: "step"`: each stride plays the bank event `step_<material>` with the touch material of the
-floor (`metal wood stone earth snow`, docs/TOUCH.md; also `physics.matter(node)`), quieter when
-sneaking. A bank without the event stays silent. Make your own for
+`steps: "step"`: each stride plays the bank's switch event `step` with `surface` set to the touch
+material of the floor (`metal wood stone earth snow`, docs/TOUCH.md; also `physics.matter(node)`),
+quieter when sneaking. Declare it with `sound.declare` (docs/SOUND.md); a bank without the event
+stays silent. Make your own for
 doors, thrown things or a radio.
 
 ### Hiding, sitting, riding

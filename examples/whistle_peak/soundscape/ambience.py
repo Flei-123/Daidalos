@@ -50,10 +50,21 @@ def layers_of(place, lines):
             for number, at, start, length, gain, more in lines]
 
 
+# the beds have their own bus under the effects, so a chase and a pause can push them back
+BUS = {"name": "ambience", "parent": "sfx"}
+STATES = (
+    {"name": "chase", "fade": 0.6, "buses": {"ambience": {"volume": 0.45, "lowpass": 2500}}},
+    {"name": "pause", "fade": 0.3, "buses": {"sfx": {"volume": 0.35, "lowpass": 900}}},
+)
+
+
 def add_sounds(place):
+    place.order("sound.declare", project=place.project, list="buses", entry=BUS)
+    for state in STATES:
+        place.order("sound.declare", project=place.project, list="states", entry=state)
     for name, (duration, lines) in BEDS.items():
         recordings.build(place, name, duration, layers_of(place, lines), reverb=0.1, loop=True,
-                         event={"volume": BED_VOLUME})
+                         event={"volume": BED_VOLUME, "bus": BUS["name"]})
     for name, (duration, volume, reverb, lines) in ACCENTS.items():
         recordings.build(place, name, duration, layers_of(place, lines), reverb=reverb,
                          event=dict(VARIED, volume=volume))

@@ -15,14 +15,10 @@
 
 #include "daidalos.h"
 #include "dai_audio.h"
+#include "dai_audio_control.h"
+#include "dai_audio_internal.hpp"
 #include <cstdio>
 #include <cstring>
-
-#ifndef DAI_NO_AUDIO
-extern "C" {
-#include "aulos.h"
-}
-#endif
 
 /* Bus index <-> Aulos bus name. The order is fixed by the editor panel. */
 static const char *const kBusNames[DAI_AUDIO_BUS_COUNT] = {
@@ -30,15 +26,6 @@ static const char *const kBusNames[DAI_AUDIO_BUS_COUNT] = {
 };
 
 static int dai_bus_valid(int bus) { return bus >= 0 && bus < DAI_AUDIO_BUS_COUNT; }
-
-struct dai_audio_backend {
-#ifndef DAI_NO_AUDIO
-    aul_system *sys = nullptr;
-#endif
-    dai_audio_mixer_fn mixer_fn = nullptr;  /* bound mixer source, may be null */
-    const void *mixer_user = nullptr;
-    int dummy = 0;
-};
 
 static dai_audio_backend *g_active = nullptr;
 
@@ -107,24 +94,9 @@ void dai_audio_close(dai_audio_backend *b) {
 }
 
 uint32_t dai_audio_play_ex(dai_audio_backend *b, const dai_audio_event *ev, int bus) {
-    if (!b || !ev) return 0;
-#ifdef DAI_NO_AUDIO
-    (void)bus;
-    return 0;
-#else
-    const char *bus_name = dai_bus_valid(bus) ? kBusNames[bus] : nullptr;
-    aul_instance inst;
-    if (ev->is_3d) {
-        aul_vec3 p = { ev->position.x, ev->position.y, ev->position.z };
-        inst = aul_play_3d_on_bus(b->sys, ev->name, p, bus_name);
-    } else {
-        inst = aul_play_on_bus(b->sys, ev->name, bus_name);
-    }
-    if (inst == AUL_INVALID_INSTANCE) return 0;
-    if (ev->volume > 0.0f && ev->volume != 1.0f) aul_set_volume(b->sys, inst, ev->volume);
-    if (ev->pitch  > 0.0f && ev->pitch  != 1.0f) aul_set_pitch(b->sys, inst, ev->pitch);
-    return inst;
-#endif
+    const dai_audio_play_options options = { dai_bus_valid(bus) ? kBusNames[bus] : nullptr,
+                                             nullptr, nullptr, 0.0f };
+    return dai_audio_play_sound(b, ev, &options);
 }
 
 void dai_audio_play(dai_audio_backend *b, const dai_audio_event *ev) {

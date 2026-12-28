@@ -1,4 +1,4 @@
-"""The player's steps, one event per touch material (kit.firstPerson, `steps: "step"`)."""
+"""The player's steps, one switch event over the touch materials (kit.firstPerson, `steps: "step"`)."""
 import recordings
 
 # material: (FSD50K clip, start of one step in it, seconds, volume)
@@ -18,3 +18,6 @@ def add_sounds(place):
         step = recordings.layer(recordings.clip(place, number), start=start, length=length, fade=(0.005, 0.1))
         recordings.build(place, "step_" + material, length, [step], reverb=0.08,
                          event=dict(VARIED, volume=volume))
+    cases = {material: "step_" + material for material in STEPS}
+    place.order("sound.declare", project=place.project,
+                entry={"name": "step", "switch": {"group": "surface", "default": "wood", "cases": cases}})

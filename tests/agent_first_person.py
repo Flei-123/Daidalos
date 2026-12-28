@@ -115,14 +115,14 @@ def sounds_its_floor(dai, check):
     def heard(keys):
         since = len(dai.ok("state.events", kind="audio", limit=500)["events"])
         dai.ok("sim.step", ticks=40, hold=keys)
-        return {e["a"] for e in dai.ok("state.events", kind="audio", limit=500)["events"][since:]}
+        return {(e["a"], e["b"]) for e in dai.ok("state.events", kind="audio", limit=500)["events"][since:]}
 
     stand(dai, 0, -5)
     look(dai, 0, 0)
-    check(heard(["w"]) == {"step_wood"}, "a floor with no material sounds like wood")
+    check(heard(["w"]) == {("step", "wood")}, "a floor with no material sounds like wood")
     check(heard([]) == set(), "standing still is silent")
     value(dai, "node.setStr(scene.find('Floor'), 'touch.material', 'stone')")
-    check(heard(["s"]) == {"step_stone"}, "the touch material of the floor picks the step")
+    check(heard(["s"]) == {("step", "stone")}, "the touch material of the floor picks the step")
     # the script's names must stay in step with the engine's list
     for material in ("metal", "wood", "stone", "earth", "snow"):
         value(dai, "node.setStr(scene.find('Floor'), 'touch.material', '%s')" % material)

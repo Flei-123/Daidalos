@@ -166,3 +166,47 @@ bar and active layers, on the game tick). `dai sound.record` records the mix:
 dai sound.record project=game            # start, then sim.step ...
 dai sound.record project=game out=build/run.wav
 ```
+
+## Events: variants, switches, layers, chains, mix states
+
+The bank is Aulos' own; all keys are in `aulos/README.md`. An unknown key,
+target, bus or event name stops the bank from loading and names the entry.
+Events without a recipe are declared by command (refused if the bank would not
+load):
+
+```
+dai sound.declare project=game entry='{"name":"step","switch":{"group":"surface","default":"wood",
+    "cases":{"wood":"step_wood","snow":"step_snow"}}}'
+dai sound.declare project=game list=buses entry='{"name":"ambience","parent":"sfx"}'
+dai sound.declare project=game list=states entry='{"name":"chase","fade":0.6,
+    "buses":{"ambience":{"volume":0.45,"lowpass":2500}}}'
+```
+
+Sample events also take `cooldown`, `delay` (`0.2` or `[0.1,0.4]`), `fade_in`,
+`random_start` and `no_repeat` (default true).
+
+## From behaviours
+
+```js
+var engine = audio.play("engine", { follow: car });   // stays on the node
+audio.param(engine, "rpm", 3000);                     // declared "parameters"
+audio.volume(engine, 0.5); audio.pitch(engine, 1.1);
+audio.play("step", { switch: { surface: "snow" } });
+audio.state("chase", true);                           // fades by the bank's time
+audio.bus("sfx", { volume: 0.8, effects: [{ type: "eq", bands: [{ type: "highpass", freq: 80 }] }] });
+audio.send("sfx", "hall", 0.3);
+```
+
+All functions: `include/dai_script_audio.h`. Without `audio.listener` the camera listens.
+
+## Walls and halls
+
+Every 3D sound is muffled when solid things stand between it and the ear (three
+rays, 12 rays per tick shared by all sounds, glided by the mixer). A node with
+`reverb.enabled 1` is a reverb zone: `reverb.size` (the box, m),
+`reverb.decay` (s), `reverb.level` (share of the `sfx` bus), `reverb.fade` (m
+outside the box until it is gone). Only the `sfx` bus and its children reach a
+zone.
+
+`dai sound.voices` lists what is playing (event, bus, volume, muffling) and why
+recent sounds did not start or were cut off.

@@ -284,6 +284,13 @@ typedef struct dai_node_desc {
     int      audio_loop;
     int      audio_autoplay;    /* 1 = starts with the scene                    */
 
+    /* reverb zone: a box in which the effects bus answers, see docs/SOUND.md */
+    int      reverb;
+    dai_vec3 reverb_size;       /* m, the whole box                             */
+    float    reverb_decay;      /* seconds                                      */
+    float    reverb_level;      /* how much of the effects bus goes in          */
+    float    reverb_fade;       /* m outside the box until it is gone           */
+
     /* graphics */
     uint32_t mesh;              /* 0xFFFFFFFF -> derive from shape              */
     /* The material STACK, Unity's "Materials" array on a MeshRenderer: one

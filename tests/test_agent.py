@@ -31,6 +31,7 @@ from agent_nav import nav_checks
 from agent_rays import rays_checks
 from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
+from agent_sound_events import sound_event_checks
 from agent_story import story_checks
 from agent_texts import text_checks
 from agent_tools import tool_checks
@@ -397,6 +398,7 @@ def main():
         film_checks(dai, check, tmp, png_samples)
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)
+        sound_event_checks(dai, check, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

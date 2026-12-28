@@ -199,6 +199,11 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("touchmaterial", "touch.material", touch_material, TEXT),
     DAI_FIELD("touchsound", "touch.sound", touch_sound, NUMBER),
     DAI_FIELD("toucheffect", "touch.effect", touch_effect, NUMBER),
+    DAI_FIELD("reverb", "reverb.enabled", reverb, INTEGER),
+    DAI_FIELD("reverbsize", "reverb.size", reverb_size, VECTOR),
+    DAI_FIELD("reverbdecay", "reverb.decay", reverb_decay, NUMBER),
+    DAI_FIELD("reverblevel", "reverb.level", reverb_level, NUMBER),
+    DAI_FIELD("reverbfade", "reverb.fade", reverb_fade, NUMBER),
     DAI_FIELD("lshadow", "light.shadow", light_shadow, INTEGER),
     DAI_FIELD("camshift", "camera.shift", camera_shift, NUMBER),
 };
