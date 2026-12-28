@@ -65,7 +65,7 @@ rotation in the bind pose, so clip rotations are about model axes.
 ## Shapes
 | type | fields |
 |---|---|
-| `box` `cylinder` `stairs` `arch` `wedge` | `size`, `segments`, `steps`, `thickness`, `csg: [{op, shape, at}]` - the blockout shapes |
+| `box` `cylinder` `stairs` `arch` `wedge` | `size`, `segments`, `steps`, `thickness`, `csg: [{op, shape, at, rotate}]` - the blockout shapes; a cylinder stands along y, `rotate: [90, 0, 0]` drills through a wall |
 | `loft` | `path` (points and/or joint names), `radius` (number, `[[at,r]]` or `[[at,rx,ry]]`), `rings`, `segments`, `twist`; `closed` joins the end to the start (piping, a ring); `on_surface` with `direction` and `lift` lays the path onto the parts built before (trim, belts) |
 | `lathe` | `profile: [[radius,height]]`, `segments`; `closed` joins the profile's end to its start (a tyre) |
 | `sdf` | `cell`, `blend`, `nodes: [{shape, op: union\|subtract\|intersect, smooth, mirror, ...}]`, see below |

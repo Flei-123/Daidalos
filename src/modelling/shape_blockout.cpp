@@ -4,6 +4,8 @@
 
 #include "dai_modifier.h"
 
+#include <cmath>
+
 namespace daimodel {
 
 namespace {
@@ -27,6 +29,18 @@ bool read_primitive(const Json &spec, daiblock::Shape &s, std::string *err) {
     return true;
 }
 
+// The turn of rotate_euler as the quaternion daiblock::transform takes: around x, then y, then z.
+void turn_of(V3 degrees, float out[4]) {
+    const double half = 3.14159265358979323846 / 360.0;
+    const double cx = std::cos(degrees.x * half), sx = std::sin(degrees.x * half);
+    const double cy = std::cos(degrees.y * half), sy = std::sin(degrees.y * half);
+    const double cz = std::cos(degrees.z * half), sz = std::sin(degrees.z * half);
+    out[0] = static_cast<float>(sx * cy * cz - cx * sy * sz);
+    out[1] = static_cast<float>(cx * sy * cz + sx * cy * sz);
+    out[2] = static_cast<float>(cx * cy * sz - sx * sy * cz);
+    out[3] = static_cast<float>(cx * cy * cz + sx * sy * sz);
+}
+
 bool apply_booleans(const Json &spec, daiblock::Solid &solid, std::string *err) {
     const Json *list = spec.get("csg");
     for (size_t i = 0; list && i < list->size(); ++i) {
@@ -39,7 +53,9 @@ bool apply_booleans(const Json &spec, daiblock::Solid &solid, std::string *err) 
                                   : op == "intersect" ? daiblock::OP_INTERSECT : daiblock::OP_SUBTRACT;
         const V3 at = vector3(entry, "at", v3(0, 0, 0));
         const float pos[3] = { static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z) };
-        const float rot[4] = { 0, 0, 0, 1 }, scale[3] = { 1, 1, 1 };
+        float rot[4];
+        turn_of(vector3(entry, "rotate", v3(0, 0, 0)), rot);
+        const float scale[3] = { 1, 1, 1 };
         solid = daiblock::csg(solid, daiblock::transform(daiblock::build(shape), pos, rot, scale), code);
     }
     return true;

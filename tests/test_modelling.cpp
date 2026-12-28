@@ -93,6 +93,23 @@ void test_every_shape_is_closed() {
     }
 }
 
+double volume_of(const TriMesh &m) {
+    double six = 0;
+    for (size_t i = 0; i + 2 < m.idx.size(); i += 3)
+        six += dot(m.pos[m.idx[i]], cross(m.pos[m.idx[i + 1]], m.pos[m.idx[i + 2]]));
+    return six / 6;
+}
+
+// A porthole: the cylinder stands along y, so an unturned cut through a wall is a slot with corners.
+void test_a_turned_cut_is_round() {
+    const TriMesh wall = shape(R"({"type":"box","size":[2,2,0.1],"csg":[{"op":"subtract","rotate":[90,0,0],
+        "shape":{"type":"cylinder","size":[0.4,0.5,0.4],"segments":40}}]})");
+    const double disc = 0.5 * 40 * 0.2 * 0.2 * std::sin(6.283185307179586 / 40);
+    CHECK(std::fabs(volume_of(wall) - (0.4 - disc * 0.1)) < 1e-4, "the hole took %f, a disc is %f",
+          0.4 - volume_of(wall), disc * 0.1);
+    CHECK(check_mesh(wall).open_edges == 0, "the wall around the hole is not closed");
+}
+
 void test_check_finds_defects() {
     TriMesh box = shape(R"({"type":"box","size":[1,1,1]})");
     TriMesh holed = box;
@@ -354,6 +371,7 @@ void test_bad_recipes_are_refused() {
 int main() {
     test_skeleton();
     test_every_shape_is_closed();
+    test_a_turned_cut_is_round();
     test_check_finds_defects();
     test_simplify();
     test_thin_out();
