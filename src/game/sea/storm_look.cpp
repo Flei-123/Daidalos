@@ -14,6 +14,7 @@ namespace daigame {
 namespace {
 
 const float DARKER = 0.45f, SUN_LEFT = 0.12f;   // the clouds of a hurricane: share of the sky's light taken, of the sun's left
+const float SECOND_DECK = 0.85f;        // of the sky behind the gaps of a hurricane's clouds: more cloud, not clear night
 const float CLOUD_HEIGHT = 700;         // metres; the sky counts its drift in these
 const float CLOUDS_CHURN = 0.02f;
 const float ROOF = 25;                  // metres above an emitter in which something shelters it
@@ -123,9 +124,13 @@ void cloud_storm(dai_painted_sky *sky) {
     const StormRun &s = state().run.land.weather;
     if (!s.active) return;
     const float dark = darkening(s.strength), closed = std::min(1.0f, s.strength * 1.25f);
-    for (dai_sky_stop &stop : sky->sunward_stops) stop.color = times(stop.color, dark);
-    for (dai_sky_stop &stop : sky->away_stops) stop.color = times(stop.color, dark);
     sky->cloud_low = times(sky->cloud_low, dark);
+    const float behind = SECOND_DECK * closed * closed;
+    const auto cover = [&](dai_sky_stop &stop) {
+        stop.color = plus(times(stop.color, dark * (1 - behind)), sky->cloud_low, behind);
+    };
+    for (dai_sky_stop &stop : sky->sunward_stops) cover(stop);
+    for (dai_sky_stop &stop : sky->away_stops) cover(stop);
     sky->cloud_high = times(sky->cloud_high, dark);
     sky->clouds = std::max(sky->clouds, closed);
     sky->heaps = std::max(sky->heaps, closed);

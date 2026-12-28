@@ -4,11 +4,12 @@
 
 const int SKY_TAPS = 4;
 const int FIRST_RIPPLE = 3;             // octaves of waves.glsl that the sea has itself
-const vec3 FOAM = vec3(0.62, 0.66, 0.68);
+const vec3 FOAM = vec3(0.42, 0.45, 0.47);         // full of holes: darker than fresh white
 const float FOAM_ROUGHNESS = 0.85;
 const float FOAM_LATE = 1.15, FOAM_EARLY = 0.68;        // squeezing at which foam is thick, in a breeze and a hurricane
 const float FOAM_GROWS = 0.8;           // of that squeezing between no foam and thick foam
 const float NET = 3.1, FINE_NET = 0.9;  // metres between the holes in old foam
+const float FROTH = 0.38, FROTH_HOLES = 0.75;   // metres between the bubbles in it, and how far they open it
 
 // 0 on the border between cells, about 1 in the middle of a large one: foam that ages is
 // a net around growing holes.
@@ -31,6 +32,14 @@ float foam_thread(float net, float wide, float pixel) {
     return mix(seen, min(wide * 1.6, 1.0), smoothstep(0.35, 1.2, pixel));       // far away only the share is left
 }
 
+// Bubbles, for foam next to the eye; from where a pixel hides them the search is saved.
+float froth_at(vec2 at, float amount, float pixel) {
+    float seen = 1.0 - smoothstep(0.25, 0.9, pixel / FROTH);
+    if (seen <= 0.0) return 1.0;
+    float open = 1.0 - foam_thread(foam_net(at / FROTH), 0.12 + 0.3 * amount, pixel / FROTH);
+    return 1.0 - seen * FROTH_HOLES * (1.0 - 0.45 * amount) * open;
+}
+
 // 0..1: how closed the foam is. It lies on the water, so it is looked up where the
 // water came from: closed where a crest breaks, a net drawn out by the wind behind it.
 float foam_at(vec2 rest, float squeezed) {
@@ -44,7 +53,7 @@ float foam_at(vec2 rest, float squeezed) {
     vec2 bent = along + 0.9 * vec2(gradient_noise(vec3(along * 0.45, 7.0)).w, gradient_noise(vec3(along * 0.45, 9.0)).w);
     float coarse = foam_thread(foam_net(bent / NET), amount * amount * 1.1, pixel / NET);
     float fine = foam_thread(foam_net(bent / FINE_NET), amount * 0.75, pixel / FINE_NET);
-    float closed = min(coarse * (0.35 + 0.65 * fine) + fine * smoothstep(0.35, 0.9, amount) * 0.8, 1.0);
+    float closed = min(coarse * (0.35 + 0.65 * fine) + fine * smoothstep(0.35, 0.9, amount) * 0.8, 1.0) * froth_at(bent, amount, pixel);
     float bubbles = texture(uRipples, rest * 0.83).x * 0.5 + texture(uRipples, rest.yx * 2.9).y * 0.5;
     return clamp(closed + (bubbles - 0.5) * 1.6 * closed * (1.3 - closed), 0.0, 1.0) * smoothstep(0.0, 0.25, amount);
 }
