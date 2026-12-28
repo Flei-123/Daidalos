@@ -12,6 +12,7 @@
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
 #include "power/game_power.hpp"
+#include "flood/game_flood.hpp"
 #include "game_cutscene.hpp"
 #include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
@@ -224,6 +225,7 @@ struct Run {
     std::map<dai_node, WornSwarm> swarms;
     SoundScene sounds;
     PowerRun power;
+    FloodRun flood;
     EyesRun eyes;
     CutsceneRun cutscene;
     LaidDecals decals;          // by behaviours

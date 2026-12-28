@@ -636,6 +636,21 @@ typedef struct dai_node_desc {
     float    float_buoyancy;        /* spring towards the water, 1/s^2           */
     float    float_damping;         /* 1/s                                       */
     float    float_draft;           /* part of its height below the surface      */
+    /* ---- Water under the surface and rooms that flood (docs/DIVING.md). ----
+     * clarity, motes and caustics hold for the node `water` and for rooms. */
+    float    water_clarity;         /* metres one can see under water            */
+    float    water_motes;           /* 0..1, specks drifting in it               */
+    float    water_caustics;        /* 0..1, dancing light on what is below      */
+    dai_vec3 room_size;             /* metres around the node; all > 0 = a room  */
+    float    room_water;            /* metres of water above its floor at start  */
+    char     opening_a[64];         /* name of a room; set = a door, hatch, leak */
+    char     opening_b[64];         /* the other room; empty = the open water    */
+    dai_vec3 opening_size;          /* width and height, around the node         */
+    float    opening_open;          /* 0 shut and tight .. 1                     */
+    float    opening_holds;         /* newtons of water that keep it from moving */
+    char     pump_from[64];         /* room it drains; needs power               */
+    char     pump_to[64];           /* room it fills; empty = away               */
+    float    pump_rate;             /* m^3 per second                            */
     /* ---- Power grid (docs/POWER.md). A node with a supply or a feed is on the
      * grid, every other one is always powered. Watts, seconds. ---------------- */
     char     power_from[64];        /* name of the node that feeds this one      */

@@ -439,6 +439,7 @@ struct dai_renderer {
     dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
+    struct dai_underwater *underwater = nullptr;
     dai_sea *sea = nullptr;
     dai_ground_look ground_look{};
     bool water_on = false;

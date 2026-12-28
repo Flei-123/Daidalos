@@ -22,6 +22,7 @@ const Kind KINDS[] = {
     { "air", DAI_SHAPE_BOX, true },          { "fire", DAI_SHAPE_BOX, false },
     { "smoke", DAI_SHAPE_BOX, false },        { "sparks", DAI_SHAPE_BOX, false },
     { "snow", DAI_SHAPE_BOX, false },         { "dust", DAI_SHAPE_BOX, false },
+    { "jet", DAI_SHAPE_BOX, false },
     { "lights", DAI_SHAPE_BOX, false },       { "dirt", DAI_SHAPE_BOX, false },
     { "swarm", DAI_SHAPE_BOX, true },         { "storm", DAI_SHAPE_BOX, true },
     { "swarm", DAI_SHAPE_BOX, true },         { "slime", DAI_SHAPE_BOX, false },
@@ -253,7 +254,7 @@ std::vector<Param> field_params() {
     return { { "position", ARRAY, false, "[x,y,z] metres, Y is up" },
              { "size", ARRAY, false, "[x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; "
                                      "light=area: [width,height,0]; terrain, water, scatter: the ground covered; "
-                                     "fire, smoke, sparks, snow, dust: the box they start in" },
+                                     "fire, smoke, sparks, snow, dust, jet: the box they start in" },
              { "rotation", ARRAY, false, "[x,y,z] degrees" },
              { "look_at", ARRAY, false, "[x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands" },
              { "motion", STRING, false, "static, dynamic or kinematic" },
@@ -280,7 +281,7 @@ void register_scene_commands() {
                            { "kind", STRING, false,
                              "box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), "
                              "terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), storm (docs/SEA.md), "
-                             "fire, smoke, sparks, snow, dust (docs/EFFECTS.md), empty" },
+                             "fire, smoke, sparks, snow, dust, jet (docs/EFFECTS.md), empty" },
                            { "light", STRING, false, "kind=light: point (default), spot, area (a rectangle), sun" },
                            { "intensity", NUMBER, false, "kind=light: brightness" },
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),
