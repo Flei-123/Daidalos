@@ -5,6 +5,7 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 (lists in `menu.inl`, a game's title and pause in `game_menu.inl`, choices in `settings.inl`).
 
 - `cutscene.inl`: a film file played in the running game (docs/FILM.md).
+- `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).
 - Included by `include/dai_prelude.h`, so every host of behaviours has them.
 - `core.inl` must load first; each file is one raw string that the prelude appends.

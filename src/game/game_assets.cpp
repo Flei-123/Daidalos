@@ -104,6 +104,13 @@ uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, voi
     return count;
 }
 
+bool prewarm_asset(const char *asset) {
+    std::string selected;
+    const std::string file = "assets/" + strip_selector(asset, &selected);
+    if (!state().renderer || state().models.count(file) || state().failed_assets.count(file)) return false;
+    return asset_model(file) != nullptr;
+}
+
 std::vector<dai_render_part> model_parts(const char *asset) {
     std::vector<dai_render_part> parts(resolve_asset(asset, nullptr, 0, nullptr));
     if (!parts.empty()) resolve_asset(asset, parts.data(), (uint32_t)parts.size(), nullptr);

@@ -43,6 +43,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     State &g = state();
     if (!g.renderer) return false;
     auto mark = std::chrono::high_resolution_clock::now();
+    prewarm_part_assets();
     apply_materials(g.sync_changed);
     apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
     g.sync_changed = false;

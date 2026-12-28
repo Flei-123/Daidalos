@@ -14,12 +14,15 @@ R"JS(
         var floor = was ? was.floor : o.start;
         node.setPos(+n, at[0], o.floors[floor].y, at[2]);
         return { x: at[0], z: at[2], y: o.floors[floor].y, floor: floor, target: floor, speed: 0,
-                 open: 1, stopped: false, shut: {}, bumped: -1000 };
+                 open: o.floors[floor].part ? 0 : 1, stopped: false, shut: {}, bumped: -1000 };
     }
 
     // Doors slide by `slide` from where they were built; a cabin door also rides.
     function place(lift, door, open, rise) {
-        var id = +door.node;
+        // A door that belongs to a part is named: it is not there when the lift is set up.
+        var id = typeof door.node === "string" ? node.find(door.node) : door.node;
+        if (id === null || id === undefined) return;
+        id = +id;
         var shut = lift.shut[id] || (lift.shut[id] = node.getPos(id));
         var slide = door.slide || [0, 0, 0];
         node.setPos(id, shut[0] + slide[0] * open, shut[1] + rise + slide[1] * open,
@@ -65,10 +68,24 @@ R"JS(
         if (lift.speed === 0 && step !== 0) lift.bumped = game.tick();
     }
 
+    function there(floor) { return !floor.part || kit.parts.ready(floor.part); }
+    // The part of the floor it stands at or heads for is there; the others are let
+    // go once the doors are shut, so nothing vanishes in front of anyone's eyes.
+    function parts(lift, o, travelling) {
+        var wanted = o.floors[travelling ? lift.target : lift.floor].part;
+        if (wanted) kit.parts.load(wanted);
+        if (!travelling || lift.open > 0) return;
+        o.floors.forEach(function (floor) {
+            if (floor.part && floor.part !== wanted) kit.parts.unload(floor.part);
+        });
+    }
+
     function move(n, lift, o) {
         var goal = o.floors[lift.target].y, travelling = lift.y !== goal || lift.speed !== 0;
-        var wait = travelling ? 0 : 1;
         if (lift.y === goal) lift.floor = lift.target;
+        parts(lift, o, travelling);
+        // The door stays shut until what is behind it has arrived.
+        var wait = !travelling && there(o.floors[lift.floor]) ? 1 : 0;
         // Without power a door stays as it is.
         if (o.powered && !lift.stopped) lift.open = kit.clamp(lift.open + (wait ? 1 : -1) * state.dt / o.doorSeconds, 0, 1);
         if (travelling && (lift.open === 0 || lift.speed !== 0)) drive(lift, o);
@@ -100,7 +117,9 @@ R"JS(
         });
     }
 
-    // Call in moveFloors() on the node of the cabin floor. floors: [{name, y, button, doors}],
+    // Call in moveFloors() on the node of the cabin floor. floors: [{name, y, button, doors, part}],
+    // part: the anchor of a scene that loads for this floor (docs/STREAMING.md); door nodes
+    // of a part are given by name.
     // buttons: [{node, floor}] inside, doors: [{node, slide}] of the cabin. A cabin node on
     // the power grid (docs/POWER.md) stops without power, as does powered: false. Answers {floor, target, y, speed, open, stopped}.
     kit.lift = function (n, opts) {

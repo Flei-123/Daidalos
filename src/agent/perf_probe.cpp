@@ -31,6 +31,8 @@ bool PerfProbe::frame(const daigame::Camera *camera) {
     triangles_.take(dai_render_last_triangles(r), tick);
     shadow_triangles_.take(dai_render_last_shadow_triangles(r), tick);
     draw_calls_.take(dai_render_last_draws(r), tick);
+    hidden_.take(dai_render_last_hidden(r), tick);
+    drawn_.take(dai_render_last_visible(r), tick);
     texture_mb_.take((double)dai_render_texture_bytes(r) / (1024.0 * 1024.0), tick);
     times_.take(r);
     return true;
@@ -88,6 +90,7 @@ void PerfProbe::describe(Json &out) const {
     Json passes = Json::object();
     for (const FrameTimes::Pass &pass : times_.passes()) passes.set(pass.name, FrameTimes::median(pass.ms));
     out.set("triangles", triangles_.value).set("shadow_triangles", shadow_triangles_.value).set("draw_calls", draw_calls_.value)
+       .set("hidden", hidden_.value).set("drawn", drawn_.value)
        .set("texture_mb", texture_mb_.value).set("gpu_ms", times_.gpu())
        .set("gpu_pass_ms", passes);
     if (has_budget_) out.set("budget", verdict());

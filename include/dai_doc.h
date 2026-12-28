@@ -183,6 +183,10 @@ typedef struct dai_node_desc {
                                    be switched or moved while the game runs     */
     char     environment[256];  /* what dai_environment_parse() reads; the first
                                    node that has one speaks for the scene       */
+    char     part[96];          /* a scene file that loads under this node while
+                                   the game runs (docs/STREAMING.md)            */
+    float    part_reach;        /* metres: load while the player is this near,
+                                   0 = only when a behaviour asks               */
     dai_vec3 reflection_box;    /* metres, 0 = none: what is inside reflects a
                                    picture taken from here (docs/LIGHTING.md)   */
     int      sprite;            /* 1 = draw as a flat quad facing +Z (2D), the
@@ -717,6 +721,13 @@ DAI_API void     dai_doc_clear(dai_doc *d);   /* also drops undo history */
 DAI_API dai_node   dai_doc_add(dai_doc *d, const dai_node_desc *desc);
 /* Removes the node and every descendant. Undoable, ids come back unchanged. */
 DAI_API dai_result dai_doc_remove(dai_doc *d, dai_node n);
+/* For a running game, not for editing: adds under an id the caller chose (free,
+ * and outside what dai_doc_add hands out), keeps the name as given and records
+ * no undo step. DAI_INVALID_NODE when the id is taken or the parent is missing. */
+DAI_API dai_node   dai_doc_add_at(dai_doc *d, dai_node id, const dai_node_desc *desc);
+/* Forgets undo history and removed nodes, so loading and unloading for hours
+ * does not grow the document. */
+DAI_API void       dai_doc_purge(dai_doc *d);
 DAI_API dai_result dai_doc_get(const dai_doc *d, dai_node n, dai_node_desc *out);
 /* The record itself, for reading a field every tick without copying kilobytes.
  * NULL for an unknown node; valid until the document changes. */
