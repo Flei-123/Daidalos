@@ -33,6 +33,7 @@ void rescan(LightCache *cache) {
     cache->strings.clear();
     cache->dirt.clear();
     cache->slime.clear();
+    cache->decals.clear();
     cache->screens.clear();
     cache->surroundings = DAI_INVALID_NODE;
     for (dai_node n : all_nodes(state().doc)) {
@@ -43,6 +44,7 @@ void rescan(LightCache *cache) {
         if (r.lights) cache->strings.push_back(n);
         if (r.dirt) cache->dirt.push_back(n);
         if (r.slime) cache->slime.push_back(n);
+        if (r.decal) cache->decals.push_back(n);
         if (r.screen) cache->screens.push_back(n);
         if (r.environment[0] && cache->surroundings == DAI_INVALID_NODE) cache->surroundings = n;
     }

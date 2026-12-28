@@ -1,13 +1,9 @@
-// Colour and glow of every material as layers of one image: a ray may end on any
-// of them, and one shader cannot have hundreds of textures bound on every device.
-// The layers are copies, smaller than the originals where those are large.
-
-#include "rhi_vulkan_image.hpp"
-#include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_picture_layers.hpp"
 
 #include <algorithm>
 
-struct dai_ray_pictures {
+struct PictureLayers {
+    LayerSpec spec;
     struct Layer {
         dai_texture texture = 0;
         uint32_t version = 0;       // of the content that was copied
@@ -21,30 +17,27 @@ struct dai_ray_pictures {
 
 namespace {
 
-const VkFormat FORMAT = VK_FORMAT_R8G8B8A8_SRGB;
-const uint32_t LARGEST = 1024, SMALLEST = 128;
-const uint64_t BUDGET = 256ull << 20;       // bytes
-const uint32_t FIRST_ROOM = 16;
+const uint32_t SMALLEST = 128;
 
 uint32_t mips_of(uint32_t size) { uint32_t n = 1; while (size >>= 1) ++n; return n; }
 
-uint32_t size_for(uint32_t layers) {
-    uint32_t size = LARGEST;
-    while (size > SMALLEST && (uint64_t)size * size * 4 * 4 / 3 * layers > BUDGET) size /= 2;
+uint32_t size_for(const LayerSpec &spec, uint32_t layers) {
+    uint32_t size = spec.largest;
+    while (size > SMALLEST && (uint64_t)size * size * 4 * 4 / 3 * layers > spec.budget) size /= 2;
     return size;
 }
 
-uint32_t room_for(size_t layers) {
-    uint32_t room = FIRST_ROOM;
+uint32_t room_for(const LayerSpec &spec, size_t layers) {
+    uint32_t room = spec.first_room;
     while (room < layers) room *= 2;
     return room;
 }
 
-bool make_room(dai_renderer *r, dai_ray_pictures *p, uint32_t layers) {
+bool make_room(dai_renderer *r, PictureLayers *p, uint32_t layers) {
     ImageSpec spec;
     spec.type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-    spec.format = FORMAT;
-    spec.width = spec.height = size_for(layers);
+    spec.format = p->spec.format;
+    spec.width = spec.height = size_for(p->spec, layers);
     spec.mips = mips_of(spec.width);
     spec.layers = layers;
     Image image;
@@ -56,7 +49,7 @@ bool make_room(dai_renderer *r, dai_ray_pictures *p, uint32_t layers) {
     p->mips = spec.mips;
     p->capacity = layers;
     p->blank = true;
-    for (dai_ray_pictures::Layer &l : p->layers) l.version = 0;
+    for (PictureLayers::Layer &l : p->layers) l.version = 0;
     return true;
 }
 
@@ -77,7 +70,7 @@ void barrier(VkCommandBuffer cb, VkImage image, VkImageLayout from, VkImageLayou
 }
 
 // Every level from the level of the original that is just large enough for it.
-void copy_layer(dai_renderer *r, const dai_ray_pictures &p, const TextureEntry &t, uint32_t layer) {
+void copy_layer(dai_renderer *r, const PictureLayers &p, const TextureEntry &t, uint32_t layer) {
     std::vector<VkImageBlit> blits(p.mips);
     for (uint32_t m = 0; m < p.mips; ++m) {
         const uint32_t size = std::max(1u, p.size >> m);
@@ -98,51 +91,53 @@ void copy_layer(dai_renderer *r, const dai_ray_pictures &p, const TextureEntry &
 
 } // namespace
 
-dai_ray_pictures *vk_ray_pictures_create(dai_renderer *r) {
-    dai_ray_pictures *p = new dai_ray_pictures();
+PictureLayers *vk_picture_layers_create(dai_renderer *r, const LayerSpec &spec) {
+    PictureLayers *p = new PictureLayers();
+    p->spec = spec;
     VkSamplerCreateInfo s{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     s.magFilter = s.minFilter = VK_FILTER_LINEAR;
     s.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
-    s.maxLod = VK_LOD_CLAMP_NONE;       // addresses repeat by default
-    if (vkCreateSampler(r->dev, &s, nullptr, &p->sampler) == VK_SUCCESS && make_room(r, p, FIRST_ROOM)) return p;
-    vk_ray_pictures_destroy(r, p);
+    s.maxLod = VK_LOD_CLAMP_NONE;
+    s.addressModeU = s.addressModeV = spec.outside;
+    if (vkCreateSampler(r->dev, &s, nullptr, &p->sampler) == VK_SUCCESS && make_room(r, p, spec.first_room)) return p;
+    vk_picture_layers_destroy(r, p);
     return nullptr;
 }
 
-void vk_ray_pictures_destroy(dai_renderer *r, dai_ray_pictures *p) {
+void vk_picture_layers_destroy(dai_renderer *r, PictureLayers *p) {
     if (!p) return;
     vk_image_destroy(r, &p->image);
     if (p->sampler) vkDestroySampler(r->dev, p->sampler, nullptr);
     delete p;
 }
 
-void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, std::vector<dai_texture> wanted) {
+void vk_picture_layers_prepare(dai_renderer *r, PictureLayers *p, std::vector<dai_texture> wanted) {
     wanted.erase(std::remove_if(wanted.begin(), wanted.end(),
                                 [&](dai_texture t) { return !vk_can_shrink(r, r->textures[t]); }), wanted.end());
     // Copies are small where they are many. What a reflection shows must not depend on
     // what was drawn before (a film may start anywhere), so with fewer they grow again.
-    const uint32_t enough = room_for(wanted.size());
-    if (size_for(enough) > p->size) {
+    const uint32_t enough = room_for(p->spec, wanted.size());
+    if (size_for(p->spec, enough) > p->size) {
         p->layers.clear();
         make_room(r, p, enough);
     }
     const auto wants = [&](dai_texture t) { return std::find(wanted.begin(), wanted.end(), t) != wanted.end(); };
-    for (dai_ray_pictures::Layer &l : p->layers)
+    for (PictureLayers::Layer &l : p->layers)
         if (l.texture && !wants(l.texture)) l = {};
     for (dai_texture t : wanted) {
-        if (vk_ray_pictures_layer(p, t) >= 0) continue;
+        if (vk_picture_layers_layer(p, t) >= 0) continue;
         const auto free = std::find_if(p->layers.begin(), p->layers.end(),
-                                       [](const dai_ray_pictures::Layer &l) { return !l.texture; });
+                                       [](const PictureLayers::Layer &l) { return !l.texture; });
         if (free != p->layers.end()) *free = { t, 0 };
         else p->layers.push_back({ t, 0 });
     }
-    const uint32_t room = room_for(p->layers.size());
+    const uint32_t room = room_for(p->spec, p->layers.size());
     // without the memory what does not fit is shown in its average colour
     if (room > p->capacity && !make_room(r, p, room)) p->layers.resize(p->capacity);
 }
 
-void vk_ray_pictures_record(dai_renderer *r, dai_ray_pictures *p) {
-    const auto stale = [&](const dai_ray_pictures::Layer &l) {
+void vk_picture_layers_record(dai_renderer *r, PictureLayers *p) {
+    const auto stale = [&](const PictureLayers::Layer &l) {
         return l.texture && l.version != r->textures[l.texture].version;
     };
     if (!p->blank && std::none_of(p->layers.begin(), p->layers.end(), stale)) return;
@@ -158,12 +153,12 @@ void vk_ray_pictures_record(dai_renderer *r, dai_ray_pictures *p) {
     p->blank = false;
 }
 
-float vk_ray_pictures_layer(const dai_ray_pictures *p, dai_texture texture) {
+float vk_picture_layers_layer(const PictureLayers *p, dai_texture texture) {
     for (size_t i = 0; i < p->layers.size(); ++i)
         if (texture && p->layers[i].texture == texture) return (float)i;
     return -1.0f;
 }
 
-VkDescriptorImageInfo vk_ray_pictures_binding(const dai_ray_pictures *p) {
+VkDescriptorImageInfo vk_picture_layers_binding(const PictureLayers *p) {
     return { p->sampler, p->image.view, VK_IMAGE_LAYOUT_GENERAL };
 }

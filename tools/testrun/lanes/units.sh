@@ -80,6 +80,7 @@ test_smoke
 test_shadow_holes
 test_charred
 test_slime
+test_decals
 test_point_shadow
 test_screens
 test_landscape

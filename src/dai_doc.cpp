@@ -241,6 +241,9 @@ dai_node_desc dai_node_desc_default(void) {
     d.slime_color = { 0.006f, 0.005f, 0.0035f };
     d.slime_roughness = 0.12f;
     d.slime_seed = 1;
+    d.decal_size = { 1.0f, 1.0f, 0.2f };
+    d.decal_color = { 1.0f, 1.0f, 1.0f };
+    d.decal_opacity = 1.0f;
     return d;
 }
 

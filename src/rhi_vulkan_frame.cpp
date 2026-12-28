@@ -10,6 +10,7 @@
 // The call returns once the GPU has the work, not when it is done
 // (rhi_vulkan_frames.hpp). Reading the picture back waits for it.
 
+#include "rhi_vulkan_decals.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_glass.hpp"
@@ -296,7 +297,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     const bool mirrors = !r->side_view && vk_rays_active(r);
     const bool rays_ready = !r->side_view && (mirrors || vk_bounce_active(r)) && vk_rays_prepare(r, inst, count);
     if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
-    r->scene_pass |= vk_bounce_prepare(r, rays_ready);
+    r->scene_pass |= vk_bounce_prepare(r, rays_ready) | vk_decals_prepare(r);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
@@ -305,6 +306,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
 
     vk_frame_begin(r);
     vk_display_record(r);       // first: rays copy the pictures they show
+    vk_decals_record(r);
     if (rays_ready) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     if (shadow.smoke) vk_smoke_shadow_record(r);

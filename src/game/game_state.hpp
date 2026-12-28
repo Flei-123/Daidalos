@@ -9,6 +9,7 @@
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
 #include "shapes/worn_meshes.hpp"
+#include "decals/decals.hpp"
 #include "swarm/swarm_steer.hpp"
 #include "touch/touch.hpp"
 
@@ -96,6 +97,7 @@ struct LightCache {
     std::vector<dai_node> strings;      // and strings of lights
     std::vector<dai_node> dirt;         // and dirty ground
     std::vector<dai_node> slime;
+    std::vector<dai_node> decals;
     std::vector<dai_node> screens;      // and those that show a picture
     SceneLight shown;                   // as of the last frame
     dai_node surroundings = DAI_INVALID_NODE;   // the one with an environment
@@ -196,6 +198,7 @@ struct Run {
     std::map<dai_node, dai_nav_role> nav_roles;
     TouchMemory touch;
     std::map<dai_node, WornSwarm> swarms;
+    LaidDecals decals;          // by behaviours
 };
 
 struct Feel {
@@ -371,6 +374,7 @@ void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std:
 void update_swarms(double dt);              // once per tick
 void apply_dirt(const std::vector<dai_node> &nodes);
 void apply_slime(const std::vector<dai_node> &nodes, double moment);
+void apply_decals(const std::vector<dai_node> &nodes, float alpha);     // after the instances: it needs what they stand on
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
 void release_made_shapes();
 void place_worn(dai_node node, WornMeshes *worn);   // where the node stands now

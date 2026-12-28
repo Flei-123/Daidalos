@@ -69,6 +69,7 @@ void add_detail(Json &out, const dai_node_desc &r) {
     else if (r.emitter) out.set("props", component_props(r, "emitter"));
     else if (r.screen) out.set("props", component_props(r, "screen"));
     else if (r.slime) out.set("props", component_props(r, "slime"));
+    else if (r.decal) out.set("props", component_props(r, "decal"));
     if (r.light_flicker > 0) out.set("flicker", r.light_flicker);
 }
 
@@ -82,6 +83,7 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     if (r.camera) out.set("kind", "camera");
     else if (r.emitter) out.set("kind", "emitter");
     else if (r.slime) out.set("kind", "slime");
+    else if (r.decal) out.set("kind", "decal");
     else if (r.light) out.set("kind", "light");
     else if (r.reflection_box.x > 0) out.set("kind", "reflection").set("size", Json::vec3(r.reflection_box));
     else if (dai_node_is_land(&r)) out.set("kind", land_kind(r));
@@ -90,6 +92,7 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     out.set("pos", Json::vec3(r.position));
     if (r.emitter) out.set("size", Json::vec3(r.emitter_box));
     else if (r.slime) out.set("size", Json::vec3(r.slime_size));
+    else if (r.decal) out.set("size", Json::vec3(r.decal_size));
     else if (!r.camera && !r.light && !r.hidden && !dai_node_is_land(&r))
         out.set("size", Json::vec3(dai_vec3{ r.half_extent.x * 2, r.half_extent.y * 2,
                                              r.half_extent.z * 2 }));

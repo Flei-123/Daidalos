@@ -24,6 +24,7 @@ const Kind KINDS[] = {
     { "snow", DAI_SHAPE_BOX, false },         { "dust", DAI_SHAPE_BOX, false },
     { "lights", DAI_SHAPE_BOX, false },       { "dirt", DAI_SHAPE_BOX, false },
     { "swarm", DAI_SHAPE_BOX, true },         { "slime", DAI_SHAPE_BOX, false },
+    { "decal", DAI_SHAPE_BOX, false },
 };
 
 const Kind *find_kind(const std::string &name) {
@@ -70,6 +71,7 @@ void set_size(const dai_vec3 &v, dai_node_desc *r) {
     else if (r->dirt) r->dirt_size = v;
     else if (r->swarm) r->swarm_area = v;
     else if (r->slime) r->slime_size = v;
+    else if (r->decal) r->decal_size = v;
     else if (r->reflection_box.x > 0) r->reflection_box = v;
     else if (r->light == LIGHT_AREA) { r->light_width = v.x; r->light_height = v.y; }
     else r->half_extent = dai_vec3{ v.x * 0.5f, v.y * 0.5f, v.z * 0.5f };
@@ -144,7 +146,8 @@ Result describe_kind(const Args &args, const SceneFile &file, dai_node_desc *r) 
     r->dirt = name == "dirt";
     r->swarm = name == "swarm";
     r->slime = name == "slime";
-    if (r->lights || r->dirt || r->swarm || r->slime) r->no_body = 1;
+    r->decal = name == "decal";
+    if (r->lights || r->dirt || r->swarm || r->slime || r->decal) r->no_body = 1;
     if (dai_node_is_land(r)) r->no_body = 1;
     if (const dai_emitter_preset *preset = dai_emitter_preset_named(name.c_str())) {
         dai_vec3 size = preset->box;

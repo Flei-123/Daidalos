@@ -30,6 +30,7 @@ struct Renderable {
     uint32_t flags = 0;
     uint32_t material = 0;
     uint8_t  cracks = 0, drops = 0;     // on its glass, 255 = all over
+    bool     moves = false;             // it has a body that is not static
     bool     visible = true;
     bool     alive = false;
     // The colour above was PICKED FOR IT out of the palette, not chosen by
@@ -62,7 +63,8 @@ struct dai_scene {
     dai_world *world = nullptr;
     std::vector<daiscene::Renderable> ents;                       // index 0 unused
     std::unordered_map<uint32_t, uint32_t> by_body;     // body handle -> index
-    std::vector<dai_transform> scratch;
+    std::vector<dai_transform> scratch;                 // as last drawn, the first `drawn`
+    uint32_t drawn = 0;
     // Slots of removed entities, reused by the next attach. Without this an
     // editor session that rebuilds a body on every drag frame grows this
     // vector without bound. Entity ids are therefore NOT unique over time -

@@ -627,6 +627,12 @@ typedef struct dai_node_desc {
     dai_vec3 slime_color;
     float    slime_roughness;
     int      slime_seed;
+
+    /* A decal (docs/DECALS.md): the node's `material` laid on what is behind it. */
+    int      decal;
+    dai_vec3 decal_size;            /* metres: width, height, how deep it reaches */
+    dai_vec3 decal_color;           /* times that of the material                */
+    float    decal_opacity;         /* 0..1                                      */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky or the air: nothing at the node itself. */

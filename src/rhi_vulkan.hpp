@@ -272,8 +272,9 @@ enum ScenePassBits : uint32_t {
     SCENE_BENDS        = 1 << 21,   // glass that shows a bent picture of the scene (shaders/include/behind_glass.glsl)
     SCENE_WORN         = 1 << 22,   // cracks or drops on glass (shaders/include/glass_wear.glsl)
     SCENE_SLIME        = 1 << 23,   // shaders/include/slime.glsl
+    SCENE_DECALS       = 1 << 24,   // there are any (shaders/include/decals.glsl)
 };
-const uint32_t SCENE_PASS_BIT_COUNT = 24;
+const uint32_t SCENE_PASS_BIT_COUNT = 25;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -286,6 +287,7 @@ struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
 struct dai_glass_pass;      // src/rhi_vulkan_glass.cpp
+struct dai_decal_pass;     // src/rhi_vulkan_decals.cpp
 
 // What set 2 shows while no rays are drawn (rhi_vulkan_rays.cpp).
 struct NoRays {
@@ -392,6 +394,7 @@ struct dai_renderer {
     dai_particle_pass *particle_pass = nullptr;
     dai_smoke_shadow *smoke_shadow = nullptr;
     dai_glass_pass *glass = nullptr;
+    dai_decal_pass *decal_pass = nullptr;
     dai_side_pass *side_pass = nullptr;         // made by the first view on a screen
     bool side_view = false;                     // the frame being drawn is one
     uint32_t side_number = 0, side_lines = 0;   // which of them, and its height

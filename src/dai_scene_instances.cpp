@@ -2,6 +2,7 @@
 
 #include "dai_scene_internal.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace daiscene;
@@ -58,6 +59,13 @@ void wear_light(const Renderable &r, uint32_t part, dai_render_instance *o) {
     o->light_map = l.light_map;
 }
 
+// A decal on a thing that moves must not smear over what that passes by, so each has a group
+// of its own; what is static shares 0, the world.
+uint16_t decal_group(const Renderable &r) {
+    const dai_body mover = r.moves ? r.body : r.carrier;
+    return mover == DAI_INVALID_BODY ? 0 : (uint16_t)(1 + mover % 65535u);
+}
+
 // What the pieces of one entity have in common.
 dai_render_instance piece(const Renderable &r, dai_vec3 position, dai_quat rotation, uint32_t mesh, uint32_t material) {
     dai_render_instance o = dai_render_instance_default();
@@ -71,6 +79,7 @@ dai_render_instance piece(const Renderable &r, dai_vec3 position, dai_quat rotat
     o.flags = r.flags;
     o.cracks = r.cracks;
     o.drops = r.drops;
+    o.decal_group = decal_group(r);
     return o;
 }
 
@@ -145,6 +154,7 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
     const uint32_t cap = dai_scene_count(s) + 16;
     if (s->scratch.size() < cap) s->scratch.resize(cap);
     const uint32_t n = dai_get_transforms(s->world, s->scratch.data(), (uint32_t)s->scratch.size(), alpha);
+    s->drawn = n;
 
     uint32_t w = 0;
     auto draw = [&](const Renderable &r, const dai_vec3 &at, const dai_quat &turned) {
@@ -167,6 +177,25 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
         if (r.alive && r.visible) draw(r, t.position, t.rotation);
     }
     return w;
+}
+
+dai_result dai_scene_drawn_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation, uint32_t *group) {
+    if (!s || !position || !rotation || !group) return DAI_ERR_INVALID_ARG;
+    if (e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    const Renderable &r = s->ents[e];
+    Pose pose;
+    if (r.body == DAI_INVALID_BODY) {
+        pose = loose_pose(s, r, s->scratch.data(), s->drawn);
+    } else {
+        const auto end = s->scratch.begin() + s->drawn;
+        const auto t = std::find_if(s->scratch.begin(), end, [&](const dai_transform &d) { return d.body == r.body; });
+        if (t == end) return DAI_ERR_NOT_FOUND;
+        pose = { t->position, t->rotation };
+    }
+    *position = pose.position;
+    *rotation = pose.rotation;
+    *group = decal_group(r);
+    return DAI_OK;
 }
 
 uint32_t dai_scene_entity_instances(dai_scene *s, dai_entity e, dai_render_instance *out, uint32_t max) {

@@ -113,6 +113,7 @@ dai_entity dai_scene_attach(dai_scene *s, dai_body b, const dai_entity_desc *des
     r.body = b;
     r.tpos = desc->body.position;
     r.trot = desc->body.rotation;
+    r.moves = b != DAI_INVALID_BODY && desc->body.motion != DAI_STATIC;
     r.alive = true;
     r.visible = !desc->invisible;
     r.roughness = desc->roughness > 0.0f ? desc->roughness : 1.0f;

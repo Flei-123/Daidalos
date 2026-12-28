@@ -27,6 +27,7 @@ layout(location = 0, index = 0) out vec4 outColor;
 layout(location = 0, index = 1) out vec4 outPassed;
 #include "include/charred.glsl"
 #include "include/slime.glsl"
+#include "include/decals.glsl"
 #include "include/wet.glsl"
 #include "include/behind_glass.glsl"
 #include "include/glass_wear.glsl"
@@ -95,6 +96,7 @@ void main() {
     vec3 embers = char_surface(s, vBody, charred);
     slime_surface(s, vBody, vUV.y, M.nature.z);
     float lens = wear_glass(s, vBody, vOwn);
+    lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
     widen_gloss(s);
     float sh;

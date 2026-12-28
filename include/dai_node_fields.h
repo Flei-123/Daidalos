@@ -216,6 +216,10 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("slimecolor", "slime.color", slime_color, VECTOR),
     DAI_FIELD("slimeroughness", "slime.roughness", slime_roughness, NUMBER),
     DAI_FIELD("slimeseed", "slime.seed", slime_seed, INTEGER),
+    DAI_FIELD("decal", "decal.enabled", decal, INTEGER),
+    DAI_FIELD("decalsize", "decal.size", decal_size, VECTOR),
+    DAI_FIELD("decalcolor", "decal.color", decal_color, VECTOR),
+    DAI_FIELD("decalopacity", "decal.opacity", decal_opacity, NUMBER),
 };
 #undef DAI_FIELD
 

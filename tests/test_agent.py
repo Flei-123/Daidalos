@@ -14,6 +14,7 @@ import zlib
 
 from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
+from agent_decals import decal_checks
 from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
@@ -382,6 +383,7 @@ def main():
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
         slime_checks(dai, check, tmp)
+        decal_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
