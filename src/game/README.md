@@ -16,6 +16,7 @@ so both behave the same.
   `game_glow.cpp` edge-lit glass, its shape from `glow_plate.cpp` (docs/LIGHTING.md),
   `game_audio.cpp` sound: events, adaptive music, autoplay sources, offline
   capture (formats: docs/SOUND.md).
+- `sea/` waves, storm, lightning and spray (docs/SEA.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes

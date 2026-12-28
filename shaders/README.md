@@ -8,7 +8,7 @@ Shared code is in `include/`.
 |---|---|
 | `mesh.*`, `shadow.vert`, `shadow_holes.frag` | instanced meshes and their shadow depth; that of what is cut out or changes its level of detail |
 | `terrain.*` | heightmap terrain (also its shadow depth) |
-| `water.*` | the lake |
+| `water.*`, `sea.vert` | the lake; the same water when waves move it |
 | `sky.*`, `particle.*`, `rain.*` | sky, particles, falling rain |
 | `tonemap.frag` | the only exposure, tone curve and gamma |
 | `occlusion.frag`, `light_shafts.frag`, `noise_blur.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |

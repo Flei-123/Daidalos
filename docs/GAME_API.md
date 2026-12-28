@@ -279,6 +279,12 @@ through unless `sensors: true`. Points are `[x, y, z]`. From C:
 
 `physics.matter(node)` names its touch material (`node` null: the ground of the scene).
 
+## `water.*`, `storm.*`: sea and weather
+
+`water.height(x, z)` is the surface at a place now, waves included, `water.at(x, z)` also how
+fast it rises. `storm.blend(strength, seconds)`, `storm.strength()`, `storm.wind([place])`,
+`storm.strike(x, z)`: docs/SEA.md.
+
 ## `nav.*`: walking around things
 
 The walkable ground comes from the collision of the scene, terrain included.

@@ -103,6 +103,8 @@ nothing else: a film can jump to any moment (`tests/test_landscape.cpp`).
 
 ## Fog, rain, wet ground
 
+Wind, storm and lightning behind one number: docs/SEA.md.
+
     environment: "fog=0.006 ground_fog=0.02 ground_fog_height=1.2 wet=1 rain=0.6"
 
 `fog` thickens with distance. `ground_fog` is a layer: its density per metre at

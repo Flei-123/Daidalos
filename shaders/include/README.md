@@ -30,4 +30,6 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `broken_rock.glsl` - walls, blocks and ledges of a mountain, for `terrain.frag`
 - `ground_maps.glsl` - pictures of the terrain's layers at a size that suits the distance, for `terrain.frag`
 - `water.glsl` - water uniforms, mirrors `WaterUBO`
+- `sea.glsl`, `sea_light.glsl` - waves that move the surface, and how it looks with foam; `water_ground.glsl` - the bed below
+- `lightning.glsl` - bolt and lit clouds in the painted sky
 - `waves.glsl`, `water_mirror.glsl` - waves of a lake, and what they mirror of the scene
