@@ -142,9 +142,24 @@ a light map unless it is cut out (leaves), has more than 20,000 triangles, moves
 all, neither as a shadow nor as a reflection.
 
 A lamp is drawn live and only its echo is baked, so it may flicker or be switched
-off; the echo stays (live bounced light, below, has no baked echo). `light.bake` = 1 on a lamp puts its direct light into the map
+off; the echo stays unless the lamp is in a group (below; live bounced light has
+no baked echo either). `light.bake` = 1 on a lamp puts its direct light into the map
 as well: soft shadows, no cost per picture for the maps' surfaces, but it must not
 change while the game runs.
+
+### Lamp groups
+
+Lamps and glowing things with a `light.group` (else the `power.from` that feeds
+them, docs/POWER.md) are baked each on their own: a layer of the light map and a
+probe grid per group, at most 32. While the game runs a group burns as bright as
+its lamps do now compared with the bake, so flicker, a blown fuse or a script take
+the echo and the `light.bake` = 1 light with them, without baking again. A lamp
+that is off (`light.enabled`) while baking is in no group.
+
+Cost: 4 bytes per light map texel and 24 per probe for each group (`light.bake`
+answers `group_bytes`), one texture read per pixel for each burning group that
+reaches the surface, and the bake itself about once more per group. Group light
+has no direction, so normal maps do not show in it.
 
 An object that is moved after baking goes back to its own mesh and the probes.
 `light.status` calls the light stale; the picture stays plausible until then.

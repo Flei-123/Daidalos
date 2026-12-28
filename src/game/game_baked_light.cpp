@@ -45,6 +45,15 @@ void upload(const BakedLight &light) {
     b.probe_origin = light.probes.origin;
     b.probe_spacing = light.probes.spacing;
     b.probes = light.probes.values.data();
+    std::vector<uint32_t> group_irradiance;
+    std::vector<float> group_probes;
+    for (const dailight::LightGroup &group : light.groups) {
+        group_irradiance.insert(group_irradiance.end(), group.irradiance.begin(), group.irradiance.end());
+        group_probes.insert(group_probes.end(), group.probes.begin(), group.probes.end());
+    }
+    b.group_count = (uint32_t)light.groups.size();
+    b.group_irradiance = group_irradiance.data();
+    b.group_probes = group_probes.empty() ? nullptr : group_probes.data();
     if (dai_render_baked_light(state().renderer, &b) != DAI_OK)
         log("baked light: %s", dai_render_last_error(state().renderer));
 }
@@ -125,6 +134,7 @@ void apply_baked_light(bool entities_changed) {
         upload(baked.light);
         baked.light.irradiance = std::vector<uint32_t>();
         baked.light.direction = std::vector<uint8_t>();
+        for (dailight::LightGroup &group : baked.light.groups) group.irradiance = std::vector<uint32_t>();
         baked.meshes.assign(baked.light.meshes.size(), 0);
     }
     if (!baked.light.key || (!first && !entities_changed)) return;

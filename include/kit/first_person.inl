@@ -24,6 +24,13 @@ R"JS(
                                     sensitivity: 0.0025, maxPitch: 1.4, steps: "" });
         var me = heads[+n] || (heads[+n] = { yaw: heading(n), pitch: 0, height: o.eyes });
         o.sensitivity *= kit.setting("mouse", 1);
+        // a sequence turns the player with its picture (kit.cutscene.update)
+        var look = kit.shared("scene-look-" + +n, null);
+        if (look) {
+            me.yaw = look[0];
+            me.pitch = look[1];
+            kit.share("scene-look-" + +n, null);
+        }
         me.yaw += physics.groundTurn(n) - input.mouseDX() * o.sensitivity;
         me.pitch = kit.clamp(me.pitch - input.mouseDY() * o.sensitivity, -o.maxPitch, o.maxPitch);
         var held = kit.carried(n);

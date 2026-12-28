@@ -106,7 +106,8 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
         g.cone_scale = 1.0f / fmaxf(cosf(l.inner_deg * 3.14159265f / 180.0f) - g.cos_outer, 1e-4f);
         g.type = (float)l.type;
         g.shadow_map = 0.0f;
-        g.baked = l.baked ? 1.0f : 0.0f;
+        // negative: not baked, and that much of the lamp's glass shows (lamp_glass.glsl)
+        g.baked = l.baked ? 1.0f : l.type == DAI_LIGHT_SPOT ? -l.pattern : 0.0f;
         if (l.type == DAI_LIGHT_AREA) vk_area_lamp_pack(l, &g);
     }
     r->light_count = count;

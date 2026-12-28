@@ -18,6 +18,7 @@ void *g_sink_user = nullptr;
 State g_state;
 
 const uint32_t MAX_CONTACTS_PER_TICK = 256;
+const int SKIP_TICKS_PER_FRAME = 30;
 
 std::string pick_save_dir(const Options &o) {
     if (!o.save_dir.empty()) return o.save_dir;
@@ -105,6 +106,8 @@ void after_physics(double dt) {
     auto mark = std::chrono::high_resolution_clock::now();
     if (g.options.record_events) record_contacts();
     ui_before_scripts();
+    update_power();         // behaviours see this tick's grid
+    update_eyes();
     // Lifts and boats move here, so that riders are in place when frame() looks.
     update_floats(dt);
     run_scripts(dt, "moveFloors");
@@ -205,6 +208,7 @@ void unload_run() {
     g.fx_on = false;
     g.flash_decay = 0;
     g.effects.script.clear();
+    g.effects.sequence.clear();
     g.effects.applied.clear();
     g.effects.resolved = dai_effects{};
     g.poses.clear();
@@ -262,6 +266,12 @@ float advance(double dt) {
         step();
     }
     if (g.run.accumulator >= step_dt) g.run.accumulator = 0;
+    // A skip is time run fast, not left out: the state is the watched one.
+    for (int n = 0; cutscene_hurry() && n < SKIP_TICKS_PER_FRAME; ++n) {
+        g.run.replaying = true;         // unheard
+        step();
+        g.run.replaying = false;
+    }
     // Between two ticks there is something to blend, during a pause there is not.
     return g.run.paused ? 1.0f : (float)(g.run.accumulator / step_dt);
 }
@@ -282,9 +292,11 @@ void step() {
         return;
     }
     if (consume_freeze()) return;
+    cutscene_before_tick();
     ride_step();
     g.times.physics += since_ms(&mark);
     after_physics(tick_seconds());
+    cutscene_after_tick();
     handle_requests();
 }
 

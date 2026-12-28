@@ -61,6 +61,11 @@ Camera framing_camera() {
 }
 
 Camera game_camera() {
+    Camera sequence;
+    return cutscene_view(&sequence) ? sequence : node_camera();
+}
+
+Camera node_camera() {
     State &g = state();
     if (g.camera == DAI_INVALID_NODE || !dai_doc_valid(g.doc, g.camera))
         g.camera = find_camera_node();

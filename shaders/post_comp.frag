@@ -12,7 +12,7 @@ layout(location = 0) out vec4 outColor;
 layout(set = 0, binding = 0) uniform sampler2D uScene;
 
 layout(push_constant) uniform Push {
-    vec4 p0;   // y = vignette, z = grain, w = aberration
+    vec4 p0;   // x = eyelids, y = vignette, z = grain, w = aberration
     vec4 p1;   // x = scanlines, y = frame_index (as float), z = gamma, w = lift
     vec4 p2;   // xyz = flash colour, w = flash amount
     vec4 p3;   // xy = 1/width, 1/height of the destination, z = contrast, w = saturation
@@ -122,6 +122,16 @@ void main() {
     if (s > 0.0) {
         float line = mod(floor(gl_FragCoord.y), 2.0);
         color *= 1.0 - s * line;
+    }
+
+    // ---- eyelids ----------------------------------------------------------
+    // Last: a shut eye sees no grain either. The opening is an almond that
+    // still clears the corners when barely shut; its edge blurs as it closes.
+    float shut = P.p0.x;
+    if (shut > 0.0) {
+        float height = (1.0 - shut) * 0.95 * (1.0 - 0.4 * 4.0 * d.x * d.x);
+        float soft = 0.06 + 0.1 * shut;
+        color *= (1.0 - smoothstep(height - soft, height, abs(d.y))) * (1.0 - 0.5 * shut * shut);
     }
 
     // The frame is read back by the tests and blitted to a window, both of

@@ -80,6 +80,7 @@ Surface ray_surface(RayHit hit, vec3 from, vec3 dir, float width, out vec3 glow,
 
     glow = vec3(0.0);
     if (any(greaterThan(m.emissive.rgb, vec3(0.0)))) glow = m.emissive.rgb * ray_picture(m.emissive.w, uv, repeats * width);
+    glow *= 1.0 + clamp(i.emissive, -1.0, 0.0);      // dai_scene_set_power
     float tint = clamp(i.emissive, 0.0, 1.0);
     lit = 1.0 - tint;
     glow = mix(glow, s.albedo, tint);

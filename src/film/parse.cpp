@@ -126,14 +126,16 @@ bool fade_colour(Parsing &p, const std::string &value, float *out) {
 bool shot_option(Parsing &p, Shot &shot, const std::string &name, const std::string &value, const Clock &clock) {
     if (name == "scene") { shot.scene = value; return true; }
     if (name == "subject") { shot.subject = value; return true; }
-    double *times[] = { &shot.fade_in, &shot.fade_out, &shot.dissolve, &shot.warmup };
-    const char *names[] = { "fade_in", "fade_out", "dissolve", "warmup" };
-    for (int i = 0; i < 4; ++i)
+    if (name == "tired") { shot.tired = value != "0"; return true; }
+    double *times[] = { &shot.fade_in, &shot.fade_out, &shot.dissolve, &shot.warmup, &shot.blink,
+                        &shot.from_player, &shot.to_player };
+    const char *names[] = { "fade_in", "fade_out", "dissolve", "warmup", "blink", "from_player", "to_player" };
+    for (int i = 0; i < 7; ++i)
         if (name == names[i]) return p.time(value, clock, times[i]) && (*times[i] >= 0 || p.fail(name + " is below zero"));
     if (name == "from" || name == "to") return fade_colour(p, value, name == "from" ? shot.fade_in_from : shot.fade_out_to);
     float speed = 0;
     if (name != "speed" || !parse_float(value, &speed) || speed <= 0 || speed > 10)
-        return p.fail("shot options: scene= subject= fade_in= from= fade_out= to= dissolve= warmup= speed=");
+        return p.fail("shot options: scene= subject= fade_in= from= fade_out= to= dissolve= warmup= speed= blink= tired=1 from_player= to_player=");
     shot.speed = speed;
     return true;
 }
@@ -200,7 +202,14 @@ bool read_frame(Parsing &p, const std::vector<Line> &lines, std::string *error) 
 }
 
 bool finish(Film &film, std::string *error) {
+    double before = 0;
     for (Shot &shot : film.shots) {
+        // half of a blink closes the eyes in the shot before, half opens them in this one
+        if (shot.blink / 2 > shot.end - shot.start || (before > 0 && shot.blink / 2 > before)) {
+            *error = "shot '" + shot.name + "': blink= is longer than the shots around its cut";
+            return false;
+        }
+        before = shot.end - shot.start;
         if (shot.scene.empty()) shot.scene = film.scene;
         if (shot.footage) shot.scene.clear();
         else if (shot.scene.empty()) {

@@ -510,6 +510,7 @@ typedef struct dai_light {
     uint32_t unmirrored;   /* area only: 1 = surfaces do not reflect it       */
     uint32_t shadow;       /* point only: 1 = throws shadows. Others always do;
                             * this one takes six maps, so it has to be asked   */
+    float    pattern;      /* spot only: 0..1 how much the lamp's glass shows   */
 } dai_light;
 
 DAI_API dai_light dai_light_point(dai_vec3 position, dai_vec3 color, float intensity, float range);
@@ -814,6 +815,7 @@ typedef struct dai_postfx {
     float grain;              /* 0..1, noise amplitude. typical 0.04 */
     float aberration;         /* 0..~0.01, radial channel split at the corners */
     float scanlines;          /* 0..1, darkening of every second row. typical 0.1 */
+    float lids;               /* 0..1, eyelids closed over the picture, 1 = black */
 
     /* Colour grade, all changes with 0 = none; see dai_effects. */
     float gamma, lift, contrast, saturation, warmth, tint;

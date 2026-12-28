@@ -100,6 +100,7 @@ void main() {
         float facing = dot(gN, normalize(F.cam_pos.xyz - vWorld));
         emissive *= mix(1.0, 1.0 - facing * facing, M.tri.w);
     }
+    emissive *= 1.0 + clamp(vMat.y, -1.0, 0.0);              // dai_scene_set_power
     color += emissive + embers;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 

@@ -8,6 +8,7 @@
 //   [4] a lamp that is in the map does not light the mapped surface twice
 //   [5] taking the light off gives the first picture again, to the byte
 //   [6] a mesh read back is the mesh that went in
+//   [7] a lamp group adds its layer as bright as it is told to
 
 #include "dai_baked_light.h"
 
@@ -152,6 +153,23 @@ void test_probes(Stage &s) {
     dai_render_baked_light(s.r, nullptr);
 }
 
+void test_groups(Stage &s) {
+    dai_baked_light b = s.light();
+    std::vector<uint32_t> dim(PAGE * PAGE, rgb9e5(0.6f));
+    b.group_count = 1;
+    b.group_irradiance = dim.data();
+    CHECK(dai_render_baked_light(s.r, &b) == DAI_OK, "upload: %s", dai_render_last_error(s.r));
+    const float full = patch(s.draw(1), 0.7f);
+    const float off[1] = { 0.0f };
+    dai_render_light_groups(s.r, off, 1);
+    const float dark = patch(s.draw(1), 0.7f);
+    CHECK(full > dark * 1.8f, "the group's layer: burning %.0f, out %.0f", full, dark);
+    const float on[1] = { 1.0f };
+    dai_render_light_groups(s.r, on, 1);
+    CHECK(std::fabs(patch(s.draw(1), 0.7f) - full) <= 1, "and back on");
+    dai_render_baked_light(s.r, nullptr);
+}
+
 void test_read_back(Stage &s) {
     uint32_t vcount = 0, icount = 0;
     CHECK(dai_render_mesh_read(s.r, s.board, 0, nullptr, &vcount, nullptr, &icount, nullptr) && vcount == 4 && icount == 6,
@@ -170,6 +188,7 @@ int main() {
     if (!stage.open()) return 1;
     test_map(stage);
     test_probes(stage);
+    test_groups(stage);
     test_read_back(stage);
     dai_render_destroy(stage.r);
     std::printf("%d passed, %d failed\n", g_pass, g_fail);

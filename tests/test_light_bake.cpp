@@ -252,6 +252,41 @@ void test_file() {
     }
 }
 
+/* Two lamps in groups of their own: the plain map and both groups add up to the
+ * bake of everything, and the groups come back from the file. */
+void test_lamp_groups() {
+    BakeScene all;
+    add_object(&all, box(v3(2, 0.1, 2), false), v3(0, 0, 0), 0.5f);
+    for (int i = 0; i < 2; ++i) {
+        BakeLamp lamp;
+        lamp.position = v3(i - 0.5, 1.1, 0);
+        lamp.color = { 1, 1, 1 };
+        lamp.range = 10;
+        lamp.full = true;
+        all.lamps.push_back(lamp);
+    }
+    BakeScene grouped = all;
+    grouped.groups = { "left", "right" };
+    grouped.lamps[0].group = 0;
+    grouped.lamps[1].group = 1;
+    CHECK(bake_key(grouped) != bake_key(all), "groups did not change the key");
+    const BakedLight whole = baked(all), apart = baked(grouped);
+    CHECK(apart.groups.size() == 2 && apart.groups[0].power == 1, "%zu groups", apart.groups.size());
+    BakedLight left = apart, right = apart;
+    left.irradiance = apart.groups[0].irradiance;
+    right.irradiance = apart.groups[1].irradiance;
+    const float one = light_at(whole, 0, 6, 0.5f, 0.0f), plain = light_at(apart, 0, 6, 0.5f, 0.0f),
+                sum = plain + light_at(left, 0, 6, 0.5f, 0.0f) + light_at(right, 0, 6, 0.5f, 0.0f);
+    CHECK(plain < 0.01f, "the grouped lamps are in the plain map too: %.3f", plain);
+    CHECK(std::fabs(sum - one) < 0.03f * one, "apart %.3f, together %.3f", sum, one);
+    const std::vector<uint8_t> file = write_light(apart);
+    BakedLight back;
+    std::string error;
+    CHECK(read_light(file.data(), file.size(), &back, &error) && back.groups.size() == 2 &&
+          back.groups[1].name == "right" && back.groups[1].irradiance == apart.groups[1].irradiance &&
+          back.groups[1].probes == apart.groups[1].probes, "groups and the file: %s", error.c_str());
+}
+
 } // namespace
 
 int main() {
@@ -264,6 +299,7 @@ int main() {
     test_even_half_shadow();
     test_same_bytes_everywhere();
     test_file();
+    test_lamp_groups();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

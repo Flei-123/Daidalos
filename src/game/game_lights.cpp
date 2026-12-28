@@ -53,12 +53,14 @@ SceneLight read_light(const LightCache &cache, const double *moment) {
                            dai_doc_get(state().doc, cache.surroundings, &r) == DAI_OK && r.environment[0];
     if (described) dai_environment_parse(r.environment, &out.environment, nullptr, 0);
     else out.sun = default_sun();
-    dai_lights_host_read(state().doc, light_transform, nullptr, &cache.nodes, &out.lamps, &out.sun, moment);
+    dai_lights_host_read(state().doc, light_transform, nullptr, &cache.nodes, &out.lamps, &out.sun, moment, &out.owners);
     if (const dailight::PhotoSky *sky = photo_sky(out.environment)) light_from_sky(*sky, &out);
     return out;
 }
 
 }  // namespace
+
+std::string light_group_of(dai_node node) { return dai_light_group_of(state().doc, node); }
 
 SceneLight scene_light() {
     LightCache fresh;
@@ -76,16 +78,19 @@ void apply_lights(float alpha) {
     SceneLight &light = g.lights.shown;
     const double moment = land_seconds(since_tick(alpha));
     light = read_light(g.lights, &moment);
+    power_lamps(&light.lamps, &light.owners);
     apply_glows(g.lights.glows, &light.lamps);
     apply_light_strings(g.lights.strings, moment, &light.lamps);
     apply_dirt(g.lights.dirt);
+    power_surfaces();
+    dim_lamp_groups(light.lamps, light.owners);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());
     dai_render_ambient(g.renderer, env.sky, env.ground, env.ambient);
     dai_render_sky_look(g.renderer, env.sky_brightness, env.sky_turn, light.brightest_sky);
     // The renderer reads 0 as "keep the last one"; a scene or film that says 0 means black.
-    dai_render_exposure(g.renderer, std::max(env.exposure, 1e-4f));
+    dai_render_exposure(g.renderer, std::max(env.exposure * eyes_gain(), 1e-4f));
     dai_render_shadow_extent(g.renderer, env.shadow_extent);
     dai_render_fog(g.renderer, env.fog, env.fog_color);
     dai_render_ground_fog(g.renderer, env.ground_fog, env.ground_fog_height);

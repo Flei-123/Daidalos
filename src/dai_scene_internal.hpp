@@ -27,6 +27,7 @@ struct Renderable {
     float    param = 0.0f;
     float    roughness = 1.0f;
     float    emissive = 0.0f;
+    float    power = 1.0f;              // dai_scene_set_power
     uint32_t flags = 0;
     uint32_t material = 0;
     bool     visible = true;

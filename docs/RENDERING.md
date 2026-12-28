@@ -163,7 +163,7 @@ the quality level:
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
 | `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
-| `vignette`, `grain`, `aberration` | - | - | - | - |
+| `vignette`, `grain`, `aberration`, `lids` (eyelids, docs/FILM.md) | - | - | - | - |
 | `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint` (colour grade) | - | - | - | - |
 | `lod_bias` (levels of detail, see above) | 1 | 1 | 1 | 1 |
 

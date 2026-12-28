@@ -4,6 +4,8 @@ Ready made JavaScript parts (`kit.*`) for behaviours: movement, first person, ca
 usable things and inventory, hiding places and rides, tunes, captions, goals and checkpoints, clips, menus
 (lists in `menu.inl`, a game's title and pause in `game_menu.inl`, choices in `settings.inl`).
 
+- `cutscene.inl`: a film file played in the running game (docs/FILM.md).
+- `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).
 - Included by `include/dai_prelude.h`, so every host of behaviours has them.
 - `core.inl` must load first; each file is one raw string that the prelude appends.
 - The playtest bot reads `scene-usables`, `scene-uses`, `scene-held` and `run-inventory`

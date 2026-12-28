@@ -52,6 +52,7 @@ const Field kFields[] = {
     { "vignette", nullptr, nullptr, &dai_effects::vignette },
     { "grain", nullptr, nullptr, &dai_effects::grain },
     { "aberration", nullptr, nullptr, &dai_effects::aberration },
+    { "lids", nullptr, nullptr, &dai_effects::lids },
     { "gamma", nullptr, nullptr, &dai_effects::gamma, -0.9f },
     { "lift", nullptr, nullptr, &dai_effects::lift, -1.0f },
     { "contrast", nullptr, nullptr, &dai_effects::contrast, -1.0f },

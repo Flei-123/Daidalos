@@ -565,6 +565,7 @@ bool vk_baked_light_init(dai_renderer *r);
 bool vk_baked_light_active(const dai_renderer *r);
 void vk_baked_light_bind(dai_renderer *r);      // binding 7 and the light map, as last given
 void vk_baked_light_uniforms(const dai_renderer *r, FrameUBO *u);
+void vk_baked_light_group_factors(dai_renderer *r, const float *factors, uint32_t count);
 void vk_baked_light_destroy(dai_renderer *r);
 void vk_bounce_destroy(dai_renderer *r);
 

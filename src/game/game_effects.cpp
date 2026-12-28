@@ -54,7 +54,7 @@ bool override_effects(const std::string &text, std::string *error) {
 void apply_effects() {
     State &g = state();
     game_camera();      // finds the camera node when it is not known yet
-    const std::string text = scene_effects() + " " + script_effects() + g.effects.host;
+    const std::string text = scene_effects() + " " + script_effects() + g.effects.sequence + " " + g.effects.host;
     if (text == g.effects.applied) return;
     g.effects.applied = text;
     Wanted wanted;

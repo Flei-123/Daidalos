@@ -206,7 +206,7 @@ void refresh_screens(const Camera &camera, float alpha, uint32_t count, bool sti
         for (size_t k = i; k < due.size(); ++k) {
             if (due[k].taken || (k != i && !same_picture(due[i], due[k]))) continue;
             due[k].taken = true;
-            looks.push_back(dai_screen_look{ due[k].worn->display, due[k].record.screen_brightness, due[k].record.screen_tube, (float)seconds });
+            looks.push_back(dai_screen_look{ due[k].worn->display, std::max(due[k].record.screen_brightness * power_level(due[k].worn->node), 1e-4f), due[k].record.screen_tube, (float)seconds });
         }
         take_picture(due[i], looks, alpha, count);
     }

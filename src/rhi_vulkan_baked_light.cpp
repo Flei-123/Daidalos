@@ -4,6 +4,7 @@
 
 #include "dai_baked_light.h"
 #include "half_float.hpp"
+#include "rhi_vulkan_light_groups.hpp"
 #include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_image.hpp"
 
@@ -19,7 +20,8 @@ enum { BIND_LIGHT_MAP = 5, BIND_LIGHT_DIRECTION = 6, BIND_PROBES = 7, BIND_LIGHT
 
 struct dai_baked_images {
     Image irradiance, direction, probes[3];
-    GpuBuffer rects;
+    GpuBuffer table;            // the groups' factors, then the rectangles (light_rects.glsl)
+    uint32_t groups = 0;
     VkSampler sampler = VK_NULL_HANDLE;
     float probe_origin[4] = {}, probe_scale[4] = {};
     bool active = false;
@@ -31,36 +33,44 @@ bool filled(dai_renderer *r, const ImageSpec &spec, const void *bytes, size_t si
     return vk_image_create(r, spec, out) && vk_image_fill(r, spec, *out, bytes, size);
 }
 
+// The pages of the groups follow the plain ones, one array for all.
 bool make_light_map(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
     ImageSpec s;
     s.type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
     s.width = s.height = l.page_size;
-    s.layers = l.pages;
-    const size_t bytes = (size_t)l.page_size * l.page_size * l.pages * 4;
+    const size_t page = (size_t)l.page_size * l.page_size;
+    const std::vector<uint32_t> all = vk_group_pages(l);
+    s.layers = (uint32_t)(all.size() / page);
     s.format = VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;
-    if (!filled(r, s, l.irradiance, bytes, &b->irradiance)) return false;
+    if (!filled(r, s, all.data(), all.size() * 4, &b->irradiance)) return false;
+    s.layers = l.pages;
     s.format = VK_FORMAT_R8G8B8A8_UNORM;
-    return filled(r, s, l.direction, bytes, &b->direction);
+    return filled(r, s, l.direction, page * l.pages * 4, &b->direction);
 }
 
+// One grid per group behind the plain one, along z.
 bool make_probes(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
     ImageSpec s;
     s.type = VK_IMAGE_VIEW_TYPE_3D;
     s.format = VK_FORMAT_R16G16B16A16_SFLOAT;
-    s.width = l.probe_count[0]; s.height = l.probe_count[1]; s.depth = l.probe_count[2];
-    const size_t count = (size_t)s.width * s.height * s.depth;
-    std::vector<uint16_t> texels(count * 4);
+    s.width = l.probe_count[0]; s.height = l.probe_count[1];
+    s.depth = l.probe_count[2] * (1 + l.group_count);
+    const size_t grid = (size_t)l.probe_count[0] * l.probe_count[1] * l.probe_count[2];
+    std::vector<uint16_t> texels(grid * (1 + l.group_count) * 4);
     for (int colour = 0; colour < 3; ++colour) {
-        for (size_t i = 0; i < count; ++i)
-            for (int k = 0; k < 4; ++k) texels[i * 4 + k] = half_float(l.probes[i * 12 + colour * 4 + k]);
+        for (size_t i = 0; i < grid * (1 + l.group_count); ++i) {
+            const float *from = i < grid ? l.probes + i * 12 : l.group_probes + (i - grid) * 12;
+            for (int k = 0; k < 4; ++k) texels[i * 4 + k] = half_float(from[colour * 4 + k]);
+        }
         if (!filled(r, s, texels.data(), texels.size() * sizeof(uint16_t), &b->probes[colour])) return false;
     }
     return true;
 }
 
-bool make_rects(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
-    return vk_make_filled_buffer(r, l.rects, l.rect_count * sizeof(dai_light_rect), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                 &b->rects);
+bool make_table(dai_renderer *r, const dai_baked_light &l, dai_baked_images *b) {
+    const std::vector<uint8_t> table = vk_light_table(l);
+    b->groups = l.group_count;
+    return vk_make_filled_buffer(r, table.data(), table.size(), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &b->table);
 }
 
 // What stands in for the half that is missing, so every descriptor is valid.
@@ -78,11 +88,15 @@ dai_baked_light completed(const dai_baked_light *light, const StandIn &empty) {
         l.irradiance = empty.black;
         l.direction = empty.even;
         l.rects = &empty.rect;
+        l.group_count = 0;
     }
     if (!l.probe_count[0] || !l.probe_count[1] || !l.probe_count[2]) {
         for (uint32_t &n : l.probe_count) n = 1;
         l.probes = empty.dark;
+        l.group_probes = nullptr;
     }
+    // a map without probes has none for its groups either
+    if (!l.group_probes) l.group_probes = empty.dark;
     return l;
 }
 
@@ -95,7 +109,7 @@ void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
         // the walls of the live grid; baked probes are never asked for theirs
         { b.sampler, b.probes[2].view, layout },
     };
-    const VkDescriptorBufferInfo rects{ b.rects.buf, 0, VK_WHOLE_SIZE };
+    const VkDescriptorBufferInfo rects{ b.table.buf, 0, VK_WHOLE_SIZE };
     VkWriteDescriptorSet w[4]{};
     for (VkWriteDescriptorSet &one : w) {
         one = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
@@ -113,7 +127,7 @@ void write_descriptors(dai_renderer *r, const dai_baked_images &b) {
 void release(dai_renderer *r, dai_baked_images *b) {
     if (!b) return;
     for (Image *i : { &b->irradiance, &b->direction, &b->probes[0], &b->probes[1], &b->probes[2] }) vk_image_destroy(r, i);
-    vk_free_buffer(r, &b->rects);
+    vk_free_buffer(r, &b->table);
     if (b->sampler) vkDestroySampler(r->dev, b->sampler, nullptr);
     delete b;
 }
@@ -134,7 +148,7 @@ bool replace(dai_renderer *r, const dai_baked_light *light) {
     const dai_baked_light l = completed(light, empty);
     dai_baked_images *b = new dai_baked_images();
     b->sampler = vk_smooth_sampler(r);
-    if (!b->sampler || !make_light_map(r, l, b) || !make_probes(r, l, b) || !make_rects(r, l, b)) {
+    if (!b->sampler || !make_light_map(r, l, b) || !make_probes(r, l, b) || !make_table(r, l, b)) {
         release(r, b);
         std::snprintf(r->err, sizeof(r->err), "no memory for the baked light");
         return false;
@@ -161,14 +175,27 @@ void vk_baked_light_bind(dai_renderer *r) { write_descriptors(r, *r->baked_light
 
 bool vk_baked_light_active(const dai_renderer *r) { return r->baked_light && r->baked_light->active; }
 
+void vk_baked_light_group_factors(dai_renderer *r, const float *factors, uint32_t count) {
+    const dai_baked_images &b = *r->baked_light;
+    if (!b.groups) return;
+    const VkLightGroupHeader header = vk_light_group_header(factors, std::min(count, b.groups), b.groups);
+    vk_upload(r, b.table, 0, header.factors, sizeof(header.factors));
+}
+
 void vk_baked_light_uniforms(const dai_renderer *r, FrameUBO *u) {
     std::memcpy(u->probe_origin, r->baked_light->probe_origin, sizeof(u->probe_origin));
     std::memcpy(u->probe_scale, r->baked_light->probe_scale, sizeof(u->probe_scale));
 }
 
+extern "C" void dai_render_light_groups(dai_renderer *r, const float *factors, uint32_t count) {
+    if (r && factors) vk_baked_light_group_factors(r, factors, count);
+}
+
 extern "C" dai_result dai_render_baked_light(dai_renderer *r, const dai_baked_light *light) {
     if (!r) return DAI_ERR_INVALID_ARG;
     if (light && light->pages && (!light->irradiance || !light->direction || !light->rects)) return DAI_ERR_INVALID_ARG;
+    if (light && (light->group_count > DAI_LIGHT_GROUPS || (light->group_count && !light->group_irradiance)))
+        return DAI_ERR_INVALID_ARG;
     if (!light && !vk_baked_light_active(r)) return DAI_OK;
     return replace(r, light) ? DAI_OK : DAI_ERR_OUT_OF_MEMORY;
 }

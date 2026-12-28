@@ -146,6 +146,7 @@ void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std:
         WornMeshes &worn = kept.back();
         if (made) build(node, r, &worn);
         place_worn(node, &worn);
+        r.lights_brightness *= power_level(node);      // after key_of: not a reason to rebuild
         shine(node, r, moment, &worn);
         add_lamps(node, r, worn, moment, lamps);
     }

@@ -35,6 +35,16 @@ void wait_for_copy(VkCommandBuffer cmd) {
     vkCmdPipelineBarrier2(cmd, &d);
 }
 
+// A frame still on its way may be reading what is about to be overwritten.
+void wait_for_readers(VkCommandBuffer cmd) {
+    VkMemoryBarrier2 read{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
+    read.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+    read.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+    d.memoryBarrierCount = 1; d.pMemoryBarriers = &read;
+    vkCmdPipelineBarrier2(cmd, &d);
+}
+
 } // namespace
 
 bool vk_make_card_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage, GpuBuffer *out) {
@@ -61,6 +71,7 @@ void vk_uploads_record(dai_renderer *r) {
         std::snprintf(r->err, sizeof(r->err), "no memory to upload buffers");
         return;     // they stay pending for the next frame
     }
+    wait_for_readers(r->cmd);
     VkDeviceSize from = 0;
     for (const PendingUpload &u : r->uploads) {
         const VkBufferCopy region{ from, u.at, u.bytes.size() };

@@ -100,6 +100,7 @@ typedef struct dai_effects {
     float vignette;            /* 0..1, how dark the corners go                */
     float grain;               /* 0..1, film grain amplitude                   */
     float aberration;          /* 0..0.01, colour fringes towards the corners  */
+    float lids;                /* 0..1, eyelids closing over the picture       */
 
     int   tone_curve;          /* dai_tone_curve                               */
     float night_vision;        /* 0..1, dark parts lose colour and turn blue   */

@@ -29,6 +29,8 @@ from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
 from agent_nav import nav_checks
+from agent_cutscene import cutscene_checks
+from agent_power import power_checks
 from agent_rays import rays_checks
 from agent_scene_change import scene_change_checks
 from agent_sound import sound_checks
@@ -383,6 +385,8 @@ def main():
         menu_checks(dai, check, tmp)
         ui_checks(dai, check, tmp)
         light_checks(dai, check, tmp, mean_colour)
+        power_checks(dai, check, tmp, png_samples)
+        cutscene_checks(dai, check, tmp, png_samples)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)

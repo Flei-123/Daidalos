@@ -1,0 +1,32 @@
+# Arriving at the platform: forty seconds, then the player is free (docs/FILM.md).
+size 1280x720
+fps 30
+scene scenes/main.daidalos
+
+shot boat 0 10
+  cam.space Boat
+  cam.eye 0,1.9,1.6 0,1.9,1.0
+  cam.target 0,1.7,-8
+  cam.lens 28
+  Boat.transform.position 0,0.2,30 0,0.2,17
+  say 1 4 There it is.
+
+shot dock 10 20 blink=0.6
+  cam.space Boat
+  cam.eye 0,1.9,1.0 0,2.1,-1.0
+  cam.target 0,2.3,-9
+  cam.lens 28
+  Boat.transform.position 0,0.2,11 0,0.2,4.6
+  say 1 5 We are docking. Watch your step.
+
+shot stairs 20 30 blink=1.8 tired=1
+  cam.eye 0,2.55,-1.2 0,5.55,-8 0,5.55,-8.4
+  cam.target 0,3.4,-6 0,5.4,-14 0,5.2,-15
+  cam.lens 24
+  Boat.transform.position 0,0.2,4.6
+
+shot down 30 40 to_player=2
+  cam.eye 0,5.55,-8.4
+  cam.target 0,5.2,-15 30%:9,4,-8.4 70%:5,0.4,-3 100%:5,0.4,-3
+  cam.lens 24
+  say 3 7 That was a long way up.

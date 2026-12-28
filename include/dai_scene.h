@@ -85,6 +85,9 @@ DAI_API dai_result dai_scene_set_render(dai_scene *s, dai_entity e, uint32_t mes
                                         float roughness, float emissive, uint32_t flags);
 /* The surface of the whole object, all its pieces included; 0 leaves those their own. */
 DAI_API dai_result dai_scene_set_material(dai_scene *s, dai_entity e, uint32_t material);
+/* How much power reaches it (docs/POWER.md): below 1 its glowing surfaces dim,
+ * at 0 they are dark. 1 is what every entity starts with. */
+DAI_API dai_result dai_scene_set_power(dai_scene *s, dai_entity e, float power);
 DAI_API dai_result dai_scene_set_name(dai_scene *s, dai_entity e, const char *name);
 
 /* Fills `out` with everything visible, interpolated by alpha (0..1) between

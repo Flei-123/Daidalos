@@ -67,7 +67,9 @@ dai_render_instance piece(const Renderable &r, dai_vec3 position, dai_quat rotat
     o.color = instance_color(r, material);
     o.material = material;
     o.roughness = r.roughness;
-    o.emissive = r.emissive;
+    // below zero: minus the share of the material's own glow that is missing
+    // (mesh.frag, ray_surface.glsl)
+    o.emissive = r.power >= 1 ? r.emissive : r.emissive > 0 ? r.emissive * r.power : r.power - 1;
     o.flags = r.flags;
     return o;
 }

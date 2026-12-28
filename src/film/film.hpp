@@ -70,6 +70,10 @@ struct Shot : Lane {
     double warmup = 0;              // simulated before the first picture
     double speed = 1;               // of the simulation, below 1 is slow motion
     std::string subject;            // node that has to stay in the picture
+    double blink = 0;               // the cut into this shot is a blink of so many seconds
+    bool tired = false;             // a heavy blink that sags before the eyes stay open
+    double from_player = 0;         // in a running game: seconds from the player's view into the shot's
+    double to_player = 0;           // and at its end from the shot's view back into the player's
     // A finished picture or video over the whole frame instead of a scene; its
     // `material` is empty.
     std::optional<Video> footage;

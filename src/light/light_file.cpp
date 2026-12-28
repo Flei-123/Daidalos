@@ -8,12 +8,15 @@
 #include <cmath>
 #include <cstring>
 
+#include "dai_baked_light.h"
+
 namespace dailight {
 
 namespace {
 
 const char     MAGIC[8] = { 'D', 'A', 'I', 'L', 'I', 'G', 'H', 'T' };
-const uint32_t VERSION = 1;
+const uint32_t WITHOUT_GROUPS = 1;          // what a scene without lamp groups gets
+const uint32_t WITH_GROUPS = 2;             // the same, then the groups
 
 struct Header {
     char     magic[8];
@@ -103,11 +106,25 @@ template <class Stream> void walk(Stream &s, BakedLight &light) {
     s.list(light.probes.values);
 }
 
+template <class Stream> void walk_groups(Stream &s, BakedLight &light) {
+    s.items(light.groups, [&](LightGroup &g) {
+        std::vector<char> name(g.name.begin(), g.name.end());
+        s.list(name);
+        g.name.assign(name.begin(), name.end());
+        s.value(g.power);
+        s.list(g.irradiance);
+        s.list(g.probes);
+    });
+}
+
 /* A file is untrusted: every index has to land inside what came with it. */
 bool consistent(const BakedLight &l) {
     const size_t texels = (size_t)l.page_size * l.page_size * l.pages;
     if (l.irradiance.size() != texels || l.direction.size() != texels * 4) return false;
     if (l.probes.values.size() != l.probes.size() * 12) return false;
+    if (l.groups.size() > DAI_LIGHT_GROUPS) return false;
+    for (const LightGroup &g : l.groups)
+        if (g.irradiance.size() != texels || g.probes.size() != l.probes.values.size()) return false;
     for (const ChartedMesh &m : l.meshes)
         for (const ChartedMesh::Level &level : m.levels) {
             if (level.uv.size() != level.source.size() * 2 || level.idx.size() % 3) return false;
@@ -142,10 +159,11 @@ std::vector<uint8_t> write_light(const BakedLight &light) {
     BakedLight copy = light;                /* the walk is shared with reading, which writes */
     Writer body;
     walk(body, copy);
+    if (!copy.groups.empty()) walk_groups(body, copy);
     const std::vector<uint8_t> packed = daiimg::zlib_compress(body.bytes.data(), body.bytes.size());
     Header h{};
     std::memcpy(h.magic, MAGIC, sizeof(MAGIC));
-    h.version = VERSION;
+    h.version = light.groups.empty() ? WITHOUT_GROUPS : WITH_GROUPS;
     h.key = light.key;
     h.unpacked = body.bytes.size();
     std::vector<uint8_t> out(sizeof(Header) + packed.size());
@@ -159,13 +177,14 @@ bool read_light(const uint8_t *data, size_t size, BakedLight *out, std::string *
     auto fail = [&](const char *why) { if (error) *error = why; return false; };
     if (size < sizeof(h) || std::memcmp(data, MAGIC, sizeof(MAGIC))) return fail("not a light file");
     std::memcpy(&h, data, sizeof(h));
-    if (h.version != VERSION) return fail("made by another version, bake again");
+    if (h.version != WITHOUT_GROUPS && h.version != WITH_GROUPS) return fail("made by another version, bake again");
     std::vector<uint8_t> body;
     if (!daiimg::inflate_zlib(data + sizeof(h), size - sizeof(h), body) || body.size() != h.unpacked)
         return fail("damaged");
     *out = BakedLight();
     Reader reader(body);
     walk(reader, *out);
+    if (h.version == WITH_GROUPS) walk_groups(reader, *out);
     out->key = h.key;
     if (!reader.ok() || !consistent(*out)) return fail("damaged");
     return true;

@@ -68,6 +68,12 @@ Json describe(const SceneRef &ref, const dailight::BakedLight &light, size_t byt
     out.set("light", light_file(ref)).set("bytes", bytes).set("pieces", light.parts.size())
        .set("page_size", light.page_size).set("pages", light.pages).set("probes", light.probes.size())
        .set("probe_spacing", light.probes.spacing);
+    Json groups = Json::array();
+    for (const dailight::LightGroup &g : light.groups) groups.push(g.name);
+    out.set("groups", groups);
+    // what the groups add on the GPU: a layer of the light map and a probe grid each
+    const size_t each = (size_t)light.page_size * light.page_size * light.pages * 4 + light.probes.size() * 24;
+    out.set("group_bytes", (uint64_t)(each * light.groups.size()));
     return out;
 }
 

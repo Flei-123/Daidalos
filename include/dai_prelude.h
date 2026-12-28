@@ -226,6 +226,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     defNum(Light, "height", "light.height");
     defNum(Light, "flicker", "light.flicker");
     defNum(Light, "shadow", "light.shadow");
+    defNum(Light, "pattern", "light.pattern");
+    defStr(Light, "group", "light.group");
     defBool(Light, "reflected", "light.reflected");
     defVec(Light, "color", "light.color");
     defBool(Light, "bake", "light.bake");
@@ -407,6 +409,10 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/inventory.inl"
 #include "kit/use.inl"
 #include "kit/things.inl"
+#include "kit/power.inl"
+#include "kit/flashlight.inl"
+#include "kit/eyes.inl"
+#include "kit/cutscene.inl"
 #include "kit/ride.inl"
 #include "kit/lift.inl"
 #include "kit/gangway.inl"
