@@ -55,11 +55,9 @@ VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r, bool goes_on) 
     return da;
 }
 
-void begin(dai_renderer *r, const VkRenderingAttachmentInfo &color, const VkRenderingAttachmentInfo &depth) {
+void begin(dai_renderer *r, const VkRenderingAttachmentInfo &color, const VkRenderingAttachmentInfo &depth, const VkRect2D &area) {
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    // the view on a screen is a corner of the targets, the rest is not worth clearing
-    ri.renderArea = r->side_view ? VkRect2D{ { 0, 0 }, { (uint32_t)r->world_clip[2], (uint32_t)r->world_clip[3] } }
-                                 : VkRect2D{ { 0, 0 }, { r->width, r->height } };
+    ri.renderArea = area;
     ri.layerCount = 1;
     ri.colorAttachmentCount = 1;
     ri.pColorAttachments = &color;
@@ -78,10 +76,13 @@ void vk_scene_targets_open(dai_renderer *r, bool goes_on) {
     float clear[3];
     vk_display_to_scene(r, r->clear, clear);
     color.clearValue.color = { { clear[0], clear[1], clear[2], 1.0f } };
-    begin(r, color, depth_attachment(r, goes_on));
+    // the view on a screen is a corner of the targets, the rest is not worth clearing
+    begin(r, color, depth_attachment(r, goes_on),
+          r->side_view ? VkRect2D{ { 0, 0 }, { (uint32_t)r->world_clip[2], (uint32_t)r->world_clip[3] } }
+                       : VkRect2D{ { 0, 0 }, { r->width, r->height } });
 }
 
-void vk_scene_targets_reopen(dai_renderer *r) {
+void vk_scene_targets_reopen(dai_renderer *r, const VkRect2D &area) {
     VkRenderingAttachmentInfo color = color_attachment(r->hdr, r->hdr_ms, true);
     color.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     VkRenderingAttachmentInfo depth{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
@@ -89,5 +90,5 @@ void vk_scene_targets_reopen(dai_renderer *r) {
     depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    begin(r, color, depth);
+    begin(r, color, depth, area);
 }

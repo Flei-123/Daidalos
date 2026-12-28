@@ -98,11 +98,12 @@ void write_set(dai_renderer *r, int kind, VkImageView scene, VkImageView depth) 
     vkUpdateDescriptorSets(r->dev, BINDINGS, w, 0, nullptr);
 }
 
-void copy_whole(dai_renderer *r, VkImage from, VkImage to, VkImageAspectFlags aspect) {
-    VkImageCopy whole{};
-    whole.srcSubresource = whole.dstSubresource = { aspect, 0, 0, 1 };
-    whole.extent = { r->width, r->height, 1 };
-    vkCmdCopyImage(r->cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &whole);
+void copy_area(dai_renderer *r, VkImage from, VkImage to, VkImageAspectFlags aspect, const VkRect2D &area) {
+    VkImageCopy c{};
+    c.srcSubresource = c.dstSubresource = { aspect, 0, 0, 1 };
+    c.srcOffset = c.dstOffset = { area.offset.x, area.offset.y, 0 };
+    c.extent = { area.extent.width, area.extent.height, 1 };
+    vkCmdCopyImage(r->cmd, from, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
 }
 
 // Each level half of the one before. Leaves all but the last as a source.
@@ -133,15 +134,16 @@ void levels_to_sampled(dai_renderer *r, const dai_glass_pass &g) {
                    VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
 }
 
-void take_color(dai_renderer *r) {
+// Outside of `changed` the last picture is still right, so it is kept.
+void take_color(dai_renderer *r, bool first, const VkRect2D &changed) {
     const dai_glass_pass &g = *r->glass;
     const VkImageAspectFlags color = VK_IMAGE_ASPECT_COLOR_BIT;
     const VkImageLayout attached = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, source = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     vk_barrier(r->cmd, r->hdr.image, color, attached, source, DRAWS_COLOR, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                COPY, VK_ACCESS_2_TRANSFER_READ_BIT);
-    vk_mip_barrier(r->cmd, g.scene.image, 0, g.levels, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    copy_whole(r, r->hdr.image, g.scene.image, color);
+    vk_mip_barrier(r->cmd, g.scene.image, 0, g.levels, first ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    copy_area(r, r->hdr.image, g.scene.image, color, changed);
     if (g.blurs) halve(r, g);
     levels_to_sampled(r, g);
     vk_barrier(r->cmd, r->hdr.image, color, source, attached, COPY, VK_ACCESS_2_TRANSFER_READ_BIT, DRAWS_COLOR, COLOR_ACCESS);
@@ -172,7 +174,7 @@ void take_depth(dai_renderer *r) {
                COPY, VK_ACCESS_2_TRANSFER_READ_BIT);
     vk_barrier(r->cmd, own, aspect, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, DRAWS_DEPTH, 0,
                COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    copy_whole(r, solid, own, aspect);
+    copy_area(r, solid, own, aspect, { { 0, 0 }, { r->width, r->height } });
     vk_barrier(r->cmd, solid, aspect, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sampled, COPY, VK_ACCESS_2_TRANSFER_READ_BIT,
                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
     own_depth_ready(r, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT);
@@ -211,8 +213,8 @@ void vk_glass_bind(dai_renderer *r, bool pictures) {
                             &r->glass->sets[r->slot][pictures ? WITH : WITHOUT], 0, nullptr);
 }
 
-void vk_glass_take_picture(dai_renderer *r, bool first) {
-    take_color(r);
+void vk_glass_take_picture(dai_renderer *r, bool first, const VkRect2D &changed) {
+    take_color(r, first, changed);
     if (first) take_depth(r);
     else own_depth_ready(r, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, DRAWS_DEPTH, DEPTH_ACCESS);
 }

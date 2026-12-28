@@ -15,6 +15,7 @@ struct DrawRange {
     bool bends = false;
     bool worn = false;
     bool new_picture = false;
+    VkRect2D area{};     // of the picture that it may touch
 };
 
 // src/rhi_vulkan_material.cpp. Has the surface holes, so that its fragments decide

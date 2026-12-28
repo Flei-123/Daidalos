@@ -89,6 +89,8 @@ float scattering_share(float transparency) {
     return (1.0 - transparency) * (1.0 - smoothstep(MILKY, CLEAR, transparency));
 }
 
+bool scatters(Surface s) { return !GLASS || scattering_share(s.transparency) > 0.0; }
+
 // Share of the light behind a surface that comes out on this side: what its two
 // faces reflect does not.
 float passing_light(Surface s) {
@@ -206,7 +208,9 @@ void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use,
     AreaLamp area = area_lamp(lg);
     AreaShare share = area_share(area, lg.type != UNMIRRORED_AREA_LAMP, s.world, s.normal, V, ndv, s.roughness);
     if (share.diffuse + share.straight + share.grazing <= 0.0) return;
-    vec2 visible = area_lamp_visible(lg, area, s, V, share.straight + share.grazing > FAINT_SHINE, use);
+    bool shines = share.straight + share.grazing > FAINT_SHINE;
+    if (!shines && !scatters(s)) return;        // clear glass beside the shine: a soft shadow of nothing
+    vec2 visible = area_lamp_visible(lg, area, s, V, shines, use);
     vec3 radiance = lamp_radiance(lg, area) * lamp_window(lg, dist2);
     if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance * (share.diffuse * visible.x);
     sum.straight += radiance * (share.straight * visible.y / PI);       // light_surface() multiplies by it again

@@ -106,19 +106,26 @@ bool record_mirror(dai_renderer *r, const DrawList &draws) {
 // Glass from far to near, over a picture of what is behind it. Glass in front of other
 // bending glass starts a new pass, whose picture shows that one too.
 void record_bending_glass(dai_renderer *r, const std::vector<DrawRange> &glass) {
+    VkRect2D drawn{ { 0, 0 }, { r->width, r->height } };
+    bool taken = false;
     for (size_t first = 0, end; first < glass.size(); first = end) {
-        for (end = first + 1; end < glass.size() && !glass[end].new_picture;) ++end;
+        VkRect2D area = glass[first].area;
+        for (end = first + 1; end < glass.size() && !glass[end].new_picture; ++end) area = vk_glass_both(area, glass[end].area);
+        if (!area.extent.width || !area.extent.height) continue;     // beside the picture
         const std::vector<DrawRange> together(glass.begin() + first, glass.begin() + end);
-        vk_glass_take_picture(r, first == 0);
-        vk_scene_targets_reopen(r);
+        vk_glass_take_picture(r, !taken, drawn);
+        taken = true;
+        drawn = area;
+        vk_scene_targets_reopen(r, area);
         for (int view = 0; view < vk_view_count(r); ++view) {
             if (!vk_set_view_rect(r, view)) continue;
+            if (vk_view_count(r) == 1) vkCmdSetScissor(r->cmd, 0, 1, &area);
             bind_view(r, (uint32_t)view * r->ubo_stride, true);
             draw_meshes(r, r->pipe_glass, together);
         }
         vkCmdEndRendering(r->cmd);
     }
-    vk_glass_finish(r);
+    if (taken) vk_glass_finish(r);
     vk_timing_mark(r, "glass");
 }
 

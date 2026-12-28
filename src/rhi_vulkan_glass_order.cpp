@@ -12,6 +12,8 @@ namespace {
 const int MOST_NEW_PICTURES = 3;
 const float TOUCHING = 0.004f;      // of half the picture: neighbours share an edge, they do not cover each other
 
+const float AREA_MARGIN = 3.0f;     // pixels: edge samples, and the camera that trembles for antialiasing
+
 struct ScreenBox {
     float lo[2] = { 1e9f, 1e9f }, hi[2] = { -1e9f, -1e9f };
 
@@ -70,6 +72,31 @@ bool vk_glass_bends(const dai_renderer *r, const dai_render_instance &in) {
     const MaterialPush &p = look_of(r, in);
     const float roughness = p.scalars[1] * (in.roughness > 0.0f ? in.roughness : 1.0f);
     return p.scalars[3] > 0.0f && (p.nature[0] > 0.0f || roughness > CLEAR_ROUGHNESS || vk_glass_worn(r, in));
+}
+
+VkRect2D vk_glass_area(const dai_renderer *r, const dai_render_instance &in, const Mat4 &viewproj) {
+    const VkRect2D whole{ { 0, 0 }, { r->width, r->height } };
+    // bones and rounded shapes reach out of the box of their mesh; a second view has its own camera
+    if (in.joint_count || in.param != 0.0f || vk_view_count(r) > 1) return whole;
+    const ScreenBox box = box_of(r, in, viewproj);
+    float view[4];
+    vk_view_pixels(r, 0, view);
+    const auto pixel = [&](float at, int axis, float margin) {
+        const float x = view[axis] + (at * 0.5f + 0.5f) * view[axis + 2] + margin;
+        return (int32_t)std::min(std::max(x, 0.0f), (float)(axis ? r->height : r->width));
+    };
+    const int32_t x0 = pixel(box.lo[0], 0, -AREA_MARGIN), y0 = pixel(box.lo[1], 1, -AREA_MARGIN);
+    const int32_t x1 = pixel(box.hi[0], 0, AREA_MARGIN), y1 = pixel(box.hi[1], 1, AREA_MARGIN);
+    return { { x0, y0 }, { (uint32_t)std::max(x1 - x0, 0), (uint32_t)std::max(y1 - y0, 0) } };
+}
+
+VkRect2D vk_glass_both(const VkRect2D &a, const VkRect2D &b) {
+    if (!a.extent.width || !a.extent.height) return b;
+    if (!b.extent.width || !b.extent.height) return a;
+    const int32_t x = std::min(a.offset.x, b.offset.x), y = std::min(a.offset.y, b.offset.y);
+    const int32_t x1 = std::max(a.offset.x + (int32_t)a.extent.width, b.offset.x + (int32_t)b.extent.width);
+    const int32_t y1 = std::max(a.offset.y + (int32_t)a.extent.height, b.offset.y + (int32_t)b.extent.height);
+    return { { x, y }, { (uint32_t)(x1 - x), (uint32_t)(y1 - y) } };
 }
 
 std::vector<bool> vk_glass_new_pictures(const dai_renderer *r, const dai_render_instance *inst,

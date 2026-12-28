@@ -61,8 +61,10 @@ std::vector<Drawn> levels_of(const dai_renderer *r, const std::vector<uint32_t> 
 void join(std::vector<DrawRange> *ranges, const DrawRange &g) {
     DrawRange *last = ranges->empty() ? nullptr : &ranges->back();
     if (last && last->mesh == g.mesh && last->material == g.material && last->fading == g.fading &&
-        last->bends == g.bends && last->worn == g.worn && !g.new_picture) last->count += g.count;
-    else ranges->push_back(g);
+        last->bends == g.bends && last->worn == g.worn && !g.new_picture) {
+        last->count += g.count;
+        last->area = vk_glass_both(last->area, g.area);
+    } else ranges->push_back(g);
 }
 
 // Writes `order` behind `*written`.
@@ -94,13 +96,15 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector
 // What the camera sees through: each pane says whether it bends light.
 void append_glass(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &order,
                   const std::vector<LodMeshes> &lods, std::vector<DrawRange> *ranges, uint32_t *written) {
-    const std::vector<bool> fresh = vk_glass_new_pictures(r, inst, order, vk_camera_viewproj(r, vk_view_aspect(r)));
+    const Mat4 viewproj = vk_camera_viewproj(r, vk_view_aspect(r));
+    const std::vector<bool> fresh = vk_glass_new_pictures(r, inst, order, viewproj);
     for (size_t i = 0; i < order.size(); ++i) {
         std::vector<DrawRange> pane;
         append(r, inst, levels_of(r, { order[i] }, lods), &pane, written);
         for (DrawRange &g : pane) {
             g.bends = vk_glass_bends(r, inst[order[i]]);
             g.worn = vk_glass_worn(r, inst[order[i]]);
+            g.area = vk_glass_area(r, inst[order[i]], viewproj);
         }
         if (!pane.empty()) pane.front().new_picture = fresh[i];
         for (const DrawRange &g : pane) join(ranges, g);

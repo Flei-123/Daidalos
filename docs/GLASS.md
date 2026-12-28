@@ -40,6 +40,13 @@ node.setNum(pane, "glass.drops", 0.7);     // some of them run down with the tim
 
 Cracks lie on the body, turn with it and only ever grow, so stages are just larger numbers.
 
+## What it costs
+
+RTX 3060, 1080p, quality high, `examples/pump_room`: a pipe, a gauge and a cracked pane together
+1.2 to 1.4 ms, a large pipe filling the picture 2.2 ms. Of that 0.7 ms is the copy of the picture
+and what is read from it, the rest is light on the glass. Panes that cover each other each cost
+their own copy, at most three.
+
 ## Limits
 
 - What is outside the picture cannot show in the glass: bending fades out near its edge.

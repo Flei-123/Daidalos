@@ -19,7 +19,8 @@ bool vk_glass_prepare(dai_renderer *r, DrawList *draws);
 void vk_glass_bind(dai_renderer *r, bool pictures);
 
 // Between two passes of the scene. The first time of a frame brings the depth along.
-void vk_glass_take_picture(dai_renderer *r, bool first);
+// `changed`: what was drawn since the last picture, all of it the first time.
+void vk_glass_take_picture(dai_renderer *r, bool first, const VkRect2D &changed);
 void vk_glass_finish(dai_renderer *r);          // the scene's depth is an attachment again
 // Where the pass before the glass leaves the depth without multisampling.
 const Image &vk_glass_solid_depth(const dai_renderer *r);
@@ -38,10 +39,14 @@ bool vk_glass_worn(const dai_renderer *r, const dai_render_instance &in);       
 // screen, and has to be drawn over a new picture that shows that as well.
 std::vector<bool> vk_glass_new_pictures(const dai_renderer *r, const dai_render_instance *inst,
                                         const std::vector<uint32_t> &order, const Mat4 &viewproj);
+// The pixels a pane may touch, and those of two.
+VkRect2D vk_glass_area(const dai_renderer *r, const dai_render_instance &in, const Mat4 &viewproj);
+VkRect2D vk_glass_both(const VkRect2D &a, const VkRect2D &b);
 
 // ---- src/rhi_vulkan_scene_targets.cpp --------------------------------------
 // Begins the pass the scene is drawn in. `goes_on`: bending glass comes after it.
 void vk_scene_targets_open(dai_renderer *r, bool goes_on);
-void vk_scene_targets_reopen(dai_renderer *r);
+// Goes on within `area`: loading and resolving all of it for a small pane is what costs.
+void vk_scene_targets_reopen(dai_renderer *r, const VkRect2D &area);
 
 #endif
