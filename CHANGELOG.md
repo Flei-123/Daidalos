@@ -26,6 +26,7 @@ notes (`tools/release/package.py`).
   (`docs/SCREENS.md`).
 - Mirrors that show the scene live at every quality (`screen.mirror`), and
   `renderer.unseenByPlayer` for the player's own body in them (`docs/MIRRORS.md`).
+- Folders with a file named `.noexport` stay out of the exported game (`docs/EXPORT.md`).
 - Looks by name: `look=cinema`, `look=lamplight`, `look=plain`, and `warmth`, `tint` for single
   steps (`docs/POSTFX.md`). Films wear `cinema` and focus on the subject of a shot by themselves;
   `effects look=plain` gives the picture of before (`docs/FILM.md`).

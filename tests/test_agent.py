@@ -266,7 +266,14 @@ def project_checks(dai, project):
 
 def ship(dai, project, out_dir):
     game = os.path.join(out_dir, "game")
+    raw = os.path.join(project, "assets", "raw", "deeper")
+    os.makedirs(raw)
+    for path, text in ((os.path.join(raw, "take.txt"), "only for making it"), (os.path.join(raw, os.pardir, ".noexport"), "")):
+        with open(path, "w") as f:
+            f.write(text)
     check(dai.ok("export", project=project, out=game).get("bytes", 0) > 100000, "export wrote a binary")
+    with open(game, "rb") as f:
+        check(b"take.txt" not in f.read(), "a folder with .noexport stays out of the game")
     run = subprocess.run([game, "--headless", "30", "--save-dir", os.path.join(out_dir, "saves")],
                          capture_output=True, text=True, timeout=120, cwd=out_dir)
     check(run.returncode == 0 and "scripts: 1 running" in run.stdout

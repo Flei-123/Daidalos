@@ -110,7 +110,9 @@ From `<project>/`:
 
 Skipped: `cache/` (derived data by definition — that is the promise
 `dai_project` makes about it) and anything starting with `.` (which covers
-`.git`, `.DS_Store` and every editor dropping in one rule).
+`.git`, `.DS_Store` and every editor dropping in one rule), and every folder that holds a
+file named `.noexport`: what a game is made from but does not play, such as the recordings
+`sound.build` cuts its sounds out of (`assets/library/fsd50k/.noexport`).
 
 ## boot.cfg
 
