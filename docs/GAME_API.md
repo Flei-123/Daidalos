@@ -232,6 +232,11 @@ kit.tuneLock(self, { tune: "sls", needs: ["whistle", "gate tune"], flag: "gate" 
 | `kit.goal(node, text)` | the one thing to do now, for the player as words and for the bot as objective |
 | `kit.checkpoint(self, player, radius)`, `kit.retry()` | an empty node to pass; back to the last one. What was found, opened and learnt stays |
 
+## Parts of a world
+
+`kit.parts.load(name)` / `unload` / `auto` / `state` / `ready`, and `kit.lift` floors with
+`part`: scene files that load while the game runs ([STREAMING.md](STREAMING.md)).
+
 ## Changing scenes
 
 ```js
