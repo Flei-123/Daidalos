@@ -11,9 +11,12 @@ function moveFloors() {
     var floors = [%s];
     if (CYCLE > 0 && game.tick() %% CYCLE === 0)
         kit.liftCall(self, 1 + Math.floor(game.tick() / CYCLE) %% (floors.length - 1));
-    kit.lift(+self, {floors: floors, speed: 4, accel: 3, doors: []});
+    kit.share("test-lift", kit.lift(+self, {floors: floors, speed: 4, accel: 3, doors: []}));
 }
 """
+
+# counts the ticks a part's behaviour has run
+TICKER = 'function frame() { kit.share("ticks-" + +self, kit.shared("ticks-" + +self, 0) + 1); }'
 
 WALL = [0.62, 0.6, 0.55]
 WOOD = [0.45, 0.32, 0.2]
@@ -60,6 +63,8 @@ def build(dai, project, props=40, cycle=0):
     for k in range(FLOORS):
         dai.ok("scene.create", project=project, scene=part_scene(k))
         furnish(adder(part_scene(k)), k, props)
+        dai.ok("script.write", project=project, scene=part_scene(k), path="ticker.js", source=TICKER,
+               attach=part_name(k) + "Lintel")
     main = adder("scenes/main.daidalos")
     main(CABIN, [3, 0.3, 3], [0, -0.15, 0], motion="kinematic", color=[0.3, 0.32, 0.35])
     main("Camera", None, [0, 1.7, 1], kind="camera")

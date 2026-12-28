@@ -41,6 +41,34 @@ def left_floors_are_gone(dai, check, here):
                   "floor %d is let go: %s" % (k + 1, state_of(dai, k)))
 
 
+def lift(dai):
+    return value(dai, "kit.shared('test-lift')")
+
+
+def door_waits(dai, check):
+    dai.ok("sim.step", ticks=5)
+    check(state_of(dai, 0) == "loading" and lift(dai)["open"] == 0,
+          "the door is shut while its floor loads: %s %s" % (state_of(dai, 0), lift(dai)))
+    dai.ok("sim.step", ticks=120)
+    check(state_of(dai, 0) == "ready" and lift(dai)["open"] > 0, "and opens when it is there: %s" % lift(dai))
+
+
+def behaviours_come_and_go(dai, check):
+    ticks = "kit.shared('ticks-' + +scene.find('Floor1Lintel'), 0)"
+    before = value(dai, ticks)
+    dai.ok("sim.step", ticks=10)
+    check(value(dai, ticks) == before + 10, "a behaviour in a part runs: %s" % before)
+    value(dai, "kit.parts.unload('Floor1')")
+    dai.ok("sim.step", ticks=10)
+    total = value(dai, "kit.shared('ticks-%d', 0)" % (1 << 20))
+    dai.ok("sim.step", ticks=10)
+    check(not exists(dai, "Floor1Lintel"), "the floor is gone")
+    value(dai, "kit.parts.auto('Floor1')")
+    value(dai, "kit.parts.load('Floor1')")
+    dai.ok("sim.step", ticks=60)
+    check(value(dai, ticks) > before, "its count survives and goes on: %s %s" % (value(dai, ticks), total))
+
+
 def changes_stay(dai, check):
     crate = "%sCrate" % tower.part_name(1)
     ride(dai, check, 1)
@@ -92,8 +120,8 @@ def parts_checks(dai, check, out_dir):
     tower.build(dai, project)
     dai.ok("sim.start", project=project)
     check(state_of(dai, 2) == "gone", "nothing loads unasked: %s" % state_of(dai, 2))
-    dai.ok("sim.step", ticks=60)
-    check(state_of(dai, 0) == "ready", "the lift asked for its own floor: %s" % state_of(dai, 0))
+    door_waits(dai, check)
+    behaviours_come_and_go(dai, check)
     for floor in (1, 2, 3, 0):
         ride(dai, check, floor)
         left_floors_are_gone(dai, check, floor)

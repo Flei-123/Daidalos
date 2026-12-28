@@ -32,6 +32,7 @@ from agent_screens import screen_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
+from agent_occlusion import occlusion_checks
 from agent_parts import parts_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
@@ -437,6 +438,7 @@ def main():
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         parts_checks(dai, check, tmp)
+        occlusion_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

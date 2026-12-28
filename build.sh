@@ -337,6 +337,7 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
 J $CXX $FLAGS $ARCH -Iinclude tests/test_nav.cpp $LIBS -o build/test_nav
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_occlusion.cpp src/cull/occlusion.cpp src/cull/solid_box.cpp -o build/test_occlusion
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_merge.cpp -o build/test_light_merge
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
@@ -420,6 +421,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_i
     -o build/test_svg
 Jwait
 ./build/test_occlusion
+./build/test_light_merge
 ./build/test_svg
 # Thumbnails are arithmetic on triangles: no renderer, no window, and the
 # checks read the pixels back. Run here rather than merely built.
