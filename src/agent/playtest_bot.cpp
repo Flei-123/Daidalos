@@ -180,10 +180,11 @@ Hands PlaytestBot::deal_with(const Body &body, const Advice &advice) {
     return go(body, advice);
 }
 
-// In a hiding place, or on a ride, which ends by itself.
+// In a hiding place, which it leaves when nobody watches, in a seat, which it leaves at once,
+// or on a ride, which ends by itself.
 Hands PlaytestBot::sit(dai_node holder, dai_node player) {
     for (const daigame::Usable &thing : daigame::usables()) {
-        if (thing.node != holder || !thing.hides || !caution_.may_come_out(player, purpose_)) continue;
+        if (thing.node != holder || (thing.hides && !caution_.may_come_out(player, purpose_))) continue;
         errand_ = Errand{ holder, true, false, thing };
         return begin({ { {}, SETTLE_TICKS }, { { thing.key }, ANSWER_TICKS }, { {}, 1 } });
     }
