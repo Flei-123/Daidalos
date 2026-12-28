@@ -154,6 +154,7 @@ the target is.
 
 | `kit.posture(node, top, hidden)` | how high its head is above its origin, and whether it is out of sight; `kit.firstPerson` says it |
 | `kit.say("@key", {at, seconds, range})` | a spoken line: caption and, where the string table has `key.sound`, that recording in the player's language (`audio.play("@key.sound")`) |
+| `voice.say(text, {voice})`, `voice.sing(notes)` | speech and song made by the engine at run time (docs/SOUND.md) |
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
 `kit.walk` and `kit.firstPerson` make footstep noises by themselves. To hear them, pass

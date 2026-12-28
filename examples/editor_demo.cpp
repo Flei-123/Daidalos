@@ -35,6 +35,7 @@
 #ifdef DAI_WITH_SCRIPT
 #include "dai_script.h"
 #include "dai_audio.h"
+#include "dai_audio_control.h"
 #include <dirent.h>
 #include "dai_prelude.h"
 #include "dai_native.h"
@@ -1375,15 +1376,18 @@ static void editor_audio_ensure(void) {
     }
 }
 
-static double editor_audio_play(const char *event, const double *pos, double volume,
-                                double pitch, void *) {
+static double editor_audio_play(const char *event, const dai_script_sound *sound, void *) {
     if (!g_play_audio || !event || !*event) return 0;
     dai_audio_event ev{};
     std::snprintf(ev.name, sizeof(ev.name), "%s", event);
-    ev.volume = (float)(volume > 0 ? volume : 1.0);
-    ev.pitch  = (float)(pitch > 0 ? pitch : 1.0);
-    if (pos) { ev.is_3d = 1; ev.position = dai_vec3{ (float)pos[0], (float)pos[1], (float)pos[2] }; }
-    return (double)dai_audio_play_ex(g_play_audio, &ev, DAI_AUDIO_BUS_EVENT);
+    ev.volume = (float)(sound->volume > 0 ? sound->volume : 1.0);
+    ev.pitch  = (float)(sound->pitch  > 0 ? sound->pitch  : 1.0);
+    if (const double *pos = sound->pos) {
+        ev.is_3d = 1;
+        ev.position = dai_vec3{ (float)pos[0], (float)pos[1], (float)pos[2] };
+    }
+    const dai_audio_play_options options = { sound->bus, sound->switch_group, sound->switch_value, 0.0f };
+    return (double)dai_audio_play_sound(g_play_audio, &ev, &options);
 }
 static void editor_audio_stop(double, void *) {}
 static void editor_audio_listener(const double *pos, const double *fwd, void *) {

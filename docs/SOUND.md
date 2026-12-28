@@ -210,3 +210,25 @@ zone.
 
 `dai sound.voices` lists what is playing (event, bus, volume, muffling) and why
 recent sounds did not start or were cut off.
+
+## Speech and song made by the engine
+
+Aulos has its own synthesizer (German and English): no network, no GPU, the
+same input gives the same samples on every platform. It sounds like an old
+computer. For voices that sound like people use `tools/make_voice_lines.py`
+(recorded ahead of time, played with `kit.say`).
+
+```js
+const line = voice.say("@intro.closed", { voice: "speaker", follow: speaker });
+const info = voice.info(line);     // {seconds, words: [{start, end, text}], mouth, mouthRate}
+voice.sing([["D5", 3, "Dai"], ["B4", 3, "sy"], ["r", 1]], { voice: "1961", tempo: 90 });
+audio.volume(line, 0.5);           // the handle is an ordinary sound
+```
+
+- `voice`: `default`, `1961` (tube model), `robot`, `speaker`, `gibber`, or an
+  object like the files in `aulos/voices/`. `lang`: `de`/`en`, default the game's.
+- All options of `audio.play` work (`volume`, `pitch`, `bus`, `follow`, `at`).
+- The game needs a sound bank (any `sound.build` or `sound.declare` makes one).
+- Each different line is synthesised once and kept; a game can hold 512.
+- From the command line: `voice.speak` and `voice.sing` write a wav and return
+  the word times; `lips=true` adds the single sounds and the mouth curve.

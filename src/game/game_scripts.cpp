@@ -30,6 +30,7 @@ void bind_hosts(dai_script *s) {
     dai_script_bind_play(s, play_host());
     dai_script_bind_gui(s, gui_host());
     dai_script_bind_audio(s, audio_host());
+    dai_script_bind_voice(s, voice_host());
     dai_script_bind_fx(s, fx_host());
     dai_script_bind_game(s, game_host());
     dai_script_bind_include(s, &g_include_host);

@@ -619,3 +619,26 @@ Puts the sounds of touches into the project's bank: CC0 recordings for hit, slid
 ## version
 
 The release this engine is.
+
+## voice.sing
+
+Sings notes with syllables -> wav and word times.
+
+- `notes*` (array): [[pitch, beats, syllable], ...]; "r" rests, "/..." gives SAMPA sounds
+- `tempo` (number): beats per minute
+- `out*` (string): wav to write
+- `voice` (any): default 1961 robot speaker gibber, or an object like aulos/voices/*.json
+- `lang` (string): de or en (default en)
+- `lips` (boolean): also the sounds with their times and the mouth curve
+- `project` (string): out is relative to it
+
+## voice.speak
+
+Speaks a text with the built in synthesizer -> wav and word times.
+
+- `text*` (string): what to say
+- `out*` (string): wav to write
+- `voice` (any): default 1961 robot speaker gibber, or an object like aulos/voices/*.json
+- `lang` (string): de or en (default en)
+- `lips` (boolean): also the sounds with their times and the mouth curve
+- `project` (string): out is relative to it

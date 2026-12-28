@@ -14,7 +14,7 @@ lines on `dai serve` (used by `tools/dai_mcp.py`). No editor code.
 - Pictures outside a game: `studio.hpp` (renderer and light), `model_stage.hpp`
   (`model.render`), `texture_stage.hpp` (`texture.render`).
 - `studio_bridge.*` reaches the Aulos studio for `music.*` and `sound.*`
-  (docs/SOUND.md; test `tests/agent_sound.py`); `cmd_sound_bank.cpp` edits the
+  (docs/SOUND.md; test `tests/agent_sound.py`); `cmd_voice.cpp`, `cmd_sound_bank.cpp` edits the
   bank entries that have no recipe (test `tests/agent_sound_events.py`).
 - `light_stage.*` hands the running game to the light baker (`light.*`).
 - One command family per file in `commands/`. The API description (`dai api`,

@@ -16,6 +16,7 @@ so both behave the same.
   `game_glow.cpp` edge-lit glass, its shape from `glow_plate.cpp` (docs/LIGHTING.md),
   `game_audio.cpp` sound: the bank, autoplay sources, offline capture;
   `game_audio_host.cpp` the `audio.*` calls of behaviours;
+  `game_voice.cpp` the `voice.*` calls (synthesised lines);
   `game_sound_scene.cpp` sounds in the world: following nodes, walls, reverb
   zones (formats: docs/SOUND.md, gate: tests/agent_sound_events.py).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,

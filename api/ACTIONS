@@ -501,3 +501,22 @@ action daidalos.touch_sounds write "Puts the sounds of touches into the project'
 
 action daidalos.version read "The release this engine is."
   returns text string "The command's JSON answer"
+
+action daidalos.voice_sing read "Sings notes with syllables -> wav and word times."
+  arg notes string required "[[pitch, beats, syllable], ...]; 'r' rests, '/...' gives SAMPA sounds (a JSON array)"
+  arg tempo string optional "beats per minute (a decimal number)"
+  arg out string required "wav to write"
+  arg voice string optional "default 1961 robot speaker gibber, or an object like aulos/voices/*.json"
+  arg lang string optional "de or en (default en)"
+  arg lips bool optional "also the sounds with their times and the mouth curve"
+  arg project string optional "out is relative to it"
+  returns text string "The command's JSON answer"
+
+action daidalos.voice_speak read "Speaks a text with the built in synthesizer -> wav and word times."
+  arg text string required "what to say"
+  arg out string required "wav to write"
+  arg voice string optional "default 1961 robot speaker gibber, or an object like aulos/voices/*.json"
+  arg lang string optional "de or en (default en)"
+  arg lips bool optional "also the sounds with their times and the mouth curve"
+  arg project string optional "out is relative to it"
+  returns text string "The command's JSON answer"

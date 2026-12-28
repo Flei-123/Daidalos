@@ -1,41 +1,11 @@
 // The `audio` global of behaviours, see include/dai_script_audio.h.
-#include "dai_script.h"
-#include "dai_script_internal.hpp"
+#include "dai_script_audio_options.hpp"
 
 #include <cmath>
 #include <cstring>
-#include <string>
 
+namespace daiscript {
 namespace {
-
-const double NO_NODE = -1.0;
-
-dai_script *bound(JSContext *ctx) {
-    dai_script *s = self_of(ctx);
-    return s->has_audio ? s : nullptr;
-}
-
-bool has_value(JSContext *ctx, JSValueConst object, const char *key, JSValue *out) {
-    *out = JS_GetPropertyStr(ctx, object, key);
-    if (!JS_IsUndefined(*out) && !JS_IsNull(*out)) return true;
-    JS_FreeValue(ctx, *out);
-    return false;
-}
-
-void read_vec3(JSContext *ctx, JSValueConst array, double *xyz) {
-    for (uint32_t i = 0; i < 3; ++i) {
-        JSValue v = JS_GetPropertyUint32(ctx, array, i);
-        xyz[i] = num(ctx, v);
-        JS_FreeValue(ctx, v);
-    }
-}
-
-// The options of one start, with the strings it points into.
-struct SoundRequest {
-    dai_script_sound sound{ nullptr, 1.0, 1.0, nullptr, nullptr, nullptr, NO_NODE };
-    double pos[3] = { 0, 0, 0 };
-    std::string bus, group, value;
-};
 
 // {surface: "snow"}: one switch per start.
 bool read_switch(JSContext *ctx, JSValueConst object, SoundRequest *r) {
@@ -58,6 +28,16 @@ bool read_switch(JSContext *ctx, JSValueConst object, SoundRequest *r) {
     return count == 1;
 }
 
+}  // namespace
+
+void read_vec3(JSContext *ctx, JSValueConst array, double *xyz) {
+    for (uint32_t i = 0; i < 3; ++i) {
+        JSValue v = JS_GetPropertyUint32(ctx, array, i);
+        xyz[i] = num(ctx, v);
+        JS_FreeValue(ctx, v);
+    }
+}
+
 bool read_option(JSContext *ctx, const char *key, JSValueConst v, SoundRequest *r) {
     if (!std::strcmp(key, "volume")) r->sound.volume = num(ctx, v, 1.0);
     else if (!std::strcmp(key, "pitch")) r->sound.pitch = num(ctx, v, 1.0);
@@ -67,6 +47,25 @@ bool read_option(JSContext *ctx, const char *key, JSValueConst v, SoundRequest *
     else if (!std::strcmp(key, "switch")) return read_switch(ctx, v, r);
     else return false;
     return true;
+}
+
+}  // namespace daiscript
+
+namespace {
+
+using daiscript::NO_NODE;
+using daiscript::SoundRequest;
+
+dai_script *bound(JSContext *ctx) {
+    dai_script *s = self_of(ctx);
+    return s->has_audio ? s : nullptr;
+}
+
+bool has_value(JSContext *ctx, JSValueConst object, const char *key, JSValue *out) {
+    *out = JS_GetPropertyStr(ctx, object, key);
+    if (!JS_IsUndefined(*out) && !JS_IsNull(*out)) return true;
+    JS_FreeValue(ctx, *out);
+    return false;
 }
 
 // Fills the request from an options object; false with a thrown TypeError.

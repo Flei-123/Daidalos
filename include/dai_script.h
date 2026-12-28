@@ -275,6 +275,9 @@ DAI_API void dai_script_bind_gui(dai_script *s, const dai_script_gui_host *host)
 #include "dai_script_audio.h"
 DAI_API void dai_script_bind_audio(dai_script *s, const dai_script_audio_host *host);
 
+#include "dai_script_voice.h"
+DAI_API void dai_script_bind_voice(dai_script *s, const dai_script_voice_host *host);
+
 /* The look of the picture from a behaviour, as the global `fx`.
  *
  *   fx.set({ vignette: 0.35, grain: 0.04, aberration: 0.002, scanlines: 0.1 })

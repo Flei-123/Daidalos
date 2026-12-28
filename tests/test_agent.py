@@ -37,6 +37,7 @@ from agent_texts import text_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_vehicle import vehicle_checks
+from agent_voice import voice_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
@@ -399,6 +400,7 @@ def main():
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)
         sound_event_checks(dai, check, tmp)
+        voice_checks(dai, check, tmp)
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))

@@ -21,11 +21,15 @@ bool sounds() {
 
 bool has_mixer() { return state().audio && state().feel.sound; }
 
-void record(const char *kind, const std::string &name, const std::string &detail, double value) {
+}  // namespace
+
+void record_sound_event(const char *kind, const std::string &name, const std::string &detail, double value) {
     State &g = state();
     if (g.options.record_events)
         g.events.push_back(Event{ run_tick(), kind, name, detail, (float)value });
 }
+
+namespace {
 
 // A parsed bank says nothing about sound coming out: a closed device or a
 // misspelled event looks identical otherwise. One line each, once.
@@ -49,7 +53,7 @@ double host_play(const char *event, const dai_script_sound *sound, void *) {
     // "@key": the string table of the language names the sound, so a spoken line has one per tongue.
     char named[sizeof(dai_audio_event::name)] = { 0 };
     if (*event == '@') event = dai_strings_resolve(g.strings, event, named, sizeof(named));
-    record("audio", event, sound->switch_value ? sound->switch_value : "", sound->volume);
+    record_sound_event("audio", event, sound->switch_value ? sound->switch_value : "", sound->volume);
     if (!sounds()) return 0;
     dai_audio_event ev{};
     std::snprintf(ev.name, sizeof(ev.name), "%s", event);
@@ -87,12 +91,12 @@ void host_intensity(double value, void *) {
 }
 
 double host_stinger(const char *name, void *) {
-    record("music", name, "stinger", 1.0);
+    record_sound_event("music", name, "stinger", 1.0);
     return sounds() ? dai_audio_music_stinger(state().audio, name) : 0;
 }
 
 void host_music_stop(double fade_seconds, void *) {
-    record("music", state().music_name, "stop", fade_seconds);
+    record_sound_event("music", state().music_name, "stop", fade_seconds);
     if (has_mixer()) dai_audio_music_stop(state().audio, (float)fade_seconds);
 }
 
@@ -169,7 +173,7 @@ const dai_script_audio_host *audio_host() { return &g_audio_host; }
 
 double start_music(const char *name, double intensity) {
     State &g = state();
-    record("music", name, "start", intensity);
+    record_sound_event("music", name, "start", intensity);
     if (!has_mixer()) return 0;
     if (!dai_audio_music_start(g.audio, name, (float)intensity)) {
         log("audio: music '%s' did not start - no such set in the bank", name);
@@ -185,10 +189,14 @@ void record_music_changes() {
         std::string layers;
         for (uint32_t i = 0; i < 8; ++i)
             if (change.layers >> i & 1u) layers += (layers.empty() ? "" : "+") + std::to_string(i);
-        record("music", state().music_name,
+        record_sound_event("music", state().music_name,
                "bar " + std::to_string(change.bar) + " layers " + (layers.empty() ? "none" : layers),
                change.intensity);
     }
+}
+
+double play_sound(const char *event, const dai_script_sound &sound) {
+    return host_play(event, &sound, nullptr);
 }
 
 void play_at(const char *event, const double *pos, double volume, double pitch) {

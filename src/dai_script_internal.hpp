@@ -29,6 +29,8 @@ struct dai_script {
     int has_editor = 0;
     dai_script_audio_host audio{};
     int has_audio = 0;
+    dai_script_voice_host voice{};
+    int has_voice = 0;
     dai_script_fx_host fx{};
     int has_fx = 0;
     dai_script_include_host inc{};

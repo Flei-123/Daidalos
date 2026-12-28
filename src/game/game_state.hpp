@@ -21,6 +21,7 @@
 #include "dai_scene.h"
 #include "dai_script.h"
 #include "dai_strings.h"
+#include "voice_lines.hpp"
 #include "dai_ui.h"
 #include "dai_vfs.h"
 
@@ -233,6 +234,7 @@ struct State {
     std::vector<RunningScript> scripts;
 
     dai_audio_backend *audio = nullptr;
+    VoiceLines voices;                  // synthesised lines, see game_voice.cpp
     bool audio_reported_ok = false, audio_reported_bad = false;
     std::string music_name;             // the set audio.music() started
     double audio_frames_due = 0;        // headless mixing, see game_audio.cpp
@@ -304,13 +306,17 @@ const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
 const dai_script_gui_host *gui_host();
 const dai_script_audio_host *audio_host();
+const dai_script_voice_host *voice_host();
 double start_music(const char *name, double intensity);     // 0 = no such set
+void record_sound_event(const char *kind, const std::string &name, const std::string &detail, double value);
 void record_music_changes();                                // bar lines into the event log
 // game_sound_scene.cpp: nodes, walls and reverb zones
 void track_sound(uint32_t handle, dai_vec3 position, dai_node follow);
 void update_sound_scene(double dt);
 void clear_sound_scene();
 // audio.play() of a behaviour, for the engine's own sounds.
+// Starts an event as audio.play does (follow, walls, record).
+double play_sound(const char *event, const dai_script_sound &sound);
 void play_at(const char *event, const double *pos, double volume, double pitch);
 const dai_script_fx_host *fx_host();
 const dai_script_game_host *game_host();
