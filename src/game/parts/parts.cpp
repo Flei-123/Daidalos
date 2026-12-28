@@ -18,6 +18,7 @@ const float VOICE_FADE = 0.2f;
 
 bool watched_from(dai_vec3 *at) {
     State &g = state();
+    if (g.run.goal.player == DAI_INVALID_NODE) node_camera();     // finds the camera node, also headless
     const dai_node eye = g.run.goal.player != DAI_INVALID_NODE ? g.run.goal.player : g.camera;
     return eye != DAI_INVALID_NODE && live_transform(eye, at, nullptr);
 }
