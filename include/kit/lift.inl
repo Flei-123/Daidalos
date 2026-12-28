@@ -101,8 +101,8 @@ R"JS(
     }
 
     // Call in moveFloors() on the node of the cabin floor. floors: [{name, y, button, doors}],
-    // buttons: [{node, floor}] inside, doors: [{node, slide}] of the cabin. powered: false
-    // cuts the power. Answers {floor, target, y, speed, open, stopped}.
+    // buttons: [{node, floor}] inside, doors: [{node, slide}] of the cabin. A cabin node on
+    // the power grid (docs/POWER.md) stops without power, as does powered: false. Answers {floor, target, y, speed, open, stopped}.
     kit.lift = function (n, opts) {
         var o = kit.options(opts, { floors: [], start: 0, speed: 3, accel: 1.2, buttons: [], stop: null,
                                     doors: [], display: [], doorSeconds: 1.2, powered: true,
@@ -114,6 +114,7 @@ R"JS(
             if (asked.floor !== undefined) lift.target = asked.floor;
             if (asked.stopped !== undefined) lift.stopped = asked.stopped;
         }
+        o.powered = o.powered && kit.powered(n);
         buttons(n, lift, o);
         move(n, lift, o);
         passing(lift, o);

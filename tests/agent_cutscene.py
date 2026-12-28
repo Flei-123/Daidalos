@@ -14,6 +14,7 @@ import scene as arrival                                                        #
 SHOT = {"width": 480, "height": 270}
 HZ, LENGTH = 60, 40 * 60
 MOST_METRES, MOST_DEGREES = 0.001, 0.1
+LINES = ("We are docking. Watch your step.", "There it is.", "That was a long way up.")
 
 
 def value(dai, code):
@@ -51,12 +52,10 @@ def brightness(dai, png_samples, path):
     return sum(sum(p[:3]) / 3 for p in pixels) / len(pixels)
 
 
-def caption_box(png_samples, path):
-    """Whether the dark ground of a caption is at the right end of where the
-    dock line stands; deck and sea are much lighter there."""
-    width, _, pixels = png_samples(path)
-    x, y = 412, 208
-    return sum(pixels[y // 4 * (width // 4) + x // 4][:3]) / 3 < 100
+def captioned_now(dai):
+    """Whether a line of the sequence is on the screen (docs/UI.md, ui.dump)."""
+    found = dai.ok("ui.dump", **SHOT)["elements"]
+    return any(e.get("text") in LINES for e in found)
 
 
 def cutscene_checks(dai, check, out_dir, png_samples):
@@ -80,9 +79,8 @@ def cutscene_checks(dai, check, out_dir, png_samples):
     captioned = {}
     for seconds, name in ((15, "dock"), (25, "stairs"), (37, "down")):
         step_to(seconds * HZ)
-        path = os.path.join(out_dir, name + ".png")
-        dai.ok("render.shot", out=path, **SHOT)
-        captioned[name] = caption_box(png_samples, path)
+        dai.ok("render.shot", out=os.path.join(out_dir, name + ".png"), **SHOT)
+        captioned[name] = captioned_now(dai)
     check(captioned["dock"], "a line of the sequence is written below")
     check(not captioned["stairs"], "and gone once its time is over")
     watched = handover_checks(dai, check, step_to, where)

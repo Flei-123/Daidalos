@@ -27,8 +27,9 @@ function moveFloors() {
         speed: 6, accel: 1.5, powered: kit.flag("lift-power") });
 }
 ```
-`y` is the height of the node the script is on. `powered: false` brakes it and
-kills the buttons. From other behaviours: `kit.liftCall(node, floor)`,
+`y` is the height of the node the script is on. A lift fed by the power grid
+(`power.from`, `power.load`, docs/POWER.md) asks `kit.powered` itself; `powered: false`
+cuts it too. Without power it brakes and the buttons are dead. From other behaviours: `kit.liftCall(node, floor)`,
 `kit.liftStop(node, on)`. Cabin walls can be children of that node.
 
 ## Gangway and stairs
