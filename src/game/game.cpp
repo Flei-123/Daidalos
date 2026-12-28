@@ -20,14 +20,6 @@ State g_state;
 const uint32_t MAX_CONTACTS_PER_TICK = 256;
 const int SKIP_TICKS_PER_FRAME = 30;
 
-std::string pick_save_dir(const Options &o) {
-    if (!o.save_dir.empty()) return o.save_dir;
-    const char *env = std::getenv("DAI_SAVE_DIR");
-    if (env && *env) return env;
-    if (!o.project_dir.empty()) return o.project_dir + "/saves";
-    return "saves";
-}
-
 void read_boot_config() {
     State &g = state();
     g.boot = dai_boot_config_default();
@@ -222,11 +214,11 @@ bool start(const Options &options, std::string *error) {
     stop();
     State &g = state();
     g.options = options;
-    g.save_dir = pick_save_dir(options);
+    read_boot_config();
+    g.save_dir = pick_save_dir(options, g.boot.title);
     log("save dir: %s", g.save_dir.c_str());
     parse_feel(options.feel);
     g.store_origin = read_store(g.save_dir);
-    read_boot_config();
     // Before the world, so a script that plays in init() already has a backend.
     open_audio();
     load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
