@@ -93,7 +93,7 @@ menu writes during a pause is not part of a replay.
 |---|---|
 | `game.pause(on)`, `game.paused()`, `game.pauseAsked()` | stand still and go on; `pauseAsked` once after the window lost the player |
 | `game.quit()` | ends the shipped game |
-| `game.keep(slot)`, `game.recall(slot)`, `game.forget()` | the run (items, flags, checkpoint) as one value of `store` |
+| `game.keep(slot)`, `game.recall(slot)`, `game.forget()` | the run (items, flags, checkpoint) as one value of `store`; after `forget` load the scene again (`game.changeScene`), its behaviours remember what they announced |
 | `game.language(code)`, `game.volume("all"\|"music"\|"effects", gain)`, `game.fullscreen(on)` | what a menu changes |
 | `kit.loadSettings(defaults)`, `kit.choose(name, value)`, `kit.setting(name, fallback)` | the player's choices, kept on the disk |
 

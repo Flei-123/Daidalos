@@ -506,6 +506,7 @@ struct dai_renderer {
     char err[256] = {0};
     bool lost = false;              // the device, for good: rhi_vulkan_lost.cpp
     PFN_vkCmdSetCheckpointNV set_checkpoint = nullptr;      // only with DAI_GPU_TRACE
+    bool light_held = false;    // dai_render_hold_light
     double last_ms = 0.0;
     uint32_t last_draws = 0;
     bool have_frame = false;

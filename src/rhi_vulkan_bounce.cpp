@@ -137,7 +137,7 @@ uint32_t vk_bounce_prepare(dai_renderer *r, bool rays_ready) {
 
 void vk_bounce_record(dai_renderer *r) {
     dai_bounce *b = r->bounce;
-    if (!b || !b->bound || r->side_view || (b->still && !b->settle)) return;
+    if (!b || !b->bound || r->side_view || ((b->still || r->light_held) && !b->settle)) return;
     const ProbeLevel &level = probe_level(r->active.bounce == DAI_BOUNCE_HIGH);
     if (b->settle) settle(r, level);
     else advance(r, level);
@@ -152,6 +152,10 @@ void vk_bounce_uniforms(const dai_renderer *r, FrameUBO *u) {
     }
     u->probe_origin[3] = 1.0f;
     u->probe_scale[3] = b->grid.spacing;
+}
+
+extern "C" void dai_render_hold_light(dai_renderer *r, int hold) {
+    if (r) r->light_held = hold != 0;
 }
 
 void vk_bounce_still(dai_renderer *r, bool still) {

@@ -225,6 +225,16 @@ void test_still(dai_renderer *r, const Room &room) {
     CHECK(draw(r, room, true) == first, "the picture depends on what came before");
 }
 
+void test_held(dai_renderer *r, const Room &room) {
+    std::printf("[7] a paused world\n");
+    set_effects(r, ON);
+    follow(r, room);
+    dai_render_hold_light(r, 1);
+    const Picture first = draw(r, room, false);
+    for (int i = 0; i < 4; ++i) CHECK(draw(r, room, false) == first, "held light flickers in picture %d", i + 1);
+    dai_render_hold_light(r, 0);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -240,6 +250,7 @@ int main(int argc, char **argv) {
     test_lamp(r, room);
     test_wall(r, room, matt);
     test_still(r, room);
+    test_held(r, room);
     dai_render_destroy(r);
     std::printf("%s: %d checks, %d failures\n", g_fail ? "FAIL" : "ok", g_pass + g_fail, g_fail);
     return g_fail ? 1 : 0;

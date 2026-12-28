@@ -63,13 +63,12 @@ R"JS(
 
     function hasSave(o) { return !!o.slot && typeof store !== "undefined" && store.get(o.slot) !== null; }
 
-    // The world behind the title has not been touched yet: without a save there is nothing to reload.
+    // Always loads the scene anew, also the one behind the title: forget() empties what its behaviours
+    // have announced, and they remember having announced it.
     function begin(o) {
-        var fresh = !hasSave(o) && game.scene() === o.start;
         game.forget();
         kit.loadSettings(o.defaults);      // they were in the run too
         kit.share(BEGUN, true);
-        if (fresh) return close();
         page = "";
         game.changeScene(o.start);
     }

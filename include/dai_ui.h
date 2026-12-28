@@ -87,7 +87,8 @@ typedef enum dai_ui_cursor {
     DAI_CURSOR_SIZE_NS,
     DAI_CURSOR_SIZE_NWSE,   /* bottom right / top left corner        */
     DAI_CURSOR_SIZE_NESW,
-    DAI_CURSOR_HAND
+    DAI_CURSOR_HAND,
+    DAI_CURSOR_NONE         /* hidden while over the window            */
 } dai_ui_cursor_kind;
 
 DAI_API int dai_ui_cursor(const dai_ui *ui);
@@ -156,6 +157,11 @@ DAI_API dai_ui_style *dai_ui_style_of(dai_ui *ui);
 
 /* Frame lifecycle. Everything between begin and end describes this frame. */
 DAI_API void dai_ui_begin(dai_ui *ui, float width, float height, const dai_ui_input *in);
+/* Glyphs rasterised at the size they are shown at. dai_ui_text_scaled asks for
+ * the UI font at `scale` times its own height (logical units, rasterised for the
+ * display scale); 0 = none, the UI stretches its own atlas. */
+typedef int (*dai_ui_font_source)(void *user, float scale, dai_font **font, dai_texture *texture);
+DAI_API void  dai_ui_font_source_set(dai_ui *ui, dai_ui_font_source source, void *user);
 /* Display scale. The UI keeps laying itself out in LOGICAL pixels - the host
  * feeds it a logical size and a logical pointer - and the vertex list that
  * comes out is multiplied by this on the way to the renderer. 1.25 on a 125%

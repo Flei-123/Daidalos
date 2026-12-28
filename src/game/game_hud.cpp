@@ -3,11 +3,15 @@
 #include "screen_views.hpp"
 #include "dai_hud.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
 namespace daigame {
 namespace {
+
+// Sizes of a game are meant for a picture this high; on a taller one they grow with it.
+float growth_at(float height) { return std::max(1.0f, height / 1080.0f); }
 
 static const char *hud_resolve(const char *text, void *) {
     static char buf[256];
@@ -151,6 +155,10 @@ UiPicture lay_out_ui(dai_node screen, float w, float h) {
     State &g = state();
     if (!g.ui || !g.renderer || !g.doc) return UiPicture();
     const dai_ui_input nobody{};      // no pointer, no keys: a HUD is drawn, not operated
+    const float grown = screen == DAI_INVALID_NODE ? growth_at(h) : 1.0f;
+    w /= grown;
+    h /= grown;
+    dai_ui_scale_set(g.ui, grown);
     dai_ui_begin(g.ui, w, h, &nobody);
     if (screen == DAI_INVALID_NODE) {
         g.gui_w = w; g.gui_h = h;
@@ -170,8 +178,8 @@ void draw_ui(const UiPicture &ui) {
 }
 
 void set_picture_size(int w, int h) {
-    state().gui_w = (float)w;
-    state().gui_h = (float)h;
+    state().gui_w = (float)w / growth_at((float)h);
+    state().gui_h = (float)h / growth_at((float)h);
 }
 
 const dai_script_gui_host *gui_host() { return &g_gui_host; }

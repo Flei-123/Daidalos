@@ -7,22 +7,6 @@
 namespace daigame {
 namespace {
 
-// A system font; one that fails to load costs the labels, not the game.
-void load_font(dai_renderer *r) {
-    State &g = state();
-    char err[256] = { 0 };
-    g.font = dai_font_load_ui(16.0f, err, sizeof(err));
-    if (!g.font) {
-        log("no UI font (%s) - text components will not draw", err);
-        return;
-    }
-    uint32_t w = 0, h = 0;
-    const uint8_t *atlas = dai_font_atlas(g.font, &w, &h);
-    std::vector<uint8_t> rgba((size_t)w * h * 4, 255);
-    for (size_t i = 0; i < (size_t)w * h; ++i) rgba[i * 4 + 3] = atlas[i];
-    g.ui = dai_ui_create(g.font, dai_render_texture_create(r, rgba.data(), w, h, 0));
-}
-
 double since_ms(std::chrono::high_resolution_clock::time_point *mark) {
     const auto now = std::chrono::high_resolution_clock::now();
     const double ms = std::chrono::duration<double, std::milli>(now - *mark).count();
@@ -48,7 +32,7 @@ bool open_renderer(std::string *error) {
     dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     dai_render_clear_color(g.renderer, 0.05f, 0.06f, 0.08f);
     dai_render_sky(g.renderer, 1);
-    load_font(g.renderer);
+    open_ui_font(g.renderer);
     load_strings(g.boot.language);
     return true;
 }
@@ -62,12 +46,9 @@ void close_renderer() {
     release_glows();
     release_made_shapes();
     release_assets();
-    if (g.ui) dai_ui_destroy(g.ui);
-    if (g.font) dai_font_free(g.font);
+    close_ui_font();
     if (g.strings) dai_strings_destroy(g.strings);
     if (g.renderer) dai_render_destroy(g.renderer);
-    g.ui = nullptr;
-    g.font = nullptr;
     g.strings = nullptr;
     g.renderer = nullptr;
 }
@@ -107,6 +88,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     draw_particles(shaken, alpha);
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
+    dai_render_hold_light(g.renderer, g.run.paused);
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);

@@ -106,6 +106,7 @@ void step();
 
 // A game that defines paused() has a menu of its own: escape and leaving are its business.
 bool has_menu();
+bool paused();              // the menu is open, no tick passes
 bool quit_asked();          // game.quit() was called
 void ask_to_pause();        // the window lost the player: kit.gameMenu opens
 

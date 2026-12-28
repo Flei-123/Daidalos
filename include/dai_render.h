@@ -937,6 +937,10 @@ DAI_API const char *dai_render_last_error(dai_renderer *r);
  * renderer. dai_render_last_error() says why. */
 DAI_API int         dai_render_lost(dai_renderer *r);
 
+/* While the world stands still (a pause): light bounced live keeps what it has.
+ * New rays could only add their noise, which a still picture shows as flicker. */
+DAI_API void        dai_render_hold_light(dai_renderer *r, int hold);
+
 #ifdef __cplusplus
 }
 #endif

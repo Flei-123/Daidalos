@@ -10,6 +10,9 @@ function paused() { kit.gameMenu(MENU); }
 """
 
 
+THING = "function frame() { kit.usable(self, {}); }\n"     # runs behind the title too, like a key
+
+
 def write_texts(project):
     folder = os.path.join(project, "assets", "Strings")
     os.makedirs(folder, exist_ok=True)
@@ -25,12 +28,17 @@ def build(dai, project):
            motion="static", color=[0.4, 0.5, 0.4])
     dai.ok("scene.add", project=project, name="Hero", size=[1, 1, 1], position=[0, 0.5, 0],
            motion="dynamic", color=[0.9, 0.3, 0.2])
+    dai.ok("scene.add", project=project, name="Thing", size=[0.2, 0.2, 0.2], position=[3, 0.5, 0],
+           motion="static", color=[0.9, 0.8, 0.1])
     dai.ok("sim.start", project=project, menu=True)
     scene = dai.ok("script.eval", code="game.scene()")["value"]
     dai.ok("sim.stop")
     with open(os.path.join(project, "assets", "hero.js"), "w") as f:
         f.write(HERO % scene)
+    with open(os.path.join(project, "assets", "thing.js"), "w") as f:
+        f.write(THING)
     dai.ok("scene.set", project=project, node="Hero", props={"script": "hero.js"})
+    dai.ok("scene.set", project=project, node="Thing", props={"script": "thing.js"})
 
 
 def press(dai, *keys):
@@ -63,6 +71,8 @@ def title_then_play(dai, check):
     press(dai, "enter")                     # New game
     check(moved(dai, "w") > 0.5, "New game starts the walking")
     check(dai.ok("script.eval", code="game.scene()")["value"], "the run knows its scene after New game")
+    usable = dai.ok("script.eval", code="Object.keys(kit.usables()).length")["value"]
+    check(usable == 1, "things stay usable after New game: %s" % usable)
 
 
 def pause_and_settings(dai, check):

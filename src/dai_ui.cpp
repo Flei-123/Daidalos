@@ -92,6 +92,8 @@ struct dai_ui {
     uint64_t scroll_drag_id = 0;   // the bar the pointer is holding
     float    scroll_grab = 0.0f;
     float out_scale = 1.0f;   // logical -> real pixels, applied at the very end
+    dai_ui_font_source font_source = nullptr;
+    void *font_source_user = nullptr;
     // How far the content of each region reached LAST frame. The wheel needs
     // it before the content is laid out; without it a region can only find
     // out it should not have scrolled after it already has.
@@ -851,26 +853,46 @@ void dai_ui_text(dai_ui *ui, float x, float y, const char *utf8, uint32_t color)
 // factors (a 24 px label from a 13 px atlas) are visually fine; the fix for
 // the day someone wants a 96 px title is a second atlas, not a different
 // magnification filter.
-void dai_ui_text_scaled(dai_ui *ui, float x, float y, const char *utf8,
-                        uint32_t color, float scale) {
-    if (!ui || !ui->font || !utf8) return;
-    if (!(scale > 0.0f)) scale = 1.0f;
-    if (scale > 0.999f && scale < 1.001f) { dai_ui_text(ui, x, y, utf8, color); return; }
-    float pen_x = x, pen_y = y + dai_font_ascent(ui->font) * scale;
+static void glyphs_at(dai_ui *ui, const dai_font *font, dai_texture texture, float x, float y,
+                      const char *utf8, uint32_t color, float scale) {
+    float pen_x = x, pen_y = y + dai_font_ascent(font) * scale;
     uint32_t off = 0;
     for (;;) {
         uint32_t cp = dai_utf8_next(utf8, &off);
         if (!cp) break;
-        if (cp == '\n') { pen_x = x; pen_y += dai_font_line_height(ui->font) * scale; continue; }
-        const dai_glyph *g = dai_font_glyph(ui->font, cp);
+        if (cp == '\n') { pen_x = x; pen_y += dai_font_line_height(font) * scale; continue; }
+        const dai_glyph *g = dai_font_glyph(font, cp);
         if (!g) continue;
         if (g->x1 > g->x0)
-            ui->quad(ui->font_tex,
+            ui->quad(texture,
                      pen_x + g->x0 * scale, pen_y + g->y0 * scale,
                      pen_x + g->x1 * scale, pen_y + g->y1 * scale,
                      g->u0, g->v0, g->u1, g->v1, color);
         pen_x += g->advance * scale;
     }
+}
+
+void dai_ui_text_scaled(dai_ui *ui, float x, float y, const char *utf8,
+                        uint32_t color, float scale) {
+    if (!ui || !ui->font || !utf8) return;
+    if (!(scale > 0.0f)) scale = 1.0f;
+    const bool plain = scale > 0.999f && scale < 1.001f;
+    if (plain && ui->out_scale == 1.0f) { dai_ui_text(ui, x, y, utf8, color); return; }
+    dai_font *sized = nullptr;
+    dai_texture texture{};
+    if (ui->font_source && ui->font_source(ui->font_source_user, scale, &sized, &texture)) {
+        // on a whole real pixel, or the filter smears every edge over two
+        const float s = ui->out_scale;
+        glyphs_at(ui, sized, texture, std::floor(x * s + 0.5f) / s, std::floor(y * s + 0.5f) / s, utf8, color, 1.0f);
+        return;
+    }
+    glyphs_at(ui, ui->font, ui->font_tex, x, y, utf8, color, scale);
+}
+
+void dai_ui_font_source_set(dai_ui *ui, dai_ui_font_source source, void *user) {
+    if (!ui) return;
+    ui->font_source = source;
+    ui->font_source_user = user;
 }
 
 namespace dai {

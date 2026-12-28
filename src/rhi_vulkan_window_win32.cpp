@@ -13,6 +13,7 @@
 // hardware as the remaining step.
 
 #include "rhi_vulkan_present.hpp"
+#include "dai_ui.h"            // DAI_CURSOR_NONE
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -199,7 +200,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SETCURSOR:
         // Only inside the client area: the frame's own resize cursors are the
         // window manager's business.
-        if (LOWORD(lp) == HTCLIENT && w->cursor) { SetCursor(w->cursor); return TRUE; }
+        if (LOWORD(lp) == HTCLIENT && (w->cursor || w->cursor_id == DAI_CURSOR_NONE)) { SetCursor(w->cursor); return TRUE; }
         break;
     case WM_MOUSEMOVE: {
         int mx = (int)(short)LOWORD(lp), my = (int)(short)HIWORD(lp);
@@ -562,8 +563,14 @@ int dai_window_mouse(dai_window *w, int *x, int *y, uint32_t *buttons) {
 
 void dai_window_cursor(dai_window *w, int cursor) {
     if (!w) return;
-    if (cursor < 0 || cursor > 6) cursor = 0;
+    if (cursor < 0 || cursor > DAI_CURSOR_NONE) cursor = 0;
     if (cursor == w->cursor_id) return;
+    if (cursor == DAI_CURSOR_NONE) {
+        w->cursor = nullptr;
+        w->cursor_id = cursor;
+        SetCursor(nullptr);
+        return;
+    }
     static const LPCWSTR SHAPE[7] = {
         (LPCWSTR)IDC_ARROW, (LPCWSTR)IDC_IBEAM, (LPCWSTR)IDC_SIZEWE, (LPCWSTR)IDC_SIZENS,
         (LPCWSTR)IDC_SIZENWSE, (LPCWSTR)IDC_SIZENESW, (LPCWSTR)IDC_HAND

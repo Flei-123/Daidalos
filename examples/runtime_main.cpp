@@ -18,6 +18,7 @@
 // EVERY READ GOES THROUGH THE VFS. Not one fopen on a project path: in the
 // export there is no project directory to open.
 
+#include "dai_ui.h"
 #include "game.hpp"
 #include "wav_file.hpp"
 
@@ -204,10 +205,22 @@ bool handle_escape(dai_window *win, bool *was_down) {
     return true;
 }
 
-// A game with a menu of its own (paused() in a behaviour) keeps the mouse. Whoever leaves the window
-// finds the menu open, and any click into the picture takes the mouse again.
-void keep_mouse(dai_window *win) {
+// A game with a menu of its own (paused() in a behaviour) keeps the mouse while it is played. In the menu the
+// pointer is free to leave the window; the menu draws its own one over the picture. Whoever leaves the window
+// while playing finds the menu open, and any click into the picture takes the mouse again.
+void keep_mouse(dai_window *win, bool *was_paused) {
+    const bool paused = daigame::paused(), resumed = *was_paused && !paused;
+    *was_paused = paused;
+    dai_window_cursor(win, paused ? DAI_CURSOR_NONE : DAI_CURSOR_ARROW);
+    if (paused) {
+        dai_window_mouse_capture(win, 0);
+        return;
+    }
     if (dai_window_mouse_captured(win)) return;
+    if (resumed) {
+        dai_window_mouse_capture(win, 1);
+        return;
+    }
     daigame::ask_to_pause();
     uint32_t buttons = 0;
     dai_window_mouse(win, nullptr, nullptr, &buttons);
@@ -219,7 +232,7 @@ void run_window(dai_window *win) {
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
     int profiled = 0;
     double worst = 0;
-    bool escape_was_down = false;
+    bool escape_was_down = false, was_paused = false;
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
@@ -229,7 +242,7 @@ void run_window(dai_window *win) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         if (dt > 0.25) dt = 0.25;          // a dragged window is not a jump
-        if (daigame::has_menu()) keep_mouse(win);
+        if (daigame::has_menu()) keep_mouse(win, &was_paused);
         else if (!handle_escape(win, &escape_was_down)) break;
         if (daigame::quit_asked()) break;
 

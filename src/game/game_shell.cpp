@@ -91,6 +91,8 @@ CallTable shell_calls() {
 bool quit_asked() { return state().quit_asked; }
 void ask_to_pause() { if (has_menu()) state().run.pause_asked = true; }
 
+bool paused() { return state().run.paused; }
+
 bool has_menu() {
     for (const RunningScript &r : state().scripts)
         if (dai_script_defines(r.script, "paused")) return true;

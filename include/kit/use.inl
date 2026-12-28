@@ -98,13 +98,15 @@ R"JS(
         return !locked;
     }
 
-    var TEXT = 24, BAR = 200;
+    var TEXT = 24, BAR = 200, PLATE = 8;
     function draw(o, spec, locked, progress) {
         var screen = gui.size(), y = screen[1] * 0.72;
         // Apart, because "@key" stands for words only at the start of a text.
         var button = locked ? "" : "[" + o.key.toUpperCase() + "] ";
         var words = locked ? spec.locked || "Locked: needs " + kit.missing(spec).join(", ") : spec.text;
         var before = button ? gui.textWidth(button, TEXT) : 0, x = (screen[0] - before - gui.textWidth(words, TEXT)) / 2;
+        // on a plate: white words are lost against snow or a lit wall
+        gui.rect(x - PLATE, y - PLATE, before + gui.textWidth(words, TEXT) + 2 * PLATE, TEXT * 1.2 + 2 * PLATE, 0x90101010);
         if (button) gui.text(x, y, button, TEXT);
         gui.text(x + before, y, words, TEXT);
         if (progress <= 0) return;

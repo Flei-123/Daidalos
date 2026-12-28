@@ -13,6 +13,7 @@
 // millisecond and buys the entire property above.
 
 #include "rhi_vulkan_present.hpp"
+#include "dai_ui.h"            // DAI_CURSOR_NONE
 #include "dai_font.h"
 
 #include <X11/Xlib.h>
@@ -126,6 +127,18 @@ void xdnd_take_uri_list(dai_window *w, const char *text, size_t n) {
         w->dropped[w->dropped_len] = 0;
         ++w->dropped_count;
     }
+}
+
+// A cursor made of one transparent pixel: X11 has no "hide the pointer", only "use this shape".
+Cursor blank_cursor_of(dai_window *w) {
+    if (!w->blank_cursor) {
+        char none[8] = { 0 };
+        Pixmap pm = XCreateBitmapFromData(w->dpy, w->win, none, 8, 8);
+        XColor black{};
+        w->blank_cursor = XCreatePixmapCursor(w->dpy, pm, pm, &black, &black, 0, 0);
+        XFreePixmap(w->dpy, pm);
+    }
+    return w->blank_cursor;
 }
 
 } // namespace
@@ -539,16 +552,7 @@ int dai_window_mouse_capture(dai_window *w, int on) {
     if (!w || !w->dpy || !w->win) return 0;
     if ((on != 0) == w->captured) return 1;
     if (on) {
-        if (!w->blank_cursor) {
-            // A cursor made of one transparent pixel: X11 has no "hide the
-            // pointer", only "use this shape".
-            char none[8] = { 0 };
-            Pixmap pm = XCreateBitmapFromData(w->dpy, w->win, none, 8, 8);
-            XColor black{};
-            w->blank_cursor = XCreatePixmapCursor(w->dpy, pm, pm, &black, &black, 0, 0);
-            XFreePixmap(w->dpy, pm);
-        }
-        XDefineCursor(w->dpy, w->win, w->blank_cursor);
+        XDefineCursor(w->dpy, w->win, blank_cursor_of(w));
         XGrabPointer(w->dpy, w->win, True,
                      ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
                      GrabModeAsync, GrabModeAsync, w->win, w->blank_cursor, CurrentTime);
@@ -562,6 +566,7 @@ int dai_window_mouse_capture(dai_window *w, int on) {
         XUngrabPointer(w->dpy, CurrentTime);
         XUndefineCursor(w->dpy, w->win);
         w->captured = false;
+        w->cursor_now = -1;                      // the next shape has to be set again
     }
     XFlush(w->dpy);
     return 1;
@@ -611,8 +616,10 @@ int dai_window_double_click(dai_window *w) {
 
 void dai_window_cursor(dai_window *w, int cursor) {
     if (!w || !w->dpy) return;
-    if (cursor < 0 || cursor > 6) cursor = 0;
+    if (cursor < 0 || cursor > DAI_CURSOR_NONE) cursor = 0;
     if (cursor == w->cursor_now) return;          // only talk to X when it changes
+    w->cursor_now = cursor;
+    if (cursor == DAI_CURSOR_NONE) { XDefineCursor(w->dpy, w->win, blank_cursor_of(w)); return; }
     if (!w->cursors[cursor]) {
         // X11 cursor font shapes: XC_left_ptr 68, XC_xterm 152, XC_sb_h_double_arrow
         // 108, XC_sb_v_double_arrow 116, XC_bottom_right_corner 14,
@@ -622,7 +629,6 @@ void dai_window_cursor(dai_window *w, int cursor) {
         w->cursors[cursor] = XCreateFontCursor(w->dpy, SHAPE[cursor]);
     }
     XDefineCursor(w->dpy, w->win, w->cursors[cursor]);
-    w->cursor_now = cursor;
 }
 
 void dai_window_size(dai_window *w, uint32_t *width, uint32_t *height) {

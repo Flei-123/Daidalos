@@ -201,6 +201,8 @@ struct Feel {
     bool shake = true, hitstop = true, particles = true, sound = true;
 };
 
+struct SizedFont { dai_font *font; dai_texture texture; };
+
 struct State {
     Options options;
     dai_boot_config boot{};
@@ -213,6 +215,7 @@ struct State {
 
     dai_renderer *renderer = nullptr;
     std::string render_problem;         // of the last frame, told once
+    std::map<uint64_t, SizedFont> sized_fonts;      // game_fonts.cpp
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
@@ -353,6 +356,8 @@ void record_script_error(const std::string &script, const char *phase,
                          const std::string &message);
 
 bool open_renderer(std::string *error);
+void open_ui_font(dai_renderer *r);     // game_fonts.cpp
+void close_ui_font();
 void close_renderer();
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
