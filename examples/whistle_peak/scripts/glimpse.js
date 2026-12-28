@@ -15,7 +15,7 @@ function init() {
     show(false);
 }
 
-function show(on) { node.setPos(self, [home[0], on ? home[1] : home[1] - AWAY, home[2]]); }
+function show(on) { node.setPos(self, home[0], on ? home[1] : home[1] - AWAY, home[2]); }
 
 function ready() { return !after || (after[0] === "+" ? kit.has(after.slice(1)) : kit.flag(after)); }
 
