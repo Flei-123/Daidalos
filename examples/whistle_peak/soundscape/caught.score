@@ -1,0 +1,15 @@
+title   Whistle Peak, caught
+tempo   60
+key     Dm
+seed    10
+master  lufs=-17 reverb=3.6
+
+inst box  = glockenspiel vol=-9 send=0.7
+inst low  = trombones vol=-8 send=0.4
+inst gong = gong vol=-9 send=0.5
+
+section fall 2 chords="Dm Dm"
+ dyn f>pp
+ gong: gong "X..............." once
+ low:  [d2 a2]:4 | r:4
+ box:  r:1 a5:1 f5:1 e5:1 | d5:4

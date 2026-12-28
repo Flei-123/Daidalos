@@ -59,22 +59,26 @@ function rest() {
     kit.halt(self);
     if (kit.flag("whistle returned")) kit.clip(model, "dance");
     else kit.clip(model, "collapse", { once: true });
-    kit.share("scene-parade", false);
+    kit.share("scene-parade", "off");
 }
 
 function frame() {
     if (kit.flag("whistle given")) return rest();
     if (!awake()) return kit.clip(model, "stand");
-    kit.share("scene-parade", true);
-    if (waits && kit.flag(waits)) return wait();
+    if (waits && kit.flag(waits)) {
+        kit.share("scene-parade", "wait");
+        return wait();
+    }
     follow();
     var e = kit.enemy(self, { target: scene.find("Player"), route: route, speed: speed, chaseSpeed: chase, sight: sight,
                               fov: 90, eyes: 0.8, hearing: 1.1, reach: 1.3, lookTime: 3, searchTime: 7 });
+    kit.share("scene-parade", e.state);
     move(e.state);
     if (e.changed && e.state === "chase") speak("@voice.found");
     else if ((silence -= state.dt) <= 0) speak("@voice." + said++ % LINES);
     if (!e.reached) return;
     fx.flash(0, 0, 0, 1);
     kit.caption("@caught");
+    kit.share("run-caught", true);
     kit.retry();
 }

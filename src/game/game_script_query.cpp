@@ -1,6 +1,7 @@
 // physics.* in behaviours: questions about the world that change nothing.
 #include "game_state.hpp"
 #include "script_calls.hpp"
+#include "touch/touch.hpp"
 
 #include "dai_query.h"
 
@@ -28,7 +29,12 @@ void raycast(const CallArgs &a, std::vector<double> *out) {
                   hit.normal.x, hit.normal.y, hit.normal.z });
 }
 
-const ListCall LISTS[] = { { "raycast", raycast } };
+// values: a node, 0 for the bare world. Answers the index of its touch material.
+void matter(const CallArgs &a, std::vector<double> *out) {
+    out->assign({ (double)matter_of_node((dai_node)(uint32_t)a.at(0)) });
+}
+
+const ListCall LISTS[] = { { "raycast", raycast }, { "matter", matter } };
 
 }  // namespace
 

@@ -136,7 +136,8 @@ struct Wishes {
 Wishes wishes_of(dai_node node) {
     State &g = state();
     dai_node_desc r{};
-    if (node && dai_doc_get(g.doc, node, &r) == DAI_OK)
+    // a terrain node is the ground itself, not a thing with a material of its own
+    if (node && dai_doc_get(g.doc, node, &r) == DAI_OK && !r.terrain)
         return { matter_of(r.touch_material, r.materials, r.name, Matter::WOOD), r.touch_sound, r.touch_effect };
     // the world is the ground: snow where the terrain carries it
     for (dai_node n : all_nodes(g.doc))
@@ -173,6 +174,8 @@ void remember_motion(const Bodies &bodies) {
 }
 
 }  // namespace
+
+Matter matter_of_node(dai_node node) { return wishes_of(node).matter; }
 
 std::vector<Touch> sense_touches() {
     State &g = state();

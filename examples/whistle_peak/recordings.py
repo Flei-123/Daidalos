@@ -30,9 +30,10 @@ def layer(file, at=0.0, start=0.0, length=1.0, gain=0.0, fade=(0.01, 0.15), **mo
                  "attack": fade[0], "release": fade[1]}, **more)
 
 
-def build(place, name, duration, layers, reverb=0.12, peak=-3):
+def build(place, name, duration, layers, reverb=0.12, peak=-3, **more):
+    """`more`: further keys of the recipe (docs/SOUND.md), such as loop, bus and event."""
     recipe = {"duration": duration, "tail": 0.6, "peak": peak, "layers": layers,
-              "fx": [{"type": "reverb", "decay": 1.4, "mix": reverb}]}
+              "fx": [{"type": "reverb", "decay": 1.4, "mix": reverb}], **more}
     place.order("sound.build", project=place.project, name=name, recipe=recipe)
 
 

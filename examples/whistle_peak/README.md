@@ -19,6 +19,7 @@ story away. Play first, read later.**
 - `greybox.py` knows walls, rooms, doors, lamps and televisions; each `place_*.py` puts
   one scene together from them; `scripts/chapter.js` holds the order of the goals.
   Scripts hold no coordinates.
+- `soundscape/` ambience, footsteps and music (its own README); `scripts/mood.js` picks them.
 - `dress_*.py` put the models of `examples/models/park_kit` over the shapes: the shapes turn
   invisible and stay what the visitor bumps into. One file per place: road, street, square,
   theatre, lake, station. `dressing.py` puts one house together from ground floor, upper

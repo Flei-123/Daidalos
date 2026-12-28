@@ -14,6 +14,7 @@ import place_station
 import place_theatre
 import films
 import recordings
+from soundscape import ambience, music, steps
 from greybox import HERE
 from project_builder import RECIPES
 
@@ -66,6 +67,8 @@ def add_sounds(place):
     recordings.spoken_lines(place, os.path.join(HERE, "voice"))
     for name, options in SOUNDS.items():
         place.order("sound.build", project=place.project, name=name, **options)
+    for part in (ambience, steps, music):
+        part.add_sounds(place)
 
 
 def build(out, sounds=True):

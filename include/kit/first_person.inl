@@ -17,10 +17,11 @@ R"JS(
     // Mouse or right stick looks, the rest is kit.walk; C ducks, and so does a low ceiling.
     // opts.camera is the node that sees; eyes and duck are its height above the origin of
     // the body, which should not be higher than a ducked player. Give kit.use the same
-    // camera: { from: camera }. Answers {yaw, pitch, height}.
+    // camera: { from: camera }. steps: "step" plays `step_<material>` of the floor per stride.
+    // Answers {yaw, pitch, height}.
     kit.firstPerson = function (n, opts) {
         var o = kit.options(opts, { camera: null, speed: 3.2, run: 1.7, sneak: 0.45, jump: 0, eyes: 1.1, duck: 0.4,
-                                    sensitivity: 0.0025, maxPitch: 1.4 });
+                                    sensitivity: 0.0025, maxPitch: 1.4, steps: "" });
         var me = heads[+n] || (heads[+n] = { yaw: heading(n), pitch: 0, height: o.eyes });
         o.sensitivity *= kit.setting("mouse", 1);
         me.yaw -= input.mouseDX() * o.sensitivity;

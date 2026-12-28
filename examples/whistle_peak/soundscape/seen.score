@@ -1,0 +1,17 @@
+title   Whistle Peak, seen
+tempo   96
+key     Dm
+seed    9
+master  lufs=-14 reverb=1.8
+
+inst vln   = violins send=0.3
+inst horns = horns send=0.35
+inst timp  = timpani
+inst hit   = anvil vol=-10 send=0.6
+
+section hit 1 chords="Dm"
+ dyn ff>mf
+ vln @trem: [a5 bb5 e6]:2 r:2
+ horns:     [d3 eb3]:2 r:2
+ timp:      d2:1 r:3
+ hit:       anvil "X..............." once
