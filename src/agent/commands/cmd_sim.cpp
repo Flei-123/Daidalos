@@ -21,7 +21,7 @@ Result sim_start(const Args &args) {
     SceneRef ref;
     Result result = resolve_scene(args, &ref);
     if (!result.ok) return result;
-    result = start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"));
+    result = start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"), args.flag("menu", false));
     if (!result.ok) return result;
     Json out = sim_status();
     out.set("scene", ref.scene).set("entities", dai_scene_count(daigame::scene()))

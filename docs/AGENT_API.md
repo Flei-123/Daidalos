@@ -200,6 +200,7 @@ The walkable ground of the running game: size, blocked points, bake time, checks
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 
 ## nav.map
 
@@ -209,6 +210,7 @@ PNG of the walkable ground from above (+x right, +z down): grey by height, red b
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `out*` (string): PNG file to write
 - `from` (any): draw the path from here
 - `to` (any): to here
@@ -222,6 +224,7 @@ Way on foot between two points: complete, or partial up to the nearest point.
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `from*` (any): [x,y,z] or a node name
 - `to*` (any): [x,y,z] or a node name
 
@@ -233,6 +236,7 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `camera` (string): game (default), fit (frames everything) or a node name
 - `eye` (array): [x,y,z] camera position override
 - `target` (array): [x,y,z] look-at override
@@ -280,6 +284,7 @@ Several moments of one run in a single contact sheet (480x270 per picture).
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `out*` (string): PNG file to write
 - `camera` (string): game (default), fit (frames everything) or a node name
 - `eye` (array): [x,y,z] camera position override
@@ -306,6 +311,7 @@ One clean picture (960x540 unless sized), optionally after stepping.
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `out*` (string): PNG file to write
 - `camera` (string): game (default), fit (frames everything) or a node name
 - `eye` (array): [x,y,z] camera position override
@@ -394,6 +400,7 @@ Runs JavaScript in the running game (same API as behaviours); returns the value.
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `code*` (string): JavaScript source
 
 ## script.write
@@ -420,6 +427,7 @@ Loads the scene and runs every behaviour's init(). Deterministic.
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 
 ## sim.step
 
@@ -429,6 +437,7 @@ Runs exactly N ticks (starts the run if needed); a hit stop holds the world for 
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `ticks` (integer): number of ticks (default 1)
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]
@@ -477,6 +486,7 @@ Records what the running game mixes: call without out to start, with out=file.wa
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `out` (string): wav to write
 
 ## sound.templates
@@ -498,6 +508,7 @@ Script errors of the run with file and line.
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 
 ## state.events
 
@@ -507,6 +518,7 @@ Contacts, sounds, progress, wins and losses of the run (newest last).
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `kind` (string): contact, touch, audio, music, progress, win or lose
 - `since` (integer): from this tick on
 - `limit` (integer): at most this many (default 50)
@@ -527,6 +539,7 @@ Positions in the running game, with a state checksum. Vehicle nodes also report 
 - `scene` (string): scene relative to the project
 - `seed` (integer): random seed of a newly started run (default 1)
 - `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
 - `nodes` (array): node names (default: moving and scripted nodes)
 - `detail` (boolean): rotation and velocity too
 

@@ -81,7 +81,8 @@ std::vector<Param> session_params() {
     return { { "project", STRING, false, "project directory (default: the running one, DAI_PROJECT)" },
              { "scene", STRING, false, "scene relative to the project" },
              { "seed", INTEGER, false, "random seed of a newly started run (default 1)" },
-             { "feel", STRING, false, "game feel of a new run: off, or e.g. \"shake=off hitstop=off\"" } };
+             { "feel", STRING, false, "game feel of a new run: off, or e.g. \"shake=off hitstop=off\"" },
+             { "menu", BOOLEAN, false, "a new run stops at the game's title and pause menu, as for a player (default false)" } };
 }
 
 std::vector<Param> input_params() {

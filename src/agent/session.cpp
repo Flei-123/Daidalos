@@ -104,7 +104,7 @@ Result ensure_session(const Args &args) {
     Result resolved = resolve_scene(args, &ref);
     if (!resolved.ok) return resolved;
     if (g_session.running && g_session.ref.path() == ref.path()) return Result();
-    return start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"));
+    return start_session(ref, (uint32_t)args.integer("seed", 1), 0, 0, args.str("feel"), args.flag("menu", false));
 }
 
 Param effects_param() {

@@ -82,6 +82,9 @@ quality, bounced light, brightness, full screen, volume, music and looking speed
 `defaults` names or the player chose is applied, everything else stays as the scene has it.
 The run is written to `slot` by itself at checkpoints, new items and scene changes.
 
+Runs an agent starts (`sim.start` and everything built on it) skip title and pause, so that
+the world moves; `menu=true` makes such a run stop for them as for a player.
+
 While the game is paused no tick passes and only `paused()` of behaviours runs. The playtest
 bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
 menu writes during a pause is not part of a replay.

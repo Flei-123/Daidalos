@@ -25,7 +25,7 @@ def build(dai, project):
            motion="static", color=[0.4, 0.5, 0.4])
     dai.ok("scene.add", project=project, name="Hero", size=[1, 1, 1], position=[0, 0.5, 0],
            motion="dynamic", color=[0.9, 0.3, 0.2])
-    dai.ok("sim.start", project=project)
+    dai.ok("sim.start", project=project, menu=True)
     scene = dai.ok("script.eval", code="game.scene()")["value"]
     dai.ok("sim.stop")
     with open(os.path.join(project, "assets", "hero.js"), "w") as f:
@@ -96,10 +96,14 @@ def spoken_in_the_language(dai, check):
 def menu_checks(dai, check, out_dir):
     project = os.path.join(out_dir, "Menu")
     build(dai, project)
-    dai.ok("sim.start", project=project)
+    dai.ok("sim.start", project=project, menu=True)
     title_then_play(dai, check)
     pause_and_settings(dai, check)
     leave_and_continue(dai, check)
     spoken_in_the_language(dai, check)
     check(dai.ok("state.errors")["errors"] == [], "no script errors in the menu")
+    dai.ok("sim.stop")
+    dai.ok("sim.start", project=project)
+    dai.ok("sim.step", project=project, ticks=2)
+    check(dai.ok("script.eval", code="game.paused()")["value"] is False, "without menu=true a run plays at once")
     dai.ok("sim.stop")

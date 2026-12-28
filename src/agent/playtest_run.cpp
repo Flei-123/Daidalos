@@ -60,7 +60,7 @@ void Findings::add(const char *kind, PlayStyle style, const std::string &message
 }
 
 Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findings, Playthrough *out) {
-    Result result = start_session(setup.ref, setup.seed, 640, 360, "", false);
+    Result result = start_session(setup.ref, setup.seed, 640, 360);
     if (!result.ok) return result;
     PerfProbe probe;
     result = probe.load_budget(setup.ref);
