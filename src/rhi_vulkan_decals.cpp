@@ -12,7 +12,7 @@
 
 namespace {
 
-enum { BIND_CELLS = 16, BIND_COLOR = 17, BIND_NORMAL = 18, BIND_ORM = 19 };     // set 0
+enum { BIND_CELLS = 16, BIND_COLOR = 17, BIND_NORMAL = 18, BIND_ORM = 19, BIND_SAMPLER = 20 };     // set 0
 enum { COLOR, NORMAL, ORM, PICTURES };
 
 const float THINNEST = 1e-3f, WIDEST = 20.0f;   // metres; a wider one would fill the table alone
@@ -99,7 +99,7 @@ void bind_pictures(dai_renderer *r) {
         if (info.imageView == pass.bound[p]) continue;
         VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         w.dstBinding = BIND_COLOR + p; w.descriptorCount = 1;
-        w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        w.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         w.pImageInfo = &info;
         vk_frame_sets_write(r, &w, 1);
         pass.bound[p] = info.imageView;
@@ -119,6 +119,16 @@ bool create_buffers(dai_renderer *r) {
         vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
     }
     return true;
+}
+
+// The three pictures are sampled alike, so one of their samplers serves all.
+void bind_sampler(dai_renderer *r) {
+    const VkDescriptorImageInfo info = vk_picture_layers_binding(r->decal_pass->pictures[COLOR]);
+    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    w.dstBinding = BIND_SAMPLER; w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+    w.pImageInfo = &info;
+    vk_frame_sets_write(r, &w, 1);
 }
 
 bool create_pictures(dai_renderer *r) {
@@ -151,6 +161,7 @@ void prepare_pictures(dai_renderer *r, const std::vector<dai_decal> &decals) {
 bool vk_decals_init(dai_renderer *r) {
     r->decal_pass = new dai_decal_pass();
     if (!create_buffers(r) || !create_pictures(r)) return false;
+    bind_sampler(r);
     bind_pictures(r);
     const OutsideFrame now(r);
     vk_decals_record(r);

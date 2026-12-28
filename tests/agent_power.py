@@ -7,8 +7,9 @@ and a save or a rewind arrive at the same state.
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "power"))
-import scene as tower                                                          # noqa: E402
+from example_scene import example_scene
+
+tower = example_scene("power")
 
 SHOT = {"width": 640, "height": 360}
 BAKE = {"samples": 48, "bounces": 3, "density": 6}

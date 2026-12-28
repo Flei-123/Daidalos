@@ -178,7 +178,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("depth sampler failed"); }
 
     // ---- descriptors
-    VkDescriptorSetLayoutBinding lb[20]{};
+    VkDescriptorSetLayoutBinding lb[21]{};
     lb[0].binding = 0; lb[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC; lb[0].descriptorCount = 1;
     lb[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
     lb[1].binding = 1; lb[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; lb[1].descriptorCount = 1;
@@ -213,10 +213,16 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     lb[16] = lb[3];
     lb[16].binding = 16;    // decals and, in 17..19, their pictures (rhi_vulkan_decals.cpp)
     lb[16].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-    for (uint32_t b = 17; b < 20; ++b) { lb[b] = lb[1]; lb[b].binding = b; }
+    // They share one sampler (20): a driver may allow as few as 32 per stage, and the
+    // ground's layout is close to that with every picture counted on its own.
+    for (uint32_t b = 17; b <= 20; ++b) {
+        lb[b] = lb[1];
+        lb[b].binding = b;
+        lb[b].descriptorType = b < 20 ? VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLER;
+    }
     // particles are lit per corner: sun, lamps, probes and smoke
     for (uint32_t b : { 1u, 4u, 7u, 15u }) lb[b].stageFlags |= VK_SHADER_STAGE_VERTEX_BIT;
-    dlc.bindingCount = 20; dlc.pBindings = lb;
+    dlc.bindingCount = 21; dlc.pBindings = lb;
     if (vkCreateDescriptorSetLayout(r->dev, &dlc, nullptr, &r->dsl) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("descriptor layout failed"); }
     if (!vk_frames_create(r)) { dai_render_destroy(r); return fail("frame buffers failed"); }

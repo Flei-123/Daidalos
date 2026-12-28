@@ -7,8 +7,8 @@
 using daipower::Memories;
 using daipower::Part;
 
-static int failures = 0;
-#define CHECK(what) do { if (!(what)) { std::printf("FAIL line %d: %s\n", __LINE__, #what); ++failures; } } while (0)
+static int passes = 0, failures = 0;
+#define CHECK(what) do { if (what) ++passes; else { std::printf("FAIL line %d: %s\n", __LINE__, #what); ++failures; } } while (0)
 
 namespace {
 
@@ -126,6 +126,6 @@ int main() {
     battery_runs_out_and_refills();
     starting_flickers_and_repeats();
     a_ring_of_cables_feeds_nothing();
-    std::printf(failures ? "test_power: %d failed\n" : "test_power: all passed\n", failures);
+    std::printf("%d passed, %d failed\n", passes, failures);
     return failures ? 1 : 0;
 }

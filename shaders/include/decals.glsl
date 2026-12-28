@@ -21,9 +21,10 @@ layout(std430, set = 0, binding = 16) readonly buffer Decals {
     uint entries[DECAL_ENTRIES];
     Decal all[];
 } gDecals;
-layout(set = 0, binding = 17) uniform sampler2DArray uDecalColor;
-layout(set = 0, binding = 18) uniform sampler2DArray uDecalNormal;
-layout(set = 0, binding = 19) uniform sampler2DArray uDecalOrm;
+layout(set = 0, binding = 17) uniform texture2DArray uDecalColor;
+layout(set = 0, binding = 18) uniform texture2DArray uDecalNormal;
+layout(set = 0, binding = 19) uniform texture2DArray uDecalOrm;
+layout(set = 0, binding = 20) uniform sampler uDecalSampler;
 
 const float STEEPEST = 0.25, FULLY = 0.55;      // cosine between the decal and the surface under it
 const float FADES_FROM = 0.75;                  // of the depth of the box
@@ -47,15 +48,15 @@ void lay_decal(inout Surface s, Decal d, vec3 ground, vec3 dx, vec3 dy) {
     vec2 uv_dx = vec2(dot(d.to_box[0].xyz, dx), -dot(d.to_box[1].xyz, dx)) * 0.5;
     vec2 uv_dy = vec2(dot(d.to_box[0].xyz, dy), -dot(d.to_box[1].xyz, dy)) * 0.5;
     vec4 color = vec4(1.0);
-    if (d.color_layer >= 0) color = textureGrad(uDecalColor, vec3(uv, d.color_layer), uv_dx, uv_dy);
+    if (d.color_layer >= 0) color = textureGrad(sampler2DArray(uDecalColor, uDecalSampler), vec3(uv, d.color_layer), uv_dx, uv_dy);
     cover *= color.a;
     if (cover < SCARCELY) return;
 
-    vec3 orm = d.orm_layer >= 0 ? textureGrad(uDecalOrm, vec3(uv, d.orm_layer), uv_dx, uv_dy).rgb : vec3(1.0);
+    vec3 orm = d.orm_layer >= 0 ? textureGrad(sampler2DArray(uDecalOrm, uDecalSampler), vec3(uv, d.orm_layer), uv_dx, uv_dy).rgb : vec3(1.0);
     // Relief of its own instead of what is under it: a film fills the grain of a wall.
     vec3 normal = ground;
     if (d.normal_layer >= 0) {
-        vec2 lean = (textureGrad(uDecalNormal, vec3(uv, d.normal_layer), uv_dx, uv_dy).xy * 2.0 - 1.0) * d.relief;
+        vec2 lean = (textureGrad(sampler2DArray(uDecalNormal, uDecalSampler), vec3(uv, d.normal_layer), uv_dx, uv_dy).xy * 2.0 - 1.0) * d.relief;
         normal = normalize(ground + normalize(d.to_box[0].xyz) * lean.x + normalize(d.to_box[1].xyz) * lean.y);
     }
     s.albedo = mix(s.albedo, color.rgb * d.color.rgb, cover);

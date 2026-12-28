@@ -8,8 +8,9 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples", "arrival"))
-import scene as arrival                                                        # noqa: E402
+from example_scene import example_scene
+
+arrival = example_scene("arrival")
 
 SHOT = {"width": 480, "height": 270}
 HZ, LENGTH = 60, 40 * 60
