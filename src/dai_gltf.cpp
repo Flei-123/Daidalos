@@ -36,6 +36,8 @@ struct Animation {
     std::vector<Channel> channels;
 };
 
+static const float SMOOTHEST = 0.02f;   /* roughness, as in a .daimat */
+
 // Glass comes as either of two: blended with an alpha below 1, or as light that
 // is transmitted.
 static float transparency_of(const Value &material) {
@@ -52,6 +54,22 @@ static float translucency_of(const Value &material) {
     const Value *extensions = material.get("extensions");
     const Value *leaf = extensions ? extensions->get("KHR_materials_diffuse_transmission") : nullptr;
     return leaf ? (float)leaf->num_at("diffuseTransmissionFactor", 0.0) : 0.0f;
+}
+
+// How thick the glass is and how it bends light. What it swallows on the way is
+// given per distance there and per centimetre here.
+static void read_volume(const Value &material, dai_material_desc *d) {
+    const Value *extensions = material.get("extensions");
+    if (!extensions || d->transparency <= 0) return;
+    if (const Value *ior = extensions->get("KHR_materials_ior")) d->refraction = (float)ior->num_at("ior", DAI_REFRACTION_GLASS);
+    const Value *volume = extensions->get("KHR_materials_volume");
+    if (!volume) return;
+    d->thickness = (float)volume->num_at("thicknessFactor", 0.0);
+    const Value *color = volume->get("attenuationColor");
+    const float distance = (float)volume->num_at("attenuationDistance", 0.0);
+    if (!color || distance <= 0) return;
+    float *const base[] = { &d->base_color.x, &d->base_color.y, &d->base_color.z };
+    for (size_t i = 0; i < 3; ++i) *base[i] *= std::pow((float)color->at(i)->num(1), 0.01f / distance);
 }
 
 // No extension knows burnt wood; `extras` is where glTF leaves room for one's own.
@@ -265,7 +283,8 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                     d.base_color = { (float)bc->at(0)->num(1), (float)bc->at(1)->num(1), (float)bc->at(2)->num(1) };
                 }
                 d.metallic = (float)pbr->num_at("metallicFactor", 1.0);
-                d.roughness = (float)pbr->num_at("roughnessFactor", 1.0);
+                /* the renderer reads 0 as "not given", which would frost the clearest glass */
+                d.roughness = std::max((float)pbr->num_at("roughnessFactor", 1.0), SMOOTHEST);
                 if (const Value *t = pbr->get("baseColorTexture"))
                     d.base_color_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
                 if (const Value *t = pbr->get("metallicRoughnessTexture"))
@@ -289,6 +308,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);
+            read_volume(*m, &d);
             d.translucency = translucency_of(*m);
             read_charring(*m, &d);
 

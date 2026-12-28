@@ -245,6 +245,19 @@ dai_node_desc dai_node_desc_default(void) {
     d.screen_height = 480;
     d.screen_fps = 25.0f;
     d.screen_brightness = 1.0f;
+    std::snprintf(d.slime_shape, sizeof(d.slime_shape), "pipe");
+    d.slime_size = { 1.0f, 2.0f, 0.05f };
+    d.slime_level = 1.0f;
+    d.slime_thickness = 0.6f;
+    d.slime_bubbles = 0.4f;
+    d.slime_strands = 0.5f;
+    d.slime_fall = 2.0f;
+    d.slime_color = { 0.006f, 0.005f, 0.0035f };
+    d.slime_roughness = 0.12f;
+    d.slime_seed = 1;
+    d.decal_size = { 1.0f, 1.0f, 0.2f };
+    d.decal_color = { 1.0f, 1.0f, 1.0f };
+    d.decal_opacity = 1.0f;
     return d;
 }
 

@@ -14,6 +14,7 @@ struct WornMeshes {
     static const int PARTS = 6;
     dai_node node = DAI_INVALID_NODE;
     std::string key;                    // what it was made of
+    std::string content;                // what the meshes show now, for those that change while they are worn
     dai_mesh meshes[PARTS] = {};
     dai_material materials[PARTS] = {};
     std::vector<dai_vec3> marks;        // places the maker wants to remember, node space

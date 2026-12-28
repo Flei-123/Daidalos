@@ -20,6 +20,7 @@ layout(set = 1, binding = 1) uniform sampler2D uWeights;
 layout(set = 1, binding = 2) uniform sampler2D uNoise;     // tileable, one octave per channel
 
 layout(location = 0) out vec4 outColor;
+#include "include/decals.glsl"
 #include "include/wet.glsl"
 
 const float BARELY = 0.004;             // a layer with less is not read
@@ -115,6 +116,7 @@ void main() {
     s.albedo = mix(g.albedo, T.snow.rgb, snow);
     s.normal = leaned(N, g.climb * mix(1.0, DRIFT, snow));
 
+    lay_decals(s, N, 0u);
     make_wet(s, N);
     widen_gloss(s);
 

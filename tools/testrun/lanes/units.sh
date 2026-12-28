@@ -39,6 +39,7 @@ test_modelling_forms
 test_modelling_foliage
 test_modelling_growth
 test_modelling_soft
+test_modelling_weather
 test_modelling_motion
 test_modelling_text
 test_light_bake
@@ -62,6 +63,7 @@ test_material_inspector
 test_window_two
 test_daitex
 test_daitex_surfaces
+test_daitex_marks
 test_daitex_pictures
 test_gputex
 test_assetlib
@@ -83,6 +85,8 @@ test_glow
 test_smoke
 test_shadow_holes
 test_charred
+test_slime
+test_decals
 test_point_shadow
 test_screens
 test_landscape

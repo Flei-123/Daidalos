@@ -113,6 +113,7 @@ dai_entity dai_scene_attach(dai_scene *s, dai_body b, const dai_entity_desc *des
     r.body = b;
     r.tpos = desc->body.position;
     r.trot = desc->body.rotation;
+    r.moves = b != DAI_INVALID_BODY && desc->body.motion != DAI_STATIC;
     r.alive = true;
     r.visible = !desc->invisible;
     r.roughness = desc->roughness > 0.0f ? desc->roughness : 1.0f;
@@ -227,6 +228,15 @@ dai_result dai_scene_color(const dai_scene *s, dai_entity e, dai_vec3 *out) {
 dai_result dai_scene_set_visible(dai_scene *s, dai_entity e, int visible) {
     if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
     s->ents[e].visible = visible != 0;
+    return DAI_OK;
+}
+
+static uint8_t as_byte(float share) { return (uint8_t)(std::min(std::max(share, 0.0f), 1.0f) * 255.0f + 0.5f); }
+
+dai_result dai_scene_set_glass_wear(dai_scene *s, dai_entity e, float cracks, float drops) {
+    if (!s || e == 0 || e >= s->ents.size() || !s->ents[e].alive) return DAI_ERR_NOT_FOUND;
+    s->ents[e].cracks = as_byte(cracks);
+    s->ents[e].drops = as_byte(drops);
     return DAI_OK;
 }
 

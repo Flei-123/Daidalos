@@ -98,6 +98,11 @@ const Field SURFACE_FIELDS[] = {
     { "emissive", &dai_matfile::emissive, 0.0f, NO_LIMIT, nullptr },
     { "charred", &dai_matfile::charred, 0.0f, 1.0f, nullptr },
     { "embers", &dai_matfile::embers, 0.0f, NO_LIMIT, nullptr },
+    { "thickness", &dai_matfile::thickness, 0.0f, NO_LIMIT, nullptr },
+    { "refraction", &dai_matfile::refraction, 1.0f, 3.0f, nullptr },
+    { "cracks", &dai_matfile::cracks, 0.0f, 1.0f, nullptr },
+    { "drops", &dai_matfile::drops, 0.0f, 1.0f, nullptr },
+    { "slime", &dai_matfile::slime, 0.0f, 1.0f, nullptr },
 };
 
 // How the maps are read; written below them.
@@ -188,6 +193,7 @@ dai_matfile dai_matfile_default(void) {
     m.triplanar_blend = 4.0f;
     m.detail_repeat = 8.0f;
     m.detail_strength = 1.0f;
+    m.refraction = 1.5f;        /* window glass */
     return m;
 }
 

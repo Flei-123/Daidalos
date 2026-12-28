@@ -110,20 +110,29 @@ std::vector<uint8_t> encode(const uint8_t *rgba, uint32_t w, uint32_t h, size_t 
     return png;
 }
 
+bool write_file(const char *path, const std::vector<uint8_t> &bytes) {
+    FILE *f = std::fopen(path, "wb");
+    if (!f) return false;
+    const bool written = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    return std::fclose(f) == 0 && written;
+}
+
 } // namespace
 
 std::vector<uint8_t> encode_png_rgb(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
     return encode(rgba, w, h, 3, text);
 }
 
-std::vector<uint8_t> encode_png_rgba(const uint8_t *rgba, uint32_t w, uint32_t h) { return encode(rgba, w, h, 4, nullptr); }
+std::vector<uint8_t> encode_png_rgba(const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+    return encode(rgba, w, h, 4, text);
+}
 
 bool write_png_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
-    const std::vector<uint8_t> png = encode_png_rgb(rgba, w, h, text);
-    FILE *f = std::fopen(path, "wb");
-    if (!f) return false;
-    const bool written = std::fwrite(png.data(), 1, png.size(), f) == png.size();
-    return std::fclose(f) == 0 && written;
+    return write_file(path, encode_png_rgb(rgba, w, h, text));
+}
+
+bool write_png_rgba(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h, const PngText *text) {
+    return write_file(path, encode_png_rgba(rgba, w, h, text));
 }
 
 std::string read_png_text(const char *path, const std::string &key) {

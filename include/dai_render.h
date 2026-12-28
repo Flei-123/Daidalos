@@ -194,7 +194,8 @@ typedef struct dai_material_desc {
     float       alpha_cutoff;    /* >0 enables alpha testing                   */
     float       transparency;    /* 0..1, how much light from behind gets
                                   * through; >0 draws it after everything solid
-                                  * and without a shadow. Reflections stay      */
+                                  * and without a shadow. Reflections stay. Below
+                                  * 0.85 it gets milky, the rest is swallowed   */
     dai_vec2    uv_scale;        /* tiling per axis, 0 -> 1, below 0 mirrored    */
     dai_vec2    uv_offset;       /* scrolling; the sampler repeats, so any      *
                                   * value works and 1.0 is one full wrap        */
@@ -241,9 +242,21 @@ typedef struct dai_material_desc {
                                   * burnt. It blackens, splits into blocks and gets
                                   * ash; from 0.6 on its cracks are alight       */
     float       embers;          /* how bright those cracks are, 0 = burnt out  */
+    float       thickness;       /* glass: metres of it that light crosses. Above 0
+                                  * it bends what is behind it, and base_color is
+                                  * what white light has become after 1 cm       */
+    float       refraction;      /* glass: refractive index, 0 -> 1.5           */
+    float       cracks;          /* glass, 0..1: a few, long ones .. shattered.
+                                  * They lie on the body and grow with the value */
+    float       drops;           /* glass, 0..1: water on it, some running down
+                                  * the body with dai_render_weather's time     */
+    float       slime;           /* 0..1, not on glass: a thick wet skin of folds
+                                  * and wrinkles. They move where a mesh writes how
+                                  * far it has come: v = y - metres moved        */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f
+#define DAI_REFRACTION_GLASS 1.5f
 
 typedef enum dai_material_flags {
     /* Project the maps in WORLD space instead of sampling a UV set. Costs
@@ -405,6 +418,10 @@ typedef struct dai_render_instance {
     dai_vec2 uv_offset;
     uint32_t light_map;    /* 1 + its rectangle in the light map, 0 = none
                             * (dai_baked_light.h)                             */
+    /* These four bytes are one number for the shaders. */
+    uint8_t  cracks, drops; /* on glass, 255 = 1: added to what the material has */
+    uint16_t decal_group;   /* decals of the same group stick to it, 0 = only
+                             * those of the world (dai_decals.h)               */
 } dai_render_instance;
 
 /* Uploads joint matrices for the NEXT frame. Instances index into this array

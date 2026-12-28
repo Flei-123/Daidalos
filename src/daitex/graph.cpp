@@ -4,6 +4,7 @@
 
 #include "../dai_file.hpp"
 #include "../dai_json.hpp"
+#include "../font/font_data.hpp"
 #include "../gputex/picture.hpp"
 
 #include <algorithm>
@@ -111,6 +112,14 @@ bool load_picture(const std::string &path, Node *n, std::string *err) {
     return true;
 }
 
+bool load_font(const std::string &path, Node *n, std::string *err) {
+    const float smallest = 2;       /* pixels: its atlas is not needed, the outlines are */
+    const uint32_t range[2] = { 'H', 'H' };
+    char why[256] = { 0 };
+    n->font.reset(dai_font_load(path.c_str(), smallest, range, 1, why, sizeof(why)), dai_font_free);
+    return n->font || fail(err, n->id + ": " + path + ": " + why);
+}
+
 struct Reader {
     Graph &g;
     const std::string &folder;
@@ -156,6 +165,14 @@ struct Reader {
         return load_picture(g.files.back(), n, err);
     }
 
+    bool words(const Json &j, Node *n, std::string *err) {
+        n->text = j.str_at("text", "");
+        const std::string file = j.str_at("font", "");
+        if (file.empty()) return fail(err, n->id + ": text needs a \"font\", a .ttf or .otf file seen from the graph");
+        g.files.push_back(path_in(folder, file));
+        return load_font(g.files.back(), n, err);
+    }
+
     bool node(const Json &j, std::string *err) {
         Node n;
         n.id = j.str_at("id", "");
@@ -172,6 +189,7 @@ struct Reader {
         read_rgb(j.get("rgb"), n.rgb);
         locate_params(g.text, &n);
         if (n.type == "image" && !picture(j.str_at("file", ""), &n, err)) return false;
+        if (n.type == "text" && !words(j, &n, err)) return false;
         check(n);
         g.nodes.push_back(n);
         return true;
@@ -192,8 +210,7 @@ struct Reader {
         std::vector<bool> read(g.nodes.size(), false);
         auto mark = [&](const Input &in) { if (in.used()) read[in.node] = true; };
         for (const Node &n : g.nodes) { mark(n.a); mark(n.b); mark(n.fac); }
-        for (const Slot *s : { &g.base_color, &g.occlusion, &g.roughness, &g.metallic, &g.normal, &g.height, &g.emissive })
-            mark(s->input);
+        for (const Slot *s : g.outputs()) mark(s->input);
         for (size_t i = 0; i < read.size(); ++i)
             if (!read[i]) warn(g.nodes[i].id + ": nothing reads this node");
     }
@@ -233,6 +250,7 @@ bool parse(const char *text, size_t len, const std::string &folder, Graph *g, st
     for (size_t i = 0; i < nodes->size(); ++i)
         if (!reader.node(*nodes->at(i), err)) return false;
     reader.slot(*out, "base_color", &g->base_color, 0.8f);
+    reader.slot(*out, "opacity", &g->opacity, 1.0f);
     reader.slot(*out, "occlusion", &g->occlusion, 1.0f);
     reader.slot(*out, "roughness", &g->roughness, 0.5f);
     reader.slot(*out, "metallic", &g->metallic, 0.0f);

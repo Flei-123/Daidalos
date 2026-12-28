@@ -9,17 +9,6 @@ namespace daitex {
 
 namespace {
 
-/* Fills a grey image from fn(u, v), u and v at the pixel centres. */
-template <class Fn>
-void paint(Image &out, uint32_t size, const Fn &fn) {
-    out.reset(size, 1);
-    daipar::for_rows((int)size, [&](int y) {
-        float *row = out.row(y);
-        const float v = ((float)y + 0.5f) / (float)size;
-        for (uint32_t x = 0; x < size; ++x) row[x] = fn(((float)x + 0.5f) / (float)size, v);
-    });
-}
-
 int at_least_one(float v) { return std::max(1, (int)v); }
 
 float edge_distance(float t) { return t < 0.5f ? t : 1.0f - t; }

@@ -18,6 +18,7 @@ struct BakeInput {
     const std::vector<uint32_t>   *source_of = nullptr; /* per low triangle      */
     const std::vector<BakeSource> *sources = nullptr;
     const Bvh                     *occluders = nullptr; /* everything, for AO    */
+    const Form                    *form = nullptr;      /* everything, where some material asks */
     int                            size = 1024;
     int                            ao_rays = 16;        /* 0 switches AO off     */
     double                         normal_strength = 1;

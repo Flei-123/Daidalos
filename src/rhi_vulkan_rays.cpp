@@ -4,6 +4,7 @@
 #include "dai_vecmath.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_image.hpp"
+#include "rhi_vulkan_picture_layers.hpp"
 #include "rhi_vulkan_upload.hpp"
 
 #include <algorithm>
@@ -31,7 +32,7 @@ struct dai_rays {
     Node bounds{};                      // of everything rays can meet
     std::vector<Instance> instances;
     std::vector<Material> materials;
-    dai_ray_pictures *pictures = nullptr;
+    PictureLayers *pictures = nullptr;
     VkDescriptorPool pool = VK_NULL_HANDLE;
     Slot slots[FRAMES_IN_FLIGHT];
 };
@@ -57,7 +58,7 @@ bool create(dai_renderer *r) {
     if (!create_pool(r, FRAMES_IN_FLIGHT, &s->pool)) return false;
     for (Slot &slot : s->slots)
         if (!allocate_set(r, s->pool, &slot.set)) return false;
-    s->pictures = vk_ray_pictures_create(r);
+    s->pictures = vk_picture_layers_create(r, {});
     return s->pictures != nullptr;
 }
 
@@ -143,7 +144,7 @@ void gather(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
 }
 
 void set_picture(const dai_renderer *r, dai_texture texture, float rgb[3], float *layer) {
-    *layer = vk_ray_pictures_layer(r->rays->pictures, texture);
+    *layer = vk_picture_layers_layer(r->rays->pictures, texture);
     if (*layer >= 0.0f || texture >= r->textures.size()) return;
     for (int c = 0; c < 3; ++c) rgb[c] *= r->textures[texture].average[c];
 }
@@ -161,7 +162,7 @@ void gather_materials(dai_renderer *r) {
             if (t && t < r->textures.size() && std::find(wanted.begin(), wanted.end(), t) == wanted.end())
                 wanted.push_back(t);
     }
-    vk_ray_pictures_prepare(r, s.pictures, wanted);
+    vk_picture_layers_prepare(r, s.pictures, wanted);
 
     s.materials.assign(r->materials.size(), Material{});
     for (size_t m = 0; m < used.size(); ++m) {
@@ -271,7 +272,7 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
     if (!upload_all(r, slot)) return false;
     const GpuBuffer *b = slot->buffers;
     write_descriptors(r, slot->set, { b[NODES].buf, b[TRIANGLES].buf, b[INSTANCES].buf, b[MATERIALS].buf, r->vbo.buf, r->ibo.buf },
-                      vk_ray_pictures_binding(r->rays->pictures));
+                      vk_picture_layers_binding(r->rays->pictures));
     return true;
 }
 
@@ -280,7 +281,7 @@ void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]) {
     std::copy_n(r->rays->bounds.hi, 3, high);
 }
 
-void vk_rays_record(dai_renderer *r) { vk_ray_pictures_record(r, r->rays->pictures); }
+void vk_rays_record(dai_renderer *r) { vk_picture_layers_record(r, r->rays->pictures); }
 
 void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout, bool any) {
     const VkDescriptorSet *set = any ? &r->rays->slots[r->slot].set : &r->no_rays.set;
@@ -297,7 +298,7 @@ void vk_rays_uniforms(const dai_renderer *r, FrameUBO *u) {
 void vk_rays_destroy(dai_renderer *r) {
     dai_rays *s = r->rays;
     if (!s) return;
-    vk_ray_pictures_destroy(r, s->pictures);
+    vk_picture_layers_destroy(r, s->pictures);
     for (Slot &slot : s->slots)
         for (GpuBuffer &b : slot.buffers) vk_free_buffer(r, &b);
     if (s->pool) vkDestroyDescriptorPool(r->dev, s->pool, nullptr);

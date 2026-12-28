@@ -65,5 +65,5 @@ vec3 char_surface(inout Surface s, vec3 body, float share) {
     s.metallic *= 1.0 - black;
     s.occlusion *= 1.0 - 0.7 * crack;
     s.normal = leant(s.normal, s.world, 0.22 * BLOCK * smoothstep(0.0, 0.35, b.gap) * split * sharp);
-    return M.burnt.y * smoothstep(ALIGHT, 1.0, share) * ember_light(body, mix(MEAN_GLOW, gap * gap, sharp) * split, b.tone);
+    return M.nature.y * smoothstep(ALIGHT, 1.0, share) * ember_light(body, mix(MEAN_GLOW, gap * gap, sharp) * split, b.tone);
 }

@@ -148,11 +148,18 @@ dai_ui_label(ui, "Maps");
         mat_number_row("Detail Strength", "detail_strength", 1.0f, 0.02f, 0.0f, 4.0f);
     }
     mat_switch_row("Hide the repeat", "anti_tile");
+    dai_ui_help(ui, "for soil, rock, rust - not for bricks or tiles; costs twice the samples");
+    if (mat_line_float("transparency", 0.0f) > 0.0f) {
+        mat_number_row("Thickness", "thickness", 0.0f, 0.001f, 0.0f, 10.0f);
+        dai_ui_help(ui, "metres of glass; above 0 it bends what is behind it, and the colour is what is left after 1 cm");
+        mat_number_row("Refraction", "refraction", 1.5f, 0.01f, 1.0f, 3.0f);
+        mat_number_row("Cracks", "cracks", 0.0f, 0.01f, 0.0f, 1.0f);
+        mat_number_row("Drops", "drops", 0.0f, 0.01f, 0.0f, 1.0f);
+    }
     mat_number_row("Charred", "charred", 0.0f, 0.01f, 0.0f, 1.0f);
     dai_ui_help(ui, "how far it is burnt; from 0.6 on its cracks are alight");
     if (!mat_line_value("charred").empty())
         mat_number_row("Embers", "embers", 0.0f, 0.05f, 0.0f, 100.0f);
-    dai_ui_help(ui, "for soil, rock, rust - not for bricks or tiles; costs twice the samples");
 }
 
 // ---- the world projection ---------------------------------------------

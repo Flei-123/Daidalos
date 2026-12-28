@@ -651,6 +651,31 @@ typedef struct dai_node_desc {
     char     light_group[32];       /* lamps and glowing things that are baked
                                        and dimmed together; empty = power_from   */
     float    light_pattern;         /* spot: 0..1 how much of the glass pattern  */
+    /* What has happened to the glass of the node (docs/GLASS.md), 0..1 each. */
+    float    glass_cracks, glass_drops;
+
+    /* Slime (docs/SLIME.md): a thick mass in a pipe or on a wall. */
+    int      slime;
+    char     slime_shape[16];       /* "pipe" or "wall"                          */
+    dai_vec3 slime_size;            /* metres: inner width, height, depth of runs */
+    float    slime_level;           /* 0..1 of the height it reaches             */
+    float    slime_travel;          /* metres the mass has moved on              */
+    float    slime_speed;           /* metres a second it moves by itself        */
+    float    slime_thickness;       /* 0 like oil .. 1 like tar                  */
+    float    slime_bubbles, slime_strands;      /* 0..1                          */
+    float    slime_fall;            /* metres that drops fall below a wall       */
+    dai_vec3 slime_color;
+    float    slime_roughness;
+    float    slime_transparency;    /* 0..1; the colour is then what light keeps on
+                                     * its way through the whole mass            */
+    dai_vec3 slime_glow;            /* light its valleys give off, 1 = white      */
+    int      slime_seed;
+
+    /* A decal (docs/DECALS.md): the node's `material` laid on what is behind it. */
+    int      decal;
+    dai_vec3 decal_size;            /* metres: width, height, how deep it reaches */
+    dai_vec3 decal_color;           /* times that of the material                */
+    float    decal_opacity;         /* 0..1                                      */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */

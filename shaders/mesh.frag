@@ -14,16 +14,23 @@ layout(location = 3) in vec2 vMat;            // instance roughness, instance em
 layout(location = 4) flat in uint vFlags;
 layout(location = 5) in vec2 vUV;
 layout(location = 6) in vec3 vLightMap;       // uv and page, or NO_LIGHT_MAP
-layout(location = 7) in vec3 vBody;           // metres on the body, if CHARRED
+layout(location = 7) in vec3 vBody;           // metres on the body, if CHARRED, WORN or SLIME
+layout(location = 9) flat in uint vOwn;       // see mesh.vert
 
 #include "include/frame.glsl"
 #include "include/lighting.glsl"
 
 #include "include/material.glsl"
 
-layout(location = 0) out vec4 outColor;
+// The second is what glass leaves of the light behind it, see Blend::Filtered.
+layout(location = 0, index = 0) out vec4 outColor;
+layout(location = 0, index = 1) out vec4 outPassed;
 #include "include/charred.glsl"
+#include "include/slime.glsl"
+#include "include/decals.glsl"
 #include "include/wet.glsl"
+#include "include/behind_glass.glsl"
+#include "include/glass_wear.glsl"
 
 layout(constant_id = 16) const bool ONLY_HOLES = false;     // set per pipeline, see ScenePassBits
 #include "include/cut_out.glsl"
@@ -61,7 +68,7 @@ void main() {
     float metallic  = M.scalars.x;
     float roughness = M.scalars.y * clamp(vMat.x, 0.02, 4.0);
     float occlusion = 1.0;
-    float charred = M.burnt.x;
+    float charred = GLASS ? 0.0 : M.nature.x;
     if (MAPS) {
         vec4 orm = TRIPLANAR ? read_map(uORM, places) : read_map(uORM, place);
         charred *= orm.a;
@@ -87,6 +94,9 @@ void main() {
     s.transparency = M.scalars.w;
     s.translucency = GLASS ? 0.0 : M.tri.w;
     vec3 embers = char_surface(s, vBody, charred);
+    float glowing = slime_surface(s, vBody, vUV.y, M.nature.z);
+    float lens = wear_glass(s, vBody, vOwn);
+    lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
     widen_gloss(s);
     float sh;
@@ -101,15 +111,27 @@ void main() {
         emissive *= mix(1.0, 1.0 - facing * facing, M.tri.w);
     }
     emissive *= 1.0 + clamp(vMat.y, -1.0, 0.0);              // dai_scene_set_power
-    color += emissive + embers;
+    color += emissive * glowing + embers;
     color = mix(color, base.rgb, clamp(vMat.y, 0.0, 1.0));      // per instance emissive tint
 
-    float cover = 1.0 - passing_light(s);
+    vec3 through = vec3(0.0), passed = vec3(passing_light(s));
+    if (GLASS) {
+        vec3 to_eye = normalize(F.cam_pos.xyz - vWorld);
+        through = way_through(s.normal, to_eye, M.nature.x + lens, M.nature.y);
+        passed *= left_by_tint(base.rgb, length(through) * M.nature.x / max(M.nature.x + lens, 1e-6));
+    }
+    float cover = 1.0 - passed.g;
     color = apply_fog(color, vWorld, cover);
 
     // DAI_DEBUG_SHADOW=1 paints the raw shadow term: white = lit, black =
     // occluded. A uniformly white frame means the shadow map never got written.
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(sh), 1.0); return; }
 
+    if (BENDS) {
+        color += passed * scene_behind(s, through);
+        passed = vec3(0.0);
+        cover = 1.0;
+    }
     outColor = vec4(color, cover);
+    if (GLASS) outPassed = vec4(passed, 1.0 - cover);
 }

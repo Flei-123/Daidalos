@@ -16,7 +16,7 @@ const size_t KEEP = (size_t)-1;   /* an output still needs it */
  * one goes as soon as nobody needs it. 0 = never read, not even evaluated. */
 std::vector<size_t> last_readers(const Graph &g) {
     std::vector<size_t> last(g.nodes.size(), 0);
-    for (const Slot *s : { &g.base_color, &g.occlusion, &g.roughness, &g.metallic, &g.normal, &g.height, &g.emissive })
+    for (const Slot *s : g.outputs())
         if (s->input.used()) last[s->input.node] = KEEP;
     for (size_t i = g.nodes.size(); i-- > 0;) {
         if (!last[i]) continue;
@@ -89,6 +89,12 @@ void quantise(const Field &r, const Field &g, const Field &b, int cg, int cb, ui
 
 void quantise_colour(const Field &f, uint32_t size, std::vector<uint8_t> &out) { quantise(f, f, f, 1, 2, size, out); }
 
+void quantise_alpha(const Field &opacity, uint32_t size, std::vector<uint8_t> &out) {
+    daipar::for_rows((int)size, [&](int y) {
+        for (size_t i = (size_t)y * size, end = i + size; i < end; ++i) out[i * 4 + 3] = to_byte(opacity.at(i));
+    });
+}
+
 /* Colours are stored about as the square root of their light. */
 float light_of(const Field &colour, size_t i) {
     const float r = colour.at(i, 0), g = colour.at(i, 1), b = colour.at(i, 2);
@@ -129,6 +135,7 @@ bool evaluate(const Graph &g, Surface *out) {
     out->glows = g.glows();
     fill(g.base_color, images, out->base_color);
     fill(g.occlusion, images, out->occlusion);
+    fill(g.opacity, images, out->opacity);
     fill(g.roughness, images, out->roughness);
     fill(g.metallic, images, out->metallic);
     fill(g.height, images, out->height);
@@ -150,6 +157,7 @@ bool bake(const Graph &g, Bake *out) {
         return true;
     }
     quantise_colour(s.base_color, s.size, out->base_color);
+    quantise_alpha(s.opacity, s.size, out->base_color);
     quantise(s.occlusion, s.roughness, s.metallic, 0, 0, s.size, out->orm);
     quantise_colour(s.normal, s.size, out->normal);
     if (s.glows) quantise_colour(s.emissive, s.size, out->emissive);

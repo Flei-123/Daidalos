@@ -28,6 +28,7 @@ struct Surface {
     uint32_t size = 0;
     float    tiling_m = 1.0f, relief_m = 0.0f;
     Field    base_color, occlusion, roughness, metallic, height, emissive;
+    Field    opacity;
     Field    normal;              /* flat (0.5, 0.5, 1) when the graph has none */
     bool     glows = false;       /* the graph has an emissive output */
 };
@@ -37,7 +38,7 @@ bool evaluate(const Graph &g, Surface *out);
 
 struct Bake {
     uint32_t size = 0;
-    std::vector<uint8_t> base_color;   /* RGBA8, sRGB                          */
+    std::vector<uint8_t> base_color;   /* RGBA8, sRGB; alpha = opacity        */
     std::vector<uint8_t> orm;          /* RGBA8, linear: R=AO G=rough B=metal  */
     std::vector<uint8_t> normal;       /* RGBA8, linear, tangent space, +Y up  */
     std::vector<uint8_t> emissive;     /* RGBA8, sRGB; empty when nothing glows */

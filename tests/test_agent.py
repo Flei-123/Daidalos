@@ -14,6 +14,7 @@ import zlib
 
 from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
+from agent_decals import decal_checks
 from agent_enemy import enemy_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
@@ -34,6 +35,7 @@ from agent_power import power_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
 from agent_scene_change import scene_change_checks
+from agent_slime import slime_checks
 from agent_sound import sound_checks
 from agent_sound_events import sound_event_checks
 from agent_story import story_checks
@@ -390,6 +392,8 @@ def main():
         cutscene_checks(dai, check, tmp, png_samples)
         area_lamp_checks(dai, check, tmp, mean_colour)
         fire_checks(dai, check, tmp, mean_colour)
+        slime_checks(dai, check, tmp, mean_colour)
+        decal_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)

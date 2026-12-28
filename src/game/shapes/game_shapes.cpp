@@ -12,12 +12,13 @@ void place_worn(dai_node node, WornMeshes *worn) {
 uint32_t add_made_shapes(uint32_t count) {
     State &g = state();
     count = add_worn(g.strings_of_light, g.instances, count);
-    return add_worn(g.dirty_grounds, g.instances, count);
+    count = add_worn(g.dirty_grounds, g.instances, count);
+    return add_worn(g.slimes, g.instances, count);
 }
 
 void release_made_shapes() {
     State &g = state();
-    for (std::vector<WornMeshes> *all : { &g.strings_of_light, &g.dirty_grounds }) {
+    for (std::vector<WornMeshes> *all : { &g.strings_of_light, &g.dirty_grounds, &g.slimes }) {
         for (WornMeshes &worn : *all) worn.release(g.renderer);
         all->clear();
     }

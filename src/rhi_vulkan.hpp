@@ -153,7 +153,7 @@ struct MaterialPush {
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim (glass) or translucency
     float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, foliage
-    float burnt[4];        // charred, embers, unused
+    float nature[4];       // glass: thickness, refractive index, cracks, drops; the rest: charred, embers, slime
 };
 
 static_assert(sizeof(MaterialPush) <= 128, "more than every Vulkan device takes");
@@ -277,6 +277,10 @@ enum ScenePassBits : uint32_t {
     SCENE_CHARRED      = 1 << 19,   // shaders/include/charred.glsl
     SCENE_LIVE_PROBES  = 1 << 20,   // the probe grid filled every frame (shaders/include/live_probes.glsl)
     SCENE_SEA          = 1 << 21,   // the water has waves that move it (shaders/include/sea.glsl)
+    SCENE_BENDS        = 1 << 22,   // glass that shows a bent picture of the scene (shaders/include/behind_glass.glsl)
+    SCENE_WORN         = 1 << 23,   // cracks or drops on glass (shaders/include/glass_wear.glsl)
+    SCENE_SLIME        = 1 << 24,   // shaders/include/slime.glsl
+    SCENE_DECALS       = 1 << 25,   // there are any (shaders/include/decals.glsl)
 };
 // What a storm adds to the weather, as the host gave it (src/rhi_vulkan_storm.cpp).
 struct StormLook {
@@ -286,7 +290,7 @@ struct StormLook {
     uint32_t spot_count = 0;
 };
 
-const uint32_t SCENE_PASS_BIT_COUNT = 22;
+const uint32_t SCENE_PASS_BIT_COUNT = 26;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -298,6 +302,8 @@ struct dai_bounce;          // src/rhi_vulkan_bounce.cpp
 struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
+struct dai_glass_pass;      // src/rhi_vulkan_glass.cpp
+struct dai_decal_pass;     // src/rhi_vulkan_decals.cpp
 
 // What set 2 shows while no rays are drawn (rhi_vulkan_rays.cpp).
 struct NoRays {
@@ -370,6 +376,7 @@ struct dai_renderer {
 
     VkDescriptorSetLayout mat_dsl = VK_NULL_HANDLE;
     VkDescriptorSetLayout rays_dsl = VK_NULL_HANDLE;
+    VkDescriptorSetLayout behind_dsl = VK_NULL_HANDLE;
     NoRays no_rays;
     VkDescriptorPool mat_pool = VK_NULL_HANDLE;
     VkSampler tex_sampler = VK_NULL_HANDLE;     // pictures: anisotropic
@@ -402,6 +409,8 @@ struct dai_renderer {
     float particle_atlas[3] = { 1, 1, 0 };      // columns, rows, 1 = there is one
     dai_particle_pass *particle_pass = nullptr;
     dai_smoke_shadow *smoke_shadow = nullptr;
+    dai_glass_pass *glass = nullptr;
+    dai_decal_pass *decal_pass = nullptr;
     dai_side_pass *side_pass = nullptr;         // made by the first view on a screen
     bool side_view = false;                     // the frame being drawn is one
     uint32_t side_number = 0, side_lines = 0;   // which of them, and its height

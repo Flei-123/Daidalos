@@ -79,6 +79,9 @@ DAI_API dai_result dai_scene_set_color(dai_scene *s, dai_entity e, dai_vec3 colo
  * paints the object black the moment anyone touches the field. */
 DAI_API dai_result dai_scene_color(const dai_scene *s, dai_entity e, dai_vec3 *out);
 DAI_API dai_result dai_scene_set_visible(dai_scene *s, dai_entity e, int visible);
+/* 0..1 each, on whatever of it is glass. The material may have some of its own;
+ * the larger one shows. */
+DAI_API dai_result dai_scene_set_glass_wear(dai_scene *s, dai_entity e, float cracks, float drops);
 /* Graphics side only - shape and size stay with the body. mesh 0xFFFFFFFF
  * keeps the current mesh. */
 DAI_API dai_result dai_scene_set_render(dai_scene *s, dai_entity e, uint32_t mesh,
@@ -125,6 +128,10 @@ DAI_API dai_result dai_scene_set_light(dai_scene *s, dai_entity e,
                                        const dai_lit_part *parts, uint32_t count);
 
 DAI_API uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha);
+/* Where the last dai_scene_instances() put an entity, and the group its decals need
+ * (dai_decals.h): 0 for what does not move. */
+DAI_API dai_result dai_scene_drawn_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation,
+                                        uint32_t *decal_group);
 
 /* Let a body-less entity ride on a moving body; position and rotation are its
  * pose in that body's frame. DAI_INVALID_BODY releases it. */

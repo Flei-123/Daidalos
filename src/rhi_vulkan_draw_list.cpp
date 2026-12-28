@@ -1,5 +1,6 @@
 // Frustum culling, level of detail and draw call ordering.
 
+#include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_lod.hpp"
 #include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_water.hpp"
@@ -28,23 +29,17 @@ uint32_t material_of(const dai_renderer *r, const dai_render_instance &in) {
     return in.material < r->materials.size() ? in.material : 0u;
 }
 
-bool is_glass(const dai_renderer *r, const dai_render_instance &in) {
-    return r->materials[material_of(r, in)].p.scalars[3] > 0.0f;
-}
+bool is_glass(const dai_renderer *r, const dai_render_instance &in) { return vk_is_glass(r, material_of(r, in)); }
 
-// Moves what light gets through out of `order`, the farthest from the camera
-// first.
+// Moves what light gets through out of `order`, the farthest from the camera first.
 std::vector<uint32_t> take_glass(const dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *order) {
     const auto solid_end = std::stable_partition(order->begin(), order->end(),
                                                  [&](uint32_t i) { return !is_glass(r, inst[i]); });
     std::vector<uint32_t> glass(solid_end, order->end());
     order->erase(solid_end, order->end());
-    auto distance = [&](uint32_t i) {
-        const dai_vec3 &p = inst[i].position;
-        const float x = p.x - r->eye[0], y = p.y - r->eye[1], z = p.z - r->eye[2];
-        return x * x + y * y + z * z;
-    };
-    std::stable_sort(glass.begin(), glass.end(), [&](uint32_t a, uint32_t b) { return distance(a) > distance(b); });
+    std::stable_sort(glass.begin(), glass.end(), [&](uint32_t a, uint32_t b) {
+        return vk_glass_distance(r, inst[a]) > vk_glass_distance(r, inst[b]);
+    });
     return glass;
 }
 
@@ -62,8 +57,17 @@ std::vector<Drawn> levels_of(const dai_renderer *r, const std::vector<uint32_t> 
     return out;
 }
 
-// Writes `order` behind `*written`; neighbours that are the same mesh in the same
-// material become one draw call.
+// Neighbours that are the same mesh in the same material are one draw call.
+void join(std::vector<DrawRange> *ranges, const DrawRange &g) {
+    DrawRange *last = ranges->empty() ? nullptr : &ranges->back();
+    if (last && last->mesh == g.mesh && last->material == g.material && last->fading == g.fading &&
+        last->bends == g.bends && last->worn == g.worn && !g.new_picture) {
+        last->count += g.count;
+        last->area = vk_glass_both(last->area, g.area);
+    } else ranges->push_back(g);
+}
+
+// Writes `order` behind `*written`.
 void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<Drawn> &order,
             std::vector<DrawRange> *ranges, uint32_t *written, CasterTrace *trace = nullptr) {
     dai_render_instance *dst = (dai_render_instance *)r->frame->instances.mapped;
@@ -72,12 +76,9 @@ void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<
         v.mesh = d.mesh;
         v.material = material_of(r, inst[d.instance]);
         v.flags = (v.flags & HOST_FLAGS) | d.pattern;
-        const bool fading = d.pattern != 0;
         if (v.roughness <= 0.0f) v.roughness = 1.0f;
-        if (!ranges->empty() && ranges->back().mesh == v.mesh && ranges->back().material == v.material &&
-            ranges->back().fading == fading) ranges->back().count++;
-        else ranges->push_back({ v.mesh, v.material, *written, 1, fading });
-        if (trace) vk_trace_caster(trace, v, vk_instance_radius(r, inst[d.instance]), r->joints.data(), r->joints.size());
+        join(ranges, { v.mesh, v.material, *written, 1, d.pattern != 0 });
+        if (trace) vk_trace_caster(trace, v, r->meshes[v.mesh].version, vk_instance_radius(r, inst[d.instance]), r->joints.data(), r->joints.size());
         dst[(*written)++] = v;
     }
 }
@@ -90,6 +91,24 @@ void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector
     };
     std::stable_sort(order.begin(), order.end(), [&](const Drawn &a, const Drawn &b) { return key(a) < key(b); });
     append(r, inst, order, ranges, written, trace);
+}
+
+// What the camera sees through: each pane says whether it bends light.
+void append_glass(dai_renderer *r, const dai_render_instance *inst, const std::vector<uint32_t> &order,
+                  const std::vector<LodMeshes> &lods, std::vector<DrawRange> *ranges, uint32_t *written) {
+    const Mat4 viewproj = vk_camera_viewproj(r, vk_view_aspect(r));
+    const std::vector<bool> fresh = vk_glass_new_pictures(r, inst, order, viewproj);
+    for (size_t i = 0; i < order.size(); ++i) {
+        std::vector<DrawRange> pane;
+        append(r, inst, levels_of(r, { order[i] }, lods), &pane, written);
+        for (DrawRange &g : pane) {
+            g.bends = vk_glass_bends(r, inst[order[i]]);
+            g.worn = vk_glass_worn(r, inst[order[i]]);
+            g.area = vk_glass_area(r, inst[order[i]], viewproj);
+        }
+        if (!pane.empty()) pane.front().new_picture = fresh[i];
+        for (const DrawRange &g : pane) join(ranges, g);
+    }
 }
 
 bool draws_shadow_view(const dai_renderer *r, const ShadowSetup &shadow, uint32_t view) {
@@ -243,7 +262,7 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
     append_sorted(r, inst, levels_of(r, visible, lods), &out->color, &written);
     vk_scatter_append(r, scattered.color, &out->color, &written);
-    append(r, inst, levels_of(r, glass, lods), &out->glass, &written);
+    append_glass(r, inst, glass, lods, &out->glass, &written);
     if (!mirror) return true;
     const Frustum frustum(mirror->viewproj);
     std::vector<uint32_t> mirrored;

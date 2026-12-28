@@ -80,6 +80,16 @@ vec3 reflected_share(vec3 f0, float roughness, float ndv) {
     return f0 * ab.x + ab.y;
 }
 
+// What glass does not let through it mostly swallows. Only what is hardly clear at all is
+// milky and scatters light of its own: on clear glass that would lie over everything
+// behind it like a veil.
+const float MILKY = 0.5, CLEAR = 0.85;      // transparency
+float scattering_share(float transparency) {
+    return (1.0 - transparency) * (1.0 - smoothstep(MILKY, CLEAR, transparency));
+}
+
+bool scatters(Surface s) { return !GLASS || scattering_share(s.transparency) > 0.0; }
+
 // Share of the light behind a surface that comes out on this side: what its two
 // faces reflect does not.
 float passing_light(Surface s) {
@@ -197,7 +207,9 @@ void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use,
     AreaLamp area = area_lamp(lg);
     AreaShare share = area_share(area, lg.type != UNMIRRORED_AREA_LAMP, s.world, s.normal, V, ndv, s.roughness);
     if (share.diffuse + share.straight + share.grazing <= 0.0) return;
-    vec2 visible = area_lamp_visible(lg, area, s, V, share.straight + share.grazing > FAINT_SHINE, use);
+    bool shines = share.straight + share.grazing > FAINT_SHINE;
+    if (!shines && !scatters(s)) return;        // clear glass beside the shine: a soft shadow of nothing
+    vec2 visible = area_lamp_visible(lg, area, s, V, shines, use);
     vec3 radiance = lamp_radiance(lg, area) * lamp_window(lg, dist2);
     if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance * (share.diffuse * visible.x);
     sum.straight += radiance * (share.straight * visible.y / PI);       // light_surface() multiplies by it again
@@ -283,7 +295,7 @@ vec3 light_through(Surface s, vec3 L, bool seen) {
 // without mirroring anything. `sun_visibility` is the shadow term for the debug view.
 vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounce, out float sun_visibility) {
     vec3 N = s.normal;
-    vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? 1.0 - s.transparency : 1.0));
+    vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? scattering_share(s.transparency) : 1.0));
     float a = s.roughness * s.roughness;
 
     vec3 L = normalize(F.sun_dir.xyz);

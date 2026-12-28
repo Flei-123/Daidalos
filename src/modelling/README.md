@@ -5,7 +5,7 @@ No renderer, no editor: it builds into `build/libdaidalos_model.a` on its own.
 
 Entry points: `include/dai_modelling.h` (C API), `asset.hpp` (C++ pipeline).
 Recipe format: `docs/MODELLING.md`. Examples: `examples/models/`.
-Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`, `tests/test_modelling_foliage.cpp`, `tests/test_modelling_growth.cpp`, `tests/test_modelling_soft.cpp`,
+Tests: `tests/test_modelling.cpp`, `tests/test_modelling_forms.cpp`, `tests/test_modelling_foliage.cpp`, `tests/test_modelling_growth.cpp`, `tests/test_modelling_soft.cpp`, `tests/test_modelling_weather.cpp`,
 `tests/test_modelling_motion.cpp`. Agent commands:
 `src/agent/commands/cmd_model.cpp`, pictures: `src/agent/model_stage.cpp`.
 
@@ -30,6 +30,8 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `recipe_like` | recipes and parts that say only what is different |
 | `texture` | a `.daitex` surface projected onto the body; the only source of patterns |
 | `material`, `mask`, `flow` | layers, where they belong, patterns that follow a bent body |
+| `form`, `runs` | what the shape does to the surface: joints, edges, trails of water; read by masks (`worn`) |
+| `weathering`, `weathering/*.inc` | ready made layers of rust, wet and oil |
 | `ramp`, `cutout` | the two unbaked materials: colour ramps, pictures with holes |
 | `bake`, `unwrap` | normal/AO baking, UV atlas |
 | `skin`, `clips` | weights and animation |

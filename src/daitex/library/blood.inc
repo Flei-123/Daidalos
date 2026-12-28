@@ -1,0 +1,47 @@
+R"daitex({
+  "daitex": 1,
+  "name": "Dried blood, thrown and running down",
+  "resolution": 512,
+  "tiling_m": 0.6,
+  "relief_m": 0.0035,
+  "seed": 11,
+
+  "nodes": [
+    { "id": "bend", "type": "noise", "kind": "perlin", "params": { "cells": 4, "octaves": 5, "gain": 0.62, "seed": 0 } },
+    { "id": "fine", "type": "noise", "kind": "perlin", "params": { "cells": 22, "octaves": 3, "gain": 0.55, "seed": 1 } },
+    { "id": "pool", "type": "patch", "kind": "ellipse", "params": { "x": 0.47, "y": 0.3, "width": 0.34, "height": 0.24, "round": 0.02, "soft": 0.42 } },
+    { "id": "pool_b", "type": "patch", "kind": "ellipse", "params": { "x": 0.63, "y": 0.24, "width": 0.2, "height": 0.16, "round": 0.02, "soft": 0.3 } },
+    { "id": "pools", "type": "mix", "kind": "max", "in": "pool", "in_b": "pool_b", "params": { "factor": 1 } },
+    { "id": "bent", "type": "warp", "in": "pools", "in_b": "bend", "params": { "strength": 0.16 } },
+    { "id": "ragged", "type": "levels", "in": "bend", "params": { "in_min": 0.2, "in_max": 0.75, "out_min": 0.35 } },
+    { "id": "torn", "type": "mix", "kind": "mul", "in": "bent", "in_b": "ragged", "params": { "factor": 1 } },
+    { "id": "splash", "type": "levels", "in": "torn", "params": { "in_min": 0.27, "in_max": 0.34 } },
+    { "id": "run", "type": "runs", "params": { "count": 11, "length": 0.6, "width": 0.03, "top": 0.3, "spread": 0.42, "uneven": 1, "wander": 0.045, "taper": 0.5, "bulb": 1.1 } },
+    { "id": "run_bent", "type": "warp", "in": "run", "in_b": "fine", "params": { "strength": 0.006 } },
+    { "id": "wet_run", "type": "levels", "in": "run_bent.depth", "params": { "in_min": 0.05, "in_max": 0.4 } },
+    { "id": "specks", "type": "cells", "params": { "cells": 15, "jitter": 1, "seed": 4 } },
+    { "id": "mist", "type": "cells", "params": { "cells": 34, "jitter": 1, "seed": 9 } },
+    { "id": "size_a", "type": "levels", "in": "specks.id", "params": { "in_min": 0.45, "in_max": 1, "out_min": 1, "out_max": 0.62 } },
+    { "id": "small", "type": "mix", "kind": "add", "in": "specks.distance", "in_b": "size_a", "params": { "factor": 1 } },
+    { "id": "dots", "type": "levels", "in": "small", "params": { "in_min": 0.71, "in_max": 0.75, "out_min": 1, "out_max": 0 } },
+    { "id": "size_b", "type": "levels", "in": "mist.id", "params": { "in_min": 0.6, "in_max": 1, "out_min": 1, "out_max": 0.65 } },
+    { "id": "tiny", "type": "mix", "kind": "add", "in": "mist.distance", "in_b": "size_b", "params": { "factor": 1 } },
+    { "id": "dust", "type": "levels", "in": "tiny", "params": { "in_min": 0.75, "in_max": 0.79, "out_min": 1, "out_max": 0 } },
+    { "id": "drops", "type": "mix", "kind": "max", "in": "dots", "in_b": "dust", "params": { "factor": 1 } },
+    { "id": "reach", "type": "patch", "kind": "ellipse", "params": { "x": 0.52, "y": 0.36, "width": 0.8, "height": 0.62, "round": 0.02, "soft": 0.6 } },
+    { "id": "reach_bent", "type": "warp", "in": "reach", "in_b": "bend", "params": { "strength": 0.3 } },
+    { "id": "near", "type": "mix", "kind": "mul", "in": "drops", "in_b": "reach_bent", "params": { "factor": 1 } },
+    { "id": "thrown", "type": "levels", "in": "near", "params": { "in_min": 0.42, "in_max": 0.6 } },
+    { "id": "joined", "type": "mix", "kind": "max", "in": "splash", "in_b": "wet_run", "params": { "factor": 1 } },
+    { "id": "all", "type": "mix", "kind": "max", "in": "joined", "in_b": "thrown", "params": { "factor": 1 } },
+    { "id": "body", "type": "blur", "in": "all", "params": { "size": 0.012, "passes": 2 } },
+    { "id": "thick", "type": "levels", "in": "body", "params": { "in_min": 0.3, "in_max": 1 } },
+    { "id": "thickness", "type": "mix", "kind": "mul", "in": "thick", "in_b": "fine", "params": { "factor": 1 } },
+    { "id": "colour", "type": "colorramp", "in": "thickness", "stops": [{ "t": 0, "rgb": [0.3, 0.03, 0.022] }, { "t": 0.3, "rgb": [0.235, 0.018, 0.016] }, { "t": 0.75, "rgb": [0.115, 0.009, 0.011] }] },
+    { "id": "gloss", "type": "levels", "in": "fine", "params": { "in_min": 0.3, "in_max": 0.7, "out_min": 0.16, "out_max": 0.4 } },
+    { "id": "cover", "type": "levels", "in": "all", "params": { "in_min": 0, "in_max": 0.7, "out_max": 0.97 } }
+  ],
+
+  "out": { "base_color": "colour", "opacity": "cover", "roughness": "gloss", "height": "body" }
+}
+)daitex"

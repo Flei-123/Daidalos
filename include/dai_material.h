@@ -42,6 +42,10 @@
  *     anti_tile 1
  *     charred 0.8
  *     embers 4
+ *     thickness 0.02
+ *     refraction 1.5
+ *     cracks 0.4
+ *     drops 0.6
  *
  * The maps are paths relative to the project's Assets folder, exactly like
  * every other asset reference in the document - never a handle, so the file
@@ -96,6 +100,15 @@ typedef struct dai_matfile {
     /* Burnt wood: 0..1, black blocks with ash; its cracks glow from 0.6 on. */
     float    charred;
     float    embers;                             /* brightness, 0 = burnt out */
+
+    /* Glass, read where transparency is above 0. With a thickness it bends what
+     * is behind it and color is what white light has become after 1 cm. */
+    float    thickness;                          /* metres light crosses     */
+    float    refraction;                         /* refractive index, 1.5    */
+    float    cracks;                             /* 0 whole .. 1 shattered   */
+    float    drops;                              /* 0 dry .. 1 full of drops */
+
+    float    slime;                              /* 0..1, a thick wet skin of folds */
 } dai_matfile;
 
 DAI_API dai_matfile dai_matfile_default(void);

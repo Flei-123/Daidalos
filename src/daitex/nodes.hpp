@@ -8,6 +8,8 @@
 #include "graph.hpp"
 #include "image.hpp"
 
+#include "../dai_parallel.hpp"
+
 namespace daitex {
 
 struct ParamType {
@@ -42,6 +44,17 @@ std::string kind_of(const Node &n);
  * false, and 0..1, for one nobody declared. */
 bool param_range(const char *type, const char *key, float *lo, float *hi, float *step);
 
+/* Fills a grey image from fn(u, v), u and v at the pixel centres. */
+template <class Fn>
+void paint(Image &out, uint32_t size, const Fn &fn) {
+    out.reset(size, 1);
+    daipar::for_rows((int)size, [&](int y) {
+        float *row = out.row(y);
+        const float v = ((float)y + 0.5f) / (float)size;
+        for (uint32_t x = 0; x < size; ++x) row[x] = fn(((float)x + 0.5f) / (float)size, v);
+    });
+}
+
 /* nodes_generate.cpp */
 void node_noise(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_cells(const Node &, const NodeInputs &, const Graph &, Image &);
@@ -53,6 +66,10 @@ void node_gradient(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_brick(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_checker(const Node &, const NodeInputs &, const Graph &, Image &);
 void node_const(const Node &, const NodeInputs &, const Graph &, Image &);
+/* nodes_mark.cpp */
+void node_patch(const Node &, const NodeInputs &, const Graph &, Image &);
+void node_runs(const Node &, const NodeInputs &, const Graph &, Image &);
+void node_text(const Node &, const NodeInputs &, const Graph &, Image &);
 /* nodes_image.cpp */
 void node_image(const Node &, const NodeInputs &, const Graph &, Image &);
 /* nodes_combine.cpp */

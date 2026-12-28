@@ -1,5 +1,7 @@
 #include "material.hpp"
 
+#include "weathering.hpp"
+
 namespace daimodel {
 
 namespace {
@@ -41,8 +43,10 @@ void apply_along(const Layer &l, V3 p, V3 normal, double texel, double w, Sample
     s = mixed;
 }
 
-/* On top of a texture these correct it, without one they are the layer. */
+/* On top of a texture these correct it, without one they are the layer; a tint alone is a film
+ * that lets show what is below. */
 void apply_values(const Layer &l, double w, Sample &s) {
+    if (!l.texture && !l.has_color) s.color = mix(s.color, v3(s.color.x * l.tint.x, s.color.y * l.tint.y, s.color.z * l.tint.z), w);
     if (l.has_color) s.color = mix(s.color, l.color, w);
     if (l.roughness >= 0) s.roughness = mix(s.roughness, l.roughness, w);
     if (l.metallic >= 0) s.metallic = mix(s.metallic, l.metallic, w);
@@ -86,6 +90,32 @@ bool read_layer(const Json &j, const Skeleton &skeleton, TextureCache &textures,
     return read_mask(j.get("mask"), skeleton, textures, l.mask, err);
 }
 
+bool read_layers(const Json *layers, const Skeleton &skeleton, TextureCache &textures, std::vector<Layer> &out, std::string *err) {
+    for (size_t i = 0; layers && i < layers->size(); ++i) {
+        out.emplace_back();
+        if (!read_layer(*layers->at(i), skeleton, textures, out.back(), err)) return false;
+    }
+    return true;
+}
+
+/* Ready made layers, stronger or weaker, coarser or finer, on top of the material's own. */
+bool read_weathered(const Json *list, const Skeleton &skeleton, TextureCache &textures, Material &m, std::string *err) {
+    for (size_t i = 0; list && i < list->size(); ++i) {
+        const Json &j = *list->at(i);
+        daijson::Document preset;
+        if (!open_weathering(text(j, "with"), preset, err)) return false;
+        std::vector<Layer> layers;
+        if (!read_layers(preset.root()->get("layers"), skeleton, textures, layers, err)) return false;
+        const double amount = number(j, "amount", 0.5), size = number(j, "size", 1);
+        if (amount < 0 || amount > 1 || size <= 0) return fail(err, "material " + m.name + ": \"weathered\" has an \"amount\" of 0..1 and a \"size\" above 0");
+        for (Layer &l : layers) {
+            weather(l, amount, size, static_cast<uint32_t>(integer(j, "seed", 1)));
+            m.layers.push_back(l);
+        }
+    }
+    return true;
+}
+
 bool read_pictures(const Json &cutout, std::vector<const Json *> &out) {
     const Json *several = cutout.get("pictures");
     const size_t count = several ? several->size() : 1;
@@ -95,6 +125,20 @@ bool read_pictures(const Json &cutout, std::vector<const Json *> &out) {
         out.push_back(parts);
     }
     return count > 0;
+}
+
+bool read_glass(const Json &j, Material &m, std::string *err) {
+    m.transparency = number(j, "transparency", 0);
+    if (m.transparency < 0 || m.transparency > 1) return fail(err, "material " + m.name + ": \"transparency\" is 0..1");
+    if (m.gradient.empty() && m.transparency > 0)
+        return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
+    m.thickness = number(j, "thickness", 0);
+    m.refraction = number(j, "refraction", m.refraction);
+    if (m.thickness < 0) return fail(err, "material " + m.name + ": \"thickness\" is metres of glass");
+    if (m.refraction < 1 || m.refraction > 3) return fail(err, "material " + m.name + ": \"refraction\" is 1..3, glass has 1.5");
+    if (m.transparency <= 0 && (m.thickness > 0 || j.get("refraction")))
+        return fail(err, "material " + m.name + ": \"thickness\" and \"refraction\" belong to glass, give it a \"transparency\"");
+    return true;
 }
 
 bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textures, Material &m, std::string *err) {
@@ -120,10 +164,7 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
         m.ramp_axis = axis_of(text(j, "along"));
         if (m.ramp_axis < 0) return fail(err, "material " + m.name + ": a gradient runs \"along\" x, y or z");
     }
-    m.transparency = number(j, "transparency", 0);
-    if (m.transparency < 0 || m.transparency > 1) return fail(err, "material " + m.name + ": \"transparency\" is 0..1");
-    if (m.gradient.empty() && m.transparency > 0)
-        return fail(err, "material " + m.name + ": \"transparency\" belongs to \"gradient\" materials");
+    if (!read_glass(j, m, err)) return false;
     m.translucency = number(j, "translucency", 0);
     if (m.translucency < 0 || m.translucency > 1) return fail(err, "material " + m.name + ": \"translucency\" is 0..1");
     if (m.gradient.empty() && !m.cut() && m.translucency > 0)
@@ -131,13 +172,8 @@ bool read_material(const Json &j, const Skeleton &skeleton, TextureCache &textur
     m.embers = number(j, "embers", 0);
     if (!m.baked() && m.embers > 0)
         return fail(err, "material " + m.name + ": \"embers\" belongs to materials with \"charred\" layers");
-    const Json *layers = j.get("layers");
-    for (size_t i = 0; layers && i < layers->size(); ++i) {
-        Layer l;
-        if (!read_layer(*layers->at(i), skeleton, textures, l, err)) return false;
-        m.layers.push_back(l);
-    }
-    return true;
+    return read_layers(j.get("layers"), skeleton, textures, m.layers, err) &&
+           read_weathered(j.get("weathered"), skeleton, textures, m, err);
 }
 
 } // namespace
@@ -152,13 +188,18 @@ bool Material::burns() const {
     return false;
 }
 
-Sample evaluate(const Material &m, V3 p, V3 normal, double texel) {
+bool Material::wants_form() const {
+    for (const Layer &l : layers) if (l.mask.worn.on) return true;
+    return false;
+}
+
+Sample evaluate(const Material &m, V3 p, V3 normal, double texel, const Place *place) {
     Sample s;
     s.color = m.color;
     s.roughness = m.roughness;
     s.metallic = m.metallic;
     for (const Layer &l : m.layers) {
-        const double w = mask_weight(l.mask, p, normal, texel) * l.strength;
+        const double w = mask_weight(l.mask, p, normal, texel, place) * l.strength;
         if (w <= 0) continue;
         if (l.texture) apply_along(l, p, normal, texel, w, s);
         apply_values(l, w, s);

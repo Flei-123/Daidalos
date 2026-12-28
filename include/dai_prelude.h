@@ -414,6 +414,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/flashlight.inl"
 #include "kit/eyes.inl"
 #include "kit/cutscene.inl"
+#include "kit/slime.inl"
+#include "kit/decals.inl"
 #include "kit/ride.inl"
 #include "kit/lift.inl"
 #include "kit/gangway.inl"

@@ -175,7 +175,7 @@ bool Bvh::occluded(V3 origin, V3 dir, double max_t) const {
     return found;
 }
 
-bool Bvh::closest(V3 p, double max_distance, Hit *hit) const {
+template <class Accept> bool Bvh::closest_of(V3 p, double max_distance, Accept &&accept, Hit *hit) const {
     double best = max_distance;
     bool found = false;
     traverse([&](const Node &n) {
@@ -189,13 +189,23 @@ bool Bvh::closest(V3 p, double max_distance, Hit *hit) const {
             const V3 q = add(a, add(mul(sub(b, a), u), mul(sub(c, a), v)));
             const double d = length(sub(q, p));
             if (d > best) continue;
+            const Hit candidate{ d, t, u, v, q };
+            if (!accept(candidate)) continue;
             best = d;
-            *hit = Hit{ d, t, u, v, q };
+            *hit = candidate;
             found = true;
         }
         return true;
     });
     return found;
+}
+
+bool Bvh::closest(V3 p, double max_distance, Hit *hit) const {
+    return closest_of(p, max_distance, [](const Hit &) { return true; }, hit);
+}
+
+bool Bvh::closest(V3 p, double max_distance, const std::function<bool(const Hit &)> &accept, Hit *hit) const {
+    return closest_of(p, max_distance, accept, hit);
 }
 
 } // namespace daimodel

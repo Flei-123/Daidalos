@@ -55,6 +55,20 @@ void check_parts(const std::vector<Piece> &pieces, Model &out) {
     }
 }
 
+/* What the shape does to the surface, if some material asks. `solid` keeps the bodies it reads. */
+std::unique_ptr<Form> form_of(const std::vector<Piece> &pieces, TriMesh &solid) {
+    bool wanted = false;
+    for (const Piece &p : pieces) wanted = wanted || p.material->wants_form();
+    if (!wanted) return nullptr;
+    for (const Piece &p : pieces)
+        if (p.material->baked() && !p.fur && p.in_level(0)) append(solid, p.high);
+    std::unique_ptr<Form> form(new Form(solid));
+    for (const Piece &p : pieces)
+        for (const Layer &l : p.material->layers)
+            if (l.mask.worn.runs > 0) form->prepare(l.mask.worn.style);
+    return form;
+}
+
 bool baked_surface(const Recipe &recipe, const std::vector<Piece> &pieces, const Bvh &occluders,
                    Model &out, std::string *err) {
     Surface surface;
@@ -78,6 +92,9 @@ bool baked_surface(const Recipe &recipe, const std::vector<Piece> &pieces, const
     in.source_of = &source_of;
     in.sources = &sources;
     in.occluders = &occluders;
+    TriMesh solid;
+    const std::unique_ptr<Form> form = form_of(pieces, solid);
+    in.form = form.get();
     in.size = recipe.texture_size;
     in.ao_rays = recipe.ao_rays;
     surface.maps = bake(in);
@@ -90,6 +107,8 @@ bool dress(const Recipe &recipe, const Material &m, Surface &out, std::string *e
     out.metallic = m.metallic;
     out.emissive = m.emissive;
     out.transparency = m.transparency;
+    out.thickness = m.thickness;
+    out.refraction = m.refraction;
     out.translucency = m.translucency;
     if (!m.cut()) { out.maps = ramp_maps(m); return true; }
     out.cutoff = kCutoff;

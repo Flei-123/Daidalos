@@ -85,18 +85,6 @@ private:
 
 } // namespace dairays
 
-// ---- src/rhi_vulkan_ray_pictures.cpp ---------------------------------------
-struct dai_ray_pictures;
-dai_ray_pictures *vk_ray_pictures_create(dai_renderer *r);
-void vk_ray_pictures_destroy(dai_renderer *r, dai_ray_pictures *p);
-// Makes room for all of `wanted`. Before the frame is recorded.
-void vk_ray_pictures_prepare(dai_renderer *r, dai_ray_pictures *p, std::vector<dai_texture> wanted);
-// Copies what is new or has changed. Outside of any pass.
-void vk_ray_pictures_record(dai_renderer *r, dai_ray_pictures *p);
-// The layer of a texture, or -1: then its average colour has to do.
-float vk_ray_pictures_layer(const dai_ray_pictures *p, dai_texture texture);
-VkDescriptorImageInfo vk_ray_pictures_binding(const dai_ray_pictures *p);
-
 // ---- src/rhi_vulkan_rays.cpp -----------------------------------------------
 bool vk_rays_init(dai_renderer *r);     // r->rays_dsl, set 2 of the world's pipelines
 bool vk_rays_active(const dai_renderer *r);

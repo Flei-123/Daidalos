@@ -39,6 +39,8 @@ struct Material {
     std::vector<V3>    gradient;
     int                ramp_axis = -1;     /* the ramp runs along x, y or z of the part; -1 = along its UVs */
     double             transparency = 0;   /* glass: gradient materials only */
+    double             thickness = 0;      /* metres of glass light crosses; above 0 it bends the view */
+    double             refraction = 1.5;   /* refractive index of that glass */
     double             translucency = 0;   /* leaves: gradient and cutout materials */
     double             embers = 0;         /* how bright charred layers glow */
     /* A cutout: the parts of each picture to take, see cutout.hpp. */
@@ -52,9 +54,11 @@ struct Material {
 
     bool glows() const;
     bool burns() const;                    /* some layer is charred */
+    bool wants_form() const;               /* some layer lies where the shape puts it */
 };
 
-Sample evaluate(const Material &m, V3 p, V3 normal, double texel);
+/* `place`: what the shape of the model does there, for the masks that ask (wants_form). */
+Sample evaluate(const Material &m, V3 p, V3 normal, double texel, const Place *place = nullptr);
 
 /* `base_dir` is where relative .daitex paths start. */
 bool read_materials(const Json *table, const std::string &base_dir, const Skeleton &skeleton,

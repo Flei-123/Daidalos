@@ -64,6 +64,7 @@ struct Surface {
     double      roughness = 1, metallic = 1;
     V3          emissive = v3(0, 0, 0);
     double      transparency = 0;
+    double      thickness = 0, refraction = 1.5;   /* glass, see Material */
     double      translucency = 0;
     double      charred = 0, embers = 0;   /* above 0: the ORM map's alpha is how far it is burnt */
     double      cutoff = 0;       /* above 0: the base map has holes */
