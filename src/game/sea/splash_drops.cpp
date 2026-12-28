@@ -14,7 +14,7 @@ namespace {
 const dai_vec3 WATER_WHITE = { 0.60f, 0.65f, 0.68f };
 const float THROWN = 4.0f;              // a wall throws water up faster than it came
 const float FASTEST = 19;               // metres per second
-const float MOST_DROPS = 220, MOST_PUFFS = 90;     // of one splash; all share the pool of the scene
+const float MOST_DROPS = 220, MOST_PUFFS = 150;     // of one splash; all share the pool of the scene
 
 const int TRIES = 5;                    // places looked at per tick for a crest
 const float NEAREST = 6, FARTHEST = 75; // metres from the eye
@@ -57,28 +57,27 @@ void throw_heavy(const Splash &s, float speed, uint32_t count, uint32_t seed) {
     dai_particles_burst_at(particles(), &d, s.at, count);
 }
 
-// Drops too fine to be seen one by one: many faint puffs, drawn out along their way, or
-// each of them would be seen as a ball.
+// Drops too fine to be seen one by one: many faint soft dots, drawn out along their way.
+// A puff of smoke has an edge, and next to a lamp it would be seen as a ball.
 void throw_mist(const Splash &s, float speed, uint32_t count, uint32_t seed) {
-    dai_emitter_desc d = water_look(DAI_BLEND_SMOKE, seed);
+    dai_emitter_desc d = water_look(DAI_BLEND_FLAKE, seed);
     stand_at_wall(s, speed * 0.85f, &d);
     d.lifetime = 1.15f;
     d.gravity = 0.7f;
     d.drag = 0.8f;
     d.size_start = 0.22f + 0.03f * speed;
     d.size_end = 1.2f + 0.10f * speed;
-    d.alpha_start = 0.17f;
+    d.alpha_start = 0.05f;
     d.alpha_end = 0;
     d.fade_in = 0.05f;
     d.turbulence = 1.5f;
     d.eddy_size = 1.5f;
     d.stretch = 0.13f;
-    d.spin = 0.5f;
     dai_particles_burst_at(particles(), &d, s.at, count);
 }
 
 void tear_off(dai_vec3 at, float strength, uint32_t seed) {
-    dai_emitter_desc d = water_look(DAI_BLEND_SMOKE, seed);
+    dai_emitter_desc d = water_look(DAI_BLEND_FLAKE, seed);
     d.wind = storm_wind();
     d.direction = dai_vec3{ d.wind.x, 2.5f, d.wind.z };
     d.speed = 0.5f * std::hypot(d.wind.x, d.wind.z);
@@ -103,7 +102,7 @@ void throw_drops(const Splash &s, uint32_t seed) {
     if (!state().feel.particles || much <= 0) return;
     const float speed = std::min(FASTEST, s.power * THROWN);
     throw_heavy(s, speed, (uint32_t)std::min(MOST_DROPS, 180 * much), seed * 2);
-    throw_mist(s, speed, (uint32_t)std::min(MOST_PUFFS, 4 + 70 * much), seed * 2 + 1);
+    throw_mist(s, speed, (uint32_t)std::min(MOST_PUFFS, 14 + 130 * much), seed * 2 + 1);
 }
 
 void throw_spindrift(dai_vec3 eye, float level, uint32_t tick) {

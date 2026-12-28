@@ -8,34 +8,45 @@ const vec3 FOAM = vec3(0.62, 0.66, 0.68);
 const float FOAM_ROUGHNESS = 0.85;
 const float FOAM_LATE = 1.15, FOAM_EARLY = 0.68;        // squeezing at which foam is thick, in a breeze and a hurricane
 const float FOAM_GROWS = 0.8;           // of that squeezing between no foam and thick foam
-const float LACE_SHARE = 0.22;           // of a surface under old foam is covered
+const float NET = 3.1, FINE_NET = 0.9;  // metres between the holes in old foam
 
-// Threads around holes, as foam is torn into while it ages: lines where a noise crosses
-// its middle. Gone at the distance where they would only flicker.
-float foam_lace(vec2 rest, vec2 along, float away) {
-    vec2 bent = rest + 3.5 * (texture(uRipples, rest * 0.019).xy - 0.5);
-    float wide = abs(texture(uRipples, bent * 0.031).x - 0.5), fine = abs(texture(uRipples, bent.yx * 0.083 + 0.4).y - 0.5);
-    float streaks = texture(uRipples, along * vec2(0.17, 0.024)).x;
-    // bubbles, or the lines would run on like those of a map
-    float torn = smoothstep(0.38, 0.62, texture(uRipples, rest * 0.47).x * 0.6 + texture(uRipples, rest.yx * 1.7).x * 0.4);
-    float threads = (max(1.0 - wide * 7.0, 0.8 - fine * 7.0) + (streaks - 0.5) * 1.8) * (0.25 + torn);
-    return mix(clamp(threads, 0.0, 1.0), LACE_SHARE, smoothstep(40.0, 160.0, away));
+// 0 on the border between cells, about 1 in the middle of a large one: foam that ages is
+// a net around growing holes.
+float foam_net(vec2 at) {
+    ivec2 cell = ivec2(floor(at));
+    vec2 nearest = vec2(8.0);           // squares: of the nearest middle and the next
+    for (int i = 0; i < 9; ++i) {
+        ivec2 there = cell + ivec2(i % 3, i / 3) - 1;
+        vec2 way = vec2(there) + random_in_cell(ivec3(there, 5)).xy - at;
+        float d = dot(way, way);
+        nearest = d < nearest.x ? vec2(d, nearest.x) : vec2(nearest.x, min(nearest.y, d));
+    }
+    return sqrt(nearest.y) - sqrt(nearest.x);
+}
+
+// Share of a border `wide` that a pixel shows; `pixel` in the same unit.
+float foam_thread(float net, float wide, float pixel) {
+    float soft = 0.06 + 0.5 * wide + pixel;
+    float seen = 1.0 - smoothstep(wide - soft, wide + soft, net);
+    return mix(seen, min(wide * 1.6, 1.0), smoothstep(0.35, 1.2, pixel));       // far away only the share is left
 }
 
 // 0..1: how closed the foam is. It lies on the water, so it is looked up where the
-// water came from: thick and torn where a crest breaks, threads behind it.
-float foam_at(vec2 rest, float squeezed, float away) {
+// water came from: closed where a crest breaks, a net drawn out by the wind behind it.
+float foam_at(vec2 rest, float squeezed) {
+    float pixel = length(fwidth(rest));         // before any return: neighbours are asked
     float thick = mix(FOAM_LATE, FOAM_EARLY, W.sea.y);
     float amount = clamp((squeezed - thick * (1.0 - FOAM_GROWS)) / (thick * FOAM_GROWS), 0.0, 1.0);
     if (amount <= 0.0) return 0.0;
-    vec2 wind = W.waves.xy, along = vec2(dot(rest, vec2(-wind.y, wind.x)), dot(rest, wind));
-    float bubbles = texture(uRipples, rest * 0.61 + 0.7).x * 0.5 + texture(uRipples, rest.yx * 2.3).y * 0.3
-                    + texture(uRipples, rest * 0.13).y * 0.2;
-    // far away a pixel holds the whole pattern: only its share is left
-    float soft = mix(0.07, 0.4, clamp(away * 0.006, 0.0, 1.0));
-    float gaps = 0.86 - 0.56 * amount;
-    float fresh = smoothstep(gaps - soft, gaps + soft, bubbles) * smoothstep(0.35, 0.7, amount);
-    return max(fresh, foam_lace(rest, along, away) * smoothstep(0.0, 0.45, amount) * 0.55);
+    vec2 wind = W.waves.xy, along = vec2(dot(rest, vec2(-wind.y, wind.x)), dot(rest, wind) * 0.55);
+    float streaks = 0.5 + 0.5 * gradient_noise(vec3(along * vec2(0.16, 0.05), 2.0)).w;
+    amount = clamp(amount * (0.35 + 1.3 * streaks), 0.0, 1.0);
+    vec2 bent = along + 0.9 * vec2(gradient_noise(vec3(along * 0.45, 7.0)).w, gradient_noise(vec3(along * 0.45, 9.0)).w);
+    float coarse = foam_thread(foam_net(bent / NET), amount * amount * 1.1, pixel / NET);
+    float fine = foam_thread(foam_net(bent / FINE_NET), amount * 0.75, pixel / FINE_NET);
+    float closed = min(coarse * (0.35 + 0.65 * fine) + fine * smoothstep(0.35, 0.9, amount) * 0.8, 1.0);
+    float bubbles = texture(uRipples, rest * 0.83).x * 0.5 + texture(uRipples, rest.yx * 2.9).y * 0.5;
+    return clamp(closed + (bubbles - 0.5) * 1.6 * closed * (1.3 - closed), 0.0, 1.0) * smoothstep(0.0, 0.25, amount);
 }
 
 // What rough water shows of the sky, and the share it throws of any light (a). The sky is
@@ -86,7 +97,7 @@ vec4 sea_light(float depth) {
     SeaPixel pixel = sea_pixel(vRest);
     Waves waves = sea_waves(pixel, V, away, strength);
     vec3 N = normalize(vec3(-waves.slope.x, 1.0, -waves.slope.y));
-    float foam = foam_at(vRest, pixel.squeezed * strength, away);
+    float foam = foam_at(vRest, pixel.squeezed * strength);
 
     Surface s;
     s.world = vWorld;

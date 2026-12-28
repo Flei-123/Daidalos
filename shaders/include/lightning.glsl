@@ -21,11 +21,21 @@ float bolt_swing(float up, float shape, float octaves) {
     return (layered_noise(vec3(up * 9.0, shape * 71.0, 3.0), octaves, 0.62) - 0.5) * 0.30;
 }
 
-float bolt_line(float beside, float up, float shape, float width) {
-    const float STEP = 0.006;
-    float at = bolt_swing(up, shape, 5.0), climb = (bolt_swing(up + STEP, shape, 5.0) - at) / STEP;
-    float d = abs(beside - at) / sqrt(1.0 + min(climb * climb, 2.5));    // across the bolt, not level
-    return width * width / (width * width + d * d) * smoothstep(width * 30.0, 0.0, d);
+// `at` = to the side and up. The bolt runs straight between knots: measured level to a
+// curve, its flat pieces would smear into bars.
+float bolt_line(vec2 at, float shape, float width) {
+    const float KNOT = 0.009;
+    const int REACH = 3;                // knots up and down that the glow reaches
+    float lowest = floor(at.y / KNOT) - float(REACH), nearest = 1.0;
+    vec2 from = vec2(bolt_swing(lowest * KNOT, shape, 5.0), lowest * KNOT);
+    for (int i = 1; i <= 2 * REACH + 1; ++i) {
+        float up = (lowest + float(i)) * KNOT;
+        vec2 to = vec2(bolt_swing(up, shape, 5.0), up), along = to - from;
+        float share = clamp(dot(at - from, along) / dot(along, along), 0.0, 1.0);
+        nearest = min(nearest, distance(at, from + along * share));
+        from = to;
+    }
+    return width * width / (width * width + nearest * nearest) * smoothstep(KNOT * float(REACH), 0.0, nearest);
 }
 
 vec3 lightning_bolt(vec3 dir) {
@@ -34,14 +44,14 @@ vec3 lightning_bolt(vec3 dir) {
     if (dot(ahead, way) < 0.9) return vec3(0.0);
     float beside = way.x * ahead.y - way.y * ahead.x, shape = F.lightning_bolt.y;
     float width = max(BOLT_WIDTH, F.rays.z * 0.7);
-    float line = bolt_line(beside, dir.y, shape, width);
+    float line = bolt_line(vec2(beside, dir.y), shape, width);
     // two branches leave it on the way down and end in the air
     for (int i = 0; i < 2; ++i) {
         float leaves = mix(0.16, 0.34, fract(shape * 7.3 + float(i) * 0.43)), down = leaves - dir.y;
         if (down < 0.0 || down > 0.13) continue;
-        float side = i == 0 ? 1.0 : -1.0;
-        float off = beside - bolt_swing(leaves, shape, 6.0) - side * down * 0.8;
-        line += 0.45 * (1.0 - down / 0.13) * bolt_line(off, dir.y + float(i) * 5.0 + 9.0, shape + 0.3, width * 0.7);
+        float side = i == 0 ? 1.0 : -1.0, other = float(i) * 5.0 + 9.0;     // a way of its own, begun on the bolt
+        float off = beside - bolt_swing(leaves, shape, 5.0) - side * down * 0.8 + bolt_swing(leaves + other, shape + 0.3, 5.0);
+        line += 0.45 * (1.0 - down / 0.13) * bolt_line(vec2(off, dir.y + other), shape + 0.3, width * 0.7);
     }
     return (LIGHTNING_COLOR * 0.6 + 0.4) * line * F.lightning_bolt.x * smoothstep(BOLT_TOP, BOLT_TOP * 0.6, dir.y);
 }

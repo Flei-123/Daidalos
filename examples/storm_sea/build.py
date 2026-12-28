@@ -60,7 +60,7 @@ def add_night(sea):
     sea.add("Surroundings", kind="empty", props={"environment": NIGHT})
     sea.add("Moon", kind="light", light="sun", look_at=MOON, intensity=0.16, props={"light.color": [0.62, 0.74, 1.0]})
     sea.add("Sky", kind="sky", props={
-        "sky.sunward": HORIZON, "sky.toward": MOON, "sky.clouds": 0.45, "sky.heaps": 0.5,
+        "sky.sunward": HORIZON, "sky.toward": MOON, "sky.clouds": 0.7, "sky.heaps": 0.2,
         "sky.cloudLow": [0.030, 0.036, 0.046], "sky.cloudLowUp": 0.1, "sky.cloudHigh": [0.046, 0.056, 0.074],
         "sky.cloudHighUp": 0.6, "sky.cloudDrift": [0.004, 0, 0.005], "sky.stars": 0.5, "sky.starsUp": 0.15})
 

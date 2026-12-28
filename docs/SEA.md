@@ -101,7 +101,7 @@ drawn grid. Measured by `tests/test_sea_picture.cpp` with the eye 19 m up:
 | 9 m | 1.8 cm | 10.4 cm |
 
 A tick that asks for heights costs about 1.5 ms of one core once, however many places are
-asked, a picture another 1.8 ms (on the loaded build server). High waves
+asked, a picture another 1.8 ms (build server, one core). High waves
 have no mirrored pass: from 1.1 m on they show the sky and the light of lamps only.
 
 GPU_TABLE
