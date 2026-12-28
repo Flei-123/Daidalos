@@ -238,7 +238,6 @@ that the frame actually changes when the model is drawn.
 
 ## When you really do need a custom shader
 
-The escape hatch is a per material fragment shader, not a node graph in the
-engine. The material stays data; only the code that consumes it changes. That
-keeps the common path (99% of assets) boring and fast, and puts the complexity
-where it belongs: in the one material that actually needs it.
+Not built yet: a game cannot bring its own shader. The intended escape hatch is a
+per material fragment shader, not a node graph in the engine, so that the material
+stays data and only the one material that needs it carries code.
