@@ -90,3 +90,12 @@ note.3          A child's drawing: two marmots, holding hands. One of them has n
 note.4          Letter: we moved the voice where it earns money. The screens can wave.
 note.5          Boat hire log: last entry 31 October. Somebody signed with a paw print.
 note.6          Studio schedule: 18:00 greeting, 18:05 greeting, 18:10 greeting.
+
+voice.0.sound         voice_0_en
+voice.1.sound         voice_1_en
+voice.2.sound         voice_2_en
+voice.3.sound         voice_3_en
+voice.found.sound     voice_found_en
+end.thanks.sound      end_thanks_en
+end.open.sound        end_open_en
+end.goodNight.sound   end_goodNight_en

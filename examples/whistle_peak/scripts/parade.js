@@ -22,7 +22,7 @@ function awake() { return wakes[0] === "+" ? kit.has(wakes.slice(1)) : kit.flag(
 
 function speak(words) {
     silence = SPEAKS_EVERY;
-    kit.sound(self, { play: "voice", caption: words, seconds: 4 });
+    kit.say(words, { at: self, seconds: 4 });
 }
 
 function follow() {

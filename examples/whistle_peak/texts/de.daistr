@@ -90,3 +90,12 @@ note.3          Eine Kinderzeichnung: zwei Murmeltiere, Hand in Hand. Eines hat 
 note.4          Brief: Wir haben die Stimme dorthin verlegt, wo sie Geld bringt. Die Bildschirme können winken.
 note.5          Bootsverleih, letzter Eintrag 31. Oktober. Jemand hat mit einem Pfotenabdruck unterschrieben.
 note.6          Studioplan: 18:00 Begrüßung, 18:05 Begrüßung, 18:10 Begrüßung.
+
+voice.0.sound         voice_0_de
+voice.1.sound         voice_1_de
+voice.2.sound         voice_2_de
+voice.3.sound         voice_3_de
+voice.found.sound     voice_found_de
+end.thanks.sound      end_thanks_de
+end.open.sound        end_open_de
+end.goodNight.sound   end_goodNight_de

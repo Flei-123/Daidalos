@@ -3,7 +3,9 @@
 Two libraries: CC0 clips from asset.import (FSD50K), which lie in the project
 with their licence, and the instruments Aulos fetches for the music.
 """
+import json
 import os
+import wave
 
 SOURCE = "fsd50k"
 
@@ -32,6 +34,22 @@ def build(place, name, duration, layers, reverb=0.12, peak=-3):
     recipe = {"duration": duration, "tail": 0.6, "peak": peak, "layers": layers,
               "fx": [{"type": "reverb", "decay": 1.4, "mix": reverb}]}
     place.order("sound.build", project=place.project, name=name, recipe=recipe)
+
+
+def spoken_lines(place, folder):
+    """The voice of the park: one event per line and language (voice/README.md)."""
+    with open(os.path.join(folder, "lines.json"), encoding="utf-8") as f:
+        loud = {key.replace(".", "_") for key in json.load(f)["loudspeakers"]}
+    for file in sorted(os.listdir(folder)):
+        name, ending = os.path.splitext(file)
+        if ending != ".wav" or name == "reference":
+            continue
+        path = os.path.join(folder, file)
+        with wave.open(path) as recording:
+            seconds = recording.getnframes() / recording.getframerate()
+        # What the loudspeakers of the whole valley say rings longer than a voice in a room.
+        reverb = 0.35 if name.rsplit("_", 1)[0] in loud else 0.08
+        build(place, name, seconds, [layer(path, length=seconds, fade=(0.005, 0.05))], reverb)
 
 
 def note(place, name, path, length, rate=1.0, reverb=0.25):

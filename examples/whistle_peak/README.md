@@ -10,6 +10,7 @@ story away. Play first, read later.**
     build/daidalos_runtime examples/whistle_peak/project
     build/dai playtest project=examples/whistle_peak/project styles='["goal"]' ticks=22000
 
+- The park opens on its title; escape pauses (`kit.gameMenu` in `scripts/player.js`).
 - WASD or the left stick walks, the mouse or the right stick looks, shift runs, C ducks,
   E uses. The tunes: `docs/GAME_API.md`, `kit.whistle`.
 - Language: *Settings > Project > Language*, `en` or `de`.
@@ -27,6 +28,7 @@ story away. Play first, read later.**
 - `recipe_parts.py` is what the scripts that make recipes up share.
 - `coaster.py` makes the timber, rails and wired bulbs along `TRACK` as recipes, for the lake and
   for the park. `surroundings.py` makes up the valley: mountains, forest, lake, snowfall; `ice.py` the floes on the lake.
+- `greybox.glimpse` with `scripts/glimpse.js` shows a figure far off for a moment, once.
 - Lights come in groups: one node with `lamps.js`, below it glowing bulbs and two or three
   real lamps per house. The group wakes, stutters and sleeps as one.
 - `films.py` writes two films into the project: `walk.film`, 15 seconds through gate and

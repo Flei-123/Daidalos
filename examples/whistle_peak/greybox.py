@@ -210,6 +210,14 @@ class Place(ProjectBuilder):
             self.thing("Note%d" % number, [0.3, 0.02, 0.22], position, "note.js", CREAM, words="@note.%d" % number)
         self.dress("Note%d" % number, "park_kit/note_paper")
 
+    def glimpse(self, name, position, watched_from, **values):
+        """The other one, for a moment and far off; see glimpse.js. `watched_from`: where one must stand, x and z."""
+        self.models(["park/parade"])
+        self.mark(name + "From", [watched_from[0], STAND, watched_from[1]])
+        self.add(name, kind="empty", position=[position[0], 0, position[1]],
+                 script=attach("glimpse.js", **{"from": name + "From"}, **values),
+                 props={"node.asset": "models/parade.glb", "renderer.enabled": 1})
+
     # ---- what every scene has
 
     def inhabitants(self, start, facing=0, light="dusk"):

@@ -29,6 +29,7 @@ def build(out):
     lake.parade([72.5, 11.2], 0, wakes="generator", speed=1.1, sight=12)
     for i, (x, z) in enumerate([(72.5, 4), (60, -4), (46, -10), (44, 2), (64, 6), (82, -8)]):
         lake.mark("Route%d" % i, [x, 0, z])
+    lake.glimpse("Seen2", [JETTY, SHORE - 31.4], watched_from=[JETTY - 6, 0], radius=6, flees=20, stays=4)
     lake.inhabitants([0, 0], facing=-90, light="lake")
     ground = add_surroundings(lake, LAKE_SNOWFALL, LAKE_SCENE)
     add_lake(lake, LAKE_SCENE)

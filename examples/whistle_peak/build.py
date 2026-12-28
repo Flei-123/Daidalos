@@ -31,8 +31,7 @@ SOUNDS = {"gate": {"template": "door", "size": 2}, "generator": {"template": "en
 PICCOLO = "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav"
 MUSIC_BOX = "Percussion/Glock/glock_medium_C5.wav"
 NOTES = {"whistle_short": (PICCOLO, 0.18, 1.0), "whistle_long": (PICCOLO, 0.7, [[0, 1.0], [0.7, 1.12]]),
-         "organ_short": (MUSIC_BOX, 0.5, 1.0), "organ_long": (MUSIC_BOX, 1.2, 1.26),
-         "voice": ("Woodwinds/Bassoon/sus/PSBassoon_A3_v1_1.wav", 0.6, [[0, 1.0], [0.6, 0.82]])}
+         "organ_short": (MUSIC_BOX, 0.5, 1.0), "organ_long": (MUSIC_BOX, 1.2, 1.26)}
 BUDGET = '{ "triangles": 1500000, "draw_calls": 700, "texture_mb": 700, "gpu_ms": 8 }\n'
 
 
@@ -64,6 +63,7 @@ def add_grounds(place):
 def add_sounds(place):
     for name, (path, length, rate) in NOTES.items():
         recordings.note(place, name, path, length, rate)
+    recordings.spoken_lines(place, os.path.join(HERE, "voice"))
     for name, options in SOUNDS.items():
         place.order("sound.build", project=place.project, name=name, **options)
 

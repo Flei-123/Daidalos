@@ -17,6 +17,8 @@ def build(out):
     park = Place(out, "scenes/park.daidalos")
     buildings(park)
     park.inhabitants([0, 60], light="valley")
+    park.glimpse("Seen0", [4.6, STREET_END + 1.4], watched_from=[-4.5, -5], after="+whistle", flees=10)
+    park.glimpse("Seen1", [11.5, -58], watched_from=[-8, -54], after="+organ tune", stays=2)
     ground = add_surroundings(park, PARK_SNOWFALL)
     coaster.build(park, ground, moved=(-LAKE_SCENE[0], -LAKE_SCENE[1]))
     return park

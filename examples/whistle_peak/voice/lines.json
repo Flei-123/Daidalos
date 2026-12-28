@@ -1,0 +1,6 @@
+{
+  "voice": "A warm, friendly middle-aged woman who greets children at an amusement park in the 1980s. Soft, motherly, smiling, speaking very gently and a little too slowly, with a calm bright tone.",
+  "reference": "Hello there, and welcome! I am so happy that you came to visit us today. Stay close, and have a wonderful time.",
+  "loudspeakers": ["end.open"],
+  "keys": ["voice.0", "voice.1", "voice.2", "voice.3", "voice.found", "end.thanks", "end.open", "end.goodNight"]
+}

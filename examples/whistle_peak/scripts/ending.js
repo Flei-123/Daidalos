@@ -23,7 +23,7 @@ function frame() {
     var end = kit.flag("whistle returned") ? CLOSES : OPENS;
     if (time === 0) kit.share("scene-tilly", { mood: end.tilly[0], words: end.tilly[1], since: game.tick() });
     time += state.dt;
-    if (beat < end.words.length && time > end.words[beat][0]) kit.caption(end.words[beat++][1], { seconds: 4.5 });
+    if (beat < end.words.length && time > end.words[beat][0]) kit.say(end.words[beat++][1], { seconds: 4.5 });
     if (lit < end.count && time > LIGHTS_FROM + lit * LIGHTS_FOR / end.count) end.lights(lit++);
     if (time > BLACK) {
         var size = gui.size(), dark = Math.min(255, Math.floor((time - BLACK) * 200));
