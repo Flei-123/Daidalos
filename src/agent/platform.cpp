@@ -1,8 +1,5 @@
 #include "platform.hpp"
 
-#include <chrono>
-#include <filesystem>
-
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
@@ -12,28 +9,6 @@
 #endif
 
 namespace daiagent {
-namespace {
-
-std::filesystem::path temp_root() {
-    std::error_code failed;
-    const std::filesystem::path root = std::filesystem::temp_directory_path(failed);
-    return failed ? std::filesystem::path(".") : root;
-}
-
-long long stamp() { return std::chrono::high_resolution_clock::now().time_since_epoch().count(); }
-
-}  // namespace
-
-std::string make_temp_dir(const std::string &prefix) {
-    for (int attempt = 0; attempt < 100; ++attempt) {
-        const std::filesystem::path path = temp_root() / (prefix + std::to_string(stamp() + attempt));
-        std::error_code failed;
-        // false when it exists already: then another name
-        if (std::filesystem::create_directory(path, failed)) return path.generic_string();
-    }
-    return std::string();
-}
-
 #ifdef _WIN32
 
 double resident_mb() {

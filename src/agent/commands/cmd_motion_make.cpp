@@ -1,4 +1,5 @@
 // motion.import and motion.make: new motions for the library.
+#include "../../dai_temp_dir.hpp"
 #include "../registry.hpp"
 #include "../text_file.hpp"
 
@@ -56,24 +57,20 @@ Result motion_make(const Args &args) {
                                              "(tools/motion_generate/README.md)");
     const double seconds = args.num("seconds", 4);
     if (seconds <= 0 || seconds > MAX_SECONDS) return Result::fail(code::BAD_PARAM, "seconds is above 0, at most 10");
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "dai_motion_make";
-    std::error_code ignored;
-    std::filesystem::create_directories(folder, ignored);
-    const std::string request = (folder / "request.json").string(), bvh = (folder / "motion.bvh").string();
+    const dai::TempDir work("dai-motion-make-");
+    if (!work.ok()) return Result::fail(code::IO, "no temporary folder");
+    const std::string request = work.file("request.json"), bvh = work.file("motion.bvh");
     Json ask = Json::object();
     ask.set("text", args.str("text")).set("seconds", seconds).set("seed", args.integer("seed", 1)).set("out", bvh);
     if (!write_text(request, ask.dump())) return Result::fail(code::IO, "cannot write " + request);
     const std::string command = std::string("\"") + python + "\" \"" + tool + "\" --request \"" + request + "\"";
-    std::filesystem::remove(bvh, ignored);
     if (std::system(command.c_str()) != 0 || !std::filesystem::exists(bvh))
         return Result::fail(code::CHECK_FAILED, "the generator failed, see its output");
     daimotion::Import how = import_of(args);
     how.entry.text = args.str("text");
     how.entry.source = "kimodo";
     if (how.entry.license.empty()) how.entry.license = "NVIDIA Open Model License (generated output)";
-    const Result result = imported(bvh, how);
-    std::filesystem::remove_all(folder, ignored);
-    return result;
+    return imported(bvh, how);
 }
 
 void register_motion_make_commands() {
@@ -85,6 +82,7 @@ void register_motion_make_commands() {
                     { "words", STRING, false, "English keywords, space separated" },
                     { "words_de", STRING, false, "German keywords" },
                     { "source", STRING, false, "where it comes from" },
+                    { "prompt", STRING, false, "the sentence it was generated from" },
                     { "loop", BOOLEAN, false, "repeats endlessly (default: detected)" },
                     { "find_loop", BOOLEAN, false, "cut to the most seamless window" },
                     { "from", NUMBER, false, "start in seconds" },

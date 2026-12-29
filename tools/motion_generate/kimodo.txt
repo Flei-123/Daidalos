@@ -177,3 +177,6 @@ possessed_sway|7|1|possessed sway eerie puppet|besessen schwanken unheimlich pup
 stretch_warmup|7|1|stretch warm up exercise|dehnen aufwärmen strecken sport|A person stretches and warms up.
 pushups|7|1|push ups exercise|liegestütze sport training|A person does push ups.
 squats|7|1|squats exercise|kniebeugen sport training|A person does squats.
+run_stop|5|0|run sprint stop abrupt brake halt|rennen laufen abrupt stehen bleiben bremsen|A person runs forward fast, then stops abruptly and stands still, catching their balance.
+climb_ladder_down|6|1|climb ladder down descend rungs|leiter runter klettern absteigen sprossen|A person climbs down a ladder, facing the ladder, hand under hand.
+walk_sneak_lamp|6|1|walk sneak careful lamp lantern light hand|schleichen vorsichtig lampe laterne licht hand|A person sneaks forward slowly and cautiously, holding a lantern up in front of them with the right hand.

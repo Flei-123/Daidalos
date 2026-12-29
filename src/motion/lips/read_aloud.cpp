@@ -1,10 +1,9 @@
 #include "read_aloud.hpp"
 
 #include "../../dai_json_write.hpp"
+#include "../../dai_temp_dir.hpp"
 #include "dai_audio_voice.h"
 
-#include <chrono>
-#include <filesystem>
 #include <memory>
 
 namespace daimotion {
@@ -16,16 +15,15 @@ struct SpeechFree {
     void operator()(dai_speech *speech) const { dai_speech_free(speech); }
 };
 
-/* Aulos hands its samples out as a file only. The clock keeps two readers apart. */
+/* Aulos hands its samples out as a file only. */
 bool samples_of(const dai_speech *speech, Sound *out, std::string *err) {
-    const auto stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
-    std::error_code ignored;
-    const std::filesystem::path wav = std::filesystem::temp_directory_path(ignored) / ("dai-read-" + std::to_string(stamp) + ".wav");
-    const bool saved = dai_speech_save(speech, wav.string().c_str()) != 0;
-    const bool ok = saved && read_wav(wav.string(), *out, err);
-    if (!saved) *err = "cannot write " + wav.string();
-    std::filesystem::remove(wav, ignored);
-    return ok;
+    const dai::TempDir work("dai-read-");
+    const std::string wav = work.file("speech.wav");
+    if (!work.ok() || !dai_speech_save(speech, wav.c_str())) {
+        *err = "cannot write a temporary recording";
+        return false;
+    }
+    return read_wav(wav, *out, err);
 }
 
 } // namespace

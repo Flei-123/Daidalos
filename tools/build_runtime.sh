@@ -89,7 +89,7 @@ build_linux() {
             $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm"
 
     g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES examples/runtime_main.cpp \
-        build/libdaidalos_game.a $SCRIPT_LIB $VKLIBS -o build/daidalos_runtime
+        build/libdaidalos_game.a $SCRIPT_LIB build/libdaidalos_model.a $VKLIBS -o build/daidalos_runtime
     echo "   ok: build/daidalos_runtime"
 
     # The agent tool. Objects, not an archive: command modules register

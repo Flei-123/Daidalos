@@ -1,4 +1,5 @@
 // motion.* - the motion library on figures. See docs/MOTION.md.
+#include "../../dai_temp_dir.hpp"
 #include "../contact_sheet.hpp"
 #include "../model_stage.hpp"
 #include "../registry.hpp"
@@ -8,7 +9,6 @@
 #include "../../motion/api.hpp"
 #include "../../motion/search.hpp"
 
-#include <filesystem>
 
 namespace daiagent {
 namespace {
@@ -112,7 +112,9 @@ Result photograph(const std::string &glb, const Args &args, const daimotion::App
 }
 
 Result motion_render(const Args &args) {
-    const std::string scratch = (std::filesystem::temp_directory_path() / "dai_motion_render.glb").string();
+    const dai::TempDir work("dai-motion-render-");
+    if (!work.ok()) return Result::fail(code::IO, "no temporary folder");
+    const std::string scratch = work.file("figure.glb");
     std::string error, model = args.str("model");
     if (model.empty()) {
         if (!mannequin(scratch, &error)) return Result::fail(code::IO, error);
@@ -125,10 +127,7 @@ Result motion_render(const Args &args) {
     std::vector<daimotion::Applied> report;
     if (!daimotion::apply_to_glb(model, *doc.root(), scratch, report, &error))
         return Result::fail(code::BAD_PARAM, error);
-    const Result result = photograph(scratch, args, report.front());
-    std::error_code ignored;
-    std::filesystem::remove(scratch, ignored);
-    return result;
+    return photograph(scratch, args, report.front());
 }
 
 void register_motion_commands() {
