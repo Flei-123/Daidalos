@@ -1,0 +1,10 @@
+# src/motion
+
+Motions for bipeds: read foreign animation files, put them on any figure, keep a library.
+
+- Entry points: `api.hpp`; commands `src/agent/commands/cmd_motion*.cpp`; model recipes (`src/modelling/clips.*`).
+- Skeleton and names: `joints.*`, `names.*`, `rig.*`. Reading: `glb_read.cpp`, `source*.cpp`.
+- Transfer: `retarget.cpp`, then `feet.cpp` (planting) and `arms.cpp` (hands out of the body).
+- Library: `clip_file.cpp` (`.dmc`), `library.cpp`, `search.cpp`, `check.cpp`.
+- `lips/`: mouth shapes from speech.
+- Tests: `tests/test_motion.cpp`. Manual: `docs/MOTION.md`.

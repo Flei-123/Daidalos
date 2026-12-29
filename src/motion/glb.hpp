@@ -16,6 +16,8 @@ public:
 
     /* The skin's joints and what they hang from; every node when there is no skin.
      * `gltf_node` receives the file's node index of each rig node. */
+    void tree(Rig &out, std::vector<int> *gltf_node) const;
+    /* tree() of a biped: fails when a required joint is missing. */
     bool rig(Rig &out, std::vector<int> *gltf_node, std::string *err) const;
     std::vector<std::string> animation_names() const;
     bool sample(size_t animation, const Rig &rig, const std::vector<int> &gltf_node, std::vector<Pose> &out,

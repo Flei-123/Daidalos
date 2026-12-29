@@ -149,7 +149,7 @@ bool Glb::open(const std::string &path, std::string *err) {
     return true;
 }
 
-bool Glb::rig(Rig &out, std::vector<int> *gltf_node, std::string *err) const {
+void Glb::tree(Rig &out, std::vector<int> *gltf_node) const {
     const State &s = *state_;
     std::vector<bool> wanted(s.parent.size(), true);
     const Value *skins = s.ld.root->get("skins");
@@ -177,6 +177,10 @@ bool Glb::rig(Rig &out, std::vector<int> *gltf_node, std::string *err) const {
         out.nodes.push_back({ s.nodes()->at(n)->str_at("name", ""), up, pos[n], rot[n], 0, unit[n] });
     }
     if (gltf_node) *gltf_node = files;
+}
+
+bool Glb::rig(Rig &out, std::vector<int> *gltf_node, std::string *err) const {
+    tree(out, gltf_node);
     return finish_rig(out, err);
 }
 
