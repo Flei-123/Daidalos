@@ -15,6 +15,7 @@ namespace {
 
 const double GAP = 0.007;          /* metres between two layers, enough for bent knees */
 const double LIFT = 0.01;          /* and between a shoe and the hem over it: ankles bend sharper */
+const double ROOM = 0.011;         /* metres off the skin that leave space for one layer more */
 const double RIM = 0.015;          /* so close beside a rim a layer already goes into it */
 const double SHOE_SIGHT = 0.025;   /* metres one sees a shoe under a hem; further up its bend shows through */
 const double SKIRT = 0.3;          /* a skirt stands off so far */
@@ -48,16 +49,6 @@ Line line_to(const Rig &rig, const Grip &grip, V3 p) {
     const V3 way = sub(p, from);
     const double far = length(way);
     return { from, far > 0 ? mul(way, 1 / far) : v3(0, 1, 0), far };
-}
-
-TriMesh solid(const Sheet &sheet) {
-    TriMesh out;
-    out.pos = sheet.points;
-    for (const Quad &q : sheet.quads) {
-        out.idx.insert(out.idx.end(), { q.v[0], q.v[1], q.v[2] });
-        if (q.v[2] != q.v[3]) out.idx.insert(out.idx.end(), { q.v[0], q.v[2], q.v[3] });
-    }
-    return out;
 }
 
 Grip grip_at(const Sheet &sheet, const TriMesh &mesh, const Hit &hit) {
@@ -125,6 +116,24 @@ void drape(const Rig &rig, const Sheet &inner, Sheet *outer) {
     }, 64);
 }
 
+/* A tight `outer` would press what lies under it into the skin: it widens there. */
+void make_room(const Body &wearer, const Sheet &inner, Sheet *outer) {
+    const TriMesh mesh = solid(inner);
+    const Bvh surface(mesh);
+    daipar::for_rows(int(outer->points.size()), [&](int i) {
+        V3 &p = outer->points[size_t(i)];
+        const Anchor &a = outer->anchors[size_t(i)];
+        const Line line = line_to(wearer.rig, outer->grips[size_t(i)], p);
+        V3 skin = v3(0, 0, 0);
+        for (size_t k = 0; k < 3; ++k) skin = add(skin, mul(wearer.points[a.point[k]], a.share[k]));
+        const double wanted = dot(sub(skin, line.from), line.way) + ROOM;
+        Hit hit;
+        /* a skirt hangs on a form far off the legs: that is no skin */
+        if (line.far >= wanted || wanted - line.far > ROOM || !last_hit(surface, line, &hit)) return;
+        p = add(line.from, mul(line.way, wanted));
+    }, 64);
+}
+
 /* What a layer over it does to a point. */
 enum class Under : uint8_t { NO, YES, SKIRT };           /* a skirt is open below: nobody is undressed there */
 
@@ -162,6 +171,7 @@ void tuck(const Rig &rig, const Sheet &outer, bool gives_way, Sheet *inner) {
 void wear_over(const Body &wearer, Sheet *outer, Sheet *inner) {
     const bool lifts = inner->stiff && !outer->stiff;
     if (lifts) drape(wearer.rig, *inner, outer);
+    else make_room(wearer, *inner, outer);
     tuck(wearer.rig, *outer, !lifts, inner);
 }
 

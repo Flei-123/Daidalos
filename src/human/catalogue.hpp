@@ -15,7 +15,7 @@ enum Dresses : unsigned { NOTHING = 0, TOP = 1, LEGS = 2, FEET = 4, HEAD = 8, HA
 struct Item {
     const char *name;
     Kind        kind;
-    const char *archive, *file;      /* file inside the archive */
+    const char *archive, *file;      /* file inside the archive; without an archive: a cut of headwear.hpp */
     const char *fits;                /* "male", "female", or "" for both; others still fit, they look odd */
     unsigned    dresses;
     double      roughness;

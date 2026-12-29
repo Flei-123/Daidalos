@@ -92,6 +92,7 @@ Body wearer(size_t points, const char *bone) {
     Body b;
     b.rig.bones = { "published" };
     b.rig.skeleton.joints.resize(1);
+    b.points.assign(points, v3(0.1, 0.1, -0.5));
     b.rig.published = { v3(0.1, 0.1, -5) };        /* far behind the sheets */
     b.rig.skeleton.joints[0].name = bone;
     b.rig.house = { { { uint8_t(0), 1.0f } }, { { uint8_t(0), 1.0f } } };
@@ -120,6 +121,12 @@ void test_layers() {
     drop_buried(&inner);
     CHECK(inner.quads.size() < before, "what lies buried is left out");
 
+    Body tight = somebody;
+    tight.points.assign(tight.points.size(), v3(0.1, 0.1, -0.002));
+    Sheet suit = flat(20, 0), hood = flat(20, 0.001);
+    wear_over(tight, &suit, &hood);
+    CHECK(hood.points[middle].z > -0.002 && suit.points[middle].z > hood.points[middle].z, "a hood under a tight suit stays off the skin: %g under %g",
+          hood.points[middle].z, suit.points[middle].z);
     Sheet cut = flat(20, 0);
     const Quad button = { { 0, 1, 22, 21 }, { 0, 1, 22, 21 } };
     cut.quads.erase(std::remove_if(cut.quads.begin(), cut.quads.end(), [](const Quad &q) { const int row = q.v[0] / 21; return row == 1 || row == 2; }), cut.quads.end());
@@ -264,7 +271,7 @@ void test_catalogue() {
     std::set<std::string> names;
     for (const Item &item : catalogue()) {
         CHECK(names.insert(std::string(kind_name(item.kind)) + "/" + item.name).second, "%s is listed twice", item.name);
-        CHECK(find_published(item.archive) != nullptr, "%s comes from an unknown archive", item.name);
+        CHECK(!item.archive || find_published(item.archive) != nullptr, "%s comes from an unknown archive", item.name);
     }
     CHECK(names.size() > 100, "%zu things to choose from", names.size());
 }

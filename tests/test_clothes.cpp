@@ -1,7 +1,8 @@
 // The people of examples/people walk, run, sit, kneel, climb and crouch: no point of a
 // piece of clothing may come out of the piece that is worn over it. Measured along the
 // line from the bone to the point: where it crosses the outer piece, the inner one sticks
-// out by what is left of the line. Needs the kit's downloads; without them it says so.
+// out by what is left of the line. Then three heads with three haircuts wear caps, a helmet
+// and a hood: no hair comes through where they sit. Needs the kit's downloads; without them it says so.
 
 #include "human/figure.hpp"
 #include "modelling/bvh.hpp"
@@ -232,16 +233,110 @@ bool check_person(const Wearer &who, const Json &motions) {
     return true;
 }
 
+/* ---- hair under whatever covers the head ---- */
+
+const char *const HEADS[] = {
+    R"("age":58,"gender":"male","weight":0.66,"seed":21,"beard":"full","face":{"jaw":0.4,"face_length":0.25})",
+    R"("age":34,"gender":"female","seed":7)",
+    R"("age":27,"gender":"female","ancestry":"african","height":1.6,"seed":12)",
+};
+const char *const HAIRCUTS[] = { "short02", "bob01", "long01" };
+/* Made ones go through all heads and haircuts, published ones through three pairs. The fedora
+ * bends inward above its brim, tighter than a strand can follow. */
+const struct Hat { const char *name; bool made; double allowed_cm; } HATS[] = {
+    { "beanie", true, ALLOWED_CM }, { "hard_hat", true, ALLOWED_CM }, { "cap_winter", false, ALLOWED_CM }, { "fedora", false, 0.2 },
+};
+const double EDGE = 0.005;                 /* metres: around the lowest bit of a rim hair comes out */
+const double FAR = 0.5;                    /* metres, outside of every hat */
+
+const daihuman::FigurePart *part_of(const daihuman::Figure &f, const std::string &name) {
+    for (const auto &p : f.parts) if (p.name == name) return &p;
+    return nullptr;
+}
+
+/* Between the eyes and the crown, well inside the skull. */
+V3 inside_of(const daihuman::Figure &f) {
+    V3 eyes = v3(0, 0, 0), high = eyes;
+    const TriMesh &balls = part_of(f, "eyes")->mesh;
+    for (const V3 &p : balls.pos) eyes = add(eyes, mul(p, 1.0 / double(balls.pos.size())));
+    for (const V3 &p : part_of(f, "body")->mesh.pos) if (p.y > high.y) high = p;
+    return v3(0, eyes.y + 0.3 * (high.y - eyes.y), high.z);
+}
+
+/* Beyond the outermost layer of the hat, seen from the middle of the head. Corners, middles
+ * of edges and of faces: strands are straight, hats are round. */
+Finding hair_outside(const TriMesh &hair, const TriMesh &hat, V3 from, double allowed_cm) {
+    const Bvh surface(hat);
+    std::vector<double> out(hair.idx.size() / 3, 0);
+    std::vector<V3> where(out.size());
+    daipar::for_rows(int(out.size()), [&](int t) {
+        const V3 a = hair.pos[hair.idx[size_t(t) * 3]], b = hair.pos[hair.idx[size_t(t) * 3 + 1]], c = hair.pos[hair.idx[size_t(t) * 3 + 2]];
+        const V3 places[] = { a, b, c, lerp(a, b, 0.5), lerp(b, c, 0.5), lerp(c, a, 0.5), mul(add(a, add(b, c)), 1.0 / 3) };
+        for (const V3 &p : places) {
+            const V3 way = sub(p, from), lower = sub(way, v3(0, EDGE, 0));
+            Hit hit;
+            if (!surface.occluded(from, normalise(lower), FAR)) continue;
+            if (!surface.ray(add(from, mul(normalise(way), FAR)), mul(normalise(way), -1), FAR, &hit)) continue;
+            const double cm = 100 * (length(way) - (FAR - hit.t));
+            if (cm > out[size_t(t)]) { out[size_t(t)] = cm; where[size_t(t)] = p; }
+        }
+    }, 64);
+    Finding f;
+    for (size_t i = 0; i < out.size(); ++i) {
+        f.points += out[i] > allowed_cm;
+        if (out[i] > f.cm) { f.cm = out[i]; f.rest = where[i]; }
+    }
+    return f;
+}
+
+/* The bones of the head hold a cap alone: it neither bends with the neck nor with a brow. */
+bool sits_on_head(const daihuman::Figure &f, const TriMesh &hat) {
+    return hat.morphs.empty() && std::all_of(hat.skin.begin(), hat.skin.end(), [&](const Weights &w) { return f.skeleton.joints[w.joint[0]].name == "head" && w.weight[0] > 0.99f; });
+}
+
+void check_hat(const char *head, const char *haircut, const Hat &worn) {
+    const std::string hat = worn.name;
+    const std::string recipe = std::string("{") + head + ",\"hair\":\"" + haircut + "\",\"clothes\":[\"sweater\",\"trousers\",\"boots\",\"" + hat + "\"]}";
+    daijson::Document doc;
+    daihuman::Figure f;
+    std::string err;
+    if (!doc.parse(recipe.c_str(), recipe.size(), &err) || !daihuman::make_figure(*doc.root(), f, &err)) {
+        CHECK(false, "%s", err.c_str());
+        return;
+    }
+    const daihuman::FigurePart *cap = part_of(f, hat), *hair = part_of(f, "hair");
+    CHECK(cap && hair, "%s over %s: a part is missing", hat.c_str(), haircut);
+    if (!cap || !hair) return;
+    const Finding found = hair_outside(hair->mesh, cap->mesh, inside_of(f), worn.allowed_cm);
+    CHECK(found.cm <= worn.allowed_cm, "%s comes out of %s by %.2f cm (%d triangles, worst at %.2f %.2f %.2f)", haircut, hat.c_str(), found.cm, found.points, found.rest.x, found.rest.y, found.rest.z);
+    if (worn.made) CHECK(sits_on_head(f, cap->mesh), "%s does not sit on the head alone", hat.c_str());
+    std::printf("  %-10s %-8s at most %.2f cm\n", hat.c_str(), haircut, found.cm);
+}
+
+/* False without the downloads. */
+bool check_people(const std::string &only, const Json &motions) {
+    for (const Wearer &who : PEOPLE)
+        if ((only.empty() || only == who.name) && !check_person(who, motions)) return false;
+    return true;
+}
+
+void check_hats() {
+    for (size_t head = 0; head < 3; ++head)
+        for (size_t haircut = 0; haircut < 3; ++haircut)
+            for (const Hat &hat : HATS)
+                if (hat.made || head == haircut) check_hat(HEADS[head], HAIRCUTS[haircut], hat);
+}
+
 } // namespace
 
+/* test_clothes [a person or "hats"] */
 int main(int argc, char **argv) {
+    const std::string only = argc > 1 ? argv[1] : "";
     daijson::Document motions;
     std::string err;
     CHECK(motions.parse(MOTIONS, std::strlen(MOTIONS), &err), "%s", err.c_str());
-    for (const Wearer &who : PEOPLE) {
-        if (argc > 1 && std::string(argv[1]) != who.name) continue;
-        if (!check_person(who, *motions.root())) break;
-    }
+    const bool online = only == "hats" || check_people(only, *motions.root());
+    if (online && (only.empty() || only == "hats")) check_hats();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }
