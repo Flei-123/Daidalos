@@ -17,7 +17,9 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 | `curve.cpp` | keys, easing, pulses |
 | `bindings.cpp` | what a target (`cam.`, `fx.`, `env.`, `<node>.<property>`) means in a scene |
 | `stage.cpp`, `looks.cpp`, `rig.cpp` | the game at a moment: takes, ticks, properties, effects, camera |
-| `projector.cpp`, `pixels.cpp` | pictures: sub frames, dissolves, fades |
+| `projector.cpp` | has the renderer draw: moments gathered into a picture, footage, dissolving shots |
+| `darkroom.cpp`, `finisher.cpp`, `pixels.cpp` | what happens to a drawn picture, on a thread of its own: dissolves, titles, fades, on to the encoder |
+| `spent.hpp` | where the time went, stage by stage (`spent_ms` of `film.render`) |
 | `title/` | titles: `say` and `style`, layout, motion, painting |
 | `footage.cpp` | finished videos and pictures over the whole frame |
 | `screens.cpp`, `display_size.cpp` | recordings on materials: which display shows what (GPU side: `src/rhi_vulkan_display.cpp`) |
@@ -32,11 +34,16 @@ Rules that keep a jump to a moment equal to playing up to it:
 - a shot is a take: its scene is loaded again and ticked from zero,
 - tracks are written before every tick,
 - a recording's picture comes from the picture's film time, the same for all its
-  sub frames,
+  frames,
 - titles are a function of the film time alone and are painted onto the finished
   picture,
 - a picture never reads the history of another one (no TAA; edges come from
-  shifted sub frames).
+  shifted frames).
+
+Three things work at once, so none waits for the others: the game and the
+graphics card on the next picture, the copy of the last ones
+(`dai_render_readback_begin`), and the darkroom. The renderer belongs to the
+first of them alone; whatever needs it happens in the projector.
 
 Writing into the running game goes through `src/game/staging.hpp`, so there is
 one property table for `scene.set`, behaviours and films.

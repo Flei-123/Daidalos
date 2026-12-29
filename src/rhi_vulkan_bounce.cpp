@@ -59,7 +59,8 @@ void place(dai_renderer *r, const ProbeLevel &level) {
     dai_bounce *b = r->bounce;
     float low[3], high[3];
     vk_rays_bounds(r, low, high);
-    const ProbeGrid next = place_probes(level, low, high, r->eye, b->still ? ProbeGrid{} : b->grid);
+    const bool anew = b->still && r->gather.index == 0;
+    const ProbeGrid next = place_probes(level, low, high, r->eye, anew ? ProbeGrid{} : b->grid);
     if (probe_grid_replaced(b->grid, next)) b->settle = true;
     b->grid = next;
 }
@@ -162,7 +163,8 @@ void vk_bounce_still(dai_renderer *r, bool still) {
     // made here as well: the first picture of all can be a still one
     if (!r->bounce && (!vk_bounce_active(r) || !create(r))) return;
     r->bounce->still = still;
-    if (still) r->bounce->settle = true;
+    // the light of one picture is worked out once, however many frames it has
+    if (still && r->gather.index == 0) r->bounce->settle = true;
 }
 
 void vk_bounce_unbound(dai_renderer *r) {

@@ -85,6 +85,23 @@ Result film_info(const Args &args) {
     return Result::success(out);
 }
 
+// Milliseconds per picture, to see what a film waits for.
+Json spent_json(const daifilm::Spent &spent, int pictures) {
+    const double per_picture = 1000.0 / std::max(1, pictures);
+    Json gpu = Json::object();
+    double worked = 0;
+    for (const daifilm::Spent::Pass &p : spent.gpu) {
+        gpu.set(p.name.c_str(), p.seconds * per_picture);
+        worked += p.seconds;
+    }
+    Json out = Json::object();
+    out.set("play", spent.play * per_picture).set("draw", spent.draw * per_picture)
+       .set("fetch", spent.fetch * per_picture)
+       .set("finish", spent.finish * per_picture).set("encode", spent.encode * per_picture)
+       .set("gpu", worked * per_picture).set("gpu_passes", gpu);
+    return out;
+}
+
 Result render_work(Opened &film, const Args &args) {
     daifilm::Export what;
     what.project = film.ref.project;
@@ -104,7 +121,8 @@ Result render_work(Opened &film, const Args &args) {
     if (!daifilm::export_film(film.film, what, &report, &error)) return Result::fail(code::RENDER, error);
     Json out = Json::object();
     out.set("video", what.out).set("pictures", report.pictures).set("seconds", report.seconds)
-       .set("ms_per_picture", report.picture_ms).set("device", dai_render_device_name(daigame::renderer()));
+       .set("ms_per_picture", report.picture_ms).set("spent_ms", spent_json(report.spent, report.pictures))
+       .set("device", dai_render_device_name(daigame::renderer()));
     if (report.sound_peak >= 0) out.set("sound_peak", report.sound_peak);
     out.set("errors", new_errors());
     return Result::success(out);

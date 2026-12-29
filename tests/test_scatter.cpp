@@ -15,6 +15,7 @@
 #include "dai_parallel.hpp"
 #include "land/card_drawing.hpp"
 #include "land/far_card.hpp"
+#include "tone_curve.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -157,25 +158,27 @@ struct Patch {
     double covered = 0, light[3] = { 0, 0, 0 };     // pixels; per covered one
 };
 
-static std::vector<double> film_picture(dai_renderer *r, float background) {
+static double scene_light(uint8_t shown) { return daitone::aces_light(std::pow((float)shown / 255, daitone::GAMMA)); }
+
+static std::vector<uint8_t> film_picture(dai_renderer *r, float background) {
     dai_render_clear_color(r, background, background, background);
-    std::vector<double> sum((size_t)W * H * 4);
-    const int samples = 8;
-    for (int i = 0; i < samples; ++i) {
-        dai_render_moment(r, (uint32_t)i + 1);
-        const std::vector<uint8_t> px = picture(r);
-        for (size_t k = 0; k < px.size(); ++k) sum[k] += (double)px[k] / samples;
+    const uint32_t frames = 8;
+    std::vector<uint8_t> px;
+    for (uint32_t i = 0; i < frames; ++i) {
+        dai_render_gather(r, i, frames);
+        px = picture(r);
     }
-    return sum;
+    dai_render_gather(r, 0, 1);
+    return px;
 }
 
 static Patch measure(dai_renderer *r) {
-    const double GREY = 0.6;
-    const std::vector<double> dark = film_picture(r, 0), bright = film_picture(r, (float)GREY);
+    const uint8_t GREY = 153;
+    const std::vector<uint8_t> dark = film_picture(r, 0), bright = film_picture(r, GREY / 255.0f);
     Patch p;
     for (size_t i = 0; i < dark.size(); i += 4) {
-        p.covered += 1 - (bright[i] - dark[i]) / (GREY * 255);
-        for (size_t c = 0; c < 3; ++c) p.light[c] += dark[i + c];
+        p.covered += 1 - (scene_light(bright[i]) - scene_light(dark[i])) / scene_light(GREY);
+        for (size_t c = 0; c < 3; ++c) p.light[c] += scene_light(dark[i + c]);
     }
     for (double &light : p.light) light /= std::max(p.covered, 1.0);
     return p;
@@ -234,7 +237,8 @@ static void check_card(dai_renderer *r, const std::vector<dai_render_part> &part
             const float away = std::sqrt(3600 - height * height);
             look(r, { away * std::sin(turn), 2 + height, away * std::cos(turn) }, { 0, 2.8f, 0 }, 9);
             const Pair p = compare(r, { { { 0, 0, 0 }, 0, 1, 1 } }, parts, card);
-            const double size = p.card.covered / p.model.covered, light = p.card.light[1] / p.model.light[1];
+            const double size = p.card.covered / p.model.covered;
+            const double light = std::pow(p.card.light[1] / p.model.light[1], 1 / daitone::GAMMA);     // as the eye sees it
             CHECK(p.model.covered > 150 && size > 0.8 && size < 1.25, "from %g at %g m it covers %.2f of the model's %.0f pixels",
                   (double)turn, (double)height, size, p.model.covered);
             CHECK(light > 0.75 && light < 1.33, "from %g at %g m it is %.2f as bright", (double)turn, (double)height, light);

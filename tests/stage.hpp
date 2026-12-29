@@ -1,5 +1,5 @@
 // A bare stage for tests that measure light: no sun, no sky, no smoothing, things
-// that glow in one colour, and pictures averaged over every noise pattern.
+// that glow in one colour, and pictures gathered over every noise pattern.
 #ifndef DAI_TEST_STAGE_HPP
 #define DAI_TEST_STAGE_HPP
 
@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -100,32 +101,36 @@ public:
         dai_render_effects(r, &fx);
     }
 
-    Picture draw(uint32_t patterns = PATTERNS) {
-        Picture sum;
+    // `before` may change the scene for each frame.
+    Picture draw(uint32_t patterns = PATTERNS, const std::function<void(uint32_t)> &before = nullptr) {
         for (uint32_t i = 0; i < patterns; ++i) {
-            dai_render_moment(r, i);
-            add_picture(dai_render_frame, 1.0 / patterns, &sum);
+            if (before) before(i);
+            dai_render_gather(r, i, patterns);
+            render(dai_render_frame);
         }
-        return sum;
+        dai_render_gather(r, 0, 1);
+        return shown();
     }
 
     // As a photo is taken, by the renderer's own average over time.
     Picture still() {
-        Picture p;
-        dai_render_moment(r, 0);
-        add_picture(dai_render_still, 1, &p);
-        return p;
+        render(dai_render_still);
+        return shown();
     }
 
 private:
-    void add_picture(dai_result (*render)(dai_renderer *, const dai_render_instance *, uint32_t), double weight,
-                     Picture *sum) {
+    void render(dai_result (*how)(dai_renderer *, const dai_render_instance *, uint32_t)) {
         dai_render_lights(r, lamps.data(), (uint32_t)lamps.size());
-        CHECK(render(r, things.data(), (uint32_t)things.size()) == DAI_OK, "frame: %s", dai_render_last_error(r));
+        CHECK(how(r, things.data(), (uint32_t)things.size()) == DAI_OK, "frame: %s", dai_render_last_error(r));
+    }
+
+    Picture shown() {
         std::vector<uint8_t> px((size_t)WIDTH * HEIGHT * 4);
-        dai_render_readback(r, px.data(), px.size());
-        for (size_t p = 0; p < px.size() / 4; ++p)
-            for (size_t c = 0; c < 3; ++c) sum->px[p * 3 + c] += px[p * 4 + c] * weight;
+        CHECK(dai_render_readback(r, px.data(), px.size()) == DAI_OK, "readback: %s", dai_render_last_error(r));
+        Picture p;
+        for (size_t i = 0; i < px.size() / 4; ++i)
+            for (size_t c = 0; c < 3; ++c) p.px[i * 3 + c] = px[i * 4 + c];
+        return p;
     }
 };
 

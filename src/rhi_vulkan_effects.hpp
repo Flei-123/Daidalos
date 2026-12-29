@@ -14,7 +14,8 @@
 
 enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, PASS_FXAA, PASS_TEMPORAL,
                   PASS_TEMPORAL_RAYS, PASS_BLOOM_DOWN, PASS_BLOOM_UP, PASS_SHAFTS, PASS_SHAFTS_BLUR,
-                  PASS_SURFACE_AIR, PASS_SHAFTS_AIR, PASS_COUNT };     // the same with SCENE_AIR
+                  PASS_SURFACE_AIR, PASS_SHAFTS_AIR,                   // the same with SCENE_AIR
+                  PASS_GATHER_FIRST, PASS_GATHER, PASS_COUNT };        // starts a sum, adds to it
 
 // Each level is half the one before. Six reach across a third of the picture.
 const uint32_t kBloomLevels = 6;
@@ -34,6 +35,7 @@ struct dai_scene_effects {
     Image occlusion_raw, occlusion; // half size
     Image shafts_raw, shafts;       // half size
     Image scene;                    // the HDR image the passes swap with r->hdr
+    Image sum;                      // of the frames that make one picture (rhi_vulkan_gather.cpp)
     Image picture;                  // tone mapped, before edge smoothing
     Image bloom_down[kBloomLevels], bloom_up[kBloomLevels - 1];
     Image history[2];               // smoothed pictures, this frame's and the last
@@ -75,6 +77,8 @@ const Image *vk_bloom_record(dai_renderer *r, const Image &scene);
 // Whether this frame is averaged with the ones before it. Its samples then come
 // one after the other, and the targets need no multisampling.
 bool vk_antialias_averages(const dai_renderer *r);
+// Moves what is seen by so many pixels, or parts of one.
+void vk_shift_picture(const dai_renderer *r, const float pixels[2], Mat4 *proj);
 // Shifts the first view's camera by part of a pixel. Returns the way from this
 // frame's clip space to that of the last one.
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj);
@@ -97,6 +101,7 @@ struct EffectRun {
     EffectPush push{};
     uint32_t divisor = 1;
     uint32_t slot = pass;
+    bool adds = false;      // to what the target holds, which its pipeline has to blend with
 };
 void vk_effect_run(dai_renderer *r, EffectRun run);
 

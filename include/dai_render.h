@@ -883,10 +883,16 @@ DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
 DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
-/* For hosts that average several frames into one picture themselves (films):
- * number the frames of a picture from 1. Every number has its own noise, so
- * averaging removes it. 0 = an ordinary frame. Stays until changed. */
-DAI_API void dai_render_moment(dai_renderer *r, uint32_t number);
+/* A picture gathered from many frames, as film gathers light while the shutter is
+ * open: the next frame is number `index`, from 0, of the `count` that make one picture
+ * together. Their light is summed before glow, tone curve and look are laid over it,
+ * once, with the last of them; before that there is nothing to show or to read back.
+ * Every frame looks from beside another part of the pixel, through another spot of the
+ * lens when depth_of_field is on, and with noise of its own: edges, blur and noise get
+ * smoother with each of them. What the host moves in between is motion blur.
+ * 16 frames are a good picture. Stays until changed; count 0 or 1: every frame is a
+ * picture. */
+DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same
@@ -936,7 +942,16 @@ DAI_API dai_result dai_render_side_view(dai_renderer *r, const dai_side_view *vi
  * with the previous size still working. */
 DAI_API dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height);
 
+/* The last picture, now: waits until it is drawn. */
 DAI_API dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size);
+/* The same in two halves, so that the next pictures are drawn while this one is still on
+ * its way: _begin after its last frame, _end when it is needed. Up to DAI_READBACKS can be
+ * on their way and come out in the order they went in; dai_render_readback() fails while
+ * there are any. */
+#define DAI_READBACKS 4
+DAI_API dai_result dai_render_readback_begin(dai_renderer *r);
+DAI_API dai_result dai_render_readback_end(dai_renderer *r, uint8_t *rgba, size_t size);
+DAI_API uint32_t   dai_render_readback_waiting(const dai_renderer *r);
 DAI_API dai_result dai_render_write_ppm(dai_renderer *r, const char *path);
 DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* zlib-free, stored deflate */
 

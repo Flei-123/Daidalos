@@ -2196,7 +2196,7 @@ static const char *DAIDALOS_DTS =
 "        bloom?: Switch; bloom_strength?: number;\n"
 "        light_shafts?: Switch; shaft_strength?: number;\n"
 "        depth_of_field?: Switch;\n"
-"        focus_distance?: number; focus_range?: number; blur_size?: number;\n"
+"        focus_distance?: number; focus_range?: number; blur_size?: number; fstop?: number;\n"
 "        night_vision?: number;\n"
 "    }\n"
 "    function set(look: Look): void;\n"

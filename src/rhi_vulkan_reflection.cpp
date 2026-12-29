@@ -164,14 +164,15 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     Mat4 mirror = mat_identity();
     mirror.m[5] = -1.0f;
     mirror.m[13] = 2.0f * level;
-    out->view = mat_mul(mat_look_at(r->eye, r->target, r->up), mirror);
-    Mat4 proj = vk_camera_projection(r, aspect);
-    frame_water(&proj, mat_look_at(r->eye, r->target, r->up));
+    const Viewpoint camera = vk_viewpoint(r, aspect);
+    out->view = mat_mul(camera.view, mirror);
+    Mat4 proj = camera.proj;
+    frame_water(&proj, camera.view);
     out->ray_viewproj = mat_mul(proj, out->view);
     clip_below(&proj, out->view, level);
     out->viewproj = mat_mul(proj, out->view);
     out->lines = scale_of(r);
-    out->eye[0] = r->eye[0]; out->eye[1] = 2.0f * level - r->eye[1]; out->eye[2] = r->eye[2];
+    out->eye[0] = camera.eye[0]; out->eye[1] = 2.0f * level - camera.eye[1]; out->eye[2] = camera.eye[2];
     return true;
 }
 

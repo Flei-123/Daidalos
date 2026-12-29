@@ -1,12 +1,14 @@
 #include "rig.hpp"
 
+#include "dai_effects.h"
+
 #include <cmath>
 
 namespace daifilm {
 namespace {
 
 const float PI = 3.14159265f;
-const float SENSOR_HEIGHT_MM = 24.0f;   // of a full frame camera, what "lens" refers to
+const float SENSOR_HEIGHT_MM = DAI_SENSOR_HEIGHT * 1000;       // what "lens" refers to
 
 const Binding *camera_value(const std::vector<Binding> &bindings, const char *name) {
     for (const Binding &b : bindings)
@@ -38,10 +40,6 @@ struct Values {
     }
 };
 
-float distance(dai_vec3 a, dai_vec3 b) {
-    return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
-}
-
 // A hand holding the camera: three slow waves per axis whose phases come from
 // the seed, so a time always gives the same jolt.
 dai_vec3 wobble(double time, float rate, uint32_t seed) {
@@ -60,7 +58,7 @@ dai_vec3 wobble(double time, float rate, uint32_t seed) {
 }
 
 // Distances and "@Node" keys may be mixed, so each key is turned into metres.
-float focus_metres(const Binding &binding, double time, dai_vec3 eye, const NodePlace &place) {
+float focus_metres(const Binding &binding, double time, const daigame::Camera &camera, const NodePlace &place) {
     if (!binding.track) {
         const std::vector<float> v = binding.numbers(time, place);
         return v.empty() ? 0.0f : v[0];
@@ -70,7 +68,7 @@ float focus_metres(const Binding &binding, double time, dai_vec3 eye, const Node
         std::vector<float> at;
         if (!key.value.follows_node || !key_numbers(key, place, &at)) continue;
         key.value = Value{};
-        key.value.numbers = { distance(eye, dai_vec3{ at[0], at[1], at[2] }) };
+        key.value.numbers = { metres_ahead(camera, { at[0], at[1], at[2] }) };
     }
     Binding copy = binding;
     copy.track = &metres;
@@ -148,6 +146,13 @@ std::string camera_word(const std::vector<Binding> &bindings, const char *name, 
     return b ? b->word(time) : std::string();
 }
 
+float metres_ahead(const daigame::Camera &camera, dai_vec3 at) {
+    const dai_vec3 view = { camera.look.x - camera.eye.x, camera.look.y - camera.eye.y, camera.look.z - camera.eye.z };
+    const float length = std::sqrt(view.x * view.x + view.y * view.y + view.z * view.z);
+    if (length <= 0) return 0;
+    return ((at.x - camera.eye.x) * view.x + (at.y - camera.eye.y) * view.y + (at.z - camera.eye.z) * view.z) / length;
+}
+
 View film_view(const std::vector<Binding> &bindings, double time, const daigame::Camera &fallback,
                const NodePlace &place, const Follow *follow, float aspect) {
     const Values values{ bindings, time, place };
@@ -179,7 +184,7 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
     if (!space.empty()) carry(space, &camera);
     const Binding *focus = camera_value(bindings, "focus");
     view.focus_named = focus != nullptr;
-    if (focus) view.focus = focus_metres(*focus, time, camera.eye, place);
+    if (focus) view.focus = focus_metres(*focus, time, camera, place);
     return view;
 }
 

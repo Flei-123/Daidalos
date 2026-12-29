@@ -16,7 +16,7 @@ struct TonemapPush {
     float passthrough;   // 1 = show the values as they are: a finished picture, or
                          // the shadow debug view; 2 = and sharpen them
     float bloom;         // share of the glow in the picture
-    float moment;        // see dai_render_moment()
+    float gathered;      // 1 = the scene is the sum of many frames
     float curve;         // dai_tone_curve
 };
 
@@ -102,7 +102,7 @@ TonemapPush tonemap_push(const dai_renderer *r, const LitPicture &lit) {
     const float kScattered = 0.045f;
     const float bloom = lit.bloom ? fminf(r->active.bloom_strength * kScattered, 1.0f) : 0.0f;
     return { r->exposure, (r->shadows && std::getenv("DAI_DEBUG_SHADOW")) ? 1.0f : 0.0f, bloom,
-             (float)r->moment, (float)r->active.tone_curve };
+             lit.gathered ? 1.0f : 0.0f, (float)r->active.tone_curve };
 }
 
 void write_sources(dai_renderer *r, VkDescriptorSet set, const LitPicture &lit) {

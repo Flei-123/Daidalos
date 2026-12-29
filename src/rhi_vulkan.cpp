@@ -10,7 +10,9 @@
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_decals.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_readback.hpp"
 #include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
@@ -159,6 +161,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
 
     // ---- targets
     r->hdr_format = vk_pick_hdr_format(r->phys);
+    r->sum_format = vk_pick_sum_format(r->phys);
     if (!vk_targets_create(r)) { dai_render_destroy(r); return fail("frame targets could not be created"); }
 
     if (!r->shadows) r->cascades = 1;
@@ -356,6 +359,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_post_destroy(r);
         vk_output_destroy(r);
         vk_targets_destroy(r);
+        vk_readbacks_destroy(r);
         vk_shadow_maps_destroy(r, &r->sun_maps);
         for (ShadowMaps &maps : r->side_sun_maps) vk_shadow_maps_destroy(r, &maps);
         vk_shadow_maps_destroy(r, &r->lamp_maps);

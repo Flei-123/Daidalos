@@ -3,6 +3,7 @@
 #include "../blink.hpp"
 #include "../moment.hpp"
 #include "../parse.hpp"
+#include "../stage.hpp"
 #include "dai_vfs.h"
 #include "handover.hpp"
 #include "staging.hpp"
@@ -94,7 +95,7 @@ daigame::Camera Playback::view(double time, const daigame::Camera &player) {
     const std::string followed = camera_word(bindings_, "follow", 0);
     if (!followed.empty() && node_place(followed, at)) trail_.sample({ at[0], at[1], at[2] }, {}, local);
     const View view = shot_view(time);
-    focus_ = view.focus;
+    focus_ = focus_text(view.camera, view.focus);
     daigame::Camera camera = view.camera;
     daigame::set_viewer(camera.eye);
     if (shot.from_player > 0) camera = hand_over(player, camera, local / shot.from_player);
@@ -105,8 +106,7 @@ daigame::Camera Playback::view(double time, const daigame::Camera &player) {
 
 std::string Playback::effects(double time) const {
     const Shot &shot = film_.shots[shot_];
-    std::string text = film_.effects + " " + shot.effects + effect_values(bindings_, time - shot.start);
-    if (focus_ > 0) text += " depth_of_field=on focus_distance=" + std::to_string(focus_);
+    std::string text = focus_ + " " + film_.effects + " " + shot.effects + effect_values(bindings_, time - shot.start);
     const float lids = lids_at(film_, time);
     if (lids > 0) text += " lids=" + std::to_string(lids);
     return without_render_settings(text);

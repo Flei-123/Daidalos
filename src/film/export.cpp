@@ -1,6 +1,7 @@
 #include "export.hpp"
 
 #include "audio_mix.hpp"
+#include "darkroom.hpp"
 #include "encoder.hpp"
 #include "game.hpp"
 #include "projector.hpp"
@@ -37,17 +38,20 @@ bool write_sound(const Mix &mix, const Film &film, int first, int last, const st
     return false;
 }
 
-bool encode(const Film &film, Projector &projector, Encoder &encoder, int first, int last, ExportReport *report,
-            std::string *error) {
+bool draw(const Film &film, Projector &projector, Encoder &encoder, int first, int last, ExportReport *report,
+          std::string *error) {
     const auto start = std::chrono::steady_clock::now();
-    Picture picture;
-    for (int i = first; i < last; ++i) {
-        if (!projector.picture(i, &picture, error) || !encoder.add(picture, error)) return false;
-        ++report->pictures;
-        if (report->pictures % PROGRESS_EVERY == 0)
+    Darkroom darkroom(film, projector.titles(), encoder);
+    const auto deliver = [&](Plate &&plate, std::string *why) {
+        if (!plate.beneath && ++report->pictures % PROGRESS_EVERY == 0)
             daigame::log("film: %d of %d pictures, %.0f s", report->pictures, last - first, since(start));
-    }
+        return darkroom.take(std::move(plate), why);
+    };
+    if (!projector.draw(first, last, deliver, error) || !darkroom.close(error)) return false;
     report->picture_ms = since(start) * 1000 / std::max(1, report->pictures);
+    report->spent = projector.spent();
+    report->spent.finish = darkroom.spent().finish;
+    report->spent.encode = darkroom.spent().encode;
     return true;
 }
 
@@ -89,7 +93,7 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     const std::string wav = video ? scratch.path() : what.out + "/audio.wav";
     if (!write_sound(mix, film, first, last, wav, &report->sound_peak, error)) return false;
     if (video && !encoder.open(what.out, format, mix.silent() ? "" : wav, error)) return false;
-    const bool made = encode(film, projector, encoder, first, last, report, error) && encoder.close(error);
+    const bool made = draw(film, projector, encoder, first, last, report, error) && encoder.close(error);
     projector.release();
     report->seconds = since(start);
     return made;

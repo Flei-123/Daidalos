@@ -221,6 +221,19 @@ struct Image {
 struct LitPicture {
     VkImageView scene = VK_NULL_HANDLE;
     VkImageView bloom = VK_NULL_HANDLE;
+    bool gathered = false;      // the scene is a sum, see shaders/gather.frag
+};
+
+// The next frame's place among those that make one picture, see dai_render_gather().
+struct Gather {
+    uint32_t index = 0, count = 1;
+    bool last() const { return index + 1 >= count; }
+};
+
+// Where a view is drawn from.
+struct Viewpoint {
+    float eye[3];
+    Mat4 view, proj;
 };
 
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
@@ -304,6 +317,7 @@ struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
 struct dai_glass_pass;      // src/rhi_vulkan_glass.cpp
 struct dai_decal_pass;     // src/rhi_vulkan_decals.cpp
+struct dai_readbacks;      // src/rhi_vulkan_readback.cpp
 
 // What set 2 shows while no rays are drawn (rhi_vulkan_rays.cpp).
 struct NoRays {
@@ -336,6 +350,7 @@ struct dai_renderer {
     // With msaa == 1 the _ms images stay empty.
     Image hdr, hdr_ms, color_rt, color_ms, depth;
     VkFormat hdr_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+    VkFormat sum_format = VK_FORMAT_R16G16B16A16_SFLOAT;    // of a gathered picture
 
     VkDescriptorSetLayout output_dsl = VK_NULL_HANDLE;
     VkDescriptorPool output_pool = VK_NULL_HANDLE;
@@ -359,7 +374,8 @@ struct dai_renderer {
     VkSampler depth_sampler = VK_NULL_HANDLE;   // reads the same maps
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
-    GpuBuffer vbo, ibo, readback;
+    GpuBuffer vbo, ibo;
+    dai_readbacks *readbacks = nullptr;         // made by the first picture that is read back
     std::vector<PendingUpload> uploads;
     // What vbo and ibo hold: nothing can read graphics memory.
     std::vector<dai_vertex> vertices;
@@ -446,7 +462,7 @@ struct dai_renderer {
 
     dai_effects effects{};              // as the host asked for them
     dai_effects active{};               // this frame's, without AUTO
-    uint32_t moment = 0;                // see dai_render_moment()
+    Gather gather;
     dai_scene_effects *scene_effects = nullptr;
 
     double timestamp_ms = 0.0;                 // milliseconds per tick
@@ -569,8 +585,10 @@ void vk_ui_draw(dai_renderer *r, ScenePipeline *pipe, VkExtent2D area, VkExtent2
 // `alone`: for a pass without depth and without multisampling.
 ScenePipeline *vk_create_ui_pipeline(dai_renderer *r, bool alone);
 void vk_output_destroy(dai_renderer *r);
-// The first view's camera, for culling and for the frame's uniforms.
-Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
+// The first view's camera as this frame draws it: one of several frames of a picture
+// stands a little beside r->eye. What must not change between them, such as levels of
+// detail and shadow maps, goes by r->eye.
+Viewpoint vk_viewpoint(const dai_renderer *r, float aspect);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.

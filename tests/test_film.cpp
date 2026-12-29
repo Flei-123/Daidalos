@@ -1,5 +1,5 @@
-// The film file without a renderer: times, statements, curves, pulses and how
-// pictures are averaged.
+// The film file without a renderer: times, statements, curves, pulses, and what
+// fades do to a picture.
 //
 //   ./build/test_film
 
@@ -226,32 +226,8 @@ void test_curves() {
 }
 
 void test_pixels() {
-    std::vector<uint8_t> black(4, 0), white(4, 255);
-    Average average;
-    Picture out;
-    for (int value = 0; value < 256; ++value) {
-        std::vector<uint8_t> one(4, (uint8_t)value);
-        average.start(1);
-        average.add(one);
-        average.finish(&out);
-        if (out[0] != value) { CHECK(false, "one picture stays: %d -> %d", value, out[0]); return; }
-    }
-    CHECK(true, "one picture stays as it is");
-    average.start(1);
-    average.add(black);
-    average.add(white);
-    average.finish(&out);
-    CHECK(out[0] >= 186 && out[0] <= 189, "half black half white in light is 188, got %d", out[0]);
-
-    const size_t many = 30000;
-    average.start(many);
-    average.add(std::vector<uint8_t>(many * 4, 20));
-    average.add(std::vector<uint8_t>(many * 4, 21));
-    average.finish(&out);
-    double mean = 0;
-    for (uint8_t v : out) mean += v;
-    mean /= (double)out.size();
-    CHECK(mean > 20.4 && mean < 20.6, "a tone between two bytes survives as a mix of both, got %.2f", mean);
+    Picture out = without_alpha({ 1, 2, 3, 255, 4, 5, 6, 0 });
+    CHECK(out == Picture({ 1, 2, 3, 4, 5, 6 }), "only the alpha goes");
     const float none[3] = { 0, 0, 0 }, red[3] = { 1, 0, 0 };
     fade(&out, 0, none);
     CHECK(out[0] == 0, "faded out");

@@ -27,6 +27,9 @@
 extern "C" {
 #endif
 
+/* Metres, of the full frame camera that focal lengths and `fstop` belong to. */
+#define DAI_SENSOR_HEIGHT 0.024f
+
 typedef enum dai_effect_switch {
     DAI_EFFECT_AUTO = 0,
     DAI_EFFECT_OFF,
@@ -94,6 +97,11 @@ typedef struct dai_effects {
     float focus_distance;      /* metres that are sharp, 0 -> 3                */
     float focus_range;         /* metres until fully blurred, 0 -> 12          */
     float blur_size;           /* blur radius in 1/1000 of the height, 0 -> 6  */
+    float fstop;               /* above 0 a real lens instead of the last two:
+                                * sharp in one plane, near things blur as well,
+                                * a long lens more than a wide one. As on a
+                                * camera with a DAI_SENSOR_HEIGHT: 1.4 shallow,
+                                * 4 usual, 11 nearly everything sharp          */
 
     /* The look laid over the finished picture (dai_postfx). Like depth of field
      * it is a choice, not a level: 0 is off. */

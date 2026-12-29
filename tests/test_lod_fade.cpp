@@ -26,7 +26,7 @@ static int g_fail = 0, g_pass = 0;
 } while (0)
 
 static const uint32_t W = 256, H = 144;
-static const int SAMPLES = 8;           // pictures averaged into one, as in a film
+static const uint32_t SAMPLES = 8;      // frames gathered into a picture, as in a film
 static const float LIMIT = 0.3f;        // where the levels change, of half the picture
 static const float FOV = 40, RADIUS = 1.7320508f;       // of a box of side 2
 
@@ -37,16 +37,14 @@ static float distance_of(float share) { return RADIUS / (share * std::tan(FOV * 
 
 static Picture film_picture(dai_renderer *r, float distance, const Scene &scene) {
     dai_render_camera(r, { 0, 0.35f * distance, distance * 0.93675f }, { 0, 0, 0 }, { 0, 1, 0 }, FOV, 0.1f, 500);
-    std::vector<uint32_t> sum((size_t)W * H * 4);
-    Picture px(sum.size());
-    for (int i = 0; i < SAMPLES; ++i) {
-        dai_render_moment(r, (uint32_t)i + 1);
+    for (uint32_t i = 0; i < SAMPLES; ++i) {
+        dai_render_gather(r, i, SAMPLES);
         const std::vector<dai_render_instance> list = scene();
         CHECK(dai_render_frame(r, list.data(), (uint32_t)list.size()) == DAI_OK, "%s", dai_render_last_error(r));
-        dai_render_readback(r, px.data(), px.size());
-        for (size_t k = 0; k < px.size(); ++k) sum[k] += px[k];
     }
-    for (size_t k = 0; k < px.size(); ++k) px[k] = (uint8_t)((sum[k] + SAMPLES / 2) / SAMPLES);
+    dai_render_gather(r, 0, 1);
+    Picture px((size_t)W * H * 4);
+    CHECK(dai_render_readback(r, px.data(), px.size()) == DAI_OK, "%s", dai_render_last_error(r));
     return px;
 }
 
@@ -125,10 +123,11 @@ static void check_kept_shadows(dai_renderer *r, dai_material paint) {
     dai_render_camera(r, { 0, 0.35f * d, d * 0.93675f }, { 0, 0, 0 }, { 0, 1, 0 }, FOV, 0.1f, 500);
     uint32_t draws[2] = {};
     for (uint32_t i = 0; i < 2; ++i) {
-        dai_render_moment(r, i + 1);
+        dai_render_gather(r, i, 2);
         CHECK(dai_render_frame(r, list.data(), (uint32_t)list.size()) == DAI_OK, "%s", dai_render_last_error(r));
         draws[i] = dai_render_last_draws(r);
     }
+    dai_render_gather(r, 0, 1);
     CHECK(draws[1] < draws[0], "drawn again in the next picture: %u, then %u", draws[0], draws[1]);
 }
 

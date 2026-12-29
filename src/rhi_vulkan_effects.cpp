@@ -7,6 +7,7 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
+#include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
@@ -49,7 +50,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &e->layout) != VK_SUCCESS) return false;
 
-    const struct { const char *frag; VkFormat target; uint32_t bits = 0; } passes[PASS_COUNT] = {
+    const struct { const char *frag; VkFormat target; uint32_t bits = 0; Blend blend = Blend::Opaque; } passes[PASS_COUNT] = {
         { "occlusion.frag.spv", VK_FORMAT_R8_UNORM },
         { "noise_blur.frag.spv", VK_FORMAT_R8_UNORM },
         { "surface_effects.frag.spv", r->hdr_format },
@@ -63,6 +64,8 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "noise_blur.frag.spv", r->hdr_format },
         { "surface_effects.frag.spv", r->hdr_format, SCENE_AIR },
         { "light_shafts.frag.spv", r->hdr_format, SCENE_AIR },
+        { "gather.frag.spv", r->sum_format },
+        { "gather.frag.spv", r->sum_format, 0, Blend::Sum },
     };
     for (int i = 0; i < PASS_COUNT; ++i) {
         PipelineSpec s;
@@ -72,6 +75,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         s.depth = VK_FORMAT_UNDEFINED;
         s.color = passes[i].target;
         s.pass = passes[i].bits;
+        s.blend = passes[i].blend;
         if (!vk_build_pipeline(r, s, &e->pipes[i])) return false;
     }
     return true;
@@ -117,6 +121,7 @@ bool ensure_targets(dai_renderer *r) {
         { &dai_scene_effects::shafts_raw, has_shafts(r), r->hdr_format, 2, one },
         { &dai_scene_effects::shafts, has_shafts(r), r->hdr_format, 2, one },
         { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx), r->hdr_format, 1, one },
+        { &dai_scene_effects::sum, vk_gathers(r), r->sum_format, 1, one },
         { &dai_scene_effects::picture, fx.antialias >= DAI_ANTIALIAS_FXAA, DAI_DISPLAY_FORMAT, 1, one },
     };
     for (const Wanted &w : wanted)
@@ -231,15 +236,23 @@ EffectRun surface_run(dai_renderer *r) {
     return run;
 }
 
+// In 1/1000 of the picture's height, of what is infinitely far.
+float blur_of_lens(const dai_renderer *r, float fstop, float focus) {
+    const float half = tanf(r->fov * 3.14159265f / 360.0f);
+    return 1000.0f * DAI_SENSOR_HEIGHT / (8.0f * fstop * focus * half * half);
+}
+
 EffectRun lens_run(dai_renderer *r) {
     const dai_effects &fx = r->active;
     EffectRun run{ PASS_LENS, nullptr };
     run.inputs[1] = vk_effects_depth(r);
-    if (fx.depth_of_field == DAI_EFFECT_ON) run.push.settings[0] = fx.blur_size * 0.001f * (float)r->height;
+    if (fx.depth_of_field == DAI_EFFECT_ON)
+        run.push.settings[0] = fx.blur_size * 0.001f * (float)r->height * vk_gather_blur_share(r);
     run.push.settings[1] = fx.focus_distance;
-    run.push.settings[2] = fx.focus_range;
+    run.push.settings[2] = vk_gathers(r) || fx.fstop > 0.0f ? 0.0f : fx.focus_range;
     run.push.settings[3] = fx.night_vision;
     run.push.light[0] = r->exposure;
+    run.push.light[1] = vk_antialias_noise(r);
     return run;
 }
 
@@ -276,11 +289,14 @@ bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
     // the suggestion for this machine: its bounce costs more than it has to spare
     if (!r->discrete && r->effects.bounce == DAI_BOUNCE_AUTO) r->active.bounce = DAI_BOUNCE_OFF;
-    const VkSampleCountFlagBits samples = vk_antialias_averages(r) ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
+    if (r->active.fstop > 0.0f) r->active.blur_size = blur_of_lens(r, r->active.fstop, r->active.focus_distance);
+    vk_gather_adapt(r, &r->active);
+    const bool one = vk_antialias_averages(r) || vk_gather_smooths(r);
+    const VkSampleCountFlagBits samples = one ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
     if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
     if (r->side_view) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
-                     r->active.bloom == DAI_EFFECT_ON;
+                     r->active.bloom == DAI_EFFECT_ON || vk_gathers(r);
     if (!any) return true;
     if ((r->scene_effects || create_effects(r)) && ensure_targets(r)) return true;
     return give_up(r);
@@ -288,7 +304,7 @@ bool vk_effects_prepare(dai_renderer *r) {
 
 void vk_effect_run(dai_renderer *r, EffectRun run) {
     bind_inputs(r, run);
-    vk_color_to_target(r, run.target->image);
+    (run.adds ? vk_color_back_to_target : vk_color_to_target)(r, run.target->image);
     for (int view = 0; view < vk_view_count(r); ++view) {
         FullscreenPass p;
         p.area = view_area(r, view, run.divisor, run.push.view);
@@ -301,6 +317,7 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
         p.sets = sets; p.set_count = 2;
         p.dynamic_offset = &offset;
         p.push = &run.push; p.push_size = sizeof(run.push);
+        p.adds = run.adds;
         vk_fullscreen_pass(r, p);
     }
     vk_color_to_sampled(r, run.target->image);
@@ -345,8 +362,8 @@ void vk_effects_finish(dai_renderer *r) {
 void vk_effects_free_targets(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     if (!e) return;
-    for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->scene, &e->picture,
-                      &e->history[0], &e->history[1] })
+    for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->scene, &e->sum,
+                      &e->picture, &e->history[0], &e->history[1] })
         free_image(r, i);
     for (Image &i : e->bloom_down) free_image(r, &i);
     for (Image &i : e->bloom_up) free_image(r, &i);

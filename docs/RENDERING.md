@@ -220,9 +220,14 @@ What to expect:
 - One frame out of TAA is only FXAA. For a photo call `dai_render_still`, which
   draws as many as it takes (`render.shot` and `render.sheet` do). A camera that
   jumps more than a metre starts a new average by itself.
-- A host that averages frames itself (films) numbers them with
-  `dai_render_moment`: each has its own noise, which the average removes.
-- Depth of field blurs behind the focus, not in front of it.
+- A picture of a film is gathered from many frames (`dai_render_gather`): the
+  scene moves on between them, each looks through another spot of the lens and
+  beside another part of the pixel, and has its own noise. Their light is added
+  up before the glow and the tone mapping, which run once. From four frames on
+  there is nothing left for edge smoothing to do, from eight on no multisampling.
+- Depth of field blurs behind the focus only, between `focus_range` metres. With
+  `fstop` it is a real lens: sharp in one plane, near things blur as well, and a
+  long focal length more than a wide one. A gathered picture always has that one.
 
 Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026.
 Hall: moving camera, 150 frames. Scenes: `examples/graphics_target`, fixed

@@ -49,7 +49,7 @@ private:
     daigame::Camera fallback_;
     Trail trail_;
     dai_vec3 anchor_{}, heading_{ 0, 0, 1 };
-    float focus_ = 0;
+    std::string focus_;             // of the lens, as render effects
     size_t titles_told_ = 0, sounds_told_ = 0;
 };
 

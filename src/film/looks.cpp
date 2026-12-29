@@ -2,6 +2,7 @@
 #include "stage.hpp"
 
 #include "blink.hpp"
+#include "dai_effects.h"
 #include "moment.hpp"
 
 #include <algorithm>
@@ -13,8 +14,19 @@ namespace daifilm {
 namespace {
 
 const char *const EXACT = "plain", *const USUAL = "cinema";
-// Metres up to which what is behind the subject blurs fully, and from which nothing does.
-const float CLOSE = 10.0f, FAR_OFF = 25.0f, BLUR = 6.0f;
+const float PI = 3.14159265f;
+// The opening of the lens unless the film names one: a wide picture stays nearly sharp
+// everywhere, a face close by stands out.
+const float USUAL_STOP = 4.0f;
+// 1/1000 of the picture's height: closed further before the distance blurs more than that.
+const float MOST_BLUR = 12.0f;
+
+// Blur grows as the inverse of the opening, the distance and the squared field of view
+// (blur_of_lens in src/rhi_vulkan_effects.cpp).
+float usual_stop(float fov, float focus) {
+    const float half = std::tan(fov * PI / 360);
+    return std::max(USUAL_STOP, 1000 * DAI_SENSOR_HEIGHT / (8 * MOST_BLUR * focus * half * half));
+}
 
 bool shows_recordings(const Film &film) {
     return !film.videos.empty() ||
@@ -41,36 +53,35 @@ std::string subject_of(const Shot &shot) {
     return "";
 }
 
-// Depth of field on the subject of a shot that says nothing about it.
-std::string Stage::subject_focus(const Shot &shot, dai_vec3 eye) const {
+std::string focus_text(const daigame::Camera &camera, float metres) {
+    if (metres <= 0) return "";
+    char text[96];
+    std::snprintf(text, sizeof(text), " depth_of_field=on focus_distance=%.4g fstop=%.4g", metres,
+                  usual_stop(camera.fov, metres));
+    return text;
+}
+
+// Metres to the subject of a shot that says nothing about its focus, 0 = there is none.
+float Stage::subject_focus(const Shot &shot, const daigame::Camera &camera) const {
     const std::string subject = subject_of(shot);
     float at[3];
-    if (shot.footage || subject.empty() || !node_place(subject, at)) return "";
-    const float away = std::hypot(at[0] - eye.x, std::hypot(at[1] - eye.y, at[2] - eye.z));
-    const float blur = BLUR * std::min(1.0f, (FAR_OFF - away) / (FAR_OFF - CLOSE));
-    if (blur <= 0) return "";
-    char text[96];
-    std::snprintf(text, sizeof(text), " depth_of_field=on focus_distance=%.4g blur_size=%.4g", away, blur);
-    return text;
+    if (shot.footage || subject.empty() || !node_place(subject, at)) return 0;
+    return metres_ahead(camera, { at[0], at[1], at[2] });
 }
 
 std::string Stage::effects_text(const Shot &shot, double local, const View &view) const {
     const std::string look = look_of(film_, shot);
     std::string text = "look=" + look;
-    if (look != EXACT && !view.focus_named) text += subject_focus(shot, view.camera.eye);
-    text += " " + film_.effects + " " + shot.effects;
-    text += effect_values(bindings_, local);
+    text += focus_text(view.camera, view.focus);
+    if (look != EXACT && !view.focus_named) text += focus_text(view.camera, subject_focus(shot, view.camera));
+    const std::string named = " " + film_.effects + " " + shot.effects + effect_values(bindings_, local);
+    if (named.find(" blur_size=") != std::string::npos) text += " fstop=0";     // which would say it again
+    text += named;
     const float lids = lids_at(film_, shot.start + local);
     if (lids > 0) text += " lids=" + std::to_string(lids);
-    bool antialias_named = text.find("antialias=") != std::string::npos;
-    char part[96];
-    if (view.focus > 0) {
-        std::snprintf(part, sizeof(part), " depth_of_field=on focus_distance=%.4g", view.focus);
-        text += part;
-    }
-    // the film averages shifted pictures itself; history over many pictures
-    // would make a picture depend on what was rendered before it
-    if (!antialias_named) text += film_.averages_edges() ? " antialias=off" : " antialias=fxaa";
+    // where a picture is gathered from too few moments for smooth edges; an average over
+    // many pictures would make each depend on what was rendered before it
+    if (text.find("antialias=") == std::string::npos) text += " antialias=fxaa";
     return text;
 }
 

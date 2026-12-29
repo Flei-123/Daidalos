@@ -6,6 +6,7 @@
 // Which frame gets which shift depends only on how many frames went before since
 // the last cut, so the same sequence of frames always gives the same pictures.
 
+#include "halton.hpp"
 #include "rhi_vulkan_effects.hpp"
 
 namespace {
@@ -15,15 +16,6 @@ const uint32_t NOISE_PATTERNS = 16;
 const uint32_t STILL_FRAMES = 16;       // every shift twice, every noise pattern once
 const float LEAST_WEIGHT = 0.1f;        // of a new frame: more history would lag behind light that changes
 const float CAMERA_CUT = 1.0f;          // metres from one frame to the next
-
-float halton(uint32_t index, uint32_t base) {
-    float result = 0.0f, part = 1.0f;
-    for (; index; index /= base) {
-        part /= (float)base;
-        result += part * (float)(index % base);
-    }
-    return result;
-}
 
 // The view matrices are combined before the projection comes in: both hold world
 // coordinates, and rounding their small difference would move the picture.
@@ -43,15 +35,18 @@ bool camera_cut(const dai_renderer *r, const dai_scene_effects &e) {
 
 void shift_camera(const dai_renderer *r, dai_scene_effects *e, Mat4 *proj) {
     const uint32_t step = e->averaged ? (e->averaged - 1) % SHIFTS + 1 : 0;
-    const bool clipped = r->world_clip[2] > 0.0f && r->world_clip[3] > 0.0f;
-    const float size[2] = { clipped ? r->world_clip[2] : (float)r->width, clipped ? r->world_clip[3] : (float)r->height };
-    for (uint32_t axis = 0; axis < 2; ++axis) {
-        e->shift[axis] = step ? halton(step, 2 + axis) - 0.5f : 0.0f;
-        for (int c = 0; c < 4; ++c) proj->m[c * 4 + axis] += e->shift[axis] * 2.0f / size[axis] * proj->m[c * 4 + 3];
-    }
+    for (uint32_t axis = 0; axis < 2; ++axis) e->shift[axis] = step ? halton(step, 2 + axis) - 0.5f : 0.0f;
+    vk_shift_picture(r, e->shift, proj);
 }
 
 } // namespace
+
+void vk_shift_picture(const dai_renderer *r, const float pixels[2], Mat4 *proj) {
+    const bool clipped = r->world_clip[2] > 0.0f && r->world_clip[3] > 0.0f;
+    const float size[2] = { clipped ? r->world_clip[2] : (float)r->width, clipped ? r->world_clip[3] : (float)r->height };
+    for (int axis = 0; axis < 2; ++axis)
+        for (int c = 0; c < 4; ++c) proj->m[c * 4 + axis] += pixels[axis] * 2.0f / size[axis] * proj->m[c * 4 + 3];
+}
 
 bool vk_antialias_averages(const dai_renderer *r) {
     // A second view has its own camera, and editor lines are drawn later with
@@ -68,10 +63,10 @@ bool vk_antialias_unfinished(const dai_renderer *r) {
 }
 
 float vk_antialias_noise(const dai_renderer *r) {
-    // Only the running average repeats itself, to come to rest: a host that averages
-    // more pictures than there are patterns wants new ones in each of them.
+    // Only the running average repeats itself, to come to rest: a gathered picture of
+    // more frames than there are patterns needs a new one in each of them.
     const uint32_t averaged = r->scene_effects ? r->scene_effects->averaged : 0;
-    return (float)(averaged % NOISE_PATTERNS + r->moment);
+    return (float)(averaged % NOISE_PATTERNS + r->gather.index);
 }
 
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {

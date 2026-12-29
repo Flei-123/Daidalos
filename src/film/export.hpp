@@ -3,6 +3,7 @@
 #define DAI_FILM_EXPORT_HPP
 
 #include "film.hpp"
+#include "spent.hpp"
 
 #include <string>
 
@@ -19,6 +20,7 @@ struct ExportReport {
     double seconds = 0;             // wall clock for everything
     double picture_ms = 0;          // mean time of one picture
     double sound_peak = -1;         // -1 = silent film
+    Spent spent;                    // on the pictures
 };
 
 // The running session must hold the film's size and a renderer.

@@ -46,6 +46,7 @@ const Field kFields[] = {
     { "depth_of_field", kSwitchNames, &dai_effects::depth_of_field, nullptr },
     { "focus_distance", nullptr, nullptr, &dai_effects::focus_distance },
     { "focus_range", nullptr, nullptr, &dai_effects::focus_range },
+    { "fstop", nullptr, nullptr, &dai_effects::fstop },
     { "blur_size", nullptr, nullptr, &dai_effects::blur_size },
     { "tone_curve", kToneNames, &dai_effects::tone_curve, nullptr },
     { "night_vision", nullptr, nullptr, &dai_effects::night_vision },
