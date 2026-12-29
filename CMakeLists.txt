@@ -124,15 +124,22 @@ dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatt
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp
-                       src/film/title/parse_title.cpp)
+                       src/film/title/parse_title.cpp src/film/direction/parse_direction.cpp
+                       src/film/direction/vocabulary.cpp src/film/direction/light_styles.cpp)
 target_include_directories(test_film PRIVATE src/film)
 dai_test(test_between  tests/test_between.cpp src/game/between/blend.cpp)
 target_include_directories(test_between PRIVATE src/game)
+dai_test(test_film_direction tests/test_film_direction.cpp src/film/direction/composition.cpp
+                       src/film/direction/solver.cpp src/film/direction/sight.cpp src/film/direction/motion.cpp
+                       src/film/direction/vocabulary.cpp src/film/direction/light_styles.cpp src/film/shake.cpp)
+target_include_directories(test_film_direction PRIVATE src/film src/game)
 dai_test(test_titles   tests/test_titles.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/check_titles.cpp src/film/title/parse_title.cpp
                        src/film/title/font_cache.cpp src/film/title/layout.cpp src/film/title/motion.cpp
-                       src/film/title/mask.cpp src/film/title/paint.cpp ${DAI_FONT_SOURCES})
+                       src/film/title/mask.cpp src/film/title/paint.cpp ${DAI_FONT_SOURCES}
+                       src/film/direction/parse_direction.cpp src/film/direction/vocabulary.cpp
+                       src/film/direction/light_styles.cpp)
 target_include_directories(test_titles PRIVATE src/film)
 foreach(t test_editor test_editor_live test_play test_cam)
   target_link_libraries(${t} PRIVATE daidalos_editor)

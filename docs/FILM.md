@@ -7,13 +7,15 @@ dai film.render project=Trailer film=trailer.film out=look.mp4 samples=1   # qui
 dai film.render project=Trailer film=trailer.film out=trailer.mp4          # the film: motion blur, clean edges
 ```
 
-You cannot watch the result, so work like this:
+You cannot watch the result, so work like this. Say what a shot is about in film
+words ("Shots in film language") and let the engine place camera and lamps.
 
+0. `film.plan brief=brief.txt out=trailer.film` writes a first film from an idea.
 1. `film.info` - does the file parse, how long is it.
-2. `film.sheet out=sheet.png` - first, middle, last picture of every shot. **Look at it.**
-3. `film.check` - black or burnt pictures, camera in objects or
-   under the ground or water, lost subjects,
-   flicker, jolts, cuts off the beat, sound of the wrong length.
+2. `film.sheet out=sheet.png` - first, middle, last picture of every shot. **Look at it**
+   (`guides=true` draws thirds and the subject's box).
+3. `film.check` - what is wrong or looks amateurish, each with a remedy
+   ("Checks"). `every=0 size=160` looks at three small pictures per shot, quickly.
 4. `film.render shot=<name>` while working on one shot, the whole film last.
 
 `.mp4` needs ffmpeg (`DAI_FFMPEG` names it); give `out=` a folder instead and
@@ -109,6 +111,88 @@ the noise of soft shadows and mirrors finer.
 
 **Studio light**: area lamps (docs/LIGHTING.md) and `effects quality=ultra reflection_rays=4`. Metal and gloss
 live off what they mirror: a large lamp out of the picture, its edge moving over the product.
+
+## Shots in film language
+
+No coordinates: name the subject, the engine puts the camera where a camera
+operator would, free of walls, ground and water, and sets focus. The same file
+gives the same pictures.
+
+```
+shot anna - +2bar
+  frame Anna size=close angle=left height=eye lens=75 at=0.33 move=push speed=3%
+  light Anna style=rembrandt ratio=4 color=warm
+shot reply - +2bar
+  frame Ben over=Anna size=medium        # over her shoulder
+shot both - +2bar
+  frame Anna,Ben size=full               # two in one picture
+```
+
+`frame <node[.joint]>[,<second>]`: `Nora`, `Nora.head`, `Anna,Ben`.
+
+| Option | Values (default) |
+|---|---|
+| `size=` | `extreme_wide`, `wide`, `full`, `medium` (default), `close`, `detail` |
+| `angle=` | degrees round the subject from the way it looks, + to its left, or `front`, `left` (35), `right`, `profile_left`, `profile_right`, `back_left`, `back_right`, `back` |
+| `height=` | `eye` (default), `low`, `knee`, `high`, `top`, `dutch` |
+| `move=` | `static` (default), `push`, `pull`, `pan`, `tilt`, `track`, `orbit`, `crane`, `handheld`, `whip`, `reveal` (from behind something), `dolly_zoom` |
+| `speed=` | per second: % of the distance (push, pull 3) or picture (pan 7, tilt 6, track 8, crane 10), degrees (orbit 6); `handheld` strength in % (100) |
+| `lens=` | mm (by size: 24, 28, 35, 50, 75, 90) |
+| `at=` | 0..1 across the picture (a third, with room where the subject looks) |
+| `over=` | node whose shoulder the camera looks over |
+| `toward=` | node the subject talks to, off screen |
+| `side=other` | cross the line between two on purpose |
+| `focus=deep` | everything sharp (otherwise the closer, the softer the background) |
+
+`track`, `orbit`, `handheld`, `whip` and `dolly_zoom` go with a moving subject,
+`pan` and `tilt` turn after it. If the asked place is blocked, the camera takes
+the nearest free one and `film.check` says so (`moved`, `blocked`).
+
+`light <node[.joint]> style=<style> [ratio= color= power= side=left|right]` puts
+set lamps around the subject, as seen from the camera, for this shot only.
+
+| `style=` | |
+|---|---|
+| `soft` (2:1), `hard` (4:1) | natural, product / contrast |
+| `rembrandt` (4:1), `window` (4:1) | faces, drama |
+| `under` (8:1), `torch` (16:1), `moon` (6:1) | horror, night |
+| `rim` (8:1), `silhouette` | edge from behind / shape only |
+
+`ratio=` is key to fill (2 natural, 4 drama, 8 and more horror), `color=` is
+`warm`, `neutral`, `cool`, `moon` or `r,g,b`. The scene's own light stays.
+
+### From an idea to a file
+
+```
+genre horror                  # horror, action, product, dialogue, nature, mood
+scene scenes/room.daidalos    # head lines of a film pass through
+music music/cue.mp3
+step Anna seconds=6 mood=calm
+step Anna seconds=4 partner=Ben important=1
+say Did you hear that?
+step Anna,Ben seconds=5
+```
+
+`step <node[,second]> [seconds= mood= partner= scene= important=1 moving=1]`,
+moods `calm happy tense dark scary epic lonely mystery`; `tempo` as in a film
+(the genre has one). `film.plan` picks sizes, angles, moves and light and cuts
+on the beat. The result is an ordinary film: change any line.
+
+### Checks
+
+| Finding | |
+|---|---|
+| `black`, `burnt`, `flat` | nothing to see, or everything equally bright |
+| `inside`, `under`, `blocked`, `moved` | the camera or the asked place |
+| `subject`, `small`, `headroom`, `hidden` | lost, tiny, head cut or too much air, over 15 % covered |
+| `background`, `soft` | subject melts into what is behind, or out of focus |
+| `repeat`, `axis`, `exposure`, `beat` | between shots: same picture twice, line crossed, brightness jump, cut off the beat |
+| `speed`, `flicker`, `jerk` | too fast for the eye |
+| `title`, `sound`, `video` | unreadable title, wrong length, missing recording |
+
+Meant on purpose: in that shot, `allow <finding>: <why>`.
+
+Two complete films without a coordinate: `examples/film_language/`.
 
 ## In the game
 
@@ -297,107 +381,47 @@ is not taken over: name it with `music <file> at=`.
 
 ## Craft, short
 
-- **One idea per shot.** 1.5-4 s; shorter as the tension rises. Longest shot last.
-- **Sizes**: open wide (where are we), go close (what matters), end wide or
-  still. Never two shots in a row of the same size and angle.
-- **Lens**: 24-35 mm for space and speed, 50 neutral, 85+ for products and
-  faces. Close + long lens + `cam.focus` looks expensive.
-- **Moves**: one move per shot, slow and in one direction. A push in says "look",
-  a pull out says "now you know", an orbit shows off. `cam.shake 0.02` only for
-  action. A still camera is fine.
-- **Composition**: subject a third off centre, looking or moving into the free
-  space. Camera low = powerful, high = small.
-- **Light**: never light everything. A strong key from the side, a coloured rim
-  from behind, little fill. Start dark enough to have somewhere to go, but the
-  first picture must still read (check the sheet: the subject's outline visible).
-- **Cuts on the beat**: give `tempo`, time shots in `bar`/`beat`. Cut on motion.
-- **Structure**: hook (first 2 s show something worth staying for), build (shorter
-  shots, more light, pulses on the drums), peak, release (hold, fade out).
-- **Exposure**: 0.45 is normal daylight, not 1. A washed out sheet means lower
-  `env.exposure` and `fog`; white text needs a darker background.
-- **Close-ups**: leave `subject=` out when the frame is meant to cut the subject.
-- **Text**: one title at a time, on screen at least 1.5 s; over a busy or bright
-  picture give it `ground=` or more `shadow=`.
+- **One idea per shot**, 1.5-4 s; shorter as the tension rises, longest last.
+- **Sizes**: open wide (where are we), go close (what matters), end wide. Two
+  shots in a row differ in size, or in angle by 30 degrees or more.
+- **Moves**: one per shot, slow. A push says "look", a pull "now you know".
+- **Height**: low = powerful, high = small.
+- **Light**: never light everything; the first picture must still read.
+- **Structure**: hook in 2 s, build, peak, release. Cut on the beat and on motion.
+- **Text**: one title at a time, at least 1.5 s.
 
 ## Templates
 
-### Product trailer (about 30 s)
+`film.plan` writes these; by hand they look like this. Replace the node names.
 
 ```
-tempo 100
-scene scenes/studio.daidalos
-effects quality=ultra
-music music/cue.mp3 fade_out=1.5
-blur samples=6 shutter=0.5
-shot tease 0 2bar fade_in=0.8            # a detail, very close, shallow focus
-  cam.lens 90
-  cam.eye 1.2,0.6,1.4 0.8,0.6,1.5
-  cam.target @Product+0.3,0.2,0
-  cam.focus @Product
-shot reveal 2bar 4bar                    # pull out, light comes up
-  cam.lens 45
-  cam.eye 0,0.9,3 0,1.4,6
-  cam.target @Product
-  env.exposure 0.5 1.1
-shot turn 4bar 6bar subject=Product      # orbit
-  cam.orbit @Product
-  cam.angle -45 45
-  cam.radius 6
-  cam.height 1.5 0.8
-shot hero 6bar +3bar fade_out=1.5        # still, low, name
-  cam.lens 60
-  cam.eye 0,0.5,7 0,0.6,7.4
-  cam.target @Product+0,0.4,0
+tempo 100                     # product: detail, reveal, turn, hero
+shot tease - +2bar fade_in=0.8
+  frame Product size=detail angle=left height=high move=orbit speed=7
+  light Product style=soft
+shot reveal - +2bar
+  frame Product size=full move=reveal
+  light Product style=rim
+shot turn - +2bar
+  frame Product size=medium move=orbit
+shot hero - +3bar fade_out=1.5
+  frame Product size=full angle=front height=low move=push speed=2%
   say 1 end The name
 ```
 
-### Game trailer
-
 ```
-tempo 140
-mark hit 1bar 2bar 3bar
-effects quality=high vignette=0.3
-music music/drive.mp3
-blur samples=8
-shot world 0 2bar fade_in=0.5            # where
-  cam.lens 28
-  cam.eye 40,18,40 25,9,25
-  cam.target @Hero
-shot chase 2bar 3bar subject=Hero        # action, behind the hero
-  cam.eye @Hero+0,2,6
-  cam.target @Hero+0,1,0
-  cam.shake 0.05
-  cam.shake_rate 3
-shot slow 3bar 4bar speed=0.25           # the moment, in slow motion
-  cam.lens 70
-  cam.eye @Hero+4,0.5,2
-  cam.target @Hero
-  pulse env.exposure 0.6 every=1beat decay=0.15
-shot title 4bar 6bar fade_out=1
-  cam.eye 0,4,14
-  cam.target 0,3,0
+tempo 140                     # action: where, chase, moment, title
+shot world - +2bar
+  frame Hero size=extreme_wide height=high move=push
+shot chase - +1bar
+  frame Hero size=full angle=back height=low move=track speed=0
+shot slow - +1bar speed=0.25
+  frame Hero size=close angle=profile_left move=handheld
+  light Hero style=hard
+shot title - +2bar fade_out=1
+  frame Hero size=wide angle=front height=low
   say 0.3 end size=0.12 y=0.5 TITLE
 ```
 
-### Cutscene (dialogue)
-
-```
-effects quality=high
-shot two 0 4                             # both, to place them
-  cam.lens 35
-  cam.eye 0,1.6,5
-  cam.target 0,1.2,0
-  say 0.5 3.5 Anna: We are late.
-shot anna 4 7 subject=Anna               # over Ben's shoulder
-  cam.lens 70
-  cam.eye @Ben+0.5,1.7,0.6
-  cam.target @Anna+0,1.5,0
-  cam.focus @Anna
-shot ben 7 10 subject=Ben                # the other side of the same line
-  cam.lens 70
-  cam.eye @Anna+-0.5,1.7,0.6
-  cam.target @Ben+0,1.5,0
-  cam.focus @Ben
-```
-
-Stay on one side of the line between two people, or left and right swap.
+A dialogue is `over=` in turn, then `size=close toward=` for what matters
+(`examples/film_language/room.film`).

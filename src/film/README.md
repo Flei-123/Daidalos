@@ -29,6 +29,7 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 | `ffmpeg.cpp` | starting ffmpeg and piping to and from it |
 | `encoder.cpp`, `export.cpp` | ffmpeg or PNG + WAV |
 | `check*.cpp` | what `film.check` reports |
+| `direction/` | shots in film language: camera, light, plan, composition checks |
 
 Rules that keep a jump to a moment equal to playing up to it:
 - a shot is a take: its scene is loaded again and ticked from zero,

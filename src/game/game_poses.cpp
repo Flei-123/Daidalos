@@ -52,6 +52,25 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     return true;
 }
 
+bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out) {
+    State &g = state();
+    dai_node_desc record{};
+    if (!g.doc || dai_doc_get(g.doc, node, &record) != DAI_OK) return false;
+    dai_model *model = model_of(record);
+    const auto posed = g.poses.find(node);
+    float at[3];
+    if (!model || !dai_model_node_position(model, joint.c_str(), posed == g.poses.end() ? -1 : posed->second.clip,
+                                           posed == g.poses.end() ? 0 : posed->second.seconds, at))
+        return false;
+    dai_vec3 position{}, scale{ 1, 1, 1 };
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
+    shown_transform(node, &position, &rotation);
+    const dai_vec3 turned = rotate(rotation, dai_vec3{ at[0] * scale.x, at[1] * scale.x, at[2] * scale.x });
+    *out = dai_vec3{ position.x + turned.x, position.y + turned.y, position.z + turned.z };
+    return true;
+}
+
 float clip_seconds(dai_node node, const std::string &clip) {
     dai_node_desc record{};
     if (!state().doc || dai_doc_get(state().doc, node, &record) != DAI_OK) return 0;

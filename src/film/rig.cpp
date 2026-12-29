@@ -2,6 +2,7 @@
 
 #include "dai_effects.h"
 #include "staging.hpp"
+#include "shake.hpp"
 
 #include <cmath>
 
@@ -40,23 +41,6 @@ struct Values {
         return true;
     }
 };
-
-// A hand holding the camera: three slow waves per axis whose phases come from
-// the seed, so a time always gives the same jolt.
-dai_vec3 wobble(double time, float rate, uint32_t seed) {
-    float out[3];
-    for (uint32_t axis = 0; axis < 3; ++axis) {
-        float sum = 0, weight = 1.0f, frequency = rate;
-        for (uint32_t wave = 0; wave < 3; ++wave) {
-            const uint32_t hash = (seed * 2654435761u + axis * 40503u + wave * 9973u) * 2246822519u;
-            sum += weight * std::sin((float)(time * frequency * 2 * PI) + (float)(hash % 6283) / 1000.0f);
-            weight *= 0.5f;
-            frequency *= 2.17f;
-        }
-        out[axis] = sum / 1.75f;
-    }
-    return dai_vec3{ out[0], out[1], out[2] };
-}
 
 // Distances and "@Node" keys may be mixed, so each key is turned into metres.
 float focus_metres(const Binding &binding, double time, const daigame::Camera &camera, const NodePlace &place) {
@@ -175,12 +159,7 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
     values.number("seed", &seed);
     values.number("shake", &shake);
     if (follow) shake += follow->jolt;
-    if (shake > 0) {
-        const dai_vec3 a = wobble(time, rate, (uint32_t)seed), b = wobble(time, rate * 1.3f, (uint32_t)seed + 101);
-        camera.eye = dai_vec3{ camera.eye.x + a.x * shake, camera.eye.y + a.y * shake, camera.eye.z + a.z * shake };
-        camera.look = dai_vec3{ camera.look.x + b.x * shake * 1.5f, camera.look.y + b.y * shake * 1.5f,
-                                camera.look.z + b.z * shake * 1.5f };
-    }
+    shake_camera(&camera, time, shake, rate, (uint32_t)seed);
     const std::string space = camera_word(bindings, "space", time);
     if (!space.empty()) carry(space, &camera);
     const Binding *focus = camera_value(bindings, "focus");

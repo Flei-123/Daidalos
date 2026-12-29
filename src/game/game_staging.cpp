@@ -101,7 +101,7 @@ bool node_box(dai_node node, NodeBox *out) {
     dai_vec3 position{}, scale{ 1, 1, 1 };
     dai_quat rotation{ 0, 0, 0, 1 };
     dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
-    live_transform(node, &position, &rotation);
+    shown_transform(node, &position, &rotation);
     dai_vec3 middle{ 0, 0, 0 }, half = record.half_extent;
     if (record.asset[0]) {
         const std::string asset = record.asset;

@@ -103,8 +103,20 @@ bool shown_place(const std::string &name, float out[3]) {
     return true;
 }
 
-std::vector<dai_node> watched_nodes(const std::vector<Binding> &bindings, const std::string &subject) {
-    std::set<std::string> names{ subject };
+std::string subject_of(const Shot &shot) {
+    if (!shot.subject.empty()) return shot.subject;
+    for (const Track &track : shot.tracks) {
+        if (track.target == "cam.target" && track.keys[0].value.follows_node) return track.keys[0].value.word;
+        if (track.target == "cam.follow") return track.keys[0].value.word;
+    }
+    return "";
+}
+
+std::vector<dai_node> watched_nodes(const Shot &shot, const std::vector<Binding> &bindings) {
+    std::set<std::string> names{ subject_of(shot) };
+    if (shot.frame)
+        for (const std::string &name : shot.frame->subjects) names.insert(name.substr(0, name.find('.')));
+    for (const direction::LightSpec &light : shot.lights) names.insert(light.subject.substr(0, light.subject.find('.')));
     for (const Binding &b : bindings) {
         if (b.kind != TargetKind::CAMERA || !b.track) continue;
         for (const Key &key : b.track->keys)

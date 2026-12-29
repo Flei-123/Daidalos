@@ -10,6 +10,7 @@ import shutil
 import struct
 import wave
 
+from agent_film_direction import direction_checks
 from agent_film_motion import motion_checks
 from agent_film_titles import title_checks
 from agent_film_video import video_checks as recording_checks
@@ -311,6 +312,7 @@ def film_checks(dai, check, tmp, png_samples):
     music_checks(dai, check, project, out)
     camera_checks(dai, check, project, out, png_samples)
     look_checks(dai, check, project, out)
+    direction_checks(dai, check, project, out)
     lamps = os.path.join(tmp, "Lamps")
     build(dai, lamps)
     lamp_checks(dai, check, lamps, out, png_samples)

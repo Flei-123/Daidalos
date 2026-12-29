@@ -52,13 +52,20 @@ action daidalos.film_check read "Looks for black or burnt pictures, camera in ob
   arg project string optional "project folder"
   arg film string required "film file, relative to the project"
   arg effects string optional "render effects on top of the film's"
-  arg every int optional "look at every n-th picture (1)"
+  arg every int optional "look at every n-th picture (1); 0: three of each shot, quickly"
+  arg size int optional "width of the pictures looked at (480)"
   returns text string "The command's JSON answer"
 
 action daidalos.film_info read "Shots and length of a film file, without rendering."
   arg project string optional "project folder"
   arg film string required "film file, relative to the project"
   arg effects string optional "render effects on top of the film's"
+  returns text string "The command's JSON answer"
+
+action daidalos.film_plan read "A film file from a short brief: genre (horror, action, product, dialogue, nature, mood) and steps naming who, how long and in what mood."
+  arg project string optional "project folder"
+  arg brief string required "text file with the idea, relative to the project"
+  arg out string required "film file to write, relative to the project"
   returns text string "The command's JSON answer"
 
 action daidalos.film_render write "The film as a video with sound (one run for all of it)."
@@ -80,6 +87,7 @@ action daidalos.film_sheet write "First, middle and last picture of every shot i
   arg film string required "film file, relative to the project"
   arg effects string optional "render effects on top of the film's"
   arg out string required "PNG file to write"
+  arg guides bool optional "draw thirds and the subject's box"
   arg tile int optional "width of one picture (384)"
   returns text string "The command's JSON answer"
 

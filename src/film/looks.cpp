@@ -44,15 +44,6 @@ std::string look_of(const Film &film, const Shot &shot) {
 
 }  // namespace
 
-std::string subject_of(const Shot &shot) {
-    if (!shot.subject.empty()) return shot.subject;
-    for (const Track &track : shot.tracks) {
-        if (track.target == "cam.target" && track.keys[0].value.follows_node) return track.keys[0].value.word;
-        if (track.target == "cam.follow") return track.keys[0].value.word;
-    }
-    return "";
-}
-
 std::string focus_text(const daigame::Camera &camera, float metres) {
     if (metres <= 0) return "";
     char text[96];

@@ -434,11 +434,15 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scat
     src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
-    src/film/title/parse_title.cpp -o build/test_film
+    src/film/title/parse_title.cpp src/film/direction/{parse_direction,vocabulary,light_styles}.cpp -o build/test_film
 J $CXX $FLAGS $ARCH -Iinclude -Isrc/game tests/test_between.cpp src/game/between/blend.cpp -o build/test_between
+# The film language: composition, solver and moves over hand made scenes.
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film -Isrc/game tests/test_film_direction.cpp \
+    src/film/direction/{composition,solver,sight,motion,vocabulary,light_styles}.cpp src/film/shake.cpp -o build/test_film_direction
 # Titles: layout, painting and what film.check says about them.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_titles.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,check_titles}.cpp \
+    src/film/direction/{parse_direction,vocabulary,light_styles}.cpp \
     src/film/title/{parse_title,font_cache,layout,motion,mask,paint}.cpp $FONT_SRC -o build/test_titles
 Jwait
 ./build/test_thumb

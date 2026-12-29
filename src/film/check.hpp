@@ -11,13 +11,15 @@
 namespace daifilm {
 
 struct Finding {
-    // "black", "burnt", "inside", "under", "subject", "flicker", "jerk", "beat", "sound", "video", "title"
+    // "black", "burnt", "inside", "under", "subject", "flicker", "jerk", "beat", "sound", "video", "title",
+    // and of direction/review.hpp: "small", "headroom", "hidden", "background", "soft", "flat", "speed",
+    // "repeat", "axis", "exposure", "blocked", "moved"
     std::string kind;
     std::string shot, message;
     double from = 0, to = 0;    // film seconds
 };
 
-// Looks at every `every`-th picture in the running session's renderer, whose
+// Looks at every `every`-th picture (0: three of each shot) in the running session's renderer, whose
 // size may be smaller than the film's.
 bool check_film(const Film &film, const std::string &project, int every, std::vector<Finding> *findings,
                 std::string *error);

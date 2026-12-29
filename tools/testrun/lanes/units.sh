@@ -99,6 +99,7 @@ test_motion_blur
 test_weather
 test_film
 test_between
+test_film_direction
 test_titles
 test_sky
 test_normal_map

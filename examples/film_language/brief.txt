@@ -1,0 +1,8 @@
+# What film.plan turns into a film (docs/FILM.md).
+genre mood
+scene scenes/yard.daidalos
+step Nora seconds=6 mood=calm
+step Nora seconds=5 mood=tense important=1
+step Tilly seconds=5
+step Nora,Tilly seconds=6
+step Nora seconds=8 mood=lonely
