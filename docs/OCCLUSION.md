@@ -18,3 +18,10 @@ default; code in `src/cull/` and `src/rhi_vulkan_occlusion.cpp`.
 
 For walls to hide, build them from boxes: a wall with a door hole cut by csg is
 not a box and hides nothing, three boxes around the hole do.
+
+**What it is worth** depends on what is behind the wall: many cheap boxes cost
+less to draw than to test, detailed models are worth hiding.
+
+**Glass:** only three pictures of the background are taken per frame for bending
+glass. Hidden glass no longer uses them up, so glass seen through a doorway can
+look more refracted with culling than without it.
