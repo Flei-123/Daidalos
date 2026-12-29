@@ -54,5 +54,7 @@ extern "C" dai_result dai_render_loading_picture(dai_renderer *r, float share, f
                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
     r->post_used = false;       // this is the picture to present
-    return vk_frame_submit(r) ? DAI_OK : DAI_ERR_STATE;
+    if (!vk_frame_submit(r)) return DAI_ERR_STATE;
+    r->have_frame = true;       // presenting is refused until there is one, and this may be the first
+    return DAI_OK;
 }
