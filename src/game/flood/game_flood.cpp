@@ -28,9 +28,15 @@ struct Scene {
     std::vector<dai_node> room_nodes, opening_nodes;
     std::map<std::string, int> names;
 
-    int room_called(const char *name) const {
+    // An empty name is the open water or the drain. A named room that is not there
+    // (its part is not loaded) answers false, so nothing runs through meanwhile.
+    bool find_room(const char *name, int *index) const {
+        *index = daiflood::OUTSIDE;
+        if (!name[0]) return true;
         const auto found = names.find(name);
-        return found == names.end() ? daiflood::OUTSIDE : found->second;
+        if (found == names.end()) return false;
+        *index = found->second;
+        return true;
     }
 };
 
@@ -71,8 +77,7 @@ void read_opening(Scene *scene, dai_node n, const dai_node_desc &r) {
     dai_vec3 at{};
     if (!live_transform(n, &at, nullptr)) return;
     daiflood::Opening o;
-    o.a = scene->room_called(r.opening_a);
-    o.b = scene->room_called(r.opening_b);
+    if (!scene->find_room(r.opening_a, &o.a) || !scene->find_room(r.opening_b, &o.b)) return;
     o.width = r.opening_size.x;
     o.height = r.opening_size.y;
     o.sill = at.y - r.opening_size.y * 0.5f;
@@ -90,9 +95,10 @@ void read_pipes(Scene *scene) {
         const dai_node_desc *r = dai_doc_peek(g.doc, n);
         if (!r || r->disabled) continue;
         if (r->opening_a[0]) read_opening(scene, n, *r);
-        if (r->pump_from[0] && r->pump_rate > 0 && node_powered(n))
-            scene->pumps.push_back({ scene->room_called(r->pump_from), scene->room_called(r->pump_to),
-                                     r->pump_rate });
+        int from = 0, to = 0;
+        if (r->pump_from[0] && r->pump_rate > 0 && node_powered(n) && scene->find_room(r->pump_from, &from) &&
+            scene->find_room(r->pump_to, &to))
+            scene->pumps.push_back({ from, to, r->pump_rate });
     }
 }
 

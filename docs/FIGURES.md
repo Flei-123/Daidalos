@@ -16,7 +16,9 @@ way of walking, ways join what the grid cannot.
 | `way.lift` | kind `lift`: name of the `kit.lift` node; without power the way is gone |
 | `way.oneway` | 1 = only from the first point to the last |
 
-A lift way has four points: waiting place, cabin here, cabin there, way out.
+A lift way has four points: waiting place, cabin here, cabin there, way out. A walker
+steps in and out only when the door of a `kit.lift` is fully open, also when the door
+waits for a part that loads (docs/STREAMING.md).
 
 Who may take what is a value of the walker, never code:
 

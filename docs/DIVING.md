@@ -30,7 +30,7 @@ A node with `opening.a` is a door, hatch or hole, standing where the node is:
 
 | Field | |
 |---|---|
-| `opening.a`, `opening.b` | names of rooms; `b` empty = the open water outside |
+| `opening.a`, `opening.b` | names of rooms; `b` empty = the open water outside. While a named room is not there (its part is not loaded) the opening lets nothing through; pumps likewise |
 | `opening.size` | width, height |
 | `opening.open` | 0 shut and tight .. 1 |
 | `opening.holds` | newtons of water above which a shut one is `held` |

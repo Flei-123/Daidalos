@@ -20,9 +20,8 @@ R"JS(
     // Doors slide by `slide` from where they were built; a cabin door also rides.
     function place(lift, door, open, rise) {
         // A door that belongs to a part is named: it is not there when the lift is set up.
-        var id = typeof door.node === "string" ? node.find(door.node) : door.node;
-        if (id === null || id === undefined) return;
-        id = +id;
+        var id = +(typeof door.node === "string" ? scene.find(door.node) : door.node);
+        if (!(id > 0)) return;
         var shut = lift.shut[id] || (lift.shut[id] = node.getPos(id));
         var slide = door.slide || [0, 0, 0];
         node.setPos(id, shut[0] + slide[0] * open, shut[1] + rise + slide[1] * open,
@@ -80,6 +79,14 @@ R"JS(
         });
     }
 
+    // Walkers on a lift way stay put until the door is fully open (creature/traverse.cpp).
+    function tellDoor(n, lift) {
+        var open = lift.open >= 1;
+        if (lift.told === open) return;
+        lift.told = open;
+        kit.share("scene-lift-open-" + +n, open);
+    }
+
     function move(n, lift, o) {
         var goal = o.floors[lift.target].y, travelling = lift.y !== goal || lift.speed !== 0;
         if (lift.y === goal) lift.floor = lift.target;
@@ -88,6 +95,7 @@ R"JS(
         var wait = !travelling && there(o.floors[lift.floor]) ? 1 : 0;
         // Without power a door stays as it is.
         if (o.powered && !lift.stopped) lift.open = kit.clamp(lift.open + (wait ? 1 : -1) * state.dt / o.doorSeconds, 0, 1);
+        tellDoor(n, lift);
         if (travelling && (lift.open === 0 || lift.speed !== 0)) drive(lift, o);
         if (lift.y === goal && travelling) {
             lift.floor = lift.target;

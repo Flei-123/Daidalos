@@ -69,10 +69,17 @@ void call_lift(const World &world, double lift, double height) {
     world.share(key, text);
 }
 
+// kit.lift says when its door is not fully open; a platform of another kind says nothing.
+bool door_shut(const World &world, double lift) {
+    char key[40];
+    std::snprintf(key, sizeof(key), "scene-lift-open-%u", (unsigned)lift);
+    return world.shared(key) == "false";
+}
+
 // Waits until a floor has stood at `spot` long enough for its doors.
 bool arrived(const World &world, Crossing *c, double node, Point spot, const Pace &pace) {
     c->still = platform_at(world, node, spot) ? c->still + pace.dt : 0;
-    return c->still >= DOOR_TIME;
+    return c->still >= DOOR_TIME && !door_shut(world, c->lift);
 }
 
 // points: waiting place, cabin here, cabin there, way out. leg 1: walk in (after
@@ -80,18 +87,19 @@ bool arrived(const World &world, Crossing *c, double node, Point spot, const Pac
 bool ride_lift(const World &world, Crossing *c, double node, const Pace &pace) {
     c->waited += pace.dt;
     if (c->waited > GIVE_UP) return false;
-    if (c->leg == 1 && c->travelled == 0 && c->still < DOOR_TIME) {
+    if (c->leg == 1 && c->travelled == 0) {
         if (c->still == 0) call_lift(world, c->lift, c->points[1].y);
-        world.set_velocity(node, { 0, world.velocity(node).y, 0 });
-        arrived(world, c, node, c->points[1], pace);
-        return true;
+        if (!arrived(world, c, node, c->points[1], pace)) {
+            world.set_velocity(node, { 0, world.velocity(node).y, 0 });
+            return true;
+        }
     }
     if (c->leg == 2) {
         // The cabin carries the body; it only stands.
         world.set_velocity(node, { 0, world.velocity(node).y, 0 });
         const bool there = std::fabs(world.position(node).y - c->stands - c->points[2].y) < PLATFORM_TOLERANCE;
         c->still = there ? c->still + pace.dt : 0;
-        if (c->still >= DOOR_TIME) c->leg = 3;
+        if (c->still >= DOOR_TIME && !door_shut(world, c->lift)) c->leg = 3;
         return true;
     }
     if (!advance(world, c, node, pace)) return true;
