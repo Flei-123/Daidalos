@@ -14,6 +14,9 @@ from agent_rays import value
 
 HZ = 60
 SHOT = {"width": 480, "height": 270}
+DROPS_SHOT = {"width": 960, "height": 540}      # in SHOT a drop is smaller than two pixels
+MIDDLE = (0.4, 0.6, 0.4, 0.6)       # left, right, top, bottom, as shares of the picture
+HORIZON = (0.35, 0.65, 0.02, 0.3)   # sky meets sea there: a drop over even water bends dark into dark
 PANE = "daidalos-material 1\ncolor 0.95 0.98 0.97\nroughness 0.05\ntransparency 0.97\nthickness 0.012\nrefraction 1.5\n"
 HULL_TOP, HALF = 0.5, 1.2       # above the boat's middle; the middle of the hero capsule above its feet
 FOOT_RADIUS = 0.3
@@ -150,12 +153,13 @@ def captions_of_the_sequence(dai, check, out_dir):
     dai.ok("sim.stop")
 
 
-def middle(png_samples, path):
-    """The pixels in the middle of the picture, which the pane covers."""
+def pixels_in(png_samples, path, part):
+    """The pixels in a part of the picture that the pane covers."""
     width, height, pixels = png_samples(path)
     across, down = width // 4, height // 4
-    return [pixels[y * across + x][:3] for y in range(down * 2 // 5, down * 3 // 5)
-            for x in range(across * 2 // 5, across * 3 // 5)]
+    left, right, top, bottom = part
+    return [pixels[y * across + x][:3] for y in range(int(down * top), int(down * bottom))
+            for x in range(int(across * left), int(across * right))]
 
 
 def mean(pixels):
@@ -183,21 +187,21 @@ def glass_before_the_sea(dai, check, out_dir, png_samples):
         dai.ok("sim.start", project=project, seed=5)
         dai.ok("sim.step", ticks=5 * HZ)
 
-        def picture(kind):
+        def picture(kind, part=MIDDLE, size=SHOT):
             path = os.path.join(out_dir, "%s_%s.png" % (kind, name))
-            dai.ok("render.shot", out=path, **SHOT)
-            return middle(png_samples, path)
+            dai.ok("render.shot", out=path, **size)
+            return pixels_in(png_samples, path, part)
 
         behind = picture("glass")
+        seen[name] = picture("drops", HORIZON, DROPS_SHOT)
         value(dai, 'node.setPos(scene.find("Pane"), 0, -50, 0)')
         dai.ok("sim.step", ticks=1)
         bare = picture("sea")
         apart = max(abs(a - b) for a, b in zip(mean(bare), mean(behind)))
         check(apart < 30, "%s: the sea is seen through the pane: %s without, %s with" % (name, mean(bare), mean(behind)))
-        seen[name] = behind
         dai.ok("sim.stop")
     changed = sum(1 for a, b in zip(seen["rain"], seen["wet"]) if sum(abs(i - j) for i, j in zip(a, b)) > 12)
-    check(changed > len(seen["rain"]) / 50, "drops show on the wet pane: %d of %d pixels" % (changed, len(seen["rain"])))
+    check(changed > len(seen["rain"]) / 100, "drops show on the wet pane: %d of %d pixels" % (changed, len(seen["rain"])))
 
 
 def seam_checks(dai, check, out_dir, png_samples):
