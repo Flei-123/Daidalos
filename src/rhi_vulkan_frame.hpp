@@ -52,9 +52,16 @@ struct ViewVolume {
     bool holds(const dai_vec3 &at, float radius) const;
 };
 
+// What moved by itself since the last frame, once more, for motion blur.
+struct MovingThings {
+    std::vector<DrawRange> ranges;      // where they are; where they were lies `count` instances further on
+    uint32_t count = 0;
+};
+
 struct DrawList {
     std::vector<DrawRange> shadow[DAI_SHADOW_VIEWS];   // what casts into each shadow view
     std::vector<DrawRange> color;    // what the camera sees
+    MovingThings moving;             // of that
     std::vector<DrawRange> glass;    // likewise, the farthest first
     std::vector<DrawRange> mirror;   // what the water mirrors
     std::vector<DrawRange> mirror_glass;
@@ -88,6 +95,10 @@ void vk_rain_cover_fit(dai_renderer *r, ShadowSetup *out);
 // how many those were. Layer i shows shadow view `first_view + i`.
 uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first_view, uint32_t count,
                                DrawList &draws, const ShadowSetup &setup);
+
+// Whether the frame being drawn is a picture the renderer takes for itself, for
+// reflections or displays, between two frames of the host.
+bool vk_picture_aside(const dai_renderer *r);
 
 // What the host has set since the last frame, into the slot of this one.
 bool vk_upload_host_state(dai_renderer *r);

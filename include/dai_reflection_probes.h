@@ -32,6 +32,12 @@ typedef struct dai_reflection_probe {
 DAI_API dai_result dai_render_reflection_probes(dai_renderer *r, const dai_reflection_probe *probes, uint32_t count,
                                                 const dai_render_instance *inst, uint32_t inst_count);
 
+/* The same for boxes that came or went in a running game: a box that is where
+ * it was keeps its picture, only new ones are taken, each drawn once. */
+DAI_API dai_result dai_render_reflection_probes_update(dai_renderer *r, const dai_reflection_probe *probes,
+                                                       uint32_t count, const dai_render_instance *inst,
+                                                       uint32_t inst_count);
+
 #ifdef __cplusplus
 }
 #endif

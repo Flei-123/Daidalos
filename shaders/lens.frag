@@ -12,35 +12,72 @@ layout(set = 1, binding = 1) uniform sampler2D uDepth;
 
 layout(push_constant) uniform Push {
     vec4 view;
-    vec4 settings;   // x = blur radius in pixels, y = focus distance, z = focus range, w = night vision
-    vec4 light;      // x = exposure
+    vec4 settings;   // x = blur radius in pixels of what is infinitely far, y = focus distance,
+                     // z = metres until that blur is reached, 0 = as a real lens does it, w = night vision
+    vec4 light;      // x = exposure, y = which of the noise patterns to use
 } P;
 
 layout(location = 0) out vec4 outColor;
 
-float blur_radius(ivec2 pixel) {
+const float NEAREST = 4.0;      // the most that something near is blurred, in blurs of what is infinitely far
+
+struct Seen { float ahead, blur; };     // metres along the view, radius in pixels
+
+Seen seen_at(ivec2 pixel) {
     float depth = texelFetch(uDepth, pixel, 0).r;
-    if (depth >= SKY_DEPTH) return P.settings.x;
-    float away = length(world_at(vec2(pixel) + 0.5, depth, P.view) - F.cam_pos.xyz);
-    return clamp((away - P.settings.y) / P.settings.z, 0.0, 1.0) * P.settings.x;
+    if (depth >= SKY_DEPTH) return Seen(1e9, P.settings.x);
+    vec3 from_eye = world_at(vec2(pixel) + 0.5, depth, P.view) - F.cam_pos.xyz;
+    float ahead = max(dot(from_eye, cross(F.cam_up.xyz, F.cam_right.xyz)), 1e-3);
+    // a real lens is sharp in one plane, and before it things blur faster than behind it
+    float share = P.settings.z > 0.0 ? clamp((length(from_eye) - P.settings.y) / P.settings.z, 0.0, 1.0)
+                                     : min(abs(1.0 - P.settings.y / ahead), NEAREST);
+    return Seen(ahead, share * P.settings.x);
+}
+
+float covers(float blur, float reach) { return clamp(blur - reach + 1.0, 0.0, 1.0); }
+
+vec2 on_disc(int i, int count, float turn) {
+    float angle = turn + float(i) * 2.39996323;
+    return vec2(cos(angle), sin(angle)) * sqrt((float(i) + 0.5) / float(count));
+}
+
+ivec2 pixel_beside(ivec2 centre, vec2 aside) {
+    return clamp(centre + ivec2(round(aside)), ivec2(P.view.xy), ivec2(P.view.xy + P.view.zw) - 1);
+}
+
+// The blur of something near also lies over what is sharp behind it.
+float widest_blur(ivec2 centre, Seen here, float turn) {
+    const int LOOKS = 8;
+    float widest = here.blur;
+    if (P.settings.z > 0.0) return widest;
+    for (int i = 0; i < LOOKS; ++i) {
+        vec2 aside = on_disc(i, LOOKS, turn) * NEAREST * P.settings.x;
+        Seen there = seen_at(pixel_beside(centre, aside));
+        if (there.ahead < here.ahead && there.blur >= length(aside)) widest = max(widest, there.blur);
+    }
+    return widest;
 }
 
 vec3 out_of_focus(ivec2 centre) {
     const int TAPS = 20;
-    vec3 sum = texelFetch(uScene, centre, 0).rgb;
-    float radius = blur_radius(centre);
-    if (radius < 0.5) return sum;
+    vec3 own = texelFetch(uScene, centre, 0).rgb;
+    float turn = interleaved_noise(vec2(centre) + NOISE_PER_PICTURE * P.light.y) * 6.2831853;
+    Seen here = seen_at(centre);
+    float radius = widest_blur(centre, here, turn);
+    if (radius < 0.5) return own;
+    vec3 sum = own;
     float weights = 1.0;
-    float turn = interleaved_noise(vec2(centre)) * 6.2831853;
-    ivec2 low = ivec2(P.view.xy), high = ivec2(P.view.xy + P.view.zw) - 1;
     for (int i = 0; i < TAPS; ++i) {
-        float reach = sqrt((float(i) + 0.5) / float(TAPS)) * radius;
-        float angle = turn + float(i) * 2.39996323;
-        ivec2 pixel = clamp(centre + ivec2(round(vec2(cos(angle), sin(angle)) * reach)), low, high);
-        // something sharp in front must not smear into the blur around it
-        float weight = clamp(blur_radius(pixel) - reach + 1.0, 0.0, 1.0);
-        sum += texelFetch(uScene, pixel, 0).rgb * weight;
-        weights += weight;
+        vec2 aside = on_disc(i, TAPS, turn) * radius;
+        ivec2 pixel = pixel_beside(centre, aside);
+        Seen there = seen_at(pixel);
+        // What lies in front spreads by its own blur, so nothing sharp smears into what is
+        // behind it; what lies behind shows as far as this pixel is blurred itself.
+        float open = covers(here.blur, length(aside));
+        float weight = there.ahead < here.ahead ? covers(there.blur, length(aside)) : open;
+        float rest = min(1.0 - weight, 1.0 - open);
+        sum += texelFetch(uScene, pixel, 0).rgb * weight + own * rest;
+        weights += weight + rest;
     }
     return sum / weights;
 }

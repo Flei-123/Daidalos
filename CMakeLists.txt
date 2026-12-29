@@ -106,6 +106,8 @@ dai_test(test_gamepad  tests/test_gamepad.cpp src/game/gamepad.cpp src/game/game
 target_include_directories(test_gamepad PRIVATE src/game)
 dai_test(test_float    tests/test_float.cpp src/game/float/float.cpp)
 target_include_directories(test_float PRIVATE src src/game)
+dai_test(test_figure   tests/test_figure.cpp src/figure/rig.cpp src/figure/gait.cpp)
+target_include_directories(test_figure PRIVATE src)
 dai_test(test_editor   tests/test_editor.cpp)
 dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)
@@ -122,13 +124,22 @@ dai_test(test_land     tests/test_land.cpp src/land/heightmap.cpp src/land/scatt
 dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp
-                       src/film/title/parse_title.cpp)
+                       src/film/title/parse_title.cpp src/film/direction/parse_direction.cpp
+                       src/film/direction/vocabulary.cpp src/film/direction/light_styles.cpp)
 target_include_directories(test_film PRIVATE src/film)
+dai_test(test_between  tests/test_between.cpp src/game/between/blend.cpp)
+target_include_directories(test_between PRIVATE src/game)
+dai_test(test_film_direction tests/test_film_direction.cpp src/film/direction/composition.cpp
+                       src/film/direction/solver.cpp src/film/direction/sight.cpp src/film/direction/motion.cpp
+                       src/film/direction/vocabulary.cpp src/film/direction/light_styles.cpp src/film/shake.cpp)
+target_include_directories(test_film_direction PRIVATE src/film src/game)
 dai_test(test_titles   tests/test_titles.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/check_titles.cpp src/film/title/parse_title.cpp
                        src/film/title/font_cache.cpp src/film/title/layout.cpp src/film/title/motion.cpp
-                       src/film/title/mask.cpp src/film/title/paint.cpp ${DAI_FONT_SOURCES})
+                       src/film/title/mask.cpp src/film/title/paint.cpp ${DAI_FONT_SOURCES}
+                       src/film/direction/parse_direction.cpp src/film/direction/vocabulary.cpp
+                       src/film/direction/light_styles.cpp)
 target_include_directories(test_titles PRIVATE src/film)
 foreach(t test_editor test_editor_live test_play test_cam)
   target_link_libraries(${t} PRIVATE daidalos_editor)
@@ -155,7 +166,7 @@ target_compile_options(daidalos_daitex PRIVATE ${DAI_FLAGS} -ffp-contract=off)
 # ---- modelling core: recipe -> mesh -> textures -> glTF, no renderer -------------
 dai_sources(LIGHT_SOURCES light light_bake)
 set_source_files_properties(${LIGHT_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-dai_sources(MODEL_SOURCES modelling modelling_vendor human light light_bake assetlib material media zip hdr json_write font)
+dai_sources(MODEL_SOURCES modelling modelling_vendor human motion light light_bake assetlib material media zip hdr json_write font)
 add_library(daidalos_model STATIC ${MODEL_SOURCES}
   $<TARGET_OBJECTS:daidalos_daitex> $<TARGET_OBJECTS:daidalos_gputex>)
 target_include_directories(daidalos_model PUBLIC include

@@ -4,6 +4,7 @@
 #define DAI_FILM_FOLLOW_HPP
 
 #include "game.hpp"
+#include "words.hpp"
 
 #include <deque>
 #include <string>
@@ -15,7 +16,6 @@ enum class Move { CHASE, LOW, FLYBY, IMPACT };
 
 // false: no move of that name.
 bool move_named(const std::string &name, Move *out);
-std::vector<std::string> comma_names(const std::string &list);
 
 // What the follow camera knows at one moment.
 struct Follow {

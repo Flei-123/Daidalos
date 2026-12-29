@@ -12,6 +12,7 @@ layout(location = 1) in vec2 vRest;
 #include "include/lighting.glsl"
 #include "include/sky.glsl"
 #include "include/water.glsl"
+#include "include/water_rooms.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uRipples;
 layout(set = 1, binding = 3) uniform sampler2D uWeights;
@@ -96,6 +97,11 @@ void main() {
 
     float depth = W.shallow.w > 0.5 ? vWorld.y - ground_height(vWorld.xz) : W.surface.y;
     if (depth <= 0.0) discard;
+    // from below, shaders/underwater.frag draws the surface
+    if (!gl_FrontFacing) discard;
+    // rooms keep this water out, dry or with their own
+    for (int i = 0; i < int(W.room_count.x); ++i)
+        if (in_box(vWorld, W.room_lo[i].xyz, W.room_hi[i].xyz)) discard;
     if (SEA) {
         outColor = sea_light(depth);
         return;

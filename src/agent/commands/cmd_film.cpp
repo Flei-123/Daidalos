@@ -5,9 +5,11 @@
 #include "../text_file.hpp"
 
 #include "check.hpp"
+#include "direction/guides.hpp"
 #include "export.hpp"
 #include "parse.hpp"
 #include "projector.hpp"
+#include "speech.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -33,7 +35,8 @@ Result open_film(const Args &args, Opened *out) {
     std::string text, error;
     if (!read_text(path, &text)) return Result::fail(code::NOT_FOUND, "no film file " + path);
     daifilm::Film &film = out->film;
-    if (!daifilm::parse_film(text, &film, &error)) return Result::fail(code::BAD_PARAM, name + " " + error);
+    if (!daifilm::parse_film(text, &film, &error) || !daifilm::let_speak(&film, out->ref.project, &error))
+        return Result::fail(code::BAD_PARAM, name + " " + error);
     film.width = args.integer("width", film.width);
     film.height = args.integer("height", film.height);
     film.samples = args.integer("samples", film.samples);
@@ -58,7 +61,8 @@ Result with_renderer(Opened &film, int width, int height, Result (*work)(Opened 
             film.ref.scene = shot.scene;
             break;
         }
-    Result result = start_session(film.ref, 1, (uint32_t)width, (uint32_t)height);
+    const bool fine_light = true;
+    Result result = start_session(film.ref, 1, (uint32_t)width, (uint32_t)height, std::string(), false, fine_light);
     if (result.ok && !daigame::renderer()) result = Result::fail(code::RENDER, session().render_error);
     if (result.ok) result = work(film, args);
     stop_session();
@@ -73,16 +77,42 @@ Json shot_json(const daifilm::Shot &shot) {
     return out;
 }
 
+Json speech_json(const daifilm::Speech &line) {
+    Json out = Json::object();
+    return out.set("line", line.line).set("by", line.speaker).set("voice", line.voice).set("start", line.start)
+              .set("seconds", line.seconds).set("lang", line.lang).set("text", line.text);
+}
+
 Result film_info(const Args &args) {
     Opened film;
     Result result = open_film(args, &film);
     if (!result.ok) return result;
     Json shots = Json::array();
     for (const daifilm::Shot &shot : film.film.shots) shots.push(shot_json(shot));
+    Json speeches = Json::array();
+    for (const daifilm::Speech &line : film.film.speeches) speeches.push(speech_json(line));
     Json out = Json::object();
     out.set("seconds", film.film.duration()).set("pictures", film.film.pictures()).set("fps", film.film.fps)
-       .set("width", film.film.width).set("height", film.film.height).set("shots", shots);
+       .set("width", film.film.width).set("height", film.film.height).set("shots", shots)
+       .set("speeches", speeches);
     return Result::success(out);
+}
+
+// Milliseconds per picture, to see what a film waits for.
+Json spent_json(const daifilm::Spent &spent, int pictures) {
+    const double per_picture = 1000.0 / std::max(1, pictures);
+    Json gpu = Json::object();
+    double worked = 0;
+    for (const daifilm::Spent::Pass &p : spent.gpu) {
+        gpu.set(p.name.c_str(), p.seconds * per_picture);
+        worked += p.seconds;
+    }
+    Json out = Json::object();
+    out.set("play", spent.play * per_picture).set("draw", spent.draw * per_picture)
+       .set("fetch", spent.fetch * per_picture)
+       .set("finish", spent.finish * per_picture).set("encode", spent.encode * per_picture)
+       .set("gpu", worked * per_picture).set("gpu_passes", gpu);
+    return out;
 }
 
 Result render_work(Opened &film, const Args &args) {
@@ -104,7 +134,8 @@ Result render_work(Opened &film, const Args &args) {
     if (!daifilm::export_film(film.film, what, &report, &error)) return Result::fail(code::RENDER, error);
     Json out = Json::object();
     out.set("video", what.out).set("pictures", report.pictures).set("seconds", report.seconds)
-       .set("ms_per_picture", report.picture_ms).set("device", dai_render_device_name(daigame::renderer()));
+       .set("ms_per_picture", report.picture_ms).set("spent_ms", spent_json(report.spent, report.pictures))
+       .set("device", dai_render_device_name(daigame::renderer()));
     if (report.sound_peak >= 0) out.set("sound_peak", report.sound_peak);
     out.set("errors", new_errors());
     return Result::success(out);
@@ -137,6 +168,12 @@ Result sheet_work(Opened &film, const Args &args) {
             char label[96];
             std::snprintf(label, sizeof(label), "%s  %.2f s", shot.name.c_str(), times[k]);
             if (!projector.still(shot, times[k], label, &picture, &error)) return Result::fail(code::RENDER, error);
+            daifilm::Moment moment;
+            if (args.flag("guides", false)) {
+                if (!stage.show(shot, times[k], &moment, &error)) return Result::fail(code::RENDER, error);
+                daifilm::direction::draw_guides(picture, (int)dai_render_width(r), (int)dai_render_height(r), shot,
+                                                moment);
+            }
             for (size_t p = 0; p * 3 < picture.size(); ++p)
                 std::copy(&picture[p * 3], &picture[p * 3] + 3, &tile[p * 4]);
             sheet.place(i * 3 + k, tile);
@@ -165,7 +202,7 @@ Result film_sheet(const Args &args) {
 Result check_work(Opened &film, const Args &args) {
     std::vector<daifilm::Finding> findings;
     std::string error;
-    const int every = std::max(1, args.integer("every", 1));
+    const int every = std::max(0, args.integer("every", 1));
     if (!daifilm::check_film(film.film, film.ref.project, every, &findings, &error))
         return Result::fail(code::CHECK_FAILED, error);
     Json list = Json::array();
@@ -183,7 +220,7 @@ Result film_check(const Args &args) {
     Opened film;
     Result result = open_film(args, &film);
     if (!result.ok) return result;
-    const int width = DEFAULT_CHECK_WIDTH;
+    const int width = std::max(160, args.integer("size", DEFAULT_CHECK_WIDTH)) & ~1;
     const int height = std::max(36, width * film.film.height / film.film.width) & ~1;
     return with_renderer(film, width, height, check_work, args);
 }
@@ -209,13 +246,15 @@ void register_film_commands() {
                   film_render, true });
     add_command({ "film.sheet", "First, middle and last picture of every shot in one image.",
                   join_params(film_params(), { { "out", STRING, true, "PNG file to write" },
+                                               { "guides", BOOLEAN, false, "draw thirds and the subject's box" },
                                                { "tile", INTEGER, false, "width of one picture (384)" } }),
                   film_sheet, true });
     add_command({ "film.check", "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, "
                                 "jolts, cuts off the beat, sound of the wrong length, recordings that "
                                 "are missing, too short or on no material, and titles outside the "
                                 "picture, on top of each other or too short to read.",
-                  join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1)" } }),
+                  join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1); 0: three of each shot, quickly" },
+                                               { "size", INTEGER, false, "width of the pictures looked at (480)" } }),
                   film_check, false });
 }
 

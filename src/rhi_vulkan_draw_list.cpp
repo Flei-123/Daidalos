@@ -2,11 +2,13 @@
 
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_lod.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_water.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace {
 
@@ -22,8 +24,9 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
         if (!r->culling || r->view2_active || frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             visible.push_back(i);
     }
+    r->last_culled = count - (uint32_t)visible.size();
+    vk_hide_occluded(r, inst, &visible);
     r->last_visible = (uint32_t)visible.size();
-    r->last_culled = count - r->last_visible;
     return visible;
 }
 
@@ -86,14 +89,33 @@ void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<
     }
 }
 
-// Sorted by (material, mesh, fading), so each of these is exactly one draw call.
-void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector<Drawn> order,
-                   std::vector<DrawRange> *ranges, uint32_t *written, CasterTrace *trace = nullptr) {
+// By (material, mesh, fading), so each of these is exactly one draw call.
+void sort_for_drawing(const dai_renderer *r, const dai_render_instance *inst, std::vector<Drawn> *order) {
     auto key = [&](const Drawn &d) {
         return ((uint64_t)material_of(r, inst[d.instance]) << 32) | (uint64_t)d.mesh << 1 | (d.pattern != 0);
     };
-    std::stable_sort(order.begin(), order.end(), [&](const Drawn &a, const Drawn &b) { return key(a) < key(b); });
+    std::stable_sort(order->begin(), order->end(), [&](const Drawn &a, const Drawn &b) { return key(a) < key(b); });
+}
+
+void append_sorted(dai_renderer *r, const dai_render_instance *inst, std::vector<Drawn> order,
+                   std::vector<DrawRange> *ranges, uint32_t *written, CasterTrace *trace = nullptr) {
+    sort_for_drawing(r, inst, &order);
     append(r, inst, order, ranges, written, trace);
+}
+
+bool knows_motion(const dai_renderer *r, uint32_t count) { return vk_motion_on(r) && count && r->motion.earlier.size() == count; }
+
+// What has moved, where it is and then, in the same order, where it was.
+void append_moving(dai_renderer *r, const dai_render_instance *inst, const std::vector<Drawn> &seen, MovingThings *out,
+                   uint32_t *written) {
+    std::vector<Drawn> moving;
+    std::copy_if(seen.begin(), seen.end(), std::back_inserter(moving),
+                 [&](const Drawn &d) { return vk_motion_has_moved(r, inst[d.instance], d.instance); });
+    sort_for_drawing(r, inst, &moving);
+    out->count = (uint32_t)moving.size();
+    std::vector<DrawRange> same;
+    append(r, inst, moving, &out->ranges, written);
+    append(r, r->motion.earlier.data(), moving, &same, written);
 }
 
 // What the camera sees through: each pane says whether it bends light.
@@ -256,14 +278,17 @@ bool vk_build_draw_list(dai_renderer *r, const dai_render_instance *inst, uint32
         for (uint32_t i = 0; i < count; ++i) levels += (mirrored_lods[i] = vk_select_lods(r, by_mirror, inst[i])).count;
     }
     // the camera and the mirror show every instance at worst
-    const size_t bytes = (casters.instances + levels + scattered.instances) * sizeof(dai_render_instance);
+    const bool motion = knows_motion(r, count);
+    const size_t bytes = (casters.instances + levels * (motion ? 3 : 1) + scattered.instances) * sizeof(dai_render_instance);
     if (!vk_frame_reserve(r, &r->frame->instances, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, bytes)) return false;
     std::vector<uint32_t> visible = visible_instances(r, inst, count);
 
     uint32_t written = 0;
     if (r->shadows) append_casters(r, inst, casters, shadow, scattered, out, &written);
     const std::vector<uint32_t> glass = take_glass(r, inst, &visible);
-    append_sorted(r, inst, levels_of(r, visible, lods), &out->color, &written);
+    const std::vector<Drawn> seen = levels_of(r, visible, lods);
+    append_sorted(r, inst, seen, &out->color, &written);
+    if (motion) append_moving(r, inst, seen, &out->moving, &written);
     vk_scatter_append(r, scattered.color, &out->color, &written);
     append_glass(r, inst, glass, lods, &out->glass, &written);
     if (!mirror) return true;

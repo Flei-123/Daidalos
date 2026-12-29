@@ -105,9 +105,8 @@ void apply_sea(const dai_water_desc *water, float alpha) {
     const double now = std::max(0.0, land_seconds(since_tick(alpha)));
     if (sea.shown == now && sea.shown_revision == field->revision()) return;    // a pause, or a second view
     if (!sea.picture) sea.picture.reset(new daisea::Picture());
-    // a live game draws between two ticks, and both are known already
-    const bool between = state().run.land.moment == 0 && run_tick() > 0;
-    if (between) sea.picture->draw(field, (double)(run_tick() - 1) * tick_seconds(), land_seconds(0), alpha);
+    // the picture lies between two ticks, and both are known already
+    if (run_tick() > 0) sea.picture->draw(field, (double)(run_tick() - 1) * tick_seconds(), land_seconds(0), alpha);
     else sea.picture->draw(field, now, now, 0);
     hand_over(*field, *sea.picture);
     sea.shown = now;

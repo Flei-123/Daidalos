@@ -14,6 +14,7 @@ layout(location = 5) in uint  iBlend;
 layout(location = 6) in uint  iFrame;
 layout(location = 7) in vec4  iAxis;        // w = softness
 layout(location = 8) in vec3  iAge;         // share of its life, seconds, seed
+layout(location = 9) in vec3  iVelocity;
 
 #define NOISE_PLACE vec2(gl_VertexIndex, gl_InstanceIndex)
 #include "include/frame.glsl"
@@ -21,6 +22,7 @@ layout(location = 8) in vec3  iAge;         // share of its life, seconds, seed
 #include "include/fog.glsl"
 #include "include/smoke_shadow.glsl"
 #include "include/particle_light.glsl"
+#include "include/motion.glsl"
 
 layout(constant_id = 5) const bool HAZE = false;
 
@@ -31,22 +33,45 @@ layout(location = 3) flat out vec4 vAge;            // as iAge, w = softness
 layout(location = 4) out vec4 vAir;                 // light the air adds, share it leaves
 layout(location = 5) out vec3 vWorld;
 layout(location = 6) out vec3 vLight[6];
+layout(location = 12) flat out float vWay;          // half of what a dot comes while the shutter is open, in its radii
 
 const float SMOKE_ONWARDS = 0.3, FLAKE_ONWARDS = 0.55;
 const float FLAME_SINKS = 0.12;     // share of a flame's height below the place it burns at
 
+const float NO_WAY = 0.05;
+
+// A spark is as long as the way it goes in some moment. In the picture this way is also that
+// of the camera, or the many frames of one would lay its lines side by side. A longer piece
+// of it than from the last frame: a shaken camera swings to and fro.
+vec3 axis_in_picture() {
+    float speed = length(iVelocity);
+    if (F.shutter.y <= 0.0 || iBlend == FLAME || speed < 1e-3) return iAxis.xyz;
+    return iAxis.xyz + passed_by(iPos, F.seen_earlier) * F.shutter.z * (length(iAxis.xyz) / speed);
+}
+
 // A sprite that is drawn out along its axis reaches from a spark back over its way,
 // and from what burns up through the flame.
-void drawn_out(vec2 corner, vec3 to_eye, out vec3 middle, out vec3 offset) {
-    float reach = length(iAxis.xyz);
-    vec3 along = iAxis.xyz / reach;
+void drawn_out(vec3 axis, vec2 corner, vec3 to_eye, out vec3 middle, out vec3 offset) {
+    float reach = length(axis);
+    vec3 along = axis / max(reach, 1e-4);       // a spark may keep up with the camera
     vec3 across = cross(along, to_eye);
     float seen = length(across);
     across = seen > 1e-3 ? across / seen : F.cam_right.xyz;
     vec3 up = normalize(cross(to_eye, across));
     middle = iBlend == FLAME ? iPos + along * reach * (0.5 - FLAME_SINKS) + up * iSize * (0.5 - FLAME_SINKS)
-                             : iPos - iAxis.xyz * 0.5;
-    offset = across * corner.x * iSize * 0.5 + (up * iSize + iAxis.xyz) * 0.5 * corner.y;
+                             : iPos - axis * 0.5;
+    offset = across * corner.x * iSize * 0.5 + (up * iSize + axis) * 0.5 * corner.y;
+}
+
+// A dot that moves: longer by its way, along which particle.frag spreads its light.
+void on_its_way(vec3 to_eye, inout vec2 place, inout vec3 offset) {
+    vec3 way = (iVelocity + passed_by(iPos, F.seen_before) * F.shutter.x) * F.shutter.y;
+    way -= to_eye * dot(way, to_eye);
+    float far = length(way);
+    if (far <= NO_WAY * iSize || iSize <= 0.0) return;
+    vWay = far / iSize;
+    place.y *= 1.0 + vWay;
+    offset = (cross(way / far, to_eye) * place.x + way / far * place.y) * (iSize * 0.5);
 }
 
 void main() {
@@ -56,7 +81,10 @@ void main() {
     float s = sin(iRot), c = cos(iRot);
     vec3 right = F.cam_right.xyz * c + F.cam_up.xyz * s, up = F.cam_up.xyz * c - F.cam_right.xyz * s;
     vec3 middle = iPos, offset = (right * q.x + up * q.y) * (iSize * 0.5);
-    if (dot(iAxis.xyz, iAxis.xyz) > 1e-8) drawn_out(q, to_eye, middle, offset);
+    bool is_dot = iBlend == FLAKE || (iBlend < FLAKE && P.atlas.z < 0.5);
+    vWay = 0.0;
+    if (dot(iAxis.xyz, iAxis.xyz) > 1e-8) drawn_out(axis_in_picture(), q, to_eye, middle, offset);
+    else if (is_dot && F.shutter.y > 0.0) on_its_way(to_eye, q, offset);
     vWorld = middle + offset;
     gl_Position = F.viewproj * vec4(vWorld, 1.0);
 

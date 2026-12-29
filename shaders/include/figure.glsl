@@ -1,6 +1,7 @@
 // From the vertex as stored to the vertex as posed: first the shapes of the face, then
 // the joints. For every pass that draws meshes, or its shadow parts from the body.
-// Needs inJoints, inWeights, inCap, iSkin.
+// Needs inJoints, inWeights, inCap. `skin`: first joint matrix, joint count, 1 + the
+// first weight of the face.
 
 #include "nature.glsl"
 #include "dual_quaternion.glsl"
@@ -18,14 +19,14 @@ struct Posed { vec3 position, normal; };
 
 // A mesh with shapes has no use for the shaft of a capsule: inCap is 1 + the first
 // entry of the vertex there.
-void add_shapes(inout Posed v) {
-    if (iSkin.z == 0u || inCap < 0.5) return;
+void add_shapes(inout Posed v, uint face) {
+    if (face == 0u || inCap < 0.5) return;
     uint at = uint(inCap + 0.5) - 1u;
     vec3 turn = vec3(0.0);
     for (uint left = 1u; left > 0u; ++at) {
         uvec4 e = gMorphs.entry[at];
         left = e.w >> 16;
-        float weight = gFaces.weight[iSkin.z - 1u + (e.w & 0xFFFFu)];
+        float weight = gFaces.weight[face - 1u + (e.w & 0xFFFFu)];
         if (weight == 0.0) continue;
         vec2 middle = unpackHalf2x16(e.y);
         v.position += weight * vec3(unpackHalf2x16(e.x), middle.x);
@@ -37,36 +38,36 @@ void add_shapes(inout Posed v) {
 // Linear blend skinning. Four influences, weights normalised by the exporter.
 // A vertex with no weights leaves the matrix at identity, so skinned and rigid
 // meshes share one pipeline.
-mat4 skin_matrix() {
-    if (iSkin.y == 0u) return mat4(1.0);
+mat4 skin_matrix(uvec3 skin) {
+    if (skin.y == 0u) return mat4(1.0);
     float w = inWeights.x + inWeights.y + inWeights.z + inWeights.w;
     if (w <= 0.0001) return mat4(1.0);
-    mat4 m = J.joint[iSkin.x + min(inJoints.x, iSkin.y - 1u)] * inWeights.x
-           + J.joint[iSkin.x + min(inJoints.y, iSkin.y - 1u)] * inWeights.y
-           + J.joint[iSkin.x + min(inJoints.z, iSkin.y - 1u)] * inWeights.z
-           + J.joint[iSkin.x + min(inJoints.w, iSkin.y - 1u)] * inWeights.w;
+    mat4 m = J.joint[skin.x + min(inJoints.x, skin.y - 1u)] * inWeights.x
+           + J.joint[skin.x + min(inJoints.y, skin.y - 1u)] * inWeights.y
+           + J.joint[skin.x + min(inJoints.z, skin.y - 1u)] * inWeights.z
+           + J.joint[skin.x + min(inJoints.w, skin.y - 1u)] * inWeights.w;
     return m / w;
 }
 
 // People: joints that keep their girth.
-Posed limb_vertex(Posed v) {
+Posed limb_vertex(Posed v, uvec3 skin) {
     float w = inWeights.x + inWeights.y + inWeights.z + inWeights.w;
     if (w <= 0.0001) return v;
     DualQuat sum = DualQuat(vec4(0.0), vec4(0.0));
-    for (int i = 0; i < 4; ++i) mix_in(sum, J.joint[iSkin.x + min(inJoints[i], iSkin.y - 1u)], inWeights[i]);
+    for (int i = 0; i < 4; ++i) mix_in(sum, J.joint[skin.x + min(inJoints[i], skin.y - 1u)], inWeights[i]);
     float len = length(sum.turn);
     sum.turn /= len;
     sum.shift /= len;
     return Posed(moved(sum, v.position), turned(sum, v.normal));
 }
 
-Posed posed_vertex(vec3 position, vec3 normal) {
+Posed posed_vertex(vec3 position, vec3 normal, uvec3 skin) {
     Posed v = Posed(position, normal);
-    if (FACE) add_shapes(v);
-    if (iSkin.y == 0u) return v;
-    if (LIVING) return limb_vertex(v);
-    mat4 skin = skin_matrix();
-    return Posed((skin * vec4(v.position, 1.0)).xyz, mat3(skin) * v.normal);
+    if (FACE) add_shapes(v, skin.z);
+    if (skin.y == 0u) return v;
+    if (LIVING) return limb_vertex(v, skin);
+    mat4 bent = skin_matrix(skin);
+    return Posed((bent * vec4(v.position, 1.0)).xyz, mat3(bent) * v.normal);
 }
 
 // The shaft of a capsule, along its own axis.

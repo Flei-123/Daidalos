@@ -123,6 +123,12 @@ bool bind_target(const std::string &target, Binding *b, std::string *why) {
 
 bool names_effect(const std::string &target) { return target.compare(0, 3, "fx.") == 0; }
 
+bool names_node(const std::string &target) {
+    for (size_t dot = target.rfind('.'); dot != std::string::npos && dot > 0; dot = target.rfind('.', dot - 1))
+        if (dai_doc_find(daigame::document(), target.substr(0, dot).c_str())) return true;
+    return false;
+}
+
 // The film block's tracks on the scene simply do not reach a footage shot; the
 // shot's own would be a mistake.
 bool only_effects(const Shot &shot, std::string *error) {
@@ -165,6 +171,7 @@ struct Builder {
     bool add_lane(const Lane &lane, double shift, std::string *error) {
         for (const Track &track : lane.tracks) {
             if (effects_only && !names_effect(track.target)) continue;
+            if (track.if_there && !names_node(track.target)) continue;
             Binding *b = get(track.target, track.line, error);
             if (!b) return false;
             b->track = &track;

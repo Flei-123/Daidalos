@@ -24,6 +24,9 @@ inline bool has_face(const dai_model *model) { return dai_model_shape_count(mode
 
 // `seconds` into the clip (-1 = none), `moment` on the clock that life goes by.
 Played play(dai_model *model, int clip, float seconds, const Order &order, double moment);
+// The weights alone, on a pose that is there already: head, eyes and chest of `trs` are turned.
+std::vector<float> play_on(dai_model *model, int clip, float seconds, const Order &order, double moment,
+                           std::vector<float> *trs);
 
 }  // namespace daiface
 

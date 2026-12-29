@@ -77,6 +77,6 @@ void main() {
     vec2 uv = gl_FragCoord.xy / P.size;
     vec3 shown = P.tube > 0.0 ? mix(picture(uv), tube(uv), min(P.tube * 4.0, 1.0)) : picture(uv);
     shown = clamp(shown * P.brightness, 0.0, 1.0) * P.white;
-    vec3 light = P.curve > 1.5 ? neutral_light_of_display(shown) : light_of_display(shown);
+    vec3 light = light_by_curve(P.curve, shown);
     outColor = vec4(light / P.white_light, 1.0);
 }

@@ -1,6 +1,7 @@
 """Where the parts meet, through build/dai: a lift on the power grid (MOVING.md,
 POWER.md), a boat on the storm's waves with a sequence riding it and its captions
 (SEA.md, FILM.md, UI.md), and glass, dry and wet, in front of the sea (GLASS.md).
+The seams of background parts are in seams_parts.py.
 
     DAI=$PWD/build/dai python3 tests/agent_seams.py <empty folder>
 """
@@ -8,6 +9,7 @@ import json
 import math
 import os
 
+import seams_parts
 from agent_rays import value
 
 HZ = 60
@@ -200,7 +202,7 @@ def glass_before_the_sea(dai, check, out_dir, png_samples):
 
 def seam_checks(dai, check, out_dir, png_samples):
     glass_before_the_sea(dai, check, out_dir, png_samples)
-    for part in (lift_on_the_grid, boat_in_a_storm, captions_of_the_sequence):
+    for part in (lift_on_the_grid, boat_in_a_storm, captions_of_the_sequence) + seams_parts.PARTS:
         part(dai, check, out_dir)
 
 

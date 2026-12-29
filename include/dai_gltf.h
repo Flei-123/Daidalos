@@ -247,6 +247,10 @@ DAI_API uint32_t dai_model_rest_pose(const dai_model *m, float *trs, uint32_t ma
 DAI_API uint32_t dai_model_pose_local(dai_model *m, const float *trs, uint32_t node_count,
                                       float *joints, uint32_t max_joints);
 
+/* Where the node (a joint, mostly) of that name is in model space, posed by
+ * `animation` at `time`; -1 is the rest pose. 0: the model has no such node. */
+DAI_API int dai_model_node_position(dai_model *m, const char *name, int animation, float time, float position[3]);
+
 /* ---- faces ---------------------------------------------------------------
  *
  * The morph targets of all meshes, counted once by name ("jawOpen", "viseme_aa").

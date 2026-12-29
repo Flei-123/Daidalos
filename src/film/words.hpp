@@ -16,6 +16,9 @@ struct Line {
     int number = 0;
 };
 
+// "a,b" into its names; empty ones are dropped.
+std::vector<std::string> comma_names(const std::string &list);
+
 // false for a blank or comment line.
 bool split_line(const std::string &text, int number, Line *line);
 

@@ -241,6 +241,11 @@ dai_node_desc dai_node_desc_default(void) {
     d.float_buoyancy = 6.0f;
     d.float_damping = 1.5f;
     d.float_draft = 0.5f;
+    d.water_clarity = 14.0f;
+    d.water_motes = 0.5f;
+    d.water_caustics = 0.6f;
+    d.opening_size = { 1.0f, 2.0f, 0.0f };
+    d.opening_holds = 600.0f;       // about what a person can push
     d.screen_width = 640;
     d.screen_height = 480;
     d.screen_fps = 25.0f;
@@ -450,6 +455,28 @@ dai_node dai_doc_add(dai_doc *d, const dai_node_desc *desc) {
     d->nodes[id] = n;
     structure_changed(d);
     return id;
+}
+
+dai_node dai_doc_add_at(dai_doc *d, dai_node id, const dai_node_desc *desc) {
+    if (!d || !desc || id == DAI_INVALID_NODE || find(d, id)) return DAI_INVALID_NODE;
+    if (desc->parent != DAI_INVALID_NODE && !find(d, desc->parent)) return DAI_INVALID_NODE;
+    Node &n = d->nodes[id];
+    n.d = *desc;
+    n.alive = true;
+    n.rev = ++d->rev_counter;
+    d->revision++;
+    d->lamp_revision++;
+    structure_changed(d);
+    return id;
+}
+
+void dai_doc_purge(dai_doc *d) {
+    if (!d || d->tx_depth != 0) return;
+    d->undo.clear();
+    d->redo.clear();
+    for (auto it = d->nodes.begin(); it != d->nodes.end();)
+        it = it->second.alive ? std::next(it) : d->nodes.erase(it);
+    structure_changed(d);
 }
 
 dai_result dai_doc_remove(dai_doc *d, dai_node n) {

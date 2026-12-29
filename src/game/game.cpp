@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
 #include "key_names.hpp"
 
@@ -100,7 +101,9 @@ void after_physics(double dt) {
     ui_before_scripts();
     update_power();         // behaviours see this tick's grid
     update_eyes();
+    update_parts();         // before anything looks for the nodes it brings
     // Lifts and boats move here, so that riders are in place when frame() looks.
+    update_flood(dt);
     update_floats(dt);
     run_scripts(dt, "moveFloors");
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
@@ -120,6 +123,7 @@ void after_physics(double dt) {
     advance_postfx(dt);
     advance_feel();
     update_emitters(dt);
+    update_dive_sound();
 }
 
 }  // namespace
@@ -161,8 +165,9 @@ bool load_run(const std::string &scene, std::string *error) {
 void finish_load() {
     State &g = state();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
-    fix_blockout_extents();
+    fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
+    start_parts();
     update_land(0);
     start_emitters();
     expect_touch_effects();
@@ -207,6 +212,8 @@ void unload_run() {
     g.sync_changed = true;
     release_emitters();
     release_screens();
+    release_dive_sound();
+    release_parts();
     g.run = Run();
 }
 
@@ -283,7 +290,8 @@ void step() {
         handle_requests();
         return;
     }
-    if (consume_freeze()) return;
+    g.run.frozen = consume_freeze();
+    if (g.run.frozen) return;
     cutscene_before_tick();
     ride_step();
     g.times.physics += since_ms(&mark);

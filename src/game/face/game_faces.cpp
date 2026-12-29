@@ -48,8 +48,8 @@ void pose_faces(ModelOf model_of) {
         if (!g.poses.count(node)) g.poses[node].clip = -1;
 }
 
-daiface::Played play_face(dai_node node, const dai_node_desc &r, dai_model *model, int clip, float seconds, const Stand &stand,
-                          double moment) {
+std::vector<float> play_face(dai_node node, const dai_node_desc &r, dai_model *model, int clip, float seconds,
+                             const Stand &stand, double moment, std::vector<float> *trs) {
     daiface::Order order;
     std::copy_n(r.face_channels, order.channels.size(), order.channels.begin());
     order.expression = r.face_expression;
@@ -58,7 +58,7 @@ daiface::Played play_face(dai_node node, const dai_node_desc &r, dai_model *mode
     order.seed = r.face_seed ? (uint32_t)r.face_seed : (uint32_t)node;      // two people do not blink together
     order.gaze.on = stand.scale > 0 && looks_at(r.face_look, stand, &order.gaze.at);
     order.gaze.attention = r.face_attention;
-    return daiface::play(model, clip, seconds, order, moment);
+    return daiface::play_on(model, clip, seconds, order, moment, trs);
 }
 
 }  // namespace daigame

@@ -65,7 +65,7 @@ vec3 rotq(vec4 q, vec3 v) {
 }
 
 void main() {
-    Posed posed = posed_vertex(inPos, inNrm);
+    Posed posed = posed_vertex(inPos, inNrm, iSkin);
     vec3 local = posed.position * iScale + shaft(iMat.x);
     vec3 world = rotq(iRot, local) + iPos;
 

@@ -7,6 +7,7 @@
 #include "game.hpp"
 
 #include <string>
+#include <vector>
 
 namespace daigame {
 
@@ -31,13 +32,32 @@ void paint_materials();
 // Poses a node's skinned model at a time of one of its clips until
 // clear_poses(). false: the node has no model with a clip of that name.
 bool set_pose(dai_node node, const std::string &clip, float seconds);
+// Where a joint of the node's model is in the world, in its current pose.
+bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out);
+// Whether its model has the mouth shapes of speech (docs/PEOPLE.md).
+bool can_speak(dai_node node);
 // How long that clip is; 0 without one.
 float clip_seconds(dai_node node, const std::string &clip);
 void clear_poses();
 
-// How many seconds after its last tick the game is shown, for what runs on
-// between two ticks (water). Holds until the next call or take.
-void set_moment(double seconds);
+// What lies between two ticks (between/README.md). keep_tick() remembers how the world
+// looks at this one; from the second on, render_frame(alpha) draws what is between the
+// last two, 1 = as at the later. Holds until the next take.
+void keep_tick();
+void forget_ticks();
+// The nodes whose places shown_transform() is asked for, from the next keep_tick() on.
+void watch(const std::vector<dai_node> &nodes);
+// The moment shown_transform() answers for.
+void show_between(float alpha);
+bool shown_transform(dai_node node, dai_vec3 *position, dai_quat *rotation);
+// How much of its way since the last frame everything is smeared along, 0..1
+// (dai_render_motion). Below 0 = as much as the effect motion_blur says.
+void open_shutter(float share);
+// Stands for a render_frame() that is not drawn: the way of the next frame begins here.
+void pass_over(const Camera &camera, float alpha);
+// The film grain of the next frames comes from this number instead of the tick, of which
+// slow motion shows several pictures. -1 = from the tick again.
+void seed_grain(long number);
 // Off: nothing lets go of particles, and a run costs a fraction. Answers what it was.
 bool switch_particles(bool on);
 // Where the film looks from; swarms with the target "camera" come there.

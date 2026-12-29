@@ -40,6 +40,9 @@ inline constexpr dai_emitter_preset DAI_EMITTER_PRESETS[] = {
       0.022f, 0.022f, { 0.9f, 0.92f, 0.95f }, { 0.9f, 0.92f, 0.95f }, 1, 1, 0.08f, 1, 0, 0, 0, 1, 0, 6, 0, 0 },
     { "dust", "smoke", { 1, 0, 1 }, 10, 3, 0.3f, 0.5f, 0.5f, 60, 0.02f, 0.9f, { 0, 0.1f, 0 }, 0.35f, 1.0f,
       0.6f, 2.2f, { 0.55f, 0.50f, 0.42f }, { 0.55f, 0.50f, 0.42f }, 0.22f, 0, 0.15f, 1, 0.3f, 0, 0.4f, 0, 0, 3, 0, 1 },
+    /* water under pressure: heavy drops and mist that fall and hit what is below */
+    { "jet", "smoke", { 0.1f, 0, 0.1f }, 500, 0.8f, 0.2f, 4.0f, 0.15f, 3, 1.0f, 0.15f, { 0, 0, 0 }, 0.1f, 0.3f,
+      0.07f, 0.25f, { 0.75f, 0.84f, 0.88f }, { 0.85f, 0.9f, 0.93f }, 0.85f, 0, 0.02f, 1, 0, 0.03f, 0.15f, 1, 0.1f, 0.5f, 0, 0 },
 };
 
 inline const dai_emitter_preset *dai_emitter_preset_named(const char *name) {

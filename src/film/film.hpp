@@ -2,6 +2,7 @@
 #ifndef DAI_FILM_HPP
 #define DAI_FILM_HPP
 
+#include "direction/spec.hpp"
 #include "title/title.hpp"
 #include "track.hpp"
 
@@ -33,6 +34,20 @@ struct Music {
     std::string file;               // relative to the project
     double at = 0, offset = 0, fade_in = 0, fade_out = 0;
     float volume = 1;
+    float duck = 0.4f;              // what is left of it while somebody speaks, 0..1
+};
+
+// Words somebody says (say ... by= voice=). Their caption is a title of its own.
+struct Speech {
+    std::string speaker;            // node whose mouth moves, "" = nobody in the picture
+    std::string voice;              // the recording, relative to the project, "" = only the mouth
+    std::string lang = "en";        // de or en: how the words sound
+    std::string text;
+    double start = 0, end = 0;      // film seconds of the caption
+    bool captioned = true;
+    double seconds = 0;             // how long it is really said, known after let_speak()
+    float volume = 1;
+    int line = 0;
 };
 
 // What a recording does when it has run out. UNSAID holds the last picture and
@@ -70,6 +85,9 @@ struct Shot : Lane {
     double warmup = 0;              // simulated before the first picture
     double speed = 1;               // of the simulation, below 1 is slow motion
     std::string subject;            // node that has to stay in the picture
+    std::optional<direction::Frame> frame;      // the camera in film language
+    std::vector<direction::LightSpec> lights;   // set lamps of this shot alone
+    direction::Allowed allow;       // findings of film.check that are meant
     double blink = 0;               // the cut into this shot is a blink of so many seconds
     bool tired = false;             // a heavy blink that sags before the eyes stay open
     double from_player = 0;         // in a running game: seconds from the player's view into the shot's
@@ -92,9 +110,8 @@ struct Film : Lane {
     std::vector<Title> titles;
     std::vector<Sound> sounds;
     std::vector<Music> music;
+    std::vector<Speech> speeches;
 
-    // Enough shifted pictures to smooth every edge without another filter.
-    bool averages_edges() const { return samples >= 4; }
     double duration() const { return shots.empty() ? 0.0 : shots.back().end; }
     // First picture at or after `seconds`: the one rule for which pictures a span
     // holds. The slack absorbs times like 0.1 that have no exact binary value.

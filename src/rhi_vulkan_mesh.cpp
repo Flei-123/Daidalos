@@ -82,6 +82,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
         e.shapes = 0;
         e.lod_count = 0;
         vk_mesh_bounds(&e, verts, vcount);
+        vk_mesh_solid(&e, verts, indices);
         return (dai_mesh)slot;
     }
 
@@ -100,6 +101,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     }
     write_geometry(r, e, verts, indices);
     vk_mesh_bounds(&e, verts, vcount);
+    vk_mesh_solid(&e, verts, indices);
     r->meshes.push_back(e);
     return (dai_mesh)(r->meshes.size() - 1);
 }

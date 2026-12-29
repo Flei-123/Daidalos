@@ -7,6 +7,7 @@
 //   [3] rain falls: streaks that move with the clock and are the same at the same
 //       second; none below a roof; a lamp lights them
 //   [4] puddles lie on level ground, not on a wall
+//   [5] rain adds light and takes none, in the light of a film too
 
 #include "dai_weather.h"
 
@@ -28,10 +29,12 @@ const int WIDTH = 160, HEIGHT = 90;
 typedef std::vector<uint8_t> Picture;   // RGBA
 typedef std::vector<dai_render_instance> Scene;
 
-dai_renderer *open_renderer() {
+dai_renderer *open_renderer(bool fine_light = false) {
     dai_render_desc desc = {};
     desc.width = WIDTH;
     desc.height = HEIGHT;
+    desc.msaa = 4;
+    desc.fine_light = fine_light;
     desc.validation = std::getenv("DAI_VALIDATION") ? 1 : 0;
     char err[256] = { 0 };
     dai_renderer *r = dai_render_create(&desc, err, sizeof(err));
@@ -164,6 +167,22 @@ void test_puddles(dai_renderer *r, dai_material stone) {
     CHECK(level > 1.0f && wall < level * 0.5f, "spread on the ground %.2f, on a wall %.2f", level, wall);
 }
 
+void test_streaks_are_light() {
+    std::printf("[5] rain in the light of a film\n");
+    dai_renderer *r = open_renderer(true);
+    if (!r) return;
+    dai_render_clear_color(r, 0.4f, 0.4f, 0.4f);
+    dai_render_camera(r, { 0, 1.7f, 0 }, { 0, 1.7f, -5 }, { 0, 1, 0 }, 60, 0.1f, 50);
+    const Picture clear = draw(r, {});
+    weather(r, 0, 1, 2.0f);
+    const Picture rain = draw(r, {});
+    int darker = 0;
+    for (size_t i = 0; i < rain.size(); ++i) darker += rain[i] + 1 < clear[i];
+    CHECK(darker == 0, "%d values became darker", darker);
+    CHECK(different(clear, rain) > 60, "it does not rain");
+    dai_render_destroy(r);
+}
+
 } // namespace
 
 int main() {
@@ -177,6 +196,7 @@ int main() {
     test_rain(r, stone);
     test_puddles(r, stone);
     dai_render_destroy(r);
+    test_streaks_are_light();
     std::printf("weather: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

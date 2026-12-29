@@ -349,6 +349,7 @@ static dai_particle shown(const Particle &q, const dai_emitter_desc &d, float la
     o.age = t;
     o.seconds = age;
     o.seed = q.seed;
+    o.velocity = { q.vx, q.vy, q.vz };
     return o;
 }
 

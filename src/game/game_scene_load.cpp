@@ -123,15 +123,15 @@ bool load_scene(dai_doc *doc, const std::string &vpath, std::string *error) {
 // outside the frustum vanishes - which is exactly what happened here: walls
 // (centre in view) drew, the floor did not. Fixing it up once at load is the
 // same thing the inspector does when the size is dragged.
-void fix_blockout_extents() {
-    if (!state().doc) return;
-    uint32_t n = dai_doc_count(state().doc);
+void fix_blockout_extents(dai_doc *doc) {
+    if (!doc) return;
+    uint32_t n = dai_doc_count(doc);
     std::vector<dai_node> ids(n);
-    if (n) dai_doc_nodes(state().doc, ids.data(), n);
+    if (n) dai_doc_nodes(doc, ids.data(), n);
     uint32_t fixed = 0;
     for (dai_node id : ids) {
         dai_node_desc r{};
-        if (dai_doc_get(state().doc, id, &r) != DAI_OK) continue;
+        if (dai_doc_get(doc, id, &r) != DAI_OK) continue;
         if (!r.blockout) continue;
         dai_vec3 half{ r.blockout_size.x * 0.5f, r.blockout_size.y * 0.5f,
                        r.blockout_size.z * 0.5f };
@@ -140,7 +140,7 @@ void fix_blockout_extents() {
             std::fabs(half.y - r.half_extent.y) < 1e-4f &&
             std::fabs(half.z - r.half_extent.z) < 1e-4f) continue;
         r.half_extent = half;
-        dai_doc_set(state().doc, id, &r);
+        dai_doc_set(doc, id, &r);
         ++fixed;
     }
     if (fixed) log("blockout: %u cull boxes taken from blockout.size", fixed);

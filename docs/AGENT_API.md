@@ -75,7 +75,8 @@ Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jo
 - `project` (string): project folder
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
-- `every` (integer): look at every n-th picture (1)
+- `every` (integer): look at every n-th picture (1); 0: three of each shot, quickly
+- `size` (integer): width of the pictures looked at (480)
 
 ## film.info
 
@@ -84,6 +85,14 @@ Shots and length of a film file, without rendering.
 - `project` (string): project folder
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
+
+## film.plan
+
+A film file from a short brief: genre (horror, action, product, dialogue, nature, mood) and steps naming who, how long and in what mood.
+
+- `project` (string): project folder
+- `brief*` (string): text file with the idea, relative to the project
+- `out*` (string): film file to write, relative to the project
 
 ## film.render
 
@@ -109,6 +118,7 @@ First, middle and last picture of every shot in one image.
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
 - `out*` (string): PNG file to write
+- `guides` (boolean): draw thirds and the subject's box
 - `tile` (integer): width of one picture (384)
 
 ## human.options
@@ -279,6 +289,7 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
@@ -328,6 +339,7 @@ Several moments of one run in a single contact sheet (480x270 per picture).
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (array): ascending tick offsets, e.g. [0,30,90]
@@ -355,6 +367,7 @@ One clean picture (960x540 unless sized), optionally after stepping.
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (integer): ticks to step before the picture
@@ -370,12 +383,12 @@ Adds a node and saves the scene. Returns its id.
 - `project` (string): project directory (default: DAI_PROJECT)
 - `scene` (string): scene relative to the project
 - `name*` (string): node name
-- `kind` (string): box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), storm (docs/SEA.md), fire, smoke, sparks, snow, dust (docs/EFFECTS.md), empty
+- `kind` (string): box (default), sphere, capsule, cylinder, camera, light, reflection (docs/LIGHTING.md), terrain, water, scatter, sky, air (docs/LAND.md: say the rest in props), storm (docs/SEA.md), fire, smoke, sparks, snow, dust, jet (docs/EFFECTS.md), empty
 - `light` (string): kind=light: point (default), spot, area (a rectangle), sun
 - `intensity` (number): kind=light: brightness
 - `range` (number): kind=light: reach in metres
 - `position` (array): [x,y,z] metres, Y is up
-- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]; terrain, water, scatter: the ground covered; fire, smoke, sparks, snow, dust: the box they start in
+- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]; terrain, water, scatter: the ground covered; fire, smoke, sparks, snow, dust, jet: the box they start in
 - `rotation` (array): [x,y,z] degrees
 - `look_at` (array): [x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands
 - `motion` (string): static, dynamic or kinematic
@@ -418,7 +431,7 @@ Changes a node and saves the scene.
 - `node*` (any): node name or id
 - `name` (string): new name
 - `position` (array): [x,y,z] metres, Y is up
-- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]; terrain, water, scatter: the ground covered; fire, smoke, sparks, snow, dust: the box they start in
+- `size` (array): [x,y,z] full extents; sphere/capsule/cylinder: x = diameter; reflection: the room; light=area: [width,height,0]; terrain, water, scatter: the ground covered; fire, smoke, sparks, snow, dust, jet: the box they start in
 - `rotation` (array): [x,y,z] degrees
 - `look_at` (array): [x,y,z] point a camera, spot or area lamp faces; for light=sun: where the sun stands
 - `motion` (string): static, dynamic or kinematic

@@ -5,6 +5,7 @@
 #define DAI_FILM_STAGE_HPP
 
 #include "bindings.hpp"
+#include "direction/director.hpp"
 #include "rig.hpp"
 
 #include <string>
@@ -20,6 +21,7 @@ struct Span {
 
 struct Moment {
     View view;
+    float between = 1;              // the last two ticks, for daigame::render_frame()
     std::string effects;            // for daigame::override_effects()
 };
 
@@ -37,6 +39,9 @@ public:
     // What the shot makes heard by itself, as sounds of the film.
     bool listen(const Shot &shot, std::vector<Sound> *out, std::string *error);
 
+    // Camera and lamps of the running take when the shot is written in film language.
+    const direction::Director &director() const { return director_; }
+
     // Forget the running take, so the next show() starts over.
     void reset() { shot_ = nullptr; }
 
@@ -44,13 +49,20 @@ private:
     bool start_take(const Shot &shot, std::string *error);
     void apply(double local);
     std::string effects_text(const Shot &shot, double local, const View &view) const;
-    std::string subject_focus(const Shot &shot, dai_vec3 eye) const;
+    float subject_focus(const Shot &shot, const daigame::Camera &camera) const;
     double simulated(double local) const;
     void tick();
+    void stand_at_tick();
+    void keep();
+    void run_to(double tick);
+    double local_at(long tick) const;
     bool follows() const;
-    bool start_following(const Shot &shot, std::string *error);
-    void probe(const Shot &shot, const std::string &name);
+    // Runs the take to its middle first, for cameras that need to know what happens there.
+    bool start_probed(const Shot &shot, std::string *error);
+    bool check_following(const Shot &shot, std::string *error) const;
+    bool probe(const Shot &shot, std::string *error);
     Follow follow_at(double local) const;
+    dai_vec3 heading() const;
     View view_at(double local) const;
     void sample_trail(const std::vector<daigame::Heard> &heard);
 
@@ -60,15 +72,19 @@ private:
     std::string environment_;       // the scene's own text, before any track
     daigame::Camera scene_camera_;
     long ticks_ = 0;
+    bool kept_ = false;             // the tick it stands at, for what lies before it
+    float between_ = 1;             // the last two ticks: the moment shown
     bool probing_ = false;
     Trail trail_;
+    dai_vec3 heading_before_{ 0, 0, 1 }, heading_after_{ 0, 0, 1 };     // at the last two ticks
+    direction::Director director_;
     dai_vec3 anchor_{}, anchor_heading_{ 0, 0, 1 };   // of the followed node, mid shot
 };
 
-// `film` plus what its shots make heard by themselves, for the mix.
-// The node a shot is about: subject=, else what cam.target or cam.follow names. "" for none.
-std::string subject_of(const Shot &shot);
+// The effects of a lens focused so many metres ahead, "" for 0.
+std::string focus_text(const daigame::Camera &camera, float metres);
 
+// `film` plus what its shots make heard by themselves, for the mix.
 bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std::string *error);
 
 }  // namespace daifilm

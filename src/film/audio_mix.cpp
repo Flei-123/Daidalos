@@ -6,13 +6,18 @@
 #include "temp_file.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <functional>
 #include <memory>
 
 namespace daifilm {
 namespace {
 
 const uint32_t BLOCK = 512;                 // frames mixed at a time
+const float SPEAKS = 0.006f;                // louder than the breath between two words
+// Seconds: the music is down when the first word comes, waits through a pause and comes back slowly.
+const double DUCKS_WITHIN = 0.25, WAITS = 0.45, RETURNS_WITHIN = 0.8;
 const float SILENT_BUS = -1;                // an invalid bus: the event keeps its own
 
 struct Close {
@@ -52,14 +57,37 @@ float fade_level(const Music &music, double since, double left) {
     return (float)std::max(0.0, std::min(1.0, level));
 }
 
-// A music file is played as the only event of a bank written for it.
-bool add_music(const Music &music, const std::string &project, Mix *mix, std::string *error) {
+// 0..1 per block of a track that holds the voices alone: how far the music has stepped back.
+std::vector<float> speaking(const std::vector<float> &voices) {
+    const long blocks = (long)(voices.size() / (BLOCK * 2)) + 1;
+    const double block = BLOCK / (double)MIX_RATE;
+    std::vector<char> loud((size_t)blocks);
+    for (size_t i = 0; i < voices.size(); ++i)
+        if (std::fabs(voices[i]) > SPEAKS) loud[i / (BLOCK * 2)] = 1;
+    std::vector<float> out((size_t)blocks);
+    double level = 0;
+    long last = -blocks, next = 0;
+    for (long b = 0; b < blocks; ++b) {
+        if (loud[(size_t)b]) last = b;
+        for (next = std::max(next, b); next < blocks && !loud[(size_t)next]; ) ++next;
+        const bool down = (next < blocks && (next - b) * block <= DUCKS_WITHIN) || (b - last) * block <= WAITS;
+        level += down ? block / DUCKS_WITHIN : -block / RETURNS_WITHIN;
+        out[(size_t)b] = (float)(level = std::min(1.0, std::max(0.0, level)));
+    }
+    return out;
+}
+
+typedef std::function<float(double)> Loudness;      // at a second of the film
+
+// A file is played as the only event of a bank written for it. `ended`: the second it ran out.
+bool add_file(const Music &music, const char *kind, const std::string &project, const Loudness &loudness, Mix *mix,
+              double *ended, std::string *error) {
     const std::string file = in_project(project, music.file);
     if (FILE *f = std::fopen(file.c_str(), "rb")) std::fclose(f);
-    else { *error = "music: no file " + file; return false; }
+    else { *error = std::string(kind) + ": no file " + file; return false; }
     TempFile bank("film-music.json");
     if (!bank.write("{\"events\":[{\"name\":\"film.music\",\"bus\":\"music\",\"sample\":\"" + json_path(file) + "\"}]}")) {
-        *error = "music: cannot write a temporary file";
+        *error = std::string(kind) + ": cannot write a temporary file";
         return false;
     }
     Mixer mixer = open_bank(bank.path(), "", error);
@@ -68,7 +96,7 @@ bool add_music(const Music &music, const std::string &project, Mix *mix, std::st
     std::snprintf(event.name, sizeof(event.name), "film.music");
     event.volume = music.volume;
     if (!dai_audio_play_ex(mixer.get(), &event, DAI_AUDIO_BUS_MUSIC)) {
-        *error = "music: cannot play " + file;
+        *error = std::string(kind) + ": cannot play " + file;
         return false;
     }
     float skipped[BLOCK * 2];
@@ -79,15 +107,45 @@ bool add_music(const Music &music, const std::string &project, Mix *mix, std::st
     }
     const size_t total = mix->stereo.size() / 2;
     for (size_t at = sample_of(music.at); at < total; at += BLOCK) {
-        const double seconds = at / (double)MIX_RATE;
         const uint32_t frames = (uint32_t)std::min<size_t>(BLOCK, total - at);
-        add_block(mixer.get(), mix->stereo, at, frames,
-                  fade_level(music, seconds - music.at, total / (double)MIX_RATE - seconds));
+        add_block(mixer.get(), mix->stereo, at, frames, loudness(at / (double)MIX_RATE));
         // asked after mixing: a voice only counts once the mixer has started it
         if (!dai_audio_voices(mixer.get())) {
-            mix->music_end = std::max(mix->music_end, (at + frames) / (double)MIX_RATE);
+            *ended = (at + frames) / (double)MIX_RATE;
             return true;
         }
+    }
+    return true;
+}
+
+bool add_voices(const Film &film, const std::string &project, Mix *mix, std::string *error) {
+    double ignored = 0;
+    for (const Speech &line : film.speeches) {
+        if (line.voice.empty()) continue;
+        Music voice;
+        voice.file = line.voice;
+        voice.at = line.start;
+        voice.volume = line.volume;
+        if (!add_file(voice, "voice", project, [](double) { return 1.0f; }, mix, &ignored, error)) {
+            *error = "line " + std::to_string(line.line) + ": " + *error;
+            return false;
+        }
+    }
+    return true;
+}
+
+// Mixed after the voices, before anything else: it listens to what is there.
+bool add_music(const Film &film, const std::string &project, Mix *mix, std::string *error) {
+    const std::vector<float> spoken = speaking(mix->stereo);
+    const double length = mix->stereo.size() / 2 / (double)MIX_RATE;
+    for (const Music &music : film.music) {
+        const auto loudness = [&](double seconds) {
+            const float back = spoken[std::min(spoken.size() - 1, (size_t)(seconds * MIX_RATE / BLOCK))];
+            return fade_level(music, seconds - music.at, length - seconds) * (1 - (1 - music.duck) * back);
+        };
+        double ended = -1;
+        if (!add_file(music, "music", project, loudness, mix, &ended, error)) return false;
+        mix->music_end = std::max(mix->music_end, ended);
     }
     return true;
 }
@@ -127,11 +185,12 @@ bool add_sounds(const Film &film, const std::string &bank, Mix *mix, std::string
 
 bool mix_film(const Film &film, const std::string &project, const std::string &bank, Mix *out, std::string *error) {
     *out = Mix{};
-    if (film.music.empty() && film.sounds.empty()) return true;
+    const bool spoken = std::any_of(film.speeches.begin(), film.speeches.end(),
+                                    [](const Speech &line) { return !line.voice.empty(); });
+    if (film.music.empty() && film.sounds.empty() && !spoken) return true;
     // exactly as long as the pictures
     out->stereo.assign((size_t)((uint64_t)film.pictures() * MIX_RATE / film.fps) * 2, 0.0f);
-    for (const Music &music : film.music)
-        if (!add_music(music, project, out, error)) return false;
+    if (!add_voices(film, project, out, error) || !add_music(film, project, out, error)) return false;
     if (!film.sounds.empty() && !add_sounds(film, bank, out, error)) return false;
     // each mixer limits itself; their sum can still leave full scale
     dai_audio_limit(out->stereo.data(), (uint32_t)(out->stereo.size() / 2), MIX_RATE);

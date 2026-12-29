@@ -10,11 +10,14 @@
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_decals.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_readback.hpp"
 #include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
+#include "rhi_vulkan_underwater.hpp"
 #include "dai_meshgen.hpp"
 
 #include <algorithm>
@@ -158,7 +161,8 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     vk_timing_init(r, qs[r->qfam].timestampValidBits, props.limits.timestampPeriod);
 
     // ---- targets
-    r->hdr_format = vk_pick_hdr_format(r->phys);
+    r->hdr_format = desc && desc->fine_light ? VK_FORMAT_R16G16B16A16_SFLOAT : vk_pick_hdr_format(r->phys);
+    r->sum_format = vk_pick_sum_format(r->phys);
     if (!vk_targets_create(r)) { dai_render_destroy(r); return fail("frame targets could not be created"); }
 
     if (!r->shadows) r->cascades = 1;
@@ -323,6 +327,7 @@ void dai_render_destroy(dai_renderer *r) {
                                   &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         vk_display_destroy(r);
         vk_water_destroy(r);
+        vk_underwater_destroy(r);
         vk_weather_destroy(r);
         vk_particles_destroy(r);
         vk_side_view_destroy(r);
@@ -359,6 +364,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_post_destroy(r);
         vk_output_destroy(r);
         vk_targets_destroy(r);
+        vk_readbacks_destroy(r);
         vk_shadow_maps_destroy(r, &r->sun_maps);
         for (ShadowMaps &maps : r->side_sun_maps) vk_shadow_maps_destroy(r, &maps);
         vk_shadow_maps_destroy(r, &r->lamp_maps);

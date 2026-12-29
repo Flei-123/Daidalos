@@ -4,6 +4,7 @@
 #ifndef DAI_FILM_PLAYBACK_HPP
 #define DAI_FILM_PLAYBACK_HPP
 
+#include "../direction/director.hpp"
 #include "../bindings.hpp"
 #include "../film.hpp"
 #include "../follow.hpp"
@@ -48,8 +49,9 @@ private:
     std::string environment_;
     daigame::Camera fallback_;
     Trail trail_;
+    direction::Director director_;     // of a shot with a frame line; set lamps are for films only
     dai_vec3 anchor_{}, heading_{ 0, 0, 1 };
-    float focus_ = 0;
+    std::string focus_;             // of the lens, as render effects
     size_t titles_told_ = 0, sounds_told_ = 0;
 };
 

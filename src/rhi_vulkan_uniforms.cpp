@@ -4,6 +4,8 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_bounce.hpp"
+#include "rhi_vulkan_gather.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -77,11 +79,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     return u;
 }
 
-} // namespace
-
-float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
-
-Mat4 vk_camera_projection(const dai_renderer *r, float aspect) {
+Mat4 projection(const dai_renderer *r, float aspect) {
     if (r->ortho_size > 0.0f)
         return mat_ortho(-r->ortho_size * aspect, r->ortho_size * aspect,
                          -r->ortho_size, r->ortho_size, r->znear, r->zfar);
@@ -92,24 +90,43 @@ Mat4 vk_camera_projection(const dai_renderer *r, float aspect) {
     return proj;
 }
 
+Viewpoint resting_viewpoint(const dai_renderer *r, float aspect) {
+    return { { r->eye[0], r->eye[1], r->eye[2] }, mat_look_at(r->eye, r->target, r->up), projection(r, aspect) };
+}
+
+} // namespace
+
+float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
+
+Viewpoint vk_resting_viewpoint(const dai_renderer *r) { return resting_viewpoint(r, vk_view_aspect(r)); }
+
+Viewpoint vk_viewpoint(const dai_renderer *r, float aspect) {
+    Viewpoint v = resting_viewpoint(r, aspect);
+    vk_gather_camera(r, &v);
+    return v;
+}
+
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
-    return mat_mul(vk_camera_projection(r, aspect), mat_look_at(r->eye, r->target, r->up));
+    const Viewpoint v = vk_viewpoint(r, aspect);
+    return mat_mul(v.proj, v.view);
 }
 
 // All views share sun, fog and shadow cascades; each has its own camera.
 void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = aspect_of(r, r->world_clip);
-    const Mat4 view = mat_look_at(r->eye, r->target, r->up);
-    Mat4 proj = vk_camera_projection(r, aspect);
-    u.reproject = vk_antialias_camera(r, view, &proj);
+    vk_motion_uniforms(r, &u);
+    Viewpoint camera = vk_viewpoint(r, aspect);
+    u.reproject = vk_antialias_camera(r, camera.view, &camera.proj);
     u.quality[3] = vk_antialias_noise(r);
-    set_camera_fields(&u, view, mat_mul(proj, view), r->eye);
+    set_camera_fields(&u, camera.view, mat_mul(camera.proj, camera.view), camera.eye);
     std::memcpy(r->frame->ubo.mapped, &u, sizeof(u));
     if (mirror) {
         FrameUBO m = u;
         set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye, r->water_desc.level);
         if (!mat_invert(mirror->ray_viewproj, &m.invviewproj)) m.invviewproj = mat_identity();
+        // where the mirrored eye was is not known: only what moves by itself is smeared
+        m.seen_before = m.seen_earlier = m.seen_now;
         std::memcpy((char *)r->frame->ubo.mapped + DAI_UBO_REFLECTION * r->ubo_stride, &m, sizeof(m));
     }
     if (!r->view2_active) return;

@@ -33,19 +33,25 @@ void add_to(const dai_model *model, const Channels &channels, std::vector<float>
 
 }  // namespace
 
-Played play(dai_model *model, int clip, float seconds, const Order &order, double moment) {
-    Played out;
-    out.trs.resize((size_t)dai_model_hierarchy_count(model) * 10);
-    dai_model_sample(model, clip, seconds, out.trs.data(), (uint32_t)(out.trs.size() / 10));
+std::vector<float> play_on(dai_model *model, int clip, float seconds, const Order &order, double moment,
+                           std::vector<float> *trs) {
     const Life life = life_at(order.seed, moment);
-    const Bearing bearing = bear(model, order.gaze, life, order.life, &out.trs);
-    out.weights.resize(dai_model_shape_count(model));
-    dai_model_face(model, clip, seconds, out.weights.data(), (uint32_t)out.weights.size());
+    const Bearing bearing = bear(model, order.gaze, life, order.life, trs);
+    std::vector<float> weights(dai_model_shape_count(model));
+    dai_model_face(model, clip, seconds, weights.data(), (uint32_t)weights.size());
     Channels channels = order.channels;
     if (!order.expression.empty()) add_expression(order.expression, order.amount, &channels);
     blink(life.blink * order.life, &channels);
     follow_eyes(bearing.eyes_up, &channels);
-    add_to(model, channels, &out.weights);
+    add_to(model, channels, &weights);
+    return weights;
+}
+
+Played play(dai_model *model, int clip, float seconds, const Order &order, double moment) {
+    Played out;
+    out.trs.resize((size_t)dai_model_hierarchy_count(model) * 10);
+    dai_model_sample(model, clip, seconds, out.trs.data(), (uint32_t)(out.trs.size() / 10));
+    out.weights = play_on(model, clip, seconds, order, moment, &out.trs);
     return out;
 }
 

@@ -47,7 +47,9 @@ function moveFloors() { kit.gangway(self, [p0, p1, p2, p3], { sag: 0.05, sway: 0
 Set `float.enabled` on a node with a body; `float.buoyancy` (6, spring 1/s²),
 `float.damping` (1.5, 1/s), `float.draft` (0.5, share below the surface). A
 static or kinematic node is a boat that can be boarded; a dynamic one is a loose
-barrel that also hits things. The surface is `daigame::water_height`.
+barrel that also hits things. Steer a boat by setting its x and z in `moveFloors()`
+(or from a film): the water only decides how high it rides and how it leans. The
+surface is `daigame::water_height`.
 
 ## Parts of moving bodies
 A child without its own simulation (static, or a trigger) below a dynamic or

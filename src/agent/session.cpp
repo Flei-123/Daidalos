@@ -62,7 +62,7 @@ void stop_session() {
 }
 
 Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_t height,
-                     const std::string &feel, bool pausable) {
+                     const std::string &feel, bool pausable, bool fine_light) {
     stop_session();
     if (dai_vfs_mount_dir(ref.project.c_str(), 0) != DAI_OK)
         return Result::fail(code::PROJECT, dai_vfs_last_error());
@@ -77,6 +77,7 @@ Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_
     options.width = width;
     options.height = height;
     options.render = true;
+    options.fine_light = fine_light;
     options.load_audio = true;
     options.seed = seed;
     options.record_events = true;

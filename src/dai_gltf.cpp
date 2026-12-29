@@ -962,6 +962,19 @@ uint32_t finish_pose(dai_model *m, std::vector<RawNode> &posed, float *joints, u
 
 } // namespace
 
+int dai_model_node_position(dai_model *m, const char *name, int animation, float time, float position[3]) {
+    if (!m || !name) return 0;
+    for (size_t i = 0; i < m->raw.size(); ++i) {
+        if (m->raw[i].name != name) continue;
+        std::vector<RawNode> posed = m->raw;
+        apply_clip(m, posed, animation, time);
+        finish_pose(m, posed, nullptr, 0);
+        for (int k = 0; k < 3; ++k) position[k] = m->world[i].m[12 + k];
+        return 1;
+    }
+    return 0;
+}
+
 uint32_t dai_model_shape_count(const dai_model *m) { return m ? (uint32_t)m->shapes.size() : 0; }
 
 const char *dai_model_shape_name(const dai_model *m, uint32_t index) {

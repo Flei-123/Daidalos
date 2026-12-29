@@ -3,7 +3,8 @@
 //   1. cull, pick levels of detail, sort into draw calls
 //   2. depth only passes from the sun and the spot lights -> shadow maps
 //   3. the scene (sky, meshes, rain) into the HDR target
-//   4. particles and optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp)
+//   4. particles and optional effects on it (rhi_vulkan_effects.cpp, _antialias.cpp);
+//      a frame that is one of many ends here, in a sum (rhi_vulkan_gather.cpp)
 //   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
 //   6. optional post chain
 //
@@ -13,8 +14,10 @@
 #include "rhi_vulkan_decals.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_lamp_grid.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_bounce.hpp"
@@ -172,11 +175,10 @@ uint32_t record_shadows(dai_renderer *r, DrawList &draws, const ShadowSetup &sha
 }
 
 // From the lit scene to the picture the overlays are drawn on.
-void record_picture(dai_renderer *r) {
-    const Image *scene = vk_effects_record(r);
-    const Image *glow = vk_bloom_record(r, *scene);
+void record_developing(dai_renderer *r, const Image &scene, bool gathered) {
+    const Image *glow = vk_bloom_record(r, scene);
     if (glow) vk_timing_mark(r, "bloom");
-    const LitPicture lit{ scene->view, glow ? glow->view : VK_NULL_HANDLE };
+    const LitPicture lit{ scene.view, glow ? glow->view : VK_NULL_HANDLE, gathered };
     const Image *smoothed = vk_antialias_record(r, lit);
     if (smoothed) vk_timing_mark(r, "antialias");
     vk_effects_finish(r);
@@ -184,6 +186,19 @@ void record_picture(dai_renderer *r) {
                             : r->scene_effects->averaged ? SourceState::Averaged : SourceState::ToneMapped;
     vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, state);
     vk_timing_mark(r, "output");
+}
+
+// False when the picture needs more frames than this one.
+bool record_picture(dai_renderer *r, const MovingThings &moving) {
+    const Image *scene = vk_effects_record(r, moving);
+    const bool gathered = vk_gathers(r) && r->scene_effects;       // without them the frame fails, see `missing`
+    if (gathered) {
+        scene = vk_gather_record(r, *scene);
+        vk_timing_mark(r, "gather");
+    }
+    if (scene) record_developing(r, *scene, gathered);
+    else vk_effects_finish(r);
+    return scene != nullptr;
 }
 
 // The look, if there is one, comes after the UI. Whatever image the frame ends
@@ -222,6 +237,8 @@ static void upload_lamps(dai_renderer *r, const GpuBuffer &to) {
     vk_upload(r, to, 0, &grid, sizeof(grid));
     vk_upload(r, to, sizeof(grid), r->lights.data(), r->light_count * sizeof(GpuLight));
 }
+
+bool vk_picture_aside(const dai_renderer *r) { return r->side_view || vk_reflection_probes_capturing(r); }
 
 bool vk_upload_host_state(dai_renderer *r) {
     FrameSlot &f = *r->frame;
@@ -332,18 +349,16 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (water_ready) vk_water_prepare(r, mirrored ? &mirror : nullptr);
     record_scene(r, draws, mirrored);
     vk_timing_mark(r, "scene");
-    if (r->side_view) {
-        vk_side_view_record(r);
-    } else {
-        record_picture(r);
-        record_finish(r);
-    }
+    bool developed = false;
+    if (r->side_view) vk_side_view_record(r);
+    else if ((developed = record_picture(r, draws.moving))) record_finish(r);
     if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
     count_statistics(r, draws, shadow_maps_drawn);
-    if (!r->side_view) r->have_frame = true;
+    if (!r->side_view) r->have_frame = developed;
+    if (!vk_picture_aside(r)) vk_motion_next(r);
     r->view2_active = 0;   // the host re-arms the second view every frame
     const char *missing = !water_ready ? "water" : !effects_ready ? "render effects" : !glass_ready ? "the picture behind glass"
                         : r->pipeline_missing ? "a pipeline" : nullptr;
@@ -353,10 +368,6 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         return DAI_ERR_STATE;
     }
     return DAI_OK;
-}
-
-extern "C" void dai_render_moment(dai_renderer *r, uint32_t number) {
-    if (r) r->moment = number;
 }
 
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {

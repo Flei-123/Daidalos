@@ -52,6 +52,11 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 lightning_bolt;      // x = brightness of the bolt itself, y = number that shapes it
     vec4 wet_spot[WET_SPOTS]; // xyz = middle, w = radius, 0 = no more of them
     vec4 wet_much[WET_SPOTS / 4];       // 0..1, one number per spot
+    mat4 seen_now;            // world to clip space for this frame and the last one, without the part of a
+    mat4 seen_before;         // pixel and the spot of the lens each has of its own
+    mat4 seen_earlier;        // a streak of rain ago
+    vec4 shutter;             // for what is drawn smeared: 1 / seconds since x = seen_before, z = seen_earlier;
+                              // y = seconds it is open, 0 = drawn as at one moment
 } F;
 
 // Every depth only pass has a number: the sun's cascades first, then the lamps,

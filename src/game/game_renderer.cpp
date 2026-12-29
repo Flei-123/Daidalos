@@ -5,12 +5,43 @@
 #include <chrono>
 
 namespace daigame {
+namespace {
+
+void apply_models() {
+    State &g = state();
+    prewarm_part_assets();
+    apply_materials(g.sync_changed);
+    apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
+    g.sync_changed = false;
+}
+
+// A hit stop has nothing between its ticks.
+float shown_part(float alpha) { return state().run.frozen ? 1.0f : alpha; }
+
+// Shake moves the picture only, never a node: the simulation does not see it.
+Camera shaken(const Camera &camera, float alpha) {
+    const dai_vec3 jolt = shake_offset(alpha);
+    Camera out = camera;
+    out.eye = dai_vec3{ camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z };
+    out.look = dai_vec3{ camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z };
+    return out;
+}
+
+void look_from(const Camera &camera) {
+    dai_renderer *r = state().renderer;
+    dai_render_camera(r, camera.eye, camera.look, camera_up(camera), camera.fov, camera.near_plane, camera.far_plane);
+    dai_render_lens_shift(r, 0, camera.shift);
+}
+
+}  // namespace
+
 bool open_renderer(std::string *error) {
     State &g = state();
     dai_render_desc desc{};
     desc.width = g.options.width ? g.options.width : (uint32_t)g.boot.width;
     desc.height = g.options.height ? g.options.height : (uint32_t)g.boot.height;
     desc.msaa = g.boot.msaa;
+    desc.fine_light = g.options.fine_light;
     char err[512] = { 0 };
     g.renderer = dai_render_create(&desc, err, sizeof(err));
     if (!g.renderer) {
@@ -39,13 +70,22 @@ void close_renderer() {
     g.renderer = nullptr;
 }
 
+void pass_over(const Camera &camera, float alpha) {
+    State &g = state();
+    if (!g.renderer) return;
+    alpha = shown_part(alpha);
+    apply_models();
+    look_from(shaken(camera, alpha));
+    remember_frame(things_to_draw(alpha), alpha);
+    dai_render_motion_begins(g.renderer);
+}
+
 bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
+    alpha = shown_part(alpha);
     auto mark = std::chrono::high_resolution_clock::now();
-    apply_materials(g.sync_changed);
-    apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
-    g.sync_changed = false;
+    apply_models();
     g.times.materials += since_ms(&mark);
     apply_lights(alpha);
     dress_screens();
@@ -54,25 +94,16 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_air(alpha);
     apply_scatters();
     g.times.lights += since_ms(&mark);
-    // Shake moves the picture only, never a node: the simulation does not see it.
-    const dai_vec3 jolt = shake_offset();
-    Camera shaken = camera;
-    shaken.eye = dai_vec3{ camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z };
-    shaken.look = dai_vec3{ camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z };
-    dai_render_camera(g.renderer, shaken.eye, shaken.look, camera_up(shaken),
-                      shaken.fov, shaken.near_plane, shaken.far_plane);
-    dai_render_lens_shift(g.renderer, 0, shaken.shift);
-    // A model asset draws several parts per entity.
-    g.instances.resize(std::max<size_t>(8192, dai_scene_count(g.scene) * 4));
-    hide_posed_nodes();
-    const uint32_t n = add_made_shapes(add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
-                                                            (uint32_t)g.instances.size(), alpha), alpha));
+    const Camera from = shaken(camera, alpha);
+    look_from(from);
+    const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
+    show_motion(n, alpha);
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
-    refresh_screens(shaken, alpha, n, still);
-    draw_particles(shaken, alpha);
+    refresh_screens(from, alpha, n, still);
+    draw_particles(from, alpha);
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
     dai_render_hold_light(g.renderer, g.run.paused);

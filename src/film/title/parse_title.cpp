@@ -13,6 +13,7 @@ struct Reading {
     Parsing &p;
     const Clock &clock;     // the title's: "end" and "%" are its own
     TitleStyle &style;
+    Speech &speech;
 };
 
 typedef std::map<std::string, std::string> Options;
@@ -62,6 +63,16 @@ bool align(Reading &r, const std::string &text, Align *out) {
     return true;
 }
 
+bool language(Reading &r, const std::string &text) {
+    r.speech.lang = text;
+    return text == "de" || text == "en" || r.p.fail("lang= is de or en");
+}
+
+bool caption(Reading &r, const std::string &text) {
+    r.speech.captioned = text != "off";
+    return text == "off" || text == "on" || r.p.fail("caption= is on or off");
+}
+
 typedef bool (*Option)(Reading &, const std::string &);
 
 const struct { const char *name; Option read; } OPTIONS[] = {
@@ -82,6 +93,11 @@ const struct { const char *name; Option read; } OPTIONS[] = {
     { "enter_time", [](Reading &r, const std::string &v) { return seconds(r, v, &r.style.enter_time); } },
     { "exit_time", [](Reading &r, const std::string &v) { return seconds(r, v, &r.style.exit_time); } },
     { "pace", [](Reading &r, const std::string &v) { return seconds(r, v, &r.style.pace); } },
+    { "by", [](Reading &r, const std::string &v) { r.speech.speaker = v; return true; } },
+    { "voice", [](Reading &r, const std::string &v) { r.speech.voice = v; return true; } },
+    { "volume", [](Reading &r, const std::string &v) { return number(r, v, 0, 4, &r.speech.volume); } },
+    { "lang", language },
+    { "caption", caption },
 };
 
 bool read_options(Reading &r, const Options &options) {
@@ -151,32 +167,38 @@ std::vector<std::string> rows_of(const std::string &text) {
 }  // namespace
 
 bool statement_say(Parsing &p, const Line &line) {
-    const char *const usage = "say <start> <end> [style= size= x= y= align= ...] <text> (docs/FILM.md)";
+    const char *const usage = "say <start> <end> [by= voice= style= size= x= y= align= ...] <text> (docs/FILM.md)";
     std::string text = line.rest;
     Title title;
-    title.line = line.number;
+    Speech speech;
+    title.line = speech.line = line.number;
     const Clock block = p.block_clock();
     if (!p.time(take_word(&text), block, &title.start) || !p.time(take_word(&text), block, &title.end)) return false;
     Options options;
     if (!merged_options(p, leading_options(&text), &options)) return false;
-    if (text.empty() || title.end <= title.start) return p.fail(usage);
     Clock own = block;
     own.length = title.end - title.start;
-    Reading reading{ p, own, title.style };
+    Reading reading{ p, own, title.style, speech };
+    if (own.length <= 0) return p.fail(usage);
     if (!read_options(reading, options)) return false;
-    title.start += p.block_start();
-    title.end += p.block_start();
+    if (text.empty() && speech.voice.empty()) return p.fail(usage);
+    title.start = speech.start = title.start + p.block_start();
+    title.end = speech.end = title.end + p.block_start();
     title.rows = rows_of(text);
-    p.film->titles.push_back(std::move(title));
+    speech.text = text;
+    speech.captioned = speech.captioned && !text.empty();
+    if (speech.captioned) p.film->titles.push_back(std::move(title));
+    if (!speech.speaker.empty() || !speech.voice.empty()) p.film->speeches.push_back(std::move(speech));
     return true;
 }
 
 bool statement_style(Parsing &p, const Line &line) {
     if (line.words.size() != 1) return p.fail("style <name> option=value ...");
     TitleStyle scratch;
+    Speech unspoken;
     Clock own = p.block_clock();
     own.length = 1;     // only to find mistakes here; "end" means each title's own later
-    Reading reading{ p, own, scratch };
+    Reading reading{ p, own, scratch, unspoken };
     if (!read_options(reading, line.options)) return false;
     Options &style = p.styles[line.words[0]];
     for (const auto &option : line.options) style[option.first] = option.second;

@@ -43,6 +43,13 @@ void carry_on_water(dai_node n, const daifloat::Hull &hull, const daifloat::Wate
         found = g.run.floating.emplace(n, fresh).first;
     }
     daifloat::Floating &it = found->second;
+    // Scripts and films steer the hull across the water; how it rides up and down is the water's.
+    dai_vec3 now{};
+    dai_quat turned{};
+    if (live_transform(n, &now, &turned)) {
+        it.position.x = now.x;
+        it.position.z = now.z;
+    }
     dai_quat rotation{};
     daifloat::advance(it, hull, water, dt, &rotation);
     live_set_transform(n, &it.position, &rotation);
@@ -52,7 +59,9 @@ void carry_on_water(dai_node n, const daifloat::Hull &hull, const daifloat::Wate
 
 void update_floats(double dt) {
     State &g = state();
-    const daifloat::Water water = [](float x, float z, float *y) { return water_height(x, z, y); };
+    float height = 0;
+    // which water a body belongs to depends on how high it is: a room or the sea
+    const daifloat::Water water = [&height](float x, float z, float *y) { return water_surface_at({ x, height, z }, y); };
     for (dai_node n : all_nodes(g.doc)) {
         const dai_node_desc *r = dai_doc_peek(g.doc, n);
         if (!r || !r->float_enabled) continue;
@@ -61,6 +70,9 @@ void update_floats(double dt) {
         dai_body_info info{};
         if (!body || !dai_body_get_info(g.world, body, &info)) continue;
         const daifloat::Hull hull = hull_of(*r, info.half_extent);
+        dai_vec3 at{};
+        if (!live_transform(n, &at, nullptr)) continue;
+        height = at.y;
         if (info.motion == DAI_DYNAMIC) push(hull, body, water, (float)dt);
         else carry_on_water(n, hull, water, (float)dt);
     }

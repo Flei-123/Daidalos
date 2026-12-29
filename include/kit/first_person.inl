@@ -21,7 +21,7 @@ R"JS(
     // Answers {yaw, pitch, height}.
     kit.firstPerson = function (n, opts) {
         var o = kit.options(opts, { camera: null, speed: 3.2, run: 1.7, sneak: 0.45, jump: 0, eyes: 1.1, duck: 0.4,
-                                    sensitivity: 0.0025, maxPitch: 1.4, steps: "" });
+                                    sensitivity: 0.0025, maxPitch: 1.4, steps: "", dive: null });
         var me = heads[+n] || (heads[+n] = { yaw: heading(n), pitch: 0, height: o.eyes });
         o.sensitivity *= kit.setting("mouse", 1);
         // a sequence turns the player with its picture (kit.cutscene.update)
@@ -34,8 +34,11 @@ R"JS(
         me.yaw += physics.groundTurn(n) - input.mouseDX() * o.sensitivity;
         me.pitch = kit.clamp(me.pitch - input.mouseDY() * o.sensitivity, -o.maxPitch, o.maxPitch);
         var held = kit.carried(n);
-        o.low = !held && (input.key("c") || low(n, o.eyes));
+        // in water C dives instead
+        o.low = !held && !kit.afloat(n, o.eyes) && (input.key("c") || low(n, o.eyes));
         o.facing = me.yaw;
+        o.pitch = me.pitch;
+        o.head = me.height;
         if (!held) kit.stride(n, o);
         var want = o.low ? o.duck : o.eyes, step = (o.eyes - o.duck) * state.dt / DUCK_SECONDS;
         me.height += kit.clamp(want - me.height, -step, step);

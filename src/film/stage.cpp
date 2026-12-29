@@ -1,6 +1,7 @@
 #include "stage.hpp"
 
 #include "moment.hpp"
+#include "speech.hpp"
 
 #include "dai_effects.h"
 #include "dai_environment.h"
@@ -15,6 +16,8 @@ namespace daifilm {
 static const float HALF_AS_LOUD_AT = 8.0f;
 // Seconds a touch may ring on into the shots after its own.
 static const double RINGS_ON = 4.0;
+// Of a tick: closer than that is the same moment.
+static const double EPSILON = 1e-5;
 namespace {
 
 double tick_length() {
@@ -51,15 +54,18 @@ bool Stage::start_take(const Shot &shot, std::string *error) {
     scene_camera_ = shot.footage ? daigame::Camera{} : daigame::game_camera();
     shot_ = &shot;
     ticks_ = 0;
+    kept_ = false;
+    between_ = 1;
     trail_.clear();
-    return !follows() || start_following(shot, error);
+    daigame::watch(watched_nodes(shot, bindings_));
+    if (!probing_) director_.forget();
+    return (!follows() && !direction::Director::directs(shot)) || start_probed(shot, error);
 }
 
 bool Stage::follows() const { return !camera_word(bindings_, "follow", 0).empty(); }
 
-// The take is run once to its middle to learn where a standing camera has to
-// be, then loaded again. Deterministic, so the second run is the first.
-bool Stage::start_following(const Shot &shot, std::string *error) {
+bool Stage::check_following(const Shot &shot, std::string *error) const {
+    if (!follows()) return true;
     const std::string name = camera_word(bindings_, "follow", 0);
     float at[3];
     if (!node_place(name, at)) {
@@ -72,50 +78,79 @@ bool Stage::start_following(const Shot &shot, std::string *error) {
         *error = "shot '" + shot.name + "': cam.move is chase, low, flyby or impact, not '" + move + "'";
         return false;
     }
+    return true;
+}
+
+// The take is run once to its middle to learn where a camera has to be, then
+// loaded again. Deterministic, so the second run is the first.
+bool Stage::start_probed(const Shot &shot, std::string *error) {
+    if (!check_following(shot, error)) return false;
     if (probing_) return true;
     probing_ = true;
-    probe(shot, name);
-    const bool again = start_take(shot, error);
+    const bool again = probe(shot, error) && start_take(shot, error);
     probing_ = false;
+    if (again) director_.light();
     return again;
 }
 
-// Runs the take to its middle and keeps where the node is there.
-void Stage::probe(const Shot &shot, const std::string &name) {
+bool Stage::probe(const Shot &shot, std::string *error) {
     const Unseen unseen;
-    float at[3] = { 0, 0, 0 };
-    const long middle = (long)std::floor(simulated((shot.end - shot.start) * 0.5) / tick_length() + 1e-6);
+    const double half = (shot.end - shot.start) * 0.5;
+    const long middle = (long)std::floor(simulated(half) / tick_length() + 1e-6);
     while (ticks_ < middle) {
         tick();
         sample_trail(daigame::take_heard());
     }
-    node_place(name, at);
-    anchor_ = { at[0], at[1], at[2] };
-    anchor_heading_ = trail_.heading();
+    if (follows()) {
+        float at[3] = { 0, 0, 0 };
+        node_place(camera_word(bindings_, "follow", 0), at);
+        anchor_ = { at[0], at[1], at[2] };
+        anchor_heading_ = trail_.heading();
+    }
+    if (!direction::Director::directs(shot)) return true;
+    apply(half);
+    if (director_.solve(shot, film_, scene_camera_.eye, error)) return true;
+    *error = "shot '" + shot.name + "': " + *error;
+    return false;
+}
+
+// The way the followed node travels, level and of length 1.
+dai_vec3 Stage::heading() const {
+    if (between_ >= 1) return trail_.heading();
+    const dai_vec3 &a = heading_before_, &b = heading_after_;
+    const dai_vec3 way{ a.x + (b.x - a.x) * between_, a.y + (b.y - a.y) * between_, a.z + (b.z - a.z) * between_ };
+    const float length = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z);
+    return length > 1e-3f ? dai_vec3{ way.x / length, way.y / length, way.z / length } : b;
 }
 
 Follow Stage::follow_at(double local) const {
     Follow f;
     float at[3] = { 0, 0, 0 };
-    node_place(camera_word(bindings_, "follow", local), at);
+    shown_place(camera_word(bindings_, "follow", local), at);
     f.subject = { at[0], at[1], at[2] };
     f.anchor = anchor_;
     const Move none = Move::CHASE;
     Move move = none;
     move_named(camera_word(bindings_, "move", local), &move);
     // a standing camera is set up once; a moving one turns with the node
-    f.heading = move == Move::FLYBY || move == Move::IMPACT ? anchor_heading_ : trail_.heading();
+    f.heading = move == Move::FLYBY || move == Move::IMPACT ? anchor_heading_ : heading();
     f.jolt = trail_.jolt(simulated(local));
     for (const std::string &name : comma_names(camera_word(bindings_, "frame", local)))
-        if (node_place(name, at)) f.others.push_back({ at[0], at[1], at[2] });
+        if (shown_place(name, at)) f.others.push_back({ at[0], at[1], at[2] });
     return f;
 }
 
 View Stage::view_at(double local) const {
     const float aspect = (float)film_.width / (float)film_.height;
-    if (!follows()) return film_view(bindings_, local, scene_camera_, node_place, nullptr, aspect);
-    const Follow follow = follow_at(local);
-    return film_view(bindings_, local, scene_camera_, node_place, &follow, aspect);
+    // a framed shot starts from the director's camera; cam.* lines still have the last word
+    const daigame::Camera base = director_.frames() ? director_.camera(local) : scene_camera_;
+    const Follow follow = follows() ? follow_at(local) : Follow();
+    View view = film_view(bindings_, local, base, shown_place, follows() ? &follow : nullptr, aspect);
+    if (director_.frames() && !view.focus_named) {
+        view.focus = director_.focus(view.camera);
+        view.focus_named = true;
+    }
+    return view;
 }
 
 void Stage::sample_trail(const std::vector<daigame::Heard> &heard) {
@@ -139,28 +174,55 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
         out->effects = effects_text(shot, local, out->view);
         return true;
     }
-    const double length = tick_length();
-    const auto ticks_at = [&](double seconds) { return (long)std::floor(seconds / length + 1e-6); };
-    const bool other = shot_ != &shot;
-    if (other || ticks_at(std::max(0.0, shot.warmup + local * shot.speed)) < ticks_)
+    const double tick = std::max(0.0, shot.warmup + local * shot.speed) / tick_length();
+    if (shot_ != &shot || tick < ticks_ - (kept_ ? 1 : 0) - EPSILON)
         if (!start_take(shot, error)) return false;
-    const long wanted = ticks_at(simulated(local));
-    while (ticks_ < wanted) {
-        tick();
-        sample_trail(daigame::take_heard());
-    }
+    run_to(tick);
     apply(local);
-    daigame::set_moment(simulated(local) - ticks_ * length);
+    director_.follow();
+    out->between = between_;
     out->view = view_at(local);
     out->effects = effects_text(shot, local, out->view);
     return true;
 }
 
+double Stage::local_at(long tick) const {
+    return std::max(0.0, (tick * tick_length() - shot_->warmup) / shot_->speed);
+}
+
 // Tracks are written before each tick, as playing would do it.
 void Stage::tick() {
-    apply(std::max(0.0, (ticks_ * tick_length() - shot_->warmup) / shot_->speed));
+    stand_at_tick();
     daigame::step();
     ++ticks_;
+}
+
+void Stage::stand_at_tick() {
+    between_ = 1;
+    daigame::show_between(1);
+    apply(local_at(ticks_));
+}
+
+void Stage::keep() {
+    stand_at_tick();
+    daigame::keep_tick();
+    heading_before_ = heading_after_;
+    heading_after_ = trail_.heading();
+    kept_ = true;
+}
+
+// Stops at the first tick that is not before `tick`: with the one before it, the two the
+// moment lies between.
+void Stage::run_to(double tick_wanted) {
+    const long wanted = (long)std::ceil(tick_wanted - EPSILON);
+    if (!kept_) keep();
+    while (ticks_ < wanted) {
+        tick();
+        sample_trail(daigame::take_heard());
+        if (ticks_ >= wanted - 1) keep();
+    }
+    between_ = ticks_ > 0 ? (float)std::min(std::max(tick_wanted - (ticks_ - 1), 0.0), 1.0) : 1.0f;
+    daigame::show_between(between_);
 }
 
 bool Stage::listen(const Shot &shot, std::vector<Sound> *out, std::string *error) {
@@ -204,9 +266,10 @@ bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std
 
 bool Stage::check_names(std::string *error, Span span) {
     const Unseen unseen;
+    SpeakerSearch speakers(film_);
     for (const Shot &shot : film_.shots) {
         if (!span.meets(shot)) continue;
-        if (!start_take(shot, error)) return false;
+        if (!start_take(shot, error) || !speakers.look_in(shot, error)) return false;
         std::vector<std::string> texts{ effects_text(shot, 0, View{}) };
         for (const Binding &b : bindings_) {
             if (b.kind == TargetKind::CLIP) {
@@ -237,7 +300,7 @@ bool Stage::check_names(std::string *error, Span span) {
             }
     }
     shot_ = nullptr;
-    return true;
+    return speakers.found_all(error);
 }
 
 }  // namespace daifilm

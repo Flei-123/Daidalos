@@ -263,18 +263,23 @@ int main(int argc, char **argv) {
               "[3b] two different frame_index values gave the SAME picture - the "
               "counter is not reaching the shader, so the grain is frozen");
 
-        // And it has to actually be noise: count how many pixels differ
-        // between two frame indices. A handful would mean the hash is nearly
-        // constant.
-        int diff = 0;
-        for (size_t i = 0; i < a.px.size(); i += 4)
-            if (a.px[i] != b.px[i]) ++diff;
-        double frac = (double)diff / (a.px.size() / 4);
-        std::printf("  grain: %.1f%% of pixels differ between frame 7 and frame 99\n",
-                    frac * 100.0);
-        CHECK(frac > 0.5,
-              "[3c] only %.1f%% of pixels changed between two frame indices - "
-              "that is not film grain", frac * 100.0);
+        // And it has to actually be noise: count how many of the pixels that show
+        // something differ between two frame indices. A handful would mean the hash
+        // is nearly constant. Black stays black: there is no grain without light.
+        const Frame bare = (fx.grain = 0, dai_render_postfx(r, &fx), dai_render_frame(r, &inst, 1), grab(r));
+        int lit = 0, diff = 0, black = 0, dirty = 0;
+        for (size_t i = 0; i < a.px.size(); i += 4) {
+            const bool nothing = bare.px[i] == 0;
+            black += nothing;
+            dirty += nothing && a.px[i] != 0;
+            lit += bare.px[i] > 20 && bare.px[i] < 235;
+            diff += bare.px[i] > 20 && bare.px[i] < 235 && a.px[i] != b.px[i];
+        }
+        std::printf("  grain: %d of %d lit pixels differ between frame 7 and frame 99\n", diff, lit);
+        CHECK(lit > 100 && diff > lit * 0.5,
+              "[3c] only %d of %d lit pixels changed between two frame indices - "
+              "that is not film grain", diff, lit);
+        CHECK(black > 100 && dirty == 0, "[3d] %d of %d black pixels have grain", dirty, black);
     }
 
     // ---------------------------------------------------------------- [4]
@@ -476,6 +481,18 @@ int main(int argc, char **argv) {
         CHECK(green[1] > none[1] && green[0] < none[0], "[8g] a tint below 0 is green: %d %d", none[1], green[1]);
         CHECK(flat.at(2, 2)[0] >= 127 && flat.at(320, 180)[0] <= 128, "[8e] contrast -1 is middle grey: %d %d",
               flat.at(2, 2)[0], flat.at(320, 180)[0]);
+        const auto redder_by = [&](float shade) {
+            dai_render_instance grey = inst;
+            grey.color = dai_vec3{ shade, shade, shade };
+            dai_postfx fx = base_fx();
+            fx.split_tone = 1;
+            dai_render_postfx(r, &fx);
+            dai_render_frame(r, &grey, 1);
+            const Frame frame = grab(r);
+            return frame.at(320, 180)[0] - frame.at(320, 180)[2];
+        };
+        const int light = redder_by(0.9f), dark = redder_by(0.03f);
+        CHECK(light > 10 && dark < -3, "[8h] a split tone is orange in the light and teal in the dark: %d %d", light, dark);
         dai_render_postfx(r, nullptr);
     }
 

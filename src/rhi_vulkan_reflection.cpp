@@ -72,7 +72,14 @@ struct dai_reflection {
 
 namespace {
 
-float scale_of(const dai_renderer *r) { return r->quality >= DAI_QUALITY_ULTRA ? 1.0f : 0.5f; }
+// Waves of a sea break the mirrored picture up far more than the ripples of a lake,
+// so a coarser one costs less and looks the same.
+const float SEA_MIRROR_SCALE = 0.35f;
+
+float scale_of(const dai_renderer *r) {
+    if (r->quality >= DAI_QUALITY_ULTRA) return 1.0f;
+    return vk_sea_active(r) ? SEA_MIRROR_SCALE : 0.5f;
+}
 
 bool make_target(dai_renderer *r, Image *out, VkFormat format, VkSampleCountFlagBits samples, VkImageUsageFlags usage) {
     const bool depth = format == VK_FORMAT_D32_SFLOAT;
@@ -164,14 +171,15 @@ bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out) 
     Mat4 mirror = mat_identity();
     mirror.m[5] = -1.0f;
     mirror.m[13] = 2.0f * level;
-    out->view = mat_mul(mat_look_at(r->eye, r->target, r->up), mirror);
-    Mat4 proj = vk_camera_projection(r, aspect);
-    frame_water(&proj, mat_look_at(r->eye, r->target, r->up));
+    const Viewpoint camera = vk_viewpoint(r, aspect);
+    out->view = mat_mul(camera.view, mirror);
+    Mat4 proj = camera.proj;
+    frame_water(&proj, camera.view);
     out->ray_viewproj = mat_mul(proj, out->view);
     clip_below(&proj, out->view, level);
     out->viewproj = mat_mul(proj, out->view);
     out->lines = scale_of(r);
-    out->eye[0] = r->eye[0]; out->eye[1] = 2.0f * level - r->eye[1]; out->eye[2] = r->eye[2];
+    out->eye[0] = camera.eye[0]; out->eye[1] = 2.0f * level - camera.eye[1]; out->eye[2] = camera.eye[2];
     return true;
 }
 

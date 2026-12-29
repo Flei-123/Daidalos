@@ -18,4 +18,7 @@ layout(set = 1, binding = 4) uniform Water {
     // read by a sea only (include/sea.glsl), see SeaValues in src/rhi_vulkan_sea.hpp
     vec4 sea;         // height of its waves, 0..1 how easily they foam, 1 / depth that calms them, share of the mirror
     vec4 sea_tile[3]; // cosine and sine of its turn, 1 / metres, points per metre
+    vec4 room_count;  // x = rooms, where this water is not (include/water_rooms.glsl)
+    vec4 room_lo[16];
+    vec4 room_hi[16];
 } W;

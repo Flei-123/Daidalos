@@ -168,6 +168,7 @@ VkImage vk_post_record(dai_renderer *r) {
     c.p3[2] = fx.contrast;
     c.p3[3] = fx.saturation;
     white_balance(fx.warmth, fx.tint, c.p4);
+    c.p4[3] = fx.split_tone;
 
     FullscreenPass pass;
     pass.target = r->post_rt_view;

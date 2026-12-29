@@ -3,6 +3,7 @@
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
+#include "cull/occlusion.hpp"
 #include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_morphs.hpp"
@@ -116,6 +117,9 @@ struct FrameUBO {
     float lightning_bolt[4];
     float wet_spot[DAI_WET_SPOTS][4];
     float wet_much[DAI_WET_SPOTS / 4][4];
+    Mat4  seen_now, seen_before;    // of this frame and the last, for motion blur (rhi_vulkan_motion.cpp)
+    Mat4  seen_earlier;
+    float shutter[4];
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -201,6 +205,9 @@ struct MeshEntry {
     // Largest |x|, |y|, |z| over the vertices: culling and LOD selection must
     // not assume a mesh fits the unit cube the built in shapes happen to fit.
     float    extent[3] = { 1, 1, 1 };
+    // Its surface is that of this box: it may hide what is behind it (src/cull/).
+    bool     solid_box = false;
+    dai_vec3 box_lo{}, box_hi{};
     // Coarser levels of this mesh (their own slots), finest first.
     uint32_t lod_count = 0;
     uint32_t lod_mesh[DAI_MAX_LOD_LEVELS - 1] = {};
@@ -224,6 +231,33 @@ struct Image {
 struct LitPicture {
     VkImageView scene = VK_NULL_HANDLE;
     VkImageView bloom = VK_NULL_HANDLE;
+    bool gathered = false;      // the scene is a sum, see shaders/gather.frag
+};
+
+// The next frame's place among those that make one picture, see dai_render_gather().
+struct Gather {
+    uint32_t index = 0, count = 1;
+    bool last() const { return index + 1 >= count; }
+};
+
+// Where a view is drawn from.
+struct Viewpoint {
+    float eye[3];
+    Mat4 view, proj;
+};
+
+// For motion blur: what the host says about the next frame, and where the last ones looked from.
+struct Motion {
+    struct Look {
+        float ago;                              // seconds
+        Mat4 seen;                              // world to clip space
+    };
+    std::vector<dai_render_instance> earlier;   // its things as they stood then, empty = nothing is known
+    float seconds = 0.0f, share = -1.0f;        // see dai_render_motion()
+    std::vector<Look> path;                     // of the shot, the oldest first, as far back as a streak of rain
+    Mat4 seen;
+    float eye[3] = {};
+    bool known = false;
 };
 
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
@@ -309,6 +343,7 @@ struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
 struct dai_side_pass;       // src/rhi_vulkan_side_view.cpp
 struct dai_glass_pass;      // src/rhi_vulkan_glass.cpp
 struct dai_decal_pass;     // src/rhi_vulkan_decals.cpp
+struct dai_readbacks;      // src/rhi_vulkan_readback.cpp
 
 // What set 2 shows while no rays are drawn (rhi_vulkan_rays.cpp).
 struct NoRays {
@@ -341,6 +376,7 @@ struct dai_renderer {
     // With msaa == 1 the _ms images stay empty.
     Image hdr, hdr_ms, color_rt, color_ms, depth;
     VkFormat hdr_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+    VkFormat sum_format = VK_FORMAT_R16G16B16A16_SFLOAT;    // of a gathered picture
 
     VkDescriptorSetLayout output_dsl = VK_NULL_HANDLE;
     VkDescriptorPool output_pool = VK_NULL_HANDLE;
@@ -364,7 +400,8 @@ struct dai_renderer {
     VkSampler depth_sampler = VK_NULL_HANDLE;   // reads the same maps
     uint32_t cascades = DAI_SHADOW_CASCADES;
 
-    GpuBuffer vbo, ibo, readback;
+    GpuBuffer vbo, ibo;
+    dai_readbacks *readbacks = nullptr;         // made by the first picture that is read back
     std::vector<PendingUpload> uploads;
     // What vbo and ibo hold: nothing can read graphics memory.
     std::vector<dai_vertex> vertices;
@@ -438,12 +475,16 @@ struct dai_renderer {
     std::vector<dai_light> light_list;   // the same lights as the host gave them
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
+    int occlusion = 1;
+    uint32_t last_hidden = 0;
+    daicull::Occlusion hiding;          // kept for its memory
     float    lod_bias = 1.0f;
     int      quality = DAI_QUALITY_MEDIUM;
     dai_terrain *terrain = nullptr;
     dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
+    struct dai_underwater *underwater = nullptr;
     dai_sea *sea = nullptr;
     dai_ground_look ground_look{};
     bool water_on = false;
@@ -451,7 +492,8 @@ struct dai_renderer {
 
     dai_effects effects{};              // as the host asked for them
     dai_effects active{};               // this frame's, without AUTO
-    uint32_t moment = 0;                // see dai_render_moment()
+    Gather gather;
+    Motion motion;
     dai_scene_effects *scene_effects = nullptr;
 
     double timestamp_ms = 0.0;                 // milliseconds per tick
@@ -577,8 +619,16 @@ void vk_ui_draw(dai_renderer *r, ScenePipeline *pipe, VkExtent2D area, VkExtent2
 // `alone`: for a pass without depth and without multisampling.
 ScenePipeline *vk_create_ui_pipeline(dai_renderer *r, bool alone);
 void vk_output_destroy(dai_renderer *r);
-// The first view's camera, for culling and for the frame's uniforms.
-Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
+// The first view's camera as this frame draws it: one of several frames of a picture
+// stands a little beside r->eye. What must not change between them, such as levels of
+// detail and shadow maps, goes by r->eye.
+Viewpoint vk_viewpoint(const dai_renderer *r, float aspect);
+// Without what moves the camera for one frame of many.
+Viewpoint vk_resting_viewpoint(const dai_renderer *r);
+// rhi_vulkan_occlusion.cpp: takes out of `visible` what is wholly behind walls or hills.
+void vk_hide_occluded(dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *visible);
+// rhi_vulkan_terrain.cpp: the ground, lowered, as an occluder.
+void vk_terrain_occluders(const dai_renderer *r, daicull::Occlusion *into);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.
@@ -660,6 +710,7 @@ void vk_sight_destroy(dai_renderer *r, SightQueries *s);
 
 // ---- bounds (src/rhi_vulkan_lod.cpp) --------------------------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
+void  vk_mesh_solid(MeshEntry *e, const dai_vertex *verts, const uint32_t *indices);
 // World space radius of the sphere around the instance's origin that holds it.
 float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
 

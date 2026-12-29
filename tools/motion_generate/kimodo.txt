@@ -1,0 +1,179 @@
+# name|seconds|loop|english words|german words|prompt for Kimodo (seed 1 unless rerolled)
+walk_tired|6|1|walk tired exhausted slow|gehen müde erschöpft langsam schlurfen|A person walks forward very tired, shoulders slumped, dragging their feet.
+walk_drunk|7|1|walk drunk stagger|gehen betrunken torkeln schwanken|A drunk person staggers forward, swaying from side to side.
+walk_old|7|1|walk old elderly slow hunched|gehen alt greis gebückt langsam|An old person walks forward slowly with a hunched back and small steps.
+walk_limp_left|6|1|walk limp injured leg hurt|gehen humpeln verletzt bein hinken|A person limps forward with an injured left leg.
+walk_limp_right|6|1|walk limp injured leg hurt|gehen humpeln verletzt bein hinken|A person limps forward with an injured right leg.
+walk_heavy_load|6|1|walk carry heavy load box arms|gehen tragen schwer kiste last schleppen|A person walks forward slowly carrying a very heavy box in both arms.
+walk_heavy_shoulder|6|1|walk carry sack shoulder heavy|gehen tragen sack schulter schwer|A person walks forward carrying a heavy sack on their right shoulder.
+walk_carry_bucket|6|1|walk carry bucket one hand|gehen tragen eimer koffer hand|A person walks forward carrying a heavy bucket in the right hand.
+walk_back|5|1|walk backwards back retreat|gehen rückwärts zurück weichen|A person walks backwards at a steady pace.
+walk_back_scared|5|1|walk backwards scared retreat afraid|rückwärts gehen ängstlich zurückweichen|A frightened person backs away slowly, looking ahead with hands raised.
+walk_side_left|5|1|walk sideways strafe left|seitwärts gehen links seitlich|A person side steps to the left while facing forward.
+walk_side_right|5|1|walk sideways strafe right|seitwärts gehen rechts seitlich|A person side steps to the right while facing forward.
+walk_sneak|6|1|sneak creep tiptoe quiet stealth|schleichen leise zehenspitzen heimlich|A person sneaks forward quietly on tiptoes, crouched.
+walk_crouched|5|1|crouch walk low duck|geduckt gehen ducken hocke|A person walks forward crouched low.
+walk_proud|5|1|walk proud confident strut|gehen stolz selbstbewusst stolzieren|A person walks forward proudly with the chest out and head high.
+walk_angry|5|1|walk angry stomp furious|gehen wütend stampfen zornig|An angry person stomps forward with clenched fists.
+walk_sad|6|1|walk sad head down|gehen traurig kopf hängen niedergeschlagen|A sad person walks forward slowly with their head down.
+walk_happy|5|1|walk happy cheerful bouncy|gehen fröhlich glücklich beschwingt|A happy person walks forward with a bouncy, cheerful step.
+walk_scared|6|1|walk scared nervous cautious look around|gehen ängstlich vorsichtig umsehen nervös|A scared person walks forward cautiously, looking around nervously.
+walk_cold|6|1|walk cold freezing shiver|gehen kalt frieren zittern|A freezing person walks forward hugging themselves against the cold.
+walk_wind|6|1|walk strong wind storm lean|gehen wind sturm gegenwind stemmen|A person walks forward against a very strong wind, leaning forward.
+walk_dark|7|1|walk dark feel way hands out blind|gehen dunkel tasten hände vorsichtig blind|A person walks slowly in the dark with their arms stretched out, feeling the way.
+walk_in_water|6|1|wade walk water deep|waten wasser tief|A person wades slowly through waist deep water.
+walk_brisk|4|1|walk brisk fast hurry|gehen schnell eilig zügig|A person walks forward quickly in a hurry.
+walk_hands_pockets|5|1|stroll walk relaxed pockets|schlendern gehen entspannt hosentaschen bummeln|A person strolls casually with their hands in their pockets.
+walk_look_back|6|0|walk look over shoulder|gehen umdrehen schulter zurückschauen|A person walks forward and nervously looks back over their shoulder.
+run_scared|5|1|run flee scared panic|rennen fliehen panik angst weglaufen|A person runs away in panic, flailing their arms.
+run_tired|5|1|run tired exhausted|laufen müde erschöpft rennen|An exhausted person jogs forward heavily.
+run_back|4|1|run backwards|rückwärts laufen rennen|A person jogs backwards.
+run_injured|5|1|run injured holding side|laufen verletzt rennen humpeln|An injured person runs clumsily while holding their side.
+turn_left|3|0|turn around left 90|drehen links abbiegen wenden|A person standing still turns 90 degrees to the left on the spot.
+turn_right|3|0|turn around right 90|drehen rechts abbiegen wenden|A person standing still turns 90 degrees to the right on the spot.
+turn_around|4|0|turn around 180 look behind|umdrehen kehrtwende wenden|A person standing still turns around to face the opposite direction.
+stairs_up|5|0|stairs climb up walk steps|treppe hochgehen aufwärts stufen steigen|A person walks up a flight of stairs.
+stairs_down|5|0|stairs walk down steps|treppe runtergehen abwärts stufen|A person walks down a flight of stairs.
+stand_relaxed|6|1|stand idle relaxed wait|stehen warten entspannt ruhig|A person stands still in a relaxed pose, shifting weight slightly.
+stand_weight_shift|7|1|stand wait impatient shift weight|stehen warten ungeduldig gewicht verlagern|A person waits impatiently, shifting weight from foot to foot.
+stand_look_around|7|1|stand look around search|stehen umsehen umschauen suchen|A person stands and looks around, left and right.
+stand_arms_crossed|6|1|stand arms crossed folded|stehen arme verschränkt|A person stands with their arms crossed.
+stand_hands_hips|6|1|stand hands on hips|stehen hände hüften|A person stands with both hands on their hips.
+stand_nervous|7|1|stand nervous fidget anxious|stehen nervös unruhig zappeln ängstlich|A nervous person stands and fidgets with their hands, glancing around.
+stand_tired|7|1|stand tired yawn stretch|stehen müde gähnen strecken|A tired person yawns and stretches their arms.
+stand_cold|6|1|stand cold shiver rub hands|stehen frieren zittern kalt hände reiben|A freezing person stands shivering and rubbing their hands together.
+stand_guard|6|1|stand guard attention straight|wache stehen stramm aufrecht|A guard stands at attention, very straight.
+stand_lean_wall|6|1|lean against wall relaxed|anlehnen wand lehnen|A person leans back casually against a wall.
+stand_check_watch|4|0|check watch time wrist|uhr schauen zeit armbanduhr|A person lifts their left wrist and checks their watch.
+stand_scratch_head|4|0|scratch head confused think|kopf kratzen verwirrt überlegen ratlos|A confused person scratches their head.
+stand_think|5|0|think chin ponder|nachdenken grübeln kinn überlegen|A person thinks, stroking their chin.
+talk_hands|8|1|talk explain gesture hands conversation|reden sprechen erklären hände gestikulieren gespräch|A person stands and talks, gesturing expressively with both hands.
+talk_calm|8|1|talk calm conversation|reden ruhig unterhalten sprechen|A person stands and talks calmly with small hand gestures.
+talk_excited|7|1|talk excited enthusiastic|reden aufgeregt begeistert erzählen|A person tells a story excitedly with big arm movements.
+argue|7|1|argue quarrel angry shout|streiten zanken schimpfen anschreien wütend|A person argues angrily, pointing and waving their arms.
+explain_point_map|6|0|explain show table map|erklären zeigen tisch karte|A person explains something on a table in front of them, pointing at it.
+listen_nod|6|1|listen nod agree|zuhören nicken zustimmen|A person stands listening and nods several times.
+point_forward|3|0|point forward there look|zeigen deuten vorne dort|A person points straight ahead with the right arm.
+point_up|3|0|point up sky above|zeigen oben himmel hinauf|A person points up at the sky.
+point_down|3|0|point down floor ground|zeigen boden unten|A person points down at something on the floor.
+point_side|3|0|point side direction way|zeigen seite richtung weg|A person points to the left to show the way.
+wave_hello|3|0|wave hello greet hand|winken hallo grüßen hand|A person waves hello with the right hand.
+wave_both|4|0|wave both arms help signal|winken beide arme hilfe signal rufen|A person waves both arms above their head to signal for help.
+beckon|3|0|beckon come here|herwinken komm her locken|A person beckons someone to come closer.
+stop_gesture|3|0|stop halt hand raised|halt stopp hand heben abwehren|A person holds out their hand to signal stop.
+nod_yes|3|0|nod yes agree head|nicken ja zustimmen kopf|A person nods their head yes.
+shake_no|3|0|shake head no disagree|kopf schütteln nein ablehnen|A person shakes their head no.
+shrug|3|0|shrug dont know shoulders|zucken achselzucken weiß nicht schultern|A person shrugs their shoulders.
+facepalm|3|0|facepalm annoyed face hand|hand gesicht genervt oh nein|A person puts their hand on their face in exasperation.
+clap|4|1|clap applaud|klatschen applaus beifall|A person claps their hands.
+cheer|4|0|cheer celebrate victory jump arms|jubeln freuen feiern sieg|A person cheers and pumps their fists in the air in celebration.
+bow|4|0|bow greet respect|verbeugen verneigen gruß|A person bows politely.
+salute|3|0|salute military|salutieren gruß militär|A person salutes.
+handshake|4|0|shake hands greet|hand schütteln geben begrüßen|A person reaches forward and shakes hands.
+hug|4|0|hug embrace|umarmen drücken|A person steps forward and hugs someone.
+phone_call|8|1|phone talk call mobile ear|telefonieren handy anruf ohr|A person talks on a phone held to their right ear.
+phone_look|6|1|phone look type screen mobile|handy schauen tippen bildschirm smartphone|A person looks at a phone in their hands and types on it.
+radio_talk|6|0|radio walkie talkie speak|funkgerät funken sprechen|A person raises a walkie talkie to their mouth and speaks into it.
+scared_recoil|3|0|startle scared recoil jump back|erschrecken zurückzucken angst zusammenfahren|A person is suddenly startled and jumps back.
+scared_cower|5|0|cower hide head afraid|kauern angst ducken schützen|A terrified person cowers and covers their head with their arms.
+scared_freeze|6|1|frozen fear tremble|angst erstarrt zittern furcht|A terrified person stands frozen and trembling.
+scared_scream|4|0|scream terror hands face|schreien entsetzen schrei|A person screams in terror, hands raised to their face.
+sad_cry|6|1|cry sob weep grief|weinen schluchzen trauer|A person stands crying, wiping tears from their eyes.
+sad_collapse|5|0|grief fall to knees despair|zusammenbrechen knie verzweiflung trauer|A grief stricken person slowly falls to their knees in despair.
+laugh|5|0|laugh giggle|lachen kichern|A person laughs heartily, leaning back and holding their belly.
+angry_stomp|5|0|angry rage stamp fist|wütend toben aufstampfen faust wut|A furious person stamps their foot and shakes their fist.
+angry_throw_arms|4|0|angry frustrated throw arms|wütend frustriert arme werfen ärger|A frustrated person throws their arms up in anger.
+pain_hold_stomach|5|0|pain stomach hurt bend|schmerz bauch krümmen weh|A person doubles over in pain, holding their stomach.
+dizzy|6|0|dizzy sway head hold|schwindlig benommen taumeln kopf|A dizzy person holds their head and sways.
+cough|4|0|cough smoke choke|husten rauch keuchen|A person coughs badly, covering their mouth.
+out_of_breath|6|1|out of breath pant tired knees|außer atem keuchen verschnaufen erschöpft|An exhausted person bends over with hands on knees, breathing heavily.
+hammer|6|1|hammer nail work|hämmern hammer nagel arbeiten|A person hammers a nail with the right hand at waist height.
+screw|6|1|screwdriver turn repair work|schrauben schraubenzieher reparieren|A person uses a screwdriver to tighten a screw at chest height.
+turn_valve|6|1|valve wheel turn both hands|ventil rad drehen kurbeln|A person turns a large valve wheel with both hands.
+pull_lever|3|0|lever switch pull down|hebel schalter umlegen ziehen|A person pulls down a heavy lever.
+press_button|3|0|press button push switch|knopf drücken taste schalter|A person presses a button on the wall with their right hand.
+lift_box|5|0|lift box pick up crate heavy|kiste heben aufheben anheben|A person squats down, picks up a heavy box and stands up.
+put_down_box|5|0|put down box set|kiste abstellen absetzen hinstellen|A person holding a box bends down and puts it on the floor.
+type_keyboard|6|1|type keyboard computer standing|tippen tastatur computer|A person types on a keyboard at a standing desk.
+sweep_floor|6|1|sweep broom floor clean|fegen kehren besen putzen|A person sweeps the floor with a broom.
+mop_floor|6|1|mop floor wipe clean|wischen mopp boden putzen|A person mops the floor.
+wipe_window|6|1|wipe window clean cloth|fenster putzen wischen lappen|A person wipes a window with a cloth.
+dig_shovel|6|1|dig shovel snow|graben schaufeln spaten schnee|A person digs with a shovel.
+saw_wood|6|1|saw wood cut|sägen holz schneiden|A person saws a piece of wood.
+crank|5|1|crank wind handle|kurbeln winde kurbel|A person turns a crank handle in circles with their right hand.
+search_drawer|6|0|search drawer rummage|suchen schublade wühlen durchsuchen|A person opens a drawer and rummages through it.
+read_paper|6|1|read paper note document|lesen zettel papier brief dokument|A person stands reading a piece of paper held in both hands.
+write_note|6|1|write note clipboard|schreiben notiz klemmbrett|A person writes on a clipboard.
+flashlight_search|7|1|flashlight torch search dark|taschenlampe leuchten suchen dunkel|A person holds a flashlight in the right hand and searches around in the dark.
+open_door|4|0|open door push walk through|tür öffnen aufmachen eintreten|A person reaches for a door handle, opens the door and walks through.
+close_door|4|0|close door|tür schließen zumachen|A person closes a door.
+knock_door|4|0|knock door|klopfen anklopfen tür|A person knocks on a door.
+push_heavy|5|1|push heavy object strain|schieben drücken schwer stemmen|A person pushes a very heavy object forward with both hands.
+pull_heavy|5|1|pull drag heavy backwards|ziehen schleppen schwer zerren|A person pulls a heavy object while walking backwards.
+kick_door|3|0|kick door break|tür eintreten treten|A person kicks a door open.
+pry_open|5|0|pry crowbar force open|aufhebeln brecheisen aufstemmen|A person forces something open with a crowbar.
+climb_ladder|6|1|climb ladder up|leiter klettern hochklettern steigen|A person climbs up a ladder.
+climb_ledge|5|0|climb up ledge pull|klettern kante hochziehen mauer|A person grabs a high ledge and pulls themselves up onto it.
+climb_over|4|0|climb over obstacle vault|überklettern hindernis springen hangeln|A person climbs over a low wall.
+crawl_hands_knees|6|1|crawl hands knees|krabbeln kriechen knie hände vierfüßig|A person crawls forward on hands and knees.
+crawl_belly|6|1|crawl belly prone army|robben kriechen bauch liegend|A person crawls forward on their belly.
+jump_up|3|0|jump up hop|springen hochspringen hüpfen|A person jumps straight up.
+jump_forward|3|0|jump forward leap long|weitsprung springen nach vorne|A person jumps forward.
+jump_down|3|0|jump down drop|herunterspringen abspringen|A person jumps down from a height and lands.
+dodge_left|3|0|dodge evade left|ausweichen links zur seite springen|A person quickly dodges to the left.
+dodge_right|3|0|dodge evade right|ausweichen rechts zur seite springen|A person quickly dodges to the right.
+duck|3|0|duck under dodge|ducken abtauchen kopf einziehen|A person quickly ducks down.
+balance_beam|7|1|balance narrow beam|balancieren schmal balken gleichgewicht|A person balances carefully while walking along a narrow beam.
+trip_fall|4|0|trip stumble fall forward|stolpern stürzen hinfallen nach vorne|A person trips and falls forward onto the ground.
+slip_fall_back|4|0|slip fall backwards|ausrutschen rücklings fallen stürzen|A person slips and falls onto their back.
+faint|5|0|faint collapse unconscious|ohnmacht umkippen zusammenklappen bewusstlos|A person faints and collapses to the ground.
+get_up_back|6|0|get up stand from back|aufstehen rücken liegend aufrappeln|A person lying on their back gets up.
+get_up_front|6|0|get up stand from stomach|aufstehen bauch liegend aufrappeln|A person lying face down gets up.
+lie_sleep|8|1|lie sleep rest ground|liegen schlafen ruhen boden|A person lies on their back sleeping.
+lie_injured|7|1|lie injured writhe pain|liegen verletzt winden schmerz|An injured person lies on the ground, writhing in pain.
+kneel_down|4|0|kneel down|hinknien knien|A person kneels down on one knee.
+kneel_work|6|1|kneel repair work hands|knien reparieren arbeiten boden|A person kneels and works on something on the floor with both hands.
+swim_breast|6|1|swim breaststroke|schwimmen brustschwimmen|A person swims breaststroke.
+swim_tread|6|1|tread water swim in place|wasser treten schwimmen stelle|A person treads water.
+drown|6|1|drown struggle water|ertrinken strampeln wasser hilfe|A person struggles in water, flailing to keep their head up.
+sit_down_chair|4|0|sit down chair|hinsetzen setzen stuhl|A person sits down on a chair.
+stand_up_chair|4|0|stand up from chair|aufstehen stuhl erheben|A person sitting on a chair stands up.
+sit_idle|7|1|sit chair wait relaxed|sitzen stuhl warten|A person sits on a chair, relaxed.
+sit_talk|8|1|sit talk conversation gesture|sitzend reden sitzen gespräch unterhalten|A person sits on a chair and talks, gesturing with their hands.
+sit_drink|6|0|sit drink cup glass|sitzen trinken tasse glas becher|A person sitting on a chair lifts a cup and drinks.
+sit_eat|7|1|sit eat food fork|sitzen essen gabel löffel|A person sitting at a table eats with a spoon.
+sit_type|7|1|sit type computer desk|sitzen tippen computer schreibtisch büro|A person sits at a desk typing on a computer.
+sit_head_hands|7|1|sit despair head in hands|sitzen verzweifelt kopf hände traurig|A sad person sits with their head in their hands.
+sit_ground|7|1|sit floor ground|boden sitzen hocken|A person sits on the ground.
+drink_stand|5|0|drink bottle standing|trinken flasche stehend|A person drinks from a bottle while standing.
+eat_stand|6|1|eat snack standing|essen snack stehend beißen|A person eats a sandwich while standing.
+smoke|7|1|smoke cigarette|rauchen zigarette|A person smokes a cigarette while standing.
+aim_rifle|5|1|aim rifle gun long|zielen gewehr anlegen|A person aims a rifle forward.
+shoot_rifle|3|0|shoot rifle fire recoil|schießen gewehr feuern|A person fires a rifle and recoils.
+shoot_pistol_walk|5|1|walk aim pistol advance|gehen zielen pistole vorrücken|A person walks forward slowly while aiming a pistol with both hands.
+reload_rifle|4|0|reload rifle magazine|nachladen gewehr magazin|A person reloads a rifle.
+punch_combo|4|0|punch fight boxing combo|schlagen boxen faust kampf|A person throws a combination of punches.
+kick_front|3|0|kick front fight|treten tritt kampf|A person kicks forward with their right leg.
+swing_bat|3|0|swing bat hit club|zuschlagen schläger knüppel ausholen|A person swings a baseball bat.
+throw_ball|3|0|throw ball overhand|werfen wurf ball|A person throws a ball overhand.
+catch_ball|3|0|catch|fangen auffangen|A person catches a ball with both hands.
+block_guard|4|0|block defend guard arms|abwehren blocken schützen deckung|A person raises their arms to block an attack.
+hit_front|3|0|hit react struck stagger back|getroffen schlag taumeln|A person is punched in the face and staggers backwards.
+hit_back|3|0|hit from behind stumble|getroffen rücken stolpern hinten|A person is shoved from behind and stumbles forward.
+die_back|4|0|die death fall backwards shot|sterben tod umfallen getroffen|A person is shot and falls backwards, dead.
+die_front|4|0|die death collapse forward|sterben tod zusammenbrechen vorne|A person collapses forward and dies.
+die_slow|6|0|die slowly clutch chest|sterben langsam brust|A person clutches their chest, sinks to their knees and dies.
+surrender|4|0|surrender hands up|ergeben hände hoch kapitulieren|A person raises both hands above their head in surrender.
+dance_hiphop|8|1|dance hiphop|tanzen hiphop tanz|A person dances hip hop.
+dance_party|8|1|dance party groove|tanzen party disco feiern|A person dances at a party.
+dance_waltz|8|1|dance waltz ballroom|tanzen walzer standard|A person dances a waltz.
+dance_robot|7|1|dance robot|tanzen roboter|A person does the robot dance.
+dance_silly|7|1|dance silly funny|tanzen albern lustig|A person does a silly dance.
+zombie_walk|7|1|zombie undead shamble creepy|zombie untot schlurfen gruselig|A zombie shambles forward with stiff legs and arms hanging.
+creep_twitch|7|1|creepy twitch jerk monster|gruselig zucken ruckartig monster unheimlich|A creepy figure stands twitching and jerking unnaturally.
+creep_crawl|7|1|creepy crawl monster limbs|gruselig kriechen monster spinne|A monster crawls forward low on the ground with jerky movements.
+creep_walk_slow|8|1|creepy slow stalk approach head tilted|gruselig langsam schleichen nähern kopf schief|A menacing figure walks very slowly forward with the head tilted to one side.
+possessed_sway|7|1|possessed sway eerie puppet|besessen schwanken unheimlich puppe|A possessed person sways eerily like a puppet.
+stretch_warmup|7|1|stretch warm up exercise|dehnen aufwärmen strecken sport|A person stretches and warms up.
+pushups|7|1|push ups exercise|liegestütze sport training|A person does push ups.
+squats|7|1|squats exercise|kniebeugen sport training|A person does squats.

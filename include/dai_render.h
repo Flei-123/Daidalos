@@ -39,6 +39,8 @@ typedef struct dai_render_desc {
     int      shadow_size;   /* 0 -> 2048, <0 -> no shadow map */
     int      prefer_device; /* 0 -> first discrete GPU, else the first device found */
     int      validation;    /* 1 -> enable VK_LAYER_KHRONOS_validation if present */
+    int      fine_light;    /* 1 -> the light of the scene in 64 instead of 32 bits a pixel: no steps in a
+                             * dawn sky or a fog. For films; a game does without */
 } dai_render_desc;
 
 DAI_API dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t err_len);
@@ -491,6 +493,7 @@ typedef struct dai_particle {
     float    age;         /* 0..1 of its life: smoke frays, flames burn out   */
     float    seconds;     /* since it began: flames move with it              */
     float    seed;        /* 0..1, which picture of its kind it wears         */
+    dai_vec3 velocity;    /* metres per second, read by motion blur only      */
 } dai_particle;
 
 /* Points the particle pass at a texture atlas: `cols` x `rows` cells, indexed
@@ -567,6 +570,10 @@ DAI_API uint32_t dai_render_max_lights(dai_renderer *r);
 DAI_API void     dai_render_culling(dai_renderer *r, int enabled);
 DAI_API uint32_t dai_render_last_culled(dai_renderer *r);
 DAI_API uint32_t dai_render_last_visible(dai_renderer *r);
+/* Occlusion culling, on by default: instances wholly behind solid, opaque boxes
+ * or the terrain are not drawn for the camera (docs/OCCLUSION.md). */
+DAI_API void     dai_render_occlusion(dai_renderer *r, int enabled);
+DAI_API uint32_t dai_render_last_hidden(dai_renderer *r);
 
 /* ---- UI overlay -------------------------------------------------------- */
 
@@ -853,7 +860,7 @@ typedef struct dai_postfx {
     float lids;               /* 0..1, eyelids closed over the picture, 1 = black */
 
     /* Colour grade, all changes with 0 = none; see dai_effects. */
-    float gamma, lift, contrast, saturation, warmth, tint;
+    float gamma, lift, contrast, saturation, warmth, tint, split_tone;
 
     /* A hit flash: colour added over the whole frame, scaled by amount. The
      * host drives amount down over a few frames itself - the renderer has no
@@ -899,10 +906,27 @@ DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
 DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
-/* For hosts that average several frames into one picture themselves (films):
- * number the frames of a picture from 1. Every number has its own noise, so
- * averaging removes it. 0 = an ordinary frame. Stays until changed. */
-DAI_API void dai_render_moment(dai_renderer *r, uint32_t number);
+/* A picture gathered from many frames, as film gathers light while the shutter is
+ * open: the next frame is number `index`, from 0, of the `count` that make one picture
+ * together. Their light is summed before glow, tone curve and look are laid over it,
+ * once, with the last of them; before that there is nothing to show or to read back.
+ * Every frame looks from beside another part of the pixel, through another spot of the
+ * lens when depth_of_field is on, and with noise of its own: edges, blur and noise get
+ * smoother with each of them. What the host moves in between is motion blur.
+ * 16 frames are a good picture. Stays until changed; count 0 or 1: every frame is a
+ * picture. */
+DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
+/* Motion blur of the next frame. `earlier` holds the things it is going to draw, in the
+ * same order, as they stood in the last one; what bends has its joints of then beside
+ * those of now in dai_render_joints(). Without them only the camera moves, whose way the
+ * renderer knows by itself. `seconds` have passed since then, for rain and particles;
+ * 0 = these are not smeared. `share`, 0..1, is the part of the way everything is smeared
+ * along: half of it before and half of it behind the place it is drawn at. Below 0 the
+ * effect motion_blur says so. Between two frames of a gathered picture 1 leaves no gap. */
+DAI_API void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count,
+                               float seconds, float share);
+/* Stands for a frame that is not drawn: the way of the next one begins at the camera as it is set now. */
+DAI_API void dai_render_motion_begins(dai_renderer *r);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same
@@ -952,7 +976,16 @@ DAI_API dai_result dai_render_side_view(dai_renderer *r, const dai_side_view *vi
  * with the previous size still working. */
 DAI_API dai_result dai_render_resize(dai_renderer *r, uint32_t width, uint32_t height);
 
+/* The last picture, now: waits until it is drawn. */
 DAI_API dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size);
+/* The same in two halves, so that the next pictures are drawn while this one is still on
+ * its way: _begin after its last frame, _end when it is needed. Up to DAI_READBACKS can be
+ * on their way and come out in the order they went in; dai_render_readback() fails while
+ * there are any. */
+#define DAI_READBACKS 4
+DAI_API dai_result dai_render_readback_begin(dai_renderer *r);
+DAI_API dai_result dai_render_readback_end(dai_renderer *r, uint8_t *rgba, size_t size);
+DAI_API uint32_t   dai_render_readback_waiting(const dai_renderer *r);
 DAI_API dai_result dai_render_write_ppm(dai_renderer *r, const char *path);
 DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* zlib-free, stored deflate */
 

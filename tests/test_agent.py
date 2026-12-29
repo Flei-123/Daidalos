@@ -17,6 +17,7 @@ from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
 from agent_decals import decal_checks
 from agent_enemy import enemy_checks
+from agent_figures import figure_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
 from agent_first_person import first_person_checks
@@ -27,6 +28,7 @@ from agent_menu import menu_checks
 from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
+from agent_motion import motion_checks
 from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
@@ -35,8 +37,12 @@ from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_people import people_checks
 from agent_power import power_checks
+from agent_occlusion import occlusion_checks
+from agent_parts import parts_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
+from agent_diving import diving_checks
+from agent_swim import swim_checks
 from agent_seams import seam_checks
 from agent_scene_change import scene_change_checks
 from agent_slime import slime_checks
@@ -121,8 +127,8 @@ def unfiltered(kind, row, above, channels):
     return row
 
 
-def png_samples(path):
-    """Width, height and every fourth pixel both ways of an 8 bit RGB(A) PNG."""
+def png_samples(path, step=4):
+    """Width, height and every step-th pixel both ways of an 8 bit RGB(A) PNG."""
     with open(path, "rb") as f:
         data = f.read()
     at, idat, width, height, channels = 8, b"", 0, 0, 3
@@ -140,8 +146,8 @@ def png_samples(path):
     pixels, row = [], bytearray(stride - 1)
     for y in range(height):
         row = unfiltered(raw[y * stride], bytearray(raw[y * stride + 1:(y + 1) * stride]), row, channels)
-        if y % 4 == 0:
-            pixels += [bytes(row[x:x + channels]) for x in range(0, len(row) - channels, channels * 4)]
+        if y % step == 0:
+            pixels += [bytes(row[x:x + channels]) for x in range(0, len(row) - channels, channels * step)]
     return width, height, pixels
 
 
@@ -444,13 +450,19 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
+        motion_checks(dai, check, tmp)
         sea_checks(dai, check, tmp)
+        diving_checks(dai, check, tmp)
+        swim_checks(dai, check, tmp)
         seam_checks(dai, check, tmp, png_samples)
         enemy_checks(dai, check, tmp)
+        figure_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
+        parts_checks(dai, check, tmp)
+        occlusion_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

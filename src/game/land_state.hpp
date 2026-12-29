@@ -63,7 +63,6 @@ struct LandRun {
     StormRun weather;
     SplashRun splashes;
     std::string sky_error;          // already in the log
-    double moment = 0;              // seconds after the last tick, see set_moment()
 };
 
 }  // namespace daigame

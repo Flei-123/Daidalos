@@ -1,6 +1,7 @@
 #include "clips.hpp"
 
 #include "curve.hpp"
+#include "../motion/model_clip.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -181,8 +182,9 @@ bool read_face_track(const Json &spec, Clip &clip, std::string *err) {
     return true;
 }
 
-bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) {
+bool read_clip(const Json &j, const Skeleton &sk, double floor, Clip &clip, std::string *err) {
     clip.name = text(j, "name", "clip");
+    if (j.get("motion")) return daimotion::model_clip(j, sk, floor, clip, err);
     clip.duration = number(j, "duration", 1);
     if (clip.duration <= 0) return fail(err, "clip " + clip.name + ": duration must be positive");
     const Json *tracks = j.get("tracks");
@@ -210,10 +212,10 @@ bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) 
 
 } // namespace
 
-bool read_clips(const Json *list, const Skeleton &skeleton, std::vector<Clip> &out, std::string *err) {
+bool read_clips(const Json *list, const Skeleton &skeleton, double floor, std::vector<Clip> &out, std::string *err) {
     for (size_t i = 0; list && i < list->size(); ++i) {
         Clip c;
-        if (!read_clip(*list->at(i), skeleton, c, err)) return false;
+        if (!read_clip(*list->at(i), skeleton, floor, c, err)) return false;
         out.push_back(c);
     }
     return true;

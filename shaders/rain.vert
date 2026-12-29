@@ -7,6 +7,7 @@
 #include "include/frame.glsl"
 #include "include/rain_cover.glsl"
 #include "include/lamps.glsl"
+#include "include/motion.glsl"
 
 layout(location = 0) out vec3 vColor;
 layout(location = 1) out vec2 vAcross;      // x = -1..1 over the streak, y = 0..1 along it
@@ -44,11 +45,14 @@ void main() {
     vec2 corner = CORNER[gl_VertexIndex % 6];
     vec3 share = scattered_place(uint(gl_VertexIndex / 6));
     vec3 moved = share * BOX;
-    moved.y -= FALL * (0.85 + 0.3 * share.z) * F.weather.z;
+    float fall = FALL * (0.85 + 0.3 * share.z);
+    moved.y -= fall * F.weather.z;
     moved.xz += F.rain_wind.zw;
     vec3 at = F.cam_pos.xyz + mod(moved - F.cam_pos.xyz, BOX) - 0.5 * BOX;
 
-    vec3 falls = vec3(F.rain_wind.x, -FALL, F.rain_wind.y), along = normalize(falls);
+    // while the shutter is open it goes its way in the picture, which is also that of the camera
+    vec3 falls = vec3(F.rain_wind.x, -fall, F.rain_wind.y) + passed_by(at, F.seen_earlier) * F.shutter.z;
+    vec3 along = normalize(falls);
     vec3 across = normalize(cross(along, at - F.cam_pos.xyz));
     float away = length(at - F.cam_pos.xyz);
     // thinner than a pixel it would flicker: keep the width, take the light down

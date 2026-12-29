@@ -3,6 +3,8 @@
 #include "../blink.hpp"
 #include "../moment.hpp"
 #include "../parse.hpp"
+#include "../speech.hpp"
+#include "../stage.hpp"
 #include "dai_vfs.h"
 #include "handover.hpp"
 #include "staging.hpp"
@@ -31,6 +33,17 @@ bool read_project_file(const std::string &path, std::string *text) {
     return true;
 }
 
+// Recordings are the game's own business (kit.say), and what a key of the string table says is
+// not known here.
+bool words_move_mouths(Film *film, std::string *error) {
+    auto &lines = film->speeches;
+    lines.erase(std::remove_if(lines.begin(), lines.end(), [](const Speech &line) {
+        return line.speaker.empty() || line.text.empty() || line.text[0] == '@';
+    }), lines.end());
+    for (Speech &line : lines) line.voice.clear();
+    return let_speak(film, "", error);
+}
+
 }  // namespace
 
 bool Playback::open(const std::string &path, std::string *error) {
@@ -39,7 +52,7 @@ bool Playback::open(const std::string &path, std::string *error) {
         *error = "no file '" + path + "'";
         return false;
     }
-    if (!parse_film(text, &film_, error)) return false;
+    if (!parse_film(text, &film_, error) || !words_move_mouths(&film_, error)) return false;
     std::stable_sort(film_.titles.begin(), film_.titles.end(),
                      [](const Title &a, const Title &b) { return a.start < b.start; });
     std::vector<Binding> check;
@@ -53,6 +66,7 @@ void Playback::enter(int index) {
     std::string error;
     // cannot fail: open() has bound every shot against this scene
     if (!bind_shot(film_, shot, &bindings_, &error)) daigame::log("cutscene: %s", error.c_str());
+    director_.forget();
     if (shot_ < 0) environment_ = environment_of(bindings_);
     shot_ = index;
     trail_.clear();
@@ -73,7 +87,8 @@ View Playback::shot_view(double time) const {
     const double local = time - film_.shots[shot_].start;
     const float aspect = (float)film_.width / (float)film_.height;
     const std::string followed = camera_word(bindings_, "follow", 0);
-    if (followed.empty()) return film_view(bindings_, local, fallback_, node_place, nullptr, aspect);
+    const daigame::Camera base = director_.frames() ? director_.camera(local) : fallback_;
+    if (followed.empty()) return film_view(bindings_, local, base, node_place, nullptr, aspect);
     Follow follow;
     float at[3] = { 0, 0, 0 };
     node_place(followed, at);
@@ -83,7 +98,7 @@ View Playback::shot_view(double time) const {
     follow.jolt = trail_.jolt(local);
     for (const std::string &name : comma_names(camera_word(bindings_, "frame", local)))
         if (node_place(name, at)) follow.others.push_back({ at[0], at[1], at[2] });
-    return film_view(bindings_, local, fallback_, node_place, &follow, aspect);
+    return film_view(bindings_, local, base, node_place, &follow, aspect);
 }
 
 daigame::Camera Playback::view(double time, const daigame::Camera &player) {
@@ -93,8 +108,11 @@ daigame::Camera Playback::view(double time, const daigame::Camera &player) {
     float at[3];
     const std::string followed = camera_word(bindings_, "follow", 0);
     if (!followed.empty() && node_place(followed, at)) trail_.sample({ at[0], at[1], at[2] }, {}, local);
+    std::string error;
+    if (shot.frame && !director_.frames() && !director_.solve(shot, film_, player.eye, &error))
+        daigame::log("cutscene: %s", error.c_str());
     const View view = shot_view(time);
-    focus_ = view.focus;
+    focus_ = focus_text(view.camera, director_.frames() && !view.focus_named ? director_.focus(view.camera) : view.focus);
     daigame::Camera camera = view.camera;
     daigame::set_viewer(camera.eye);
     if (shot.from_player > 0) camera = hand_over(player, camera, local / shot.from_player);
@@ -105,8 +123,7 @@ daigame::Camera Playback::view(double time, const daigame::Camera &player) {
 
 std::string Playback::effects(double time) const {
     const Shot &shot = film_.shots[shot_];
-    std::string text = film_.effects + " " + shot.effects + effect_values(bindings_, time - shot.start);
-    if (focus_ > 0) text += " depth_of_field=on focus_distance=" + std::to_string(focus_);
+    std::string text = focus_ + " " + film_.effects + " " + shot.effects + effect_values(bindings_, time - shot.start);
     const float lids = lids_at(film_, time);
     if (lids > 0) text += " lids=" + std::to_string(lids);
     return without_render_settings(text);

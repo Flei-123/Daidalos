@@ -36,10 +36,11 @@ bool statement_sound(Parsing &p, const Line &line) {
 }
 
 bool statement_music(Parsing &p, const Line &line) {
-    if (line.words.size() != 1) return p.fail("music <file> [at= offset= volume= fade_in= fade_out=]");
+    if (line.words.size() != 1) return p.fail("music <file> [at= offset= volume= fade_in= fade_out= duck=]");
     Music music;
     music.file = line.words[0];
-    if (!number_option(p, line, "volume", &music.volume) || !time_option(p, line, "at", &music.at) ||
+    if (!number_option(p, line, "volume", &music.volume) || !number_option(p, line, "duck", &music.duck) ||
+        !time_option(p, line, "at", &music.at) ||
         !time_option(p, line, "offset", &music.offset) || !time_option(p, line, "fade_in", &music.fade_in) ||
         !time_option(p, line, "fade_out", &music.fade_out))
         return false;

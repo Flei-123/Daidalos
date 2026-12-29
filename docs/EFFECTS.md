@@ -1,4 +1,4 @@
-# Fire, smoke, sparks, snow, dust
+# Fire, smoke, sparks, snow, dust, water jets
 
 A node with an emitter lets go of particles. It is data like every other component: the
 scene file, `scene.set`, scripts and films use the same names.

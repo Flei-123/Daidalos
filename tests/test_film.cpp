@@ -1,5 +1,5 @@
-// The film file without a renderer: times, statements, curves, pulses and how
-// pictures are averaged.
+// The film file without a renderer: times, statements, curves, pulses, and what
+// fades do to a picture.
 //
 //   ./build/test_film
 
@@ -138,6 +138,26 @@ void test_titles() {
     CHECK(film.titles[1].rows[0] == "x<=1 is text", "no option: '%s'", film.titles[1].rows[0].c_str());
 }
 
+void test_speeches() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("scene s\nstyle default lang=de\nshot a 0 2\nshot b 2 6\n"
+                     "  say 1 2 by=Anna voice=v/a.wav Guten Abend\n"
+                     "  say 2 3 voice=v/b.wav\n"
+                     "  say 3 4 by=Anna lang=en caption=off volume=0.5 Hello\n"
+                     "  say 3 4 only a title\n", &film, &error), "%s", error.c_str());
+    CHECK(film.speeches.size() == 3 && film.titles.size() == 2, "%zu lines are said, %zu read", film.speeches.size(),
+          film.titles.size());
+    if (film.speeches.size() != 3) return;
+    const Speech &first = film.speeches[0], &last = film.speeches[2];
+    CHECK(first.speaker == "Anna" && first.voice == "v/a.wav" && first.lang == "de" && near(first.start, 3) && first.captioned,
+          "who, with what, when");
+    CHECK(!film.speeches[1].captioned && film.speeches[1].text.empty(), "a voice alone has no caption");
+    CHECK(last.lang == "en" && !last.captioned && last.text == "Hello" && near(last.volume, 0.5), "own options win");
+    expect_error("scene s\nshot a 0 2\n say 0 1 by=Anna\n", "say <start>");
+    expect_error("scene s\nshot a 0 2\n say 0 1 by=Anna lang=fr Bonjour\n", "de or en");
+}
+
 void test_cuts_and_footage() {
     Film film;
     std::string error;
@@ -226,32 +246,8 @@ void test_curves() {
 }
 
 void test_pixels() {
-    std::vector<uint8_t> black(4, 0), white(4, 255);
-    Average average;
-    Picture out;
-    for (int value = 0; value < 256; ++value) {
-        std::vector<uint8_t> one(4, (uint8_t)value);
-        average.start(1);
-        average.add(one);
-        average.finish(&out);
-        if (out[0] != value) { CHECK(false, "one picture stays: %d -> %d", value, out[0]); return; }
-    }
-    CHECK(true, "one picture stays as it is");
-    average.start(1);
-    average.add(black);
-    average.add(white);
-    average.finish(&out);
-    CHECK(out[0] >= 186 && out[0] <= 189, "half black half white in light is 188, got %d", out[0]);
-
-    const size_t many = 30000;
-    average.start(many);
-    average.add(std::vector<uint8_t>(many * 4, 20));
-    average.add(std::vector<uint8_t>(many * 4, 21));
-    average.finish(&out);
-    double mean = 0;
-    for (uint8_t v : out) mean += v;
-    mean /= (double)out.size();
-    CHECK(mean > 20.4 && mean < 20.6, "a tone between two bytes survives as a mix of both, got %.2f", mean);
+    Picture out = without_alpha({ 1, 2, 3, 255, 4, 5, 6, 0 });
+    CHECK(out == Picture({ 1, 2, 3, 4, 5, 6 }), "only the alpha goes");
     const float none[3] = { 0, 0, 0 }, red[3] = { 1, 0, 0 };
     fade(&out, 0, none);
     CHECK(out[0] == 0, "faded out");
@@ -343,6 +339,7 @@ int main() {
     test_times();
     test_parse();
     test_titles();
+    test_speeches();
     test_cuts_and_footage();
     test_errors();
     test_examples();

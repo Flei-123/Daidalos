@@ -18,6 +18,7 @@ test_input
 test_nav
 test_gamepad
 test_float
+test_figure
 test_power
 test_editor
 test_editor_live
@@ -41,6 +42,7 @@ test_modelling_growth
 test_modelling_soft
 test_modelling_weather
 test_modelling_motion
+test_motion
 test_modelling_text
 test_human
 test_light_bake
@@ -94,8 +96,12 @@ test_landscape
 test_lod_fade
 test_bloom
 test_fog
+test_gather
+test_motion_blur
 test_weather
 test_film
+test_between
+test_film_direction
 test_titles
 test_sky
 test_normal_map

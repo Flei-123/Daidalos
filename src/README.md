@@ -14,6 +14,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_uniforms.cpp` | cameras, light and weather for the shaders |
 | `rhi_vulkan_present.cpp`, `_window*.cpp` | swapchain, one way for all; X11, Win32, Wayland windows |
 | `rhi_vulkan_draw_list.cpp`, `_lod.*` | culling per view and shadow cascade, levels of detail, batching |
+| `rhi_vulkan_underwater.cpp` | the view under water and the water of rooms (docs/DIVING.md) |
 | `rhi_vulkan_baked_light.cpp`, `_image.cpp` | light maps and light probes (docs/LIGHTING.md); images and their upload |
 | `rhi_vulkan_reflection_probes.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
 | `rhi_vulkan_particles.cpp`, `_smoke_shadow.cpp`, `particles/` | smoke, flames and flakes in the light of the scene, their shadow in the sun (docs/EFFECTS.md) |
@@ -29,6 +30,9 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_shadow.cpp`, `_lamp_shadow.cpp` | light cameras of the sun's cascades and of lamps |
 | `dai_effects.cpp` | names, levels and defaults of the render effects (no Vulkan) |
 | `rhi_vulkan_effects.cpp`, `_antialias.cpp` | render effects between scene and overlays |
+| `rhi_vulkan_gather.cpp` | one picture out of many frames, as film gathers light (`dai_render_gather`) |
+| `rhi_vulkan_motion.cpp` | motion blur: the way of each pixel since the last frame, and its smear (`dai_render_motion`) |
+| `rhi_vulkan_readback.cpp` | finished pictures back to the CPU, several on their way at once |
 | `rhi_vulkan_fullscreen.cpp` | one fullscreen pass, used by every screen space effect |
 | `rhi_vulkan_timing.cpp` | GPU time of a frame and of each of its passes |
 | `rhi_vulkan_sight.cpp` | which displays are behind something else, by occlusion queries |

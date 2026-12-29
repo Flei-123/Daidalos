@@ -83,6 +83,23 @@ int main(int argc, char **argv) {
         dai_particles_destroy(p);
     }
 
+    // ---- 2c. each says how fast it is, for motion blur
+    {
+        dai_particles *p = dai_particles_create(16);
+        dai_emitter_desc d = dai_emitter_desc_default();
+        d.rate = 0.0f; d.lifetime = 10.0f; d.speed = 3.0f;
+        dai_particles_burst(p, dai_particles_add(p, &d), 1);
+        dai_particles_update(p, 1.0f / 60.0f);
+        dai_particle now{}, later{};
+        const float SECONDS = 0.01f;
+        dai_particles_fill_at(p, &now, 1, { 0, 0, 10 }, 0.0f);
+        dai_particles_fill_at(p, &later, 1, { 0, 0, 10 }, SECONDS);
+        const float way = later.position.y - now.position.y;
+        CHECK(now.velocity.y != 0.0f && std::fabs(way - now.velocity.y * SECONDS) < 1e-4f,
+              "it comes %.4f m, but says %.4f", way, now.velocity.y * SECONDS);
+        dai_particles_destroy(p);
+    }
+
     // ---- 3. physics: gravity pulls down, drag slows down
     {
         dai_particles *p = dai_particles_create(256);

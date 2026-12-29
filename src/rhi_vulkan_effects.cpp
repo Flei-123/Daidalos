@@ -7,8 +7,13 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
+#include "rhi_vulkan_gather.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
+#include "rhi_vulkan_underwater.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+
+#include <algorithm>
 
 namespace {
 
@@ -49,7 +54,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &e->layout) != VK_SUCCESS) return false;
 
-    const struct { const char *frag; VkFormat target; uint32_t bits = 0; } passes[PASS_COUNT] = {
+    const struct { const char *frag; VkFormat target; uint32_t bits = 0; Blend blend = Blend::Opaque; } passes[PASS_COUNT] = {
         { "occlusion.frag.spv", VK_FORMAT_R8_UNORM },
         { "noise_blur.frag.spv", VK_FORMAT_R8_UNORM },
         { "surface_effects.frag.spv", r->hdr_format },
@@ -63,6 +68,12 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "noise_blur.frag.spv", r->hdr_format },
         { "surface_effects.frag.spv", r->hdr_format, SCENE_AIR },
         { "light_shafts.frag.spv", r->hdr_format, SCENE_AIR },
+        { "gather.frag.spv", r->sum_format },
+        { "gather.frag.spv", r->sum_format, 0, Blend::Sum },
+        { "motion_camera.frag.spv", WAYS_FORMAT },
+        { "motion_longest.frag.spv", WAYS_FORMAT },
+        { "motion_longest.frag.spv", WAYS_FORMAT },
+        { "motion_smear.frag.spv", r->hdr_format },
     };
     for (int i = 0; i < PASS_COUNT; ++i) {
         PipelineSpec s;
@@ -72,6 +83,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         s.depth = VK_FORMAT_UNDEFINED;
         s.color = passes[i].target;
         s.pass = passes[i].bits;
+        s.blend = passes[i].blend;
         if (!vk_build_pipeline(r, s, &e->pipes[i])) return false;
     }
     return true;
@@ -109,19 +121,24 @@ bool ensure_history(dai_renderer *r) {
 bool ensure_targets(dai_renderer *r) {
     const dai_effects &fx = r->active;
     const VkSampleCountFlagBits one = VK_SAMPLE_COUNT_1_BIT;
-    const bool ms = multisampled(r);
+    const bool ms = multisampled(r), moves = vk_motion_on(r);
     const Wanted wanted[] = {
         { &dai_scene_effects::depth, ms && vk_effects_need_depth(r), VK_FORMAT_D32_SFLOAT, 1, one },
         { &dai_scene_effects::occlusion_raw, has_occlusion(fx), VK_FORMAT_R8_UNORM, 2, one },
         { &dai_scene_effects::occlusion, has_occlusion(fx), VK_FORMAT_R8_UNORM, 2, one },
         { &dai_scene_effects::shafts_raw, has_shafts(r), r->hdr_format, 2, one },
         { &dai_scene_effects::shafts, has_shafts(r), r->hdr_format, 2, one },
-        { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx), r->hdr_format, 1, one },
+        { &dai_scene_effects::ways, moves, WAYS_FORMAT, 1, one },
+        { &dai_scene_effects::tile_ways, moves, WAYS_FORMAT, vk_motion_tile(r), one },
+        { &dai_scene_effects::near_ways, moves, WAYS_FORMAT, vk_motion_tile(r), one },
+        { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx) || moves || vk_underwater_active(r),
+          r->hdr_format, 1, one },
+        { &dai_scene_effects::sum, vk_gathers(r), r->sum_format, 1, one },
         { &dai_scene_effects::picture, fx.antialias >= DAI_ANTIALIAS_FXAA, DAI_DISPLAY_FORMAT, 1, one },
     };
     for (const Wanted &w : wanted)
         if (!ensure_image(r, w)) return false;
-    return ensure_history(r) && vk_bloom_ensure(r);
+    return ensure_history(r) && vk_bloom_ensure(r) && vk_motion_ensure(r);
 }
 
 bool create_effects(dai_renderer *r) {
@@ -145,7 +162,7 @@ void keep_it_plain(dai_effects *fx) {
     fx->occlusion = DAI_OCCLUSION_OFF;
     fx->antialias = DAI_ANTIALIAS_OFF;
     fx->light_shafts = fx->bloom = fx->depth_of_field = DAI_EFFECT_OFF;
-    fx->night_vision = 0.0f;
+    fx->night_vision = fx->motion_blur = 0.0f;
 }
 
 void bind_inputs(dai_renderer *r, const EffectRun &run) {
@@ -231,27 +248,24 @@ EffectRun surface_run(dai_renderer *r) {
     return run;
 }
 
+// In 1/1000 of the picture's height, of what is infinitely far.
+float blur_of_lens(const dai_renderer *r, float fstop, float focus) {
+    const float half = tanf(r->fov * 3.14159265f / 360.0f);
+    return 1000.0f * DAI_SENSOR_HEIGHT / (8.0f * fstop * focus * half * half);
+}
+
 EffectRun lens_run(dai_renderer *r) {
     const dai_effects &fx = r->active;
     EffectRun run{ PASS_LENS, nullptr };
     run.inputs[1] = vk_effects_depth(r);
-    if (fx.depth_of_field == DAI_EFFECT_ON) run.push.settings[0] = fx.blur_size * 0.001f * (float)r->height;
+    if (fx.depth_of_field == DAI_EFFECT_ON)
+        run.push.settings[0] = fx.blur_size * 0.001f * (float)r->height * vk_gather_blur_share(r);
     run.push.settings[1] = fx.focus_distance;
-    run.push.settings[2] = fx.focus_range;
+    run.push.settings[2] = vk_gathers(r) || fx.fstop > 0.0f ? 0.0f : fx.focus_range;
     run.push.settings[3] = fx.night_vision;
     run.push.light[0] = r->exposure;
+    run.push.light[1] = vk_antialias_noise(r);
     return run;
-}
-
-VkRect2D view_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]) {
-    vk_view_pixels(r, view, rect);
-    const float d = (float)divisor;
-    const int32_t x0 = (int32_t)floorf(rect[0] / d), y0 = (int32_t)floorf(rect[1] / d);
-    int32_t x1 = (int32_t)ceilf((rect[0] + rect[2]) / d), y1 = (int32_t)ceilf((rect[1] + rect[3]) / d);
-    const int32_t w = (int32_t)((r->width + divisor - 1) / divisor), h = (int32_t)((r->height + divisor - 1) / divisor);
-    if (x1 > w) x1 = w;
-    if (y1 > h) y1 = h;
-    return { { x0, y0 }, { (uint32_t)(x1 > x0 ? x1 - x0 : 0), (uint32_t)(y1 > y0 ? y1 - y0 : 0) } };
 }
 
 void free_image(dai_renderer *r, Image *i) {
@@ -263,24 +277,39 @@ void free_image(dai_renderer *r, Image *i) {
 
 } // namespace
 
+VkRect2D vk_effect_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]) {
+    vk_view_pixels(r, view, rect);
+    const float d = (float)divisor;
+    const int32_t x0 = (int32_t)floorf(rect[0] / d), y0 = (int32_t)floorf(rect[1] / d);
+    int32_t x1 = (int32_t)ceilf((rect[0] + rect[2]) / d), y1 = (int32_t)ceilf((rect[1] + rect[3]) / d);
+    const int32_t w = (int32_t)((r->width + divisor - 1) / divisor), h = (int32_t)((r->height + divisor - 1) / divisor);
+    if (x1 > w) x1 = w;
+    if (y1 > h) y1 = h;
+    return { { x0, y0 }, { (uint32_t)(x1 > x0 ? x1 - x0 : 0), (uint32_t)(y1 > y0 ? y1 - y0 : 0) } };
+}
+
 VkImageView vk_effects_depth(const dai_renderer *r) {
     return multisampled(r) ? r->scene_effects->depth.view : r->depth.view;
 }
 
 bool vk_effects_need_depth(const dai_renderer *r) {
-    return has_occlusion(r->active) || has_lens(r->active) || has_shafts(r) ||
-           r->active.antialias == DAI_ANTIALIAS_TAA || r->particle_count > 0;
+    return has_occlusion(r->active) || has_lens(r->active) || has_shafts(r) || vk_motion_on(r) ||
+           r->active.antialias == DAI_ANTIALIAS_TAA || r->particle_count > 0 || vk_underwater_active(r);
 }
 
 bool vk_effects_prepare(dai_renderer *r) {
     r->active = dai_effects_resolve(&r->effects, r->quality);
     // the suggestion for this machine: its bounce costs more than it has to spare
     if (!r->discrete && r->effects.bounce == DAI_BOUNCE_AUTO) r->active.bounce = DAI_BOUNCE_OFF;
-    const VkSampleCountFlagBits samples = vk_antialias_averages(r) ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
+    if (r->motion.share >= 0.0f) r->active.motion_blur = std::min(r->motion.share, 1.0f);
+    if (r->active.fstop > 0.0f) r->active.blur_size = blur_of_lens(r, r->active.fstop, r->active.focus_distance);
+    vk_gather_adapt(r, &r->active);
+    const bool one = vk_antialias_averages(r) || vk_gather_smooths(r);
+    const VkSampleCountFlagBits samples = one ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
     if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
     if (r->side_view) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
-                     r->active.bloom == DAI_EFFECT_ON;
+                     r->active.bloom == DAI_EFFECT_ON || vk_gathers(r);
     if (!any) return true;
     if ((r->scene_effects || create_effects(r)) && ensure_targets(r)) return true;
     return give_up(r);
@@ -288,10 +317,10 @@ bool vk_effects_prepare(dai_renderer *r) {
 
 void vk_effect_run(dai_renderer *r, EffectRun run) {
     bind_inputs(r, run);
-    vk_color_to_target(r, run.target->image);
+    (run.adds ? vk_color_back_to_target : vk_color_to_target)(r, run.target->image);
     for (int view = 0; view < vk_view_count(r); ++view) {
         FullscreenPass p;
-        p.area = view_area(r, view, run.divisor, run.push.view);
+        p.area = vk_effect_area(r, view, run.divisor, run.push.view);
         if (!p.area.extent.width || !p.area.extent.height) continue;
         const uint32_t offset = (uint32_t)view * r->ubo_stride;
         const VkDescriptorSet sets[2] = { r->frame->dset, r->scene_effects->sets[r->slot][run.slot] };
@@ -301,12 +330,13 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
         p.sets = sets; p.set_count = 2;
         p.dynamic_offset = &offset;
         p.push = &run.push; p.push_size = sizeof(run.push);
+        p.adds = run.adds;
         vk_fullscreen_pass(r, p);
     }
     vk_color_to_sampled(r, run.target->image);
 }
 
-const Image *vk_effects_record(dai_renderer *r) {
+const Image *vk_effects_record(dai_renderer *r, const MovingThings &moving) {
     vk_color_to_sampled(r, r->hdr.image);
     if (!vk_effects_need_depth(r)) return &r->hdr;
     dai_scene_effects *e = r->scene_effects;
@@ -334,7 +364,19 @@ const Image *vk_effects_record(dai_renderer *r) {
         vk_particles_draw_over(r, *lit);
         vk_timing_mark(r, "particles");
     }
+    // before the lens, which blurs and amplifies what the water has left
+    if (vk_underwater_active(r) && vk_underwater_prepare(r)) {
+        vk_underwater_run(r, *lit, *spare);
+        const Image *swapped = spare;
+        spare = lit;
+        lit = swapped;
+        vk_timing_mark(r, "underwater");
+    }
     if (has_lens(r->active)) apply(lens_run(r), "lens");
+    if (vk_motion_on(r)) {
+        vk_motion_ways(r, moving);
+        apply(vk_motion_smear(r), "motion");
+    }
     return lit;
 }
 
@@ -345,8 +387,8 @@ void vk_effects_finish(dai_renderer *r) {
 void vk_effects_free_targets(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     if (!e) return;
-    for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->scene, &e->picture,
-                      &e->history[0], &e->history[1] })
+    for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->ways, &e->tile_ways,
+                      &e->near_ways, &e->scene, &e->sum, &e->picture, &e->history[0], &e->history[1] })
         free_image(r, i);
     for (Image &i : e->bloom_down) free_image(r, &i);
     for (Image &i : e->bloom_up) free_image(r, &i);
@@ -359,6 +401,7 @@ void vk_effects_destroy(dai_renderer *r) {
     vk_effects_free_targets(r);
     for (VkPipeline p : e->pipes)
         if (p) vkDestroyPipeline(r->dev, p, nullptr);
+    vk_destroy_scene_pipeline(r, &e->moving_things);
     if (e->layout) vkDestroyPipelineLayout(r->dev, e->layout, nullptr);
     if (e->pool) vkDestroyDescriptorPool(r->dev, e->pool, nullptr);
     if (e->dsl) vkDestroyDescriptorSetLayout(r->dev, e->dsl, nullptr);

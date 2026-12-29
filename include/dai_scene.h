@@ -128,6 +128,8 @@ DAI_API dai_result dai_scene_set_light(dai_scene *s, dai_entity e,
                                        const dai_lit_part *parts, uint32_t count);
 
 DAI_API uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t max, float alpha);
+/* Whose each of those instances is, in their order; until the next call. */
+DAI_API const dai_entity *dai_scene_drawn_entities(const dai_scene *s);
 /* Where the last dai_scene_instances() put an entity, and the group its decals need
  * (dai_decals.h): 0 for what does not move. */
 DAI_API dai_result dai_scene_drawn_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation,

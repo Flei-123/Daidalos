@@ -145,8 +145,8 @@ bool upload(dai_renderer *r, Display &d) {
     GpuBuffer &staging = d.staging[r->slot];
     if (!vk_frame_reserve(r, &staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, pixels * 4 * sizeof(uint16_t))) return false;
     uint16_t *out = static_cast<uint16_t *>(staging.mapped);
-    if (d.curve == DAI_TONE_NEUTRAL) write_by_pixel(d, out);
-    else                             write_by_table(d, out);
+    if (d.curve == DAI_TONE_ACES) write_by_table(d, out);
+    else                          write_by_pixel(d, out);
     d.pending = false;
     return true;
 }

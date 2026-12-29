@@ -4,35 +4,7 @@
 #include <cmath>
 
 namespace daifilm {
-namespace {
-
-const uint32_t FINE = FINE_STEPS;
-
-struct Tables {
-    uint16_t linear[256];
-    uint16_t srgb[65536];       // in 1/FINE of a byte
-
-    Tables() {
-        for (int i = 0; i < 256; ++i) {
-            const double v = i / 255.0;
-            const double light = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-            linear[i] = (uint16_t)std::lround(light * 65535);
-        }
-        for (int byte = 0; byte < 255; ++byte) {
-            const int low = linear[byte], high = linear[byte + 1];
-            for (int light = low; light < high; ++light)
-                srgb[light] = (uint16_t)(byte * FINE + (light - low) * FINE / (high - low));
-        }
-        srgb[65535] = 255 * FINE;
-    }
-};
-
-const Tables &tables() {
-    static const Tables t;
-    return t;
-}
-
-}  // namespace
+static const uint32_t FINE = FINE_STEPS;
 
 // Rounds up or down by chance, in proportion to what lies between two bytes: a
 // plain rounding draws bands into dark gradients. The chance depends on the
@@ -43,25 +15,14 @@ uint8_t to_byte(uint32_t fine, size_t place) {
     return (uint8_t)((fine + (chance >> 24)) / FINE);
 }
 
-void Average::start(size_t pixels) {
-    sum_.assign(pixels * 3, 0);
-    count_ = 0;
-}
-
-void Average::add(const std::vector<uint8_t> &rgba) {
-    const uint16_t *linear = tables().linear;
-    for (size_t i = 0, o = 0; o < sum_.size(); i += 4, o += 3) {
-        sum_[o] += linear[rgba[i]];
-        sum_[o + 1] += linear[rgba[i + 1]];
-        sum_[o + 2] += linear[rgba[i + 2]];
+Picture without_alpha(const std::vector<uint8_t> &rgba) {
+    Picture out(rgba.size() / 4 * 3);
+    for (size_t i = 0, o = 0; i < rgba.size(); i += 4, o += 3) {
+        out[o] = rgba[i];
+        out[o + 1] = rgba[i + 1];
+        out[o + 2] = rgba[i + 2];
     }
-    ++count_;
-}
-
-void Average::finish(Picture *out) const {
-    const uint16_t *srgb = tables().srgb;
-    out->resize(sum_.size());
-    for (size_t i = 0; i < sum_.size(); ++i) (*out)[i] = to_byte(srgb[sum_[i] / std::max(1u, count_)], i);
+    return out;
 }
 
 void fade(Picture *picture, float level, const float *colour) {

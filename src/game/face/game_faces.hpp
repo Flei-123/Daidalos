@@ -29,9 +29,10 @@ struct Stand {
     float scale = 1;
 };
 
-// The clip of a node with a face, and what its fields add at `moment`.
-daiface::Played play_face(dai_node node, const dai_node_desc &r, dai_model *model, int clip, float seconds, const Stand &stand,
-                          double moment);
+// The weights of a node's face at `moment`: its clip and what its fields add. Turns the head
+// and the eyes in `trs`, the pose of the figure.
+std::vector<float> play_face(dai_node node, const dai_node_desc &r, dai_model *model, int clip, float seconds,
+                             const Stand &stand, double moment, std::vector<float> *trs);
 
 }  // namespace daigame
 

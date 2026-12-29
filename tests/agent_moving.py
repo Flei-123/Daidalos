@@ -199,6 +199,11 @@ def floating(dai, check, out_dir):
     check(abs(boat[1]) < 0.05, "the boat floats half under: %s" % boat)
     check(abs(barrel[1]) < 0.1, "the loose barrel floats: %s" % barrel)
     check(abs(rider[1] - boat[1] - 0.5 - HALF) < 0.02, "and can be stood on: %s" % rider)
+    value(dai, "node.setPos(scene.find('Boat'), 0.5, 3, -0.5)")
+    dai.ok("sim.step", ticks=2)
+    steered = where(dai, "Boat")
+    check(abs(steered[0] - 0.5) < 0.01 and abs(steered[2] + 0.5) < 0.01, "a script steers the boat: %s" % steered)
+    check(abs(steered[1] - boat[1]) < 0.05, "how high it rides stays the water's: %s" % steered)
 
 
 def parts_do_not_push(dai, check, out_dir):

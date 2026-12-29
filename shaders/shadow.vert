@@ -50,7 +50,7 @@ vec2 still_texel(mat4 view, int number) {
 }
 
 void main() {
-    Posed posed = posed_vertex(inPos, inNrm);
+    Posed posed = posed_vertex(inPos, inNrm, iSkin);
     vec3 local = posed.position * iScale + shaft(iMat.x);
     vec3 world = rotq(iRot, local) + iPos;
     vFlags = iFlags;

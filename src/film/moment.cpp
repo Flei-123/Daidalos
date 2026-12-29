@@ -1,8 +1,10 @@
 #include "moment.hpp"
 
+#include "follow.hpp"
 #include "staging.hpp"
 
 #include <cstdio>
+#include <set>
 #include <sstream>
 
 namespace daifilm {
@@ -89,6 +91,41 @@ bool node_place(const std::string &name, float out[3]) {
     out[1] = position.y;
     out[2] = position.z;
     return true;
+}
+
+bool shown_place(const std::string &name, float out[3]) {
+    const dai_node node = dai_doc_find(daigame::document(), name.c_str());
+    dai_vec3 position{};
+    if (!node || !daigame::shown_transform(node, &position, nullptr)) return false;
+    out[0] = position.x;
+    out[1] = position.y;
+    out[2] = position.z;
+    return true;
+}
+
+std::string subject_of(const Shot &shot) {
+    if (!shot.subject.empty()) return shot.subject;
+    for (const Track &track : shot.tracks) {
+        if (track.target == "cam.target" && track.keys[0].value.follows_node) return track.keys[0].value.word;
+        if (track.target == "cam.follow") return track.keys[0].value.word;
+    }
+    return "";
+}
+
+std::vector<dai_node> watched_nodes(const Shot &shot, const std::vector<Binding> &bindings) {
+    std::set<std::string> names{ subject_of(shot) };
+    if (shot.frame)
+        for (const std::string &name : shot.frame->subjects) names.insert(name.substr(0, name.find('.')));
+    for (const direction::LightSpec &light : shot.lights) names.insert(light.subject.substr(0, light.subject.find('.')));
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::CAMERA || !b.track) continue;
+        for (const Key &key : b.track->keys)
+            for (const std::string &name : comma_names(key.value.word)) names.insert(name);
+    }
+    std::vector<dai_node> nodes;
+    for (const std::string &name : names)       // some are words, as "low" of cam.move
+        if (const dai_node node = dai_doc_find(daigame::document(), name.c_str())) nodes.push_back(node);
+    return nodes;
 }
 
 std::string environment_of(const std::vector<Binding> &bindings) {

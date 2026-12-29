@@ -112,6 +112,7 @@ const struct { const char *keyword; Statement run; } STATEMENTS[] = {
     { "shot", statement_shot },     { "music", statement_music },   { "sound", statement_sound },
     { "say", statement_say },       { "style", statement_style },   { "pulse", statement_pulse },
     { "video", statement_video },   { "footage", statement_footage },
+    { "frame", statement_frame },   { "light", statement_light },   { "allow", statement_allow },
 };
 
 bool fade_colour(Parsing &p, const std::string &value, float *out) {

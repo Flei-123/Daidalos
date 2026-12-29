@@ -230,6 +230,7 @@ Jwait
 echo "-- every source file is in tools/sources.txt, and only there"
 python3 tools/check_sources.py
 python3 tools/check_ui_ways.py
+python3 tools/check_kit_names.py
 echo "-- leak test: no talos.h outside src/physics_talos*"
 if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then
     echo "   !! a Talos type escaped the backend (files listed above)"; exit 1
@@ -336,9 +337,12 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
 J $CXX $FLAGS $ARCH -Iinclude tests/test_nav.cpp $LIBS -o build/test_nav
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_occlusion.cpp src/cull/occlusion.cpp src/cull/solid_box.cpp -o build/test_occlusion
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_merge.cpp -o build/test_light_merge
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure
 
 # The modelling core is its own archive and its test links nothing else: the
 # moment it needs the renderer or the editor, this link fails.
@@ -354,6 +358,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_weather.cpp build/libda
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_text.cpp build/libdaidalos_model.a -o build/test_modelling_text
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_human.cpp build/libdaidalos_model.a -o build/test_human
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_motion.cpp build/libdaidalos_model.a -o build/test_motion
 J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc tests/test_light_bake.cpp build/libdaidalos_model.a -o build/test_light_bake
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
@@ -419,20 +424,27 @@ J $CXX $FLAGS $ARCH -std=c++20 -Iinclude -Isrc tests/test_loc.cpp src/loc/*.cpp 
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_svg.cpp src/dai_svg.cpp src/dai_icons.cpp \
     -o build/test_svg
 Jwait
+./build/test_occlusion
+./build/test_light_merge
 ./build/test_svg
 # Thumbnails are arithmetic on triangles: no renderer, no window, and the
 # checks read the pixels back. Run here rather than merely built.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
-# The film file: parser, curves and averaging, without a renderer.
+# The film file: parser, curves and fades, without a renderer.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scatter_rules,sky_stops}.cpp \
     src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
-    src/film/title/parse_title.cpp -o build/test_film
+    src/film/title/parse_title.cpp src/film/direction/{parse_direction,vocabulary,light_styles}.cpp -o build/test_film
+J $CXX $FLAGS $ARCH -Iinclude -Isrc/game tests/test_between.cpp src/game/between/blend.cpp -o build/test_between
+# The film language: composition, solver and moves over hand made scenes.
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film -Isrc/game tests/test_film_direction.cpp \
+    src/film/direction/{composition,solver,sight,motion,vocabulary,light_styles}.cpp src/film/shake.cpp -o build/test_film_direction
 # Titles: layout, painting and what film.check says about them.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_titles.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,check_titles}.cpp \
+    src/film/direction/{parse_direction,vocabulary,light_styles}.cpp \
     src/film/title/{parse_title,font_cache,layout,motion,mask,paint}.cpp $FONT_SRC -o build/test_titles
 Jwait
 ./build/test_thumb
@@ -463,6 +475,8 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_gather.cpp $VKLIBS -o build/test_gather
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_motion_blur.cpp $VKLIBS -o build/test_motion_blur
     J $CXX $FLAGS $ARCH -Iinclude tests/test_weather.cpp $VKLIBS -o build/test_weather
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sky.cpp build/libdaidalos_model.a $VKLIBS -o build/test_sky
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map

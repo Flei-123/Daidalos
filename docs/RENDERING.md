@@ -3,14 +3,15 @@
 ## Light and tone mapping
 
 The world is rendered into a linear HDR target (B10G11R11, RGBA16F where that
-is missing). `shaders/tonemap.frag` is the only place that applies exposure
+is missing and for films, `fine_light`). `shaders/tonemap.frag` is the only place that applies exposure
 (`dai_render_exposure`), the tone curve and gamma; lines and UI are drawn after
 it and keep their colours. `build.sh` fails when another shader tone maps.
 Post effects (`docs/POSTFX.md`) run on the finished picture.
 
-Two curves, chosen by the effect `tone_curve`: `aces` (the default) bends every channel alone.
-That gives film-like contrast, but very bright blue turns cyan, and orange and violet
-get pale. `neutral` (Khronos PBR Neutral, what Blender calls "Khronos PBR Neutral") keeps the hue
+Three curves, chosen by the effect `tone_curve`: `aces` (the default) bends every channel alone.
+That gives film-like contrast, but very bright blue turns cyan, and orange lamps turn yellow.
+`film` (AgX) is as bright and pales bright colours to white the way film does, with room for ten
+times more light above a white wall; the looks for films wear it. `neutral` (Khronos PBR Neutral, what Blender calls "Khronos PBR Neutral") keeps the hue
 until a colour is so bright that it fades to white; midtones come out darker, so raise
 `exposure` by about 1.6. Take it for glowing colours, dawn skies and products.
 
@@ -170,9 +171,11 @@ the quality level:
 | `bloom` | - | on | on | on |
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
-| `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
+| `tone_curve` (`aces`, `film`, `neutral`) | aces | aces | aces | aces |
+| `motion_blur` (0..1, what moves is smeared along its way) | - | - | - | - |
+| `halation` (a redder glow, docs/POSTFX.md) | - | - | - | - |
 | `vignette`, `grain`, `aberration`, `lids` (eyelids, docs/FILM.md) | - | - | - | - |
-| `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint` (colour grade) | - | - | - | - |
+| `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint`, `split_tone` (colour grade) | - | - | - | - |
 | `lod_bias` (levels of detail, see above) | 1 | 1 | 1 | 1 |
 
 The rows from `tone_curve` to the grade are a look, so no level switches them on (the last two of them are
@@ -198,7 +201,8 @@ A frame, in order:
 2. the depth of all solid meshes, then the scene in linear light, so each pixel
    is lit once; with `reflections` it follows rays from there
 3. occlusion and light shafts at half size, blurred; composite of both;
-   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
+   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`; motion blur -
+   `rhi_vulkan_motion.cpp`
 4. the glow of bright light, six halved pictures laid over each other -
    `rhi_vulkan_bloom.cpp`
 5. tone mapping, which mixes in 4.5 % of that glow, then edge smoothing -
@@ -214,15 +218,31 @@ What to expect:
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
 - TAA shifts the camera by part of a pixel per frame and averages, also while it
   moves: the last picture is fetched from where each surface was. It replaces
-  multisampling. Objects have no motion vectors: their old colours are cut back
-  to what is around them now, and dropped where a figure has left. With editor
+  multisampling. It knows the way of the camera only: the old colours of objects
+  are cut back to what is around them now, and dropped where a figure has left. With editor
   lines or a second view the frame falls back to multisampling and FXAA.
 - One frame out of TAA is only FXAA. For a photo call `dai_render_still`, which
   draws as many as it takes (`render.shot` and `render.sheet` do). A camera that
   jumps more than a metre starts a new average by itself.
-- A host that averages frames itself (films) numbers them with
-  `dai_render_moment`: each has its own noise, which the average removes.
-- Depth of field blurs behind the focus, not in front of it.
+- A picture of a film is gathered from many frames (`dai_render_gather`): the
+  scene moves on between them, each looks through another spot of the lens and
+  beside another part of the pixel, and has its own noise. Their light is added
+  up before the glow and the tone mapping, which run once. From four frames on
+  there is nothing left for edge smoothing to do, from eight on no multisampling.
+- Motion blur: `motion_blur=0.5` leaves the shutter open for half of the time from
+  one frame to the next, as a film camera does. Each pixel has a way since the last
+  frame, from the camera and, for bodies, nodes and bending figures, from their own
+  move (the host tells where they were, `dai_render_motion`; the game does so by
+  itself). What moves is smeared along it, also over what rests beside it, up to an
+  18th of the picture's height. Particles are drawn along their way at once: a dot is
+  spread over it (`dai_particle.velocity`), a spark with `stretch` and the rain run the
+  way they go in the picture, aslant when the camera travels. Water, smoke and flames
+  have no way of their own. Frames of a gathered picture are smeared up to the next one,
+  so a few of them leave no steps however fast something is. A camera that jumps is a cut
+  and smears nothing.
+- Depth of field blurs behind the focus only, between `focus_range` metres. With
+  `fstop` it is a real lens: sharp in one plane, near things blur as well, and a
+  long focal length more than a wide one. A gathered picture always has that one.
 
 Milliseconds per frame at 1280x720 including the wait for the GPU, 24.12.2026.
 Hall: moving camera, 150 frames. Scenes: `examples/graphics_target`, fixed

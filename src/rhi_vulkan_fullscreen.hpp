@@ -18,6 +18,7 @@ struct FullscreenPass {
     VkShaderStageFlags push_stages = VK_SHADER_STAGE_FRAGMENT_BIT;
     const void *push = nullptr;
     uint32_t push_size = 0;
+    bool adds = false;                      // to what the target holds
 };
 
 void vk_fullscreen_pass(dai_renderer *r, const FullscreenPass &pass);
@@ -27,9 +28,10 @@ void vk_fullscreen_pass(dai_renderer *r, const FullscreenPass &pass);
 void vk_write_image_set(dai_renderer *r, VkDescriptorSet set, VkSampler sampler, VkImageView view,
                         uint32_t binding = 0);
 
-// The two transitions between such passes. The old contents are dropped when an
-// image becomes a target.
+// The transitions between such passes. The old contents are dropped when an image
+// becomes a target, unless it goes back to being one.
 void vk_color_to_target(dai_renderer *r, VkImage image);
+void vk_color_back_to_target(dai_renderer *r, VkImage image);
 void vk_color_to_sampled(dai_renderer *r, VkImage image);
 
 #endif

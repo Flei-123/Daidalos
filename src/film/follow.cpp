@@ -56,16 +56,6 @@ bool move_named(const std::string &name, Move *out) {
 
 FollowOffsets offsets_of(Move move) { return MOVES[(int)move].offsets; }
 
-std::vector<std::string> comma_names(const std::string &list) {
-    std::vector<std::string> out;
-    for (size_t at = 0; at < list.size();) {
-        const size_t comma = std::min(list.find(',', at), list.size());
-        if (comma > at) out.push_back(list.substr(at, comma - at));
-        at = comma + 1;
-    }
-    return out;
-}
-
 void place_follow_camera(Move move, const Follow &follow, const FollowOffsets &offsets, daigame::Camera *camera) {
     const bool stays = move == Move::FLYBY || move == Move::IMPACT;
     const dai_vec3 ahead = follow.heading, right = cross(ahead, { 0, 1, 0 });

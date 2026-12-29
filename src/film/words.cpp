@@ -52,4 +52,14 @@ bool parse_numbers(const std::string &text, std::vector<float> *out) {
     }
 }
 
+std::vector<std::string> comma_names(const std::string &list) {
+    std::vector<std::string> out;
+    for (size_t at = 0; at < list.size();) {
+        const size_t comma = std::min(list.find(',', at), list.size());
+        if (comma > at) out.push_back(list.substr(at, comma - at));
+        at = comma + 1;
+    }
+    return out;
+}
+
 }  // namespace daifilm

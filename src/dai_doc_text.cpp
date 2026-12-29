@@ -265,6 +265,8 @@ size_t dai_doc_to_text(const dai_doc *d, char *buf, size_t buf_size) {
         if (r.light_unmirrored != def.light_unmirrored)   put(s, "  lunmirrored %d\n", r.light_unmirrored);
         if (r.light_bake != def.light_bake) put(s, "  lbake %d\n", r.light_bake);
         if (r.environment[0])         put(s, "  environment %s\n", r.environment);
+        if (r.part[0])                put(s, "  part %s\n", r.part);
+        if (!feq(r.part_reach, def.part_reach)) put(s, "  partreach %s\n", fstr(r.part_reach).c_str());
         if (!v3eq(r.reflection_box, def.reflection_box)) write_v3(s, "reflbox", r.reflection_box);
         if (r.freeze != def.freeze)   put(s, "  freeze %u\n", (unsigned)r.freeze);
         if (r.sprite != def.sprite)   put(s, "  sprite %d\n", r.sprite);
@@ -514,6 +516,9 @@ dai_result dai_doc_from_text(dai_doc *d, const char *text, size_t len,
         else if (key == "lunmirrored") { ok = parse_i32(after, &rec.light_unmirrored); }
         else if (key == "lbake")   { ok = parse_i32(after, &rec.light_bake); }
         else if (key == "environment") { ok = parse_environment(rest_of_line(after), &rec); }
+        else if (key == "part")   { std::string v = rest_of_line(after);
+                                    snprintf(rec.part, sizeof(rec.part), "%s", v.c_str()); }
+        else if (key == "partreach") { ok = parse_floats(after, &rec.part_reach, 1); }
         else if (key == "reflbox") { ok = parse_floats(after, &rec.reflection_box.x, 3); }
         else if (key == "bake")    { ok = parse_i32(after, &rec.bake); }
         else if (key == "text")    { ok = parse_i32(after, &rec.text_on); }

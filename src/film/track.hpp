@@ -26,6 +26,7 @@ struct Track {
     Ease ease = Ease::SMOOTH;
     std::vector<Key> keys;          // ascending in time
     int line = 0;
+    bool if_there = false;          // left out in a scene that has no such node
 };
 
 }  // namespace daifilm
