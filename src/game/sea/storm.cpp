@@ -50,6 +50,19 @@ void soak(StormRun *s, float rain, double dt) {
     s->soaked += (rain - s->soaked) * (float)(1 - std::exp(-dt / pace));
 }
 
+bool same_place(dai_vec3 a, dai_vec3 b) { return a.x == b.x && a.z == b.z; }
+
+// `storm.strike` is how a film calls lightning. It strikes once the place stands still:
+// a track that glides from one place to the next strikes on arrival, not all the way.
+void strike_as_told(const dai_node_desc &r) {
+    StormRun &s = state().run.land.weather;
+    if (same_place(r.storm_strike, s.told) && !same_place(r.storm_strike, s.struck)) {
+        s.struck = r.storm_strike;
+        strike_lightning(r.storm_strike.x, r.storm_strike.z);
+    }
+    s.told = r.storm_strike;
+}
+
 void follow_lightning(const dai_node_desc &r, double from, double to) {
     StormRun &s = state().run.land.weather;
     dai_vec3 middle{};
@@ -80,6 +93,7 @@ void update_storm(double dt) {
     s.rain_x = std::fmod(s.rain_x + s.wind.x * dt, RAIN_BOX);
     s.rain_z = std::fmod(s.rain_z + s.wind.z * dt, RAIN_BOX);
     soak(&s, storm_rain(r), dt);
+    strike_as_told(r);
     follow_lightning(r, now - dt, now);
 }
 

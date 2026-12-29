@@ -39,6 +39,7 @@ One node `storm` per scene; where it stands is the middle around which lightning
 | `storm.lightning` | 8 | strikes per minute; begins at strength 0.4 |
 | `storm.spray` | 1 | how much flies where waves hit; 0 = none |
 | `storm.seed` | 1 | another number, other lightning |
+| `storm.strike` | `[0,0,0]` | x and z of a place: lightning strikes there each time it changes |
 
 The scene describes calm weather (environment, sky, lamps) and the storm bends it: sky and
 clouds darken and close, sun or moon fade, rain slants, things get wet within seconds and
@@ -59,7 +60,8 @@ water.at(x, z);                     // { y, rise, drift: [x, z] }: rise in metre
 ```
 
 `node.setNum(weather, "storm.strength", 0.5)` and film tracks (`Weather.storm.strength 0 1`)
-jump or glide there as well. In C++ games: `daigame::water_height()` in `src/game/staging.hpp`,
+jump or glide there as well; `Weather.storm.strike 0:0,0,0 1.4:-300,0,-500 ease=hold` lets a film
+strike at 1.4 s. In C++ games: `daigame::water_height()` in `src/game/staging.hpp`,
 `daigame::water_at()` in `src/game/sea/sea.hpp`.
 
 ## Lightning and sound

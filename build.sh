@@ -439,7 +439,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scat
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
     src/film/title/parse_title.cpp src/film/direction/{parse_direction,vocabulary,light_styles}.cpp -o build/test_film
-J $CXX $FLAGS $ARCH -Iinclude -Isrc/game tests/test_between.cpp src/game/between/blend.cpp -o build/test_between
+J $CXX $FLAGS $ARCH -Iinclude -Isrc/game tests/test_between.cpp src/game/between/blend.cpp $LIBS -o build/test_between
 # The film language: composition, solver and moves over hand made scenes.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film -Isrc/game tests/test_film_direction.cpp \
     src/film/direction/{composition,solver,sight,motion,vocabulary,light_styles}.cpp src/film/shake.cpp -o build/test_film_direction

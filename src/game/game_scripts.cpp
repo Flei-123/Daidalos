@@ -76,10 +76,16 @@ void initialise(dai_script *s, dai_node node, const std::string &path) {
     std::snprintf(selfjs, sizeof(selfjs), "var self = __wrapSelf(%u);", (unsigned)(uint32_t)node);
     err[0] = 0;
     dai_script_eval(s, selfjs, "self", err, sizeof(err));
-    // init() and frame() are both optional.
     err[0] = 0;
     const dai_result called = dai_script_call(s, "init", err, sizeof(err));
     if (called != DAI_ERR_NOT_FOUND && err[0]) record_script_error(path, "init", err);
+}
+
+// Each of them is optional, but a script without any is never heard of again.
+bool has_a_hook(dai_script *s) {
+    for (const char *hook : { "init", "frame", "moveFloors", "paused" })
+        if (dai_script_defines(s, hook)) return true;
+    return false;
 }
 
 void start_one(dai_node node, const std::string &entry) {
@@ -118,6 +124,8 @@ void start_one(dai_node node, const std::string &entry) {
     const std::string fields = script_fields_js(source.data(), source.size(), inner);
     if (!fields.empty() && dai_script_eval(s, fields.c_str(), "fields", err, sizeof(err)) != DAI_OK)
         record_script_error(path, "params", err);
+    if (!has_a_hook(s))
+        record_script_error(path, "load", "it has no init(), frame(), moveFloors() or paused(): nothing in it ever runs");
     initialise(s, node, path);
     g.scripts.push_back(RunningScript{ s, path, node });
 }
@@ -160,7 +168,8 @@ void record_script_error(const std::string &script, const char *phase,
     locate(message, &e.file, &e.line);
     g.errors.push_back(e);
     // "script x.js: ..." / "script x.js init: ..." is what the checks grep for.
-    log("script %s%s: %s", script.c_str(), e.phase == "init" ? " init" : "", message.c_str());
+    log("%s %s%s: %s", e.phase == "asset" ? "asset" : "script", script.c_str(), e.phase == "init" ? " init" : "",
+        message.c_str());
 }
 
 void start_scripts() {

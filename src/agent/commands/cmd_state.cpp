@@ -126,7 +126,7 @@ void register_state_commands() {
                       { "since", INTEGER, false, "from this tick on" },
                       { "limit", INTEGER, false, "at most this many (default 50)" } }),
                   state_events });
-    add_command({ "state.errors", "Script errors of the run with file and line.",
+    add_command({ "state.errors", "Script errors of the run with file and line, and models that could not be shown.",
                   session_params(), state_errors });
 }
 

@@ -657,7 +657,7 @@ The running game's sounds (event, bus, volume, muffling) and why recent ones did
 
 ## state.errors
 
-Script errors of the run with file and line.
+Script errors of the run with file and line, and models that could not be shown.
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project

@@ -30,7 +30,8 @@ struct StormRun {
     float soaked = -1;              // 0..1, how wet the rain has made things; below 0: not begun
     StormRamp ramp;
     std::vector<Strike> strikes;    // those still to be heard, and the last one
-    uint32_t strikes_asked = 0;     // by scripts
+    uint32_t strikes_asked = 0;     // by scripts and films
+    dai_vec3 told{}, struck{};      // `storm.strike` a tick ago, and where it last struck
 };
 
 void update_storm(double dt);       // once per tick

@@ -628,6 +628,10 @@ const dai_model_node *dai_model_find(const dai_model *m, const char *name) {
     return nullptr;
 }
 
+const char *dai_model_material_name(const dai_model *m, uint32_t index) {
+    return m && index < m->surface_of_draw.size() ? m->surface_of_draw[index].c_str() : "";
+}
+
 uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find, void *user) {
     if (!m || !find) return 0;
     uint32_t found = 0;

@@ -20,16 +20,32 @@ def placed_model(dai, check, out_dir, glb, png_samples):
     project = os.path.join(out_dir, "placed")
     dai.ok("project.create", path=project)
     shutil.copy(glb, os.path.join(project, "assets", "flapper.glb"))
-    pictures = []
-    for asset in ("flapper.glb", "nobody.glb"):
+    pictures, told = [], []
+    for asset in ("flapper.glb", "nobody.glb", "flapper.glb#wing"):
         scene, out = "scenes/%s.daidalos" % asset, os.path.join(out_dir, asset + ".png")
         dai.ok("scene.create", project=project, scene=scene)
         dai.ok("scene.add", project=project, scene=scene, name="Flapper", position=[0, 0, 0], motion="static",
                props={"node.asset": asset})
-        dai.ok("render.shot", project=project, scene=scene, out=out, eye=[0, 1, 4], target=[0, 0.7, 0],
-               width=96, height=72)
+        shot = dai.ok("render.shot", project=project, scene=scene, out=out, eye=[0, 1, 4], target=[0, 0.7, 0],
+                      width=96, height=72)
         pictures.append(png_samples(out)[2])
+        told.append(json.dumps(shot["errors"]))
     check(pictures[0] != pictures[1], "a placed model is drawn, not its placeholder")
+    check(told[0] == "[]" and "nobody.glb" in told[1], "a model that is not there is told: %s" % told)
+    check("called 'wing', it has flapper" in told[2], "so is a wrong part, with the names there are: %s" % told[2])
+
+
+def script_without_hook(dai, check, out_dir):
+    """Nobody calls update(): the behaviour looks fine and never moves."""
+    project = os.path.join(out_dir, "idle")
+    dai.ok("project.create", path=project)
+    with open(os.path.join(project, "assets", "idle.js"), "w") as f:
+        f.write("function update() { node.setPos(self, 1, 0, 0); }\n")
+    dai.ok("scene.add", project=project, name="Idle", kind="empty", position=[0, 0, 0], script="idle.js")
+    dai.ok("sim.start", project=project)
+    errors = json.dumps(dai.ok("state.errors")["errors"])
+    dai.ok("sim.stop")
+    check("idle.js" in errors and "frame()" in errors, "a script nothing calls is told: %s" % errors)
 
 
 def painted_model(dai, check, out_dir, glb, mean_colour):
@@ -81,9 +97,24 @@ def model_checks(dai, check, out_dir, png_samples, mean_colour):
               "effects change the picture of a model")
         dai.error("E_BAD_PARAM", "model.render", model=glb, out=sheet, effects="quality=lots")
         placed_model(dai, check, out_dir, glb, png_samples)
+        script_without_hook(dai, check, out_dir)
         painted_model(dai, check, out_dir, glb, mean_colour)
     else:
         check(False, "model.render -> %s" % drawn.get("error"))
     with open(recipe, "w") as f:
         f.write("{}")
     dai.error("E_BAD_PARAM", "model.build", recipe=recipe, out=glb)
+
+
+if __name__ == "__main__":
+    import sys
+    import tempfile
+
+    import test_agent
+
+    agent = test_agent.Dai()
+    with tempfile.TemporaryDirectory() as folder:
+        model_checks(agent, test_agent.check, folder, test_agent.png_samples, test_agent.mean_colour)
+        agent.close()
+    print("%d passed, %d failed" % (test_agent.passed, test_agent.failed))
+    sys.exit(1 if test_agent.failed else 0)

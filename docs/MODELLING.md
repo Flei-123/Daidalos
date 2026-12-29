@@ -196,7 +196,8 @@ A gradient material may be named like a `.daimat` of the project (`"snow.daimat"
 wears that one there and its own colours elsewhere (docs/MATERIALS.md).
 
 `{ "gradient": [colour, ...], "roughness", "emissive" }` is not baked: foliage,
-teeth, eyes, glass. The ramp runs from the base of each element to its tip, or
+teeth, eyes, glass. `emissive` is a light of its own: `[r, g, b]`, a single number glows white
+whatever the gradient's colour. The ramp runs from the base of each element to its tip, or
 with `"along": "x"|"y"|"z"` from one side of each part to the other.
 `"translucency": 0..1`, also of a `cutout`, is for leaves: the share of the sun that shines
 through and lights them from behind (0.4), at next to no gloss.

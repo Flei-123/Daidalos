@@ -58,7 +58,7 @@ struct Camera {
 // The up vector a camera's roll asks for.
 dai_vec3 camera_up(const Camera &camera);
 
-// What a behaviour did that a test or an agent wants to see afterwards.
+// What went wrong in a behaviour or with a model (phase "asset"), for a test or an agent to see afterwards.
 struct ScriptError {
     uint64_t tick;
     std::string script, phase, message, file;

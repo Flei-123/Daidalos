@@ -32,6 +32,28 @@ std::string strip_selector(const std::string &path, std::string *node_name) {
 
 dai_material shared_material(const char *name, void *) { return project_material(name); }
 
+// The scene goes on with the plain shape in its place, so it is said where every command looks.
+void asset_failed(const std::string &path, const std::string &why) {
+    if (state().failed_assets.insert(path).second) record_script_error(path, "asset", why);
+}
+
+// What "#name" may say for a model, objects and materials, as far as it fits a line.
+std::string names_in(const dai_model *m) {
+    std::set<std::string> names;
+    for (uint32_t i = 0; i < dai_model_node_count(m); ++i) {
+        names.insert(dai_model_node_at(m, i)->name);
+        names.insert(dai_model_material_name(m, i));
+    }
+    names.erase("");
+    std::string out;
+    size_t left = 12;
+    for (const std::string &name : names) {
+        if (!left--) return out + ", ...";
+        out += (out.empty() ? "" : ", ") + name;
+    }
+    return out;
+}
+
 dai_model *asset_model(const std::string &file) {
     auto it = state().models.find(file);
     if (it != state().models.end()) return it->second;
@@ -41,8 +63,7 @@ dai_model *asset_model(const std::string &file) {
     size_t n = 0;
     void *bytes = dai_vfs_read(file.c_str(), &n);
     if (!bytes) {
-        log("asset '%s': %s", file.c_str(), dai_vfs_last_error());
-        state().failed_assets.insert(file);
+        asset_failed(file, dai_vfs_last_error());
         return nullptr;
     }
     char err[256] = { 0 };
@@ -53,8 +74,7 @@ dai_model *asset_model(const std::string &file) {
     g_sidecar_hold.clear();
     dai_vfs_free(bytes);
     if (!m) {
-        log("asset '%s': %s", file.c_str(), err);
-        state().failed_assets.insert(file);
+        asset_failed(file, err);
         return nullptr;
     }
     dai_model_wear_shared(m, shared_material, nullptr);
@@ -86,10 +106,10 @@ uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, voi
         uint32_t found = 0;
         for (size_t at = 0, end; at <= sel.size(); at = end + 1) {
             end = std::min(sel.find(',', at), sel.size());
-            const dai_model_node *nd = dai_model_find(m, sel.substr(at, end - at).c_str());
+            const std::string wanted = sel.substr(at, end - at);
+            const dai_model_node *nd = dai_model_find(m, wanted.c_str());
             if (!nd) {                     // a typo must not draw the wrong object
-                if (state().failed_assets.insert(path).second)
-                    log("asset '%s': nothing in it is called '%s'", path, sel.substr(at, end - at).c_str());
+                asset_failed(path, "nothing in it is called '" + wanted + "', it has " + names_in(m));
                 return 0;
             }
             write(nd, found++);

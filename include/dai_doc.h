@@ -532,6 +532,7 @@ typedef struct dai_node_desc {
     float    storm_lightning;       /* strikes per minute                        */
     float    storm_spray;           /* how much flies where waves hit, 1 = as in nature */
     int      storm_seed;            /* another number, other lightning           */
+    dai_vec3 storm_strike;          /* x and z: struck there each time it changes */
 
     /* ---- Glow: the node's model is edge-lit glass (dai_glow.h). Its solid parts
      * glow, its transparent ones carry light at their bevels, and two lamps take

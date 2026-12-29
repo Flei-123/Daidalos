@@ -160,6 +160,8 @@ DAI_API const dai_model_node *dai_model_node_at(const dai_model *m, uint32_t ind
 /* By the name of the object, or else of the material: the parts of one mesh, as a
  * recipe makes them (docs/MODELLING.md), have no other name. */
 DAI_API const dai_model_node *dai_model_find(const dai_model *m, const char *name);
+/* The name of the material the node at `index` wears, "" without one. */
+DAI_API const char           *dai_model_material_name(const dai_model *m, uint32_t index);
 
 /* A material of the model whose name is that of a .daimat ("snow.daimat") is a
  * wish: whoever knows the project's materials hands that one over, so the snow on

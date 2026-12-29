@@ -68,6 +68,17 @@ def thunder(dai, check):
     check(len(ticks) > known and 165 < ticks[-1] - now < 185, "then the thunder arrives: %s after tick %d" % (ticks, now))
 
 
+def told_to_strike(dai, check):
+    """What a film's track does: the place in the node changes, once or gliding."""
+    known = len(heard(dai, "thunder"))
+    for x in (100, 200, 343, 343):
+        value(dai, "node.setVec(scene.find('Weather'), 'storm.strike', %d, 0, 0)" % x)
+        dai.ok("sim.step", ticks=1)
+    dai.ok("sim.step", ticks=90)
+    count = len(heard(dai, "thunder")) - known
+    check(count == 1, "a place that glides somewhere is struck once, on arrival: %d" % count)
+
+
 def minute_of_hurricane(dai, project):
     dai.ok("sim.start", project=project)
     value(dai, "storm.blend(1, 0)")
@@ -80,7 +91,7 @@ def sea_checks(dai, check, out_dir):
     build_sea(dai, project)
     dai.ok("sim.start", project=project)
     dai.ok("sim.step", ticks=2)
-    for part in (calm_and_storm, wind, rising_water, thunder):
+    for part in (calm_and_storm, wind, rising_water, thunder, told_to_strike):
         part(dai, check)
     check(len(heard(dai, "splash")) > 0, "waves are heard where they hit the pile")
     check(dai.ok("state.errors")["errors"] == [], "no script errors around the sea")

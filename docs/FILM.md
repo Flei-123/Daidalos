@@ -366,8 +366,9 @@ shot anna - +2bar
 | `lang=` | `de` or `en`: the sounds of the words | `en` |
 | `caption=off` | said without a caption | `on` |
 
-The mouth follows the recording, and with the words beside it exactly. While there is no
-recording yet the words alone move it, so a film can be staged first and spoken later. Lips
+The mouth follows the recording, and with the words beside it exactly. Without `voice=` the
+words alone move it, so a film can be staged first and spoken later; a `voice=` whose file is
+missing stops `film.render`. Lips
 close for m, b and p; a track of your own on `Anna.face.viseme_aa` wins. Look and mood are
 other tracks: `Anna.face.expression`, `.amount`, `.look` (docs/PEOPLE.md).
 

@@ -132,6 +132,7 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("stormlightning", "storm.lightning", storm_lightning, NUMBER),
     DAI_FIELD("stormspray", "storm.spray", storm_spray, NUMBER),
     DAI_FIELD("stormseed", "storm.seed", storm_seed, INTEGER),
+    DAI_FIELD("stormstrike", "storm.strike", storm_strike, VECTOR),
 
     DAI_FIELD("glow", "glow.enabled", glow, INTEGER),
     DAI_FIELD("glowbrightness", "glow.brightness", glow_brightness, NUMBER),
