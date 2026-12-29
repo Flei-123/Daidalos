@@ -7,6 +7,7 @@ namespace daigame {
 namespace {
 
 const uint32_t ADDED = 0x80000000u;     // owners of what is drawn beside the scene's entities, by its place there
+const uint32_t FRESH = 0xC0000000u;     // likewise of what is made anew for each picture
 
 // The scene as it stands now, into State::instances, owners and joints.
 uint32_t list_things(float alpha) {
@@ -18,6 +19,13 @@ uint32_t list_things(float alpha) {
     g.owners.assign(dai_scene_drawn_entities(g.scene), dai_scene_drawn_entities(g.scene) + own);
     const uint32_t all = add_made_shapes(add_posed_models(own, alpha));
     for (uint32_t i = own; i < all; ++i) g.owners.push_back(ADDED + i - own);
+    return all;
+}
+
+uint32_t with_fresh_shapes(uint32_t count) {
+    State &g = state();
+    const uint32_t all = add_fresh_shapes(count);
+    for (uint32_t i = count; i < all; ++i) g.owners.push_back(FRESH + i - count);
     return all;
 }
 
@@ -62,7 +70,7 @@ bool shown_transform(dai_node node, dai_vec3 *position, dai_quat *rotation) {
 uint32_t things_to_draw(float alpha) {
     State &g = state();
     KeptTicks &ticks = g.ticks;
-    if (ticks.kept < 2) return list_things(alpha);
+    if (ticks.kept < 2) return with_fresh_shapes(list_things(alpha));
     daibetween::blend(ticks.before, ticks.after, alpha, &ticks.shown);
     const uint32_t count = (uint32_t)ticks.shown.things.size();
     if (g.instances.size() < count) g.instances.resize(count);
@@ -70,7 +78,7 @@ uint32_t things_to_draw(float alpha) {
     g.owners = ticks.shown.owners;
     g.joints = ticks.shown.joints;
     g.face_weights = ticks.shown.faces;
-    return count;
+    return with_fresh_shapes(count);
 }
 
 }  // namespace daigame

@@ -10,6 +10,18 @@ function frame() {
 }
 """
 
+# Between two ticks of a film the mass is made anew for each picture.
+FILM = """
+size 64x64
+fps 10
+scene scenes/pump.daidalos
+effects look=plain quality=low
+shot creeps 0 0.3 warmup=0.2
+  cam.eye 0,0.5,1
+  cam.target 0,0.5,0
+  cam.fov 20
+"""
+
 SHOT = dict(eye=[0, 1, 3], target=[0, 0.8, 0], width=160, height=120, effects="quality=low")
 
 
@@ -73,3 +85,8 @@ def slime_checks(dai, check, tmp, mean_colour):
     lava = looks("lava", color=[0.02, 0.015, 0.012], transparency=0, glow=[5, 0.7, 0.04], roughness=0.8)
     check(sum(honey) > sum(tar) + 60 and honey[0] > honey[2] + 40, "honey lets light through and is yellow: %s, tar %s" % (honey, tar))
     check(lava[0] > tar[0] + 60 and lava[0] > lava[2] + 40, "lava glows: %s" % (lava,))
+    with open(os.path.join(project, "creeps.film"), "w") as f:
+        f.write(FILM)
+    dai.ok("film.render", project=project, film="creeps.film", out=os.path.join(out, "film"), samples=2)
+    filmed = mean_colour(os.path.join(out, "film", "f00001.png"))
+    check(filmed[0] > filmed[2] + 40, "a film shows the lava: %s" % (filmed,))
