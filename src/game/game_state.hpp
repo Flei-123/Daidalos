@@ -444,6 +444,9 @@ void record_script_error(const std::string &script, const char *phase,
 bool open_renderer(std::string *error);
 void release_ui();                      // game_ui.cpp: with the renderer, its textures go
 void close_renderer();
+// All that the things of the scene wear, and the shapes the engine makes beside them:
+// materials, baked light, glow, power, pictures. Before anything lists them.
+void dress_scene(float alpha);
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
 void apply_lights(float alpha);

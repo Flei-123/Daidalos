@@ -70,6 +70,17 @@ void close_renderer() {
     g.renderer = nullptr;
 }
 
+void dress_scene(float alpha) {
+    State &g = state();
+    if (!g.renderer) return;
+    auto mark = std::chrono::high_resolution_clock::now();
+    apply_models();
+    g.times.materials += since_ms(&mark);
+    apply_lights(alpha);
+    dress_screens();
+    g.times.lights += since_ms(&mark);
+}
+
 void pass_over(const Camera &camera, float alpha) {
     State &g = state();
     if (!g.renderer) return;
@@ -84,11 +95,8 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     State &g = state();
     if (!g.renderer) return false;
     alpha = shown_part(alpha);
+    dress_scene(alpha);
     auto mark = std::chrono::high_resolution_clock::now();
-    apply_models();
-    g.times.materials += since_ms(&mark);
-    apply_lights(alpha);
-    dress_screens();
     apply_ground();
     apply_water(alpha);
     apply_air(alpha);
