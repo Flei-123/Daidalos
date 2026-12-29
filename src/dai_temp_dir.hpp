@@ -9,14 +9,18 @@
 
 namespace dai {
 
+/* A name of the moment in the temporary folder; nothing is created. */
+inline std::filesystem::path temp_path(const std::string &prefix) {
+    std::error_code failed;
+    const std::filesystem::path root = std::filesystem::temp_directory_path(failed);
+    const long long stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    return (failed ? std::filesystem::path(".") : root) / (prefix + std::to_string(stamp));
+}
+
 /* "" when there is no temporary folder to write into. */
 inline std::string make_temp_dir(const std::string &prefix) {
-    std::error_code failed;
-    std::filesystem::path root = std::filesystem::temp_directory_path(failed);
-    if (failed) root = ".";
-    const long long stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
     for (int attempt = 0; attempt < 100; ++attempt) {
-        const std::filesystem::path path = root / (prefix + std::to_string(stamp + attempt));
+        const std::filesystem::path path = temp_path(prefix);
         std::error_code error;
         /* false when it exists already, also when another process just made it */
         if (std::filesystem::create_directory(path, error)) return path.generic_string();

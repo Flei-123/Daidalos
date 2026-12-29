@@ -1,5 +1,7 @@
 #include "platform.hpp"
 
+#include "../dai_temp_dir.hpp"
+
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
@@ -20,8 +22,7 @@ double resident_mb() {
 FILE *open_scratch_file() {
     // tmpfile() of Windows writes into the root of the drive, which needs an
     // administrator; "D" deletes the file on close
-    const std::string path = (temp_root() / ("dai-" + std::to_string(stamp()) + ".log")).string();
-    return std::fopen(path.c_str(), "w+bTD");
+    return std::fopen(dai::temp_path("dai-log-").string().c_str(), "w+bTD");
 }
 
 long read_at(FILE *file, char *out, size_t length, long offset) {
