@@ -11,12 +11,12 @@ function moveFloors() {
     var floors = [%s];
     if (CYCLE > 0 && game.tick() %% CYCLE === 0)
         kit.liftCall(self, 1 + Math.floor(game.tick() / CYCLE) %% (floors.length - 1));
-    kit.share("test-lift", kit.lift(+self, {floors: floors, speed: 4, accel: 3, doors: []}));
+    kit.share("scene-lift", kit.lift(+self, {floors: floors, speed: 4, accel: 3, doors: []}));
 }
 """
 
 # counts the ticks a part's behaviour has run
-TICKER = 'function frame() { kit.share("ticks-" + +self, kit.shared("ticks-" + +self, 0) + 1); }'
+TICKER = 'function frame() { kit.share("scene-ticks-" + +self, kit.shared("scene-ticks-" + +self, 0) + 1); }'
 
 WALL = [0.62, 0.6, 0.55]
 WOOD = [0.45, 0.32, 0.2]

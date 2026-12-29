@@ -178,6 +178,7 @@ void apply_baked_light(bool entities_changed) {
     }
     const bool recompose = first || baked.parts_changed;
     baked.parts_changed = false;
+    baked.just_put_on = recompose;
     if (recompose) {
         if (!g.run.parts.list.empty()) put_on(composed());
         else if (baked.own.key) put_on(std::move(baked.own));

@@ -135,6 +135,7 @@ struct WornLight {
     dailight::BakedLight light;         // what is on: without its pictures once they are on the GPU
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
     bool parts_changed = false;         // a part with its own light came or went
+    bool just_put_on = false;           // in this picture: an upload, keep other big work away
 };
 
 // One part of a glowing model, see game_glow.cpp.
@@ -182,6 +183,7 @@ struct WornScreen {
 // Whether the pictures for smooth surfaces are taken, see game_reflections.cpp.
 struct Reflections {
     std::string scene;                  // they were taken for
+    bool boxes_changed = false;         // a part brought or took some
 };
 
 struct Shake {

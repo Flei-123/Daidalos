@@ -176,6 +176,31 @@ void test_boxes(Room &room, const Picture &before) {
     check_look("small box in the large one", both, VIOLET);
 }
 
+dai_result update(Room &room, const std::vector<dai_reflection_probe> &probes) {
+    return dai_render_reflection_probes_update(room.r, probes.data(), (uint32_t)probes.size(), room.walls.data(),
+                                               (uint32_t)room.walls.size());
+}
+
+// Boxes that come and go: what stays put keeps its picture, what is new is taken.
+void test_update(Room &room) {
+    std::printf("[6] update\n");
+    const dai_reflection_probe other{ { 2, 0, 2 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+    const dai_quat right = turn(0, 1, 0, QUARTER / 2);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    const std::vector<dai_render_instance> walls = room.walls;
+    for (dai_render_instance &w : room.walls) w.color = VIOLET;
+    CHECK(update(room, { WHOLE_ROOM, other }) == DAI_OK, "added: %s", dai_render_last_error(room.r));
+    room.walls = walls;
+    check_look("kept beside a new one", room.middle(MIDDLE, right, room.smooth), RED);
+    CHECK(update(room, { WHOLE_ROOM }) == DAI_OK, "removed: %s", dai_render_last_error(room.r));
+    check_look("kept when one leaves", room.middle(MIDDLE, right, room.smooth), RED);
+    for (dai_render_instance &w : room.walls) w.color = VIOLET;
+    const dai_reflection_probe moved{ { 0, 0, 0 }, { 0, 0, 0, 1 }, { ROOM * 2, ROOM * 2, ROOM * 2 + 0.1f } };
+    CHECK(update(room, { moved }) == DAI_OK, "moved: %s", dai_render_last_error(room.r));
+    room.walls = walls;
+    check_look("another box is taken anew", room.middle(MIDDLE, right, room.smooth), VIOLET);
+}
+
 }  // namespace
 
 int main() {
@@ -186,7 +211,8 @@ int main() {
     test_place(room);
     test_roughness(room);
     test_boxes(room, before);
-    std::printf("[6] without\n");
+    test_update(room);
+    std::printf("[7] without\n");
     CHECK(dai_render_reflection_probes(room.r, nullptr, 0, nullptr, 0) == DAI_OK, "could not be removed");
     CHECK(room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth) == before, "the first picture did not come back");
     dai_render_destroy(room.r);

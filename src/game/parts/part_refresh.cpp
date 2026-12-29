@@ -18,7 +18,7 @@ void refresh_after_parts(bool reflections_changed) {
     rebuild_reverb_zones();
     g.emitters_seen_among = UINT_MAX;
     expect_touch_effects();
-    if (reflections_changed) g.reflections.scene.clear();
+    if (reflections_changed) g.reflections.boxes_changed = true;
 }
 
 }  // namespace daigame

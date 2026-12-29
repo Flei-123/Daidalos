@@ -42,7 +42,7 @@ def left_floors_are_gone(dai, check, here):
 
 
 def lift(dai):
-    return value(dai, "kit.shared('test-lift')")
+    return value(dai, "kit.shared('scene-lift')")
 
 
 def door_waits(dai, check):
@@ -54,13 +54,13 @@ def door_waits(dai, check):
 
 
 def behaviours_come_and_go(dai, check):
-    ticks = "kit.shared('ticks-' + +scene.find('Floor1Lintel'), 0)"
+    ticks = "kit.shared('scene-ticks-' + +scene.find('Floor1Lintel'), 0)"
     before = value(dai, ticks)
     dai.ok("sim.step", ticks=10)
     check(value(dai, ticks) == before + 10, "a behaviour in a part runs: %s" % before)
     value(dai, "kit.parts.unload('Floor1')")
     dai.ok("sim.step", ticks=10)
-    total = value(dai, "kit.shared('ticks-%d', 0)" % (1 << 20))
+    total = value(dai, "kit.shared('scene-ticks-%d', 0)" % (1 << 20))
     dai.ok("sim.step", ticks=10)
     check(not exists(dai, "Floor1Lintel"), "the floor is gone")
     value(dai, "kit.parts.auto('Floor1')")
