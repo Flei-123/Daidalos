@@ -65,6 +65,7 @@ test_assetkind
 test_editor_ui
 test_material_inspector
 test_window_two
+test_present_swapchain
 test_daitex
 test_daitex_surfaces
 test_daitex_marks
@@ -97,6 +98,7 @@ test_landscape
 test_lod_fade
 test_bloom
 test_fog
+test_camera_guard
 test_gather
 test_motion_blur
 test_weather

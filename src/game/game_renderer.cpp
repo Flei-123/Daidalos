@@ -27,10 +27,19 @@ Camera shaken(const Camera &camera, float alpha) {
     return out;
 }
 
-void look_from(const Camera &camera) {
+bool look_from(const Camera &camera) {
     dai_renderer *r = state().renderer;
-    dai_render_camera(r, camera.eye, camera.look, camera_up(camera), camera.fov, camera.near_plane, camera.far_plane);
-    dai_render_lens_shift(r, 0, camera.shift);
+    return dai_render_camera(r, camera.eye, camera.look, camera_up(camera), camera.fov, camera.near_plane,
+                             camera.far_plane) == DAI_OK &&
+           dai_render_lens_shift(r, 0, camera.shift) == DAI_OK;
+}
+
+// Logged once per distinct problem, not once per frame.
+void report_render_problem(bool ok) {
+    State &g = state();
+    const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
+    if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());
+    g.render_problem = problem;
 }
 
 }  // namespace
@@ -103,7 +112,11 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_scatters();
     g.times.lights += since_ms(&mark);
     const Camera from = shaken(camera, alpha);
-    look_from(from);
+    // Nothing is drawn: particles and screens would be laid out around the same camera.
+    if (!look_from(from)) {
+        report_render_problem(false);
+        return false;
+    }
     const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
@@ -118,9 +131,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.render += since_ms(&mark);
-    const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
-    if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());
-    g.render_problem = problem;
+    report_render_problem(ok);
     return ok;
 }
 

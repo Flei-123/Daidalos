@@ -588,14 +588,17 @@ DAI_API void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t verte
                            const uint32_t *batch_counts, const uint32_t *batch_textures,
                            uint32_t batch_count);
 
-/* ---- camera, sun, sky -------------------------------------------------- */
+/* ---- camera, sun, sky --------------------------------------------------
+ * The camera calls refuse values that are not finite (and a camera a field of
+ * view outside 0..180 or znear >= zfar): they return DAI_ERR_INVALID_ARG, keep what
+ * was set before and say why in dai_render_last_error. */
 
-DAI_API void dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+DAI_API dai_result dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                float fov_deg, float znear, float zfar);
 /* Moves the picture as a shift lens does, in halves of its width and height: with
  * up = 0.5 a level camera shows more of what is above it and upright things stay
  * parallel. 0, 0 is an ordinary lens. First view only, not orthographic. */
-DAI_API void dai_render_lens_shift(dai_renderer *r, float right, float up);
+DAI_API dai_result dai_render_lens_shift(dai_renderer *r, float right, float up);
 /* Direction the light travels FROM (i.e. towards the scene from that side). */
 DAI_API void dai_render_light(dai_renderer *r, dai_vec3 dir);
 DAI_API void dai_render_sun(dai_renderer *r, dai_vec3 dir, dai_vec3 color, float intensity);
@@ -898,15 +901,15 @@ DAI_API void dai_render_world_clip(dai_renderer *r, float x, float y, float w, f
  * dai_render_frame; the frame consumes and clears it. With no camera2 set the
  * slot keeps last frame's camera, so set both together. */
 DAI_API void dai_render_world_clip2(dai_renderer *r, float x, float y, float w, float h);
-DAI_API void dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+DAI_API dai_result dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                 float fov_deg);
 
 /* Orthographic projection: `half_height` is half the visible height in world
  * units, 0 goes back to perspective. That is the entire 2D mode - the world,
  * the physics and the scene graph stay exactly as they are, only the
  * projection changes. _ortho2 does the same for the second view. */
-DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
-DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
+DAI_API dai_result dai_render_ortho(dai_renderer *r, float half_height);
+DAI_API dai_result dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
 /* A picture gathered from many frames, as film gathers light while the shutter is

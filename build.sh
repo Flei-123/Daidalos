@@ -476,6 +476,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_screens.cpp $VKLIBS -o build/test_screens
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_camera_guard.cpp $VKLIBS -o build/test_camera_guard
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
     J $CXX $FLAGS $ARCH -Iinclude tests/test_gather.cpp $VKLIBS -o build/test_gather
     J $CXX $FLAGS $ARCH -Iinclude tests/test_motion_blur.cpp $VKLIBS -o build/test_motion_blur
@@ -557,6 +558,8 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude tests/test_assetkind.cpp $EVKLIBS -o build/test_assetkind
 Jwait
     ./build/test_assetkind
+    # Against stand-ins for the driver, so it needs neither a display nor libvulkan.
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_present_swapchain.cpp src/rhi_vulkan_present.cpp -o build/test_present_swapchain
     [ -n "${X11_LIB:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window.cpp $VKLIBS -o build/test_window
     # Two windows on one renderer: the claim that a torn off panel can be a
     # real OS window without a second render pass. Needs a display, so it is

@@ -246,7 +246,7 @@ bool bake(const BakeScene &scene, BakedLight *out, BakeReport *report, std::stri
         return false;
     }
     LightPoints points;
-    if (!build_points(scene, &points, error)) return false;
+    build_points(scene, &points);
     const BakeScene rest = scene.groups.empty() ? scene : seen_by(scene, -1);
     const Tracer tracer(rest, points);
     Baker baker(points, tracer);
@@ -259,6 +259,7 @@ bool bake(const BakeScene &scene, BakedLight *out, BakeReport *report, std::stri
     out->settings = scene.settings;
 
     report->triangles = tracer.triangle_count();
+    report->skipped = points.skipped;
     for (const ObjectPoints &o : points.objects) {
         report->texels += o.count();
         ++(o.width ? report->mapped : report->unmapped);

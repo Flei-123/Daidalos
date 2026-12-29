@@ -19,14 +19,16 @@ const float REACH = 1.5f;
 
 struct Charted {
     ChartedMesh mesh;
-    uint32_t width = 0, height = 0;
+    uint32_t width = 0, height = 0;     /* 0 = `failure` says why there is no chart */
+    uint32_t index = 0;                 /* into LightPoints::charts */
+    std::string failure;
 };
 
 /* Coarser where a huge object would not fit on a page. */
-bool chart(const BakeShape &shape, double density, Charted *out, std::string *error) {
+bool chart(const BakeShape &shape, double density, Charted *out) {
     for (int attempt = 0; attempt < 8; ++attempt, density *= 0.5) {
         daimodel::LevelCharts charts;
-        if (!daimodel::unwrap_levels(shape.levels, density, CHART_PADDING, &charts, error)) return false;
+        if (!daimodel::unwrap_levels(shape.levels, density, CHART_PADDING, &charts, &out->failure)) return false;
         out->width = charts.width + 2 * BORDER;
         out->height = charts.height + 2 * BORDER;
         if (std::max(out->width, out->height) > MAX_PAGE) continue;
@@ -42,7 +44,7 @@ bool chart(const BakeShape &shape, double density, Charted *out, std::string *er
         }
         return true;
     }
-    if (error) *error = "an object is too large for the light map";
+    out->failure = "too large for the light map";
     return false;
 }
 
@@ -186,6 +188,32 @@ void fill_triangles(const daimodel::TriMesh &m, const LitPart &at, LightPoint *p
     }
 }
 
+/* One chart per shape, shared by its objects; a failure is remembered with it. */
+void chart_objects(const BakeScene &scene, LightPoints *out) {
+    std::map<uint32_t, Charted> charted;        /* by shape */
+    out->objects.resize(scene.objects.size());
+    for (uint32_t i = 0; i < scene.objects.size(); ++i) {
+        const BakeObject &o = scene.objects[i];
+        if (!o.mapped) continue;
+        if (!charted.count(o.shape)) {
+            Charted made;
+            if (chart(scene.shapes[o.shape], scene.settings.texels_per_metre, &made)) {
+                made.index = (uint32_t)out->charts.size();
+                out->charts.push_back(std::move(made.mesh));
+            } else made.width = made.height = 0;
+            charted[o.shape] = std::move(made);
+        }
+        const Charted &shared = charted[o.shape];
+        if (!shared.width) {
+            out->skipped.push_back({ i, shared.failure });
+            continue;
+        }
+        out->objects[i].width = shared.width;
+        out->objects[i].height = shared.height;
+        out->objects[i].charts = shared.index;
+    }
+}
+
 } // namespace
 
 V3 turn(const dai_quat &q, V3 v) {
@@ -197,24 +225,8 @@ V3 to_world(const LitPart &at, V3 p) {
     return add(turn(at.rotation, p), v3(at.position.x, at.position.y, at.position.z));
 }
 
-bool build_points(const BakeScene &scene, LightPoints *out, std::string *error) {
-    std::map<uint32_t, Charted> charted;        /* by shape */
-    std::map<uint32_t, uint32_t> chart_index;
-    out->objects.resize(scene.objects.size());
-    for (size_t i = 0; i < scene.objects.size(); ++i) {
-        const BakeObject &o = scene.objects[i];
-        if (!o.mapped) continue;
-        if (!charted.count(o.shape)) {
-            Charted made;
-            if (!chart(scene.shapes[o.shape], scene.settings.texels_per_metre, &made, error)) return false;
-            chart_index[o.shape] = (uint32_t)out->charts.size();
-            out->charts.push_back(made.mesh);
-            charted[o.shape] = std::move(made);
-        }
-        out->objects[i].width = charted[o.shape].width;
-        out->objects[i].height = charted[o.shape].height;
-        out->objects[i].charts = chart_index[o.shape];
-    }
+void build_points(const BakeScene &scene, LightPoints *out) {
+    chart_objects(scene, out);
     place(out);
 
     size_t total = 0;
@@ -232,7 +244,6 @@ bool build_points(const BakeScene &scene, LightPoints *out, std::string *error) 
         if (o.width) fill_mapped(shape, from.identity, out->charts[o.charts], o, points);
         else fill_triangles(shape.levels[0], from.identity, points);
     }
-    return true;
 }
 
 } // namespace dailight

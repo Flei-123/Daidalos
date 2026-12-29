@@ -10,6 +10,8 @@ of light probes for everything that moves through it.
   (`src/game/game_lamp_groups.cpp`, `src/rhi_vulkan_light_groups.cpp`).
 - `bake/` turns a scene into a `BakedLight`. Part of the modelling archive
   (`tools/build_model_lib.sh`), no renderer, no game. Entry point `bake/bake.hpp`.
+- A mesh that cannot be unwrapped stays lit live; `light.bake` lists it under
+  `skipped`.
 - Callers: `src/game/game_baked_light.cpp` (wears the result),
   `src/agent/commands/cmd_light.cpp` (`light.bake`, `light.status`).
 - The GPU side is `src/rhi_vulkan_baked_light.cpp` and

@@ -187,9 +187,9 @@ dai_result draw_view(dai_renderer *r, const dai_side_view &v, const dai_render_i
     r->world_clip[3] = (float)drawn.height;
     if (!v.scene) return draw_interface(r);
     if (v.alone) only_the_instances(r, v.background);
-    dai_render_camera(r, v.eye, v.target, v.up, v.fov, v.nearest, v.farthest);
-    dai_render_lens_shift(r, v.shift_right, v.shift);
-    return dai_render_frame(r, inst, count);
+    dai_result seen = dai_render_camera(r, v.eye, v.target, v.up, v.fov, v.nearest, v.farthest);
+    if (seen == DAI_OK) seen = dai_render_lens_shift(r, v.shift_right, v.shift);
+    return seen == DAI_OK ? dai_render_frame(r, inst, count) : seen;
 }
 
 } // namespace

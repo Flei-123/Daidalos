@@ -33,11 +33,15 @@ struct Presenter {
     uint32_t blit = 0;
 };
 
+// MINIMISED: the window has no pixels, so there is no swapchain to make yet.
+enum class Swapchain { READY, MINIMISED, FAILED };
+
 // Takes over a `vk_surface` that was just made. Returns null, or what failed.
 const char *vk_presenter_open(Presenter *p);
-// After the window changed its size. false while it is minimised.
-bool vk_presenter_rebuild(Presenter *p);
+// After the window changed its size.
+Swapchain vk_presenter_rebuild(Presenter *p);
 // Queues the last frame for display and waits until the one before it is out.
+// DAI_OK without showing anything while the window is minimised.
 dai_result vk_present(Presenter *p);
 // Frees everything, the surface as well.
 void vk_presenter_close(Presenter *p);

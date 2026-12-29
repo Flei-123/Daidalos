@@ -127,6 +127,8 @@ what stands still and a grid of light probes for the air. It bakes again only
 when something it depends on has changed: shapes, places, colours, lamps, sky or
 its own settings. `light.status` says so without baking, for a check or a build.
 The same scene gives the same bytes on any number of cores.
+A mesh that cannot be unwrapped (no area, too large for a page) stays lit live;
+`light.bake` lists it under `skipped`.
 
 Settings stay with the light, so the next bake uses them again:
 

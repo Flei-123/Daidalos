@@ -26,6 +26,7 @@ struct LightPoints {
     std::vector<LightPoint>   points;
     std::vector<ObjectPoints> objects;      /* one per BakeObject */
     std::vector<ChartedMesh>  charts;
+    std::vector<BakeSkip>     skipped;
     uint32_t page_size = 0, pages = 0;
 };
 
@@ -33,8 +34,9 @@ struct LightPoints {
 V3 to_world(const LitPart &at, V3 p);
 V3 turn(const dai_quat &q, V3 v);
 
-/* Unwraps, places and fills in. false when a mesh cannot be unwrapped. */
-bool build_points(const BakeScene &scene, LightPoints *out, std::string *error);
+/* Unwraps, places and fills in. A mesh that cannot be unwrapped gets one point
+ * per triangle and is listed in `skipped`. */
+void build_points(const BakeScene &scene, LightPoints *out);
 
 } // namespace dailight
 
