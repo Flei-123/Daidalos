@@ -895,6 +895,13 @@ DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *
  * 16 frames are a good picture. Stays until changed; count 0 or 1: every frame is a
  * picture. */
 DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
+/* Motion blur of the next frame. `earlier` holds the things it is going to draw, in the
+ * same order, as they stood in the last one; what bends has its joints of then beside
+ * those of now in dai_render_joints(). Without them only the camera moves, whose way the
+ * renderer knows by itself. `share`, 0..1, is the part of the way everything is smeared
+ * along: half of it before and half of it behind the place it is drawn at. Below 0 the
+ * effect motion_blur says so. Between two frames of a gathered picture 1 leaves no gap. */
+DAI_API void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count, float share);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same

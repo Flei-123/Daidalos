@@ -56,6 +56,7 @@ private:
     };
     bool expose(const Shot &shot, double time, const Exposure &exposure, std::string *error);
     bool sources(const Shot &shot, double time, std::string *error);
+    float smeared(const Shot &shot, double moment, double length);
     bool take(const Shot &shot, double high, OnTheWay what, const Deliver &deliver, std::string *error);
     bool collect(const Deliver &deliver, std::string *error);
     bool dissolving_away(const Shot &before, const Shot &after, int first, int last, const Deliver &deliver,
@@ -68,6 +69,8 @@ private:
     Footage footage_;
     Spent spent_;
     std::deque<OnTheWay> on_the_way_;       // out of the renderer, oldest first
+    const Shot *last_shot_ = nullptr;       // of the last frame drawn, and its moment
+    double last_moment_ = 0;
 };
 
 }  // namespace daifilm

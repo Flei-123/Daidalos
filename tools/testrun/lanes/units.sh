@@ -94,6 +94,7 @@ test_lod_fade
 test_bloom
 test_fog
 test_gather
+test_motion
 test_weather
 test_film
 test_between

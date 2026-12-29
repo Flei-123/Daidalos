@@ -3,6 +3,7 @@
 #define DAI_GAME_STATE_HPP
 
 #include "between/between_ticks.hpp"
+#include "between/last_frame.hpp"
 #include "ride/ride.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
@@ -257,8 +258,10 @@ struct State {
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
+    std::vector<uint32_t> owners;       // whose each of them is, see daibetween::Drawn
     std::vector<float> joints;          // of the skinned ones among them, 4x4 each
     KeptTicks ticks;
+    LastFrame last_frame;
 
     std::shared_ptr<GameUi> ui;                     // game_ui.cpp
     float view_width = 0, view_height = 0;          // of the player's picture, pixels

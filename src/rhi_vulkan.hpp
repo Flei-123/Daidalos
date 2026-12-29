@@ -115,6 +115,7 @@ struct FrameUBO {
     float lightning_bolt[4];
     float wet_spot[DAI_WET_SPOTS][4];
     float wet_much[DAI_WET_SPOTS / 4][4];
+    Mat4  seen_now, seen_before;    // of this frame and the last, for motion blur (rhi_vulkan_motion.cpp)
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -234,6 +235,15 @@ struct Gather {
 struct Viewpoint {
     float eye[3];
     Mat4 view, proj;
+};
+
+// For motion blur: what the host says about the next frame, and where the last one looked from.
+struct Motion {
+    std::vector<dai_render_instance> earlier;   // its things as they stood then, empty = nothing is known
+    float share = -1.0f;                        // see dai_render_motion()
+    Mat4 seen;                                  // world to clip space
+    float eye[3] = {};
+    bool known = false;
 };
 
 struct dai_terrain;   // src/rhi_vulkan_terrain.cpp
@@ -463,6 +473,7 @@ struct dai_renderer {
     dai_effects effects{};              // as the host asked for them
     dai_effects active{};               // this frame's, without AUTO
     Gather gather;
+    Motion motion;
     dai_scene_effects *scene_effects = nullptr;
 
     double timestamp_ms = 0.0;                 // milliseconds per tick

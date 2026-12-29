@@ -2,7 +2,7 @@
 //
 //   vk_effects_prepare      decides what runs and creates what it needs
 //   scene pass              keeps depth
-//   vk_effects_record       occlusion, shafts, lens -> still linear light
+//   vk_effects_record       occlusion, shafts, lens, motion blur -> still linear light
 //   vk_bloom_record         the glow of bright light, for the tone mapping
 //   vk_antialias_record     tone map off screen, smooth edges, keep history
 //   vk_effects_finish       depth is an attachment again
@@ -12,10 +12,15 @@
 
 #include "rhi_vulkan.hpp"
 
+struct MovingThings;
+
+const VkFormat WAYS_FORMAT = VK_FORMAT_R16G16_SFLOAT;
+
 enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, PASS_FXAA, PASS_TEMPORAL,
                   PASS_TEMPORAL_RAYS, PASS_BLOOM_DOWN, PASS_BLOOM_UP, PASS_SHAFTS, PASS_SHAFTS_BLUR,
                   PASS_SURFACE_AIR, PASS_SHAFTS_AIR,                   // the same with SCENE_AIR
-                  PASS_GATHER_FIRST, PASS_GATHER, PASS_COUNT };        // starts a sum, adds to it
+                  PASS_GATHER_FIRST, PASS_GATHER,                      // starts a sum, adds to it
+                  PASS_MOTION_CAMERA, PASS_MOTION_TILES, PASS_MOTION_AROUND, PASS_MOTION_SMEAR, PASS_COUNT };
 
 // Each level is half the one before. Six reach across a third of the picture.
 const uint32_t kBloomLevels = 6;
@@ -34,6 +39,8 @@ struct dai_scene_effects {
     Image depth;                    // resolved; unused without multisampling
     Image occlusion_raw, occlusion; // half size
     Image shafts_raw, shafts;       // half size
+    Image ways;                     // how far each pixel has moved (rhi_vulkan_motion.cpp)
+    Image tile_ways, near_ways;     // the longest in each tile, and around it
     Image scene;                    // the HDR image the passes swap with r->hdr
     Image sum;                      // of the frames that make one picture (rhi_vulkan_gather.cpp)
     Image picture;                  // tone mapped, before edge smoothing
@@ -45,6 +52,7 @@ struct dai_scene_effects {
     VkDescriptorSet sets[FRAMES_IN_FLIGHT][kEffectSlots] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipes[PASS_COUNT] = {};
+    VkPipeline moving_things = VK_NULL_HANDLE;
 
     Mat4 last_view{}, last_proj{};  // the camera the history belongs to
     float last_eye[3] = {};
@@ -65,7 +73,7 @@ VkImageView vk_effects_depth(const dai_renderer *r);
 bool vk_effects_need_depth(const dai_renderer *r);
 
 // The lit scene after all linear light effects, ready to sample.
-const Image *vk_effects_record(dai_renderer *r);
+const Image *vk_effects_record(dai_renderer *r, const MovingThings &moving);
 void vk_effects_finish(dai_renderer *r);
 
 // ---- src/rhi_vulkan_bloom.cpp ----------------------------------------------

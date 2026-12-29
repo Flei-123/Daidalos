@@ -19,8 +19,8 @@ struct KeptTicks {
     float alpha = 1;                                    // what show_between() said
 };
 
-// What the next frame draws, into State::instances and State::joints: the scene as it
-// stands or, once a tick is kept, what lies between two of them. Returns how many.
+// What the next frame draws, into State::instances, owners and joints: the scene as it
+// stands or, once two ticks are kept, what lies between them. Returns how many.
 uint32_t things_to_draw(float alpha);
 
 }  // namespace daigame

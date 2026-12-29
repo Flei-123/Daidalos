@@ -92,11 +92,32 @@ static void test_joints() {
     CHECK(near(out.joints[out.things[2].joint_offset * 16], 0), "the one that goes keeps its own");
 }
 
+// For motion blur: the things of a frame as they stood in the last one.
+static void test_earlier() {
+    Drawn last, now;
+    add(&last, 1, thing(1, 0));
+    add(&last, 2, thing(1, 5));
+    add_figure(&last, 3, 0.5f);
+    add(&now, 2, thing(1, 5.1f));       // the first has gone, and one more has come
+    add_figure(&now, 3, 0.7f);
+    add(&now, 4, thing(1, 9));
+    const uint32_t joints_now = (uint32_t)(now.joints.size() / 16);
+    std::vector<dai_render_instance> was = earlier(last, now.things.data(), now.owners, joints_now);
+    CHECK(was.size() == 4 && near(was[0].position.x, 5), "%zu things, the first was at %.2f", was.size(), was[0].position.x);
+    CHECK(was[1].joint_offset == joints_now && was[2].joint_offset == joints_now, "the joints of then lie at %u", was[1].joint_offset);
+    CHECK(near(was[3].position.x, 9), "what has just come has not moved");
+    was = earlier(last, now.things.data(), now.owners, NO_ROOM);
+    CHECK(was[1].joint_offset == now.things[1].joint_offset, "without room it keeps its pose");
+    now.things[0].position.x = 50;
+    CHECK(near(earlier(last, now.things.data(), now.owners, 0)[0].position.x, 50), "a jump is no way");
+}
+
 int main() {
     test_pose();
     test_things();
     test_comings_and_goings();
     test_joints();
+    test_earlier();
     std::printf("between: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

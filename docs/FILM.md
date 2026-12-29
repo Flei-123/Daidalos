@@ -102,7 +102,10 @@ bank (or `bank <file>`).
 
 **Colour**: `fx.gamma`, `fx.lift`, `fx.contrast`, `fx.saturation`, `fx.warmth`, `fx.tint`, see below.
 
-**Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command.
+**Blur**: `blur samples=8 shutter=0.5` in the file (that is the default) or `samples=` on the command. A picture
+is gathered from that many moments while the shutter is open (half of the time to the next one, as in cinema),
+and each is smeared up to the one after it: eight are enough however fast something moves. More of them make
+the noise of soft shadows and mirrors finer.
 
 **Studio light**: area lamps (docs/LIGHTING.md) and `effects quality=ultra reflection_rays=4`. Metal and gloss
 live off what they mirror: a large lamp out of the picture, its edge moving over the product.

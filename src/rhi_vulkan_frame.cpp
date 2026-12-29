@@ -17,6 +17,7 @@
 #include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_lamp_grid.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_bounce.hpp"
@@ -188,8 +189,8 @@ void record_developing(dai_renderer *r, const Image &scene, bool gathered) {
 }
 
 // False when the picture needs more frames than this one.
-bool record_picture(dai_renderer *r) {
-    const Image *scene = vk_effects_record(r);
+bool record_picture(dai_renderer *r, const MovingThings &moving) {
+    const Image *scene = vk_effects_record(r, moving);
     const bool gathered = vk_gathers(r) && r->scene_effects;       // without them the frame fails, see `missing`
     if (gathered) {
         scene = vk_gather_record(r, *scene);
@@ -236,6 +237,8 @@ static void upload_lamps(dai_renderer *r, const GpuBuffer &to) {
     vk_upload(r, to, 0, &grid, sizeof(grid));
     vk_upload(r, to, sizeof(grid), r->lights.data(), r->light_count * sizeof(GpuLight));
 }
+
+bool vk_picture_aside(const dai_renderer *r) { return r->side_view || vk_reflection_probes_capturing(r); }
 
 bool vk_upload_host_state(dai_renderer *r) {
     FrameSlot &f = *r->frame;
@@ -347,13 +350,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_timing_mark(r, "scene");
     bool developed = false;
     if (r->side_view) vk_side_view_record(r);
-    else if ((developed = record_picture(r))) record_finish(r);
+    else if ((developed = record_picture(r, draws.moving))) record_finish(r);
     if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(
         std::chrono::high_resolution_clock::now() - t0).count();
     count_statistics(r, draws, shadow_maps_drawn);
     if (!r->side_view) r->have_frame = developed;
+    if (!vk_picture_aside(r)) vk_motion_next(r);
     r->view2_active = 0;   // the host re-arms the second view every frame
     const char *missing = !water_ready ? "water" : !effects_ready ? "render effects" : !glass_ready ? "the picture behind glass"
                         : r->pipeline_missing ? "a pipeline" : nullptr;

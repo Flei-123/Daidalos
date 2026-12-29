@@ -2,6 +2,7 @@
 moves fast is blurred evenly instead of standing in the picture twice.
 Part of tests/agent_film.py.
 """
+import itertools
 import os
 
 # Moves 9 m/s to the right, placed anew by each tick.
@@ -89,6 +90,13 @@ def motion_checks(dai, check, tmp, png_samples):
     top = max(sums)
     levels = {round(20 * v / top) for v in sums if 0.04 * top < v < 0.96 * top}
     check(len(levels) >= 6, "eight frames blur its edges in many steps: %s" % sorted(levels))
+    # its edges cover some 25 columns while the shutter is open, half of them from one moment to the next
+    dai.ok("film.render", project=project, film="fast.film", out=os.path.join(out, "two"), samples=2)
+    sums = columns(png_samples, os.path.join(out, "two", "f00001.png"))
+    top = max(sums)
+    widest = max(len(list(same)) for level, same in itertools.groupby(round(20 * v / top) for v in sums)
+                 if 0 < level < 20)
+    check(widest <= 4, "two moments are smeared into one ramp, its widest step is %d columns" % widest)
 
     write(project, "grainy.film", GRAINY)
     dai.ok("film.render", project=project, film="grainy.film", out=os.path.join(out, "grainy"), samples=2)

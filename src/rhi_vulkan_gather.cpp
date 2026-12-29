@@ -6,6 +6,7 @@
 
 #include "halton.hpp"
 #include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_frame.hpp"
 
 #include <algorithm>
 
@@ -63,7 +64,7 @@ void look_through(const dai_renderer *r, Spot spot, Viewpoint *c) {
 } // namespace
 
 bool vk_gathers(const dai_renderer *r) {
-    return r->gather.count > 1 && !r->side_view && !vk_reflection_probes_capturing(r);
+    return r->gather.count > 1 && !vk_picture_aside(r);
 }
 
 void vk_gather_adapt(const dai_renderer *r, dai_effects *fx) {

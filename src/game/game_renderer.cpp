@@ -66,6 +66,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
+    show_motion(n);
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
     refresh_screens(shaken, alpha, n, still);

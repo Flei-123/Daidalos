@@ -35,11 +35,15 @@ public:
     Gathering(dai_renderer *r, long picture) : r_(r) { daigame::seed_grain(picture); }
     ~Gathering() {
         dai_render_gather(r_, 0, 1);
+        daigame::open_shutter(-1);
         daigame::seed_grain(-1);
     }
     Gathering(const Gathering &) = delete;
     Gathering &operator=(const Gathering &) = delete;
-    void next(int index, int count) { dai_render_gather(r_, (uint32_t)index, (uint32_t)count); }
+    void next(int index, int count, float smeared) {
+        dai_render_gather(r_, (uint32_t)index, (uint32_t)count);
+        daigame::open_shutter(smeared);
+    }
 
 private:
     dai_renderer *r_;
@@ -59,6 +63,16 @@ bool Projector::sources(const Shot &shot, double time, std::string *error) {
     return screens_.show(r, shot, time, error);
 }
 
+// How much of the way since the last moment is smeared, so that this one reaches as far as
+// the next: `length` seconds of it. Between two pictures the shutter was closed for a while.
+float Projector::smeared(const Shot &shot, double moment, double length) {
+    const double since = moment - last_moment_;
+    const bool goes_on = &shot == last_shot_ && since > 0 && since * film_.fps < 2;
+    last_shot_ = &shot;
+    last_moment_ = moment;
+    return goes_on ? (float)std::min(length / since, 1.0) : 0.0f;
+}
+
 bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, std::string *error) {
     dai_renderer *r = daigame::renderer();
     // footage stands still within a picture and has no edges to smooth
@@ -66,14 +80,14 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
     Gathering frames(r, std::lround(time * film_.fps));
     for (int k = 0; k < samples; ++k) {
         const double offset = ((k + 0.5) / samples - 0.5) * exposure.shutter;
+        const double at = std::min(exposure.high, std::max(exposure.low, time + offset));
         Moment moment;
         {
             const Stopwatch playing(&spent_.play);
-            if (!stage_.show(shot, std::min(exposure.high, std::max(exposure.low, time + offset)), &moment, error))
-                return false;
+            if (!stage_.show(shot, at, &moment, error)) return false;
             if (!sources(shot, time, error) || !daigame::override_effects(moment.effects, error)) return false;
         }
-        frames.next(k, samples);
+        frames.next(k, samples, smeared(shot, at, exposure.shutter / samples));
         daigame::hold_screens(k > 0);
         const Stopwatch drawing(&spent_.draw);
         if (!daigame::render_frame(moment.view.camera, moment.between, false, true)) {

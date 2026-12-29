@@ -172,6 +172,7 @@ the quality level:
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
 | `tone_curve` (`aces`, `film`, `neutral`) | aces | aces | aces | aces |
+| `motion_blur` (0..1, what moves is smeared along its way) | - | - | - | - |
 | `halation` (a redder glow, docs/POSTFX.md) | - | - | - | - |
 | `vignette`, `grain`, `aberration`, `lids` (eyelids, docs/FILM.md) | - | - | - | - |
 | `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint`, `split_tone` (colour grade) | - | - | - | - |
@@ -200,7 +201,8 @@ A frame, in order:
 2. the depth of all solid meshes, then the scene in linear light, so each pixel
    is lit once; with `reflections` it follows rays from there
 3. occlusion and light shafts at half size, blurred; composite of both;
-   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`
+   lens (depth of field, night vision) - `rhi_vulkan_effects.cpp`; motion blur -
+   `rhi_vulkan_motion.cpp`
 4. the glow of bright light, six halved pictures laid over each other -
    `rhi_vulkan_bloom.cpp`
 5. tone mapping, which mixes in 4.5 % of that glow, then edge smoothing -
@@ -216,8 +218,8 @@ What to expect:
   need `DAI_RI_NO_SHADOW` when they are more than 5 cm from the light.
 - TAA shifts the camera by part of a pixel per frame and averages, also while it
   moves: the last picture is fetched from where each surface was. It replaces
-  multisampling. Objects have no motion vectors: their old colours are cut back
-  to what is around them now, and dropped where a figure has left. With editor
+  multisampling. It knows the way of the camera only: the old colours of objects
+  are cut back to what is around them now, and dropped where a figure has left. With editor
   lines or a second view the frame falls back to multisampling and FXAA.
 - One frame out of TAA is only FXAA. For a photo call `dai_render_still`, which
   draws as many as it takes (`render.shot` and `render.sheet` do). A camera that
@@ -227,6 +229,14 @@ What to expect:
   beside another part of the pixel, and has its own noise. Their light is added
   up before the glow and the tone mapping, which run once. From four frames on
   there is nothing left for edge smoothing to do, from eight on no multisampling.
+- Motion blur: `motion_blur=0.5` leaves the shutter open for half of the time from
+  one frame to the next, as a film camera does. Each pixel has a way since the last
+  frame, from the camera and, for bodies, nodes and bending figures, from their own
+  move (the host tells where they were, `dai_render_motion`; the game does so by
+  itself). What moves is smeared along it, also over what rests beside it, up to an
+  18th of the picture's height. Water, smoke and rain have no way of their own. Frames
+  of a gathered picture are smeared up to the next one, so a few of them leave no
+  steps however fast something is. A camera that jumps is a cut and smears nothing.
 - Depth of field blurs behind the focus only, between `focus_range` metres. With
   `fstop` it is a real lens: sharp in one plane, near things blur as well, and a
   long focal length more than a wide one. A gathered picture always has that one.

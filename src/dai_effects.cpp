@@ -42,6 +42,7 @@ const Field kFields[] = {
     { "bloom", kSwitchNames, &dai_effects::bloom, nullptr },
     { "bloom_strength", nullptr, nullptr, &dai_effects::bloom_strength },
     { "halation", nullptr, nullptr, &dai_effects::halation },
+    { "motion_blur", nullptr, nullptr, &dai_effects::motion_blur },
     { "light_shafts", kSwitchNames, &dai_effects::light_shafts, nullptr },
     { "shaft_strength", nullptr, nullptr, &dai_effects::shaft_strength },
     { "depth_of_field", kSwitchNames, &dai_effects::depth_of_field, nullptr },
@@ -159,6 +160,7 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     out.tint = std::fmin(out.tint, 1.0f);
     out.split_tone = std::fmin(out.split_tone, 1.0f);
     out.halation = std::fmin(out.halation, 1.0f);
+    out.motion_blur = std::fmin(out.motion_blur, 1.0f);
     return out;
 }
 

@@ -93,6 +93,11 @@ typedef struct dai_effects {
     float halation;            /* 0..1, how much redder that glow is on film: it
                                 * comes back from behind the emulsion          */
 
+    float motion_blur;         /* 0..1, how much of the time from one frame to
+                                * the next the shutter is open: what moves is
+                                * smeared over that part of its way, 0.5 as in
+                                * a film camera (dai_render_motion)           */
+
     int   light_shafts;        /* dai_effect_switch: sun and lamps light the
                                 * fog, which without them is evenly grey       */
     float shaft_strength;      /* 0 -> 1                                       */

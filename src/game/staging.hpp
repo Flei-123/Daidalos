@@ -46,6 +46,9 @@ void watch(const std::vector<dai_node> &nodes);
 // The moment shown_transform() answers for.
 void show_between(float alpha);
 bool shown_transform(dai_node node, dai_vec3 *position, dai_quat *rotation);
+// How much of its way since the last frame everything is smeared along, 0..1
+// (dai_render_motion). Below 0 = as much as the effect motion_blur says.
+void open_shutter(float share);
 // The film grain of the next frames comes from this number instead of the tick, of which
 // slow motion shows several pictures. -1 = from the tick again.
 void seed_grain(long number);

@@ -5,6 +5,7 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_gather.hpp"
+#include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -89,12 +90,17 @@ Mat4 projection(const dai_renderer *r, float aspect) {
     return proj;
 }
 
+// Without what moves the camera for one frame of many.
+Viewpoint resting_viewpoint(const dai_renderer *r, float aspect) {
+    return { { r->eye[0], r->eye[1], r->eye[2] }, mat_look_at(r->eye, r->target, r->up), projection(r, aspect) };
+}
+
 } // namespace
 
 float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
 
 Viewpoint vk_viewpoint(const dai_renderer *r, float aspect) {
-    Viewpoint v{ { r->eye[0], r->eye[1], r->eye[2] }, mat_look_at(r->eye, r->target, r->up), projection(r, aspect) };
+    Viewpoint v = resting_viewpoint(r, aspect);
     vk_gather_camera(r, &v);
     return v;
 }
@@ -108,6 +114,7 @@ Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
 void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = aspect_of(r, r->world_clip);
+    vk_motion_uniforms(r, resting_viewpoint(r, aspect), &u);
     Viewpoint camera = vk_viewpoint(r, aspect);
     u.reproject = vk_antialias_camera(r, camera.view, &camera.proj);
     u.quality[3] = vk_antialias_noise(r);

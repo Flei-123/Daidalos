@@ -9,9 +9,13 @@ one tick.
   keeps them (`keep_tick` in `staging.hpp`), `render_frame` draws what lies
   between, `shown_transform` is where a watched node is at that moment, for the
   camera.
+- `last_frame.*` what the last frame drew, kept while motion blur is on: the
+  renderer needs to know where each thing was (`dai_render_motion`). A film says
+  with `open_shutter` how much of the way is smeared, a game with the effect
+  `motion_blur`.
 
 Everything that is drawn as an instance goes through here: bodies, nodes that
 behaviours move, the joints of figures. What knows its own time (water, particles,
 weather, tracks of a film) is asked for the moment itself (`since_tick`).
 
-Test: `tests/test_between.cpp`, in a film `tests/agent_film_motion.py`.
+Tests: `tests/test_between.cpp`, `tests/test_motion.cpp`, in a film `tests/agent_film_motion.py`.

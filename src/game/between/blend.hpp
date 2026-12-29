@@ -28,6 +28,14 @@ Pose blend(const Pose &before, const Pose &after, float alpha);
 // The same for everything drawn; what only one of the two has shows for its half.
 void blend(const Drawn &before, const Drawn &after, float alpha, Drawn *out);
 
+// Where the `things`, one for each of `owners`, were in `last`: in the same order, for
+// dai_render_motion(). What was not there, or somewhere else altogether, has not moved.
+// The joints of then lie `joints_now` behind those of now; without room for them
+// (NO_ROOM) a figure moves in the pose it has.
+const uint32_t NO_ROOM = 0xFFFFFFFFu;
+std::vector<dai_render_instance> earlier(const Drawn &last, const dai_render_instance *things,
+                                         const std::vector<uint32_t> &owners, uint32_t joints_now);
+
 }  // namespace daibetween
 
 #endif

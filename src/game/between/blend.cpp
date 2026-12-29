@@ -28,24 +28,55 @@ dai_quat turned(const dai_quat &a, const dai_quat &b, float t) {
     return length < 1e-6f ? b : dai_quat{ q.x / length, q.y / length, q.z / length, q.w / length };
 }
 
+// Whether a thing is still the same one, a little further on.
+bool goes_on(const dai_render_instance &was, const dai_render_instance &is) {
+    return was.mesh == is.mesh && was.joint_count == is.joint_count &&
+           !jumps({ was.position, was.rotation }, { is.position, is.rotation });
+}
+
+// Finds what was drawn at one time among what was drawn at another: by its owner, and by
+// its place among the owner's things.
+class Partners {
+public:
+    static const size_t NONE = (size_t)-1;
+
+    Partners(const std::vector<uint32_t> &there, const std::vector<uint32_t> &here)
+        : there_(there), here_(here), same_(there == here) {
+        for (size_t i = 0; !same_ && i < there.size(); ++i) first_there_.emplace(there[i], i);
+    }
+
+    // Of thing `i`; to be asked one after the other.
+    size_t of(size_t i) {
+        if (same_) return i;
+        if (i && here_[i] != here_[i - 1]) first_here_ = i;
+        const auto first = first_there_.find(here_[i]);
+        if (first == first_there_.end()) return NONE;
+        const size_t at = first->second + i - first_here_;
+        return at < there_.size() && there_[at] == here_[i] ? at : NONE;
+    }
+
+private:
+    const std::vector<uint32_t> &there_, &here_;
+    const bool same_;
+    std::unordered_map<uint32_t, size_t> first_there_;      // of each owner's things
+    size_t first_here_ = 0;
+};
+
 class Blender {
 public:
     Blender(const Drawn &before, const Drawn &after, float alpha, Drawn *out)
         : before_(before), after_(after), alpha_(alpha), out_(out) {}
 
     void run() {
-        const bool same = before_.owners == after_.owners;
-        if (!same) index_before();
-        std::vector<bool> found(same ? 0 : before_.things.size());
-        size_t first = 0;           // of the owner's things
+        Partners partners(before_.owners, after_.owners);
+        std::vector<bool> found(before_.things.size());
         for (size_t i = 0; i < after_.things.size(); ++i) {
-            if (i && after_.owners[i] != after_.owners[i - 1]) first = i;
-            const size_t partner = same ? i : partner_of(i, i - first);
-            if (partner == NONE) {
+            const size_t partner = partners.of(i);
+            if (partner == Partners::NONE) {
                 if (late()) keep(after_, i);
                 continue;
             }
-            if (!same) found[partner] = true;
+            found[partner] = true;
             pair(partner, i);
         }
         for (size_t i = 0; i < found.size(); ++i)
@@ -53,41 +84,29 @@ public:
     }
 
 private:
-    static const size_t NONE = (size_t)-1;
-
     bool late() const { return alpha_ >= 0.5f; }
 
-    void index_before() {
-        for (size_t i = 0; i < before_.owners.size(); ++i) first_before_.emplace(before_.owners[i], i);
+    void keep(const Drawn &from, size_t i) {
+        add(from.things[i], from.owners[i], from, from.things[i].joint_offset, nullptr, 0);
     }
-
-    size_t partner_of(size_t i, size_t place) const {
-        const auto first = first_before_.find(after_.owners[i]);
-        if (first == first_before_.end()) return NONE;
-        const size_t at = first->second + place;
-        return at < before_.owners.size() && before_.owners[at] == after_.owners[i] ? at : NONE;
-    }
-
-    void keep(const Drawn &from, size_t i) { add(from.things[i], from, from.things[i].joint_offset, nullptr, 0); }
 
     void pair(size_t b, size_t a) {
         const dai_render_instance &was = before_.things[b], &is = after_.things[a];
-        const Pose from{ was.position, was.rotation }, to{ is.position, is.rotation };
-        if (was.mesh != is.mesh || was.joint_count != is.joint_count || jumps(from, to))
-            return late() ? keep(after_, a) : keep(before_, b);
+        if (!goes_on(was, is)) return late() ? keep(after_, a) : keep(before_, b);
         dai_render_instance o = late() ? is : was;
-        const Pose pose = blend(from, to, alpha_);
+        const Pose pose = blend(Pose{ was.position, was.rotation }, Pose{ is.position, is.rotation }, alpha_);
         o.position = pose.position;
         o.rotation = pose.rotation;
         o.scale = mix(was.scale, is.scale, alpha_);
         o.param = mix(was.param, is.param, alpha_);
         o.color = mix(was.color, is.color, alpha_);
         o.emissive = mix(was.emissive, is.emissive, alpha_);
-        add(o, before_, was.joint_offset, &after_, is.joint_offset);
+        add(o, after_.owners[a], before_, was.joint_offset, &after_, is.joint_offset);
     }
 
     // The parts of one figure share its joints: those are blended once.
-    void add(dai_render_instance o, const Drawn &from, uint32_t from_offset, const Drawn *to, uint32_t to_offset) {
+    void add(dai_render_instance o, uint32_t owner, const Drawn &from, uint32_t from_offset, const Drawn *to,
+             uint32_t to_offset) {
         if (o.joint_count) {
             const float *a = from.joints.data() + from_offset * MATRIX, *b = to ? to->joints.data() + to_offset * MATRIX : a;
             if (a != joints_from_ || b != joints_to_) {
@@ -99,12 +118,12 @@ private:
             o.joint_offset = joints_at_;
         }
         out_->things.push_back(o);
+        out_->owners.push_back(owner);
     }
 
     const Drawn &before_, &after_;
     const float alpha_;
     Drawn *out_;
-    std::unordered_map<uint32_t, size_t> first_before_;     // of each owner's things
     const float *joints_from_ = nullptr, *joints_to_ = nullptr;
     uint32_t joints_at_ = 0;
 };
@@ -121,6 +140,20 @@ void blend(const Drawn &before, const Drawn &after, float alpha, Drawn *out) {
     out->owners.clear();
     out->joints.clear();
     Blender(before, after, alpha, out).run();
+}
+
+std::vector<dai_render_instance> earlier(const Drawn &last, const dai_render_instance *things,
+                                         const std::vector<uint32_t> &owners, uint32_t joints_now) {
+    std::vector<dai_render_instance> out(things, things + owners.size());
+    Partners partners(last.owners, owners);
+    for (size_t i = 0; i < out.size(); ++i) {
+        const size_t partner = partners.of(i);
+        if (partner == Partners::NONE || !goes_on(last.things[partner], out[i])) continue;
+        const uint32_t joints = joints_now == NO_ROOM ? out[i].joint_offset : last.things[partner].joint_offset + joints_now;
+        out[i] = last.things[partner];
+        out[i].joint_offset = joints;
+    }
+    return out;
 }
 
 }  // namespace daibetween
