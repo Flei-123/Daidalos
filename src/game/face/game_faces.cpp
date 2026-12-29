@@ -16,7 +16,9 @@ bool looks_at(const char *name, const Stand &stand, dai_vec3 *out) {
     dai_vec3 at = viewer_eye();
     if (std::strcmp(name, "camera") != 0) {
         const dai_node node = dai_doc_find(state().doc, name);
-        if (!node || !live_transform(node, &at, nullptr)) return false;
+        if (!node) return false;
+        // people meet each other's eyes, not the feet a figure stands on
+        if (!joint_position(node, "eye_l", &at) && !live_transform(node, &at, nullptr)) return false;
     }
     const dai_vec3 way = daimath::rotate(daimath::conjugate(stand.rotation), daimath::difference(at, stand.position));
     *out = daimath::scaled(way, 1.0f / stand.scale);
