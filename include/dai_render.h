@@ -477,6 +477,7 @@ typedef struct dai_particle {
     float    age;         /* 0..1 of its life: smoke frays, flames burn out   */
     float    seconds;     /* since it began: flames move with it              */
     float    seed;        /* 0..1, which picture of its kind it wears         */
+    dai_vec3 velocity;    /* metres per second, read by motion blur only      */
 } dai_particle;
 
 /* Points the particle pass at a texture atlas: `cols` x `rows` cells, indexed
@@ -898,10 +899,12 @@ DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
 /* Motion blur of the next frame. `earlier` holds the things it is going to draw, in the
  * same order, as they stood in the last one; what bends has its joints of then beside
  * those of now in dai_render_joints(). Without them only the camera moves, whose way the
- * renderer knows by itself. `share`, 0..1, is the part of the way everything is smeared
+ * renderer knows by itself. `seconds` have passed since then, for rain and particles;
+ * 0 = these are not smeared. `share`, 0..1, is the part of the way everything is smeared
  * along: half of it before and half of it behind the place it is drawn at. Below 0 the
  * effect motion_blur says so. Between two frames of a gathered picture 1 leaves no gap. */
-DAI_API void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count, float share);
+DAI_API void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count,
+                               float seconds, float share);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same

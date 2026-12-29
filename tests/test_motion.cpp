@@ -8,9 +8,13 @@
 //   [4] few frames of a gathered picture leave no steps
 //   [5] a figure that only bends is smeared too
 //   [6] a jump of the camera is a cut
+//   [7] particles in the air are drawn along their way in the picture
+//   [8] and so is the rain
 
 #include "stage.hpp"
 #include "../src/tone_curve.hpp"
+#include "dai_particles.h"
+#include "dai_weather.h"
 
 #include <algorithm>
 
@@ -21,6 +25,7 @@ namespace {
 const float FAR = 4;            // metres to what is looked at
 const float FOV = 40;
 const float WAY = 0.32f;        // metres, some ten pixels: longer ones are cut in so small a picture
+const float SECONDS = 0.01f;    // between two frames
 
 double light_of(double shown) { return daitone::aces_light(std::pow((float)shown / 255, daitone::GAMMA)); }
 double pixels_per_metre() { return HEIGHT / (2 * FAR * std::tan(FOV * 3.14159265 / 360)); }
@@ -63,7 +68,7 @@ Picture draw_moving(Stage *s, float share, const std::function<void()> &move) {
     s->draw(1);
     const std::vector<dai_render_instance> earlier = s->things;
     move();
-    dai_render_motion(s->r, earlier.data(), (uint32_t)earlier.size(), share);
+    dai_render_motion(s->r, earlier.data(), (uint32_t)earlier.size(), SECONDS, share);
     return s->draw(1);
 }
 
@@ -131,7 +136,7 @@ double ripple_of_flight(Stage *s, float share) {
     const auto fly = [&](uint32_t frame) {
         earlier = s->things;
         s->things[0].position.x = ((float)frame + 0.5f) / (float)FRAMES * 1.6f - 0.8f;
-        dai_render_motion(s->r, earlier.data(), (uint32_t)earlier.size(), share);
+        dai_render_motion(s->r, earlier.data(), (uint32_t)earlier.size(), SECONDS, share);
     };
     s->things[0].position.x = -0.8f - 0.1f;     // one step before the first
     s->draw(1);
@@ -182,7 +187,7 @@ void check_figure(Stage *s) {
     CHECK(smeared.wide() == sharp.wide(), "smeared in the same pose");
     std::vector<dai_render_instance> earlier = s->things;
     earlier[0].joint_offset = 1;
-    dai_render_motion(s->r, earlier.data(), 1, 1);
+    dai_render_motion(s->r, earlier.data(), 1, SECONDS, 1);
     const Row bent = middle_of(s->draw(1));
     const double longer = bent.wide() - sharp.wide(), expected = WAY * pixels_per_metre();
     CHECK(std::fabs(longer - expected) < 3, "%.0f pixels longer for a way of %.1f", longer, expected);
@@ -198,6 +203,102 @@ void check_cut(Stage *s) {
     CHECK(greatest_difference(sharp, after) <= 1, "the way from the last camera is smeared");
 }
 
+// One spark in four frames of a picture, and the camera that goes with it. The frame
+// before them stands where they come from.
+struct Flight {
+    dai_vec3 spark, camera;     // metres each comes from frame to frame
+    float axis = 0;             // in ways of the spark
+};
+
+Picture draw_flight(Stage *s, const Flight &flight, float share) {
+    const uint32_t FRAMES = 4;
+    const auto fly = [&](float frame) {
+        const float t = frame - (FRAMES - 1) * 0.5f;
+        dai_particle p{};
+        p.position = { flight.spark.x * t, flight.spark.y * t, 0 };
+        p.size = 0.12f;
+        p.color = { 1, 1, 1 };
+        p.alpha = 1;
+        p.blend = DAI_BLEND_ADD;
+        p.velocity = { flight.spark.x / SECONDS, flight.spark.y / SECONDS, 0 };
+        p.axis = { flight.spark.x * flight.axis, flight.spark.y * flight.axis, 0 };
+        dai_render_particles(s->r, &p, 1);
+        look_aside(s, flight.camera.x * t);
+        dai_render_motion(s->r, nullptr, 0, SECONDS, share);
+    };
+    fly(-1);
+    s->draw(1);
+    const Picture shown = s->draw(FRAMES, [&](uint32_t frame) { fly((float)frame); });
+    dai_render_particles(s->r, nullptr, 0);
+    return shown;
+}
+
+double ripple(const Row &row) {
+    const auto inner = std::minmax_element(row.light.begin() + WIDTH / 2 - 12, row.light.begin() + WIDTH / 2 + 12);
+    return (*inner.second - *inner.first) / *inner.second;
+}
+
+// From the first to the last lit pixel of the row where they are farthest apart.
+int widest_row(const Picture &p) {
+    int widest = 0;
+    for (uint32_t y = 0; y < HEIGHT; ++y) {
+        int first = -1, last = -1;
+        for (uint32_t x = 0; x < WIDTH; ++x)
+            if (p.at(x, y).r > 25) { last = (int)x; first = first < 0 ? last : first; }
+        widest = std::max(widest, first < 0 ? 0 : last - first + 1);
+    }
+    return widest;
+}
+
+void check_particles(Stage *s) {
+    std::printf("[7] particles\n");
+    s->things.clear();
+    const Flight ways[] = { { { WAY, 0, 0 }, { 0, 0, 0 } }, { { 0, 0, 0 }, { -WAY, 0, 0 } } };
+    for (const Flight &flight : ways) {
+        const char *what = flight.spark.x != 0 ? "a flying one" : "one the camera passes";
+        const Row steps = middle_of(draw_flight(s, flight, 0)), smooth = middle_of(draw_flight(s, flight, 1));
+        CHECK(ripple(steps) > 0.95, "%s: without smear the gaps are only %.2f deep", what, ripple(steps));
+        CHECK(ripple(smooth) < 0.5, "%s: %.2f deep with it", what, ripple(smooth));
+        CHECK(std::fabs(smooth.sum() / steps.sum() - 1) < 0.1, "%s: %.3f of the light", what, smooth.sum() / steps.sum());
+    }
+    const Flight streak = { { 0, WAY, 0 }, { WAY, 0, 0 }, 3 };
+    const int beside = widest_row(draw_flight(s, streak, 0)), behind = widest_row(draw_flight(s, streak, 1));
+    CHECK(beside > 20, "lines side by side are only %d pixels wide", beside);
+    CHECK(behind < 12, "one line behind the other is %d pixels wide", behind);
+}
+
+// How much less the light changes along the way of the drops than across it, 1 = not at all.
+double along_the_way(const Picture &p) {
+    double along = 0, across = 0;
+    for (uint32_t y = 0; y + 1 < HEIGHT; ++y)
+        for (uint32_t x = 1; x + 1 < WIDTH; ++x) {
+            along += std::fabs(p.at(x, y).r - p.at(x - 1, y + 1).r);
+            across += std::fabs(p.at(x, y).r - p.at(x + 1, y + 1).r);
+        }
+    return along / across;
+}
+
+// The camera goes aside as fast as the rain falls: in the picture it comes at a slant.
+void check_rain(Stage *s) {
+    std::printf("[8] rain\n");
+    const float SPEED = 8.5f;
+    const uint32_t FRAMES = 32;
+    dai_render_ambient(s->r, { 1, 1, 1 }, { 1, 1, 1 }, 20);
+    const auto draw = [&](float share) {
+        return s->draw(FRAMES, [&](uint32_t frame) {
+            const float seconds = (float)frame * SECONDS;
+            const dai_weather rain = { 0, 1, seconds };
+            dai_render_weather(s->r, &rain);
+            look_aside(s, SPEED * seconds);
+            dai_render_motion(s->r, nullptr, 0, SECONDS, share);
+        });
+    };
+    const double upright = along_the_way(draw(0)), slanted = along_the_way(draw(1));
+    CHECK(slanted < upright * 0.6, "%.2f along the way, %.2f without", slanted, upright);
+    dai_render_weather(s->r, nullptr);
+    dai_render_ambient(s->r, { 0, 0, 0 }, { 0, 0, 0 }, 0);
+}
+
 } // namespace
 
 int main() {
@@ -210,6 +311,8 @@ int main() {
     check_gathered(&s);
     check_figure(&s);
     check_cut(&s);
+    check_particles(&s);
+    check_rain(&s);
     dai_render_destroy(s.r);
     return finish("motion");
 }

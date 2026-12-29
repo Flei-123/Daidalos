@@ -73,7 +73,9 @@ void parse_feel(const std::string &text) {
 
 void game_shake(double strength, int ticks) {
     if (!state().feel.shake || strength <= 0 || ticks <= 0) return;
-    state().run.shake = Shake{ (float)strength, ticks, ticks };
+    Shake &s = state().run.shake;
+    s.strength = (float)strength;
+    s.ticks = s.left = ticks;
 }
 
 void game_freeze(int ticks) {
@@ -98,15 +100,18 @@ bool consume_freeze() {
 }
 
 void advance_feel() {
-    if (state().run.shake.left > 0) --state().run.shake.left;
+    Shake &s = state().run.shake;
+    if (s.left > 0) --s.left;
+    const float amount = s.left > 0 ? s.strength * (float)s.left / (float)s.ticks : 0.0f;
+    const uint64_t tick = run_tick();
+    s.before = s.now;
+    s.now = dai_vec3{ noise(tick, 0) * amount, noise(tick, 1) * amount, noise(tick, 2) * amount * 0.5f };
 }
 
-dai_vec3 shake_offset() {
+dai_vec3 shake_offset(float alpha) {
     const Shake &s = state().run.shake;
-    if (s.left <= 0) return dai_vec3{ 0, 0, 0 };
-    const float amount = s.strength * (float)s.left / (float)s.ticks;
-    const uint64_t tick = run_tick();
-    return dai_vec3{ noise(tick, 0) * amount, noise(tick, 1) * amount, noise(tick, 2) * amount * 0.5f };
+    const auto between = [alpha](float a, float b) { return a + (b - a) * alpha; };
+    return dai_vec3{ between(s.before.x, s.now.x), between(s.before.y, s.now.y), between(s.before.z, s.now.z) };
 }
 
 }  // namespace daigame

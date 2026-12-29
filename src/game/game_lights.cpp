@@ -100,7 +100,7 @@ void apply_lights(float alpha) {
     dai_render_shadow_extent(g.renderer, env.shadow_extent);
     dai_render_fog(g.renderer, env.fog, env.fog_color);
     dai_render_ground_fog(g.renderer, env.ground_fog, env.ground_fog_height);
-    const dai_weather weather{ env.wet, env.rain, (float)((double)run_tick() * tick_seconds()) };
+    const dai_weather weather{ env.wet, env.rain, (float)moment };
     dai_render_weather(g.renderer, &weather);
 }
 

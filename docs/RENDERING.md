@@ -234,9 +234,12 @@ What to expect:
   frame, from the camera and, for bodies, nodes and bending figures, from their own
   move (the host tells where they were, `dai_render_motion`; the game does so by
   itself). What moves is smeared along it, also over what rests beside it, up to an
-  18th of the picture's height. Water, smoke and rain have no way of their own. Frames
-  of a gathered picture are smeared up to the next one, so a few of them leave no
-  steps however fast something is. A camera that jumps is a cut and smears nothing.
+  18th of the picture's height. Particles are drawn along their way at once: a dot is
+  spread over it (`dai_particle.velocity`), a spark with `stretch` and the rain run the
+  way they go in the picture, aslant when the camera travels. Water, smoke and flames
+  have no way of their own. Frames of a gathered picture are smeared up to the next one,
+  so a few of them leave no steps however fast something is. A camera that jumps is a cut
+  and smears nothing.
 - Depth of field blurs behind the focus only, between `focus_range` metres. With
   `fstop` it is a real lens: sharp in one plane, near things blur as well, and a
   long focal length more than a wide one. A gathered picture always has that one.

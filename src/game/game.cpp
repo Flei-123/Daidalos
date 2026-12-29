@@ -283,7 +283,8 @@ void step() {
         handle_requests();
         return;
     }
-    if (consume_freeze()) return;
+    g.run.frozen = consume_freeze();
+    if (g.run.frozen) return;
     cutscene_before_tick();
     ride_step();
     g.times.physics += since_ms(&mark);

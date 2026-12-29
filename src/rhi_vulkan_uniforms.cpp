@@ -124,6 +124,8 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
         FrameUBO m = u;
         set_camera_fields(&m, mirror->view, mirror->viewproj, mirror->eye, r->water_desc.level);
         if (!mat_invert(mirror->ray_viewproj, &m.invviewproj)) m.invviewproj = mat_identity();
+        // where the mirrored eye was is not known: only what moves by itself is smeared
+        m.seen_before = m.seen_earlier = m.seen_now;
         std::memcpy((char *)r->frame->ubo.mapped + DAI_UBO_REFLECTION * r->ubo_stride, &m, sizeof(m));
     }
     if (!r->view2_active) return;

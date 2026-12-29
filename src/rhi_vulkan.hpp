@@ -116,6 +116,8 @@ struct FrameUBO {
     float wet_spot[DAI_WET_SPOTS][4];
     float wet_much[DAI_WET_SPOTS / 4][4];
     Mat4  seen_now, seen_before;    // of this frame and the last, for motion blur (rhi_vulkan_motion.cpp)
+    Mat4  seen_earlier;
+    float shutter[4];
 };
 
 #define DAI_MAX_MATERIALS 512
@@ -237,11 +239,16 @@ struct Viewpoint {
     Mat4 view, proj;
 };
 
-// For motion blur: what the host says about the next frame, and where the last one looked from.
+// For motion blur: what the host says about the next frame, and where the last ones looked from.
 struct Motion {
+    struct Look {
+        float ago;                              // seconds
+        Mat4 seen;                              // world to clip space
+    };
     std::vector<dai_render_instance> earlier;   // its things as they stood then, empty = nothing is known
-    float share = -1.0f;                        // see dai_render_motion()
-    Mat4 seen;                                  // world to clip space
+    float seconds = 0.0f, share = -1.0f;        // see dai_render_motion()
+    std::vector<Look> path;                     // of the shot, the oldest first, as far back as a streak of rain
+    Mat4 seen;
     float eye[3] = {};
     bool known = false;
 };

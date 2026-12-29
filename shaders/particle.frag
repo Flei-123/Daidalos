@@ -14,6 +14,7 @@ layout(location = 3) flat in vec4 vAge;
 layout(location = 4) in vec4 vAir;
 layout(location = 5) in vec3 vWorld;
 layout(location = 6) in vec3 vLight[6];
+layout(location = 12) flat in float vWay;
 
 layout(set = 1, binding = 0) uniform sampler2D uAtlas;
 layout(set = 1, binding = 1) uniform sampler2D uNearSides;
@@ -40,9 +41,20 @@ vec2 cell_of(vec2 grid, float number, vec2 place) {
     return (vec2(mod(n, grid.x), floor(n / grid.x)) + clamp(place, 0.004, 0.996)) / grid;
 }
 
+// The sum of (room - y * y)^2 from the middle of a dot to `y`.
+float until(float y, float room) {
+    float edge = sqrt(room);
+    y = clamp(y, -edge, edge);
+    return y * (room * room - y * y * (room * 2.0 / 3.0 - y * y * 0.2));
+}
+
+// A dot, or on its way the mean of all that passes over this place.
 float dot_shape() {
-    float r2 = dot(vPlace, vPlace);
-    return r2 > 1.0 ? 0.0 : (1.0 - r2) * (1.0 - r2);
+    float room = 1.0 - vPlace.x * vPlace.x;
+    if (room <= 0.0) return 0.0;
+    if (vWay > 0.0) return (until(vPlace.y + vWay, room) - until(vPlace.y - vWay, room)) / (2.0 * vWay);
+    float left = max(room - vPlace.y * vPlace.y, 0.0);
+    return left * left;
 }
 
 vec4 sprite() {

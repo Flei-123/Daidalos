@@ -32,6 +32,11 @@ notes (`tools/release/package.py`).
   `effects look=plain` gives the picture of before (`docs/FILM.md`).
 - Haze without a colour of its own takes the painted sky's in every direction (`docs/LAND.md`).
 - A still or a short part of a film renders without playing the sound of all of it first.
+- Films gather the many frames of a picture on the graphics card, in finer light and with the
+  tone curve of film stock, halation, split tones and soft grain; more looks (`docs/FILM.md`,
+  `docs/POSTFX.md`). What moves is shown between two ticks, so slow motion glides.
+- Motion blur by the way of every pixel (`motion_blur`, `docs/RENDERING.md`). Sparks and rain run
+  aslant when the camera travels. Camera shake and rain move on between two ticks.
 
 ## 2026.12.26-1
 

@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 // The way of what moves by itself, where the picture shows it.
 
+#include "include/frame.glsl"
 #include "include/motion.glsl"
 
 layout(set = 1, binding = 1) uniform sampler2D uDepth;

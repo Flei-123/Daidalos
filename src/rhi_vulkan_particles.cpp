@@ -143,6 +143,7 @@ const std::vector<VkVertexInputAttributeDescription> &vk_particle_attributes() {
         { 6, 0, VK_FORMAT_R32_UINT, offsetof(dai_particle, frame) },
         { 7, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_particle, axis) },
         { 8, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, age) },
+        { 9, 0, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_particle, velocity) },
     };
     return attributes;
 }

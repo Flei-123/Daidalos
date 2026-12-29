@@ -9,7 +9,11 @@ import os
 GLIDE = """
 let speed = 9;
 var x = -4;
-function frame() { x += speed * state.dt; self.position = [x, 0, 0]; }
+function frame() {
+  x += speed * state.dt;
+  self.position = [x, 0, 0];
+  if (game.tick() === 60) game.shake(0.5, 60);      // later than the other films get
+}
 """
 
 SLOW = """
@@ -46,6 +50,11 @@ shot calm 0 0.3 speed=0.01
   cam.target 0,40,0
   env.fog_color 0.2,0.2,0.2
 """
+
+RAINY = GRAINY.replace("grain=1", "grain=0") + "  env.sky 1,1,1\n  env.ambient 2\n  env.rain 1\n"
+
+# Ten pictures of little more than one tick.
+SHAKEN = SLOW.replace("speed=0.1", "speed=0.02 warmup=1.1")
 
 
 def write(project, name, text):
@@ -102,3 +111,14 @@ def motion_checks(dai, check, tmp, png_samples):
     dai.ok("film.render", project=project, film="grainy.film", out=os.path.join(out, "grainy"), samples=2)
     second, third = (png_samples(os.path.join(out, "grainy", "f%05d.png" % i))[2] for i in (1, 2))
     check(second != third, "two pictures out of the same tick have grain of their own")
+    write(project, "rainy.film", RAINY)
+    dai.ok("film.render", project=project, film="rainy.film", out=os.path.join(out, "rainy"), samples=1)
+    second, third = (png_samples(os.path.join(out, "rainy", "f%05d.png" % i))[2] for i in (1, 2))
+    check(second != third, "rain falls on from one picture to the next out of the same tick")
+
+    write(project, "shaken.film", SHAKEN)
+    dai.ok("film.render", project=project, film="shaken.film", out=os.path.join(out, "shaken"), samples=8)
+    places = [middle(columns(png_samples, os.path.join(out, "shaken", "f%05d.png" % i))) for i in range(10)]
+    steps = [abs(b - a) for a, b in zip(places, places[1:])]
+    check(max(steps) < 0.4 * (max(places) - min(places)),
+          "a shaken camera swings instead of jumping: %s" % ["%.2f" % s for s in steps])

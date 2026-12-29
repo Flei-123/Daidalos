@@ -43,6 +43,7 @@ void close_renderer() {
 bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
+    if (g.run.frozen) alpha = 1;            // a hit stop has nothing between its ticks
     auto mark = std::chrono::high_resolution_clock::now();
     apply_materials(g.sync_changed);
     apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
@@ -56,7 +57,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_scatters();
     g.times.lights += since_ms(&mark);
     // Shake moves the picture only, never a node: the simulation does not see it.
-    const dai_vec3 jolt = shake_offset();
+    const dai_vec3 jolt = shake_offset(alpha);
     Camera shaken = camera;
     shaken.eye = dai_vec3{ camera.eye.x + jolt.x, camera.eye.y + jolt.y, camera.eye.z + jolt.z };
     shaken.look = dai_vec3{ camera.look.x + jolt.x, camera.look.y + jolt.y, camera.look.z + jolt.z };
@@ -66,7 +67,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
-    show_motion(n);
+    show_motion(n, alpha);
     apply_postfx();
     apply_reflections();        // draws the scene as it is set up by now
     refresh_screens(shaken, alpha, n, still);

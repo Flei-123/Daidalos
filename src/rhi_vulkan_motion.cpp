@@ -13,6 +13,8 @@ const uint32_t SMALLEST_TILE = 8;       // pixels
 const float LONGEST_WAY = 1.5f;         // in tiles: half of it, and the quarter tile the smear looks aside, reach no
                                         // farther than the next one
 const float CUT = 1.0f;                 // metres of the smear: the camera has jumped, not moved
+const float LONGEST_FRAME = 0.1f;       // seconds: a game that has halted does not draw its sparks across the picture
+const float STREAK = 0.045f;            // seconds: EXPOSED in shaders/rain.vert
 
 // The vertex, where the thing is, and where it was.
 struct MovingLayout {
@@ -35,6 +37,22 @@ struct MovingLayout {
         }
     }
 };
+
+// For what is drawn smeared by itself: how long the shutter is open, and which way the
+// camera has gone.
+void shutter_uniforms(const dai_renderer *r, bool goes_on, Motion *m, FrameUBO *u) {
+    const bool open = vk_motion_on(r) && m->seconds > 0.0f;
+    if (!open || !goes_on) m->path.clear();     // also at the first frame of a shot, which smears nothing
+    if (!open) return;
+    for (Motion::Look &look : m->path) look.ago += m->seconds;
+    m->path.push_back({ 0.0f, u->seen_now });
+    while (m->path.size() > 2 && m->path[1].ago >= STREAK) m->path.erase(m->path.begin());
+    const Motion::Look &oldest = m->path.front();
+    u->seen_earlier = oldest.seen;
+    u->shutter[0] = 1.0f / m->seconds;
+    u->shutter[1] = std::min(m->seconds, LONGEST_FRAME) * r->active.motion_blur;
+    u->shutter[2] = oldest.ago > 0.0f ? 1.0f / oldest.ago : 0.0f;
+}
 
 float longest_way(const dai_renderer *r) { return LONGEST_WAY * (float)vk_motion_tile(r); }
 
@@ -128,6 +146,7 @@ void vk_motion_uniforms(dai_renderer *r, const Viewpoint &camera, FrameUBO *u) {
     m.seen = u->seen_now;
     m.known = true;
     std::copy_n(camera.eye, 3, m.eye);
+    shutter_uniforms(r, goes_on, &m, u);
 }
 
 bool vk_motion_has_moved(const dai_renderer *r, const dai_render_instance &now, uint32_t i) {
@@ -161,11 +180,14 @@ EffectRun vk_motion_smear(dai_renderer *r) {
 
 void vk_motion_next(dai_renderer *r) {
     r->motion.earlier.clear();
+    r->motion.seconds = 0.0f;
     r->motion.share = -1.0f;
 }
 
-extern "C" void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count, float share) {
+extern "C" void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count,
+                                  float seconds, float share) {
     if (!r) return;
+    r->motion.seconds = seconds;
     r->motion.share = share;
     r->motion.earlier.assign(earlier, earlier + (earlier ? count : 0));
 }

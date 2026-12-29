@@ -193,6 +193,7 @@ struct Reflections {
 struct Shake {
     float strength = 0;         // metres at the start
     int ticks = 0, left = 0;
+    dai_vec3 before{}, now{};   // what the picture is moved by at the last two ticks
 };
 
 // The nodes that let go of particles, see game_emitters.cpp.
@@ -214,6 +215,7 @@ struct Run {
     std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
+    bool frozen = false;        // the last tick was one of them
     Shake shake;
     std::string save_request, load_request;     // handled between two ticks
     bool restart_request = false;
@@ -401,7 +403,7 @@ void advance_feel();
 void game_shake(double strength, int ticks);
 void game_freeze(int ticks);
 void game_burst(const char *preset, dai_vec3 position);
-dai_vec3 shake_offset();
+dai_vec3 shake_offset(float alpha);
 void draw_particles(const Camera &camera, float alpha);
 dai_particles *particles();             // of this run, made when first asked for
 void start_emitters();                  // after loading: those with a warmup have been going for a while

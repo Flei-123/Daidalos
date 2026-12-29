@@ -9,12 +9,13 @@ namespace daigame {
 
 struct LastFrame {
     daibetween::Drawn drawn;
+    double moment = 0;          // seconds of the game it showed
     float share = -1;           // what open_shutter() said
 };
 
 // Hands the renderer the joints of the `count` things in State::instances and, if they
 // are smeared, where all of them were. After apply_effects().
-void show_motion(uint32_t count);
+void show_motion(uint32_t count, float alpha);
 
 }  // namespace daigame
 
