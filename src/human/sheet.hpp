@@ -27,7 +27,10 @@ Sheet sheet_of(const Body &body, const Garment &garment);
 /* Leaves out what lies under something that covers it. */
 void hide(const std::vector<bool> &covered, Sheet *sheet);
 
-/* Points along the edges that only one quad has: hems, collars, the outline of a beard. */
+/* The edges that only one quad has: hems, collars, the outline of a beard. */
+std::vector<std::pair<uint16_t, uint16_t>> open_edges(const std::vector<Quad> &quads);
+
+/* Points along them. */
 std::vector<V3> open_ends(const std::vector<V3> &points, const std::vector<Quad> &quads);
 
 /* Per point, as the quads lie. */

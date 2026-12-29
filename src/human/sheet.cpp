@@ -99,17 +99,23 @@ private:
 
 } // namespace
 
-std::vector<V3> open_ends(const std::vector<V3> &points, const std::vector<Quad> &quads) {
+std::vector<std::pair<uint16_t, uint16_t>> open_edges(const std::vector<Quad> &quads) {
     std::map<std::pair<uint16_t, uint16_t>, int> uses;
     for (const Quad &q : quads)
         for (size_t k = 0; k < 4; ++k) {
             const uint16_t a = q.v[k], b = q.v[(k + 1) % 4];
             if (a != b) ++uses[{ std::min(a, b), std::max(a, b) }];
         }
+    std::vector<std::pair<uint16_t, uint16_t>> out;
+    for (const auto &edge : uses)
+        if (edge.second == 1) out.push_back(edge.first);
+    return out;
+}
+
+std::vector<V3> open_ends(const std::vector<V3> &points, const std::vector<Quad> &quads) {
     std::vector<V3> out;
-    for (const auto &edge : uses) {
-        if (edge.second != 1) continue;
-        const V3 &a = points[edge.first.first], &b = points[edge.first.second];
+    for (const auto &edge : open_edges(quads)) {
+        const V3 &a = points[edge.first], &b = points[edge.second];
         out.insert(out.end(), { a, lerp(a, b, 0.5), b });
     }
     return out;

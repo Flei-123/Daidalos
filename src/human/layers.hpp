@@ -27,6 +27,10 @@ void drop_buried(Sheet *sheet);
  * boot. A button was a piece of its own before and stays. */
 void drop_shreds(const Sheet &whole, Sheet *cut);
 
+/* For hair whose picture has no holes: its loose threads would be hard lines beside the
+ * face. They lie on the hair itself, so nothing is missing without them. */
+void drop_threads(Sheet *hair);
+
 } // namespace daihuman
 
 #endif

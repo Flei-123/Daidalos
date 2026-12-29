@@ -83,6 +83,7 @@ public:
         if (covered) hide(*covered, &sheet);
         drop_buried(&sheet);
         drop_shreds(worn.sheet, &sheet);
+        if (worn.choice.item->kind == Kind::HAIR && sheet.opaque) drop_threads(&sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
         sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;

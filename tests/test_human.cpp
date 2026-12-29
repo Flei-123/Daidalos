@@ -139,6 +139,16 @@ void test_layers() {
     const Sheet same = alone;
     drop_shreds(same, &alone);
     CHECK(alone.quads.size() == 1, "a button stays");
+    Sheet hair = flat(20, 0);
+    const size_t broad = hair.quads.size();
+    for (int i = 0; i <= 10; ++i)       // a thread 2 mm wide and 10 cm long above it
+        for (double side : { 0.0, 0.002 }) hair.points.push_back(v3(i * 0.01, 0.1 + side, 0.002));
+    for (uint16_t p = 21 * 21; p < 21 * 21 + 20; p = uint16_t(p + 2)) {
+        const std::array<uint16_t, 4> q = { { p, uint16_t(p + 2), uint16_t(p + 3), uint16_t(p + 1) } };
+        hair.quads.push_back({ q, q });
+    }
+    drop_threads(&hair);
+    CHECK(hair.quads.size() == broad, "a thread goes, the hair stays: %zu of %zu", hair.quads.size(), broad);
 
     Sheet belly = flat(20, 0.02);
     press_in(shirt, wearer(belly.points.size(), "chest"), skin, &belly);

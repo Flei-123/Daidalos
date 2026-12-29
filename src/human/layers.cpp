@@ -20,6 +20,7 @@ const double CELL = 0.03;
 const double SIDEWAYS = 0.004;     /* beside the edge of a strap is not outside of it */
 const double SLANT = 0.4;          /* but over a fold a point is beside both of its faces, the more the higher */
 const double SHRED = 0.05;         /* of the faces of the piece it was cut from */
+const double THREAD = 0.004;       /* metres wide; locks of the published styles begin at 6 mm */
 const int    PASSES = 3;           /* a turned-down cuff lies over the shaft it belongs to */
 
 struct Triangle { V3 a, b, c, normal; };
@@ -148,12 +149,13 @@ public:
         for (const Quad &q : sheet.quads) ++faces_[of(q.v[0])];
     }
     size_t faces(size_t point) { return faces_[of(point)]; }
-
-private:
+    /* The point that stands for its piece. */
     size_t of(size_t p) {
         while (parent_[p] != p) p = parent_[p] = parent_[parent_[p]];
         return p;
     }
+
+private:
     std::vector<size_t> parent_, faces_;
 };
 
@@ -192,6 +194,19 @@ void drop_shreds(const Sheet &whole, Sheet *cut) {
     cut->quads.erase(std::remove_if(cut->quads.begin(), cut->quads.end(), [&](const Quad &q) {
         return double(after.faces(q.v[0])) < SHRED * double(before.faces(q.v[0]));
     }), cut->quads.end());
+}
+
+void drop_threads(Sheet *hair) {
+    const std::vector<V3> &at = hair->points;
+    Pieces pieces(*hair);
+    std::vector<double> doubled(at.size(), 0), rim(at.size(), 0);      /* of each piece: twice its area, its outline */
+    for (const Quad &q : hair->quads)
+        doubled[pieces.of(q.v[0])] += length(cross(sub(at[q.v[2]], at[q.v[0]]), sub(at[q.v[3]], at[q.v[1]])));
+    for (const auto &edge : open_edges(hair->quads)) rim[pieces.of(edge.first)] += length(sub(at[edge.first], at[edge.second]));
+    hair->quads.erase(std::remove_if(hair->quads.begin(), hair->quads.end(), [&](const Quad &q) {
+        const size_t piece = pieces.of(q.v[0]);
+        return doubled[piece] < THREAD * rim[piece];
+    }), hair->quads.end());
 }
 
 } // namespace daihuman
