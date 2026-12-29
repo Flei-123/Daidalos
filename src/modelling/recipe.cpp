@@ -1,6 +1,8 @@
 #include "asset.hpp"
 #include "levels.hpp"
 
+#include "../human/figure.hpp"
+
 #include <algorithm>
 
 namespace daimodel {
@@ -27,13 +29,18 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     const Json &root = *whole;
     if (root.type != Json::OBJECT) return fail(err, "a recipe is a JSON object");
     out.name = text(root, "name", "model");
+    const Json *human = root.get("human");
+    daihuman::Figure figure;
+    if (human && !daihuman::make_figure(*human, figure, err)) return false;
+    out.skeleton = figure.skeleton;
     if (const Json *sk = root.get("skeleton"))
         if (!read_skeleton(*sk, out.skeleton, err)) return false;
     if (!read_materials(root.get("materials"), base_dir, out.skeleton, out.materials, err)) return false;
+    if (human) daihuman::join(figure, root.get("materials"), out);
     if (!read_clips(root.get("clips"), out.skeleton, out.clips, err)) return false;
     if (!read_growths(root.get("growths"), out.growths, err)) return false;
     out.parts = root.get("parts");
-    if (!out.parts || !out.parts->size()) return fail(err, "the recipe has no parts");
+    if (!human && (!out.parts || !out.parts->size())) return fail(err, "the recipe has no parts");
     if (const Json *bake = root.get("bake")) {
         out.texture_size = integer(*bake, "size", out.texture_size);
         out.ao_rays = std::max(0, std::min(128, integer(*bake, "ao_rays", out.ao_rays)));
@@ -85,6 +92,7 @@ bool build_model(const Json &root, const std::string &base_dir, Model &out, std:
     out.name = recipe.name;
     out.skeleton = recipe.skeleton;
     out.clips = recipe.clips;
+    out.origin = recipe.origin;
     if (!assemble(recipe, pieces, out, err)) return false;
     place_model(out, recipe.raise, recipe.scale);
     return true;

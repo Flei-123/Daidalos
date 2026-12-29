@@ -40,7 +40,9 @@ bool read_jpeg(const uint8_t *file, size_t size, std::vector<uint8_t> &rgba, uin
 bool read_jpeg_file(const char *path, std::vector<uint8_t> &rgba, uint32_t *w, uint32_t *h, char *err,
                     size_t err_len);
 
-/* The packed bytes of a zlib stream, src/dai_inflate.cpp. */
+/* A bare DEFLATE stream, src/dai_inflate.cpp; gives up once `out` holds more than `limit`. */
+bool inflate_raw(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t limit);
+/* The packed bytes of a zlib stream. */
 bool inflate_zlib(const uint8_t *data, size_t size, std::vector<uint8_t> &out);
 
 bool write_ppm_rgb(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h);

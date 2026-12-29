@@ -28,6 +28,20 @@ struct Layer {
     Mask       mask;
 };
 
+/* Pictures a surface was published with, on UVs of its own. */
+struct Picture {
+    int                  width = 0, height = 0;
+    std::vector<uint8_t> rgba;             /* sRGB, row 0 = v 0 */
+    int                  normal_width = 0, normal_height = 0;
+    std::vector<uint8_t> normal;           /* rgba, tangent space, or empty */
+    V3                   tint = v3(1, 1, 1);
+    bool                 holes = false;    /* the alpha cuts */
+};
+
+/* What the renderer has a light model of its own for. */
+enum class Nature { PLAIN, SKIN, EYE, HAIR, CLOTH };
+const char *nature_name(Nature nature);
+
 struct Material {
     std::string        name;
     V3                 color = v3(0.7, 0.7, 0.7);
@@ -46,18 +60,28 @@ struct Material {
     /* A cutout: the parts of each picture to take, see cutout.hpp. */
     std::vector<const Json *> pictures;
     int                cutout_size = 512;  /* pixels per side of all of them together */
+    /* Worn surfaces keep their UVs and get maps of their own; layers go on top. */
+    std::shared_ptr<const Picture> picture;
+    Nature             nature = Nature::PLAIN;
 
     bool cut() const { return !pictures.empty(); }
 
+    bool worn() const { return picture != nullptr; }
+
     /* Baked materials share the atlas, the others keep the generator's UVs. */
-    bool baked() const { return gradient.empty() && !cut(); }
+    bool baked() const { return gradient.empty() && !cut() && !worn(); }
 
     bool glows() const;
     bool burns() const;                    /* some layer is charred */
     bool wants_form() const;               /* some layer lies where the shape puts it */
 };
 
-/* `place`: what the shape of the model does there, for the masks that ask (wants_form). */
+/* What a worn surface shows at a place of its picture, before any layer. */
+Sample look_up(const Material &m, const Uv &uv, V3 *normal, double *alpha);
+
+/* `start` is what the layers lie on.
+ * `place`: what the shape of the model does there, for the masks that ask (wants_form). */
+Sample evaluate(const Material &m, const Sample &start, V3 p, V3 normal, double texel, const Place *place = nullptr);
 Sample evaluate(const Material &m, V3 p, V3 normal, double texel, const Place *place = nullptr);
 
 /* `base_dir` is where relative .daitex paths start. */

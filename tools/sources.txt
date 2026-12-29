@@ -38,6 +38,7 @@ assets      src/dai_assets.cpp
 daitex      src/daitex/*.cpp
 gputex      src/gputex/*.cpp
 modelling   src/modelling/*.cpp
+human       src/human/*.cpp
 modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
 light       src/light/*.cpp
 light_bake  src/light/bake/*.cpp

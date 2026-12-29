@@ -1,0 +1,140 @@
+#include "painting.hpp"
+
+#include "../dai_parallel.hpp"
+#include "../dai_png.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace daihuman {
+
+namespace {
+
+const double COLOURED = 0.22;              /* saturation from which a pixel counts as dyed */
+
+uint8_t to_byte(double v) { return uint8_t(std::max(0.0, std::min(255.0, v + 0.5))); }
+double brightness(const uint8_t *p) { return (p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11) / 255; }
+double saturation(const uint8_t *p) {
+    const int hi = std::max({ p[0], p[1], p[2] }), lo = std::min({ p[0], p[1], p[2] });
+    return hi ? double(hi - lo) / hi : 0;
+}
+
+const uint8_t *pixel(const Bitmap &b, double u, double v) {
+    const auto at = [](double t, int n) { return size_t(std::max(0, std::min(n - 1, int((t - std::floor(t)) * n)))); };
+    return &b.rgba[(at(v, b.height) * size_t(b.width) + at(u, b.width)) * 4];
+}
+
+/* One probe per face, in its middle. */
+template <class Fn> void probe(const ObjMesh &mesh, const Bitmap &b, const Fn &fn) {
+    for (const auto &g : mesh.groups)
+        for (const Quad &q : g.second) {
+            double u = 0, v = 0;
+            for (uint16_t t : q.uv) { u += mesh.uvs[t][0] / 4; v += mesh.uvs[t][1] / 4; }
+            fn(pixel(b, u, v));
+        }
+}
+
+double smooth(double v, double lo, double hi) {
+    const double t = std::max(0.0, std::min(1.0, (v - lo) / (hi - lo)));
+    return t * t * (3 - 2 * t);
+}
+
+/* The picture without its detail: means of blocks, read back smoothly. */
+class Blurred {
+public:
+    explicit Blurred(const Bitmap &b) : w_((b.width + BLOCK - 1) / BLOCK), h_((b.height + BLOCK - 1) / BLOCK), mean_(size_t(w_ * h_) * 3) {
+        daipar::for_rows(h_, [&](int y) {
+            for (int x = 0; x < w_; ++x) {
+                double sum[3] = {};
+                int count = 0;
+                for (int j = y * BLOCK; j < std::min(b.height, (y + 1) * BLOCK); ++j)
+                    for (int i = x * BLOCK; i < std::min(b.width, (x + 1) * BLOCK); ++i, ++count)
+                        for (int c = 0; c < 3; ++c) sum[c] += b.rgba[(size_t(j) * size_t(b.width) + size_t(i)) * 4 + size_t(c)];
+                for (int c = 0; c < 3; ++c) mean_[size_t(y * w_ + x) * 3 + size_t(c)] = float(sum[c] / count);
+            }
+        });
+    }
+    double at(int x, int y, size_t c) const {
+        const double fx = std::max(0.0, std::min(w_ - 1.001, (x + 0.5) / BLOCK - 0.5)), fy = std::max(0.0, std::min(h_ - 1.001, (y + 0.5) / BLOCK - 0.5));
+        const int x0 = int(fx), y0 = int(fy), x1 = std::min(w_ - 1, x0 + 1), y1 = std::min(h_ - 1, y0 + 1);
+        const auto m = [&](int i, int j) { return double(mean_[size_t(j * w_ + i) * 3 + c]); };
+        const double tx = fx - x0, ty = fy - y0;
+        return (m(x0, y0) * (1 - tx) + m(x1, y0) * tx) * (1 - ty) + (m(x0, y1) * (1 - tx) + m(x1, y1) * tx) * ty;
+    }
+
+private:
+    static const int BLOCK = 24;
+    int w_, h_;
+    std::vector<float> mean_;
+};
+
+} // namespace
+
+bool read_bitmap(const Archive &archive, const std::string &file, Bitmap *out, std::string *why) {
+    Bytes bytes;
+    if (!archive.read(file, &bytes, why)) return false;
+    uint32_t w = 0, h = 0;
+    char reason[128] = {};
+    if (!daiimg::read_png(bytes.data(), bytes.size(), out->rgba, &w, &h, reason, sizeof reason)) {
+        *why = file + ": " + reason;
+        return false;
+    }
+    out->width = int(w);
+    out->height = int(h);
+    return true;
+}
+
+void mix_in(const Bitmap &from, double share, std::vector<float> *sum) {
+    sum->resize(from.rgba.size(), 0);
+    for (size_t i = 0; i < from.rgba.size(); ++i) (*sum)[i] += float(from.rgba[i] * share);
+}
+
+Bitmap from_sum(const std::vector<float> &sum, int width, int height) {
+    Bitmap out;
+    out.width = width;
+    out.height = height;
+    for (float v : sum) out.rgba.push_back(to_byte(v));
+    return out;
+}
+
+void tone(const Tone &tone, Bitmap *skin) {
+    const Blurred blurred(*skin);
+    const double tint[3] = { tone.tint.x, tone.tint.y, tone.tint.z };
+    daipar::for_rows(skin->height, [&](int y) {
+        for (int x = 0; x < skin->width; ++x)
+            for (size_t c = 0; c < 3; ++c) {
+                uint8_t &v = skin->rgba[(size_t(y) * size_t(skin->width) + size_t(x)) * 4 + c];
+                const double base = blurred.at(x, y, c);
+                v = to_byte((base + (v - base) * tone.contrast) * tint[c]);
+            }
+    });
+}
+
+void recolour(V3 colour, bool everything, const ObjMesh &mesh, Bitmap *cloth) {
+    double sum[2] = {}, count[2] = {};
+    probe(mesh, *cloth, [&](const uint8_t *p) {
+        if (p[3] < 128) return;
+        const int dyed = saturation(p) > COLOURED;
+        sum[dyed] += brightness(p);
+        count[dyed] += 1;
+    });
+    const bool all = everything || count[1] < 0.25 * (count[0] + count[1]);
+    const double mean = all ? (sum[0] + sum[1]) / std::max(1.0, count[0] + count[1]) : sum[1] / std::max(1.0, count[1]);
+    const double target[3] = { colour.x * 255, colour.y * 255, colour.z * 255 };
+    daipar::for_rows(cloth->height, [&](int y) {
+        for (int x = 0; x < cloth->width; ++x) {
+            uint8_t *p = &cloth->rgba[(size_t(y) * size_t(cloth->width) + size_t(x)) * 4];
+            const double share = all ? 1 : smooth(saturation(p), COLOURED * 0.5, COLOURED * 1.2);
+            const double light = std::min(2.2, brightness(p) / std::max(0.02, mean));
+            for (size_t c = 0; c < 3; ++c) p[c] = to_byte(p[c] * (1 - share) + target[c] * light * share);
+        }
+    });
+}
+
+bool has_holes(const ObjMesh &mesh, const Bitmap &picture) {
+    size_t holes = 0, all = 0;
+    probe(mesh, picture, [&](const uint8_t *p) { ++all; holes += p[3] < 200; });
+    return holes * 100 > all;
+}
+
+} // namespace daihuman

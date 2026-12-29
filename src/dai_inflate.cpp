@@ -87,8 +87,9 @@ const uint8_t  LEN_EXTRA[29] = { 0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4
 const uint16_t DIST_BASE[30] = { 1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577 };
 const uint8_t  DIST_EXTRA[30] = { 0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
 
-bool inflate_block(BitReader &br, const Huffman &lit, const Huffman &dist, std::vector<uint8_t> &out) {
+bool inflate_block(BitReader &br, const Huffman &lit, const Huffman &dist, std::vector<uint8_t> &out, size_t limit) {
     for (;;) {
+        if (out.size() > limit) return false;
         int sym = lit.decode(br);
         if (sym < 0 || br.bad) return false;
         if (sym < 256) { out.push_back((uint8_t)sym); continue; }
@@ -154,7 +155,7 @@ bool dynamic_tables(BitReader &br, Huffman &lit, Huffman &dist) {
 } // namespace
 
 // Raw DEFLATE stream -> bytes.
-bool inflate_raw(const uint8_t *data, size_t size, std::vector<uint8_t> &out) {
+bool inflate_raw(const uint8_t *data, size_t size, std::vector<uint8_t> &out, size_t limit) {
     BitReader br(data, size);
     for (;;) {
         int final_block = br.bit();
@@ -168,11 +169,12 @@ bool inflate_raw(const uint8_t *data, size_t size, std::vector<uint8_t> &out) {
             if (br.p + len > br.end) return false;
             out.insert(out.end(), br.p, br.p + len);
             br.p += len;
+            if (out.size() > limit) return false;
         } else if (type == 1 || type == 2) {
             Huffman lit, dist;
             if (type == 1) fixed_tables(lit, dist);
             else if (!dynamic_tables(br, lit, dist)) return false;
-            if (!inflate_block(br, lit, dist, out)) return false;
+            if (!inflate_block(br, lit, dist, out, limit)) return false;
         } else {
             return false;
         }
@@ -186,7 +188,7 @@ bool inflate_zlib(const uint8_t *data, size_t size, std::vector<uint8_t> &out) {
     if ((data[0] & 0x0f) != 8) return false;          // must be deflate
     if (((data[0] << 8) | data[1]) % 31 != 0) return false;
     if (data[1] & 0x20) return false;                 // preset dictionary: no
-    if (inflate_raw(data + 2, size - 6, out)) return true;
+    if (inflate_raw(data + 2, size - 6, out, SIZE_MAX)) return true;
 
     // The stream did not finish. Two things can be true at once here, and
     // treating them as one is what threw a readable picture away:
@@ -203,7 +205,7 @@ bool inflate_zlib(const uint8_t *data, size_t size, std::vector<uint8_t> &out) {
     // arrived is enough to be a picture - see read_png, which draws the rows
     // it got instead of showing nothing at all.
     std::vector<uint8_t> tail;
-    inflate_raw(data + 2, size - 2, tail);
+    inflate_raw(data + 2, size - 2, tail, SIZE_MAX);
     if (tail.size() > out.size()) out.swap(tail);
     return false;
 }

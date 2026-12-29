@@ -1,0 +1,225 @@
+#include "figure.hpp"
+
+#include "library.hpp"
+#include "painting.hpp"
+#include "sheet.hpp"
+
+#include <algorithm>
+
+namespace daihuman {
+
+using daimodel::Json;
+using daimodel::Material;
+using daimodel::Nature;
+using daimodel::Picture;
+using daimodel::TriMesh;
+
+namespace {
+
+const double CLOTH = 0.85;
+
+struct Worn {
+    Choice  choice;
+    Garment garment;
+};
+
+void use(Bitmap color, Bitmap normal, bool holes, V3 tint, Material *out) {
+    auto picture = std::make_shared<Picture>();
+    picture->width = color.width;
+    picture->height = color.height;
+    picture->rgba.swap(color.rgba);
+    picture->normal_width = normal.width;
+    picture->normal_height = normal.height;
+    picture->normal.swap(normal.rgba);
+    picture->holes = holes;
+    picture->tint = tint;
+    out->picture = picture;
+}
+
+class Tailor {
+public:
+    Tailor(Library &library, const Body &body, Figure &out) : library_(library), body_(body), out_(out) {}
+
+    bool read(const Choice &choice, Worn *worn, std::string *err) {
+        worn->choice = choice;
+        const Archive *archive = library_.archive(choice.item->archive, err);
+        return archive && read_garment(*archive, choice.item->file, body_.points.size(), &worn->garment, err);
+    }
+
+    /* `look` overrides the material the garment came with (the colour of eyes). */
+    bool add(const Worn &worn, const std::string &name, Nature nature, const std::vector<bool> *covered, std::string *err) {
+        FigurePart part;
+        part.name = name;
+        part.material.name = name;
+        part.material.nature = nature;
+        const bool strands = nature == Nature::HAIR;
+        part.shades = !strands;
+        Sheet sheet = sheet_of(body_, worn.garment);
+        if (covered) hide(*covered, &sheet);
+        if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
+        sheet.backs = strands ? Sheet::STRANDS : worn.garment.look.both_sides ? Sheet::CLOTH : Sheet::NONE;
+        if (!paint(worn, strands, &part.material, err)) return false;
+        part.mesh = to_mesh(body_, sheet);
+        out_.parts.push_back(std::move(part));
+        return true;
+    }
+
+private:
+    bool paint(const Worn &worn, bool strands, Material *out, std::string *err) {
+        const Look &look = worn.garment.look;
+        const Archive *archive = library_.archive(worn.choice.item->archive, err);
+        if (!archive) return false;
+        out->roughness = look.roughness >= 0 ? look.roughness : worn.choice.item->roughness;
+        out->metallic = look.metallic;
+        Bitmap color, normal;
+        if (!look.color.empty() && !read_bitmap(*archive, look.color, &color, err)) return false;
+        if (!look.normal.empty() && !read_bitmap(*archive, look.normal, &normal, err)) return false;
+        if (color.empty()) {
+            use(Bitmap(), std::move(normal), false, worn.choice.coloured ? worn.choice.colour : look.tint, out);
+            return true;
+        }
+        if (worn.choice.coloured) recolour(worn.choice.colour, strands, worn.garment.mesh, &color);
+        const bool holes = (strands || look.see_through) && has_holes(worn.garment.mesh, color);
+        use(std::move(color), std::move(normal), holes, daimodel::v3(1, 1, 1), out);
+        return true;
+    }
+
+    Library &library_;
+    const Body &body_;
+    Figure &out_;
+};
+
+bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::string *err) {
+    std::vector<float> sum;
+    Bitmap normal, one;
+    int width = 0, height = 0;
+    double taken = 0;
+    for (const SkinShare &s : outfit.skin) {
+        const Archive *archive = library.archive(s.item->archive, err);
+        Look look;
+        if (!archive || !read_look(*archive, s.item->file, &look, err)) return false;
+        if (!read_bitmap(*archive, look.color, &one, err)) return false;
+        if (width && (one.width != width || one.height != height)) continue;
+        width = one.width;
+        height = one.height;
+        mix_in(one, s.share, &sum);
+        taken += s.share;
+        if (!look.normal.empty() && !read_bitmap(*archive, look.normal, &normal, err)) return false;
+    }
+    for (float &v : sum) v = float(v / taken);
+    Bitmap color = from_sum(sum, width, height);
+    tone(outfit.tone, &color);
+    out->name = "skin";
+    out->nature = Nature::SKIN;
+    out->roughness = outfit.tone.roughness;
+    use(std::move(color), std::move(normal), false, daimodel::v3(1, 1, 1), out);
+    return true;
+}
+
+bool add_body(Library &library, const Body &body, const Outfit &outfit, const std::vector<bool> &covered, Figure &out, std::string *err) {
+    FigurePart part;
+    part.name = "body";
+    if (!paint_skin(library, outfit, &part.material, err)) return false;
+    Sheet sheet = sheet_of(body, "body");
+    hide(covered, &sheet);
+    part.mesh = to_mesh(body, sheet);
+    out.parts.push_back(std::move(part));
+    return true;
+}
+
+/* The iris is a picture of its own; the eyeball it goes on is always the same. */
+bool add_eyes(Library &library, Tailor &tailor, const Outfit &outfit, std::string *err) {
+    if (!outfit.eyes.item) return true;
+    static const Item BALLS = { "eyes", Kind::EYES, "makehuman_system_assets", "eyes/high-poly/high-poly.mhclo", "", NOTHING, 0.05, "" };
+    Worn eyes;
+    Choice balls;
+    balls.item = &BALLS;
+    if (!tailor.read(balls, &eyes, err)) return false;
+    const Archive *archive = library.archive(outfit.eyes.item->archive, err);
+    eyes.garment.look = Look();
+    if (!archive || !read_look(*archive, outfit.eyes.item->file, &eyes.garment.look, err)) return false;
+    eyes.garment.look.roughness = BALLS.roughness;
+    return tailor.add(eyes, "eyes", Nature::EYE, nullptr, err);
+}
+
+bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
+    static const Item TONGUE = { "tongue", Kind::TEETH, "makehuman_system_assets", "tongue/tongue01/tongue01.mhclo", "", NOTHING, 0.35, "" };
+    Choice tongue;
+    tongue.item = &TONGUE;
+    const struct { const Choice &choice; const char *name; Nature nature; } parts[] = {
+        { outfit.teeth, "teeth", Nature::PLAIN }, { tongue, "tongue", Nature::PLAIN }, { outfit.lashes, "lashes", Nature::HAIR },
+        { outfit.brows, "brows", Nature::HAIR },  { outfit.hair, "hair", Nature::HAIR }, { outfit.beard, "beard", Nature::HAIR },
+    };
+    for (const auto &p : parts) {
+        Worn worn;
+        if (!p.choice.item) continue;
+        if (!tailor.read(p.choice, &worn, err) || !tailor.add(worn, p.name, p.nature, nullptr, err)) return false;
+    }
+    return true;
+}
+
+/* From the outside in: each piece hides what lies under it of the ones further in. */
+bool add_clothes(Tailor &tailor, const Outfit &outfit, std::vector<bool> *covered, std::string *err) {
+    std::vector<Worn> clothes(outfit.clothes.size());
+    for (size_t i = 0; i < clothes.size(); ++i) if (!tailor.read(outfit.clothes[i], &clothes[i], err)) return false;
+    std::stable_sort(clothes.begin(), clothes.end(), [](const Worn &a, const Worn &b) { return a.garment.depth > b.garment.depth; });
+    for (const Worn &w : clothes) {
+        if (!tailor.add(w, w.choice.item->name, Nature::CLOTH, covered, err)) return false;
+        for (size_t i = 0; i < covered->size(); ++i) if (w.garment.covers[i]) (*covered)[i] = true;
+    }
+    return true;
+}
+
+/* Soles on the floor: shoes reach below the feet. */
+void stand(Figure &figure) {
+    double floor = 1e9;
+    for (const FigurePart &p : figure.parts) for (const V3 &v : p.mesh.pos) floor = std::min(floor, v.y);
+    for (FigurePart &p : figure.parts) for (V3 &v : p.mesh.pos) v.y -= floor;
+    for (daimodel::Joint &j : figure.skeleton.joints) j.pos.y -= floor;
+}
+
+} // namespace
+
+bool make_figure(const Json &human, Figure &out, std::string *err) {
+    if (human.type != Json::OBJECT) return daimodel::fail(err, "human is an object (docs/PEOPLE.md)");
+    Person person;
+    Outfit outfit;
+    if (!read_person(human, &person, err) || !read_outfit(human, person.build, &outfit, err)) return false;
+    Library library(daiasset::net_fetch());
+    const Pack *pack = library.pack(err);
+    Body body;
+    if (!pack || !make_body(*pack, person, &body, err)) return false;
+    out.skeleton = body.rig.skeleton;
+    out.origin.notes = outfit.notes;
+    Tailor tailor(library, body, out);
+    std::vector<bool> covered(body.points.size(), false);
+    if (!add_clothes(tailor, outfit, &covered, err) || !add_body(library, body, outfit, covered, out, err) ||
+        !add_eyes(library, tailor, outfit, err) || !add_small_parts(tailor, outfit, err))
+        return false;
+    stand(out);
+    out.origin.archives = library.used();
+    return true;
+}
+
+void join(Figure &figure, const Json *materials, daimodel::Recipe &out) {
+    out.origin = figure.origin;
+    out.people = std::make_shared<std::vector<daimodel::Piece>>();
+    for (FigurePart &part : figure.parts) {
+        const std::string name = part.material.name;
+        const auto own = out.materials.find(name);
+        if (own != out.materials.end()) {
+            part.material.layers = own->second.layers;
+            const Json *said = materials ? materials->get(name.c_str()) : nullptr;
+            if (said && said->get("roughness")) part.material.roughness = own->second.roughness;
+        }
+        out.materials[name] = part.material;
+        daimodel::Piece piece;
+        piece.part = part.name;
+        piece.material = &out.materials[name];
+        piece.shades = part.shades;
+        piece.low = piece.high = std::move(part.mesh);
+        out.people->push_back(std::move(piece));
+    }
+}
+
+} // namespace daihuman

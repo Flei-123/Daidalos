@@ -133,6 +133,39 @@ struct Shader {
     Maps &maps;
     double radius;     /* ambient occlusion reach */
 
+    /* What lies at a texel: a point of the fine surface, or of the picture it wears. */
+    struct Ground {
+        V3     p, n;               /* of the fine surface */
+        Sample below;              /* what the layers lie on */
+        V3     grain = v3(0, 0, 1);    /* the picture's own normal, tangent space */
+        double alpha = 1;
+    };
+
+    Ground ground(const BakeSource &src, const Texel &tx, V3 p, V3 n) const {
+        Ground g{ p, n, Sample{}, v3(0, 0, 1), 1 };
+        const Material &m = *src.material;
+        if (m.worn()) {
+            const uint32_t *tri = &in.low->idx[tx.triangle * 3];
+            Uv uv;
+            for (size_t k = 0; k < 2; ++k)
+                uv[k] = in.low->uv[tri[0]][k] * (1 - tx.b1 - tx.b2) + in.low->uv[tri[1]][k] * tx.b1 + in.low->uv[tri[2]][k] * tx.b2;
+            g.below = look_up(m, uv, &g.grain, &g.alpha);
+            return g;
+        }
+        find_high(*src.high, p, n, radius * 0.5, &g.p, &g.n);
+        g.below.color = m.color;
+        g.below.roughness = m.roughness;
+        g.below.metallic = m.metallic;
+        return g;
+    }
+
+    /* `detail` as x*tu + y*tv + z*n (Cramer's rule) */
+    static V3 in_frame(const Frame &f, V3 n, V3 detail) {
+        const double det = dot(f.tu, cross(f.tv, n));
+        if (std::fabs(det) <= 1e-9) return v3(0, 0, 1);
+        return v3(dot(detail, cross(f.tv, n)) / det, dot(f.tu, cross(detail, n)) / det, dot(f.tu, cross(f.tv, detail)) / det);
+    }
+
     void shade(size_t index) const {
         const Texel &tx = texels[index];
         if (tx.triangle == kNoTriangle) return;
@@ -142,28 +175,22 @@ struct Shader {
         const V3 p = interpolate(low.pos, tri, tx.b1, tx.b2);
         const V3 n = normalise(interpolate(low.nrm, tri, tx.b1, tx.b2));
         const Frame f = frame_of(low, tx.triangle, in.size);
-        V3 hp, hn;
-        find_high(*src.high, p, n, radius * 0.5, &hp, &hn);
+        const Ground g = ground(src, tx, p, n);
         const double texel = std::max(f.texel, 1e-4);
         Place here;
         const Place *place = nullptr;
-        if (in.form && src.material->wants_form()) { here = in.form->at(hp, hn); place = &here; }
-        const Sample s = evaluate(*src.material, hp, hn, texel, place);
-        const V3 detail = bumped_normal(*src.material, hp, hn, texel, s.height, in.normal_strength, place);
-
-        /* express `detail` as x*tu + y*tv + z*n (Cramer's rule) */
-        const double det = dot(f.tu, cross(f.tv, n));
-        double x = 0, y = 0, z = 1;
-        if (std::fabs(det) > 1e-9) {
-            x = dot(detail, cross(f.tv, n)) / det;
-            y = dot(f.tu, cross(detail, n)) / det;
-            z = dot(f.tu, cross(f.tv, detail)) / det;
-        }
-        const V3 ts = normalise(v3(x, y, std::max(z, 0.1)));
+        if (in.form && src.material->wants_form()) { here = in.form->at(g.p, g.n); place = &here; }
+        const Sample s = evaluate(*src.material, g.below, g.p, g.n, texel, place);
+        V3 t = v3(0, 0, 1);
+        if (!src.material->layers.empty())
+            t = in_frame(f, n, bumped_normal(*src.material, g.p, g.n, texel, s.height, in.normal_strength, place));
+        else if (!src.material->worn()) t = in_frame(f, n, g.n);
+        const V3 ts = normalise(v3(t.x + g.grain.x, t.y + g.grain.y, std::max(t.z * g.grain.z, 0.1)));
         const double ao = in.ao_rays > 0 && in.occluders
                               ? occlusion(*in.occluders, p, n, radius, in.ao_rays, uint32_t(index))
                               : 1.0;
         put(maps.base, index, s.color.x, s.color.y, s.color.z);
+        maps.base[index * 4 + 3] = to_byte(g.alpha);
         put(maps.orm, index, ao * s.occlusion, s.roughness, s.metallic);
         maps.orm[index * 4 + 3] = to_byte(s.charred);
         if (!maps.emissive.empty()) put(maps.emissive, index, s.emissive.x, s.emissive.y, s.emissive.z);
