@@ -72,10 +72,15 @@ bool bind_node(const std::string &target, Binding *b, std::string *why) {
         if (!node) continue;
         b->node = node;
         b->name = target.substr(dot + 1);
-        if (b->name == "anim" || b->name == "anim_speed" || b->name == "anim_time") {
-            b->kind = b->name == "anim" ? TargetKind::CLIP
-                      : b->name == "anim_speed" ? TargetKind::CLIP_SPEED : TargetKind::CLIP_TIME;
+        if (b->name == "anim" || b->name == "anim_upper") {
+            b->kind = b->name == "anim" ? TargetKind::CLIP : TargetKind::CLIP_UPPER;
+            return true;
+        }
+        if (b->name == "anim_speed" || b->name == "anim_time" || b->name == "anim_fade") {
+            b->kind = b->name == "anim_speed" ? TargetKind::CLIP_SPEED
+                      : b->name == "anim_time" ? TargetKind::CLIP_TIME : TargetKind::CLIP_FADE;
             if (b->kind == TargetKind::CLIP_SPEED) b->base = { 1.0f };
+            if (b->kind == TargetKind::CLIP_FADE) b->base = { CLIP_FADE_SECONDS };
             return true;
         }
         if (b->name == "aim") {
@@ -199,7 +204,7 @@ struct Builder {
 bool check_values(const std::vector<Binding> &bindings, std::string *error) {
     for (const Binding &b : bindings) {
         if (!b.track || b.kind == TargetKind::CAMERA) continue;
-        const bool words = b.kind == TargetKind::CLIP || (b.kind == TargetKind::PROPERTY && b.word_valued) ||
+        const bool words = b.kind == TargetKind::CLIP || b.kind == TargetKind::CLIP_UPPER || (b.kind == TargetKind::PROPERTY && b.word_valued) ||
                            (b.kind == TargetKind::EFFECT && b.track->keys[0].value.numbers.empty());
         for (const Key &key : b.track->keys) {
             const size_t size = key.value.numbers.size();
@@ -226,6 +231,19 @@ std::vector<float> Binding::numbers(double time, const NodePlace &place) const {
         for (size_t i = 0; i < entry.first->amount.size(); ++i) out[i] += entry.first->amount[i] * level;
     }
     return out;
+}
+
+bool Binding::previous_word(double time, std::string *word, double *since) const {
+    if (!track) return false;
+    const double at = time + track_shift;
+    for (size_t i = track->keys.size(); i-- > 1;) {
+        const Key &key = track->keys[i], &before = track->keys[i - 1];
+        if (key.time > at || key.value.word == before.value.word) continue;
+        *word = before.value.word;
+        *since = at - key.time;
+        return true;
+    }
+    return false;
 }
 
 std::string Binding::word(double time) const {

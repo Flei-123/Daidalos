@@ -12,7 +12,10 @@
 
 namespace daifilm {
 
-enum class TargetKind { CAMERA, EFFECT, ENVIRONMENT, CLIP, CLIP_SPEED, CLIP_TIME, AIM, PROPERTY };
+enum class TargetKind { CAMERA, EFFECT, ENVIRONMENT, CLIP, CLIP_SPEED, CLIP_TIME, CLIP_FADE, CLIP_UPPER, AIM, PROPERTY };
+
+const float CLIP_FADE_SECONDS = 0.25f;     // as kit.clip does it
+const char *const NO_CLIP = "none";         // anim_upper: the body plays one clip again
 
 struct Binding {
     TargetKind kind = TargetKind::PROPERTY;
@@ -28,6 +31,9 @@ struct Binding {
     std::vector<float> numbers(double time, const NodePlace &place) const;
     // The word at `time`; the scene's own without a track.
     std::string word(double time) const;
+    // The word the track said before the one at `time` and how long ago it changed; false
+    // if it never did.
+    bool previous_word(double time, std::string *word, double *since) const;
 };
 
 // Resolves every target of the film block and of `shot` against the loaded

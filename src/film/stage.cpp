@@ -36,6 +36,21 @@ private:
     bool before_;
 };
 
+bool check_upper(const std::vector<Binding> &bindings, const Binding &upper, std::string *error) {
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::CLIP || b.node != upper.node) continue;
+        bool fits = daigame::set_pose(b.node, b.word(0), 0);
+        for (const Key &key : upper.track->keys)
+            fits = fits && (key.value.word == NO_CLIP || daigame::set_upper(upper.node, key.value.word, 0));
+        daigame::clear_poses();
+        if (fits) return true;
+        break;
+    }
+    *error = "line " + std::to_string(upper.track->line) + ": '" + upper.track->target +
+             "' needs an 'anim' track on a figure with a spine and clips of its model";
+    return false;
+}
+
 }  // namespace
 
 double Stage::simulated(double local) const {
@@ -281,6 +296,7 @@ bool Stage::check_names(std::string *error, Span span) {
                     }
                 daigame::clear_poses();
             }
+            if (b.kind == TargetKind::CLIP_UPPER && !check_upper(bindings_, b, error)) return false;
         }
         apply(0);
         dai_effects effects{};

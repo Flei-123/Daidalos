@@ -51,6 +51,28 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     ScenePose &pose = g.poses[node];
     pose.clip = index;
     pose.seconds = seconds;
+    pose.mix = ClipMix();
+    return true;
+}
+
+bool fade_from(dai_node node, const std::string &clip, float seconds, float weight) {
+    const auto posed = state().poses.find(node);
+    const dai_model *model = posed == state().poses.end() ? nullptr : node_model(node);
+    const int index = model ? clip_of(model, clip) : -1;
+    if (index < 0) return false;
+    posed->second.mix.from = index;
+    posed->second.mix.from_seconds = seconds;
+    posed->second.mix.weight = weight;
+    return true;
+}
+
+bool set_upper(dai_node node, const std::string &clip, float seconds) {
+    const auto posed = state().poses.find(node);
+    const dai_model *model = posed == state().poses.end() ? nullptr : node_model(node);
+    const int index = model ? clip_of(model, clip) : -1;
+    if (index < 0 || !has_upper_body(model)) return false;
+    posed->second.mix.upper = index;
+    posed->second.mix.upper_seconds = seconds;
     return true;
 }
 
@@ -113,6 +135,7 @@ struct Posing {
     float seconds;
     double moment;              // on the clock that faces live by
     Stand stand;
+    ClipMix mix{};
 };
 
 // Answers false if the clip says it all. `weights` stays empty without a face.
@@ -128,6 +151,7 @@ bool pose_by_hand(Posing *p, std::vector<float> *trs, std::vector<float> *weight
             p->stand = { frame.position, frame.rotation, p->stand.scale };
         }
     }
+    if (trs->empty() && p->mix.needed()) mixed_sample(p->model, p->clip, p->seconds, p->mix, trs);
     if (!face) return !trs->empty();
     if (trs->empty()) {
         trs->resize((size_t)dai_model_hierarchy_count(p->model) * 10);
@@ -197,7 +221,7 @@ uint32_t add_posed_models(uint32_t count, float alpha) {
         dai_doc_world_transform(g.doc, pose.first, &position, &rotation, &scale);
         live_transform(pose.first, &position, &rotation);
         const uint32_t n = add_copy({ model, record, pose.first, pose.second.clip, pose.second.seconds, moment,
-                                      { position, rotation, scale.x } }, count);
+                                      { position, rotation, scale.x }, pose.second.mix }, count);
         pose.second.first = count;
         pose.second.count = n;
         count += n;

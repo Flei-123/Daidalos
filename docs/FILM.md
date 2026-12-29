@@ -71,7 +71,8 @@ run over the whole film.
 | `env.<name>` | the scene's environment: `exposure`, `fog`, `fog_color`, `ground_fog`, `sky_brightness`, `ambient`, `rain`, `wet` |
 | `fx.<name>` | render effects (docs/RENDERING.md): `bloom_strength`, `vignette`, `grain`, `aberration`, `night_vision`, `quality` |
 | `<node>.aim` | a point or `@Node`: turns a lamp (the front of any node) to it |
-| `<node>.anim` | a clip of a skinned model (`flap`); `anim_speed`, or `anim_time` to key its seconds |
+| `<node>.anim` | a clip of a skinned model (`flap`); `anim_speed`, or `anim_time` to key its seconds. A new word fades in over `anim_fade` seconds (0.25, 0 cuts) |
+| `<node>.anim_upper` | a second clip for the spine and above (`idle_lantern` on a walk); `none` ends it |
 | `cam.eye/target` | position and look-at |
 | `cam.space` | a node whose frame eye and target are in ("In the game") |
 | `cam.lens` / `cam.fov` | focal length in mm (full frame) / vertical degrees |

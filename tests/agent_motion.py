@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import glob
 
+from agent_clip_mix import clip_mix_checks
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIGURE = os.path.join(ROOT, "examples", "models", "explorer.json")
 
@@ -90,6 +92,7 @@ def motion_checks(dai, check, out_dir, binary=os.path.join(ROOT, "build", "dai")
     check(os.path.getsize(picture) > 1000, "motion.render writes its pictures")
     dai.error("E_NOT_FOUND", "motion.info", name="no_such_motion")
     rig_checks(dai, check, out_dir, glb)
+    clip_mix_checks(dai, check, glb, out_dir)
     scratch_checks(check, out_dir, binary)
     voice = os.path.join(out_dir, "line.wav")
     dai.ok("voice.speak", text="Open the door please", lang="en", out=voice)

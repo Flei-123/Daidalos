@@ -2,6 +2,7 @@
 #ifndef DAI_GAME_STATE_HPP
 #define DAI_GAME_STATE_HPP
 
+#include "pose_mix.hpp"
 #include "between/between_ticks.hpp"
 #include "between/last_frame.hpp"
 #include "face/game_faces.hpp"
@@ -90,6 +91,7 @@ struct EffectLayers {
 struct ScenePose {
     int clip = 0;
     float seconds = 0;
+    ClipMix mix;
     uint32_t first = 0, count = 0;      // its pieces among State::instances
 };
 
