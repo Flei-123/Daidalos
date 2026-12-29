@@ -5,7 +5,11 @@
 layout(constant_id = 23) const bool WORN = false;       // set per pipeline, see ScenePassBits
 
 const float BLOW_CELL = 0.55, FARTHEST_CRACK = 0.52;    // metres: one blow in each cell, and how far it reaches
-const float CRACK_WIDTH = 0.0011;               // metres
+const float CRACK_WIDTH = 0.00045;              // metres
+const float KINK = 0.075, SPLINTER = 0.019;     // metres a crack runs straight, and those between its small steps
+const float FORK_SLANT = 0.5;                   // a branch leaves its crack by that many metres per metre
+const float FACE = 0.011;                       // metres of the broken face seen beside a crack, at most
+const float GLINT = 0.012, RIB = 0.0016;        // metres along a crack with one brightness; between two ribs of its face
 const float SHARD_TILT = 0.085;
 const float RINGS_GROW = 1.75, FIRST_RING = 0.022;      // each ring is that much wider than the one inside it
 const float AS_THICK = 0.25;                    // metres off the surface a blow still belongs to it
@@ -14,40 +18,67 @@ const float DROP_LENS = 0.028;                  // metres of glass that bend lig
 
 vec3 leaning(vec3 tone) { return 2.0 * tone - 1.0; }
 
+// Light on a dark pane: a line far thinner than a pixel still shows.
 float hairline(float metres, float width, float pixel) {
     float wide = max(width, 0.7 * pixel);
-    return (1.0 - smoothstep(0.4 * wide, wide, metres)) * min(1.0, 4.0 * width / wide);
+    return (1.0 - smoothstep(0.4 * wide, wide, metres)) * min(1.0, 12.0 * width / wide);
 }
 
-// One blow: spokes run out from it, and chords break what lies between them.
+// 0..1: something random at every whole number, and straight lines between them.
+float kinked(float at, ivec3 seed) {
+    int from = int(floor(at));
+    return mix(random_in_cell(seed + ivec3(from, 0, 0)).x, random_in_cell(seed + ivec3(from + 1, 0, 0)).x, fract(at));
+}
+
+// `beside` = metres to one side of a crack, `along` = metres on its way. Glass breaks at a slant, so
+// the face of the break shows next to the hairline: a band of fine ribs. Each bit of it catches
+// the light differently.
+float broken(inout vec3 lean, float beside, float along, float width, ivec3 seed, float pixel) {
+    vec3 own = random_in_cell(seed + ivec3(0, 5, 0));
+    float glint = mix(mix(0.25, 1.0, kinked(along / GLINT, seed + ivec3(0, 6, 0))), 0.75, smoothstep(0.2, 0.6, pixel / GLINT));
+    float line = hairline(abs(beside), width, pixel) * glint;
+    float into = beside * (own.x < 0.5 ? 1.0 : -1.0) / (FACE * own.y), face = 0.0;
+    if (into > 0.0 && into < 1.0) {
+        float ribs = mix(kinked(along / RIB, seed + ivec3(0, 7, 0)), 0.5, smoothstep(0.3, 0.8, pixel / RIB));
+        face = 0.35 * ribs * (1.0 - into) * (1.0 - into);
+    }
+    lean += leaning(random_in_cell(seed + ivec3(int(along / GLINT), 8, 0))) * 0.7 * max(line, face);
+    return max(line, face);
+}
+
+// One blow: spokes run out from it and fork, and chords break what lies between them.
 // `away` = from where it hit, `n` = the normal of the body, `seed` = another one per blow.
 float blow(inout vec3 lean, vec3 away, vec3 n, float reach, ivec3 seed, float pixel) {
     float r = length(away);
     if (r >= reach || abs(dot(away, n)) > AS_THICK) return 0.0;
     vec3 side = normalize(cross(abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n));
-    float spokes = 9.0 + floor(6.0 * random_in_cell(seed).x);
+    float spokes = 9.0 + floor(6.0 * random_in_cell(seed).x), wide = 2.0 * PI * r / spokes;     // metres between two
     float turn = (atan(dot(away, cross(n, side)), dot(away, side)) / (2.0 * PI) + 0.5) * spokes, sector = floor(turn);
 
     float line = 0.0, shard = sector, left = sector, right = sector + 1.0;
     for (float i = sector - 1.0; i <= sector + 1.0; ++i) {
-        vec3 own = random_in_cell(seed + ivec3(int(mod(i, spokes)), 17, 3));
-        float at = i + 0.15 + 0.7 * own.x + 0.35 * gradient_noise(vec3(9.0 * r, 5.3 * own.y, 40.0 * own.z)).w;
-        if (r < reach * (0.35 + 0.65 * own.y))
-            line = max(line, hairline(abs(turn - at) * 2.0 * PI * r / spokes, CRACK_WIDTH * (1.4 - r / reach), pixel));
+        ivec3 spoke = seed + ivec3(97 * int(mod(i, spokes)), 17, 3);
+        vec3 own = random_in_cell(spoke), branch = random_in_cell(spoke + ivec3(0, 1, 0));
+        float at = i + 0.2 + 0.5 * own.x + 0.3 * kinked(r / KINK, spoke + ivec3(0, 2, 0)) + 0.05 * kinked(r / SPLINTER, spoke + ivec3(0, 3, 0));
+        float end = reach * (0.35 + 0.65 * own.y), beside = (turn - at) * wide;
+        if (r < end) line = max(line, broken(lean, beside, r, CRACK_WIDTH * (1.5 - r / end), spoke, pixel));
+        float past = r - FARTHEST_CRACK * mix(0.12, 0.6, branch.x);      // where it forks does not move as it grows
+        if (past > 0.0 && past < 0.7 * (end - r + past) * branch.y)
+            line = max(line, broken(lean, beside - (branch.z < 0.5 ? past : -past) * FORK_SLANT, r, 0.7 * CRACK_WIDTH, spoke + ivec3(0, 4, 0), pixel));
         if (at <= turn) { shard = i; left = at; }
         else right = min(right, at);
     }
     // chords are straight, so the distance along the middle of the shard counts
-    float middle = r * cos((turn - 0.5 * (left + right)) * 2.0 * PI / spokes);
+    float swing = (turn - 0.5 * (left + right)) * 2.0 * PI / spokes, middle = r * cos(swing);
     vec3 own = random_in_cell(seed + ivec3(int(mod(shard, spokes)), 29, 5));
     float ring = log(max(middle, 1e-4) / FIRST_RING) / log(RINGS_GROW) + own.x, nearest = floor(ring + 0.5);
-    vec3 chord = random_in_cell(seed + ivec3(int(mod(shard, spokes)), int(nearest), 7));
-    if (chord.x < 0.62 && r < 0.75 * reach)
-        line = max(line, hairline(abs(ring - nearest) * middle * log(RINGS_GROW), CRACK_WIDTH, pixel));
+    ivec3 link = seed + ivec3(97 * int(mod(shard, spokes)), int(nearest), 7);
+    if (random_in_cell(link).x < 0.62 && r < 0.75 * reach)
+        line = max(line, broken(lean, (ring - nearest) * middle * log(RINGS_GROW), r * sin(swing) + 1.0, CRACK_WIDTH, link, pixel));
     float crushed = 1.0 - smoothstep(0.35, 1.0, r / (0.028 * reach / FARTHEST_CRACK) + 0.5 * gradient_noise(away * 160.0).w);
     vec3 piece = random_in_cell(seed + ivec3(int(mod(shard, spokes)), int(floor(ring)), 11));
     lean += leaning(piece) * SHARD_TILT * (1.0 - r / reach);
-    return max(line * mix(0.45, 1.0, piece.x), crushed);
+    return max(line, crushed);
 }
 
 // The smooth normal of the surface in the space of the body. The flat one of each triangle
