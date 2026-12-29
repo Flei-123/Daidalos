@@ -223,8 +223,9 @@ std::string animation_list(Blob &blob, const daigltf::Scene &s) {
                                    std::to_string(c.node) + ",\"path\":\"" +
                                    (c.path == 1 ? "rotation" : "translation") + "\"}}");
         }
+        const std::string extras = a.extras.empty() ? std::string() : ",\"extras\":" + a.extras;
         add_item(out, "{\"name\":" + quoted(a.name) + ",\"samplers\":[" + samplers + "],\"channels\":[" +
-                          channels + "]}");
+                          channels + "]" + extras + "}");
     }
     return out;
 }

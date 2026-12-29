@@ -19,13 +19,16 @@ struct Clip {
     std::string        name;
     double             duration = 1;
     std::vector<Track> tracks;
+    bool               loop = true;
+    double             speed_x = 0, speed_z = 0;   /* m/s the figure travels with an on-the-spot loop */
 };
 
 /* Rotations are in degrees about model axes (bind pose has no joint rotation),
  * translations are offsets from the bind position. A track on a "*_l" joint is
  * mirrored onto its "*_r" twin unless the clip says "mirror": false; the twin
- * runs "twin_phase" of the clip ahead (0.5 = steps). */
-bool read_clips(const Json *list, const Skeleton &skeleton, std::vector<Clip> &out, std::string *err);
+ * runs "twin_phase" of the clip ahead (0.5 = steps). A clip with "motion" takes
+ * it from the library instead (src/motion); `floor` is the ground height. */
+bool read_clips(const Json *list, const Skeleton &skeleton, double floor, std::vector<Clip> &out, std::string *err);
 
 } // namespace daimodel
 

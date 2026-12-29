@@ -30,7 +30,7 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     if (const Json *sk = root.get("skeleton"))
         if (!read_skeleton(*sk, out.skeleton, err)) return false;
     if (!read_materials(root.get("materials"), base_dir, out.skeleton, out.materials, err)) return false;
-    if (!read_clips(root.get("clips"), out.skeleton, out.clips, err)) return false;
+    if (!read_clips(root.get("clips"), out.skeleton, -number(root, "raise", 0), out.clips, err)) return false;
     if (!read_growths(root.get("growths"), out.growths, err)) return false;
     out.parts = root.get("parts");
     if (!out.parts || !out.parts->size()) return fail(err, "the recipe has no parts");
@@ -67,12 +67,15 @@ void place_model(Model &m, double raise, double scale) {
     grow(m.surfaces);
     for (Level &level : m.lods) grow(level.surfaces);
     for (Joint &j : m.skeleton.joints) { j.pos = placed(j.pos); j.radius *= scale; }
-    for (Clip &c : m.clips)
+    for (Clip &c : m.clips) {
+        c.speed_x *= scale;
+        c.speed_z *= scale;
         for (Track &t : c.tracks) {
             if (t.rotation) continue;
             const double up = m.skeleton.joints[t.joint].parent < 0 ? raise : 0;    /* the others move from their parent */
             for (size_t i = 0; i < t.values.size(); ++i) t.values[i] = float((t.values[i] + (i % 3 == 1 ? up : 0)) * scale);
         }
+    }
 }
 
 } // namespace

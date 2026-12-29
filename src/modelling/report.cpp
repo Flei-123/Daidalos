@@ -26,7 +26,8 @@ std::string report_json(const Model &model) {
     out += ",\"draw_calls\":" + std::to_string(model.surfaces.size());
     out += ",\"joints\":" + std::to_string(model.skeleton.joints.size());
     out += ",\"clips\":" + array_of(model.clips, [](const Clip &c) {
-        return "{\"name\":" + json_string(c.name) + ",\"duration\":" + json_number(c.duration) + "}";
+        return "{\"name\":" + json_string(c.name) + ",\"duration\":" + json_number(c.duration) +
+               ",\"speed\":[" + json_number(c.speed_x) + "," + json_number(c.speed_z) + "]}";
     });
     out += ",\"lods\":" + array_of(model.lods, [](const Level &level) {
         return std::to_string(triangles_of(level.surfaces));

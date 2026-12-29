@@ -38,6 +38,8 @@ assets      src/dai_assets.cpp
 daitex      src/daitex/*.cpp
 gputex      src/gputex/*.cpp
 modelling   src/modelling/*.cpp
+# motions: one biped skeleton, retargeting, the library
+motion      src/motion/*.cpp
 modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
 light       src/light/*.cpp
 light_bake  src/light/bake/*.cpp
