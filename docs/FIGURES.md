@@ -63,7 +63,7 @@ var fight = kit.melee(self, { target: player, range: 2, key: "space" });
 var zone = kit.hitZone(node, point, [{ name: "head", at: [0, 0.6, 0], radius: 0.3, factor: 4 }]);
 var shot = kit.gun("pistol", { from, direction, trigger: input.key("f"), reload: input.key("r") });
 // { fired, hit: { node, point, normal, zone, damage } | null, kick, ammo, reserve, reloading, empty }
-kit.swim(self, { path: [[0, -5, -20], [20, -5, 0]], speed: 4, turn: 0.8 });   // or target: node
+kit.cruise(self, { path: [[0, -5, -20], [20, -5, 0]], speed: 4, turn: 0.8 });   // or target: node
 ```
 
 `kit.melee` holds the player with `kit.hold`; hammering `key` fills the meter,

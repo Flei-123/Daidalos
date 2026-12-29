@@ -8,6 +8,8 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - `swim.inl`: swimming, diving and breath, called by `kit.stride` (docs/DIVING.md).
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).
 - `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
+- `cruise.inl`: large bodies that swim or fly along points (docs/FIGURES.md).
+- Each `kit.<name>` is defined once (`tools/check_kit_names.py`, run by build.sh).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).
 - Included by `include/dai_prelude.h`, so every host of behaviours has them.
 - `core.inl` must load first; each file is one raw string that the prelude appends.

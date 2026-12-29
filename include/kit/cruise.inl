@@ -1,4 +1,4 @@
-/* kit.swim: a large body that swims (or flies) along points or after a node, turning
+/* kit.cruise: a large body that swims (or flies) along points or after a node, turning
  * no faster than its size allows (docs/FIGURES.md). Part of DAI_JS_PRELUDE. */
 R"JS(
 (function () {
@@ -23,7 +23,7 @@ R"JS(
 
     // options: path [points], loop, target (node or point, instead of the path), speed,
     // turn (rad/s), reach (m), wave (rad the body sways), beat (Hz). The node's -Z leads.
-    kit.swim = function (n, options) {
+    kit.cruise = function (n, options) {
         var o = kit.options(options, { path: [], loop: true, target: null, speed: 3, turn: 0.6,
                                        reach: 2, wave: 0.05, beat: 0.5 });
         var s = bodies[+n] || (bodies[+n] = { leg: 0, yaw: null, pitch: 0, time: 0 });

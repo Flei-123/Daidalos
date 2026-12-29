@@ -412,7 +412,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/figure.inl"
 #include "kit/melee.inl"
 #include "kit/gun.inl"
-#include "kit/swimmer.inl"
+#include "kit/cruise.inl"
 #include "kit/director.inl"
 #include "kit/clips.inl"
 #include "kit/inventory.inl"

@@ -1,4 +1,4 @@
-"""kit.melee, kit.hitZone, kit.gun, kit.swim and kit.director, each in a small
+"""kit.melee, kit.hitZone, kit.gun, kit.cruise and kit.director, each in a small
 scene (part of tests/agent_figures.py)."""
 import json
 import math
@@ -28,7 +28,7 @@ function frame() {
 
 WHALE_JS = """
 function frame() {
-    var swim = kit.swim(self, { path: [[0, -5, -20], [20, -5, 0]], loop: false, speed: 4, turn: 0.8 });
+    var cruise = kit.cruise(self, { path: [[0, -5, -20], [20, -5, 0]], loop: false, speed: 4, turn: 0.8 });
     store.set("run-swim", JSON.stringify(swim));
 }
 """
