@@ -51,10 +51,10 @@ bool all_near(const std::vector<Pose> &drawn, const std::vector<Pose> &now, floa
 
 // Not color, glow, roughness or the light map: a blinking lamp throws the same shadow.
 void vk_trace_caster(CasterTrace *trace, const dai_render_instance &in, uint32_t mesh_version, float radius,
-                     const float *joints, size_t joint_floats) {
+                     const float *joints, size_t joint_floats, uint64_t face) {
     const uint32_t which[] = { in.mesh, mesh_version, in.material, in.flags, in.joint_count };
     const float form[] = { in.param, in.uv_scale.x, in.uv_scale.y, in.uv_offset.x, in.uv_offset.y };
-    trace->exact = vk_hash(form, sizeof(form), vk_hash(which, sizeof(which), trace->exact));
+    trace->exact = vk_hash(form, sizeof(form), vk_hash(which, sizeof(which), vk_hash(&face, sizeof(face), trace->exact)));
     trace->poses.push_back({ in.position, in.rotation, in.scale, radius });
     trace_bones(trace, in, radius, joints, joint_floats);
 }

@@ -5,6 +5,7 @@
 
 #include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_frames.hpp"
+#include "rhi_vulkan_morphs.hpp"
 #include "rhi_vulkan_upload.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
@@ -193,6 +194,8 @@ struct MeshEntry {
     // range can hold, index_count what it currently holds.
     uint32_t index_cap = 0;
     uint32_t vertex_cap = 0;
+    uint32_t first_morph = 0, morph_cap = 0;    // its range in MorphStore, kept likewise
+    uint32_t shapes = 0;        // how many a face can be pushed into
     bool     alive = true;
     uint32_t version = 0;       // another one with every new content, also of other meshes
     // Largest |x|, |y|, |z| over the vertices: culling and LOD selection must
@@ -281,6 +284,7 @@ enum ScenePassBits : uint32_t {
     SCENE_WORN         = 1 << 23,   // cracks or drops on glass (shaders/include/glass_wear.glsl)
     SCENE_SLIME        = 1 << 24,   // shaders/include/slime.glsl
     SCENE_DECALS       = 1 << 25,   // there are any (shaders/include/decals.glsl)
+    SCENE_FACE         = 1 << 26,   // the mesh has shapes (shaders/include/figure.glsl)
 };
 // What a storm adds to the weather, as the host gave it (src/rhi_vulkan_storm.cpp).
 struct StormLook {
@@ -290,7 +294,7 @@ struct StormLook {
     uint32_t spot_count = 0;
 };
 
-const uint32_t SCENE_PASS_BIT_COUNT = 26;
+const uint32_t SCENE_PASS_BIT_COUNT = 27;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
@@ -460,6 +464,9 @@ struct dai_renderer {
 
     std::vector<float> joints;  // mat4 each, all characters
     uint64_t joint_hash = 0;    // of the pose, for what rays meet
+    MorphStore morphs;          // the shapes of all meshes
+    std::vector<float> faces;   // how far each is in use, face after face
+    uint64_t face_hash = 0;
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };

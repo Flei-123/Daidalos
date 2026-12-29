@@ -66,7 +66,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     g.instances.resize(std::max<size_t>(8192, dai_scene_count(g.scene) * 4));
     hide_posed_nodes();
     const uint32_t n = add_made_shapes(add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
-                                                            (uint32_t)g.instances.size(), alpha)));
+                                                            (uint32_t)g.instances.size(), alpha), alpha));
     apply_decals(g.lights.decals, alpha);
     apply_effects();
     apply_postfx();

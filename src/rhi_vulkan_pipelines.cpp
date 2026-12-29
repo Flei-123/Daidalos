@@ -25,7 +25,7 @@ struct MeshLayout {
         attrs[9] = { 9, 1, VK_FORMAT_R32_UINT,            offsetof(dai_render_instance, flags) };
         attrs[10] = { 10, 0, VK_FORMAT_R8G8B8A8_UINT,     offsetof(dai_vertex, joints) };
         attrs[11] = { 11, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_vertex, weights) };
-        attrs[12] = { 12, 1, VK_FORMAT_R32G32_UINT,       offsetof(dai_render_instance, joint_offset) };
+        attrs[12] = { 12, 1, VK_FORMAT_R32G32B32_UINT,    offsetof(dai_render_instance, joint_offset) };
         // uv_scale and uv_offset are adjacent floats, so one vec4 attribute
         // carries both and the instance stream grows by 16 bytes, not 32.
         attrs[13] = { 13, 1, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_render_instance, uv_scale) };
@@ -106,11 +106,11 @@ bool build_world(dai_renderer *r) {
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
                          SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW | SCENE_CHARRED | SCENE_SLIME |
-                         SCENE_DECALS;
-    const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN;
-    r->pipe_shadow = vk_create_scene_pipeline(r, shadow, 0);
+                         SCENE_DECALS | SCENE_FACE;
+    const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN | SCENE_FACE;
+    r->pipe_shadow = vk_create_scene_pipeline(r, shadow, SCENE_FACE);
     r->pipe_shadow_holes = vk_create_scene_pipeline(r, shadow_holes, cut);
-    r->pipe_depth = vk_create_scene_pipeline(r, depth, 0);
+    r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_FACE);
     r->pipe_holes = vk_create_scene_pipeline(r, holes, cut);
     r->pipe_known = vk_create_scene_pipeline(r, known, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);

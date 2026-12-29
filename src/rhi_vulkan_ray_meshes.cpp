@@ -10,7 +10,7 @@ const uint32_t LEAF_TRIANGLES = 3;
 const size_t   WORTH_CLEANING = 200000;     // abandoned triangles, about 15 MB
 const uint32_t KEPT_FRAMES = 2;             // for shapes that change all the time
 
-// As skin_matrix() in shaders/mesh.vert.
+// As skin_matrix() in shaders/include/figure.glsl.
 void pose(const dai_renderer *r, const dai_render_instance &in, const dai_vertex &v, float p[3]) {
     float total = 0;
     for (float w : v.weights) total += w;
@@ -32,8 +32,9 @@ void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, 
     for (uint32_t i = 0; i < e.vertex_count; ++i) {
         const dai_vertex &v = r->vertices[e.vertex_offset + i];
         float p[3] = { v.position.x, v.position.y, v.position.z };
+        if (e.shapes) vk_add_shapes(r, in.face, v.cap, p);
+        else p[1] += v.cap * shaft;
         if (in.joint_count) pose(r, in, v, p);
-        p[1] += v.cap * shaft;
         std::copy_n(p, 3, &at[i * 3]);
     }
     const uint32_t count = e.index_count / 3;
@@ -101,8 +102,9 @@ const Shape *Meshes::find(const dai_renderer *r, const dai_render_instance &in, 
     Shape &shape = shapes_[Key{ mesh, shaft, bends ? in.joint_offset : 0, bends ? in.joint_count : 0 }];
     const bool fresh = shape.triangles.empty(), first_time = shape.last_used != frame_;
     shape.last_used = frame_;
-    if (fresh || (bends && shape.pose != r->joint_hash)) build(r, in, mesh, shaft, &shape);
-    shape.pose = r->joint_hash;
+    const uint64_t pose = r->joint_hash ^ (in.face ? r->face_hash : 0);
+    if (fresh || (bends && shape.pose != pose)) build(r, in, mesh, shaft, &shape);
+    shape.pose = pose;
     if (bends && first_time) moving_.push_back(&shape);
     if (!bends && fresh) append(&shape, 0, 0, &nodes, &triangles);
     return &shape;

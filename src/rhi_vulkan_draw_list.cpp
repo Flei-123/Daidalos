@@ -80,7 +80,8 @@ void append(dai_renderer *r, const dai_render_instance *inst, const std::vector<
         v.flags = (v.flags & HOST_FLAGS) | d.pattern;
         if (v.roughness <= 0.0f) v.roughness = 1.0f;
         join(ranges, { v.mesh, v.material, *written, 1, d.pattern != 0 });
-        if (trace) vk_trace_caster(trace, v, r->meshes[v.mesh].version, vk_instance_radius(r, inst[d.instance]), r->joints.data(), r->joints.size());
+        if (trace) vk_trace_caster(trace, v, r->meshes[v.mesh].version, vk_instance_radius(r, inst[d.instance]), r->joints.data(), r->joints.size(),
+                                   vk_face_mark(r, inst[d.instance].face, r->meshes[v.mesh].shapes));
         dst[(*written)++] = v;
     }
 }

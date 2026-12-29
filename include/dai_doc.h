@@ -28,6 +28,7 @@
 #ifndef DAI_DOC_H
 #define DAI_DOC_H
 
+#include "dai_face.h"
 #include "daidalos.h"
 #include "dai_scene.h"
 
@@ -680,6 +681,15 @@ typedef struct dai_node_desc {
     dai_vec3 decal_size;            /* metres: width, height, how deep it reaches */
     dai_vec3 decal_color;           /* times that of the material                */
     float    decal_opacity;         /* 0..1                                      */
+
+    /* The face of a model that has one (docs/PEOPLE.md). */
+    float    face_channels[DAI_FACE_CHANNEL_COUNT];     /* 0..1, on top of what its clip does */
+    char     face_expression[16];   /* "happy", "afraid", ... empty = none       */
+    float    face_amount;           /* 0..1 of it                                */
+    float    face_life;             /* 0..1: blinks, breathes, the eyes wander   */
+    int      face_seed;             /* another one blinks at other moments       */
+    char     face_look[64];         /* the node it looks at, or "camera"         */
+    float    face_attention;        /* 0..1: the eyes go first, then the head    */
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */

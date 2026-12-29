@@ -64,7 +64,8 @@ enum {
 typedef struct dai_vertex {
     dai_vec3 position;
     dai_vec3 normal;
-    float    cap;          /* capsule shaft offset along Y, 0 for normal meshes */
+    float    cap;          /* capsule shaft offset along Y, 0 for normal meshes;
+                            * the renderer's own use where a mesh has shapes  */
     float    u, v;         /* texture coordinates                             */
     uint8_t  joints[4];    /* skinning: which joints influence this vertex    */
     float    weights[4];   /* their weights; all zero = not skinned           */
@@ -410,6 +411,8 @@ typedef struct dai_render_instance {
     uint32_t material;     /* dai_material, 0 = default                       */
     uint32_t joint_offset; /* first joint matrix for this instance            */
     uint32_t joint_count;  /* 0 = not skinned                                 */
+    uint32_t face;         /* 1 + its first weight in dai_render_faces(), 0 =
+                            * at rest (dai_morph.h)                           */
     /* Per instance UV. Tiling: 0,0 falls back to the material's uv_scale, so
      * a zero initialised instance keeps whatever the material says. Offset is
      * ADDED to the material's, which is what lets a hundred conveyor belts

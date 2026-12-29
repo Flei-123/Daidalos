@@ -6,6 +6,7 @@
 #endif
 #include "dai_gltf_scene.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -101,6 +102,40 @@ std::string skin_attributes(Blob &blob, const daigltf::Primitive &p) {
     return ",\"JOINTS_0\":" + std::to_string(j) + ",\"WEIGHTS_0\":" + std::to_string(w);
 }
 
+/* All zero but for the vertices a shape moves. */
+int sparse_accessor(Blob &blob, const std::vector<uint32_t> &at, const std::vector<float> &values, size_t count) {
+    std::vector<float> lo(3, 0.0f), hi(3, 0.0f);
+    for (size_t i = 0; i < values.size(); ++i) {
+        lo[i % 3] = std::min(lo[i % 3], values[i]);
+        hi[i % 3] = std::max(hi[i % 3], values[i]);
+    }
+    std::string sparse;
+    if (!at.empty()) {
+        const int indices = blob.view(at.data(), at.size() * 4, 0), moves = blob.view(values.data(), values.size() * 4, 0);
+        sparse = ",\"sparse\":{\"count\":" + std::to_string(at.size()) + ",\"indices\":{\"bufferView\":" + std::to_string(indices) +
+                 ",\"componentType\":" + std::to_string(kUint) + "},\"values\":{\"bufferView\":" + std::to_string(moves) + "}}";
+    }
+    add_item(blob.accessors, "{\"componentType\":" + std::to_string(kFloat) + ",\"count\":" + std::to_string(count) +
+                                 ",\"type\":\"VEC3\",\"min\":" + floats(lo.data(), 3) + ",\"max\":" + floats(hi.data(), 3) + sparse + "}");
+    return blob.accessor_count++;
+}
+
+std::string shape_list(Blob &blob, const daigltf::Primitive &p) {
+    std::string out;
+    int nothing = -1;       /* shared by the shapes that leave this primitive alone: each needs an attribute */
+    for (const daigltf::Shape &s : p.shapes) {
+        if (s.vertices.empty()) {
+            if (nothing < 0) nothing = sparse_accessor(blob, {}, {}, p.vertex_count);
+            add_item(out, "{\"POSITION\":" + std::to_string(nothing) + "}");
+            continue;
+        }
+        const int move = sparse_accessor(blob, s.vertices, s.moves, p.vertex_count);
+        const int turn = sparse_accessor(blob, s.vertices, s.turns, p.vertex_count);
+        add_item(out, "{\"POSITION\":" + std::to_string(move) + ",\"NORMAL\":" + std::to_string(turn) + "}");
+    }
+    return out;
+}
+
 std::string primitive_json(Blob &blob, const daigltf::Primitive &p) {
     std::vector<float> pos, nrm, uv;
     for (uint32_t v = 0; v < p.vertex_count; ++v) {
@@ -118,6 +153,7 @@ std::string primitive_json(Blob &blob, const daigltf::Primitive &p) {
                                       p.index_count, "SCALAR");
     std::string out = "{\"attributes\":{" + attributes + "},\"indices\":" + std::to_string(indices);
     if (p.material >= 0) out += ",\"material\":" + std::to_string(p.material);
+    if (!p.shapes.empty()) out += ",\"targets\":[" + shape_list(blob, p) + "]";
     return out + "}";
 }
 
@@ -126,7 +162,10 @@ std::string mesh_list(Blob &blob, const daigltf::Scene &s) {
     for (const daigltf::Mesh &m : s.meshes) {
         std::string prims;
         for (const daigltf::Primitive &p : m.primitives) add_item(prims, primitive_json(blob, p));
-        add_item(out, "{\"name\":" + quoted(m.name) + ",\"primitives\":[" + prims + "]}");
+        std::string names;
+        for (const std::string &name : m.shape_names) add_item(names, quoted(name));
+        if (!names.empty()) names = ",\"extras\":{\"targetNames\":[" + names + "]}";
+        add_item(out, "{\"name\":" + quoted(m.name) + ",\"primitives\":[" + prims + "]" + names + "}");
     }
     return out;
 }
@@ -216,12 +255,14 @@ std::string animation_list(Blob &blob, const daigltf::Scene &s) {
         for (size_t i = 0; i < a.channels.size(); ++i) {
             const daigltf::Channel &c = a.channels[i];
             const int in = blob.float_accessor(c.times, 1, "SCALAR", 0, true);
-            const int width = c.path == 1 ? 4 : 3;
-            const int value = blob.float_accessor(c.values, width, c.path == 1 ? "VEC4" : "VEC3", 0);
+            static const struct { int width; const char *type, *name; } PATHS[] = {
+                { 3, "VEC3", "translation" }, { 4, "VEC4", "rotation" }, { 1, "SCALAR", "weights" } };
+            const auto &path = PATHS[c.path];
+            const int value = blob.float_accessor(c.values, path.width, path.type, 0);
             add_item(samplers, "{\"input\":" + std::to_string(in) + ",\"output\":" + std::to_string(value) + "}");
             add_item(channels, "{\"sampler\":" + std::to_string(i) + ",\"target\":{\"node\":" +
                                    std::to_string(c.node) + ",\"path\":\"" +
-                                   (c.path == 1 ? "rotation" : "translation") + "\"}}");
+                                   path.name + "\"}}");
         }
         add_item(out, "{\"name\":" + quoted(a.name) + ",\"samplers\":[" + samplers + "],\"channels\":[" +
                           channels + "]}");

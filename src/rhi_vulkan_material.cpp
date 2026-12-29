@@ -149,7 +149,7 @@ bool vk_cut_out(const dai_renderer *r, const DrawRange &g) {
 // Without maps the ways to read them mean nothing.
 uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
     const MaterialPush &p = r->materials[g.material].p;
-    uint32_t looks = g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0;
+    uint32_t looks = (g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (r->meshes[g.mesh].shapes ? SCENE_FACE : 0);
     if (vk_is_glass(r, g.material)) looks |= (g.bends ? SCENE_BENDS : 0) | (g.worn ? SCENE_WORN : 0);
     else looks |= (p.nature[0] > 0 ? SCENE_CHARRED : 0) | (p.nature[2] > 0 ? SCENE_SLIME : 0);
     if (p.extra[1] < 0.5f) return looks;

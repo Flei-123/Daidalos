@@ -28,6 +28,12 @@ struct Material {
     bool double_sided = false;
 };
 
+/* What one morph target does to a primitive. */
+struct Shape {
+    std::vector<uint32_t> vertices;    /* rising */
+    std::vector<float>    moves, turns; /* three each */
+};
+
 struct Primitive {
     const dai_vertex *vertices = nullptr;
     uint32_t          vertex_count = 0;
@@ -36,11 +42,13 @@ struct Primitive {
     int               material = -1;
     bool              uv = false;      /* write TEXCOORD_0 */
     bool              skinned = false; /* write JOINTS_0 and WEIGHTS_0 */
+    std::vector<Shape> shapes;         /* one per Mesh::shape_names, or none */
 };
 
 struct Mesh {
     std::string            name;
     std::vector<Primitive> primitives;
+    std::vector<std::string> shape_names;
 };
 
 struct Node {
@@ -61,7 +69,7 @@ struct Skin {
 
 struct Channel {
     int                node = 0;
-    int                path = 0;       /* 0 translation, 1 rotation (quaternion) */
+    int                path = 0;       /* 0 translation, 1 rotation (quaternion), 2 a weight per shape of the node's mesh */
     std::vector<float> times, values;
 };
 

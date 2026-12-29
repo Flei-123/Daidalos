@@ -26,9 +26,9 @@ struct CasterTrace {
     std::vector<BonePose> bones;    // of all of them
 };
 
-// `joints`: the matrices of all characters, `joint_floats` numbers.
+// `joints`: the matrices of all characters, `joint_floats` numbers. `face`: vk_face_mark().
 void vk_trace_caster(CasterTrace *trace, const dai_render_instance &in, uint32_t mesh_version, float radius, const float *joints,
-                     size_t joint_floats);
+                     size_t joint_floats, uint64_t face = 0);
 // Has no point of any caster moved farther than `slack` metres?
 bool vk_same_casters(const CasterTrace &drawn, const CasterTrace &now, float slack);
 

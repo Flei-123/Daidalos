@@ -2,6 +2,7 @@
 #ifndef DAI_GAME_STATE_HPP
 #define DAI_GAME_STATE_HPP
 
+#include "face/game_faces.hpp"
 #include "ride/ride.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
@@ -294,6 +295,7 @@ struct State {
     bool screens_held = false;          // hold_screens()
     bool filming = false;               // a film directs the run (restart_take)
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
+    FaceNodes faces;
     PhaseTimes times;
 
     Run run;
@@ -476,7 +478,8 @@ void release_screens();
 void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
-uint32_t add_posed_models(uint32_t count);
+uint32_t add_posed_models(uint32_t count, float alpha);
+dai_vec3 viewer_eye();                  // what a swarm and a face call "camera"
 void load_strings(const std::string &language, const std::string &table = std::string());
 // "@key" to the words of the loaded language; anything else is already the words.
 std::string translate(const std::string &text, const daiui::Value *args = nullptr);

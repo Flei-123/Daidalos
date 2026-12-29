@@ -284,7 +284,7 @@ struct Loader {
         if (view < 0) {                 // sparse-free zero filled accessor
             if (count > MAX_EMPTY_COUNT) return fail("accessor %d is too long", index);
             out.assign(count * (size_t)comps, 0.0f);
-            return true;
+            return apply_sparse(*a, index, comps, type_comps, out);
         }
 
         size_t size = 0, stride = 0;
@@ -321,6 +321,32 @@ struct Loader {
                 }
                 out[i * (size_t)comps + (size_t)c] = v;
             }
+        }
+        return apply_sparse(*a, index, comps, type_comps, out);
+    }
+
+    // The few elements a sparse accessor says something else about; morph targets
+    // live on it. Floats only, which is what every exporter writes there.
+    bool apply_sparse(const Value &accessor, int index, int comps, int type_comps, std::vector<float> &out) {
+        const Value *sparse = accessor.get("sparse");
+        const Value *indices = sparse ? sparse->get("indices") : nullptr, *values = sparse ? sparse->get("values") : nullptr;
+        if (!indices || !values) return true;
+        if (accessor.int_at("componentType", 5126) != 5126) return fail("sparse accessor %d is not made of floats", index);
+        const size_t count = (size_t)sparse->num_at("count", 0), packed = (size_t)type_comps * 4;
+        const int ctype = indices->int_at("componentType", 5125);
+        const size_t elem = ctype == 5125 ? 4 : ctype == 5123 ? 2 : 1;
+        size_t at_size = 0, value_size = 0;
+        const uint8_t *at = view_data(indices->int_at("bufferView", -1), &at_size, nullptr);
+        const uint8_t *from = view_data(values->int_at("bufferView", -1), &value_size, nullptr);
+        if (!at || !from || !fits(*indices, count, elem, elem, at_size) || !fits(*values, count, packed, packed, value_size))
+            return fail("sparse accessor %d reaches past its data", index);
+        at += (size_t)indices->num_at("byteOffset", 0);
+        from += (size_t)values->num_at("byteOffset", 0);
+        for (size_t i = 0; i < count; ++i) {
+            uint32_t element = 0;
+            std::memcpy(&element, at + i * elem, elem);
+            if ((size_t)element * (size_t)comps + (size_t)comps > out.size()) return fail("sparse accessor %d names an element it has not", index);
+            std::memcpy(&out[(size_t)element * (size_t)comps], from + i * packed, (size_t)std::min(comps, type_comps) * 4);
         }
         return true;
     }

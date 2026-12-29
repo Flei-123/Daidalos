@@ -21,7 +21,7 @@ struct DrawRange {
 // src/rhi_vulkan_material.cpp. Has the surface holes, so that its fragments decide
 // where it is?
 bool vk_cut_out(const dai_renderer *r, const DrawRange &g);
-// The ScenePassBits a material needs, for pipelines that read them.
+// The ScenePassBits a material and its mesh need, for pipelines that read them.
 uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g);
 
 // Views are numbered as in shaders/include/frame.glsl: cascades, lamps, rain.

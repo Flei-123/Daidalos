@@ -1,5 +1,5 @@
-/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air, storm, glow and
- * emitter components, listed once: the scene file and the property names of scripts, films and
+/* The fields of the vehicle, wheel, terrain, water, scatter, sky, air, storm, glow,
+ * face and emitter components, listed once: the scene file and the property names of scripts, films and
  * agents all read this table. What the fields mean: dai_doc.h. */
 #ifndef DAI_NODE_FIELDS_H
 #define DAI_NODE_FIELDS_H
@@ -256,6 +256,15 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("decalsize", "decal.size", decal_size, VECTOR),
     DAI_FIELD("decalcolor", "decal.color", decal_color, VECTOR),
     DAI_FIELD("decalopacity", "decal.opacity", decal_opacity, NUMBER),
+#define DAI_CHANNEL(name) DAI_FIELD("face." #name, "face." #name, face_channels[DAI_FACE_##name], NUMBER),
+    DAI_FACE_CHANNELS(DAI_CHANNEL)
+#undef DAI_CHANNEL
+    DAI_FIELD("faceexpression", "face.expression", face_expression, TEXT),
+    DAI_FIELD("faceamount", "face.amount", face_amount, NUMBER),
+    DAI_FIELD("facelife", "face.life", face_life, NUMBER),
+    DAI_FIELD("faceseed", "face.seed", face_seed, INTEGER),
+    DAI_FIELD("facelook", "face.look", face_look, TEXT),
+    DAI_FIELD("faceattention", "face.attention", face_attention, NUMBER),
 };
 #undef DAI_FIELD
 

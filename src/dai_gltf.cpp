@@ -1,4 +1,5 @@
 #include "dai_gltf_mesh.hpp"
+#include "dai_gltf_morphs.hpp"
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
 
@@ -11,6 +12,7 @@ struct RawNode {
     float r[4] = { 0, 0, 0, 1 };
     float s[3] = { 1, 1, 1 };
     int mesh = -1, skin = -1;
+    std::string name;
     std::vector<int> children;
     bool has_matrix = false;
     M4 matrix{};
@@ -34,6 +36,7 @@ struct Animation {
     std::string name;
     float duration = 0.0f;
     std::vector<Channel> channels;
+    std::vector<FaceTrack> faces;
 };
 
 static const float SMOOTHEST = 0.02f;   /* roughness, as in a .daimat */
@@ -95,6 +98,7 @@ struct dai_model {
     std::vector<RawNode> raw;
     std::vector<Skin> skins;
     std::vector<Animation> anims;
+    std::vector<std::string> shapes;        // what its faces can be pushed into
     std::vector<M4> world;                  // scratch, one per raw node
     dai_model_info info{};
 };
@@ -124,12 +128,14 @@ void measure(const Geometry &g, Prim &out) {
 // Primitive `slot` of a mesh, together with the same primitive of its coarser
 // versions.
 bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable::Level> &coarser, size_t slot,
-                    const Value &prim, Prim &out) {
+                    const Value &prim, const std::vector<int> &shapes, Prim &out) {
     Geometry geometry[DAI_MAX_LOD_LEVELS];
     dai_mesh_lod_level levels[DAI_MAX_LOD_LEVELS] = {};
+    const Value *sources[DAI_MAX_LOD_LEVELS] = {};
     uint32_t count = 0;
     auto add = [&](const Value &source, float screen_size) {
         Geometry &g = geometry[count];
+        sources[count] = &source;
         if (!read_geometry(ld, &source, g)) return false;
         levels[count++] = { g.vertices.data(), (uint32_t)g.vertices.size(), g.indices.data(),
                             (uint32_t)g.indices.size(), screen_size };
@@ -144,6 +150,8 @@ bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable:
     }
     measure(geometry[0], out);
     out.mesh = dai_render_mesh_create_lods(ld.r, levels, count);
+    for (uint32_t i = 0; i < count; ++i)
+        if (!give_shapes(ld, out.mesh, i, *sources[i], geometry[i].vertices.size(), shapes)) return false;
     return true;
 }
 
@@ -321,15 +329,18 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     // ---- meshes: one renderer mesh per primitive
     const LodTable lods(*ld.root);
     std::vector<std::vector<Prim>> mesh_prims;
+    std::vector<std::string> shape_names;
+    std::vector<std::vector<int>> mesh_shapes;
     uint32_t total_tris = 0, total_verts = 0;
     if (const Value *meshes = ld.root->get("meshes")) {
         for (size_t i = 0; i < meshes->size(); ++i) {
             std::vector<Prim> prims;
+            mesh_shapes.push_back(shapes_of_mesh(meshes->at(i), shape_names));
             const Value *plist = lods.is_level_mesh(i) ? nullptr : meshes->at(i)->get("primitives");
             for (size_t p = 0; plist && p < plist->size(); ++p) {
                 if (!has_triangles(plist->at(p))) continue;
                 Prim pr{};
-                if (!load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), pr)) return nullptr;
+                if (!load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr)) return nullptr;
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
                 int mat = plist->at(p)->int_at("material", -1);
                 pr.material = (mat >= 0 && (size_t)mat < materials.size()) ? materials[(size_t)mat] : 0;
@@ -352,6 +363,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
         for (size_t i = 0; i < nlist->size(); ++i) {
             const Value *n = nlist->at(i);
             RawNode &rn = model->raw[i];
+            rn.name = n->str_at("name", "");
             rn.mesh = n->int_at("mesh", -1);
             rn.skin = n->int_at("skin", -1);
             if (const Value *m = n->get("matrix")) {
@@ -411,10 +423,18 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 if (path == "translation") out.path = 0;
                 else if (path == "rotation") out.path = 1;
                 else if (path == "scale") out.path = 2;
-                else continue;                       // weights (morph targets) not supported
+                else if (path != "weights") continue;
                 int si = ch->int_at("sampler", -1);
                 const Value *sm = samplers ? samplers->at((size_t)si) : nullptr;
                 if (!sm) continue;
+                if (path == "weights") {
+                    const int mesh = out.node >= 0 && (size_t)out.node < model->raw.size() ? model->raw[(size_t)out.node].mesh : -1;
+                    FaceTrack face;
+                    if (mesh < 0 || (size_t)mesh >= mesh_shapes.size() || !read_face_track(ld, *sm, mesh_shapes[(size_t)mesh], &face)) continue;
+                    an.duration = fmaxf(an.duration, face.times.back());
+                    an.faces.push_back(std::move(face));
+                    continue;
+                }
                 std::string interp = sm->str_at("interpolation", "LINEAR");
                 out.interpolation = interp == "STEP" ? 1 : interp == "CUBICSPLINE" ? 2 : 0;
                 size_t nkeys = 0;
@@ -528,6 +548,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     if (!walked_any && nodes)                       // no scene: take every root node
         for (size_t i = 0; i < nodes->size(); ++i) walker.walk((int)i, ident, -1, ident);
 
+    model->shapes = std::move(shape_names);
     model->info.animations = (uint32_t)model->anims.size();
     model->info.skins = (uint32_t)model->skins.size();
     model->info.nodes = (uint32_t)model->nodes.size();
@@ -657,6 +678,17 @@ int dai_model_animation_channel_at(const dai_model *m, uint32_t animation,
 }
 
 uint32_t dai_model_hierarchy_count(const dai_model *m) { return m ? (uint32_t)m->raw.size() : 0; }
+
+int dai_model_hierarchy_node(const dai_model *m, uint32_t index, const char **name, int32_t *parent) {
+    if (!m || index >= m->raw.size()) return 0;
+    if (name) *name = m->raw[index].name.c_str();
+    if (!parent) return 1;
+    *parent = -1;
+    for (size_t i = 0; i < m->raw.size(); ++i)
+        for (int child : m->raw[i].children)
+            if (child == (int)index) *parent = (int32_t)i;
+    return 1;
+}
 
 uint32_t dai_model_rest_pose(const dai_model *m, float *trs, uint32_t max_nodes) {
     if (!m) return 0;
@@ -815,6 +847,23 @@ uint32_t dai_model_pose_blend(dai_model *m, int anim_a, float time_a,
     return finish_pose(m, a, joints, max_joints);
 }
 
+uint32_t dai_model_sample(dai_model *m, int animation, float time, float *trs, uint32_t max_nodes) {
+    if (!m || !trs) return 0;
+    std::vector<RawNode> posed = m->raw;
+    apply_clip(m, posed, animation, time);
+    for (size_t i = 0; i < posed.size() && i < max_nodes; ++i) {
+        const RawNode &n = posed[i];
+        float *o = trs + i * 10;
+        dai_vec3 t{ n.t[0], n.t[1], n.t[2] }, sc{ n.s[0], n.s[1], n.s[2] };
+        dai_quat q{ n.r[0], n.r[1], n.r[2], n.r[3] };
+        if (n.has_matrix) m4_decompose(n.matrix, &t, &q, &sc);
+        o[0] = t.x; o[1] = t.y; o[2] = t.z;
+        o[3] = q.x; o[4] = q.y; o[5] = q.z; o[6] = q.w;
+        o[7] = sc.x; o[8] = sc.y; o[9] = sc.z;
+    }
+    return (uint32_t)posed.size();
+}
+
 uint32_t dai_model_pose(dai_model *m, int animation, float time, float *joints, uint32_t max_joints) {
     if (!m) return 0;
 
@@ -908,6 +957,24 @@ uint32_t finish_pose(dai_model *m, std::vector<RawNode> &posed, float *joints, u
 }
 
 } // namespace
+
+uint32_t dai_model_shape_count(const dai_model *m) { return m ? (uint32_t)m->shapes.size() : 0; }
+
+const char *dai_model_shape_name(const dai_model *m, uint32_t index) {
+    return m && index < m->shapes.size() ? m->shapes[index].c_str() : "";
+}
+
+uint32_t dai_model_face(const dai_model *m, int animation, float time, float *weights, uint32_t max) {
+    if (!m || !weights) return 0;
+    const uint32_t count = std::min(max, (uint32_t)m->shapes.size());
+    std::fill_n(weights, count, 0.0f);
+    if (animation < 0 || (size_t)animation >= m->anims.size()) return count;
+    const Animation &a = m->anims[(size_t)animation];
+    float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
+    if (t < 0.0f) t += a.duration;
+    for (const FaceTrack &track : a.faces) sample_face(track, t, weights, count);
+    return count;
+}
 
 uint32_t dai_model_instances(const dai_model *m, dai_render_instance *out, uint32_t max,
                              dai_vec3 offset, dai_quat rot, float scale) {

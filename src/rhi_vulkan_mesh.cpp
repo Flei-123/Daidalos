@@ -79,6 +79,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
         e.vertex_count = vcount;
         write_geometry(r, e, verts, indices);
         e.alive = true;
+        e.shapes = 0;
         e.lod_count = 0;
         vk_mesh_bounds(&e, verts, vcount);
         return (dai_mesh)slot;
@@ -134,8 +135,9 @@ int dai_render_mesh_read(dai_renderer *r, dai_mesh m, uint32_t level, dai_vertex
     if (vertex_count) *vertex_count = e.vertex_count;
     if (index_count) *index_count = e.index_count;
     if (screen_size) *screen_size = level ? r->meshes[m].lod_screen[level - 1] : 0.0f;
-    if (vertices)
-        std::memcpy(vertices, r->vertices.data() + e.vertex_offset, (size_t)e.vertex_count * sizeof(dai_vertex));
+    if (vertices) std::copy_n(r->vertices.begin() + e.vertex_offset, e.vertex_count, vertices);
+    if (vertices && e.shapes)       // what stands there is a place in MorphStore
+        for (uint32_t v = 0; v < e.vertex_count; ++v) vertices[v].cap = 0.0f;
     if (indices)
         std::memcpy(indices, r->indices.data() + e.first_index, (size_t)e.index_count * sizeof(uint32_t));
     return 1;

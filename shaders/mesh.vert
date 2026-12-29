@@ -20,7 +20,7 @@ layout(location = 8) in vec3  iMat;     // capsule param, roughness, emissive
 layout(location = 9) in uint  iFlags;
 layout(location = 10) in uvec4 inJoints;
 layout(location = 11) in vec4  inWeights;
-layout(location = 12) in uvec2 iSkin;      // x = first joint matrix, y = joint count
+layout(location = 12) in uvec3 iSkin;      // first joint matrix, joint count, 1 + first weight of its face
 layout(location = 13) in vec4  iUV;        // xy = tiling override (0,0 = use material), zw = offset
 layout(location = 14) in uint  iLightMap;  // 1 + its rectangle, 0 = none
 layout(location = 15) in uint  iOwn;       // cracks and drops, a byte each, then the group of its decals
@@ -55,37 +55,21 @@ layout(push_constant) uniform Mat {
     vec4 detail;       // read by the fragment stage
 } M;
 
-layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
+#include "include/figure.glsl"
 
 #include "include/light_rects.glsl"
-
-// Linear blend skinning. Four influences, weights normalised by the exporter.
-// A vertex with no weights leaves the matrix at identity, so skinned and rigid
-// meshes share one pipeline.
-mat4 skin_matrix() {
-    if (iSkin.y == 0u) return mat4(1.0);
-    float w = inWeights.x + inWeights.y + inWeights.z + inWeights.w;
-    if (w <= 0.0001) return mat4(1.0);
-    mat4 m = J.joint[iSkin.x + min(inJoints.x, iSkin.y - 1u)] * inWeights.x
-           + J.joint[iSkin.x + min(inJoints.y, iSkin.y - 1u)] * inWeights.y
-           + J.joint[iSkin.x + min(inJoints.z, iSkin.y - 1u)] * inWeights.z
-           + J.joint[iSkin.x + min(inJoints.w, iSkin.y - 1u)] * inWeights.w;
-    return m / w;
-}
 
 vec3 rotq(vec4 q, vec3 v) {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
 void main() {
-    mat4 skin = skin_matrix();
-    vec3 posed = (skin * vec4(inPos, 1.0)).xyz;
-    vec3 local = posed * iScale + vec3(0.0, inCap * iMat.x, 0.0);
+    Posed posed = posed_vertex(inPos, inNrm);
+    vec3 local = posed.position * iScale + shaft(iMat.x);
     vec3 world = rotq(iRot, local) + iPos;
 
     // normals must not be scaled like positions - divide by the scale
-    vec3 skinned_n = (iSkin.y == 0u) ? inNrm : mat3(skin) * inNrm;
-    vec3 n = skinned_n / max(abs(iScale), vec3(1e-6));
+    vec3 n = posed.normal / max(abs(iScale), vec3(1e-6));
     vNormal = normalize(rotq(iRot, n));
     vColor  = iColor;
     vWorld  = world;

@@ -6,6 +6,7 @@
 #include "dai_gltf_scene.hpp"
 #include "dai_png.hpp"
 
+#include <algorithm>
 #include <memory>
 
 namespace daimodel {
@@ -83,11 +84,34 @@ void add_skeleton(daigltf::Scene &scene, const Skeleton &sk) {
     scene.skins.push_back(skin);
 }
 
+/* Every shape some surface has: all primitives of a mesh list the same ones. */
+std::vector<std::string> shape_names(const Model &model) {
+    std::vector<std::string> out;
+    for (const Surface &s : model.surfaces)
+        for (const Morph &m : s.mesh.morphs)
+            if (std::find(out.begin(), out.end(), m.name) == out.end()) out.push_back(m.name);
+    return out;
+}
+
+std::vector<daigltf::Shape> to_shapes(const TriMesh &mesh, const std::vector<std::string> &names) {
+    std::vector<daigltf::Shape> out(names.size());
+    for (const Morph &m : mesh.morphs) {
+        const auto place = std::find(names.begin(), names.end(), m.name);
+        if (place == names.end()) continue;
+        daigltf::Shape &s = out[size_t(place - names.begin())];
+        s.vertices = m.at;
+        for (const V3 &v : m.move) s.moves.insert(s.moves.end(), { float(v.x), float(v.y), float(v.z) });
+        for (const V3 &v : m.turn) s.turns.insert(s.turns.end(), { float(v.x), float(v.y), float(v.z) });
+    }
+    return out;
+}
+
 /* Adds one level as a mesh with a node of its own and returns the node. */
 int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surface> &surfaces,
               const std::vector<int> &materials, Buffers &buffers) {
     daigltf::Mesh mesh;
     mesh.name = model.name;
+    mesh.shape_names = shape_names(model);
     for (size_t i = 0; i < surfaces.size(); ++i) {
         const Surface &s = surfaces[i];
         buffers.vertices.emplace_back(new std::vector<dai_vertex>(to_vertices(s.mesh)));
@@ -99,6 +123,7 @@ int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surfa
         p.material = materials[i];
         p.uv = !s.mesh.uv.empty();
         p.skinned = !s.mesh.skin.empty() && !model.skeleton.empty();
+        p.shapes = to_shapes(s.mesh, mesh.shape_names);
         mesh.primitives.push_back(p);
     }
     daigltf::Node node;
@@ -110,7 +135,8 @@ int add_level(daigltf::Scene &scene, const Model &model, const std::vector<Surfa
     return static_cast<int>(scene.nodes.size()) - 1;
 }
 
-void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
+/* Returns the node of the full model. */
+int add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
     std::vector<int> materials;
     for (const Surface &s : model.surfaces) materials.push_back(add_material(scene, s));
     const int full = add_level(scene, model, model.surfaces, materials, buffers);
@@ -119,9 +145,35 @@ void add_surfaces(daigltf::Scene &scene, const Model &model, Buffers &buffers) {
         scene.nodes[full].lods.push_back(node);
         scene.nodes[full].lod_screen.push_back(static_cast<float>(level.step.screen));
     }
+    return full;
 }
 
-void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips) {
+float value_at(const FaceTrack &t, float time) {
+    const size_t after = size_t(std::upper_bound(t.times.begin(), t.times.end(), time) - t.times.begin());
+    if (!after) return t.values.front();
+    if (after == t.times.size()) return t.values.back();
+    const float share = (time - t.times[after - 1]) / (t.times[after] - t.times[after - 1]);
+    return t.values[after - 1] * (1 - share) + t.values[after] * share;
+}
+
+/* glTF has one channel for all shapes of a mesh, so they share their times. */
+void add_face(const std::vector<FaceTrack> &faces, const std::vector<std::string> &names, int node, daigltf::Animation *out) {
+    if (faces.empty() || names.empty()) return;
+    daigltf::Channel c;
+    c.node = node;
+    c.path = 2;
+    for (const FaceTrack &t : faces) c.times.insert(c.times.end(), t.times.begin(), t.times.end());
+    std::sort(c.times.begin(), c.times.end());
+    c.times.erase(std::unique(c.times.begin(), c.times.end()), c.times.end());
+    for (float time : c.times)
+        for (const std::string &name : names) {
+            const auto track = std::find_if(faces.begin(), faces.end(), [&](const FaceTrack &t) { return t.shape == name; });
+            c.values.push_back(track == faces.end() ? 0.0f : value_at(*track, time));
+        }
+    out->channels.push_back(c);
+}
+
+void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips, int node) {
     for (const Clip &clip : clips) {
         daigltf::Animation a;
         a.name = clip.name;
@@ -133,6 +185,7 @@ void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips) {
             c.values = t.values;
             a.channels.push_back(c);
         }
+        add_face(clip.faces, scene.meshes[size_t(scene.nodes[size_t(node)].mesh)].shape_names, node, &a);
         scene.animations.push_back(a);
     }
 }
@@ -144,8 +197,7 @@ bool export_model(const Model &model, const std::string &path, std::string *err)
     daigltf::Scene scene;
     Buffers buffers;
     if (!model.skeleton.empty()) add_skeleton(scene, model.skeleton);
-    add_surfaces(scene, model, buffers);
-    add_clips(scene, model.clips);
+    add_clips(scene, model.clips, add_surfaces(scene, model, buffers));
     return daigltf::write_glb(path.c_str(), scene, err);
 }
 

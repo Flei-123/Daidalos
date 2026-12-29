@@ -1,5 +1,6 @@
 // model.* - 3D models made from a recipe, without Blender. See docs/MODELLING.md.
 #include "../contact_sheet.hpp"
+#include "../face_order.hpp"
 #include "../model_stage.hpp"
 #include "../registry.hpp"
 #include "../session.hpp"
@@ -121,6 +122,10 @@ Result model_render(const Args &args) {
         result = clip_shots(args, stage.model(), shots);
         if (!result.ok) return result;
     }
+    daiface::Order face;
+    result = face_order(args.str("face"), &face);
+    if (!result.ok) return result;
+    for (StageShot &s : shots) s.face = face;
     return film(stage, shots, args);
 }
 
@@ -140,6 +145,7 @@ void register_model_commands() {
                     { "views", ARRAY, false, "[[yaw,pitch],...] in degrees (default: four sides and above)" },
                     { "clip", STRING, false, "animation clip to film instead" },
                     { "frames", INTEGER, false, "pictures of the clip (default 4)" },
+                    { "face", STRING, false, "an expression or channels: 'happy', 'jawOpen=0.6 eyeBlinkLeft=1' (docs/PEOPLE.md)" },
                     { "focus", ARRAY, false, "[x,y,z] to look at a detail" },
                     { "radius", NUMBER, false, "size of the detail in metres" },
                     { "away", NUMBER, false, "distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1)" },

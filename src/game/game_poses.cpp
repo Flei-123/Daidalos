@@ -3,6 +3,8 @@
 #include "game_state.hpp"
 #include "staging.hpp"
 
+#include "dai_morph.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -61,28 +63,45 @@ void clear_poses() {
 }
 
 void hide_posed_nodes() {
+    pose_faces(model_of);
     for (const auto &pose : state().poses) hide(pose.first, true);
 }
 
 namespace {
 
+// What all copies of a frame share: their joints and the weights of their faces.
+struct Bodies {
+    std::vector<float> joints, faces;
+    double moment = 0;
+};
+
 // One skinned or still copy of a model into the instances; its joints join the frame's.
+// `node`: whose face it wears, 0 for one of a crowd.
 uint32_t add_copy(dai_model *model, const dai_node_desc &r, int clip, float seconds, dai_vec3 position, dai_quat rotation,
-                  float scale, uint32_t count, std::vector<float> *joints) {
+                  float scale, uint32_t count, Bodies *bodies, dai_node node = 0) {
+    std::vector<float> *joints = &bodies->joints;
     State &g = state();
     const uint32_t base = (uint32_t)joints->size() / 16, wanted = dai_model_get_info(model).joints;
     joints->resize(joints->size() + (size_t)wanted * 16);
-    if (wanted) dai_model_pose(model, clip, seconds, joints->data() + (size_t)base * 16, wanted);
+    const uint32_t face = node && daiface::has_face(model) ? (uint32_t)bodies->faces.size() + 1 : 0;
+    if (face) {
+        const daiface::Played played = play_face(node, r, model, clip, seconds, { position, rotation, scale }, bodies->moment);
+        bodies->faces.insert(bodies->faces.end(), played.weights.begin(), played.weights.end());
+        dai_model_pose_local(model, played.trs.data(), (uint32_t)(played.trs.size() / 10), joints->data() + (size_t)base * 16, wanted);
+    } else if (wanted) {
+        dai_model_pose(model, clip, seconds, joints->data() + (size_t)base * 16, wanted);
+    }
     dai_render_instance *parts = g.instances.data() + count;
     const uint32_t n = dai_model_instances(model, parts, MAX_PARTS, position, rotation, scale);
     for (uint32_t i = 0; i < n; ++i) {
         parts[i].flags |= dai_node_render_flags(&r);
         if (parts[i].joint_count) parts[i].joint_offset += base;
+        parts[i].face = face;
     }
     return n;
 }
 
-uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
+uint32_t add_walkers(uint32_t count, Bodies *bodies) {
     State &g = state();
     for (const auto &entry : g.run.swarms) {
         dai_node_desc r{};
@@ -96,7 +115,7 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
             const float length = dai_model_animation_count(model)
                                      ? dai_model_animation_at(model, (uint32_t)clip).duration : 0;
             const dai_quat turn{ 0, std::sin(w.yaw * 0.5f), 0, std::cos(w.yaw * 0.5f) };
-            count += add_copy(model, r, clip, w.walked + w.phase * length, w.position, turn, r.scale.x, count, joints);
+            count += add_copy(model, r, clip, w.walked + w.phase * length, w.position, turn, r.scale.x, count, bodies);
         }
     }
     return count;
@@ -104,10 +123,11 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
 
 }  // namespace
 
-uint32_t add_posed_models(uint32_t count) {
+uint32_t add_posed_models(uint32_t count, float alpha) {
     State &g = state();
     if (g.poses.empty() && g.run.swarms.empty()) return count;
-    std::vector<float> joints;
+    Bodies bodies;
+    bodies.moment = land_seconds(since_tick(alpha));
     for (auto &pose : g.poses) {
         pose.second.count = 0;
         dai_node_desc record{};
@@ -118,13 +138,14 @@ uint32_t add_posed_models(uint32_t count) {
         dai_quat rotation{ 0, 0, 0, 1 };
         dai_doc_world_transform(g.doc, pose.first, &position, &rotation, &scale);
         live_transform(pose.first, &position, &rotation);
-        const uint32_t n = add_copy(model, record, pose.second.clip, pose.second.seconds, position, rotation, scale.x, count, &joints);
+        const uint32_t n = add_copy(model, record, pose.second.clip, pose.second.seconds, position, rotation, scale.x, count, &bodies, pose.first);
         pose.second.first = count;
         pose.second.count = n;
         count += n;
     }
-    count = add_walkers(count, &joints);
-    if (!joints.empty()) dai_render_joints(g.renderer, joints.data(), (uint32_t)joints.size() / 16);
+    count = add_walkers(count, &bodies);
+    if (!bodies.joints.empty()) dai_render_joints(g.renderer, bodies.joints.data(), (uint32_t)bodies.joints.size() / 16);
+    dai_render_faces(g.renderer, bodies.faces.data(), (uint32_t)bodies.faces.size());
     return count;
 }
 

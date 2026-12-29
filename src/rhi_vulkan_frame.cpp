@@ -227,6 +227,7 @@ bool vk_upload_host_state(dai_renderer *r) {
     FrameSlot &f = *r->frame;
     const VkBufferUsageFlags verts = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     vk_upload(r, f.joints, 0, r->joints.data(), r->joints.size() * sizeof(float));
+    vk_faces_upload(r, f);
     upload_lamps(r, f.lights);
     return vk_frame_upload(r, &f.particles, verts, r->particles.data(), r->particle_count * sizeof(dai_particle)) &&
            vk_frame_upload(r, &f.lines, verts, r->lines.data(), r->lines_count * 3 * sizeof(float)) &&
