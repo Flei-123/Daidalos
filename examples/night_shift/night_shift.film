@@ -59,7 +59,7 @@ shot mara - +5 warmup=3 subject=Mara
   KeyMara.light.enabled 1
   RimMara.light.enabled 1
   RiserCold.light.enabled 1
-  say 0.7 1.75 by=Mara voice=voices/mara_1.wav Karl?
+  say 0.7 1.75 by=Mara voice=voices/mara_1.wav volume=1.3 Karl?
   say 1.9 4.6 by=Mara voice=voices/mara_2.wav Das Öl läuft nach oben.
 
 shot karl - +4 warmup=3 subject=Karl
@@ -73,7 +73,7 @@ shot karl - +4 warmup=3 subject=Karl
   cam.lens 85
   KeyKarl.light.enabled 1
   RimKarl.light.enabled 1
-  say 0.8 3.4 by=Karl voice=voices/karl_1.wav Öl läuft nicht nach oben.
+  say 0.8 3.4 by=Karl voice=voices/karl_1.wav volume=1.2 Öl läuft nicht nach oben.
 
 shot mara_close - +3 warmup=3 subject=Mara
   Mara.anim folded
@@ -134,7 +134,7 @@ shot whisper - +4 warmup=4 subject=Karl
   KeyKarl.light.color 0.70,0.80,1
   KeyKarl.light.intensity 0.8
   Bolt.transform.position 0:600,-1,-150 0.5:600,1,-150 ease=hold
-  say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav volume=1.6 Nicht bewegen.
+  say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav volume=1.7 Nicht bewegen.
 
 shot empty - +4.5 warmup=4 subject=Mara
   Generator.power.off 1
@@ -156,7 +156,7 @@ shot empty - +4.5 warmup=4 subject=Mara
   KeyMara.light.intensity 0.9
   RiserCold.light.enabled 1
   RiserCold.light.intensity 1.4
-  say 0.6 3.9 by=Mara voice=voices/mara_whisper.wav volume=1.6 Karl … das Rohr ist leer.
+  say 0.6 3.9 by=Mara voice=voices/mara_whisper.wav volume=2.6 Karl … das Rohr ist leer.
 
 shot end - +6.5 scene=scenes/sea.daidalos warmup=9 subject=Derrick fade_out=0.8
   cam.eye 56,8,96 61,9,104
