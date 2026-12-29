@@ -401,7 +401,7 @@ void vk_effects_destroy(dai_renderer *r) {
     vk_effects_free_targets(r);
     for (VkPipeline p : e->pipes)
         if (p) vkDestroyPipeline(r->dev, p, nullptr);
-    if (e->moving_things) vkDestroyPipeline(r->dev, e->moving_things, nullptr);
+    vk_destroy_scene_pipeline(r, &e->moving_things);
     if (e->layout) vkDestroyPipelineLayout(r->dev, e->layout, nullptr);
     if (e->pool) vkDestroyDescriptorPool(r->dev, e->pool, nullptr);
     if (e->dsl) vkDestroyDescriptorSetLayout(r->dev, e->dsl, nullptr);

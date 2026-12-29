@@ -1,0 +1,28 @@
+# human
+
+The key `human` of a model recipe: a few sliders become a dressed person with bones,
+eyes, teeth, hair and a face that moves. For users: `docs/PEOPLE.md`.
+
+Entry point: `figure.hpp` (`make_figure`, `join`), called by `src/modelling/recipe.cpp`.
+`human.options` (`src/agent/commands/cmd_human.cpp`) reads `sliders` and `catalogue`.
+Tests: `tests/test_human.cpp` (without downloads), `tests/agent_people.py`.
+
+| File | Job |
+|---|---|
+| `archive`, `library` | the published CC0 zips: download, cache, one file out of one |
+| `credits` | their entry in the project's `assets/library/licences.json` |
+| `pack`, `pack_build` | body, shapes and weights of all zips in one file that loads fast |
+| `slider_table.cpp`, `sliders` | names, ranges and shapes of every slider; `seed` |
+| `body`, `rig` | the shaped body; its bones under the engine's joint names, relaxed fingers |
+| `catalogue`, `catalogue_*.inc` | hair, clothes, skins, eyes: a new one is one line |
+| `outfit` | what the recipe chose of them |
+| `garment`, `sheet` | a published garment, fitted to the body at hand |
+| `layers` | clothes over clothes over skin: nothing pokes through, nothing hidden is drawn |
+| `backs` | inner sides of cloth and strands |
+| `painting`, `fringe` | skin tones, dyed cloth and hair, frayed beards |
+| `figure` | puts it all together |
+
+Only data is used, never code, of MakeHuman and its add-ons. The archives hold CC0
+files; an item whose own header says otherwise stays out of the catalogue.
+
+The same recipe gives the same bytes: threads write only their own points.

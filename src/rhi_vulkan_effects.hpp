@@ -52,7 +52,7 @@ struct dai_scene_effects {
     VkDescriptorSet sets[FRAMES_IN_FLIGHT][kEffectSlots] = {};
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipes[PASS_COUNT] = {};
-    VkPipeline moving_things = VK_NULL_HANDLE;
+    ScenePipeline *moving_things = nullptr;
 
     Mat4 last_view{}, last_proj{};  // the camera the history belongs to
     float last_eye[3] = {};

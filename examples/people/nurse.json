@@ -1,0 +1,5 @@
+{ "name": "nurse", "like": "standing.json",
+  "human": {
+    "age": 28, "gender": "female", "height": 1.68, "ancestry": "african", "seed": 11, "hair": "braid_bun",
+    "clothes": [{ "item": "tshirt_female", "color": [0.1, 0.42, 0.42] }, { "item": "trousers", "color": [0.1, 0.42, 0.42] }, "sneakers_grey"] },
+  "bake": {"size": 2048, "ao_rays": 8} }

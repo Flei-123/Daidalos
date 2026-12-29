@@ -1,6 +1,7 @@
 #include "dai_zip.hpp"
 
 #include "dai_crc32.hpp"
+#include "dai_png.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -10,6 +11,7 @@ namespace daizip {
 namespace {
 
 const size_t LOCAL_HEADER = 30, CENTRAL_HEADER = 46, END_RECORD = 22, MAX_COMMENT = 65535;
+const uint32_t STORED = 0, DEFLATED = 8;
 
 void put16(std::string &s, uint32_t v) { s += (char)(v & 0xFF); s += (char)((v >> 8) & 0xFF); }
 void put32(std::string &s, uint32_t v) { put16(s, v & 0xFFFF); put16(s, (v >> 16) & 0xFFFF); }
@@ -31,14 +33,21 @@ const uint8_t *find_end_record(const uint8_t *file, size_t size) {
 
 /* `at` is the entry's place in the central directory, already inside the file. */
 bool read_entry(const uint8_t *file, size_t size, const uint8_t *at, Entry *entry, std::string *why) {
-    const uint32_t crc = get32(at + 16), length = get32(at + 24);
-    const size_t local = get32(at + 42);
-    if (get16(at + 10) != 0) return true;
+    const uint32_t method = get16(at + 10), crc = get32(at + 16), length = get32(at + 24);
+    const size_t local = get32(at + 42), packed = get32(at + 20);
+    if (method != STORED && method != DEFLATED) return true;
     if (local + LOCAL_HEADER > size || std::memcmp(file + local, "PK\3\4", 4) != 0) return fail(why, "damaged archive");
     const size_t data = local + LOCAL_HEADER + get16(file + local + 26) + get16(file + local + 28);
-    if (data + length > size) return fail(why, entry->name + " is cut off");
-    entry->data = file + data;
+    if (data > size || packed > size - data || (method == STORED && length != packed))
+        return fail(why, entry->name + " is cut off");
     entry->size = length;
+    entry->crc = crc;
+    if (method == DEFLATED) {
+        entry->packed = file + data;
+        entry->packed_size = packed;
+        return true;
+    }
+    entry->data = file + data;
     if (dai_crc32(entry->data, entry->size) != crc) return fail(why, entry->name + " is damaged");
     return true;
 }
@@ -92,6 +101,18 @@ bool read(const uint8_t *file, size_t size, std::vector<Entry> *out, std::string
         out->push_back(entry);
         at += CENTRAL_HEADER + name + extra + comment;
     }
+    return true;
+}
+
+bool unpack(const Entry &entry, size_t limit, std::vector<uint8_t> *out, std::string *why) {
+    out->clear();
+    if (entry.size > limit) return fail(why, entry.name + " is too large");
+    if (entry.data) { out->assign(entry.data, entry.data + entry.size); return true; }
+    if (!entry.packed) return fail(why, entry.name + " is packed in a way that is not read here");
+    out->reserve(entry.size);
+    if (!daiimg::inflate_raw(entry.packed, entry.packed_size, *out, entry.size) || out->size() != entry.size ||
+        dai_crc32(out->data(), out->size()) != entry.crc)
+        return fail(why, entry.name + " is damaged");
     return true;
 }
 

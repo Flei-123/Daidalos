@@ -30,11 +30,14 @@ static void add(Drawn *d, uint32_t owner, const dai_render_instance &t) {
     d->owners.push_back(owner);
 }
 
-static void add_figure(Drawn *d, uint32_t owner, float joint) {
+// `smile`: the weight of the one shape of its face.
+static void add_figure(Drawn *d, uint32_t owner, float joint, float smile = 0) {
     dai_render_instance t = thing(9, 0);
     t.joint_offset = (uint32_t)(d->joints.size() / 16);
     t.joint_count = 2;
     d->joints.insert(d->joints.end(), 32, joint);
+    t.face = (uint32_t)d->faces.size() + 1;
+    d->faces.push_back(smile);
     add(d, owner, t);
     add(d, owner, t);       // two parts on the same joints
 }
@@ -98,18 +101,32 @@ static void test_earlier() {
     add(&last, 1, thing(1, 0));
     add(&last, 2, thing(1, 5));
     add_figure(&last, 3, 0.5f);
-    add(&now, 2, thing(1, 5.1f));       // the first has gone, and one more has come
+    add_figure(&now, 5, 0.1f);          // one more has come, and the first has gone
+    add(&now, 2, thing(1, 5.1f));
     add_figure(&now, 3, 0.7f);
     add(&now, 4, thing(1, 9));
-    const uint32_t joints_now = (uint32_t)(now.joints.size() / 16);
-    std::vector<dai_render_instance> was = earlier(last, now.things.data(), now.owners, joints_now);
-    CHECK(was.size() == 4 && near(was[0].position.x, 5), "%zu things, the first was at %.2f", was.size(), was[0].position.x);
-    CHECK(was[1].joint_offset == joints_now && was[2].joint_offset == joints_now, "the joints of then lie at %u", was[1].joint_offset);
-    CHECK(near(was[3].position.x, 9), "what has just come has not moved");
-    was = earlier(last, now.things.data(), now.owners, NO_ROOM);
-    CHECK(was[1].joint_offset == now.things[1].joint_offset, "without room it keeps its pose");
-    now.things[0].position.x = 50;
-    CHECK(near(earlier(last, now.things.data(), now.owners, 0)[0].position.x, 50), "a jump is no way");
+    const Behind behind{ (uint32_t)(now.joints.size() / 16), (uint32_t)now.faces.size() };
+    std::vector<dai_render_instance> was = earlier(last, now.things.data(), now.owners, &behind);
+    CHECK(was.size() == 6 && near(was[2].position.x, 5), "%zu things, the box was at %.2f", was.size(), was[2].position.x);
+    CHECK(was[3].joint_offset == behind.joints && was[4].joint_offset == behind.joints, "the joints of then lie at %u", was[3].joint_offset);
+    CHECK(was[3].face == behind.faces + 1, "the face of then lies at %u", was[3].face);
+    CHECK(near(was[5].position.x, 9), "what has just come has not moved");
+    CHECK(was[0].joint_offset == now.things[0].joint_offset && was[0].face == now.things[0].face, "nor has a figure that has");
+    was = earlier(last, now.things.data(), now.owners, nullptr);
+    CHECK(was[3].joint_offset == now.things[3].joint_offset && was[3].face == now.things[3].face, "without room it keeps its pose");
+    now.things[2].position.x = 50;
+    CHECK(near(earlier(last, now.things.data(), now.owners, &behind)[2].position.x, 50), "a jump is no way");
+}
+
+static void test_faces() {
+    Drawn before, after, out;
+    add_figure(&before, 1, 0, 0.2f);
+    add_figure(&after, 1, 0, 0.6f);
+    blend(before, after, 0.25f, &out);
+    CHECK(out.things[0].face == 1 && near(out.faces[0], 0.3f), "a quarter of the way it smiles by %.2f", out.faces[0]);
+    add_figure(&after, 2, 0, 1);
+    blend(before, after, 0.75f, &out);
+    CHECK(out.faces.size() == 2 && near(out.faces[out.things[0].face - 1], 0.6f), "one more face, and the first wears its own");
 }
 
 int main() {
@@ -118,6 +135,7 @@ int main() {
     test_comings_and_goings();
     test_joints();
     test_earlier();
+    test_faces();
     std::printf("between: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

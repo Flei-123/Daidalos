@@ -11,6 +11,10 @@
 
 namespace daigltf {
 
+/* What a material's extras call each dai_nature. */
+constexpr int NATURE_COUNT = 5;
+inline const char *const NATURE_NAMES[NATURE_COUNT] = { "", "skin", "eye", "hair", "cloth" };
+
 struct Material {
     std::string name;
     float base_color[3] = { 1, 1, 1 };
@@ -25,7 +29,15 @@ struct Material {
     float refraction = 1.5f;     /* KHR_materials_ior */
     float translucency = 0;      /* above 0: leaves, KHR_materials_diffuse_transmission */
     float charred = 0, embers = 0;   /* burnt wood; the alpha of the ORM map says where */
+    int nature = 0;                  /* dai_nature */
+    float moisture = 0;
     bool double_sided = false;
+};
+
+/* What one morph target does to a primitive. */
+struct Shape {
+    std::vector<uint32_t> vertices;    /* rising */
+    std::vector<float>    moves, turns; /* three each */
 };
 
 struct Primitive {
@@ -36,11 +48,13 @@ struct Primitive {
     int               material = -1;
     bool              uv = false;      /* write TEXCOORD_0 */
     bool              skinned = false; /* write JOINTS_0 and WEIGHTS_0 */
+    std::vector<Shape> shapes;         /* one per Mesh::shape_names, or none */
 };
 
 struct Mesh {
     std::string            name;
     std::vector<Primitive> primitives;
+    std::vector<std::string> shape_names;
 };
 
 struct Node {
@@ -61,7 +75,7 @@ struct Skin {
 
 struct Channel {
     int                node = 0;
-    int                path = 0;       /* 0 translation, 1 rotation (quaternion) */
+    int                path = 0;       /* 0 translation, 1 rotation (quaternion), 2 a weight per shape of the node's mesh */
     std::vector<float> times, values;
 };
 

@@ -16,7 +16,7 @@ uint32_t list_things(float alpha) {
     hide_posed_nodes();
     const uint32_t own = dai_scene_instances(g.scene, g.instances.data(), (uint32_t)g.instances.size(), alpha);
     g.owners.assign(dai_scene_drawn_entities(g.scene), dai_scene_drawn_entities(g.scene) + own);
-    const uint32_t all = add_made_shapes(add_posed_models(own));
+    const uint32_t all = add_made_shapes(add_posed_models(own, alpha));
     for (uint32_t i = own; i < all; ++i) g.owners.push_back(ADDED + i - own);
     return all;
 }
@@ -37,6 +37,7 @@ void keep_tick() {
     ticks.after.things.assign(g.instances.begin(), g.instances.begin() + count);
     ticks.after.owners = g.owners;
     ticks.after.joints = g.joints;
+    ticks.after.faces = g.face_weights;
     for (dai_node node : ticks.watched) {
         daibetween::Pose &place = ticks.places_after[node];
         live_transform(node, &place.position, &place.rotation);
@@ -68,6 +69,7 @@ uint32_t things_to_draw(float alpha) {
     std::copy(ticks.shown.things.begin(), ticks.shown.things.end(), g.instances.begin());
     g.owners = ticks.shown.owners;
     g.joints = ticks.shown.joints;
+    g.face_weights = ticks.shown.faces;
     return count;
 }
 

@@ -4,6 +4,7 @@
 
 #include "cutout.hpp"
 #include "levels.hpp"
+#include "morphs.hpp"
 #include "ramp.hpp"
 #include "skin.hpp"
 #include "unwrap.hpp"
@@ -15,6 +16,8 @@
 namespace daimodel {
 
 namespace {
+
+const int kPlainWorn = 512;     /* texels for worn things without a picture: they still get their shade */
 
 bool follow_leaders(const std::vector<Piece> &pieces, size_t index, TriMesh &m, std::string *err) {
     TriMesh leaders;
@@ -29,12 +32,20 @@ bool follow_leaders(const std::vector<Piece> &pieces, size_t index, TriMesh &m, 
     return true;
 }
 
+/* What sits on a face moves with it: a scar, a drop, hair grown by the recipe. */
+void follow_morphs(const std::vector<Piece> &pieces, size_t index, TriMesh &m) {
+    for (const std::string &name : pieces[index].follow)
+        for (size_t i = 0; i < index; ++i)
+            if (pieces[i].part == name) take_morphs(pieces[i].low, pieces[index].reach, m);
+}
+
 bool skin_pieces(const Recipe &recipe, std::vector<Piece> &pieces, std::string *err) {
     for (size_t i = 0; i < pieces.size(); ++i) {
         TriMesh &m = pieces[i].low;
         if (recipe.skeleton.empty()) { m.skin.clear(); continue; }
         if (m.skin.empty()) bind_skin(m, recipe.skeleton, pieces[i].bind, pieces[i].soften);
         if (!follow_leaders(pieces, i, m, err)) return false;
+        if (!pieces[i].follow.empty()) follow_morphs(pieces, i, m);
         if (pieces[i].fur) stiffen_bodies(m);
     }
     return true;
@@ -45,6 +56,7 @@ void check_parts(const std::vector<Piece> &pieces, Model &out) {
         TriMesh merged;
         PartReport report;
         report.name = pieces[i].part;
+        report.worn = pieces[i].material->worn();
         for (; i < pieces.size() && pieces[i].part == report.name; ++i) {
             append(merged, pieces[i].low);
             report.high_triangles += pieces[i].high.triangle_count();
@@ -61,7 +73,7 @@ std::unique_ptr<Form> form_of(const std::vector<Piece> &pieces, TriMesh &solid) 
     for (const Piece &p : pieces) wanted = wanted || p.material->wants_form();
     if (!wanted) return nullptr;
     for (const Piece &p : pieces)
-        if (p.material->baked() && !p.fur && p.in_level(0)) append(solid, p.high);
+        if ((p.material->baked() || p.material->worn()) && !p.fur && p.in_level(0)) append(solid, p.high);
     std::unique_ptr<Form> form(new Form(solid));
     for (const Piece &p : pieces)
         for (const Layer &l : p.material->layers)
@@ -102,6 +114,36 @@ bool baked_surface(const Recipe &recipe, const std::vector<Piece> &pieces, const
     return true;
 }
 
+/* One draw call per worn material, on the UVs it was published with. */
+void worn_surfaces(const Recipe &recipe, const std::vector<Piece> &pieces, const Bvh &occluders, Model &out) {
+    std::vector<const Material *> done;
+    for (const Piece &first : pieces) {
+        const Material *m = first.material;
+        if (!m->worn() || std::find(done.begin(), done.end(), m) != done.end()) continue;
+        done.push_back(m);
+        Surface surface;
+        surface.name = m->name;
+        surface.nature = m->nature;
+        surface.moisture = m->moisture;
+        surface.cutoff = m->picture->holes ? kCutoff : 0;
+        for (const Piece &p : pieces) if (p.material == m) append(surface.mesh, p.low);
+        const std::vector<uint32_t> source_of(surface.mesh.triangle_count(), 0);
+        const std::vector<BakeSource> sources{ { nullptr, m } };
+        TriMesh solid;
+        const std::unique_ptr<Form> form = m->wants_form() ? form_of(pieces, solid) : nullptr;
+        BakeInput in;
+        in.low = &surface.mesh;
+        in.source_of = &source_of;
+        in.sources = &sources;
+        in.occluders = &occluders;
+        in.form = form.get();
+        in.size = std::min(recipe.texture_size, std::max(m->picture->width, kPlainWorn));
+        in.ao_rays = first.shades ? recipe.ao_rays : 0;
+        surface.maps = bake(in);
+        out.surfaces.push_back(std::move(surface));
+    }
+}
+
 bool dress(const Recipe &recipe, const Material &m, Surface &out, std::string *err) {
     out.roughness = m.roughness;
     out.metallic = m.metallic;
@@ -127,7 +169,7 @@ using Groups = std::map<std::string, Group>;
 Groups unbaked_groups(const std::vector<Piece> &pieces, size_t levels) {
     Groups groups;
     for (const Piece &p : pieces) {
-        if (p.material->baked()) continue;
+        if (p.material->baked() || p.material->worn()) continue;
         Group &group = groups[p.material->name];
         group.material = p.material;
         group.authored.resize(levels);
@@ -171,15 +213,17 @@ bool unbaked_surfaces(const Recipe &recipe, const Groups &groups, Model &out, st
     return true;
 }
 
-/* Same order as the full surfaces: the baked one, if any, then the groups. */
+/* Same order as the full surfaces: the baked one, if any, the worn ones, then the groups. */
 void build_lods(const Recipe &recipe, const Groups &groups, Model &out) {
     for (size_t i = 0; i < recipe.lods.size(); ++i) {
         Level level;
         level.step = recipe.lods[i];
-        if (out.surfaces.size() > groups.size()) {
+        for (size_t k = 0; k + groups.size() < out.surfaces.size(); ++k) {
+            const Surface &full = out.surfaces[k];
             Surface s;
-            s.name = out.surfaces[0].name;
-            s.mesh = coarser_by(out.surfaces[0].mesh, level.step.ratio);
+            s.name = full.name;
+            s.mesh = coarser_by(full.mesh, level.step.ratio);
+            carry_morphs(full.mesh, s.mesh);
             level.surfaces.push_back(std::move(s));
         }
         for (const auto &entry : groups) level.surfaces.push_back(group_surface(entry.second, i + 1, level.step.ratio));
@@ -198,6 +242,7 @@ bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std:
         if (p.material->transparency <= 0 && !p.fur && p.shades && p.in_level(0)) append(everything, p.low);
     const Bvh occluders(everything);
     if (!baked_surface(recipe, pieces, occluders, out, err)) return false;
+    worn_surfaces(recipe, pieces, occluders, out);
     const Groups groups = unbaked_groups(pieces, recipe.lods.size() + 1);
     if (!unbaked_surfaces(recipe, groups, out, err)) return false;
     build_lods(recipe, groups, out);

@@ -1,0 +1,7 @@
+{ "name": "worker", "like": "standing.json",
+  "human": {
+    "age": 50, "gender": "male", "height": 1.82, "muscle": 0.7, "weight": 0.65, "seed": 3, "sweat": 0.35,
+    "face": {"nose_width": 0.3, "jaw": 0.6, "eye_bags": 0.8},
+    "skin": "weathered", "hair": "short02", "beard": "full",
+    "clothes": ["overall_orange", "boots"] },
+  "bake": {"size": 2048, "ao_rays": 8} }

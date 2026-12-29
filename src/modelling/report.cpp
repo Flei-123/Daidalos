@@ -31,9 +31,11 @@ std::string report_json(const Model &model) {
     out += ",\"lods\":" + array_of(model.lods, [](const Level &level) {
         return std::to_string(triangles_of(level.surfaces));
     });
+    if (!model.origin.archives.empty()) out += ",\"sources\":" + array_of(model.origin.archives, json_string);
+    if (!model.origin.notes.empty()) out += ",\"notes\":" + array_of(model.origin.notes, json_string);
     out += ",\"parts\":" + array_of(model.parts, [](const PartReport &p) {
         return "{\"name\":" + json_string(p.name) + ",\"high_triangles\":" + std::to_string(p.high_triangles) +
-               ",\"check\":" + to_json(p.check) + "}";
+               (p.worn ? ",\"worn\":true}" : ",\"check\":" + to_json(p.check) + "}");
     });
     return out + "}";
 }

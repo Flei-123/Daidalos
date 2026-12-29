@@ -128,6 +128,14 @@ private:
     uint32_t joints_at_ = 0;
 };
 
+// Where a face has come or gone, the others hold still for half a tick: which weights are
+// whose is not known then.
+void blend_faces(const std::vector<float> &before, const std::vector<float> &after, float alpha, std::vector<float> *out) {
+    *out = alpha >= 0.5f ? after : before;
+    if (before.size() != after.size()) return;
+    for (size_t i = 0; i < out->size(); ++i) (*out)[i] = mix(before[i], after[i], alpha);
+}
+
 }  // namespace
 
 Pose blend(const Pose &before, const Pose &after, float alpha) {
@@ -140,18 +148,20 @@ void blend(const Drawn &before, const Drawn &after, float alpha, Drawn *out) {
     out->owners.clear();
     out->joints.clear();
     Blender(before, after, alpha, out).run();
+    blend_faces(before.faces, after.faces, alpha, &out->faces);
 }
 
 std::vector<dai_render_instance> earlier(const Drawn &last, const dai_render_instance *things,
-                                         const std::vector<uint32_t> &owners, uint32_t joints_now) {
+                                         const std::vector<uint32_t> &owners, const Behind *now) {
     std::vector<dai_render_instance> out(things, things + owners.size());
     Partners partners(last.owners, owners);
     for (size_t i = 0; i < out.size(); ++i) {
         const size_t partner = partners.of(i);
         if (partner == Partners::NONE || !goes_on(last.things[partner], out[i])) continue;
-        const uint32_t joints = joints_now == NO_ROOM ? out[i].joint_offset : last.things[partner].joint_offset + joints_now;
-        out[i] = last.things[partner];
-        out[i].joint_offset = joints;
+        dai_render_instance was = last.things[partner];
+        was.joint_offset = now ? was.joint_offset + now->joints : out[i].joint_offset;
+        was.face = !now || !was.face ? out[i].face : was.face + now->faces;
+        out[i] = was;
     }
     return out;
 }

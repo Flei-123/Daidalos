@@ -15,5 +15,5 @@ layout(push_constant) uniform Mat {
     vec4 tri;          // triplanar: on (see TRIPLANAR), 1/metres per repeat, blend sharpness; share of emissive at the rim (glass) or translucency (the rest)
     vec4 detail;       // detail map: repeats per repeat, strength; anti-tiling on (see ANTI_TILING); foliage: how far normals stray
     vec4 nature;       // glass: metres thick, refractive index, cracks 0..1, drops 0..1
-                       // the rest: charred 0..1, brightness of the embers, slime 0..1, unused
+                       // the rest: charred 0..1, brightness of the embers, slime 0..1, dai_nature + moisture / 2
 } M;

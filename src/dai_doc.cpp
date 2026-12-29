@@ -263,6 +263,9 @@ dai_node_desc dai_node_desc_default(void) {
     d.decal_size = { 1.0f, 1.0f, 0.2f };
     d.decal_color = { 1.0f, 1.0f, 1.0f };
     d.decal_opacity = 1.0f;
+    d.face_amount = 1.0f;
+    d.face_life = 1.0f;
+    d.face_attention = 1.0f;
     return d;
 }
 

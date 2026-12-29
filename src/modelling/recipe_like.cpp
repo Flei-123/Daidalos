@@ -34,6 +34,18 @@ Json *merged_materials(const Json &base, const Json &own, RecipeSources &keep) {
     return out;
 }
 
+/* A relative of a person: other sliders one by one, everything else as a whole. */
+Json *merged_person(const Json &base, const Json &own, RecipeSources &keep) {
+    Json *out = keep_copy(base, keep);
+    for (const daijson::Member &m : own.members) {
+        const Json *before = base.get(m.key.c_str());
+        const bool sliders = before && before->type == Json::OBJECT && m.value->type == Json::OBJECT &&
+                             (m.key == "face" || m.key == "body" || m.key == "creature");
+        set(*out, m.key.c_str(), sliders ? merged_materials(*before, *m.value, keep) : m.value);
+    }
+    return out;
+}
+
 /* One that is there already takes over what the variant does not say, unless it
  * is to be like that of another recipe. */
 Json *merged_growths(const Json &base, const Json &own, RecipeSources &keep) {
@@ -101,6 +113,7 @@ const Json *merged(const Json &base, const Json &own, RecipeSources &keep, std::
         if (before && m.key == "materials") value = merged_materials(*before, *value, keep);
         if (before && m.key == "growths") value = merged_growths(*before, *value, keep);
         if (before && (m.key == "parts" || m.key == "skeleton")) value = merged_by_name(*before, *value, keep);
+        if (before && m.key == "human") value = merged_person(*before, *value, keep);
         if (m.key != "like" && m.key != "without") set(*out, m.key.c_str(), value);
     }
     if (!own.get("without") || !out->get("parts")) return out;

@@ -15,10 +15,17 @@ struct Track {
     std::vector<float> values;            /* quaternions, or positions */
 };
 
+/* How far a shape of the face ("jawOpen", "viseme_aa") is in use, 0..1. */
+struct FaceTrack {
+    std::string        shape;
+    std::vector<float> times, values;
+};
+
 struct Clip {
     std::string        name;
     double             duration = 1;
     std::vector<Track> tracks;
+    std::vector<FaceTrack> faces;
 };
 
 /* Rotations are in degrees about model axes (bind pose has no joint rotation),

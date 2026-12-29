@@ -1,0 +1,6 @@
+{ "name": "boss", "like": "standing.json",
+  "human": {
+    "age": 58, "gender": "male", "height": 1.76, "weight": 0.95, "muscle": 0.4, "seed": 2, "hair": "short04", "beard": "moustache",
+    "face": {"double_chin": 0.8},
+    "clothes": ["suit_tie", "shoes_black"] },
+  "bake": {"size": 2048, "ao_rays": 8} }

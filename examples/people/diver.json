@@ -1,0 +1,21 @@
+{ "name": "diver", "like": "standing.json",
+  "human": { "age": 36, "gender": "female", "height": 1.74, "muscle": 0.7, "weight": 0.4, "seed": 14, "sweat": 0.8,
+    "hair": "none", "clothes": [{ "item": "balaclava", "color": [0.03, 0.03, 0.035] }, "bodysuit", { "item": "boots", "color": [0.04, 0.04, 0.045] }, "gloves_work"] },
+  "materials": {
+    "bodysuit": { "roughness": 0.3 },
+    "steel": { "color": [0.72, 0.55, 0.08], "metallic": 0, "roughness": 0.35 },
+    "chrome": { "color": [0.75, 0.76, 0.78], "metallic": 1, "roughness": 0.25 },
+    "rubber": { "color": [0.02, 0.02, 0.022], "roughness": 0.5 } },
+  "parts": [
+    { "name": "tanks", "material": "steel", "rigid": "chest", "copies": [[-0.09, 0.98, -0.23], [0.09, 0.98, -0.23]],
+      "shape": { "type": "lathe", "segments": 28, "profile": [[0, 0], [0.05, 0.004], [0.078, 0.03], [0.08, 0.06], [0.08, 0.40], [0.07, 0.44], [0.03, 0.47], [0.02, 0.475], [0, 0.475]] } },
+    { "name": "valves", "material": "chrome", "rigid": "chest",
+      "shape": { "type": "loft", "path": [[-0.1, 1.475, -0.23], [0.1, 1.475, -0.23]], "radius": 0.014, "segments": 12 } },
+    { "name": "harness", "material": "rubber", "mirror": true, "follow": ["bodysuit"],
+      "shape": { "type": "loft", "on_surface": true, "direction": [0, 0, 1], "lift": 0.004, "rings": 40, "segments": 8, "radius": [[0, 0.022, 0.005], [1, 0.022, 0.005]],
+                 "path": [[0.11, 1.44, 0.4], [0.12, 1.3, 0.4], [0.11, 1.15, 0.4], [0.08, 1.02, 0.4]] } },
+    { "name": "hose", "material": "rubber", "rigid": "chest",
+      "shape": { "type": "loft", "path": [[0.09, 1.475, -0.23], [0.13, 1.51, -0.17], [0.155, 1.51, -0.06], [0.15, 1.45, 0.06], [0.12, 1.36, 0.14], [0.09, 1.28, 0.18]], "radius": 0.011, "segments": 10, "rings": 40 } },
+    { "name": "gauge", "material": "chrome", "rigid": "chest", "at": [0.09, 1.27, 0.19], "rotate": [90, 0, 0],
+      "shape": { "type": "cylinder", "size": [0.07, 0.03, 0.07], "segments": 24 } } ],
+  "bake": { "size": 2048, "ao_rays": 8 } }

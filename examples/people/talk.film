@@ -1,0 +1,27 @@
+# Eight seconds of a person: she says "Hello. I am glad you are here", hears something,
+# looks there, is afraid, and is relieved.
+size 1920x1080
+fps 30
+scene scenes/main.daidalos
+effects quality=ultra
+Person.node.asset nurse.glb
+Person.anim stand
+Person.face.seed 4
+
+shot talk 0 8 subject=Person
+  cam.eye 0.34,1.56,1.7 0.26,1.55,1.45
+  cam.target 0,1.51,0
+  cam.lens 85
+  Person.face.look 0:Lens 4:Key 6.2:Lens
+  Person.face.expression 0:happy 4.2:afraid 6.3:happy
+  Person.face.amount 0:0.25 0.5:0.35 3.4:0.7 4:0.1 4.4:0.1 4.9:0.85 6:0.6 6.3:0 7:0.6 8:0.5
+  Person.face.viseme_E 0.6:0 0.7:0.8 0.8:0 2.45:0 2.55:0.6 2.65:0 2.95:0 3.08:0.8 3.2:0
+  Person.face.viseme_nn 0.78:0 0.86:0.8 0.94:0 1.86:0 1.93:0.7 2.0:0
+  Person.face.viseme_O 0.9:0 1.05:0.9 1.25:0
+  Person.face.viseme_aa 1.5:0 1.6:0.8 1.7:0.4 1.78:0 1.95:0 2.08:0.9 2.2:0
+  Person.face.viseme_PP 1.74:0 1.8:1 1.86:0
+  Person.face.viseme_kk 1.82:0 1.88:0.7 1.94:0
+  Person.face.viseme_DD 2.15:0 2.23:0.8 2.3:0
+  Person.face.viseme_U 2.28:0 2.38:0.9 2.5:0
+  Person.face.viseme_RR 2.6:0 2.7:0.7 2.8:0 3.15:0 3.25:0.6 3.4:0
+  Person.face.viseme_I 2.85:0 2.95:0.7 3.05:0

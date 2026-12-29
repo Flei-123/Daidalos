@@ -7,12 +7,14 @@
 //   [3] what moves along with the camera stays sharp before a smeared background
 //   [4] few frames of a gathered picture leave no steps
 //   [5] a figure that only bends is smeared too
-//   [6] a jump of the camera is a cut
-//   [7] particles in the air are drawn along their way in the picture
-//   [8] and so is the rain
+//   [6] and one that only pulls a face
+//   [7] a jump of the camera is a cut
+//   [8] particles in the air are drawn along their way in the picture
+//   [9] and so is the rain
 
 #include "stage.hpp"
 #include "../src/tone_curve.hpp"
+#include "dai_morph.h"
 #include "dai_particles.h"
 #include "dai_weather.h"
 
@@ -171,6 +173,13 @@ uint32_t bending_mesh(dai_renderer *r) {
     return dai_render_mesh_create(r, v.data(), (uint32_t)v.size(), index.data(), (uint32_t)index.size());
 }
 
+// The one thing there is comes from WAY beside it.
+void check_smeared(Stage *s, const std::vector<dai_render_instance> &earlier, const Row &sharp) {
+    dai_render_motion(s->r, earlier.data(), 1, SECONDS, 1);
+    const double longer = middle_of(s->draw(1)).wide() - sharp.wide(), expected = WAY * pixels_per_metre();
+    CHECK(std::fabs(longer - expected) < 3, "%.0f pixels longer for a way of %.1f", longer, expected);
+}
+
 void check_figure(Stage *s) {
     std::printf("[5] a figure\n");
     s->things.clear();
@@ -187,14 +196,30 @@ void check_figure(Stage *s) {
     CHECK(smeared.wide() == sharp.wide(), "smeared in the same pose");
     std::vector<dai_render_instance> earlier = s->things;
     earlier[0].joint_offset = 1;
-    dai_render_motion(s->r, earlier.data(), 1, SECONDS, 1);
-    const Row bent = middle_of(s->draw(1));
-    const double longer = bent.wide() - sharp.wide(), expected = WAY * pixels_per_metre();
-    CHECK(std::fabs(longer - expected) < 3, "%.0f pixels longer for a way of %.1f", longer, expected);
+    check_smeared(s, earlier, sharp);
+}
+
+// One shape pushes the whole post aside.
+void check_face(Stage *s) {
+    std::printf("[6] a face\n");
+    s->things.clear();
+    const dai_mesh mesh = bending_mesh(s->r);
+    const uint32_t all[4] = { 0, 1, 2, 3 };
+    const dai_vec3 aside[4] = { { WAY, 0, 0 }, { WAY, 0, 0 }, { WAY, 0, 0 }, { WAY, 0, 0 } };
+    const dai_morph shape{ all, aside, nullptr, 4 };
+    CHECK(dai_render_mesh_morphs(s->r, mesh, 0, &shape, 1), "%s", dai_render_last_error(s->r));
+    s->add(mesh, { 0, 0, 0 }, { 1, 1, 1 }, { 1, 1, 1 }, 0, 0.8f).face = 1;
+    look_aside(s, 0);
+    const float weights[2] = { 0, 1 };          // of now and of then
+    dai_render_faces(s->r, weights, 2);
+    const Row sharp = middle_of(s->draw(1));
+    std::vector<dai_render_instance> earlier = s->things;
+    earlier[0].face = 2;
+    check_smeared(s, earlier, sharp);
 }
 
 void check_cut(Stage *s) {
-    std::printf("[6] a cut\n");
+    std::printf("[7] a cut\n");
     set_post(s);
     look_aside(s, 0);
     const Picture sharp = s->draw(1);
@@ -251,7 +276,7 @@ int widest_row(const Picture &p) {
 }
 
 void check_particles(Stage *s) {
-    std::printf("[7] particles\n");
+    std::printf("[8] particles\n");
     s->things.clear();
     const Flight ways[] = { { { WAY, 0, 0 }, { 0, 0, 0 } }, { { 0, 0, 0 }, { -WAY, 0, 0 } } };
     for (const Flight &flight : ways) {
@@ -280,7 +305,7 @@ double along_the_way(const Picture &p) {
 
 // The camera goes aside as fast as the rain falls: in the picture it comes at a slant.
 void check_rain(Stage *s) {
-    std::printf("[8] rain\n");
+    std::printf("[9] rain\n");
     const float SPEED = 8.5f;
     const uint32_t FRAMES = 32;
     dai_render_ambient(s->r, { 1, 1, 1 }, { 1, 1, 1 }, 20);
@@ -310,6 +335,7 @@ int main() {
     check_followed(&s);
     check_gathered(&s);
     check_figure(&s);
+    check_face(&s);
     check_cut(&s);
     check_particles(&s);
     check_rain(&s);

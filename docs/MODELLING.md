@@ -257,8 +257,8 @@ look at both at the size where they change:
 `model.render ... "away": 3, "effects": "lod_bias=2"`.
 
 ## Limits
-- A joint turns and moves, it does not scale: there are no blend shapes. A face is made of lids, brows,
-  lips and a jaw on joints of their own; a pupil gets smaller by sinking it into the iris (`examples/models/park/tilly.json`).
+- A joint turns and moves, it does not scale. The shapes of a face (docs/PEOPLE.md) come with people only; the face of any
+  other figure is made of lids, brows, lips and a jaw on joints of their own; a pupil gets smaller by sinking it into the iris (`examples/models/park/tilly.json`).
 - A card is flat: closer than about a metre the kite shows.
 - No sculpting, no hand painted textures, no retopology by hand.
 - Without `along` paths a texture is projected along the axes and does not follow a bent body.

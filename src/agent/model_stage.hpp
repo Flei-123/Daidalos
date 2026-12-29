@@ -6,6 +6,7 @@
 
 #include "dai_gltf.h"
 #include "dai_render.h"
+#include "face/play.hpp"
 
 #include <cstdint>
 #include <string>
@@ -17,6 +18,7 @@ struct StageShot {
     float yaw, pitch;   // degrees around Y from +Z, and above the horizon
     int   clip;         // -1: bind pose
     float time;
+    daiface::Order face{};      // on a model that has one; still unless `life` says so
 };
 
 class ModelStage {
@@ -29,14 +31,15 @@ public:
     bool open(const std::string &glb, uint32_t width, uint32_t height, std::string *error);
     // "quality=high occlusion=gtao", see docs/RENDERING.md.
     bool set_effects(const std::string &text, std::string *error);
-    // Frames a detail instead of the whole model.
+    // Frames a detail instead of the whole model, and the whole of it again.
     void focus(dai_vec3 centre, float radius);
+    void whole();
     /* 1 fills the picture; further away the coarser levels of detail show. */
     void step_back(float times) { away_ = times; }
     // Renders one picture and reads it back as RGBA.
     bool draw(const StageShot &shot, std::vector<uint8_t> &rgba);
 
-    const dai_model *model() const { return model_; }
+    dai_model *model() const { return model_; }
     // Of the last picture; -1 when the device cannot measure it.
     double gpu_ms() const { return dai_render_last_gpu_ms(renderer_); }
     // Everything on the stage, which has no pictures of its own.
@@ -46,6 +49,7 @@ public:
 
 private:
     float framing_distance(float yaw, float pitch) const;
+    void pose(const StageShot &shot);
 
     dai_renderer *renderer_ = nullptr;
     dai_model    *model_ = nullptr;
@@ -53,6 +57,7 @@ private:
     dai_vec3      half_{ 0, 0, 0 };   // bounding box, zero when framing a detail
     float         radius_ = 1, floor_ = 0, away_ = 1;
     uint32_t      joints_ = 0;
+    bool          faced_ = false;       // the instances wear the weights pose() gave
 };
 
 }  // namespace daiagent

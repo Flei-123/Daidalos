@@ -196,7 +196,9 @@ bool ground_of(const Json &shape, const std::vector<Piece> &earlier, TriMesh &ou
 
 bool build_pieces(const Recipe &recipe, std::vector<Piece> &out, std::string *err) {
     TriMesh so_far;                       /* what scattered elements sit on */
-    for (size_t i = 0; i < recipe.parts->size(); ++i) {
+    if (recipe.people) out = *recipe.people;
+    for (const Piece &p : out) if (!p.material->picture->holes) append(so_far, p.high);
+    for (size_t i = 0; recipe.parts && i < recipe.parts->size(); ++i) {
         Json part;
         if (!complete_part(*recipe.parts, i, part, err)) return false;
         const Json *list = part.get("shapes");

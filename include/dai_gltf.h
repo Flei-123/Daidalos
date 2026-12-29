@@ -251,6 +251,17 @@ DAI_API uint32_t dai_model_pose_local(dai_model *m, const float *trs, uint32_t n
  * `animation` at `time`; -1 is the rest pose. 0: the model has no such node. */
 DAI_API int dai_model_node_position(dai_model *m, const char *name, int animation, float time, float position[3]);
 
+/* ---- faces ---------------------------------------------------------------
+ *
+ * The morph targets of all meshes, counted once by name ("jawOpen", "viseme_aa").
+ * dai_model_face() writes one weight per shape as the clip has them at `time`, all
+ * zero for one that says nothing (or animation -1), and returns how many. Hand them to
+ * dai_render_faces() (dai_morph.h) and point the instances' `face` at them. */
+DAI_API uint32_t    dai_model_shape_count(const dai_model *m);
+DAI_API const char *dai_model_shape_name(const dai_model *m, uint32_t index);
+DAI_API uint32_t    dai_model_face(const dai_model *m, int animation, float time,
+                                   float *weights, uint32_t max);
+
 /* Fills render instances for the whole model, transformed by an offset,
  * a uniform scale and a rotation. Returns how many were written. */
 DAI_API uint32_t dai_model_instances(const dai_model *m, dai_render_instance *out, uint32_t max,

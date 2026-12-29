@@ -4,6 +4,7 @@
 
 #include "between/between_ticks.hpp"
 #include "between/last_frame.hpp"
+#include "face/game_faces.hpp"
 #include "ride/ride.hpp"
 #include "figure/figure.hpp"
 #include "float/float.hpp"
@@ -272,6 +273,7 @@ struct State {
     std::vector<dai_render_instance> instances;
     std::vector<uint32_t> owners;       // whose each of them is, see daibetween::Drawn
     std::vector<float> joints;          // of the skinned ones among them, 4x4 each
+    std::vector<float> face_weights;    // of those with a face, see daibetween::Drawn
     KeptTicks ticks;
     LastFrame last_frame;
 
@@ -313,6 +315,7 @@ struct State {
     bool screens_held = false;          // hold_screens()
     bool filming = false;               // a film directs the run (restart_take)
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
+    FaceNodes faces;
     PhaseTimes times;
 
     Run run;
@@ -500,7 +503,8 @@ void release_screens();
 void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
-uint32_t add_posed_models(uint32_t count);
+uint32_t add_posed_models(uint32_t count, float alpha);
+dai_vec3 viewer_eye();                  // what a swarm and a face call "camera"
 void load_strings(const std::string &language, const std::string &table = std::string());
 // "@key" to the words of the loaded language; anything else is already the words.
 std::string translate(const std::string &text, const daiui::Value *args = nullptr);

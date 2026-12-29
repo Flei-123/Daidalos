@@ -1105,7 +1105,7 @@ Engine:
 - `dai_contact::impulse` is the impact, not the resting load - a crate sitting
   on the floor reports ~0 rather than its weight, and rotational inertia is
   left out so an off centre hit reads slightly high.
-- No morph targets and no animation state machine (pose blending exists).
+- No animation state machine (pose blending exists); morph targets are for faces (docs/PEOPLE.md).
 - Snapshots store the full physics blob per tick, so a large scene pays for the
   rollback ring in memory whether it needs it or not.
 - No network transport. Rollback and tick stamped input exist; the wire does not.

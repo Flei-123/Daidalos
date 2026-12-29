@@ -357,6 +357,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_soft.cpp build/libdaida
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_weather.cpp build/libdaidalos_model.a -o build/test_modelling_weather
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_text.cpp build/libdaidalos_model.a -o build/test_modelling_text
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_human.cpp build/libdaidalos_model.a -o build/test_human
 J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc tests/test_light_bake.cpp build/libdaidalos_model.a -o build/test_light_bake
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces
@@ -483,6 +484,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_lamp_grid.cpp $VKLIBS -o build/test_lamp_grid
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_shadow_kept.cpp $VKLIBS -o build/test_shadow_kept
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_surface_detail.cpp $VKLIBS -o build/test_surface_detail
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_face.cpp src/face/*.cpp $VKLIBS -o build/test_face
     J $CXX $FLAGS $ARCH -Iinclude tests/test_terrain.cpp $VKLIBS -o build/test_terrain
     J $CXX $FLAGS $ARCH -Iinclude tests/test_water.cpp $VKLIBS -o build/test_water
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sea.cpp src/sea/*.cpp -o build/test_sea

@@ -33,7 +33,7 @@ struct MovingLayout {
             attrs[first + 1] = { first + 1, b, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(dai_render_instance, rotation) };
             attrs[first + 2] = { first + 2, b, VK_FORMAT_R32G32B32_SFLOAT, offsetof(dai_render_instance, scale) };
             attrs[first + 3] = { first + 3, b, VK_FORMAT_R32_SFLOAT, offsetof(dai_render_instance, param) };
-            attrs[first + 4] = { first + 4, b, VK_FORMAT_R32G32_UINT, offsetof(dai_render_instance, joint_offset) };
+            attrs[first + 4] = { first + 4, b, VK_FORMAT_R32G32B32_UINT, offsetof(dai_render_instance, joint_offset) };
         }
     }
 };
@@ -91,7 +91,6 @@ void draw_things(dai_renderer *r, const MovingThings &moving) {
     info.pColorAttachments = &color;
     vkCmdBeginRendering(r->cmd, &info);
     vk_set_view_rect(r, 0);
-    vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, e->moving_things);
     const VkDescriptorSet sets[2] = { r->frame->dset, e->sets[r->slot][same.slot] };
     const uint32_t offset = 0;
     vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, e->layout, 0, 2, sets, 1, &offset);
@@ -102,6 +101,7 @@ void draw_things(dai_renderer *r, const MovingThings &moving) {
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     for (const DrawRange &g : moving.ranges) {
         const MeshEntry &mesh = r->meshes[g.mesh];
+        if (!vk_bind_scene_pipeline(r, e->moving_things, vk_material_bits(r, g))) continue;
         vkCmdDrawIndexed(r->cmd, mesh.index_count, g.count, mesh.first_index, mesh.vertex_offset, g.first);
     }
     vkCmdEndRendering(r->cmd);
@@ -117,6 +117,11 @@ void find_longest(dai_renderer *r, EffectPass pass, const Image &ways, const Ima
     run.push.settings[1] = (float)step;
     run.push.settings[2] = (float)before;
     vk_effect_run(r, run);
+}
+
+// Whether `count` numbers at two places are not the same; numbers that are not there do not count.
+bool differ(const std::vector<float> &all, size_t a, size_t b, size_t count) {
+    return a != b && std::max(a, b) + count <= all.size() && std::memcmp(&all[a], &all[b], count * sizeof(float));
 }
 
 } // namespace
@@ -140,7 +145,9 @@ bool vk_motion_ensure(dai_renderer *r) {
     s.depth_test = s.depth_write = false;
     s.depth = VK_FORMAT_UNDEFINED;
     s.color = WAYS_FORMAT;
-    return vk_build_pipeline(r, s, &e->moving_things);
+    s.resolved = true;
+    e->moving_things = vk_create_scene_pipeline(r, s, SCENE_FACE | SCENE_LIVING);
+    return e->moving_things != nullptr;
 }
 
 void vk_motion_uniforms(dai_renderer *r, FrameUBO *u) {
@@ -161,10 +168,8 @@ bool vk_motion_has_moved(const dai_renderer *r, const dai_render_instance &now, 
     const dai_render_instance &was = r->motion.earlier[i];
     // place, turn and size are the first of its fields
     if (std::memcmp(&now, &was, offsetof(dai_render_instance, color)) || now.param != was.param) return true;
-    if (now.joint_offset == was.joint_offset || !now.joint_count) return false;
-    const size_t end = std::max(now.joint_offset, was.joint_offset) + (size_t)now.joint_count;
-    return end * 16 <= r->joints.size() &&
-           std::memcmp(&r->joints[now.joint_offset * 16], &r->joints[was.joint_offset * 16], now.joint_count * 16 * sizeof(float));
+    if (differ(r->joints, (size_t)now.joint_offset * 16, (size_t)was.joint_offset * 16, (size_t)now.joint_count * 16)) return true;
+    return now.face && was.face && differ(r->faces, now.face - 1, was.face - 1, r->meshes[now.mesh].shapes);
 }
 
 void vk_motion_ways(dai_renderer *r, const MovingThings &moving) {

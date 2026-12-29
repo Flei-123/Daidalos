@@ -58,7 +58,7 @@ struct FrameSlot {
     VkFence fence = VK_NULL_HANDLE;
     bool in_flight = false;
     VkDescriptorSet dset = VK_NULL_HANDLE;                      // set 0 of every scene shader
-    GpuBuffer ubo, joints, lights;                              // fixed size: `dset` points at them
+    GpuBuffer ubo, joints, faces, lights;                       // fixed size: `dset` points at them
     GpuBuffer instances, terrain, particles, ui_verts, lines;   // grow on demand
     GpuBuffer staging;                                          // what vk_upload() was given
     GpuTimer timer;

@@ -3,6 +3,8 @@
 #include "game_state.hpp"
 #include "staging.hpp"
 
+#include "dai_morph.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -86,44 +88,69 @@ void clear_poses() {
 }
 
 void hide_posed_nodes() {
+    pose_faces(model_of);
     for (const auto &pose : state().poses) hide(pose.first, true);
 }
 
 namespace {
 
-// The joints of a figure: its clip, then feet, hands and head.
-bool figure_joints(dai_model *model, dai_node node, const Figure &figure, float *joints, uint32_t wanted,
-                   dai_vec3 *position, dai_quat *rotation) {
-    const FigureFrame frame = figure_frame(node, figure);
-    daifigure::Skeleton skeleton;
-    daifigure::Pose pose;
-    if (!figure_pose(model, figure, frame, &skeleton, &pose)) return false;
-    dai_model_pose_local(model, pose.trs.data(), (uint32_t)skeleton.names.size(), joints, wanted);
-    *position = frame.position;
-    *rotation = frame.rotation;
+// The pose of a node before its joints are known: its clip, then what the feet, hands and
+// head of a kit.figure do, then what its face adds.
+struct Posing {
+    dai_model *model;
+    const dai_node_desc &record;
+    dai_node node;              // 0 = one of a crowd: neither figure nor face
+    int clip;
+    float seconds;
+    double moment;              // on the clock that faces live by
+    Stand stand;
+};
+
+// Answers false if the clip says it all. `weights` stays empty without a face.
+bool pose_by_hand(Posing *p, std::vector<float> *trs, std::vector<float> *weights) {
+    const auto figure = state().run.figures.find(p->node);
+    const bool figured = p->node && figure != state().run.figures.end(), face = p->node && daiface::has_face(p->model);
+    if (figured) {
+        const FigureFrame frame = figure_frame(p->node, figure->second);
+        daifigure::Skeleton skeleton;
+        daifigure::Pose pose;
+        if (figure_pose(p->model, figure->second, frame, &skeleton, &pose)) {
+            *trs = std::move(pose.trs);
+            p->stand = { frame.position, frame.rotation, p->stand.scale };
+        }
+    }
+    if (!face) return !trs->empty();
+    if (trs->empty()) {
+        trs->resize((size_t)dai_model_hierarchy_count(p->model) * 10);
+        dai_model_sample(p->model, p->clip, p->seconds, trs->data(), (uint32_t)(trs->size() / 10));
+    }
+    *weights = play_face(p->node, p->record, p->model, p->clip, p->seconds, p->stand, p->moment, trs);
     return true;
 }
 
-// One skinned or still copy of a model into the instances; its joints join the frame's.
-uint32_t add_copy(dai_model *model, const dai_node_desc &r, int clip, float seconds, dai_vec3 position, dai_quat rotation,
-                  float scale, uint32_t count, std::vector<float> *joints, const Figure *figure = nullptr,
-                  dai_node node = 0) {
+// One skinned or still copy of a model into the instances; its joints and the weights of
+// its face join those of the frame.
+uint32_t add_copy(Posing p, uint32_t count) {
     State &g = state();
-    const uint32_t base = (uint32_t)joints->size() / 16, wanted = dai_model_get_info(model).joints;
-    joints->resize(joints->size() + (size_t)wanted * 16);
-    float *out = joints->data() + (size_t)base * 16;
-    if (wanted && !(figure && figure_joints(model, node, *figure, out, wanted, &position, &rotation)))
-        dai_model_pose(model, clip, seconds, out, wanted);
+    const uint32_t base = (uint32_t)(g.joints.size() / 16), wanted = dai_model_get_info(p.model).joints;
+    g.joints.resize(g.joints.size() + (size_t)wanted * 16);
+    float *joints = g.joints.data() + (size_t)base * 16;
+    std::vector<float> trs, weights;
+    if (pose_by_hand(&p, &trs, &weights)) dai_model_pose_local(p.model, trs.data(), (uint32_t)(trs.size() / 10), joints, wanted);
+    else if (wanted) dai_model_pose(p.model, p.clip, p.seconds, joints, wanted);
+    const uint32_t face = weights.empty() ? 0 : (uint32_t)g.face_weights.size() + 1;
+    g.face_weights.insert(g.face_weights.end(), weights.begin(), weights.end());
     dai_render_instance *parts = g.instances.data() + count;
-    const uint32_t n = dai_model_instances(model, parts, MAX_PARTS, position, rotation, scale);
+    const uint32_t n = dai_model_instances(p.model, parts, MAX_PARTS, p.stand.position, p.stand.rotation, p.stand.scale);
     for (uint32_t i = 0; i < n; ++i) {
-        parts[i].flags |= dai_node_render_flags(&r);
+        parts[i].flags |= dai_node_render_flags(&p.record);
         if (parts[i].joint_count) parts[i].joint_offset += base;
+        parts[i].face = face;
     }
     return n;
 }
 
-uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
+uint32_t add_walkers(uint32_t count) {
     State &g = state();
     for (const auto &entry : g.run.swarms) {
         dai_node_desc r{};
@@ -137,7 +164,7 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
             const float length = dai_model_animation_count(model)
                                      ? dai_model_animation_at(model, (uint32_t)clip).duration : 0;
             const dai_quat turn{ 0, std::sin(w.yaw * 0.5f), 0, std::cos(w.yaw * 0.5f) };
-            count += add_copy(model, r, clip, w.walked + w.phase * length, w.position, turn, r.scale.x, count, joints);
+            count += add_copy({ model, r, 0, clip, w.walked + w.phase * length, 0, { w.position, turn, r.scale.x } }, count);
         }
     }
     return count;
@@ -145,10 +172,11 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
 
 }  // namespace
 
-uint32_t add_posed_models(uint32_t count) {
+uint32_t add_posed_models(uint32_t count, float alpha) {
     State &g = state();
-    std::vector<float> &joints = g.joints;
-    joints.clear();
+    g.joints.clear();
+    g.face_weights.clear();
+    const double moment = land_seconds(since_tick(alpha));
     for (auto &pose : g.poses) {
         pose.second.count = 0;
         dai_node_desc record{};
@@ -159,14 +187,13 @@ uint32_t add_posed_models(uint32_t count) {
         dai_quat rotation{ 0, 0, 0, 1 };
         dai_doc_world_transform(g.doc, pose.first, &position, &rotation, &scale);
         live_transform(pose.first, &position, &rotation);
-        const auto figure = g.run.figures.find(pose.first);
-        const uint32_t n = add_copy(model, record, pose.second.clip, pose.second.seconds, position, rotation, scale.x, count,
-                                    &joints, figure == g.run.figures.end() ? nullptr : &figure->second, pose.first);
+        const uint32_t n = add_copy({ model, record, pose.first, pose.second.clip, pose.second.seconds, moment,
+                                      { position, rotation, scale.x } }, count);
         pose.second.first = count;
         pose.second.count = n;
         count += n;
     }
-    return add_walkers(count, &joints);
+    return add_walkers(count);
 }
 
 }  // namespace daigame

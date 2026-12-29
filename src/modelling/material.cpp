@@ -198,6 +198,11 @@ Sample evaluate(const Material &m, V3 p, V3 normal, double texel, const Place *p
     s.color = m.color;
     s.roughness = m.roughness;
     s.metallic = m.metallic;
+    return evaluate(m, s, p, normal, texel, place);
+}
+
+Sample evaluate(const Material &m, const Sample &start, V3 p, V3 normal, double texel, const Place *place) {
+    Sample s = start;
     for (const Layer &l : m.layers) {
         const double w = mask_weight(l.mask, p, normal, texel, place) * l.strength;
         if (w <= 0) continue;

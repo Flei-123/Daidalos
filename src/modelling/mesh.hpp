@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace daimodel {
@@ -32,18 +33,28 @@ struct Weights {
     std::array<float, 4>   weight{ { 0, 0, 0, 0 } };
 };
 
+/* A named shape some vertices can be pushed into, such as a blink. Sparse. */
+struct Morph {
+    std::string           name;
+    std::vector<uint32_t> at;      /* vertices, rising */
+    std::vector<V3>       move;    /* metres, one per entry of `at` */
+    std::vector<V3>       turn;    /* what is added to the normal there */
+};
+
 struct TriMesh {
     std::vector<V3>       pos;
     std::vector<V3>       nrm;    /* empty or one per position */
     std::vector<Uv>       uv;     /* empty or one per position */
     std::vector<Weights>  skin;   /* empty or one per position */
     std::vector<uint32_t> idx;
+    std::vector<Morph>    morphs;
 
     size_t triangle_count() const { return idx.size() / 3; }
     bool   empty() const { return idx.empty(); }
 };
 
-/* Appends `src`; attributes missing on one side are filled with defaults. */
+/* Appends `src`; attributes missing on one side are filled with defaults, morphs
+ * of the same name become one. */
 void append(TriMesh &dst, const TriMesh &src);
 
 /* Scale, then rotate by XYZ euler degrees, then move. A mirroring scale flips

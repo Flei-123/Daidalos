@@ -164,6 +164,23 @@ void add_tracks(const Json &spec, const Skeleton &sk, int joint, Half half, Clip
     if (!m.times.empty()) clip.tracks.push_back(m);
 }
 
+/* { "face": "jawOpen", "keys": [[seconds, 0..1], ...] } */
+bool read_face_track(const Json &spec, Clip &clip, std::string *err) {
+    FaceTrack t;
+    t.shape = text(spec, "face");
+    const Json *keys = spec.get("keys");
+    for (size_t i = 0; keys && i < keys->size(); ++i) {
+        const Json &k = *keys->at(i);
+        if (k.size() != 2 || (!t.times.empty() && k.at(0)->num() <= t.times.back())) break;
+        t.times.push_back(float(k.at(0)->num()));
+        t.values.push_back(float(k.at(1)->num()));
+    }
+    if (t.times.empty() || t.times.size() != keys->size())
+        return fail(err, "clip " + clip.name + ": the keys of " + t.shape + " are a list of [seconds, 0..1], seconds rising");
+    clip.faces.push_back(t);
+    return true;
+}
+
 bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) {
     clip.name = text(j, "name", "clip");
     clip.duration = number(j, "duration", 1);
@@ -173,6 +190,10 @@ bool read_clip(const Json &j, const Skeleton &sk, Clip &clip, std::string *err) 
     const Half twin_half{ -1, number(j, "twin_phase", 0) };
     for (size_t i = 0; i < tracks->size(); ++i) {
         const Json &spec = *tracks->at(i);
+        if (spec.get("face")) {
+            if (!read_face_track(spec, clip, err)) return false;
+            continue;
+        }
         for (const Json *poses : { spec.get("cycle"), poses_of(spec.get("move"), "cycle") })
             if (poses && !check_poses(*poses, err)) return false;
         const std::string name = text(spec, "joint");

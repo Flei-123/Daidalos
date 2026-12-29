@@ -68,11 +68,13 @@ void draw_casters(dai_renderer *r, const std::vector<DrawRange> &casters, uint32
     vkCmdBindIndexBuffer(r->cmd, r->ibo.buf, 0, VK_INDEX_TYPE_UINT32);
     const uint32_t NOTHING = 0xFFFFFFFFu, WHOLE = 0;     // whole casters all look like the default material
     uint32_t bound_material = NOTHING, bound_bits = NOTHING;
+    const ScenePipeline *bound_pipe = nullptr;
     for (const DrawRange &g : casters) {
         const bool holes = vk_cut_out(r, g);
         ScenePipeline *pipe = holes ? r->pipe_shadow_holes : r->pipe_shadow;
-        const uint32_t bits = holes ? vk_material_bits(r, g) & pipe->reads : NOTHING - 1;
-        if (bits != bound_bits && !vk_bind_scene_pipeline(r, pipe, holes ? bits : 0)) continue;
+        const uint32_t bits = vk_material_bits(r, g) & pipe->reads;
+        if ((pipe != bound_pipe || bits != bound_bits) && !vk_bind_scene_pipeline(r, pipe, bits)) continue;
+        bound_pipe = pipe;
         bound_bits = bits;
         const uint32_t material = holes ? g.material : WHOLE;
         if (material != bound_material) bind_caster_material(r, material, view);

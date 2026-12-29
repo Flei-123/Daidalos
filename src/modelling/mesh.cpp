@@ -30,6 +30,17 @@ void eat(uint64_t &h, const void *data, size_t n) {
     for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
 }
 
+void append_morphs(TriMesh &dst, uint32_t dn, const std::vector<Morph> &src) {
+    for (const Morph &m : src) {
+        Morph *same = nullptr;
+        for (Morph &d : dst.morphs) if (d.name == m.name) same = &d;
+        if (!same) { dst.morphs.push_back({ m.name, {}, {}, {} }); same = &dst.morphs.back(); }
+        for (uint32_t v : m.at) same->at.push_back(dn + v);
+        same->move.insert(same->move.end(), m.move.begin(), m.move.end());
+        same->turn.insert(same->turn.end(), m.turn.begin(), m.turn.end());
+    }
+}
+
 } // namespace
 
 void append(TriMesh &dst, const TriMesh &src) {
@@ -37,6 +48,7 @@ void append(TriMesh &dst, const TriMesh &src) {
     append_attribute(dst.nrm, dn, src.nrm, sn);
     append_attribute(dst.uv, dn, src.uv, sn);
     append_attribute(dst.skin, dn, src.skin, sn);
+    append_morphs(dst, uint32_t(dn), src.morphs);
     dst.pos.insert(dst.pos.end(), src.pos.begin(), src.pos.end());
     for (uint32_t i : src.idx) dst.idx.push_back(i + static_cast<uint32_t>(dn));
 }

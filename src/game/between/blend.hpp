@@ -15,6 +15,7 @@ struct Drawn {
     std::vector<dai_render_instance> things;
     std::vector<uint32_t> owners;       // whose each thing is; those of one owner stand in a row
     std::vector<float> joints;          // 4x4 each, for joint_offset of the things
+    std::vector<float> faces;           // weights of shapes, for face of the things
 };
 
 struct Pose {
@@ -30,11 +31,11 @@ void blend(const Drawn &before, const Drawn &after, float alpha, Drawn *out);
 
 // Where the `things`, one for each of `owners`, were in `last`: in the same order, for
 // dai_render_motion(). What was not there, or somewhere else altogether, has not moved.
-// The joints of then lie `joints_now` behind those of now; without room for them
-// (NO_ROOM) a figure moves in the pose it has.
-const uint32_t NO_ROOM = 0xFFFFFFFFu;
+// The joints and weights of then lie behind those of now; null = there is no room for them,
+// and a figure moves in the pose it has.
+struct Behind { uint32_t joints, faces; };
 std::vector<dai_render_instance> earlier(const Drawn &last, const dai_render_instance *things,
-                                         const std::vector<uint32_t> &owners, uint32_t joints_now);
+                                         const std::vector<uint32_t> &owners, const Behind *now);
 
 }  // namespace daibetween
 

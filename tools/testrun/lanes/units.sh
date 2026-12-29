@@ -43,6 +43,7 @@ test_modelling_soft
 test_modelling_weather
 test_modelling_motion
 test_modelling_text
+test_human
 test_light_bake
 test_fracture
 test_update
@@ -108,6 +109,7 @@ test_mesh_upload
 test_lamp_grid
 test_shadow_kept
 test_surface_detail
+test_face
 test_terrain
 test_water
 test_sea

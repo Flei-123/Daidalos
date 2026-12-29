@@ -1,0 +1,5 @@
+{ "name": "granny", "like": "standing.json",
+  "human": {
+    "age": 78, "gender": "female", "height": 1.58, "weight": 0.7, "muscle": 0.25, "seed": 5, "hair": "curled_bob", "eyes": "blue",
+    "clothes": ["sweater", "trousers_linen", "flats", "glasses_thin"] },
+  "bake": {"size": 2048, "ao_rays": 8} }

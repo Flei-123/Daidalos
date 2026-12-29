@@ -14,7 +14,7 @@ bool create_pool(dai_renderer *r) {
                                             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 14 * FRAMES_IN_FLIGHT },
                                             { VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 3 * FRAMES_IN_FLIGHT },
                                             { VK_DESCRIPTOR_TYPE_SAMPLER, FRAMES_IN_FLIGHT },
-                                            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 5 * FRAMES_IN_FLIGHT } };
+                                            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 7 * FRAMES_IN_FLIGHT } };
     VkDescriptorPoolCreateInfo ci{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
     ci.maxSets = FRAMES_IN_FLIGHT; ci.poolSizeCount = 5; ci.pPoolSizes = sizes;
     return vkCreateDescriptorPool(r->dev, &ci, nullptr, &r->dpool) == VK_SUCCESS;
@@ -59,7 +59,7 @@ bool create_slot(dai_renderer *r, FrameSlot *s) {
     vk_timing_create(r, &s->timer);
     vk_sight_create(r, &s->sight);
     write_buffers(r, *s);
-    return true;
+    return vk_faces_create(r, s);
 }
 
 void wait_for(dai_renderer *r, FrameSlot *s) {
@@ -82,12 +82,13 @@ bool vk_frames_create(dai_renderer *r) {
     for (FrameSlot &s : r->slots)
         if (!create_slot(r, &s)) return false;
     r->frame = &r->slots[0];
-    return true;
+    return vk_morphs_init(r);
 }
 
 void vk_frames_destroy(dai_renderer *r) {
+    vk_morphs_destroy(r);
     for (FrameSlot &s : r->slots) {
-        for (GpuBuffer *b : { &s.ubo, &s.joints, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines, &s.staging })
+        for (GpuBuffer *b : { &s.ubo, &s.joints, &s.faces, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines, &s.staging })
             vk_free_buffer(r, b);
         vk_timing_destroy(r, &s.timer);
         vk_sight_destroy(r, &s.sight);

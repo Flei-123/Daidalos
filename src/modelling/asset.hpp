@@ -21,6 +21,14 @@ struct LevelStep {
     double screen = 0;    /* once the model covers less than this of the view height */
 };
 
+struct Piece;
+
+/* Where the parts of a person came from, and what was decided for the recipe. */
+struct Origin {
+    std::vector<std::string> archives;     /* names in src/human/archive.cpp */
+    std::vector<std::string> notes;
+};
+
 struct Recipe {
     std::string                     name = "model";
     std::string                     folder;              /* where relative paths start */
@@ -30,6 +38,8 @@ struct Recipe {
     Growths                         growths;             /* branches that parts name */
     std::shared_ptr<RecipeSources>  sources;             /* what `parts` may point into */
     const Json                     *parts = nullptr;
+    std::shared_ptr<std::vector<Piece>> people;          /* what "human" gave, built before the parts */
+    Origin                          origin;
     int                             texture_size = 1024;
     int                             ao_rays = 16;
     std::vector<LevelStep>          lods;
@@ -68,6 +78,8 @@ struct Surface {
     double      translucency = 0;
     double      charred = 0, embers = 0;   /* above 0: the ORM map's alpha is how far it is burnt */
     double      cutoff = 0;       /* above 0: the base map has holes */
+    Nature      nature = Nature::PLAIN;
+    double      moisture = 0;
 };
 
 /* The model again with fewer triangles; textures come from the full one. */
@@ -78,6 +90,7 @@ struct Level {
 
 struct PartReport {
     std::string name;
+    bool        worn = false;      /* open cloth, hair, skin: no closed body, nothing to mend */
     size_t      high_triangles = 0;
     CheckReport check;
 };
@@ -89,6 +102,7 @@ struct Model {
     std::vector<Surface>              surfaces;
     std::vector<Level>                lods;    /* finest first */
     std::vector<PartReport>           parts;
+    Origin                            origin;
 };
 
 /* `base_dir` is where relative paths in the recipe start. */

@@ -11,12 +11,12 @@ layout(location = 4) in vec3  nowPos;
 layout(location = 5) in vec4  nowRot;
 layout(location = 6) in vec3  nowScale;
 layout(location = 7) in float nowParam;
-layout(location = 8) in uvec2 nowSkin;      // x = first joint matrix, y = joint count
+layout(location = 8) in uvec3 nowSkin;      // first joint matrix, joint count, 1 + first weight of its face
 layout(location = 9) in vec3  wasPos;
 layout(location = 10) in vec4 wasRot;
 layout(location = 11) in vec3 wasScale;
 layout(location = 12) in float wasParam;
-layout(location = 13) in uvec2 wasSkin;
+layout(location = 13) in uvec3 wasSkin;
 
 #include "include/frame.glsl"
 
@@ -26,26 +26,14 @@ layout(location = 1) out vec4 vBefore;
 // its depth is compared with what mesh.vert has drawn
 invariant gl_Position;
 
-layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
-
-mat4 skin_matrix(uvec2 skin) {
-    if (skin.y == 0u) return mat4(1.0);
-    float w = inWeights.x + inWeights.y + inWeights.z + inWeights.w;
-    if (w <= 0.0001) return mat4(1.0);
-    mat4 m = J.joint[skin.x + min(inJoints.x, skin.y - 1u)] * inWeights.x
-           + J.joint[skin.x + min(inJoints.y, skin.y - 1u)] * inWeights.y
-           + J.joint[skin.x + min(inJoints.z, skin.y - 1u)] * inWeights.z
-           + J.joint[skin.x + min(inJoints.w, skin.y - 1u)] * inWeights.w;
-    return m / w;
-}
+#include "include/figure.glsl"
 
 vec3 rotq(vec4 q, vec3 v) {
     return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
-vec4 in_world(vec3 position, vec4 rotation, vec3 scale, float param, uvec2 skin) {
-    vec3 posed = (skin_matrix(skin) * vec4(inPos, 1.0)).xyz;
-    vec3 local = posed * scale + vec3(0.0, inCap * param, 0.0);
+vec4 in_world(vec3 position, vec4 rotation, vec3 scale, float param, uvec3 skin) {
+    vec3 local = posed_vertex(inPos, vec3(0.0), skin).position * scale + shaft(param);
     return vec4(rotq(rotation, local) + position, 1.0);
 }
 

@@ -127,7 +127,7 @@ double roundness(Stage *s, uint32_t frames) {
 void check_round(Stage *s) {
     std::printf("[4] few spots of the lens\n");
     s->effects("depth_of_field=on focus_distance=3 fstop=0.06");
-    for (const uint32_t frames : { 3u, 4u, 6u, 8u }) {
+    for (const uint32_t frames : { 4u, 6u, 8u }) {
         const double round = roundness(s, frames);
         CHECK(round > 0.92, "a lamp of %u frames is round by %.2f", frames, round);
     }

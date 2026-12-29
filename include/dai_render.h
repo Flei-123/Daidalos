@@ -66,7 +66,8 @@ enum {
 typedef struct dai_vertex {
     dai_vec3 position;
     dai_vec3 normal;
-    float    cap;          /* capsule shaft offset along Y, 0 for normal meshes */
+    float    cap;          /* capsule shaft offset along Y, 0 for normal meshes;
+                            * the renderer's own use where a mesh has shapes  */
     float    u, v;         /* texture coordinates                             */
     uint8_t  joints[4];    /* skinning: which joints influence this vertex    */
     float    weights[4];   /* their weights; all zero = not skinned           */
@@ -186,6 +187,15 @@ DAI_API void        dai_render_texture_destroy(dai_renderer *r, dai_texture t);
  * glTF, so the round trip needs no shader graph and no baking - see docs/MATERIALS.md.
  * Scalars multiply their map, so a material can be pure numbers, pure
  * textures, or both. */
+typedef enum dai_nature {
+    DAI_NATURE_PLAIN = 0,
+    DAI_NATURE_SKIN,             /* soft, reddish shadow edges, pores            */
+    DAI_NATURE_EYE,              /* wet, softly lit                              */
+    DAI_NATURE_HAIR,             /* glossy across the strands, which run along v;
+                                  * the alpha of its map covers a share          */
+    DAI_NATURE_CLOTH             /* with a nap                                   */
+} dai_nature;
+
 typedef struct dai_material_desc {
     dai_vec3    base_color;      /* multiplies base_color_tex, default 1,1,1   */
     float       metallic;        /* multiplies orm.b, default 0                */
@@ -255,6 +265,9 @@ typedef struct dai_material_desc {
     float       slime;           /* 0..1, not on glass: a thick wet skin of folds
                                   * and wrinkles. They move where a mesh writes how
                                   * far it has come: v = y - metres moved        */
+    int         nature;          /* dai_nature, not on glass: a light model of its
+                                  * own, as people need it (docs/PEOPLE.md)      */
+    float       moisture;        /* 0..1, on DAI_NATURE_SKIN: sweat, rain        */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f
@@ -412,6 +425,8 @@ typedef struct dai_render_instance {
     uint32_t material;     /* dai_material, 0 = default                       */
     uint32_t joint_offset; /* first joint matrix for this instance            */
     uint32_t joint_count;  /* 0 = not skinned                                 */
+    uint32_t face;         /* 1 + its first weight in dai_render_faces(), 0 =
+                            * at rest (dai_morph.h)                           */
     /* Per instance UV. Tiling: 0,0 falls back to the material's uv_scale, so
      * a zero initialised instance keeps whatever the material says. Offset is
      * ADDED to the material's, which is what lets a hundred conveyor belts

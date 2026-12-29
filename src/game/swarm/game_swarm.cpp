@@ -21,7 +21,7 @@ dai_vec3 goal_of(const dai_node_desc &r) {
         dai_vec3 at{};
         if (target && live_transform(target, &at, nullptr)) return at;
     }
-    return g.has_viewer ? g.viewer : game_camera().eye;
+    return viewer_eye();
 }
 
 void set_out(dai_node node, const dai_node_desc &r, WornSwarm *swarm) {
@@ -77,6 +77,8 @@ std::vector<dai_vec3> swarm_walkers(dai_node node) {
         for (const Walker &w : found->second.walkers) out.push_back(w.position);
     return out;
 }
+
+dai_vec3 viewer_eye() { return state().has_viewer ? state().viewer : game_camera().eye; }
 
 void set_viewer(dai_vec3 eye) {
     state().viewer = eye;
