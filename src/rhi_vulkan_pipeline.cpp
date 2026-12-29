@@ -1,6 +1,15 @@
 #include "rhi_vulkan_pipeline.hpp"
 
+#include <string>
+
 namespace {
+
+// NAME.frag.spv or NAME.frag.units.spv, see tools/build_shaders.sh.
+std::string fragment_shader(const dai_renderer *r, const PipelineSpec &s) {
+    const std::string name = s.frag;
+    if (!s.rays || !r->ray_units || !(s.pass & SCENE_RAYS)) return name;
+    return name.substr(0, name.rfind('.')) + ".units.spv";
+}
 
 VkPipelineShaderStageCreateInfo stage_of(VkShaderStageFlagBits s, VkShaderModule m) {
     VkPipelineShaderStageCreateInfo i{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
@@ -79,7 +88,7 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) {
     bool ok = true;
     VkShaderModule vs = load_module(r, s.vert, &ok);
-    VkShaderModule fs = s.frag ? load_module(r, s.frag, &ok) : VK_NULL_HANDLE;
+    VkShaderModule fs = s.frag ? load_module(r, fragment_shader(r, s).c_str(), &ok) : VK_NULL_HANDLE;
     if (ok) {
         VkPipelineShaderStageCreateInfo stages[2] = { stage_of(VK_SHADER_STAGE_VERTEX_BIT, vs),
                                                       stage_of(VK_SHADER_STAGE_FRAGMENT_BIT, fs) };

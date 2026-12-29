@@ -321,10 +321,12 @@ facets its roughness shows, so reflections blur with roughness and with distance
 Area lamps (`docs/LIGHTING.md`) send two more rays each: to a point of the lamp for
 the soft shadow, and to where its reflection lies, so things in front hide it.
 
-No ray tracing hardware is needed. Each mesh gets a tree of boxes on the CPU once,
-the drawn things get one per frame; both are plain buffers (`src/rhi_vulkan_rays*`)
-that `shaders/include/rays.glsl` walks. A pipeline without the effect does not
-contain any of it (`SCENE_RAYS` of `ScenePassBits`).
+What a ray meets is found by the ray units of the card where it has some
+(`VK_KHR_ray_query`; `dai_render_ray_units` tells). Any other card walks a tree of
+boxes in the shader, and shows the same. Both ways start from the same triangles
+(`src/rhi_vulkan_rays.hpp`) and differ in one file each, `shaders/include/ray_query.glsl`
+and `ray_walk.glsl`. `DAI_RAY_UNITS=0` takes the walk on any card, to compare. A pipeline
+without the effect does not contain any of it (`SCENE_RAYS` of `ScenePassBits`).
 
 One ray per pixel and picture is grainy on rough things until TAA has averaged
 some. `reflection_rays=4` sends four, at four times the price: for films, on top of

@@ -14,6 +14,7 @@ enum class Blend { Opaque, Premultiplied, Sum, DepthOnly, Filtered };
 struct PipelineSpec {
     const char *vert = nullptr;                 // SPIR-V file name
     const char *frag = nullptr;                 // nullptr = depth only
+    bool rays = false;                          // `frag` exists for the card's ray units too: taken with SCENE_RAYS
     VkPipelineLayout layout = VK_NULL_HANDLE;
     const VkVertexInputBindingDescription *binds = nullptr;
     uint32_t bind_count = 0;

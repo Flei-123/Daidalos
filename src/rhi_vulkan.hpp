@@ -337,6 +337,7 @@ struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
+struct RayUnits;            // src/rhi_vulkan_ray_units.cpp
 struct dai_bounce;          // src/rhi_vulkan_bounce.cpp
 struct dai_particle_pass;   // src/rhi_vulkan_particles.cpp
 struct dai_smoke_shadow;    // src/rhi_vulkan_smoke_shadow.cpp
@@ -442,6 +443,7 @@ struct dai_renderer {
     dai_sky_image *sky_image = nullptr;
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any
+    RayUnits *ray_units = nullptr;  // null where the card has none
     dai_bounce *bounce = nullptr;   // made by the first frame with live probes
     bool discrete = false;          // a graphics card of its own, not integrated or software
     float sky_look[3] = { 1, 0, 0 };    // brightness, turn, the sun's limit

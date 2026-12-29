@@ -1,4 +1,4 @@
-#version 450
+#version 460
 #extension GL_GOOGLE_include_directive : require
 // Daidalos surface shader: glTF 2.0 metallic-roughness, one model for
 // everything. Maps (base colour, ORM, normal, emissive, detail), Cook-Torrance

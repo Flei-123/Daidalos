@@ -42,6 +42,7 @@ bool build_world(dai_renderer *r) {
     MeshLayout vl;
     PipelineSpec mesh;
     mesh.vert = "mesh.vert.spv"; mesh.frag = "mesh.frag.spv";
+    mesh.rays = true;
     mesh.layout = r->layout;
     mesh.cull = VK_CULL_MODE_BACK_BIT;
     mesh.color = r->hdr_format;

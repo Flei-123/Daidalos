@@ -1,5 +1,6 @@
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_lod.hpp"
+#include "rhi_vulkan_ray_units.hpp"
 
 #include "dai_vecmath.hpp"
 #include "rhi_vulkan_frame.hpp"
@@ -15,6 +16,7 @@ using namespace dairays;
 
 // set 2, see shaders/include/rays.glsl
 enum Binding { NODES, TRIANGLES, INSTANCES, MATERIALS, VERTICES, INDICES, PICTURES, BINDINGS };
+const uint32_t SCENE = BINDINGS;        // one more where the card has units for rays
 
 // One frame in flight. Nodes and triangles that stay are written once, those of
 // the frame behind them.
@@ -32,7 +34,9 @@ struct dai_rays {
     Node bounds{};                      // of everything rays can meet
     std::vector<Instance> instances;
     std::vector<Material> materials;
+    std::vector<Placed> placed;         // what `instances` were made from
     PictureLayers *pictures = nullptr;
+    Structures *structures = nullptr;   // for the card's ray units, if it has any
     VkDescriptorPool pool = VK_NULL_HANDLE;
     Slot slots[FRAMES_IN_FLIGHT];
 };
@@ -40,10 +44,11 @@ struct dai_rays {
 namespace {
 
 bool create_pool(dai_renderer *r, uint32_t sets, VkDescriptorPool *out) {
-    const VkDescriptorPoolSize sizes[2] = { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PICTURES * sets },
-                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sets } };
+    const VkDescriptorPoolSize sizes[3] = { { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PICTURES * sets },
+                                            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, sets },
+                                            { VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, sets } };
     VkDescriptorPoolCreateInfo pi{ VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO };
-    pi.maxSets = sets; pi.poolSizeCount = 2; pi.pPoolSizes = sizes;
+    pi.maxSets = sets; pi.poolSizeCount = r->ray_units ? 3 : 2; pi.pPoolSizes = sizes;
     return vkCreateDescriptorPool(r->dev, &pi, nullptr, out) == VK_SUCCESS;
 }
 
@@ -55,6 +60,8 @@ bool allocate_set(dai_renderer *r, VkDescriptorPool pool, VkDescriptorSet *out) 
 
 bool create(dai_renderer *r) {
     dai_rays *s = r->rays = new dai_rays();
+    s->meshes.trees = !r->ray_units;
+    if (r->ray_units) s->structures = structures_create();
     if (!create_pool(r, FRAMES_IN_FLIGHT, &s->pool)) return false;
     for (Slot &slot : s->slots)
         if (!allocate_set(r, s->pool, &slot.set)) return false;
@@ -68,8 +75,7 @@ void set_matrix(const dai_render_instance &in, Instance *out) {
                                daimath::rotate(in.rotation, { 0, 0, 1 }) };
     const float scale[3] = { in.scale.x, in.scale.y, in.scale.z };
     for (int i = 0; i < 3; ++i) {
-        // something squashed flat still has a place
-        const float size = std::fabs(scale[i]) < 1e-6f ? 1e-6f : scale[i];
+        const float size = solid_scale(scale[i]);
         float *row = out->to_mesh[i];
         row[0] = axes[i].x / size; row[1] = axes[i].y / size; row[2] = axes[i].z / size;
         row[3] = -(row[0] * in.position.x + row[1] * in.position.y + row[2] * in.position.z);
@@ -90,6 +96,8 @@ Box world_box(const dai_render_instance &in, const Node &root) {
 
 // Rays go through glass: it neither shows in a mirror nor throws a shadow.
 bool is_solid(const dai_renderer *r, uint32_t material) { return r->materials[material].p.scalars[3] <= 0.0f; }
+// As ray_hole() in shaders/include/rays.glsl.
+bool has_holes(const MaterialEntry &m) { return m.p.base_color[3] > 0.0f && m.tex[MAP_BASE_COLOR]; }
 
 Instance describe(const dai_renderer *r, const dai_render_instance &in, uint32_t material, uint32_t mesh) {
     Instance out{};
@@ -112,26 +120,29 @@ Instance describe(const dai_renderer *r, const dai_render_instance &in, uint32_t
 void gather(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     dai_rays &s = *r->rays;
     std::vector<Instance> found;
-    std::vector<const Shape *> shapes;
+    std::vector<Placed> placed;
     std::vector<Box> boxes;
     s.meshes.begin(r);
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t material = inst[i].material < r->materials.size() ? inst[i].material : 0;
         if (!is_solid(r, material)) continue;
         const uint32_t mesh = vk_select_lod(r, inst[i]);
-        const Shape *shape = s.meshes.find(r, inst[i], mesh);
+        Shape *shape = s.meshes.find(r, inst[i], mesh);
         if (!shape) continue;
         found.push_back(describe(r, inst[i], material, mesh));
-        shapes.push_back(shape);
+        placed.push_back({ &inst[i], shape, has_holes(r->materials[material]) });
         boxes.push_back(world_box(inst[i], shape->tree.nodes[0]));
     }
     s.meshes.finish();
-    const Tree top = build_tree(boxes, 1);
+    const Tree top = build_tree(boxes, s.meshes.trees ? 1 : (uint32_t)boxes.size());
     s.bounds = found.empty() ? Node{} : top.nodes[0];
     s.instances.clear();
+    s.placed.clear();
     for (uint32_t i : top.order) {
+        s.placed.push_back(placed[i]);
         s.instances.push_back(found[i]);
-        s.instances.back().root = shapes[i]->root;
+        s.instances.back().root = placed[i].shape->root;
+        s.instances.back().first_triangle = placed[i].shape->first_triangle;
     }
     const uint32_t base = (uint32_t)(s.meshes.nodes.size() + s.meshes.moving_nodes.size());
     if (s.instances.empty()) s.instances.push_back(Instance{});
@@ -181,21 +192,13 @@ void gather_materials(dai_renderer *r) {
     }
 }
 
-// A frame may still read the buffer of another slot, never this one.
-bool reserve(dai_renderer *r, GpuBuffer *b, size_t bytes) {
-    if (b->size >= bytes) return true;
-    size_t size = 64 * 1024;
-    while (size < bytes) size *= 2;
-    vk_free_buffer(r, b);
-    return vk_make_card_buffer(r, size, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, b);
-}
-
-// `written` of the first list are there already.
+// `written` of the first list are there already. A frame may still read the buffer of
+// another slot, never this one.
 template <class T>
 bool upload(dai_renderer *r, GpuBuffer *b, const std::vector<T> &stays, const std::vector<T> &moves, size_t *written) {
     const size_t bytes = std::max<size_t>(1, stays.size() + moves.size()) * sizeof(T);
     if (b->size < bytes) *written = 0;      // it is about to be replaced
-    if (!reserve(r, b, bytes)) return false;
+    if (!vk_reserve_card_buffer(r, b, bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | (r->ray_units ? RAY_STRUCTURE_INPUT : 0))) return false;
     vk_upload(r, *b, *written * sizeof(T), stays.data() + *written, (stays.size() - *written) * sizeof(T));
     vk_upload(r, *b, stays.size() * sizeof(T), moves.data(), moves.size() * sizeof(T));
     *written = stays.size();
@@ -233,6 +236,16 @@ void write_descriptors(dai_renderer *r, VkDescriptorSet set, const VkBuffer (&fr
     vkUpdateDescriptorSets(r->dev, BINDINGS, writes, 0, nullptr);
 }
 
+void write_scene(dai_renderer *r, VkDescriptorSet set, VkAccelerationStructureKHR scene) {
+    VkWriteDescriptorSetAccelerationStructureKHR what{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR };
+    what.accelerationStructureCount = 1; what.pAccelerationStructures = &scene;
+    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    w.pNext = &what;
+    w.dstSet = set; w.dstBinding = SCENE; w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
+    vkUpdateDescriptorSets(r->dev, 1, &w, 0, nullptr);
+}
+
 bool create_no_rays(dai_renderer *r) {
     NoRays &n = r->no_rays;
     const uint8_t black[4] = {};
@@ -250,12 +263,13 @@ bool create_no_rays(dai_renderer *r) {
 } // namespace
 
 bool vk_rays_init(dai_renderer *r) {
-    VkDescriptorSetLayoutBinding b[BINDINGS]{};
+    VkDescriptorSetLayoutBinding b[BINDINGS + 1]{};
     for (uint32_t i = 0; i < BINDINGS; ++i)
         b[i] = { i, i == PICTURES ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
                  VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
+    b[SCENE] = { SCENE, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr };
     VkDescriptorSetLayoutCreateInfo li{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-    li.bindingCount = BINDINGS; li.pBindings = b;
+    li.bindingCount = r->ray_units ? BINDINGS + 1 : BINDINGS; li.pBindings = b;
     return vkCreateDescriptorSetLayout(r->dev, &li, nullptr, &r->rays_dsl) == VK_SUCCESS && create_no_rays(r);
 }
 
@@ -270,9 +284,12 @@ bool vk_rays_prepare(dai_renderer *r, const dai_render_instance *inst, uint32_t 
     gather_materials(r);
     Slot *slot = &r->rays->slots[r->slot];
     if (!upload_all(r, slot)) return false;
+    Structures *structures = r->rays->structures;
+    if (structures && !structures_prepare(r, structures, r->rays->meshes, r->rays->placed)) return false;
     const GpuBuffer *b = slot->buffers;
     write_descriptors(r, slot->set, { b[NODES].buf, b[TRIANGLES].buf, b[INSTANCES].buf, b[MATERIALS].buf, r->vbo.buf, r->ibo.buf },
                       vk_picture_layers_binding(r->rays->pictures));
+    if (structures) write_scene(r, slot->set, structures_scene(r, structures));
     return true;
 }
 
@@ -281,7 +298,13 @@ void vk_rays_bounds(const dai_renderer *r, float low[3], float high[3]) {
     std::copy_n(r->rays->bounds.hi, 3, high);
 }
 
-void vk_rays_record(dai_renderer *r) { vk_picture_layers_record(r, r->rays->pictures); }
+void vk_rays_record(dai_renderer *r) {
+    dai_rays &s = *r->rays;
+    vk_picture_layers_record(r, s.pictures);
+    if (!s.structures) return;
+    structures_record(r, s.structures, s.slots[r->slot].buffers[TRIANGLES]);
+    vk_timing_mark(r, "ray structures");
+}
 
 void vk_rays_bind(dai_renderer *r, VkPipelineLayout layout, bool any) {
     const VkDescriptorSet *set = any ? &r->rays->slots[r->slot].set : &r->no_rays.set;
@@ -299,6 +322,7 @@ void vk_rays_destroy(dai_renderer *r) {
     dai_rays *s = r->rays;
     if (!s) return;
     vk_picture_layers_destroy(r, s->pictures);
+    if (s->structures) structures_destroy(r, s->structures);
     for (Slot &slot : s->slots)
         for (GpuBuffer &b : slot.buffers) vk_free_buffer(r, &b);
     if (s->pool) vkDestroyDescriptorPool(r->dev, s->pool, nullptr);

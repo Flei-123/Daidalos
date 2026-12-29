@@ -1,4 +1,4 @@
-#version 450
+#version 460
 #extension GL_GOOGLE_include_directive : require
 // Fresnel blend between the water's own colour and what it mirrors. With
 // FINE_WATER it shows the mirrored pass, broken up by waves (include/waves.glsl,

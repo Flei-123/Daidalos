@@ -6,24 +6,26 @@
 //   rhi_vulkan_ray_pictures.cpp  colours and glow of all materials in one image
 //   rhi_vulkan_rays.cpp          the frame's instances, buffers and descriptors
 //
-// No ray tracing hardware is involved: a fragment shader walks the trees, so it
-// runs on every Vulkan 1.3 device, the software one of the tests included.
+// A fragment shader walks the trees, so it runs on every Vulkan 1.3 device. Where the
+// card has units for rays they do the searching instead (rhi_vulkan_ray_units.hpp).
 #ifndef DAI_RHI_VULKAN_RAYS_HPP
 #define DAI_RHI_VULKAN_RAYS_HPP
 
 #include "rhi_vulkan.hpp"
 #include "rhi_vulkan_ray_tree.hpp"
 
+#include <cmath>
 #include <map>
 #include <tuple>
 
 namespace dairays {
 
-// std430 layouts of shaders/include/rays.glsl.
+// std430 layouts of shaders/include/rays.glsl. The card's own units read the corners of a
+// triangle from here as well: evenly spaced, whatever lies between them.
 struct Triangle {
-    float a[3];  uint32_t corner;       // where its three indices start in the index buffer
-    float ab[3]; uint32_t unused0;
-    float ac[3]; uint32_t unused1;
+    float a[3]; uint32_t corner;        // where its three indices start in the index buffer
+    float b[3]; uint32_t unused0;
+    float c[3]; uint32_t unused1;
 };
 
 struct Instance {
@@ -33,7 +35,8 @@ struct Instance {
     uint32_t root, vertices, material, flags;
     float    emissive;
     uint32_t light_map;
-    uint32_t scene_root, unused;    // scene_root = of the tree over all instances, only in the first one
+    uint32_t scene_root;        // of the tree over all instances, only in the first one
+    uint32_t first_triangle;
 };
 enum InstanceFlags : uint32_t { CASTS_SHADOW = 1, CHECKER = 2, POSED = 4 };
 
@@ -45,11 +48,16 @@ struct Material {
     float projection[4];        // from the world instead of by uv: on, 1 / metres per repeat
 };
 
+// Something squashed flat still has a place.
+inline float solid_scale(float scale) { return std::fabs(scale) < 1e-6f ? 1e-6f : scale; }
+
 // One mesh as rays see it. A capsule's shaft and a figure's pose are part of it.
 struct Shape {
     Tree tree;
     std::vector<Triangle> triangles;    // in the order of the leaves
-    uint32_t root = 0;                  // after Meshes::finish()
+    uint32_t root = 0, first_triangle = 0;      // after Meshes::finish()
+    bool moves = false;                 // a figure that bends: made anew every frame
+    uint64_t structure = 0;             // where the card's ray units find it, 0 = nowhere yet
     uint32_t version = 0;               // of the mesh it was made from
     uint64_t pose = 0;
     uint32_t last_used = 0;             // frame
@@ -62,8 +70,10 @@ class Meshes {
 public:
     // One frame: begin, find for every instance, finish.
     void begin(const dai_renderer *r);
-    const Shape *find(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh);     // null = no triangles
+    Shape *find(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh);   // null = no triangles
     void finish();
+
+    bool trees = true;      // false: each is a single leaf, the card's ray units search it their own way
 
     std::vector<Node>     nodes, moving_nodes;
     std::vector<Triangle> triangles, moving_triangles;

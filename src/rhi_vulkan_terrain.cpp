@@ -119,6 +119,7 @@ bool build_pipelines(dai_renderer *r, dai_terrain *t) {
         { 1, 1, VK_FORMAT_R32G32B32A32_SFLOAT, 0 } };
     PipelineSpec s;
     s.vert = "terrain.vert.spv"; s.frag = "terrain.frag.spv";
+    s.rays = true;
     s.layout = t->layout;
     s.binds = binds; s.bind_count = 2;
     s.attrs = attrs; s.attr_count = 2;

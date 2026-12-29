@@ -20,6 +20,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_particles.cpp`, `_smoke_shadow.cpp`, `particles/` | smoke, flames and flakes in the light of the scene, their shadow in the sun (docs/EFFECTS.md) |
 | `rhi_vulkan_side_view.cpp`, `_held_view.hpp` | the scene once more, for a screen in it (docs/SCREENS.md); what the host has set, kept meanwhile |
 | `rhi_vulkan_rays.cpp`, `_ray_meshes.cpp`, `_ray_tree.cpp` | the scene as shaders walk it with rays: things, triangles, trees over both |
+| `rhi_vulkan_ray_units.cpp`, `_ray_structures.cpp` | the same scene for the ray units of a card that has some, instead of the trees |
 | `rhi_vulkan_picture_layers.cpp` | many textures as layers of one image, for rays and decals |
 | `rhi_vulkan_decals.cpp`, `_decal_cells.cpp` | what lies on surfaces: which of it is near a pixel, and its pictures (docs/DECALS.md) |
 | `rhi_vulkan_area_lamps.cpp` | the tables for light of glowing rectangles |

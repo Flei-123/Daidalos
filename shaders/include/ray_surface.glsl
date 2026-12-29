@@ -41,7 +41,8 @@ Surface ray_surface(RayHit hit, vec3 from, vec3 dir, float width, out vec3 glow,
     Surface s;
     s.living = LIFELESS;
     s.world = from + dir * hit.dist;
-    vec3 flat_normal = ray_normal_to_world(i, cross(t.ab, t.ac));
+    vec3 edge_b = t.b - t.a, edge_c = t.c - t.a;
+    vec3 flat_normal = ray_normal_to_world(i, cross(edge_b, edge_c));
     s.normal = flat_normal;
     if ((i.flags & RAY_POSED) == 0u) {      // the buffer holds a figure's normals before it moved
         vec3 a = ray_vec3(v.x + VERTEX_NORMAL), b = ray_vec3(v.y + VERTEX_NORMAL), c = ray_vec3(v.z + VERTEX_NORMAL);
@@ -57,7 +58,7 @@ Surface ray_surface(RayHit hit, vec3 from, vec3 dir, float width, out vec3 glow,
         uv = ray_projected(s.world, s.normal, m);
     } else {
         vec2 ab = uv_b - uv_a, ac = uv_c - uv_a, tiling = i.uv.x != 0.0 || i.uv.y != 0.0 ? i.uv.xy : m.uv.xy;
-        float area = length(cross(ray_edge_to_world(i, t.ab), ray_edge_to_world(i, t.ac)));
+        float area = length(cross(ray_edge_to_world(i, edge_b), ray_edge_to_world(i, edge_c)));
         repeats = sqrt(abs((ab.x * ac.y - ab.y * ac.x) * tiling.x * tiling.y) / max(area, 1e-12));
     }
 
