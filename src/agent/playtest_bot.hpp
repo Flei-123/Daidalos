@@ -49,6 +49,7 @@ private:
     Hands towards_goal();
     Hands deal_with(const Body &body, const Advice &advice);
     Hands go(const Body &body, const Advice &advice);
+    Hands press_key();
     Hands press(const Body &body);
     Hands play_tune();
     Hands sit(dai_node holder, dai_node player);

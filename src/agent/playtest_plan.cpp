@@ -34,11 +34,14 @@ std::vector<std::string> missing(const daigame::Usable &thing) {
 
 std::string quoted(const std::string &name) { return "'" + name + "'"; }
 
-// Where the player can walk to, at most `distance` metres beside it.
+// Where the player can walk to, at most `distance` metres beside it. Beside it already, he
+// needs no way: a moving floor (a lift, a ship) has no map to find one on.
 bool way_end(dai_node player, dai_node node, float distance, dai_vec3 *end, dai_vec3 *to) {
     dai_vec3 from{};
-    return daigame::live_transform(player, &from, nullptr) && daigame::live_transform(node, to, nullptr) &&
-           dai_nav_reach(daigame::navigation(), from, *to, distance, end);
+    if (!daigame::live_transform(player, &from, nullptr) || !daigame::live_transform(node, to, nullptr)) return false;
+    if (dai_nav_reach(daigame::navigation(), from, *to, distance, end)) return true;
+    *end = dai_vec3{ from.x, from.y - HALF_BODY, from.z };
+    return ground_distance(from, *to) <= distance;
 }
 
 // Whoever looks through a camera sees over a table, a body looks from its middle.

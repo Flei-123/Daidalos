@@ -43,6 +43,13 @@ void carry_on_water(dai_node n, const daifloat::Hull &hull, const daifloat::Wate
         found = g.run.floating.emplace(n, fresh).first;
     }
     daifloat::Floating &it = found->second;
+    // Scripts and films steer the hull across the water; how it rides up and down is the water's.
+    dai_vec3 now{};
+    dai_quat turned{};
+    if (live_transform(n, &now, &turned)) {
+        it.position.x = now.x;
+        it.position.z = now.z;
+    }
     dai_quat rotation{};
     daifloat::advance(it, hull, water, dt, &rotation);
     live_set_transform(n, &it.position, &rotation);
