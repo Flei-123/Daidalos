@@ -1,26 +1,8 @@
-// The waves of dai_render_sea() at a place: the sum of a few squares that repeat, each
-// turned its own way. src/sea/field.cpp reads the same numbers for the simulation.
-// Needs include/water.glsl and water_ground.glsl first.
+// What a pixel of the sea shows of its waves. Needs include/water.glsl and
+// water_ground.glsl first.
 
-const int SEA_TILES = 3;            // DAI_SEA_TILES
-layout(set = 1, binding = 6) uniform sampler2DArray uSeaMoved;      // xyz = metres from the place at rest
+#include "sea_shape.glsl"
 layout(set = 1, binding = 7) uniform sampler2DArray uSeaSlopes;     // climb along x and z, its square, squeezing
-
-vec3 sea_place(int tile, vec2 rest) {
-    vec4 t = W.sea_tile[tile];
-    // points are the middles of texels
-    vec2 uv = vec2(t.x * rest.x + t.y * rest.y, t.x * rest.y - t.y * rest.x) * t.z + 0.5 / float(textureSize(uSeaMoved, 0).x);
-    return vec3(uv, float(tile));
-}
-
-// `apart`: metres between the points that ask. Waves shorter than that would only
-// make them flicker.
-vec3 sea_moved(vec2 rest, float apart) {
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < SEA_TILES; ++i)
-        sum += textureLod(uSeaMoved, sea_place(i, rest), max(log2(apart * W.sea_tile[i].w), 0.0)).xyz;
-    return sum;
-}
 
 struct SeaPixel {
     vec2 climb;         // per metre along x and z

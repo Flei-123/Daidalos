@@ -47,6 +47,8 @@ R"JS(
         var x = steerX(), z = steerZ(), tilt = Math.sqrt(x * x + z * z);
         // Never faster diagonally, but a gently tilted stick stays gentle.
         x /= Math.max(1, tilt); z /= Math.max(1, tilt);
+        var swum = kit.swim(n, o, x, z);
+        if (swum) { strides[+n] = 0; return swum; }
         var c = Math.cos(o.facing), s = Math.sin(o.facing), v = body.getVel(+n);
         var up = kit.pressed("space") && o.jump && body.grounded(+n) ? o.jump : v[1];
         var dx = x * c + z * s, dz = z * c - x * s;
@@ -58,7 +60,8 @@ R"JS(
 
     // W is -Z, the way an unturned camera looks. opts.facing (radians) turns it.
     kit.walk = function (n, opts) {
-        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4, steps: "" });
+        var o = kit.options(opts, { speed: 5, jump: 6, facing: 0, run: 1.6, sneak: 0.4, steps: "",
+                                    dive: null });
         var held = kit.carried(n);
         game.player(n, held ? "held" : "walk", o.facing);
         if (held) return;

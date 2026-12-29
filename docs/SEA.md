@@ -116,6 +116,9 @@ without the sea (`dai perf`, two runs each that nothing else on the card disturb
 The rest goes to passes that find water where there was only sky (occlusion, shafts, bounce).
 The level lake costs 4.9 ms in the first view. `quality=low` and `medium` have no mirrored pass.
 
+The mirrored pass of a sea has been made coarser since (0.35 instead of half the size);
+not measured again. The view under water and rooms: docs/DIVING.md.
+
 ## Code
 
 `src/sea/` the waves, `src/game/sea/` storm, lightning, splashes and the scripts' calls,

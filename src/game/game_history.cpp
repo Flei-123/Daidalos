@@ -82,6 +82,7 @@ std::string state_checksum() {
         mix_text(&hash, entry.second);
     }
     power_digest(&hash);
+    flood_digest(&hash);
     eyes_digest(&hash);
     mix(&hash, &g.run.goal.outcome, sizeof(g.run.goal.outcome));
     mix(&hash, &g.run.goal.progress, sizeof(g.run.goal.progress));

@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
 #include "key_names.hpp"
 
@@ -101,6 +102,7 @@ void after_physics(double dt) {
     update_power();         // behaviours see this tick's grid
     update_eyes();
     // Lifts and boats move here, so that riders are in place when frame() looks.
+    update_flood(dt);
     update_floats(dt);
     run_scripts(dt, "moveFloors");
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
@@ -120,6 +122,7 @@ void after_physics(double dt) {
     advance_postfx(dt);
     advance_feel();
     update_emitters(dt);
+    update_dive_sound();
 }
 
 }  // namespace
@@ -207,6 +210,7 @@ void unload_run() {
     g.sync_changed = true;
     release_emitters();
     release_screens();
+    release_dive_sound();
     g.run = Run();
 }
 

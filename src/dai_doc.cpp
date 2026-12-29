@@ -241,6 +241,11 @@ dai_node_desc dai_node_desc_default(void) {
     d.float_buoyancy = 6.0f;
     d.float_damping = 1.5f;
     d.float_draft = 0.5f;
+    d.water_clarity = 14.0f;
+    d.water_motes = 0.5f;
+    d.water_caustics = 0.6f;
+    d.opening_size = { 1.0f, 2.0f, 0.0f };
+    d.opening_holds = 600.0f;       // about what a person can push
     d.screen_width = 640;
     d.screen_height = 480;
     d.screen_fps = 25.0f;

@@ -34,3 +34,4 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `sea.glsl`, `sea_light.glsl` - waves that move the surface, and how it looks with foam; `water_ground.glsl` - the bed below
 - `lightning.glsl` - bolt and lit clouds in the painted sky
 - `waves.glsl`, `water_mirror.glsl` - waves of a lake, and what they mirror of the scene
+- `sea_shape.glsl`, `water_rooms.glsl`, `underwater_look.glsl` - the sea as a shape, the boxes that keep it out, how water looks from inside (docs/DIVING.md)

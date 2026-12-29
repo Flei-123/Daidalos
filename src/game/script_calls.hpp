@@ -38,6 +38,7 @@ CallTable power_calls();        // kit.powered, power/power_calls.cpp
 CallTable eyes_calls();         // kit.eyes, game_eyes.cpp
 CallTable cutscene_calls();     // kit.cutscene, cutscene_calls.cpp
 CallTable sea_calls();          // water.*, storm.*, sea/sea_calls.cpp
+CallTable flood_calls();        // water.depth and rooms, flood/flood_calls.cpp
 
 }  // namespace daigame
 

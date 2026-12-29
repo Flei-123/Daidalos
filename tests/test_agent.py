@@ -36,6 +36,8 @@ from agent_cutscene import cutscene_checks
 from agent_power import power_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
+from agent_diving import diving_checks
+from agent_swim import swim_checks
 from agent_seams import seam_checks
 from agent_scene_change import scene_change_checks
 from agent_slime import slime_checks
@@ -443,6 +445,8 @@ def main():
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
         sea_checks(dai, check, tmp)
+        diving_checks(dai, check, tmp)
+        swim_checks(dai, check, tmp)
         seam_checks(dai, check, tmp, png_samples)
         enemy_checks(dai, check, tmp)
         use_checks(dai, check, tmp)

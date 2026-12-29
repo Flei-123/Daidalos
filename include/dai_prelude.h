@@ -404,6 +404,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/held.inl"
 #include "kit/ui.inl"
 #include "kit/motion.inl"
+#include "kit/swim.inl"
+#include "kit/leak.inl"
 #include "kit/camera.inl"
 #include "kit/first_person.inl"
 #include "kit/creatures.inl"
