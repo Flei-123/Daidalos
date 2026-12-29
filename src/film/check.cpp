@@ -24,6 +24,7 @@ const float SPIKE = 0.1f;               // a block's brightness up and down agai
 const float SPIKE_PART = 0.05f;         // of the blocks
 const float JERK_DEGREES = 2.5f;        // change of turning speed between pictures
 const double CAPTION_SLACK = 0.3;       // seconds a voice may outlast what goes with it
+const double CLEAR_DB = 6;              // a voice over music and sounds
 const int COLUMNS = 16, ROWS = 9;
 
 struct Look {
@@ -199,11 +200,25 @@ void judge_voices(const Film &film, Report &report) {
     }
 }
 
+// Words the music or the storm beside them swallows.
+void judge_clearness(const Film &film, const Mix &mix, Report &report) {
+    for (size_t i = 0; i < mix.over_rest.size(); ++i) {
+        const Speech &line = film.speeches[i];
+        if (mix.over_rest[i] >= CLEAR_DB) continue;
+        char text[160];
+        std::snprintf(text, sizeof(text), "line %d is %.0f dB %s what plays beside it, %.0f more make it clear: raise its "
+                      "volume=, or lower the music (duck=) and the sounds", line.line, std::fabs(mix.over_rest[i]),
+                      mix.over_rest[i] < 0 ? "below" : "above", CLEAR_DB - mix.over_rest[i]);
+        report.add("voice", film.shots[film.shot_at(line.start)].name, line.start, text);
+    }
+}
+
 bool judge_sound(const Film &film, const std::string &project, Report &report, std::string *error) {
     judge_late_sounds(film, report);
     judge_voices(film, report);
     Mix mix;
     if (!mix_film(film, project, bank_path(film, project), &mix, error)) return false;
+    judge_clearness(film, mix, report);
     char text[120];
     const bool named = !film.music.empty() || !film.sounds.empty();
     const auto audible = [](float sample) { return std::fabs(sample) > SILENT_SAMPLE; };

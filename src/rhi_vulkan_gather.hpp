@@ -21,6 +21,9 @@ bool vk_gather_smooths(const dai_renderer *r);
 
 // Moves the camera beside part of a pixel and to another spot of the lens.
 void vk_gather_camera(const dai_renderer *r, Viewpoint *camera);
+// The part of its picture that a frame is, by which the shaders share out their samples
+// (samples_here() in shaders/include/frame.glsl); 1 for a frame alone.
+float vk_gather_share(const dai_renderer *r);
 // How much of the blur behind and before the focus each frame draws itself, so that a
 // few of them already make a smooth one; 1 for a picture of a single frame.
 float vk_gather_blur_share(const dai_renderer *r);

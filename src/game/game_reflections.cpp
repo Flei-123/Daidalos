@@ -56,8 +56,8 @@ bool stands_still(const dai_node_desc &node) {
 void apply_reflections() {
     State &g = state();
     const bool fresh = g.reflections.scene != g.scene_path;
-    // a part's light goes to the GPU in the picture it arrives: its probes wait for the next one
-    if (!fresh && (!g.reflections.boxes_changed || g.baked.just_put_on)) return;
+    // a part's light is merged and then goes to the GPU: its probes wait until that is done
+    if (!fresh && (!g.reflections.boxes_changed || g.baked.merging.valid() || g.baked.just_put_on)) return;
     g.reflections.scene = g.scene_path;
     g.reflections.boxes_changed = false;
     const std::vector<dai_node> nodes = all_nodes(g.doc);

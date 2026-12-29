@@ -19,6 +19,7 @@ const double OPENING = 0.05;       /* so far in from a hem one still sees skin *
 const double CELL = 0.03;
 const double SIDEWAYS = 0.004;     /* beside the edge of a strap is not outside of it */
 const double SLANT = 0.4;          /* but over a fold a point is beside both of its faces, the more the higher */
+const double SHRED = 0.05;         /* of the faces of the piece it was cut from */
 const int    PASSES = 3;           /* a turned-down cuff lies over the shaft it belongs to */
 
 struct Triangle { V3 a, b, c, normal; };
@@ -138,6 +139,24 @@ std::vector<uint8_t> near_opening(const Sheet &outer, const std::vector<V3> &poi
     return out;
 }
 
+/* Which piece each point belongs to; pieces are what faces hold together. */
+class Pieces {
+public:
+    explicit Pieces(const Sheet &sheet) : parent_(sheet.points.size()), faces_(sheet.points.size(), 0) {
+        for (size_t i = 0; i < parent_.size(); ++i) parent_[i] = i;
+        for (const Quad &q : sheet.quads) for (uint16_t p : q.v) parent_[of(p)] = of(q.v[0]);
+        for (const Quad &q : sheet.quads) ++faces_[of(q.v[0])];
+    }
+    size_t faces(size_t point) { return faces_[of(point)]; }
+
+private:
+    size_t of(size_t p) {
+        while (parent_[p] != p) p = parent_[p] = parent_[parent_[p]];
+        return p;
+    }
+    std::vector<size_t> parent_, faces_;
+};
+
 } // namespace
 
 void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &skin, Sheet *body) {
@@ -146,10 +165,6 @@ void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &ski
     const auto neck = [&](size_t i) { return on_neck(wearer.rig, i); };
     move_under(Surface(outer, BULGE), skin, body, [&](size_t i) { return open[i] && !neck(i); });
     bury(outer, move_under(Surface(outer, REACH), skin, body, [&](size_t i) { return !open[i] && !neck(i); }), body);
-}
-
-void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
-    bury(outer, move_under(Surface(outer, REACH), skin, inner, [](size_t) { return true; }), inner);
 }
 
 std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points, double margin) {
@@ -164,12 +179,19 @@ std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vect
     return std::vector<bool>(deep.begin(), deep.end());
 }
 
-void drop_buried(Sheet *sheet, double margin) {
+void drop_buried(Sheet *sheet) {
     if (sheet->buried.empty()) return;
-    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points, margin);
+    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points, sheet->sight);
     sheet->quads.erase(std::remove_if(sheet->quads.begin(), sheet->quads.end(), [&](const Quad &q) {
         return std::all_of(q.v.begin(), q.v.end(), [&](uint16_t p) { return deep[p]; });
     }), sheet->quads.end());
+}
+
+void drop_shreds(const Sheet &whole, Sheet *cut) {
+    Pieces before(whole), after(*cut);
+    cut->quads.erase(std::remove_if(cut->quads.begin(), cut->quads.end(), [&](const Quad &q) {
+        return double(after.faces(q.v[0])) < SHRED * double(before.faces(q.v[0]));
+    }), cut->quads.end());
 }
 
 } // namespace daihuman

@@ -149,7 +149,8 @@ def film_mix(dai, check, project, out):
     folder = os.path.join(out, "film")
     os.makedirs(folder, exist_ok=True)
     report = dai.ok("film.render", project=project, film="loud.film", out=folder, samples=1)
-    check(0.9 < report["sound_peak"] <= 1.0, "music plus sounds do not overdrive the film: %s" % report["sound_peak"])
+    check(0.1 < report["sound_peak"] < 0.9 and abs(report["loudness_lufs"] + 16) < 0.5,
+          "music plus sounds come out as loud as every film: %s" % report)
 
 
 def sound_event_checks(dai, check, tmp):

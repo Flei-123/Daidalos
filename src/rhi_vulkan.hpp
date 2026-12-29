@@ -495,6 +495,7 @@ struct dai_renderer {
     dai_effects effects{};              // as the host asked for them
     dai_effects active{};               // this frame's, without AUTO
     Gather gather;
+    uint32_t noise = 0;                 // dai_render_noise()
     Motion motion;
     dai_scene_effects *scene_effects = nullptr;
 

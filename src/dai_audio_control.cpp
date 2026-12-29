@@ -2,6 +2,9 @@
 #include "dai_audio_control.h"
 
 #include "dai_audio_internal.hpp"
+#ifndef DAI_NO_AUDIO
+#include "aulos_studio.h"
+#endif
 
 #include <cstdio>
 
@@ -181,11 +184,12 @@ uint32_t dai_audio_rejections(dai_audio_backend *b, dai_audio_rejection *out, ui
     return count;
 }
 
-void dai_audio_limit(float *stereo, uint32_t frames, uint32_t sample_rate) {
+float dai_audio_master(float *stereo, uint32_t frames, float lufs, float ceiling_db, float most_db) {
 #ifndef DAI_NO_AUDIO
-    aul_limit(stereo, frames, sample_rate);
+    return aul_studio_master(stereo, frames, lufs, ceiling_db, most_db);
 #else
-    (void)stereo; (void)frames; (void)sample_rate;
+    (void)stereo; (void)frames; (void)ceiling_db; (void)most_db;
+    return lufs;
 #endif
 }
 

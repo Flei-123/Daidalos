@@ -1,7 +1,6 @@
 #include "platform.hpp"
 
-#include <chrono>
-#include <filesystem>
+#include "../dai_temp_dir.hpp"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -12,28 +11,6 @@
 #endif
 
 namespace daiagent {
-namespace {
-
-std::filesystem::path temp_root() {
-    std::error_code failed;
-    const std::filesystem::path root = std::filesystem::temp_directory_path(failed);
-    return failed ? std::filesystem::path(".") : root;
-}
-
-long long stamp() { return std::chrono::high_resolution_clock::now().time_since_epoch().count(); }
-
-}  // namespace
-
-std::string make_temp_dir(const std::string &prefix) {
-    for (int attempt = 0; attempt < 100; ++attempt) {
-        const std::filesystem::path path = temp_root() / (prefix + std::to_string(stamp() + attempt));
-        std::error_code failed;
-        // false when it exists already: then another name
-        if (std::filesystem::create_directory(path, failed)) return path.generic_string();
-    }
-    return std::string();
-}
-
 #ifdef _WIN32
 
 double resident_mb() {
@@ -45,8 +22,7 @@ double resident_mb() {
 FILE *open_scratch_file() {
     // tmpfile() of Windows writes into the root of the drive, which needs an
     // administrator; "D" deletes the file on close
-    const std::string path = (temp_root() / ("dai-" + std::to_string(stamp()) + ".log")).string();
-    return std::fopen(path.c_str(), "w+bTD");
+    return std::fopen(dai::temp_path("dai-log-").string().c_str(), "w+bTD");
 }
 
 long read_at(FILE *file, char *out, size_t length, long offset) {

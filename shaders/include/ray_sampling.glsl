@@ -2,7 +2,7 @@
 // pictures averaged with each other (include/history.glsl, docs/FILM.md) see all of
 // a rough reflection or a soft shadow.
 
-int ray_turn = 0;                       // which of the F.rays.w rays a pixel sends per picture
+float ray_number = F.quality.w * F.rays.w;      // of all the rays this pixel sends: one picture's follow another's
 
 // Numbers without any order from one pixel to the next (M. Jarzynski and M. Olano,
 // "Hash Functions for GPU Rendering", pcg3d). interleaved_noise() would not do: two
@@ -15,12 +15,21 @@ vec2 pixel_hash(uvec3 v) {
     return vec2(v.xy >> 8u) / 16777216.0;       // 24 bits: all a float holds below 1
 }
 
-// Two even random numbers per pixel, picture and turn; `use` keeps rays of one pixel
+// Two even random numbers per pixel and ray; `use` keeps rays of one pixel
 // that serve different ends apart. (M. Roberts, "The Unreasonable Effectiveness
 // of Quasirandom Sequences".)
 vec2 ray_random(int use) {
-    vec2 start = pixel_hash(uvec3(gl_FragCoord.xy, use));
-    return fract(start + (F.quality.w * F.rays.w + float(ray_turn)) * vec2(0.7548776662, 0.5698402910));
+    return fract(pixel_hash(uvec3(gl_FragCoord.xy, use)) + ray_number * vec2(0.7548776662, 0.5698402910));
+}
+
+// Some frames of a gathered picture send a faint ray for all of them (J. Arvo and D. Kirk,
+// "Particle Transport and Image Synthesis"): `senders` of `frames`, evenly spread and as many
+// for every pixel. The ones that are sent count on without the gaps, or their even random
+// numbers would be a few of a pattern.
+bool sends_for_all(float senders, float frames, int use) {
+    float turn = (ray_number + floor(pixel_hash(uvec3(gl_FragCoord.xy, use)).x * frames)) * senders;
+    ray_number = floor(turn / frames);
+    return mod(turn, frames) < senders;
 }
 
 // A mirrored direction off one of the facets a surface of that roughness shows

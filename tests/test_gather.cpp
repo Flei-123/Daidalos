@@ -9,6 +9,8 @@
 //   [4] few frames make a lamp out of focus as wide as high
 //   [5] pictures come out in the order they went in, while the next are drawn
 //   [6] fine light: a blue that gets slowly brighter does so without steps
+//   [7] a mirror too faint for a ray in every frame is as bright and as even as in one alone
+//   [8] the noise that is left lies elsewhere in the next picture of a film
 
 #include "stage.hpp"
 #include "../src/tone_curve.hpp"
@@ -173,6 +175,45 @@ int largest_step(bool fine_light) {
     return largest;
 }
 
+void check_faint_mirror(Stage *s) {
+    std::printf("[7] a faint mirror\n");
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 5, 0.1f, 5 }, { 0.01f, 0.01f, 0.01f }, s->material(0.1f, 0));
+    s->add(DAI_MESH_BOX, { 0, 8, 0 }, { 40, 0.1f, 40 }, { 1, 1, 1 }, 0, 30);
+    s->look({ 0, 3, 1 }, { 0, 0, 0 });
+    s->effects("reflections=on");
+    const Picture alone = s->draw(1);
+    CHECK(alone.middle().r > 40, "nothing to be seen in it: %.0f", alone.middle().r);
+    for (const uint32_t frames : { 3u, 8u, 64u }) {
+        const Picture many = s->draw(frames);
+        const double light = light_sum(many) / light_sum(alone);
+        CHECK(light > 0.98 && light < 1.02, "%u frames show %.3f of its light", frames, light);
+        int apart = 0;      // but for the rare facet that looks past the wall
+        for (size_t i = 0; i < many.px.size(); ++i) apart += std::fabs(many.px[i] - alone.px[i]) > 3;
+        CHECK(apart * 200 < (int)many.px.size(), "%u frames leave a grain in %d values", frames, apart);
+    }
+}
+
+void check_noise(Stage *s) {
+    std::printf("[8] the noise of a picture\n");
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 3, 3, 0.02f }, { 1, 1, 1 }, s->material(0.4f, 1));
+    s->add(DAI_MESH_BOX, { 0, 0, 5 }, { 1, 1, 0.1f }, { 1, 1, 1 }, 0, 1);
+    s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
+    s->effects("reflections=on");
+    const auto numbered = [&](uint32_t number) {
+        dai_render_noise(s->r, number);
+        return s->draw(4);
+    };
+    const Picture first = numbered(0), second = numbered(1);
+    int apart = 0;
+    for (size_t i = 0; i < first.px.size(); ++i) apart += std::fabs(first.px[i] - second.px[i]) > 1;
+    CHECK(apart * 4 > (int)first.px.size(), "it stays where it was but for %d values of %zu", apart, first.px.size());
+    const double light = light_sum(second) / light_sum(first);
+    CHECK(light > 0.95 && light < 1.05, "the next picture has %.3f of the light", light);
+    CHECK(greatest_difference(first, numbered(0)) == 0, "the same number gives another picture");
+}
+
 void check_fine_light() {
     std::printf("[6] fine light\n");
     const int fine = largest_step(true), usual = largest_step(false);
@@ -190,6 +231,8 @@ int main() {
     check_lens(&s);
     check_round(&s);
     check_order(&s);
+    check_faint_mirror(&s);
+    check_noise(&s);
     dai_render_destroy(s.r);
     check_fine_light();
     return finish("gather");

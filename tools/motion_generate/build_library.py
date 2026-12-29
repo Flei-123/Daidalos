@@ -7,6 +7,7 @@ quality file so it can be generated again with another seed.
 """
 import argparse
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -90,19 +91,34 @@ def import_generated(dai, folder, out, rejected):
     return report
 
 
+def rows(path):
+    return [line.split("|") for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+
+
+def compose(dai, out):
+    for name, legs, upper, words, words_de in rows(HERE / "composed.txt"):
+        licences = {c["name"]: c["license"] for c in json.loads((out / "library.json").read_text())["clips"]}
+        args = [str(dai), "motion.combine", f"name={name}", f"legs={legs}", f"upper={upper}", f"words={words}",
+                f"words_de={words_de}", f"license={' + '.join(sorted({licences[legs], licences[upper]}))}", f"library={out}"]
+        done = subprocess.run(args, capture_output=True, text=True, timeout=300, env=dict(os.environ, DAI_MOTION_DIR=str(out)))
+        if '"ok":true' not in done.stdout:
+            print("compose failed:", name, done.stdout[-300:])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dai", required=True)
     parser.add_argument("--packs", required=True)
     parser.add_argument("--bvh", required=True)
-    parser.add_argument("--reject", help="names sorted out by eye, one per line")
+    parser.add_argument("--reject", default=HERE / "rejected.txt", help="names sorted out by eye, one per line")
     parser.add_argument("--quality", help="JSON file for the check results")
     args = parser.parse_args()
-    rejected = set(pathlib.Path(args.reject).read_text().split()) if args.reject else set()
+    rejected = {row[0] for row in rows(pathlib.Path(args.reject))}
     shutil.rmtree(LIBRARY / "clips", ignore_errors=True)
     (LIBRARY / "library.json").unlink(missing_ok=True)
     import_packs(args.dai, args.packs, LIBRARY)
     report = import_generated(args.dai, args.bvh, LIBRARY, rejected)
+    compose(args.dai, LIBRARY)
     if args.quality:
         pathlib.Path(args.quality).write_text(json.dumps(report, indent=1))
     index = json.loads((LIBRARY / "library.json").read_text(encoding="utf-8"))

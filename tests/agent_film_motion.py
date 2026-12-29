@@ -52,6 +52,18 @@ shot calm 0 0.3 speed=0.01
 
 RAINY = GRAINY.replace("grain=1", "grain=0") + "  env.sky 1,1,1\n  env.ambient 2\n  env.rain 1\n"
 
+# Into the sky, where only a string of lights hangs.
+STRUNG = """
+size 192x96
+fps 30
+scene scenes/main.daidalos
+effects look=plain quality=low
+shot sky 0 0.1 warmup=0.4
+  cam.eye 0,60,6
+  cam.target 0,60,0
+  cam.fov 40
+"""
+
 # Ten pictures of little more than one tick.
 SHAKEN = SLOW.replace("speed=0.1", "speed=0.02 warmup=1.1")
 
@@ -121,6 +133,14 @@ def motion_checks(dai, check, tmp, png_samples):
     dai.ok("film.render", project=project, film="rainy.film", out=os.path.join(out, "rainy"), samples=1)
     second, third = (png_samples(os.path.join(out, "rainy", "f%05d.png" % i))[2] for i in (1, 2))
     check(second != third, "rain falls on from one picture to the next out of the same tick")
+
+    dai.ok("scene.add", project=project, name="Lights", kind="lights", position=[0, 60, 0],
+           props={"lights.points": "-1.5,0,0 1.5,0,0", "lights.lamps": 0})
+    write(project, "strung.film", STRUNG)
+    dai.ok("film.render", project=project, film="strung.film", out=os.path.join(out, "strung"), samples=1)
+    first, second = (sum(columns(png_samples, os.path.join(out, "strung", "f%05d.png" % i))) for i in (0, 1))
+    check(first > 0 and abs(first - second) < 0.1 * second,
+          "a string of lights shines in the first picture of a shot: %.0f, then %.0f" % (first, second))
 
     write(project, "shaken.film", SHAKEN)
     dai.ok("film.render", project=project, film="shaken.film", out=os.path.join(out, "shaken"), samples=8)

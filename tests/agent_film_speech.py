@@ -103,6 +103,23 @@ def mouth_checks(dai, check, project, out, png_samples):
     check(seen[2] == seen[0] and seen[28] == seen[0], "before and after them it is shut: %s" % seen)
 
 
+def level_checks(dai, check, project, out):
+    folder = os.path.join(out, "level")
+    for line, wanted in (("", -16), ("loudness -23\n", -23)):
+        made = dai.ok("film.render", **film(project, "level.film", line + VOICED), out=folder, samples=1)
+        heard = dai.ok("sound.check", file=os.path.join(folder, "audio.wav"))["lufs"]
+        check(abs(made["loudness_lufs"] - wanted) < 0.5 and abs(heard - wanted) < 0.5,
+              "the mix is brought to %d LUFS: it says %s, measured %s" % (wanted, made["loudness_lufs"], heard))
+
+    def drowned(text):
+        found = dai.ok("film.check", **film(project, "level.film", text))["findings"]
+        return [f["message"] for f in found if "plays beside it" in f["message"]]
+
+    check(len(drowned(VOICED)) == 1, "a word the music almost covers is told: %s" % drowned(VOICED))
+    clear = drowned(VOICED.replace("word.wav", "word.wav volume=4"))
+    check(clear == [], "a clear one is not: %s" % clear)
+
+
 def voice_checks(dai, check, project, out):
     folder = os.path.join(out, "voiced")
     dai.ok("film.render", **film(project, "voiced.film", VOICED), out=folder, samples=1)
@@ -142,5 +159,6 @@ def speech_checks(dai, check, tmp, png_samples):
     build(dai, project)
     mouth_checks(dai, check, project, out, png_samples)
     voice_checks(dai, check, project, out)
+    level_checks(dai, check, project, out)
     mistake_checks(dai, check, project)
     recorder_checks(check, project)

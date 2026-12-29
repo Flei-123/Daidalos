@@ -8,7 +8,9 @@
 //   [3] a rough one mixes the walls
 //   [4] outside the box nothing changes, and neither does the host's own view
 //   [5] of two boxes the smaller one counts
-//   [6] taking the probes away gives the first picture again, to the byte
+//   [6] a changed list keeps the pictures of the boxes that stayed
+//   [7] taking the probes away gives the first picture again, to the byte
+//   [8] the same pictures when they are drawn into the corner of a larger frame
 
 #include "dai_reflection_probes.h"
 
@@ -135,7 +137,6 @@ void check_look(const char *what, const Look &l, const dai_vec3 &expected) {
 
 void test_sides(Room &room) {
     std::printf("[1] every side\n");
-    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
     // the camera looks along -z, so half a quarter turn shows what is beside it
     check_look("right", room.middle(MIDDLE, turn(0, 1, 0, QUARTER / 2), room.smooth), RED);
     check_look("left", room.middle(MIDDLE, turn(0, 1, 0, -QUARTER / 2), room.smooth), GREEN);
@@ -201,12 +202,23 @@ void test_update(Room &room) {
     check_look("another box is taken anew", room.middle(MIDDLE, right, room.smooth), VIOLET);
 }
 
+// A frame larger than a probe picture is not rebuilt: the faces are drawn into its corner.
+void test_in_a_corner(Room &room) {
+    std::printf("[8] in the corner of a larger frame\n");
+    CHECK(dai_render_resize(room.r, 320, 200) == DAI_OK, "resize: %s", dai_render_last_error(room.r));
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    CHECK(dai_render_resize(room.r, WIDTH, HEIGHT) == DAI_OK, "resize: %s", dai_render_last_error(room.r));
+    test_sides(room);
+    test_place(room);
+}
+
 }  // namespace
 
 int main() {
     Room room;
     if (!room.open()) return 1;
     const Picture before = room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
     test_sides(room);
     test_place(room);
     test_roughness(room);
@@ -215,6 +227,7 @@ int main() {
     std::printf("[7] without\n");
     CHECK(dai_render_reflection_probes(room.r, nullptr, 0, nullptr, 0) == DAI_OK, "could not be removed");
     CHECK(room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth) == before, "the first picture did not come back");
+    test_in_a_corner(room);
     dai_render_destroy(room.r);
     std::printf("reflection probes: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

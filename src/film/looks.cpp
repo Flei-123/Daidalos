@@ -17,9 +17,9 @@ const char *const EXACT = "plain", *const USUAL = "cinema";
 const float PI = 3.14159265f;
 // The opening of the lens unless the film names one: a wide picture stays nearly sharp
 // everywhere, a face close by stands out.
-const float USUAL_STOP = 4.0f;
+const float USUAL_STOP = 5.6f;
 // 1/1000 of the picture's height: closed further before the distance blurs more than that.
-const float MOST_BLUR = 12.0f;
+const float MOST_BLUR = 7.0f;
 
 // Blur grows as the inverse of the opening, the distance and the squared field of view
 // (blur_of_lens in src/rhi_vulkan_effects.cpp).

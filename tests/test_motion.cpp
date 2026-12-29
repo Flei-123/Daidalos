@@ -83,6 +83,20 @@ void test_one_walk_stands_on_three_figures() {
     }
 }
 
+/* motion.render aims its camera with this; without it the runner leaves the picture. */
+void test_a_run_that_stops_says_where_it_went() {
+    Motion run;
+    std::string err;
+    CHECK(load_by_name("run_stop", run, &err), "%s", err.c_str());
+    Rig rig = figure(1.80, 0.19);
+    Retargeted out;
+    CHECK(run.frames() && finish_rig(rig, &err) && retarget(run, rig, out, &err), "%s", err.c_str());
+    if (out.path.empty()) return;
+    CHECK(out.path.size() == run.frames(), "one place per frame");
+    CHECK(std::hypot(out.path.back().x - out.path.front().x, out.path.back().z - out.path.front().z) > 0.5,
+          "the run gets nowhere");
+}
+
 void test_search_reads_both_languages() {
     const std::vector<Entry> all = library();
     CHECK(all.size() >= 84, "only %zu motions", all.size());
@@ -102,6 +116,38 @@ void test_foreign_legs_are_told_apart() {
         CHECK(map.node_of[house_index("thigh_l")] == 1 && map.node_of[house_index("knee_l")] == 2,
               "thigh and knee of %s / %s", names[1].c_str(), names[2].c_str());
     }
+}
+
+/* Arm (index 1) and thigh (index 0) of a made up motion that swings at `rate`. */
+Motion swinging(size_t frames, double rate, size_t still_until) {
+    Motion m;
+    m.joints = { house_index("thigh_l"), house_index("shoulder_l") };
+    for (size_t i = 0; i < frames; ++i) {
+        const double swing = i < still_until ? 0 : std::sin((i - still_until) * rate);
+        for (int j = 0; j < 2; ++j) m.rot.push_back(axis_angle(v3(1, 0, 0), swing));
+        m.hips.push_back(v3(0, 1, 0));
+        m.contacts.push_back(0);
+    }
+    return m;
+}
+
+/* A performer who waits before dancing: the loop must not be cut from the wait. */
+void test_a_loop_is_not_cut_from_the_still_part() {
+    Motion m = swinging(240, 0.2, 100);
+    find_loop(m, 1.0);
+    double moved = 0;
+    for (size_t i = 1; i < m.frames(); ++i) moved += std::fabs(angle_between(m.at(i, 0), m.at(i - 1, 0)));
+    CHECK(moved / m.frames() > 0.05, "the loop stands still: %.3f rad a picture", moved / m.frames());
+}
+
+void test_upper_body_of_one_on_the_legs_of_another() {
+    const Motion legs = swinging(60, 0.2, 0), upper = swinging(30, 0.0, 0);
+    const Motion both = combine(legs, upper);
+    CHECK(both.frames() == legs.frames() && both.joints.size() == 2, "as long as the legs, both joints");
+    if (both.joints.size() != 2) return;
+    CHECK(both.joints[0] == house_index("thigh_l") && angle_between(both.at(8, 0), legs.at(8, 0)) < 1e-6,
+          "the thigh comes from the legs");
+    CHECK(angle_between(both.at(8, 1), upper.at(8, 1)) < 1e-6, "the shoulder comes from the upper body");
 }
 
 int loudest(const std::array<float, lips::kShapes> &w) {
@@ -127,9 +173,12 @@ void test_lips_follow_the_sounds() {
 
 int main() {
     test_one_walk_stands_on_three_figures();
+    test_a_run_that_stops_says_where_it_went();
     test_search_reads_both_languages();
     test_foreign_legs_are_told_apart();
     test_lips_follow_the_sounds();
+    test_a_loop_is_not_cut_from_the_still_part();
+    test_upper_body_of_one_on_the_legs_of_another();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

@@ -16,16 +16,6 @@ namespace {
 const double NOTHING = 2e-5;           /* metres a face shape has to move a point to count */
 const char *const FACE = "face/";
 
-/* The bones that hold a point: those of its three anchors, mixed. */
-Grip grip_of(const Rig &rig, const Anchor &a) {
-    std::map<uint16_t, float> sum;
-    for (size_t k = 0; k < 3; ++k)
-        for (const auto &b : rig.grips[a.point[k]].bones) sum[b.first] += b.second * std::max(0.0f, a.share[k]);
-    Grip out;
-    for (const auto &s : sum) if (s.second > 0) out.bones.push_back(s);
-    return out;
-}
-
 /* A point with several places in the picture becomes several vertices. */
 struct Corners {
     std::vector<uint32_t> point;           /* per vertex */
@@ -141,6 +131,7 @@ Sheet sheet_of(const Body &body, const std::string &group) {
     out.points = body.points;
     out.anchors.resize(body.points.size());
     for (size_t i = 0; i < out.anchors.size(); ++i) out.anchors[i].point.fill(uint16_t(i));
+    out.grips = body.rig.grips;
     const auto found = body.pack->groups.find(group);
     if (found != body.pack->groups.end()) out.quads = found->second;
     out.uvs = body.pack->uvs;
@@ -151,6 +142,7 @@ Sheet sheet_of(const Body &body, const Garment &garment) {
     Sheet out;
     out.points = fit(garment, body.points);
     out.anchors.assign(garment.anchors.begin(), garment.anchors.begin() + std::ptrdiff_t(out.points.size()));
+    for (const Anchor &a : out.anchors) out.grips.push_back(mixed({ { &body.rig.grips[a.point[0]], &body.rig.grips[a.point[1]], &body.rig.grips[a.point[2]] } }, a.share));
     for (const auto &g : garment.mesh.groups) out.quads.insert(out.quads.end(), g.second.begin(), g.second.end());
     out.uvs = garment.mesh.uvs;
     return out;
@@ -166,6 +158,16 @@ void hide(const std::vector<bool> &covered, Sheet *sheet) {
     }), sheet->quads.end());
 }
 
+TriMesh solid(const Sheet &sheet) {
+    TriMesh out;
+    out.pos = sheet.points;
+    for (const Quad &q : sheet.quads) {
+        out.idx.insert(out.idx.end(), { q.v[0], q.v[1], q.v[2] });
+        if (q.v[2] != q.v[3]) out.idx.insert(out.idx.end(), { q.v[0], q.v[2], q.v[3] });
+    }
+    return out;
+}
+
 TriMesh to_mesh(const Body &body, const Sheet &sheet) {
     TriMesh out;
     Corners corners;
@@ -174,7 +176,7 @@ TriMesh to_mesh(const Body &body, const Sheet &sheet) {
     std::vector<V3> posed(sheet.points.size());
     std::vector<Weights> weights(sheet.points.size());
     daipar::for_rows(int(posed.size()), [&](int i) {
-        const Grip grip = grip_of(body.rig, sheet.anchors[size_t(i)]);
+        const Grip &grip = sheet.grips[size_t(i)];
         motions[size_t(i)] = body.rig.motion(grip);
         weights[size_t(i)] = body.rig.weights(grip);
         posed[size_t(i)] = motions[size_t(i)](sheet.points[size_t(i)]);

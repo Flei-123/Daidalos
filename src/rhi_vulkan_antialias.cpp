@@ -66,7 +66,12 @@ float vk_antialias_noise(const dai_renderer *r) {
     // Only the running average repeats itself, to come to rest: a gathered picture of
     // more frames than there are patterns needs a new one in each of them.
     const uint32_t averaged = r->scene_effects ? r->scene_effects->averaged : 0;
-    return (float)(averaged % NOISE_PATTERNS + r->gather.index);
+    const uint32_t frame = averaged % NOISE_PATTERNS + r->gather.index;
+    return (float)(r->noise % NOISE_PATTERNS * r->gather.count + frame);
+}
+
+extern "C" void dai_render_noise(dai_renderer *r, uint32_t number) {
+    if (r) r->noise = number;
 }
 
 Mat4 vk_antialias_camera(dai_renderer *r, const Mat4 &view, Mat4 *proj) {

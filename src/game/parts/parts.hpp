@@ -26,7 +26,7 @@ struct DocFree { void operator()(dai_doc *d) const { dai_doc_destroy(d); } };
 // What the worker hands over.
 struct PartSource {
     std::unique_ptr<dai_doc, DocFree> doc;      // null: `error` says why
-    std::unique_ptr<dailight::BakedLight> light;
+    std::shared_ptr<const dailight::BakedLight> light;  // a merge may outlive the part
     std::string error;
 };
 

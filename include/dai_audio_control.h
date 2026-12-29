@@ -61,8 +61,10 @@ typedef struct dai_audio_rejection {
 DAI_API uint32_t dai_audio_voice_list(dai_audio_backend *b, dai_audio_voice_info *out, uint32_t max);
 DAI_API uint32_t dai_audio_rejections(dai_audio_backend *b, dai_audio_rejection *out, uint32_t max);
 
-/* The master limiter over a buffer that several backends were added into. */
-DAI_API void dai_audio_limit(float *stereo, uint32_t frames, uint32_t sample_rate);
+/* Brings a finished stereo mix of 48 kHz to a loudness (LUFS, ITU-R BS.1770) with its
+ * peaks below ceiling_db, but makes it at most most_db louder: a whisper stays one.
+ * Returns the loudness it has then. */
+DAI_API float dai_audio_master(float *stereo, uint32_t frames, float lufs, float ceiling_db, float most_db);
 
 #ifdef __cplusplus
 } /* extern "C" */

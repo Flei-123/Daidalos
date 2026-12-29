@@ -12,8 +12,8 @@
 namespace daigltf {
 
 /* What a material's extras call each dai_nature. */
-constexpr int NATURE_COUNT = 5;
-inline const char *const NATURE_NAMES[NATURE_COUNT] = { "", "skin", "eye", "hair", "cloth" };
+constexpr int NATURE_COUNT = 6;
+inline const char *const NATURE_NAMES[NATURE_COUNT] = { "", "skin", "eye", "hair", "cloth", "mouth" };
 
 struct Material {
     std::string name;

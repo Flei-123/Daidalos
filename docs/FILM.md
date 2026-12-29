@@ -83,7 +83,9 @@ run over the whole film.
 
 **Look**: every film wears `look=cinema`: a little contrast, grain, vignette and bloom, and the
 camera focuses on the subject of the shot (`subject=`, else the node of `cam.target` or `cam.follow`)
-up to 25 m away. `effects look=lamplight` is for warm lamps in the night, `look=plain` shows the scene
+through a lens that is a little open: what lies behind a face goes soft, a wide picture stays sharp.
+`effects fstop=2.8` opens it further, `fstop=11` closes it, `cam.focus 0` keeps everything sharp.
+`effects look=lamplight` is for warm lamps in the night, `look=plain` shows the scene
 as it is with everything sharp; the line works for the film and inside a shot, and anything named beside it wins
 (`effects look=lamplight grain=0`). Recordings and footage start plain. The looks are listed in docs/POSTFX.md.
 Fog in the colour of the sky costs one line in the scene: `air.haze` without colours (docs/LAND.md).
@@ -93,7 +95,9 @@ adds to the value and fades away.
 
 **Sound**: `music <file> [at= offset= volume= fade_in= fade_out= duck=]`,
 `sound <event> <times | on <mark>> [volume= pitch=]` from the project's sound
-bank (or `bank <file>`).
+bank (or `bank <file>`). The finished mix is brought to -16 LUFS with its peaks below
+-1 dB, so volumes only say what is louder than what; `loudness -14` (before the first
+shot) is as loud as the web plays anything, -23 is television.
 
 **Recordings** (a screen, a billboard): `video <material> <file|folder>
 [at= offset= speed= end=hold|loop fps= white= aspect=]`, see below.
@@ -367,7 +371,8 @@ close for m, b and p; a track of your own on `Anna.face.viseme_aa` wins. Look an
 other tracks: `Anna.face.expression`, `.amount`, `.look` (docs/PEOPLE.md).
 
 `film.info` lists the lines with their real length, to cut the shots to them; `film.check`
-reports a voice that outlasts its caption or the film (`voice`).
+reports a voice that outlasts its caption or the film, or that music and sounds beside it
+swallow (`voice`).
 
 Voices that sound like people: `tools/make_voice_lines.py cast.json --film <project> <film>`
 designs one per speaker from a description and records every `voice=` that is still missing.

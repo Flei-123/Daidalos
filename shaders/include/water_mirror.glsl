@@ -56,8 +56,9 @@ vec4 lake_reflection(vec3 V, Waves waves) {
     float metres = mirrored_distance(vWorld, vWorld, mirror_place(vWorld));
     vec4 sum = vec4(0.0);
     float all = 1e-5;
-    for (int i = 0; i < MIRROR_TAPS; ++i) {
-        vec2 u = vec2((float(i) + noise.x) / float(MIRROR_TAPS), fract(noise.y + float(i) * 0.61803399));
+    int taps = samples_here(MIRROR_TAPS, 2);
+    for (int i = 0; i < taps; ++i) {
+        vec2 u = vec2((float(i) + noise.x) / float(taps), fract(noise.y + float(i) * 0.61803399));
         vec2 slope = waves.slope + waves.way * (normal_random(u) * waves.spread);
         vec3 facet = normalize(vec3(-slope.x, 1.0, -slope.y));
         float shows = dot(facet, V) / facet.y;      // facets that look away are hidden by others

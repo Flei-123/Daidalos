@@ -55,8 +55,8 @@ bool shown_transform(dai_node node, dai_vec3 *position, dai_quat *rotation);
 void open_shutter(float share);
 // Stands for a render_frame() that is not drawn: the way of the next frame begins here.
 void pass_over(const Camera &camera, float alpha);
-// The film grain of the next frames comes from this number instead of the tick, of which
-// slow motion shows several pictures. -1 = from the tick again.
+// The film grain and the noise of the next frames come from this number instead of the tick,
+// of which slow motion shows several pictures. -1 = from the tick again.
 void seed_grain(long number);
 // Off: nothing lets go of particles, and a run costs a fraction. Answers what it was.
 bool switch_particles(bool on);

@@ -40,9 +40,10 @@ float mist_banks(vec3 from, vec3 dir, float metres) {
     float reach = dir.y > 1e-4 ? min(metres, max(top - (from.y - F.mist.x), 0.0) / dir.y) : metres;
     // the same noise as everything averaged over pictures: steps turn into grain, grain into nothing
     float shift = interleaved_noise(NOISE_PLACE + NOISE_PER_PICTURE * F.quality.w);
+    int steps = samples_here(BANK_STEPS, 2);
     float sum = 0.0, all = 1e-6;
-    for (int i = 0; i < BANK_STEPS; ++i) {
-        vec3 at = from + dir * (reach * (float(i) + shift) / float(BANK_STEPS));
+    for (int i = 0; i < steps; ++i) {
+        vec3 at = from + dir * (reach * (float(i) + shift) / float(steps));
         float here = exp(-max(at.y - F.mist.x, 0.0) * F.ground_fog.y);
         sum += here * mist_bank(at);
         all += here;

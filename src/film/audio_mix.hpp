@@ -16,6 +16,8 @@ const uint32_t MIX_RATE = 48000;
 struct Mix {
     std::vector<float> stereo;      // interleaved, the whole film
     double music_end = -1;          // second the last music ran out, -1 = it was still playing
+    std::vector<double> over_rest;  // dB of each of the film's speeches, see voice_level.hpp
+    float lufs = 0;
     bool silent() const { return stereo.empty(); }
 };
 

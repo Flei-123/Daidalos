@@ -15,6 +15,8 @@
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
+
+#include <future>
 #include "power/game_power.hpp"
 #include "flood/game_flood.hpp"
 #include "parts/parts.hpp"
@@ -141,6 +143,7 @@ struct WornLight {
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
     bool parts_changed = false;         // a part with its own light came or went
     bool just_put_on = false;           // in this picture: an upload, keep other big work away
+    std::future<dailight::BakedLight> merging;  // reads `own`: wait for it before that goes
 };
 
 // One part of a glowing model, see game_glow.cpp.
@@ -444,6 +447,9 @@ void record_script_error(const std::string &script, const char *phase,
 bool open_renderer(std::string *error);
 void release_ui();                      // game_ui.cpp: with the renderer, its textures go
 void close_renderer();
+// All that the things of the scene wear, and the shapes the engine makes beside them:
+// materials, baked light, glow, power, pictures. Before anything lists them.
+void dress_scene(float alpha);
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
 void apply_lights(float alpha);

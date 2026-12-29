@@ -40,7 +40,10 @@ const dai_script_fx_host g_fx_host = { fx_set, fx_flash, fx_off, set_script_effe
 
 const dai_script_fx_host *fx_host() { return &g_fx_host; }
 
-void seed_grain(long number) { state().grain_number = number; }
+void seed_grain(long number) {
+    state().grain_number = number;
+    if (state().renderer) dai_render_noise(state().renderer, number < 0 ? 0 : (uint32_t)number);
+}
 
 // A look named by the effects (scene, film, command line) wins over fx.*; the
 // flash and the scanlines only exist there.

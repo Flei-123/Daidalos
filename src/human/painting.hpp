@@ -25,6 +25,13 @@ Bitmap from_sum(const std::vector<float> &sum, int width, int height);
 
 void tone(const Tone &tone, Bitmap *skin);
 
+/* Palms and soles of dark skin are photographed nearly white, with a rim at the wrist:
+ * now they get a little lighter from there on. `hands_and_feet` 0..1 per point. */
+void calm_palms(const ObjMesh &body, const std::vector<double> &hands_and_feet, Bitmap *skin);
+
+/* Teeth and tongue get darker the further back they lie. */
+void shade_mouth(const ObjMesh &mesh, Bitmap *picture);
+
 /* Published irises glow like glass marbles: greyer, and red ones brown. */
 void calm_iris(Bitmap *eye);
 

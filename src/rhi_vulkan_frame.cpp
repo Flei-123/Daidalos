@@ -87,8 +87,8 @@ void bind_view(dai_renderer *r, uint32_t ubo_offset, bool behind = false) {
 }
 
 // Everything the water mirrors. false = the mirrored targets are unavailable.
-bool record_mirror(dai_renderer *r, const DrawList &draws) {
-    if (!vk_reflection_begin(r)) return false;
+bool record_mirror(dai_renderer *r, const DrawList &draws, const Reflection &camera) {
+    if (!vk_reflection_begin(r, camera)) return false;
     // Mirrors within the mirrored scene are lost in the waves, but there is no depth
     // pass here: every leaf of a forest would send its rays, seen or not.
     const uint32_t scene_pass = r->scene_pass;
@@ -304,7 +304,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     const float aspect = vk_view_aspect(r);
     Reflection mirror{};
     bool mirrored = vk_reflection_camera(r, aspect, &mirror);
-    const Mat4 *mirror_vp = mirrored ? &mirror.viewproj : nullptr;
+    const Reflection *looks_up = mirrored && !vk_reflection_again(r, &mirror) ? &mirror : nullptr;
 
     const Mat4 camera = vk_camera_viewproj(r, aspect);
     ShadowSetup shadow{};
@@ -324,10 +324,10 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
     r->scene_pass |= vk_bounce_prepare(r, rays_ready) | vk_decals_prepare(r);
     DrawList draws;
-    if (!vk_build_draw_list(r, inst, count, shadow, mirrored ? &mirror : nullptr, &draws)) return no_memory(r, "the list of what is drawn");
-    if (!vk_terrain_prepare(r, camera, mirror_vp) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
+    if (!vk_build_draw_list(r, inst, count, shadow, looks_up, &draws)) return no_memory(r, "the list of what is drawn");
+    if (!vk_terrain_prepare(r, camera, looks_up ? &looks_up->viewproj : nullptr) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
     const bool glass_ready = vk_glass_prepare(r, &draws);
-    vk_write_uniforms(r, shadow, draws.casters, mirrored ? &mirror : nullptr);
+    vk_write_uniforms(r, shadow, draws.casters, looks_up);
     const bool water_ready = vk_water_make(r);
 
     vk_frame_begin(r);
@@ -341,8 +341,8 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         vk_bounce_record(r);
         vk_timing_mark(r, "bounce");
     }
-    if (mirrored) {
-        mirrored = record_mirror(r, draws);
+    if (looks_up) {
+        mirrored = record_mirror(r, draws, *looks_up);
         vk_timing_mark(r, "mirror");
     }
     // after the mirrored targets exist, so the surface can be pointed at them

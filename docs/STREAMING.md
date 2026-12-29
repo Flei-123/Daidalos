@@ -53,9 +53,9 @@ variables inside a behaviour (use `kit.keep`), nodes a behaviour created.
 Physics, behaviours, lamps and the power grid, reverb zones, play-on-start
 sounds, emitters, reflection boxes, walkable ground (`nav` rebakes by itself).
 
-**Cost of a change:** the light of all parts is put together and uploaded in
-the picture a part comes or goes. A new reflection box is taken one picture
-later (once, not twice as at scene start); boxes that stayed keep their
+**Cost of a change:** the light of all parts is put together on a worker thread
+and uploaded in the picture after a part comes or goes. A new reflection box is taken one picture
+after that (once, not twice as at scene start); boxes that stayed keep their
 picture. Both are slow pictures: see the numbers before putting a box in every
 part. Behaviours that tell each other things use `scene-` or `run-` keys with
 `kit.share`: any other key is progress and is written to disk on every change.

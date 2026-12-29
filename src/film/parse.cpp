@@ -78,6 +78,15 @@ bool statement_bank(Parsing &p, const Line &line) {
     return true;
 }
 
+bool statement_loudness(Parsing &p, const Line &line) {
+    float lufs = 0;
+    if (!film_only(p, line)) return false;
+    if (line.words.size() != 1 || !parse_float(line.words[0], &lufs) || lufs < -40 || lufs > -8)
+        return p.fail("loudness <-40..-8 LUFS>");
+    p.film->loudness = lufs;
+    return true;
+}
+
 bool statement_mark(Parsing &p, const Line &line) {
     if (line.words.empty() || (line.words.size() < 2 && !line.options.count("every"))) return p.fail("mark <name> <times | every=...>");
     // Marks count from the film's start wherever they are written.
@@ -108,7 +117,8 @@ bool statement_shot(Parsing &p, const Line &line) {
 const struct { const char *keyword; Statement run; } STATEMENTS[] = {
     { "size", statement_size },     { "fps", statement_fps },       { "tempo", statement_tempo },
     { "blur", statement_blur },     { "effects", statement_effects }, { "scene", statement_scene },
-    { "bank", statement_bank },     { "mark", statement_mark },     { "global", statement_global },
+    { "bank", statement_bank },     { "loudness", statement_loudness }, { "mark", statement_mark },
+    { "global", statement_global },
     { "shot", statement_shot },     { "music", statement_music },   { "sound", statement_sound },
     { "say", statement_say },       { "style", statement_style },   { "pulse", statement_pulse },
     { "video", statement_video },   { "footage", statement_footage },
