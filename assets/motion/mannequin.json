@@ -1,0 +1,28 @@
+{
+  "name": "mannequin",
+  "skeleton": [
+    { "name": "hips", "pos": [0, 0.95, 0], "radius": 0.12 },
+    { "name": "spine", "parent": "hips", "pos": [0, 1.07, -0.01], "radius": 0.11 },
+    { "name": "chest", "parent": "spine", "pos": [0, 1.22, -0.015], "radius": 0.13 },
+    { "name": "upper_chest", "parent": "chest", "pos": [0, 1.36, -0.02], "radius": 0.125 },
+    { "name": "neck", "parent": "upper_chest", "pos": [0, 1.5, -0.015], "radius": 0.05 },
+    { "name": "head", "parent": "neck", "pos": [0, 1.59, 0], "radius": 0.085 },
+    { "name": "crown", "parent": "head", "pos": [0, 1.72, 0.01], "radius": 0.085 },
+
+    { "name": "thigh_l", "parent": "hips", "pos": [0.095, 0.92, 0], "radius": 0.085 },
+    { "name": "knee_l", "parent": "thigh_l", "pos": [0.1, 0.51, 0.01], "radius": 0.055 },
+    { "name": "ankle_l", "parent": "knee_l", "pos": [0.105, 0.09, -0.02], "radius": 0.042 },
+    { "name": "toe_l", "parent": "ankle_l", "pos": [0.11, 0.035, 0.11], "radius": 0.035 },
+    { "name": "toe_tip_l", "parent": "toe_l", "pos": [0.112, 0.03, 0.18], "radius": 0.028 },
+
+    { "name": "clavicle_l", "parent": "upper_chest", "pos": [0.03, 1.43, -0.01], "radius": 0.05 },
+    { "name": "shoulder_l", "parent": "clavicle_l", "pos": [0.18, 1.43, -0.02], "radius": 0.058 },
+    { "name": "elbow_l", "parent": "shoulder_l", "pos": [0.31, 1.17, -0.03], "radius": 0.038 },
+    { "name": "wrist_l", "parent": "elbow_l", "pos": [0.42, 0.93, 0], "radius": 0.028 },
+    { "name": "hand_l", "parent": "wrist_l", "pos": [0.485, 0.79, 0.015], "radius": 0.028 }
+  ],
+  "materials": { "clay": { "color": [0.55, 0.58, 0.62], "roughness": 0.65 } },
+  "parts": [
+    { "name": "body", "material": "clay", "triangles": 6000, "shape": { "type": "body", "cell": 0.011, "blend": 0.025 } }
+  ]
+}

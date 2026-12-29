@@ -82,6 +82,7 @@ struct Channel {
 struct Animation {
     std::string          name;
     std::vector<Channel> channels;
+    std::string          extras;    /* a JSON value, written as it is */
 };
 
 struct Scene {

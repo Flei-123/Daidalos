@@ -2,6 +2,7 @@
 // textures and clips, all in one file.
 #include "asset.hpp"
 #include "levels.hpp"
+#include "../motion/clip_extras.hpp"
 
 #include "dai_gltf_scene.hpp"
 #include "dai_png.hpp"
@@ -179,6 +180,7 @@ void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips, int node) 
     for (const Clip &clip : clips) {
         daigltf::Animation a;
         a.name = clip.name;
+        a.extras = daimotion::clip_extras(clip.loop, clip.speed_x, clip.speed_z);
         for (const Track &t : clip.tracks) {
             daigltf::Channel c;
             c.node = t.joint;

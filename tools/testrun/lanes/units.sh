@@ -42,6 +42,7 @@ test_modelling_growth
 test_modelling_soft
 test_modelling_weather
 test_modelling_motion
+test_motion
 test_modelling_text
 test_human
 test_light_bake
