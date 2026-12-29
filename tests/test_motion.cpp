@@ -2,6 +2,8 @@
 // Links only libdaidalos_model.a.
 
 #include "motion/lips/lips.hpp"
+#include "motion/joints.hpp"
+#include "motion/names.hpp"
 #include "motion/retarget.hpp"
 #include "motion/search.hpp"
 #include "motion/store.hpp"
@@ -91,6 +93,17 @@ void test_search_reads_both_languages() {
     CHECK(search(all, "qqqq zzzz", 3).empty(), "nonsense finds something");
 }
 
+/* The two meanings of "Leg": SOMA's thigh, Mixamo's shin. */
+void test_foreign_legs_are_told_apart() {
+    const std::vector<std::string> soma = { "Hips", "LeftLeg", "LeftShin", "LeftFoot" };
+    const std::vector<std::string> mixamo = { "Hips", "LeftUpLeg", "LeftLeg", "LeftFoot" };
+    for (const std::vector<std::string> &names : { soma, mixamo }) {
+        const NameMap map = map_names(names, { -1, 0, 1, 2 });
+        CHECK(map.node_of[house_index("thigh_l")] == 1 && map.node_of[house_index("knee_l")] == 2,
+              "thigh and knee of %s / %s", names[1].c_str(), names[2].c_str());
+    }
+}
+
 int loudest(const std::array<float, lips::kShapes> &w) {
     int best = 0;
     for (int i = 1; i < lips::kShapes; ++i)
@@ -115,6 +128,7 @@ void test_lips_follow_the_sounds() {
 int main() {
     test_one_walk_stands_on_three_figures();
     test_search_reads_both_languages();
+    test_foreign_legs_are_told_apart();
     test_lips_follow_the_sounds();
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

@@ -22,6 +22,9 @@ const Alias kAliases[] = {
     { "elbow", "elbow" },         { "wrist", "wrist" },           { "wrist", "hand" },
     { "thigh", "thigh" },         { "thigh", "upleg" },           { "thigh", "upperleg" },
     { "thigh", "upperleg01" },
+    /* SOMA calls the thigh "Leg" and has a "Shin"; Mixamo's "Leg" is the shin,
+     * but its "UpLeg" above has taken the thigh before this line is reached. */
+    { "thigh", "leg" },
     { "knee", "knee" },           { "knee", "calf" },             { "knee", "shin" },
     { "knee", "lowerleg" },       { "knee", "lowerleg01" },       { "knee", "leg" },
     { "ankle", "ankle" },         { "ankle", "foot" },
