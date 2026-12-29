@@ -1,0 +1,130 @@
+# NACHTSCHICHT: two technicians, one pump room, and oil that runs the wrong way.
+size 3440x1440
+fps 24
+scene scenes/room.daidalos
+effects quality=ultra look=cinema grain=0.03 vignette=0.3 split_tone=0.35 bloom_strength=0.5
+style default lang=de font=assets/fonts/InterDisplay-Medium.ttf size=0.036 y=0.90 shadow=0.8
+bank assets/audio/bank.json
+
+shot sea 0 5.5 scene=scenes/sea.daidalos fade_in=1.2 warmup=6 subject=Derrick
+  cam.eye -62,10.5,104 -56,10,95
+  cam.target 0,25,0 0,26,0
+  cam.lens 40
+  cam.far 9000
+  cam.focus 0
+  cam.shake 0.12
+  Bolt.transform.position 0:0,-1,0 3.3:-420,1,-900 ease=hold
+  say 1.6 5.0 align=left x=0.06 y=0.88 size=0.040 tracking=0.06 enter=blur enter_time=0.5 Nordsee, 3:12 Uhr
+
+shot tube - +3.5 warmup=3 subject=Riser
+  Mara.anim stand
+  Karl.anim work
+  RiserWarm.light.enabled 1
+  RiserCold.light.enabled 1
+  cam.eye -1.42,1.36,-0.12 -1.46,1.52,-0.16
+  cam.target -2.35,1.42,-0.95 -2.35,1.60,-0.95
+  cam.lens 75
+
+shot mara - +5 warmup=3 subject=Mara
+  Mara.anim stand
+  Karl.anim work
+  Mara.face.look Karl
+  Mara.face.expression tired
+  Mara.face.amount 0:0.15 2:0.3
+  cam.eye 1.95,1.68,0.62 1.85,1.67,0.60
+  cam.target -0.85,1.50,-0.05
+  cam.lens 55
+  KeyMara.light.enabled 1
+  RimMara.light.enabled 1
+  say 0.7 1.4 by=Mara voice=voices/mara_1.wav Karl?
+  say 1.9 4.6 by=Mara voice=voices/mara_2.wav Das Öl läuft nach oben.
+
+shot karl - +4 warmup=3 subject=Karl
+  Mara.anim stand
+  Karl.anim work
+  Karl.face.expression tired
+  Karl.face.amount 0.35
+  cam.eye -1.55,1.62,0.70 -1.48,1.61,0.68
+  cam.target 0.80,1.45,0.02
+  cam.lens 55
+  KeyKarl.light.enabled 1
+  RimKarl.light.enabled 1
+  say 0.8 3.4 by=Karl voice=voices/karl_1.wav Öl läuft nicht nach oben.
+
+shot mara_close - +3 warmup=3 subject=Mara
+  Mara.anim stand
+  Karl.anim work
+  Mara.face.look Karl
+  Mara.face.expression angry
+  Mara.face.amount 0.25
+  cam.eye 0.45,1.58,0.52 0.40,1.58,0.50
+  cam.target -0.80,1.57,0.03
+  cam.lens 85
+  KeyMara.light.enabled 1
+  RimMara.light.enabled 1
+  KeyMara.light.intensity 0:2.6 1.7:2.6 1.75:0.7 1.85:2.4 1.95:1.0 2.05:2.6 2.5:2.6 2.55:0.4 2.7:2.0
+  say 0.4 2.4 by=Mara voice=voices/mara_3.wav Dann sag das dem Öl.
+
+shot crack - +2.5 warmup=3 subject=Riser
+  RiserWarm.light.enabled 1
+  RiserCold.light.enabled 1
+  Riser.glass.cracks 0:0.25 0.7:0.25 0.74:0.5 1.5:0.52 1.54:0.95 ease=hold
+  cam.eye -1.72,1.50,-0.36 -1.78,1.50,-0.42
+  cam.target -2.35,1.50,-0.95
+  cam.lens 90
+  cam.shake 0:0.03 0.2:0.004 0.7:0.02 1:0.004 1.5:0.03 2:0.004
+
+shot dark - +3.5 warmup=3 subject=Pump
+  Mara.anim stand
+  Karl.anim freeze
+  Mara.face.look Riser
+  Karl.face.look Riser
+  FuseA.power.off 0:0 0.5:1 ease=hold
+  FuseB.power.off 0:0 0.95:1 ease=hold
+  FuseC.power.off 0:0 1.4:1 ease=hold
+  Generator.power.off 0:0 1.9:1 ease=hold
+  Bolt.transform.position 0:600,-1,-150 2.6:600,1,-150 ease=hold
+  cam.eye -0.3,1.75,2.15 -0.25,1.74,2.10
+  cam.target 0.15,1.25,-0.4
+  cam.lens 24
+
+shot whisper - +4 warmup=4 subject=Karl
+  Generator.power.off 1
+  Mara.anim stand
+  Karl.anim freeze
+  Karl.face.look Riser
+  Karl.face.expression afraid
+  Karl.face.amount 0.7
+  cam.eye -0.35,1.66,0.42 -0.28,1.66,0.40
+  cam.target 0.90,1.66,0.05
+  cam.lens 85
+  Bolt.transform.position 0:600,-1,-150 0.5:600,1,-150 ease=hold
+  say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav Nicht bewegen.
+
+shot empty - +4.5 warmup=4 subject=Mara
+  Generator.power.off 1
+  Mass.slime.level 0.02
+  Riser.glass.cracks 0.95
+  Mara.anim stand
+  Karl.anim freeze
+  Mara.face.expression afraid
+  Mara.face.amount 0.5
+  cam.eye 0.62,1.60,0.72 0.60,1.60,0.70
+  cam.target -1.15,1.55,-0.25
+  cam.focus 0:1.55 1.8:1.55 3.0:3.4
+  cam.lens 70
+  say 0.6 3.9 by=Mara voice=voices/mara_whisper.wav Karl … das Rohr ist leer.
+
+shot end - +6.5 scene=scenes/sea.daidalos warmup=9 subject=Derrick fade_out=0.8
+  cam.eye 58,12,100 62,12.5,106
+  cam.target 0,26,0
+  cam.lens 40
+  cam.far 9000
+  cam.focus 0
+  cam.shake 0.12
+  FuseDeck.power.off 0:0 0.6:1 ease=hold
+  FuseQuarters.power.off 0:0 1.2:1 ease=hold
+  FuseDerrick.power.off 0:0 1.8:1 ease=hold
+  Bolt.transform.position 0:0,-1,0 2.8:300,1,-900 ease=hold
+  say 3.0 6.2 size=0.15 y=0.46 tracking=0.22 enter=cut NACHTSCHICHT
+  say 3.9 6.2 size=0.032 y=0.60 tracking=0.05 opacity=0.85 Gebaut und gerendert mit Daidalos

@@ -1,0 +1,50 @@
+{
+ "name": "mara",
+ "like": "crew.json",
+ "human": {
+  "age": 30,
+  "gender": "female",
+  "height": 1.71,
+  "muscle": 0.55,
+  "weight": 0.47,
+  "seed": 33,
+  "sweat": 0.3,
+  "face": {
+   "oval": 0.5,
+   "jaw": -0.15,
+   "eye_bags": 0.35,
+   "forehead_height": -1.3,
+   "eye_size": 0.35,
+   "cheekbones": 0.4,
+   "lips": 0.25,
+   "nose_size": -0.2,
+   "mouth_corners": 0.1
+  },
+  "skin": "freckles_female",
+  "hair": "ponytail01",
+  "hair_color": [
+   0.11,
+   0.065,
+   0.04
+  ],
+  "eyes": "green",
+  "clothes": [
+   {
+    "item": "jacket_jeans",
+    "color": [
+     0.13,
+     0.15,
+     0.14
+    ]
+   },
+   {
+    "item": "boots_rubber",
+    "color": "black"
+   }
+  ]
+ },
+ "bake": {
+  "size": 2048,
+  "ao_rays": 8
+ }
+}
