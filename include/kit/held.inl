@@ -16,6 +16,7 @@ R"JS(
     // {by, seat, exit, hidden}, or null for a player who may walk.
     kit.heldBy = function () { return kit.shared(HELD, null); };
 
+    kit.rotated = rotated;      // a direction turned like a node
     function rotated(q, v) {
         var tx = 2 * (q[1] * v[2] - q[2] * v[1]), ty = 2 * (q[2] * v[0] - q[0] * v[2]);
         var tz = 2 * (q[0] * v[1] - q[1] * v[0]);

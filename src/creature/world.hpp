@@ -6,6 +6,7 @@
 #include "dai_script.h"
 
 #include <cmath>
+#include <cstdint>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -20,6 +21,11 @@ inline double length(Point v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v
 inline double flat_distance(Point a, Point b) {
     return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 }
+
+struct Step {
+    Point point;
+    int link = 0;                       // the special way that leads there, 0 = walk
+};
 
 class World {
 public:
@@ -39,7 +45,13 @@ public:
     bool raycast(Point from, Point direction, double distance, std::initializer_list<double> ignored,
                  Point *hit = nullptr) const;
     // False without walkable ground at the start. Not complete: as close as it gets.
-    bool path(Point from, Point to, std::vector<Point> *points, bool *complete) const;
+    // With the special ways `can` and `height` allow. `moving`: planned on a floor that moves.
+    bool path(Point from, Point to, uint32_t can, double height, double walker,
+              std::vector<Step> *steps, bool *complete, bool *moving) const;
+    // A special way: its kind, the lift it needs (0 = none) and its points.
+    bool way(double node, int *kind, double *lift, std::vector<Point> *points) const;
+    void set_position(double node, Point p) const;
+    double stands(double node) const;       // origin above the floor, 0 = no body
     bool nearest_ground(Point to, Point *found) const;
 
     // What scripts share for as long as the scene runs; empty = nothing.

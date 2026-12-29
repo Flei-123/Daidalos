@@ -35,7 +35,11 @@ struct Turn {                           // one tick of one enemy
     }
 
     Walk walk(Point goal, double speed, double reach = Pace().reach) {
-        return go_to(world, &trip, node, goal, { speed, reach });
+        Pace pace = orders.ways;
+        pace.speed = speed;
+        pace.reach = reach;
+        pace.dt = orders.dt > 0 ? orders.dt : pace.dt;
+        return go_to(world, &trip, node, goal, pace);
     }
 
     Point route_point() const { return orders.route(brain.leg % orders.route_points); }

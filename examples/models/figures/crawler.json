@@ -1,0 +1,343 @@
+{
+ "name": "crawler",
+ "skeleton": [
+  {
+   "name": "hips",
+   "pos": [
+    0,
+    0.2,
+    -0.3
+   ],
+   "radius": 0.14
+  },
+  {
+   "name": "spine",
+   "pos": [
+    0,
+    0.24,
+    -0.12
+   ],
+   "radius": 0.13,
+   "parent": "hips"
+  },
+  {
+   "name": "chest",
+   "pos": [
+    0,
+    0.3,
+    0.08
+   ],
+   "radius": 0.16,
+   "parent": "spine"
+  },
+  {
+   "name": "neck",
+   "pos": [
+    0,
+    0.37,
+    0.24
+   ],
+   "radius": 0.07,
+   "parent": "chest"
+  },
+  {
+   "name": "head",
+   "pos": [
+    0,
+    0.46,
+    0.34
+   ],
+   "radius": 0.11,
+   "parent": "neck"
+  },
+  {
+   "name": "shoulder_l",
+   "pos": [
+    0.2,
+    0.32,
+    0.12
+   ],
+   "radius": 0.08,
+   "parent": "chest"
+  },
+  {
+   "name": "elbow_l",
+   "pos": [
+    0.4,
+    0.26,
+    0.14
+   ],
+   "radius": 0.06,
+   "parent": "shoulder_l"
+  },
+  {
+   "name": "wrist_l",
+   "pos": [
+    0.42,
+    0.09,
+    0.34
+   ],
+   "radius": 0.05,
+   "parent": "elbow_l"
+  },
+  {
+   "name": "hand_l",
+   "pos": [
+    0.43,
+    0.04,
+    0.43
+   ],
+   "radius": 0.045,
+   "parent": "wrist_l"
+  }
+ ],
+ "materials": {
+  "shirt": {
+   "color": [
+    0.12,
+    0.11,
+    0.09
+   ],
+   "roughness": 0.85
+  },
+  "skin": {
+   "color": [
+    0.32,
+    0.2,
+    0.16
+   ],
+   "roughness": 0.6
+  },
+  "wet": {
+   "color": [
+    0.05,
+    0.012,
+    0.01
+   ],
+   "roughness": 0.25
+  }
+ },
+ "parts": [
+  {
+   "name": "torso",
+   "material": "shirt",
+   "triangles": 4000,
+   "bind": [
+    "hips",
+    "spine",
+    "chest",
+    "neck",
+    "shoulder_l",
+    "elbow_l",
+    "wrist_l"
+   ],
+   "shape": {
+    "type": "body",
+    "cell": 0.012,
+    "blend": 0.04,
+    "bones": [
+     "spine",
+     "chest",
+     "neck",
+     "head",
+     "elbow_l",
+     "elbow_r",
+     "wrist_l",
+     "wrist_r",
+     "hand_l",
+     "hand_r"
+    ],
+    "nodes": [
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "chest",
+       0,
+       0,
+       0
+      ],
+      "radii": [
+       0.2,
+       0.13,
+       0.17
+      ],
+      "smooth": 0.05
+     },
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "spine",
+       0,
+       0,
+       0
+      ],
+      "radii": [
+       0.15,
+       0.11,
+       0.14
+      ],
+      "smooth": 0.05
+     },
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "hips",
+       0,
+       0,
+       0
+      ],
+      "radii": [
+       0.14,
+       0.1,
+       0.11
+      ],
+      "smooth": 0.05
+     }
+    ]
+   }
+  },
+  {
+   "name": "stump",
+   "material": "wet",
+   "rigid": "hips",
+   "triangles": 600,
+   "shape": {
+    "type": "sdf",
+    "cell": 0.012,
+    "blend": 0.02,
+    "nodes": [
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "hips",
+       0,
+       -0.01,
+       -0.09
+      ],
+      "radii": [
+       0.12,
+       0.085,
+       0.07
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "skull",
+   "material": "skin",
+   "rigid": "head",
+   "triangles": 1500,
+   "shape": {
+    "type": "sdf",
+    "cell": 0.01,
+    "blend": 0.02,
+    "nodes": [
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "head",
+       0,
+       0.02,
+       0.01
+      ],
+      "radii": [
+       0.095,
+       0.115,
+       0.105
+      ]
+     },
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "head",
+       0,
+       -0.04,
+       0.085
+      ],
+      "radii": [
+       0.04,
+       0.025,
+       0.03
+      ],
+      "op": "subtract"
+     }
+    ]
+   }
+  },
+  {
+   "name": "hands",
+   "material": "skin",
+   "mirror": true,
+   "triangles": 500,
+   "bind": [
+    "elbow_l",
+    "wrist_l"
+   ],
+   "soften": 2,
+   "shape": {
+    "type": "sdf",
+    "cell": 0.008,
+    "blend": 0.015,
+    "nodes": [
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "hand_l",
+       0,
+       0,
+       0
+      ],
+      "radii": [
+       0.055,
+       0.03,
+       0.065
+      ]
+     },
+     {
+      "shape": "capsule",
+      "a": "wrist_l",
+      "b": "hand_l",
+      "radius": 0.035,
+      "radius_end": 0.03
+     }
+    ]
+   }
+  }
+ ],
+ "clips": [
+  {
+   "name": "idle",
+   "duration": 2.4,
+   "tracks": [
+    {
+     "joint": "head",
+     "wave": {
+      "axis": [
+       0,
+       0,
+       1
+      ],
+      "degrees": 8
+     }
+    },
+    {
+     "joint": "spine",
+     "wave": {
+      "axis": [
+       1,
+       0,
+       0
+      ],
+      "degrees": 3,
+      "phase": 0.3
+     }
+    }
+   ]
+  }
+ ],
+ "bake": {
+  "size": 1024,
+  "ao_rays": 16
+ }
+}

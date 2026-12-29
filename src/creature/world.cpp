@@ -48,16 +48,43 @@ bool World::raycast(Point from, Point direction, double distance, std::initializ
     return true;
 }
 
-bool World::path(Point from, Point to, std::vector<Point> *points, bool *complete) const {
+bool World::path(Point from, Point to, uint32_t can, double height, double walker,
+                 std::vector<Step> *steps, bool *complete, bool *moving) const {
+    steps->clear();
+    if (!game_.list) return false;
+    const double values[9] = { from.x, from.y, from.z, to.x, to.y, to.z, (double)can, height, walker };
+    int size = 0;
+    const double *answer = game_.list("way.route", "", values, 9, &size, game_.user);
+    if (size < 2) return false;
+    *complete = answer[0] == 1;
+    *moving = answer[1] == 1;
+    for (int i = 2; i + 3 < size; i += 4)
+        steps->push_back({ { answer[i], answer[i + 1], answer[i + 2] }, (int)answer[i + 3] });
+    return true;
+}
+
+bool World::way(double node, int *kind, double *lift, std::vector<Point> *points) const {
     points->clear();
     if (!game_.list) return false;
-    const double values[6] = { from.x, from.y, from.z, to.x, to.y, to.z };
     int size = 0;
-    const double *answer = game_.list("nav.path", "", values, 6, &size, game_.user);
-    if (size <= 0) return false;
-    *complete = answer[0] == 1;
-    for (int i = 1; i + 2 < size; i += 3) points->push_back({ answer[i], answer[i + 1], answer[i + 2] });
+    const double *answer = game_.list("way.get", "", &node, 1, &size, game_.user);
+    if (size < 8) return false;
+    *kind = (int)answer[0];
+    *lift = answer[1];
+    for (int i = 2; i + 2 < size; i += 3) points->push_back({ answer[i], answer[i + 1], answer[i + 2] });
     return true;
+}
+
+double World::stands(double node) const {
+    if (!game_.list) return 0;
+    int size = 0;
+    const double *answer = game_.list("way.stands", "", &node, 1, &size, game_.user);
+    return size > 0 ? answer[0] : 0;
+}
+
+void World::set_position(double node, Point p) const {
+    const double xyz[3] = { p.x, p.y, p.z };
+    if (nodes_.set_pos) nodes_.set_pos(node, xyz, nodes_.user);
 }
 
 bool World::nearest_ground(Point to, Point *found) const {

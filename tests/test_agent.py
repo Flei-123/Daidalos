@@ -17,6 +17,7 @@ from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
 from agent_decals import decal_checks
 from agent_enemy import enemy_checks
+from agent_figures import figure_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
 from agent_first_person import first_person_checks
@@ -449,6 +450,7 @@ def main():
         swim_checks(dai, check, tmp)
         seam_checks(dai, check, tmp, png_samples)
         enemy_checks(dai, check, tmp)
+        figure_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)

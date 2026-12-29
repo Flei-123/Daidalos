@@ -667,6 +667,13 @@ typedef struct dai_node_desc {
     float    power_delay;           /* goes dark this long after the feed did    */
     float    power_start;           /* flickers this long when it comes back     */
 
+    /* A special way for figures (docs/FIGURES.md). */
+    char     way_kind[16];          /* "ladder", "vent", ...; empty = none       */
+    char     way_points[256];       /* "x y z, x y z, ..." about the node        */
+    float    way_height;            /* room inside; 0 = anybody fits             */
+    char     way_lift[64];          /* kind "lift": name of the lift node        */
+    int      way_oneway;            /* 1 = only from the first point to the last */
+
     char     light_group[32];       /* lamps and glowing things that are baked
                                        and dimmed together; empty = power_from   */
     float    light_pattern;         /* spot: 0..1 how much of the glass pattern  */
