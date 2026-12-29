@@ -17,10 +17,14 @@ void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &ski
 
 /* What is covered, less a margin along the edge: what lies below goes on under a wide
  * cuff for as far as one can look in, and a bent hip does not push it through. */
-std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points);
+std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points, double margin);
+
+/* Metres. One looks deep into a cuff at other clothes; skin fits its clothes, and what is
+ * left of it below comes through when the limb bends. */
+const double CLOTH_MARGIN = 0.08, SKIN_MARGIN = 0.02;
 
 /* Leaves out what is buried and well covered. */
-void drop_buried(Sheet *sheet);
+void drop_buried(Sheet *sheet, double margin);
 
 } // namespace daihuman
 

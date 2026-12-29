@@ -13,7 +13,6 @@ using namespace daimodel;
 namespace {
 
 const double GAP = 0.005;          /* metres between two layers, enough for bent knees */
-const double MARGIN = 0.08;
 const double REACH = 0.045;        /* wide trouser legs stand this far off a boot */
 const double BULGE = 0.012;        /* the most a body sticks out of clothes made for it */
 const double OPENING = 0.05;       /* so far in from a hem one still sees skin */
@@ -153,21 +152,21 @@ void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
     bury(outer, move_under(Surface(outer, REACH), skin, inner, [](size_t) { return true; }), inner);
 }
 
-std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points) {
+std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points, double margin) {
     std::vector<V3> bare;
     for (size_t i = 0; i < points.size(); ++i) if (!covered[i]) bare.push_back(points[i]);
     std::vector<uint8_t> deep(points.size(), 0);
     daipar::for_rows(int(points.size()), [&](int i) {
         const V3 &p = points[size_t(i)];
         deep[size_t(i)] = covered[size_t(i)] &&
-            std::none_of(bare.begin(), bare.end(), [&](const V3 &b) { return length(sub(p, b)) < MARGIN; });
+            std::none_of(bare.begin(), bare.end(), [&](const V3 &b) { return length(sub(p, b)) < margin; });
     }, 64);
     return std::vector<bool>(deep.begin(), deep.end());
 }
 
-void drop_buried(Sheet *sheet) {
+void drop_buried(Sheet *sheet, double margin) {
     if (sheet->buried.empty()) return;
-    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points);
+    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points, margin);
     sheet->quads.erase(std::remove_if(sheet->quads.begin(), sheet->quads.end(), [&](const Quad &q) {
         return std::all_of(q.v.begin(), q.v.end(), [&](uint16_t p) { return deep[p]; });
     }), sheet->quads.end());

@@ -329,14 +329,14 @@ vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounc
         if (LIVING) entry.world = entry_point(s.living, s.world, N, L, cosine);
         sun_visibility = sun_shadow(entry, L, ndl, bounce == 0);
         vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (gloss_towards(s, H, ndv, ndl, a) * PI);
-        spec *= gloss_left(s);
+        spec *= gloss_left(s) * (LIVING ? gleam_left(s.living, ndv) : 1.0);
         if (LIVING) color = (diffuse_color * soft_cosine(s.living, cosine) * shadow_tint(s.living, sun_visibility) +
                              spec * (ndl * sun_visibility)) * F.sun_color.rgb * F.sun_dir.w;
         else color = (diffuse_color * (1.0 - s.translucency) + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
     }
     color += light_through(s, L, bounce == 0);
     LampLight lamps = lamp_light(s, V, ndv, a, bounce * RAY_USES + 1);
-    color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * PI;
+    color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * (LIVING ? PI * gleam_left(s.living, ndv) : PI);
     if (LIVING) return color + diffuse_color * ambient * occlusion_tint(s.living, s.occlusion);
     return color + diffuse_color * ambient * s.occlusion;
 }
@@ -351,7 +351,7 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         vec3 f0 = mix(vec3(0.04), s.albedo, s.metallic), ambient = ambient_light(s);
         color += passed * lit_directly(s, V, ndv, f0, ambient, bounce, visibility);
         if (bounce == 0) sun_visibility = visibility;
-        passed *= reflected_share(f0, s.roughness, ndv) * (s.occlusion * gloss_left(s));
+        passed *= reflected_share(f0, s.roughness, ndv) * (s.occlusion * gloss_left(s) * (LIVING ? gleam_left(s.living, ndv) : 1.0));
 
         float traced = RAYS && bounce < BOUNCES ? F.rays.x : 0.0;
         traced *= smoothstep(NOT_WORTH, WORTH, max(max(passed.r, passed.g), passed.b) * (1.0 - s.roughness));

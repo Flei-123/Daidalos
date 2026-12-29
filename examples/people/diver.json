@@ -1,6 +1,6 @@
-{ "name": "diver",
+{ "name": "diver", "like": "standing.json",
   "human": { "age": 36, "gender": "female", "height": 1.74, "muscle": 0.7, "weight": 0.4, "seed": 14, "sweat": 0.8,
-    "hair": "none", "clothes": ["bodysuit", { "item": "balaclava", "color": [0.03, 0.03, 0.035] }, { "item": "boots", "color": [0.04, 0.04, 0.045] }, "gloves_work"] },
+    "hair": "none", "clothes": [{ "item": "balaclava", "color": [0.03, 0.03, 0.035] }, "bodysuit", { "item": "boots", "color": [0.04, 0.04, 0.045] }, "gloves_work"] },
   "materials": {
     "bodysuit": { "roughness": 0.3 },
     "steel": { "color": [0.72, 0.55, 0.08], "metallic": 0, "roughness": 0.35 },

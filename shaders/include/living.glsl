@@ -51,6 +51,10 @@ float strand_gloss(vec3 strand, vec3 N, vec3 H, float a) {
     return 0.17 * sqrt(power) * (s1 + 0.3 * s2);
 }
 
+// A card of hair is flat, the strands on it are round: seen from its edge it would mirror
+// like glass, they do not.
+float gleam_left(Living l, float ndv) { return l.kind == HAIR ? 0.1 + 0.9 * smoothstep(0.1, 0.75, ndv) : 1.0; }
+
 // More light of the nap the flatter one looks at it.
 float nap(Living l, float ndv) {
     float edge = 1.0 - ndv;

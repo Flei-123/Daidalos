@@ -1,4 +1,4 @@
-{ "name": "faun",
+{ "name": "faun", "like": "standing.json",
   "human": {
     "age": 45, "gender": "male", "height": 2.1, "weight": 0.4, "muscle": 1.0,
     "creature": {"faun": 1},

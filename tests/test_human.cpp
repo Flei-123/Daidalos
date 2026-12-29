@@ -102,7 +102,7 @@ void test_layers() {
     tuck(shirt, skin, &inner);
     CHECK(inner.points[middle].z < 0, "what sticks out goes under: %g", inner.points[middle].z);
     const size_t before = inner.quads.size();
-    drop_buried(&inner);
+    drop_buried(&inner, SKIN_MARGIN);
     CHECK(inner.quads.size() < before, "what lies buried is left out");
 
     Sheet belly = flat(20, 0.02);

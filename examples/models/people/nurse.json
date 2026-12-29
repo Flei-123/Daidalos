@@ -1,5 +1,0 @@
-{ "name": "nurse",
-  "human": {
-    "age": 28, "gender": "female", "height": 1.68, "ancestry": "african", "seed": 11, "hair": "bun",
-    "clothes": ["polo_white", "trousers", "sneakers_grey"] },
-  "bake": {"size": 2048, "ao_rays": 8} }

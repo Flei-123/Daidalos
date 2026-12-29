@@ -1,7 +1,7 @@
-{ "name": "soldier",
+{ "name": "soldier", "like": "standing.json",
   "human": {
     "age": 34, "gender": "female", "height": 1.75, "weight": 0.45, "muscle": 0.8, "seed": 21,
     "ancestry": {"european": 0.5, "african": 0.5},
-    "hair": "ponytail01",
+    "hair": "ponytail01", "eyes": "brown",
     "clothes": ["uniform", { "item": "boots_high", "color": [0.12, 0.05, 0.05] }, "gloves_work"] },
   "bake": {"size": 2048, "ao_rays": 8} }

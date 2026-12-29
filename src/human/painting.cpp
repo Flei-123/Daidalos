@@ -97,9 +97,20 @@ Bitmap from_sum(const std::vector<float> &sum, int width, int height) {
     return out;
 }
 
+/* Photographs of dark skin were taken in warm light and come out red as copper. What
+ * brings the mean back to the hue that skin has in white light, by channel. */
+V3 white_light(const Bitmap &skin) {
+    const double RED_TO_GREEN = 1.45, GREEN_TO_BLUE = 1.36;
+    double r = 1, g = 1, b = 1;
+    for (size_t i = 0; i + 3 < skin.rgba.size(); i += 4) { r += skin.rgba[i]; g += skin.rgba[i + 1]; b += skin.rgba[i + 2]; }
+    const double green = std::max(g, r / RED_TO_GREEN), blue = std::max(b, green / GREEN_TO_BLUE);
+    return daimodel::v3(1, green / g, blue / b);
+}
+
 void tone(const Tone &tone, Bitmap *skin) {
     const Blurred blurred(*skin);
-    const double tint[3] = { tone.tint.x, tone.tint.y, tone.tint.z };
+    const V3 white = white_light(*skin);
+    const double tint[3] = { tone.tint.x * white.x, tone.tint.y * white.y, tone.tint.z * white.z };
     daipar::for_rows(skin->height, [&](int y) {
         for (int x = 0; x < skin->width; ++x)
             for (size_t c = 0; c < 3; ++c) {

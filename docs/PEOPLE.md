@@ -5,7 +5,7 @@ with bones, eyes, teeth, hair and a face that talks and blinks.
 
 ```
 build/dai human.options '{"kind":"clothes"}'      # every name and range; without kind: all of it
-build/dai model.build   '{"recipe":"examples/models/people/worker.json","out":"/tmp/worker.glb"}'
+build/dai model.build   '{"recipe":"examples/people/worker.json","out":"/tmp/worker.glb"}'
 build/dai human.sheet   '{"model":"/tmp/worker.glb","out":"/tmp/worker.png"}'
 ```
 
@@ -52,7 +52,7 @@ A person has two coarser levels of detail unless `lods` says otherwise.
 
 ## Examples
 
-`examples/models/people/`: a sentence each, and what it became.
+`examples/people/`: a sentence each, and what it became. `studio.py` there photographs them, `talk.film` is a face that speaks.
 
 | Recipe | |
 |---|---|

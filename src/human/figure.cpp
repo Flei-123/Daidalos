@@ -77,7 +77,7 @@ public:
         part.shades = !strands && !mouth && nature != Nature::EYE;
         Sheet sheet = worn.sheet;
         if (covered) hide(*covered, &sheet);
-        drop_buried(&sheet);
+        drop_buried(&sheet, CLOTH_MARGIN);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
         sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;
@@ -169,7 +169,7 @@ bool add_body(Library &library, const Body &body, const Outfit &outfit, const Dr
     hide(dressed.covered, &sheet);
     for (const Worn &w : dressed.clothes)
         if (w.choice.item->dresses & ~unsigned(HEAD)) press_in(w.sheet, body, dressed.skin, &sheet);      /* glasses do not shape a nose */
-    drop_buried(&sheet);
+    drop_buried(&sheet, SKIN_MARGIN);
     part.mesh = to_mesh(body, sheet);
     out.parts.push_back(std::move(part));
     return true;
@@ -222,7 +222,7 @@ bool add_clothes(Tailor &tailor, const Outfit &outfit, const std::vector<V3> &bo
         for (size_t inner = outer + 1; inner < clothes.size(); ++inner) tuck(clothes[outer].sheet, skin, &clothes[inner].sheet);
     for (const Worn &w : clothes) {
         if (!tailor.add(w, w.choice.item->name, Nature::CLOTH, &out->well_covered, err)) return false;
-        const std::vector<bool> deep = well_covered(w.garment.covers, body);
+        const std::vector<bool> deep = well_covered(w.garment.covers, body, CLOTH_MARGIN);
         for (size_t i = 0; i < out->covered.size(); ++i) {
             if (w.garment.covers[i]) out->covered[i] = true;
             if (deep[i]) out->well_covered[i] = true;
