@@ -9,7 +9,7 @@ BOARDS = "../../../models/park_kit/textures/old_boards.daitex"
 
 
 def glowing(color, strength):
-    return {"gradient": [color, color], "roughness": 0.3, "emissive": strength}
+    return {"gradient": [color, color], "roughness": 0.3, "emissive": [round(c * strength, 4) for c in color]}
 
 
 MATERIALS = {

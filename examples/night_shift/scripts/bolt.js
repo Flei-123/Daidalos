@@ -4,7 +4,7 @@ var below;
 
 function init() { below = true; }
 
-function update() {
+function frame() {
     var at = node.getPos(self);
     if (below && at[1] > 0) storm.strike(at[0], at[2]);
     below = at[1] <= 0;

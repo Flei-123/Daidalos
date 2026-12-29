@@ -6,7 +6,7 @@ import rig
 
 SCENE = "scenes/sea.daidalos"
 DECK = rig.DECK
-NIGHT = "sky=0.014,0.021,0.034 ground=0.005,0.007,0.010 ambient=0.6 exposure=1.5 fog=0.0012 fog_color=0.010,0.015,0.022 shadow_extent=120"
+NIGHT = "sky=0.014,0.021,0.034 ground=0.005,0.007,0.010 ambient=0.6 exposure=1.5 fog=0.0022 fog_color=0.010,0.015,0.022 shadow_extent=120"
 HORIZON = "0:0.026,0.034,0.046;0.1:0.018,0.026,0.040;0.4:0.009,0.014,0.025;1:0.004,0.008,0.015"
 MOON = [-0.55, 0.40, -0.73]
 STEEL = {"yellow": ((1.3, 0.82, 0.20), 2.2), "plate": ((0.55, 0.40, 0.36), 2.2)}      # tints of the rusting steel, metres a repeat
@@ -15,9 +15,9 @@ PLAIN = {"dark": ((0.05, 0.055, 0.06), 0.55, 0.6), "paint": ((0.55, 0.32, 0.05),
 # model, place on the deck, degrees around y
 ON_DECK = [("quarters", [-9.3, DECK, -7.5], 0), ("derrick", [8.6, DECK, -6.5], 0), ("process", [3.6, DECK, 7.4], 0),
            ("crane", [-13.2, DECK, 9.6], 148), ("flare_boom", [16.4, DECK + 0.6, 4.0], 12)]
-# part that glows, the fuse it hangs on
-GLOWS = [("quarters", "warm", "FuseQuarters"), ("quarters", "cold", "FuseDeck"), ("derrick", "lamps", "FuseDerrick"), ("derrick", "tip", "FuseDerrick"),
-         ("process", "lamps", "FuseDeck"), ("crane", "glass", "FuseDeck"), ("crane", "lamp", "FuseDerrick")]
+# the glowing material of a model, the fuse it hangs on; all that does not glow is baked into one named like the model
+GLOWS = [("quarters", "window_warm", "FuseQuarters"), ("quarters", "window_cold", "FuseDeck"), ("derrick", "flood", "FuseDerrick"), ("derrick", "beacon", "FuseDerrick"),
+         ("process", "flood", "FuseDeck"), ("crane", "window_cold", "FuseDeck"), ("crane", "beacon", "FuseDerrick")]
 FUSES = ("FuseQuarters", "FuseDerrick", "FuseDeck", "FuseFlare")
 # name, fuse, place, colour, brightness, reach
 LAMPS = [("Glow quarters south", "FuseQuarters", [-9.3, DECK + 6, 1.0], "warm", 60, 30), ("Glow quarters west", "FuseQuarters", [-20.0, DECK + 6, -7.5], "warm", 45, 28),
@@ -56,7 +56,7 @@ def add_platform(stage):
     for fuse in FUSES:
         stage.add(fuse, kind="empty", props={"power.from": "Generator", "power.fuse": 50000})
     for name, at, turn in ON_DECK:
-        stage.model(name.capitalize(), name, at, turn)
+        stage.model(name.capitalize(), "%s#%s" % (name, name), at, turn)
 
 
 def add_lights(stage):
@@ -82,7 +82,7 @@ def add_flare(stage):
 
 def add_weather(stage):
     stage.add("World", kind="empty", props={"environment": NIGHT})
-    stage.add("Moon", kind="light", light="sun", look_at=MOON, intensity=0.12, props={"light.color": [0.60, 0.74, 1.0]})
+    stage.add("Moon", kind="light", light="sun", look_at=MOON, intensity=0.3, props={"light.color": [0.60, 0.74, 1.0]})
     stage.add("Sky", kind="sky", props={
         "sky.sunward": HORIZON, "sky.toward": MOON, "sky.clouds": 0.8, "sky.heaps": 0.35, "sky.cloudLow": [0.024, 0.030, 0.040], "sky.cloudLowUp": 0.1,
         "sky.cloudHigh": [0.040, 0.050, 0.068], "sky.cloudHighUp": 0.6, "sky.cloudDrift": [0.004, 0, 0.005]})

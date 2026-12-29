@@ -11,7 +11,7 @@ from marks import BLACK, RED, WHITE, YELLOW, patch, sign, words
 SCENE = "scenes/room.daidalos"
 RISER = [-2.35, 0, -0.95]
 PUMP = [0.2, 0, -0.17]
-KARL, MARA = [0.98, 0, 0.05], [-0.85, 0, 0.05]
+KARL, MARA = [0.70, 0, 0.05], [-0.85, 0, 0.05]
 NORTH, SOUTH, WEST, EAST = -shell.DEPTH / 2, shell.DEPTH / 2, -shell.LENGTH / 2, shell.LENGTH / 2
 BENCH = [EAST - 0.37, 0, 1.05]
 WORLD = "sky=0.010,0.014,0.020 ground=0.006,0.006,0.006 ambient=0.22 exposure=1.25 fog=0.02 fog_color=0.012,0.016,0.019"
@@ -65,7 +65,7 @@ def add_things(stage):
         stage.found(name, thing, at, turn)
     low, length = furniture.RISER
     stage.add("Mass", kind="slime", size=[furniture.BORE * 2 - 0.006, length - 0.02, 0], position=[RISER[0], low + 0.01, RISER[2]],
-              props={"slime.level": 0.86, "slime.bubbles": 0.7, "slime.strands": 0.9, "slime.speed": 0.07, "slime.thickness": 0.75, "slime.roughness": 0.08, "slime.seed": 3})
+              props={"slime.level": 0.86, "slime.bubbles": 0.7, "slime.strands": 0, "slime.speed": 0.07, "slime.thickness": 0.75, "slime.roughness": 0.08, "slime.seed": 3})
 
 
 def add_marks(stage):
@@ -83,6 +83,7 @@ def add_marks(stage):
 
 
 def add_crew(stage):
+    stage.add("Valve", kind="empty", position=[PUMP[0], 1.0, KARL[2]])
     stage.add("Gaze", kind="empty", position=[RISER[0], 1.5, RISER[2]])       # where the two look when the glass breaks
     for name, at, turn in (("Karl", KARL, -90), ("Mara", MARA, 90)):
         stage.add(name, kind="empty", position=at, rotation=[0, turn, 0], props={"node.asset": "models/%s.glb" % name.lower(), "renderer.enabled": 1})

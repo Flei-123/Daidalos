@@ -28,8 +28,9 @@
    0.41,
    0.4
   ],
-  "eyes": "light_blue",
+  "eyes": "brown",
   "clothes": [
+   { "item": "sweater", "color": [0.05, 0.06, 0.08] },
    "overall_orange",
    "boots"
   ]

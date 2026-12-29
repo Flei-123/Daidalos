@@ -3,9 +3,9 @@ size 3440x1440
 fps 24
 scene scenes/room.daidalos
 effects quality=ultra look=cinema grain=0.03 vignette=0.3 split_tone=0.35 bloom_strength=0.5
-style default lang=de font=assets/fonts/InterDisplay-Medium.ttf size=0.036 y=0.90 shadow=0.8
+style default lang=de font=assets/fonts/InterDisplay-Medium.ttf size=0.050 y=0.89 shadow=0.8
 bank assets/audio/bank.json
-music music/night_shift.wav volume=0.9 duck=0.7
+music music/night_shift.wav volume=0.9 duck=0.7 fade_out=1
 
 # times of the whole film: outside 0..5.5 and 35.5..42, the cut to the riser at 21, the power gone at 25.4
 sound storm_open 0 volume=0.75
@@ -27,13 +27,13 @@ sound breaker 36.1 36.7 37.3 volume=0.35
 sound thunder_near 38.4 volume=0.8
 
 shot sea 0 5.5 scene=scenes/sea.daidalos fade_in=1.2 warmup=6 subject=Derrick
-  cam.eye -62,10.5,104 -56,10,95
-  cam.target 0,25,0 0,26,0
-  cam.lens 40
+  cam.eye -60,7.5,92 -53,7,82
+  cam.target 2,23,0 2,24,0
+  cam.lens 38
   cam.far 9000
   cam.focus 0
   cam.shake 0.12
-  Bolt.transform.position 0:0,-1,0 3.3:-420,1,-900 ease=hold
+  Bolt.transform.position 0:0,-1,0 3.3:270,1,-680 ease=hold
   say 1.6 5.0 align=left x=0.06 y=0.88 size=0.040 tracking=0.06 enter=blur enter_time=0.5 Nordsee, 3:12 Uhr
 
 shot tube - +3.5 warmup=3 subject=Riser
@@ -53,22 +53,23 @@ shot mara - +5 warmup=3 subject=Mara
   Mara.face.look Karl
   Mara.face.expression tired
   Mara.face.amount 0:0.15 2:0.3
-  cam.eye 2.35,1.60,1.15 2.27,1.60,1.12
-  cam.target -0.85,1.50,-0.25
-  cam.lens 85
+  cam.eye 2.35,1.60,1.30 2.26,1.60,1.26
+  cam.target -0.85,1.50,-0.28
+  cam.lens 95
   KeyMara.light.enabled 1
   RimMara.light.enabled 1
   RiserCold.light.enabled 1
-  say 0.7 1.4 by=Mara voice=voices/mara_1.wav Karl?
+  say 0.7 1.75 by=Mara voice=voices/mara_1.wav Karl?
   say 1.9 4.6 by=Mara voice=voices/mara_2.wav Das Öl läuft nach oben.
 
 shot karl - +4 warmup=3 subject=Karl
   Mara.anim listen
   Karl.anim work
+  Karl.face.look 0:Valve 1.3:Mara 3.3:Valve ease=hold
   Karl.face.expression tired
-  Karl.face.amount 0.35
+  Karl.face.amount 0.3
   cam.eye -2.20,1.52,1.14 -2.13,1.52,1.11
-  cam.target 0.98,1.42,-0.25
+  cam.target 0.72,1.44,-0.20
   cam.lens 85
   KeyKarl.light.enabled 1
   RimKarl.light.enabled 1
@@ -86,17 +87,18 @@ shot mara_close - +3 warmup=3 subject=Mara
   KeyMara.light.enabled 1
   RimMara.light.enabled 1
   RiserCold.light.enabled 1
-  KeyMara.light.intensity 0:3.4 1.7:3.4 1.75:0.9 1.85:3.1 1.95:1.2 2.05:3.4 2.5:3.4 2.55:0.5 2.7:2.6
+  KeyMara.light.intensity 0:3 1.7:3 1.75:0.8 1.85:2.7 1.95:1.1 2.05:3 2.5:3 2.55:0.5 2.7:2.3
   say 0.4 2.4 by=Mara voice=voices/mara_3.wav Dann sag das dem Öl.
 
 shot crack - +2.5 warmup=3 subject=Riser
   RiserWarm.light.enabled 1
   RiserCold.light.enabled 1
-  Riser.glass.cracks 0:0.25 0.7:0.25 0.74:0.5 1.5:0.52 1.54:0.95 ease=hold
-  cam.eye -1.72,1.50,-0.36 -1.78,1.50,-0.42
-  cam.target -2.35,1.50,-0.95
-  cam.lens 90
-  cam.shake 0:0.03 0.2:0.004 0.7:0.02 1:0.004 1.5:0.03 2:0.004
+  RiserCold.light.intensity 0:3 0.74:6 1.0:3 1.54:8 1.95:3
+  Riser.glass.cracks 0:0.25 0.7:0.25 0.74:0.5 1.5:0.52 1.54:1 ease=hold
+  cam.eye -1.50,1.02,-0.02 -1.62,0.98,-0.14
+  cam.target -2.33,1.0,-0.95
+  cam.lens 60
+  cam.shake 0:0.03 0.2:0.004 0.7:0.004 0.74:0.03 1:0.004 1.5:0.004 1.54:0.05 2:0.006
 
 shot dark - +3.5 warmup=3 subject=Pump
   Mara.anim listen
@@ -109,48 +111,56 @@ shot dark - +3.5 warmup=3 subject=Pump
   Generator.power.off 0:0 1.9:1 ease=hold
   Bolt.transform.position 0:600,-1,-150 2.6:600,1,-150 ease=hold
   cam.eye -0.3,1.75,2.15 -0.25,1.74,2.10
-  cam.target 0.15,1.25,-0.4
+  cam.target 0.0,1.25,-0.4
+  env.exposure 0:1.5 2.2:2.1
+  Night.light.enabled 1
+  env.fog 0.035
   cam.lens 24
 
 shot whisper - +4 warmup=4 subject=Karl
   Generator.power.off 1
+  env.exposure 1.6
+  env.fog 0.03
   Mara.anim listen
   Karl.anim freeze
   Karl.face.look Gaze
+  Karl.face.seed 4
   Karl.face.expression afraid
   Karl.face.amount 0.55
-  cam.eye -0.30,1.64,0.52 -0.22,1.64,0.49
-  cam.target 0.98,1.66,-0.10
+  cam.eye -0.52,1.62,0.50 -0.44,1.62,0.47
+  cam.target 0.70,1.64,-0.08
   cam.lens 85
   KeyKarl.light.enabled 1
-  KeyKarl.light.color 0.45,0.66,1
-  KeyKarl.light.intensity 1.1
+  KeyKarl.light.color 0.70,0.80,1
+  KeyKarl.light.intensity 0.8
   Bolt.transform.position 0:600,-1,-150 0.5:600,1,-150 ease=hold
-  say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav Nicht bewegen.
+  say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav volume=1.6 Nicht bewegen.
 
 shot empty - +4.5 warmup=4 subject=Mara
   Generator.power.off 1
+  env.exposure 1.6
+  env.fog 0.03
   Mass.slime.level 0.02
   Riser.glass.cracks 0.95
   Mara.anim listen
   Karl.anim freeze
   Mara.face.look 0:Gaze 0.4:Karl 3.0:Gaze ease=hold
   Mara.face.expression afraid
-  Mara.face.amount 0.5
+  Mara.face.amount 0.3
   cam.eye 0.22,1.56,0.24 0.18,1.56,0.22
   cam.target -2.35,1.50,-0.56
   cam.focus 0:1.06 2.2:1.06 3.3:2.75
   cam.lens 48
   KeyMara.light.enabled 1
-  KeyMara.light.color 0.45,0.66,1
+  KeyMara.light.color 0.70,0.80,1
   KeyMara.light.intensity 0.9
   RiserCold.light.enabled 1
   RiserCold.light.intensity 1.4
-  say 0.6 3.9 by=Mara voice=voices/mara_whisper.wav Karl … das Rohr ist leer.
+  say 0.6 3.9 by=Mara voice=voices/mara_whisper.wav volume=1.6 Karl … das Rohr ist leer.
 
 shot end - +6.5 scene=scenes/sea.daidalos warmup=9 subject=Derrick fade_out=0.8
-  cam.eye 58,12,100 62,12.5,106
-  cam.target 0,26,0
+  cam.eye 56,8,96 61,9,104
+  cam.target 2,36,0
   cam.lens 40
   cam.far 9000
   cam.focus 0
@@ -158,6 +168,6 @@ shot end - +6.5 scene=scenes/sea.daidalos warmup=9 subject=Derrick fade_out=0.8
   FuseDeck.power.off 0:0 0.6:1 ease=hold
   FuseQuarters.power.off 0:0 1.2:1 ease=hold
   FuseDerrick.power.off 0:0 1.8:1 ease=hold
-  Bolt.transform.position 0:0,-1,0 2.8:300,1,-900 ease=hold
-  say 3.0 6.2 size=0.15 y=0.46 tracking=0.22 enter=cut NACHTSCHICHT
-  say 3.9 6.2 size=0.032 y=0.60 tracking=0.05 opacity=0.85 Gebaut und gerendert mit Daidalos
+  Bolt.transform.position 0:0,-1,0 2.8:-520,1,-740 ease=hold
+  say 3.0 6.2 size=0.15 y=0.33 tracking=0.22 enter=cut NACHTSCHICHT
+  say 3.9 6.2 size=0.040 y=0.47 tracking=0.05 opacity=0.85 Gebaut und gerendert mit Daidalos
