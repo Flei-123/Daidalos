@@ -4,6 +4,8 @@
 #include "../game_state.hpp"
 #include "../script_calls.hpp"
 
+#include "dai_query.h"
+
 #include "nav/way_kinds.hpp"
 
 namespace daigame {
@@ -39,7 +41,17 @@ void way(const CallArgs &a, std::vector<double> *out) {
     for (const dai_vec3 &p : way_points(node, record)) push(out, p);
 }
 
-const ListCall LISTS[] = { { "way.route", route }, { "way.get", way } };
+// values: a walker. Answers how far its origin is above the floor when it stands: from
+// its own body, since a ray could end on whoever else is under it.
+void stands(const CallArgs &a, std::vector<double> *out) {
+    std::vector<dai_body> bodies;
+    bodies_under((dai_node)(uint32_t)a.at(0), &bodies);
+    dai_body_info info{};
+    if (!bodies.empty() && dai_body_get_info(state().world, bodies.front(), &info))
+        out->push_back(info.half_extent.y);
+}
+
+const ListCall LISTS[] = { { "way.route", route }, { "way.get", way }, { "way.stands", stands } };
 
 }  // namespace
 

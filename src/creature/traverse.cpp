@@ -13,7 +13,6 @@
 namespace daicreature {
 namespace {
 
-const double STAND_PROBE = 4;       // m below the body to find what it stands on
 const double PLATFORM_ABOVE = 1.0, PLATFORM_DEPTH = 1.5, PLATFORM_TOLERANCE = 0.15;
 const double DOOR_TIME = 1.2;       // s a cabin has to stand before anybody moves
 const double GIVE_UP = 40;          // s at a lift that does not come
@@ -110,8 +109,7 @@ bool begin_crossing(const World &world, Crossing *c, double node, int link) {
     if (!world.way(std::abs(link), &c->kind, &c->lift, &c->points)) return false;
     if (link < 0) std::reverse(c->points.begin(), c->points.end());
     const Point at = world.position(node);
-    Point ground;
-    if (world.raycast(at, { 0, -1, 0 }, STAND_PROBE, { node }, &ground)) c->stands = at.y - ground.y;
+    c->stands = world.stands(node);
     c->link = link;
     // First onto the way's own start, from wherever the walker is.
     const Point feet{ at.x, at.y - c->stands, at.z };

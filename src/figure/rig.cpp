@@ -65,6 +65,25 @@ void reach(const Skeleton &s, Pose *pose, int root, int mid, int end, dai_vec3 t
     aim(s, pose, mid, end, add(a, scaled(along, far)));
 }
 
+void settle(const Skeleton &s, Pose *pose, const std::vector<Reach> &legs, float most) {
+    float drop = 0;
+    int top = -1;
+    for (const Reach &leg : legs) {
+        const dai_vec3 a = placed(s, *pose, leg.root).position, b = placed(s, *pose, leg.mid).position,
+                       c = placed(s, *pose, leg.end).position;
+        // Just short of straight, so the knee keeps its side.
+        const float longest = 0.999f * (length(sub(b, a)) + length(sub(c, b)));
+        const float flat = std::hypot(leg.target.x - a.x, leg.target.z - a.z);
+        if (flat >= longest) continue;          // no height would help
+        drop = std::max(drop, a.y - leg.target.y - std::sqrt(longest * longest - flat * flat));
+        for (top = leg.root; s.parents[top] >= 0; top = s.parents[top]) {}
+    }
+    if (top < 0) return;
+    dai_vec3 p = pose->position(top);
+    p.y -= std::min(drop, most);
+    pose->set_position(top, p);
+}
+
 void look(const Skeleton &s, Pose *pose, int head, dai_vec3 target, dai_vec3 forward, float limit) {
     const Placed at = placed(s, *pose, head);
     const dai_vec3 wanted = unit(sub(target, at.position), forward);

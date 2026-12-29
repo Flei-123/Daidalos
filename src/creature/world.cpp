@@ -75,6 +75,13 @@ bool World::way(double node, int *kind, double *lift, std::vector<Point> *points
     return true;
 }
 
+double World::stands(double node) const {
+    if (!game_.list) return 0;
+    int size = 0;
+    const double *answer = game_.list("way.stands", "", &node, 1, &size, game_.user);
+    return size > 0 ? answer[0] : 0;
+}
+
 void World::set_position(double node, Point p) const {
     const double xyz[3] = { p.x, p.y, p.z };
     if (nodes_.set_pos) nodes_.set_pos(node, xyz, nodes_.user);

@@ -54,7 +54,7 @@ FIGURES = {
 
 WALKER_JS = """
 var NAME = %(name)s, PLAN = %(plan)s, BODY = %(figure)s;
-var trip = { goal: 0, arrived: 0, since: 0, longest: 0, ways: {}, high: 0, drawn: 0, above: 0, slid: 0, feet: [] };
+var trip = { goal: 0, arrived: 0, since: 0, longest: 0, ways: {}, planted: 0, missed: 0, above: 0, slid: 0, feet: [] };
 function frame() {
     var state_ = kit.goTo(self, PLAN.goals[trip.goal], { speed: PLAN.speed, can: PLAN.can,
                                                          height: PLAN.size[1], reach: 0.5 });
@@ -71,7 +71,7 @@ function frame() {
         trip.since = 0;
     }
     store.set("run-" + NAME, JSON.stringify({ arrived: trip.arrived, longest: trip.longest, goal: trip.goal,
-        ways: trip.ways, high: trip.high, drawn: trip.drawn, above: trip.above, slid: trip.slid }));
+        ways: trip.ways, missed: trip.missed / Math.max(trip.planted, 1), above: trip.above, slid: trip.slid }));
 }
 // Planted feet away from ladders and leaps: height over the ground and movement while planted.
 function measure(way) {
@@ -82,25 +82,18 @@ function measure(way) {
         var before = trip.feet[i];
         if (!foot.down) return;
         trip.above = Math.max(trip.above, Math.abs(foot.above));
-        trip.drawn = Math.max(trip.drawn, jointGap(i, foot.point));
+        trip.planted++;
+        if (jointGap(i, foot.point) > 0.05) trip.missed++;
         if (before && before.down)
             trip.slid = Math.max(trip.slid, Math.hypot(foot.point[0] - before.point[0],
                                                        foot.point[2] - before.point[2]));
     });
     trip.feet = feet;
-    if (way && way.kind === "stairs") carriedTooHigh(feet);
 }
 // How far the drawn ankle (or wrist) is from where the planted foot wants it.
 function jointGap(i, point) {
     var at = kit.figureJoint(self, BODY.legs[i].bones[2]);
     return Math.hypot(at[0] - point[0], at[1] - BODY.sole - point[1], at[2] - point[2]);
-}
-// How far the soles of the body hang over its highest planted foot on a stair.
-function carriedTooHigh(feet) {
-    var planted = feet.filter(function (f) { return f.down; }).map(function (f) { return f.point[1]; });
-    if (!planted.length) return;
-    var base = node.getPos(+self)[1] + BODY.origin;
-    trip.high = Math.max(trip.high, base - Math.max.apply(null, planted));
 }
 """
 

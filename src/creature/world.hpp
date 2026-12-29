@@ -51,6 +51,7 @@ public:
     // A special way: its kind, the lift it needs (0 = none) and its points.
     bool way(double node, int *kind, double *lift, std::vector<Point> *points) const;
     void set_position(double node, Point p) const;
+    double stands(double node) const;       // origin above the floor, 0 = no body
     bool nearest_ground(Point to, Point *found) const;
 
     // What scripts share for as long as the scene runs; empty = nothing.

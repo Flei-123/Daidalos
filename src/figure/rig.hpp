@@ -35,6 +35,11 @@ Placed placed(const Skeleton &skeleton, const Pose &pose, int node);
 // towards `bend`. Out of reach: stretched towards it.
 void reach(const Skeleton &skeleton, Pose *pose, int root, int mid, int end, dai_vec3 target, dai_vec3 bend);
 
+// A trailing leg is further from its foot than a standing one: lowers the whole
+// skeleton, by at most `most`, until every (root, end) pair can reach its target.
+struct Reach { int root, mid, end; dai_vec3 target; };
+void settle(const Skeleton &skeleton, Pose *pose, const std::vector<Reach> &legs, float most);
+
 // Turns `head` so that its `forward` (model space, bind pose) points at the target,
 // by at most `limit` radians.
 void look(const Skeleton &skeleton, Pose *pose, int head, dai_vec3 target, dai_vec3 forward, float limit);

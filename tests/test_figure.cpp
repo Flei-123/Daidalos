@@ -103,6 +103,13 @@ void reaching_and_looking() {
     CHECK(std::fabs(length(sub(placed(s, pose, 2).position, placed(s, pose, 0).position)) - 1.0f) < 1e-2f,
           "out of reach it stretches towards it");
 
+    Pose stride;
+    const Skeleton w = leg_skeleton(&stride);
+    const dai_vec3 behind{ 0, 0, 0.5f };
+    settle(w, &stride, { { 0, 1, 2, behind } }, 0.3f);
+    reach(w, &stride, 0, 1, 2, behind, { 0, 0, 1 });
+    CHECK(length(sub(placed(w, stride, 2).position, behind)) < 0.01f, "the hips come down for a long step");
+
     Pose head;
     const Skeleton h = leg_skeleton(&head);
     look(h, &head, 0, { 0, 1, -5 }, { 0, 0, 1 }, 1.0f);
