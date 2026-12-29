@@ -9,6 +9,7 @@ layout(location = 0) out vec4 outColor;
 const float CAUGHT = 0.55;
 
 void main() {
-    float shape = (1.0 - vAcross.x * vAcross.x) * smoothstep(0.0, 0.3, vAcross.y) * smoothstep(1.0, 0.7, vAcross.y);
+    // at the edge of a triangle narrower than a pixel vAcross lies beyond 1
+    float shape = max(1.0 - vAcross.x * vAcross.x, 0.0) * smoothstep(0.0, 0.3, vAcross.y) * smoothstep(1.0, 0.7, vAcross.y);
     outColor = vec4(vColor * shape * CAUGHT, 0.0);
 }
