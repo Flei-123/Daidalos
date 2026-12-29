@@ -104,6 +104,7 @@ struct Film : Lane {
     int beats_per_bar = 4;
     std::string scene;              // of shots that name none
     std::string bank;               // sound bank, relative to the project
+    double loudness = -16;          // LUFS the finished mix is brought to
     int samples = 8;                // pictures averaged into one
     double shutter = 0.5;           // part of a picture's time the shutter is open
     std::vector<Shot> shots;

@@ -20,6 +20,7 @@ struct ExportReport {
     double seconds = 0;             // wall clock for everything
     double picture_ms = 0;          // mean time of one picture
     double sound_peak = -1;         // -1 = silent film
+    double loudness = 0;            // LUFS of the whole film's sound
     Spent spent;                    // on the pictures
 };
 

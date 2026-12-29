@@ -136,7 +136,7 @@ Result render_work(Opened &film, const Args &args) {
     out.set("video", what.out).set("pictures", report.pictures).set("seconds", report.seconds)
        .set("ms_per_picture", report.picture_ms).set("spent_ms", spent_json(report.spent, report.pictures))
        .set("device", dai_render_device_name(daigame::renderer()));
-    if (report.sound_peak >= 0) out.set("sound_peak", report.sound_peak);
+    if (report.sound_peak >= 0) out.set("sound_peak", report.sound_peak).set("loudness_lufs", report.loudness);
     out.set("errors", new_errors());
     return Result::success(out);
 }

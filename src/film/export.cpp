@@ -84,6 +84,7 @@ bool export_film(const Film &film, const Export &what, ExportReport *report, std
     // A film without any bank has no events to play touches with.
     if (!bank.empty() && !with_touch_sounds(film, stage, span, &heard, error)) return false;
     if (!mix_film(heard, what.project, bank, &mix, error)) return false;
+    report->loudness = mix.lufs;
     const bool video = what.out.size() > 4 && what.out.compare(what.out.size() - 4, 4, ".mp4") == 0;
     TempFile scratch("film.wav");
     Encoder encoder;

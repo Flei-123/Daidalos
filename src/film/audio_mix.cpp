@@ -4,6 +4,7 @@
 
 #include "dai_audio_control.h"
 #include "temp_file.hpp"
+#include "voice_level.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,8 @@ const float SPEAKS = 0.006f;                // louder than the breath between tw
 // Seconds: the music is down when the first word comes, waits through a pause and comes back slowly.
 const double DUCKS_WITHIN = 0.25, WAITS = 0.45, RETURNS_WITHIN = 0.8;
 const float SILENT_BUS = -1;                // an invalid bus: the event keeps its own
+const float CEILING_DB = -1;                // of the peaks: a codec may put a little on top of them
+const float MOST_LOUDER_DB = 12;            // a film of one drop does not become a bang
 
 struct Close {
     void operator()(dai_audio_backend *b) const { dai_audio_close(b); }
@@ -190,10 +193,13 @@ bool mix_film(const Film &film, const std::string &project, const std::string &b
     if (film.music.empty() && film.sounds.empty() && !spoken) return true;
     // exactly as long as the pictures
     out->stereo.assign((size_t)((uint64_t)film.pictures() * MIX_RATE / film.fps) * 2, 0.0f);
-    if (!add_voices(film, project, out, error) || !add_music(film, project, out, error)) return false;
+    if (!add_voices(film, project, out, error)) return false;
+    const std::vector<float> voices = spoken ? out->stereo : std::vector<float>();
+    if (!add_music(film, project, out, error)) return false;
     if (!film.sounds.empty() && !add_sounds(film, bank, out, error)) return false;
-    // each mixer limits itself; their sum can still leave full scale
-    dai_audio_limit(out->stereo.data(), (uint32_t)(out->stereo.size() / 2), MIX_RATE);
+    out->over_rest = stand_out(film, voices, out->stereo, MIX_RATE);
+    out->lufs = dai_audio_master(out->stereo.data(), (uint32_t)(out->stereo.size() / 2), (float)film.loudness,
+                                 CEILING_DB, MOST_LOUDER_DB);
     return true;
 }
 
