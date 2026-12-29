@@ -173,6 +173,16 @@ action daidalos.motion_apply write "Puts library motions on any biped .glb and r
   arg out string required ".glb to write (may be the model)"
   returns text string "The command's JSON answer"
 
+action daidalos.motion_combine write "A new motion: the legs of one, the body from the spine up of another."
+  arg name string required "motion name"
+  arg legs string required "motion for hips, legs and travel"
+  arg upper string required "motion for the upper body"
+  arg license string required "licence covering both parts"
+  arg words string optional "English keywords"
+  arg words_de string optional "German keywords"
+  arg library string optional "library folder (default: the user's)"
+  returns text string "The command's JSON answer"
+
 action daidalos.motion_find read "Finds motions of the library by German or English words."
   arg query string required "what the figure does"
   arg limit int optional "how many (default 8)"
@@ -186,6 +196,7 @@ action daidalos.motion_import write "Takes a BVH or GLB animation of any common 
   arg words string optional "English keywords, space separated"
   arg words_de string optional "German keywords"
   arg source string optional "where it comes from"
+  arg prompt string optional "the sentence it was generated from"
   arg loop bool optional "repeats endlessly (default: detected)"
   arg find_loop bool optional "cut to the most seamless window"
   arg from string optional "start in seconds (a decimal number)"
@@ -532,7 +543,7 @@ action daidalos.sound_voices write "The running game's sounds (event, bus, volum
   arg menu bool optional "a new run stops at the game's title and pause menu, as for a player (default false)"
   returns text string "The command's JSON answer"
 
-action daidalos.state_errors read "Script errors of the run with file and line."
+action daidalos.state_errors read "Script errors of the run with file and line, and models that could not be shown."
   arg project string optional "project directory (default: the running one, DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
   arg seed int optional "random seed of a newly started run (default 1)"

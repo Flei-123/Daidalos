@@ -227,6 +227,18 @@ Puts library motions on any biped .glb and reports speed, foot slide and loop se
 - `clips*` (array): names, or {name, motion, mirror, from, to}
 - `out*` (string): .glb to write (may be the model)
 
+## motion.combine
+
+A new motion: the legs of one, the body from the spine up of another.
+
+- `name*` (string): motion name
+- `legs*` (string): motion for hips, legs and travel
+- `upper*` (string): motion for the upper body
+- `license*` (string): licence covering both parts
+- `words` (string): English keywords
+- `words_de` (string): German keywords
+- `library` (string): library folder (default: the user's)
+
 ## motion.find
 
 Finds motions of the library by German or English words.
@@ -245,6 +257,7 @@ Takes a BVH or GLB animation of any common skeleton into a motion library.
 - `words` (string): English keywords, space separated
 - `words_de` (string): German keywords
 - `source` (string): where it comes from
+- `prompt` (string): the sentence it was generated from
 - `loop` (boolean): repeats endlessly (default: detected)
 - `find_loop` (boolean): cut to the most seamless window
 - `from` (number): start in seconds
