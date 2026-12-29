@@ -104,6 +104,9 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
 
     if (!std::strcmp(name, "environment"))          return text(r.environment, sizeof(r.environment));
 
+    if (!std::strcmp(name, "part.file"))            return text(r.part, sizeof(r.part));
+    if (!std::strcmp(name, "part.reach"))           return num(&r.part_reach);
+
     if (!std::strcmp(name, "reflection.box"))       return vec(&r.reflection_box);
 
     if (!std::strcmp(name, "camera.mode"))          return ival(&r.camera);

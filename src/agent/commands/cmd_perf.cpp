@@ -5,12 +5,24 @@
 #include "../view_params.hpp"
 #include "../platform.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <vector>
 
 namespace daiagent {
 namespace {
 
-const int MAX_PERF_TICKS = 3600;
+const int MAX_PERF_TICKS = 36000;
+const double SLOW_FRAME_MS = 33.4;      // two refreshes at 60 Hz: seen as a hitch
+
+// The spread of the frame times: an average hides the one hitch.
+void describe_spread(std::vector<double> ms, Json *out) {
+    std::sort(ms.begin(), ms.end());
+    const auto at = [&](double share) { return ms[(size_t)(share * (double)(ms.size() - 1) + 0.5)]; };
+    const auto slow = ms.end() - std::upper_bound(ms.begin(), ms.end(), SLOW_FRAME_MS);
+    out->set("frame_ms_p50", at(0.5)).set("frame_ms_p95", at(0.95)).set("frame_ms_p99", at(0.99))
+        .set("frames_over_33ms", (double)slow);
+}
 
 Json phase_averages(int ticks) {
     const daigame::PhaseTimes &t = daigame::phase_times();
@@ -24,7 +36,7 @@ Json phase_averages(int ticks) {
 
 Result perf(const Args &args) {
     const int ticks = args.integer("ticks", 120);
-    if (ticks < 1 || ticks > MAX_PERF_TICKS) return Result::fail(code::BAD_PARAM, "ticks must be 1..3600");
+    if (ticks < 1 || ticks > MAX_PERF_TICKS) return Result::fail(code::BAD_PARAM, "ticks must be 1..36000");
     Result result = ensure_session(args);
     if (!result.ok) return result;
     result = apply_effects(args);
@@ -43,6 +55,7 @@ Result perf(const Args &args) {
     if (!result.ok) return result;
     daigame::phase_times() = daigame::PhaseTimes();
     double total = 0, worst = 0;
+    std::vector<double> times;
     for (int i = 0; i < ticks; ++i) {
         const auto start = std::chrono::high_resolution_clock::now();
         plan.run(i, i + 1);
@@ -55,6 +68,7 @@ Result perf(const Args &args) {
         const double ms = std::chrono::duration<double, std::milli>(
                               std::chrono::high_resolution_clock::now() - start).count();
         total += ms;
+        times.push_back(ms);
         if (ms > worst) worst = ms;
     }
     plan.finish();
@@ -62,6 +76,7 @@ Result perf(const Args &args) {
     out.set("ticks", ticks).set("frame_ms_avg", total / ticks).set("frame_ms_max", worst)
        .set("phase_ms", phase_averages(ticks)).set("memory_mb", resident_mb())
        .set("entities", dai_scene_count(daigame::scene()));
+    describe_spread(times, &out);
     if (render) {
         dai_renderer *r = daigame::renderer();
         probe.describe(out);

@@ -101,6 +101,7 @@ void after_physics(double dt) {
     ui_before_scripts();
     update_power();         // behaviours see this tick's grid
     update_eyes();
+    update_parts();         // before anything looks for the nodes it brings
     // Lifts and boats move here, so that riders are in place when frame() looks.
     update_flood(dt);
     update_floats(dt);
@@ -164,8 +165,9 @@ bool load_run(const std::string &scene, std::string *error) {
 void finish_load() {
     State &g = state();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
-    fix_blockout_extents();
+    fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
+    start_parts();
     update_land(0);
     start_emitters();
     expect_touch_effects();
@@ -211,6 +213,7 @@ void unload_run() {
     release_emitters();
     release_screens();
     release_dive_sound();
+    release_parts();
     g.run = Run();
 }
 

@@ -643,16 +643,20 @@ private:
     // id -> slot. Talos already stores it in user_data; the table is the fast
     // path for the raycast and the contact loop, which run per hit and per
     // contact rather than once.
+    // An id carries a generation in its top byte: indexed by the whole id, the
+    // table grew by 64 MB for every body slot used again.
+    static size_t place_of(tal_body_id id) { return id & 0x007fffffu; }    // Talos BodyID::cMaxBodyIndex
     void remember(tal_body_id id, uint32_t slot) {
-        if (by_id.size() <= id) by_id.resize((size_t)id + 64, UINT32_MAX);
-        by_id[id] = slot;
+        if (by_id.size() <= place_of(id)) by_id.resize(place_of(id) + 64, { TAL_INVALID_BODY_ID, UINT32_MAX });
+        by_id[place_of(id)] = { id, slot };
     }
     void forget(tal_body_id id) {
-        if (id < by_id.size()) by_id[id] = UINT32_MAX;
+        if (place_of(id) < by_id.size() && by_id[place_of(id)].first == id)
+            by_id[place_of(id)] = { TAL_INVALID_BODY_ID, UINT32_MAX };
     }
     uint32_t slot_of(tal_body_id id) const {
         if (id == TAL_INVALID_BODY_ID) return UINT32_MAX;
-        if (id < by_id.size() && by_id[id] != UINT32_MAX) return by_id[id];
+        if (place_of(id) < by_id.size() && by_id[place_of(id)].first == id) return by_id[place_of(id)].second;
         // Fall back to the body itself: a restore_state can bring back ids the
         // table never saw.
         if (!tal_body_is_valid(world, id)) return UINT32_MAX;
@@ -744,7 +748,7 @@ private:
     uint32_t slot_end = 0;             // one past the highest slot ever used
     Slot ground;              // the terrain's stand in; set_terrain owns its body
     std::vector<JointSlot> joints;
-    std::vector<uint32_t> by_id;
+    std::vector<std::pair<tal_body_id, uint32_t>> by_id;    // by the id's index part
     std::vector<ContactEvent> contacts;
 };
 

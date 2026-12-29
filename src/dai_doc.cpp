@@ -454,6 +454,28 @@ dai_node dai_doc_add(dai_doc *d, const dai_node_desc *desc) {
     return id;
 }
 
+dai_node dai_doc_add_at(dai_doc *d, dai_node id, const dai_node_desc *desc) {
+    if (!d || !desc || id == DAI_INVALID_NODE || find(d, id)) return DAI_INVALID_NODE;
+    if (desc->parent != DAI_INVALID_NODE && !find(d, desc->parent)) return DAI_INVALID_NODE;
+    Node &n = d->nodes[id];
+    n.d = *desc;
+    n.alive = true;
+    n.rev = ++d->rev_counter;
+    d->revision++;
+    d->lamp_revision++;
+    structure_changed(d);
+    return id;
+}
+
+void dai_doc_purge(dai_doc *d) {
+    if (!d || d->tx_depth != 0) return;
+    d->undo.clear();
+    d->redo.clear();
+    for (auto it = d->nodes.begin(); it != d->nodes.end();)
+        it = it->second.alive ? std::next(it) : d->nodes.erase(it);
+    structure_changed(d);
+}
+
 dai_result dai_doc_remove(dai_doc *d, dai_node n) {
     if (!find(d, n)) return DAI_ERR_NOT_FOUND;
     AutoTx tx(d, "Delete");

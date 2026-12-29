@@ -35,6 +35,8 @@ from agent_mirrors import mirror_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
+from agent_occlusion import occlusion_checks
+from agent_parts import parts_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
 from agent_diving import diving_checks
@@ -455,6 +457,8 @@ def main():
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
+        parts_checks(dai, check, tmp)
+        occlusion_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

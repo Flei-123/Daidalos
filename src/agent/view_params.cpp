@@ -27,7 +27,8 @@ std::vector<Param> view_params() {
              { "target", ARRAY, false, "[x,y,z] look-at override" },
              { "fov", NUMBER, false, "vertical field of view in degrees" },
              { "width", INTEGER, false, "pixels" },
-             { "height", INTEGER, false, "pixels" } };
+             { "height", INTEGER, false, "pixels" },
+             { "occlusion", BOOLEAN, false, "false draws what is behind walls too (default true)" } };
 }
 
 Result pick_camera(const Args &args, daigame::Camera *out) {
@@ -42,6 +43,7 @@ Result pick_camera(const Args &args, daigame::Camera *out) {
     if (args.vec3("eye", &v)) out->eye = v;
     if (args.vec3("target", &v)) out->look = v;
     out->fov = (float)args.num("fov", out->fov);
+    if (daigame::renderer()) dai_render_occlusion(daigame::renderer(), args.flag("occlusion", true));
     return Result();
 }
 

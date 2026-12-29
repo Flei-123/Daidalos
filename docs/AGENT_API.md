@@ -262,6 +262,7 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
@@ -311,6 +312,7 @@ Several moments of one run in a single contact sheet (480x270 per picture).
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (array): ascending tick offsets, e.g. [0,30,90]
@@ -338,6 +340,7 @@ One clean picture (960x540 unless sized), optionally after stepping.
 - `fov` (number): vertical field of view in degrees
 - `width` (integer): pixels
 - `height` (integer): pixels
+- `occlusion` (boolean): false draws what is behind walls too (default true)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `hud` (boolean): draw the game's HUD (default true)
 - `ticks` (integer): ticks to step before the picture

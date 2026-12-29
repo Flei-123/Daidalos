@@ -7,6 +7,7 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - `cutscene.inl`: a film file played in the running game (docs/FILM.md).
 - `swim.inl`: swimming, diving and breath, called by `kit.stride` (docs/DIVING.md).
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).
+- `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).
 - Included by `include/dai_prelude.h`, so every host of behaviours has them.
 - `core.inl` must load first; each file is one raw string that the prelude appends.

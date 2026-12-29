@@ -2,6 +2,9 @@
 // renderer, and every piece that stands where it was lit wears a copy of its
 // mesh with light-map UVs.
 #include "game_state.hpp"
+#include "light/light_merge.hpp"
+
+#include <cmath>
 
 #include "dai_baked_light.h"
 
@@ -56,6 +59,47 @@ void upload(const BakedLight &light) {
     b.group_probes = group_probes.empty() ? nullptr : group_probes.data();
     if (dai_render_baked_light(state().renderer, &b) != DAI_OK)
         log("baked light: %s", dai_render_last_error(state().renderer));
+}
+
+void release_charted() {
+    WornLight &baked = state().baked;
+    for (dai_mesh mesh : baked.meshes)
+        if (mesh) dai_render_mesh_destroy(state().renderer, mesh);
+    baked.meshes.clear();
+}
+
+const float UNTURNED = 0.99999f;    // |w| of a quaternion that turns by nothing
+
+// The scene's own light and that of every part that is here, as one.
+BakedLight composed() {
+    State &g = state();
+    std::vector<dailight::PlacedLight> placed;
+    if (g.baked.own.key) placed.push_back({ &g.baked.own, {}, 0 });
+    for (const Part &part : g.run.parts.list) {
+        if (part.stage != PartStage::READY || !part.source.light) continue;
+        dai_vec3 at{}, size{ 1, 1, 1 };
+        dai_quat turn{ 0, 0, 0, 1 };
+        dai_doc_world_transform(g.doc, part.anchor, &at, &turn, &size);
+        if (std::fabs(turn.w) < UNTURNED || size.x != 1 || size.y != 1 || size.z != 1) {
+            log("part '%s': its anchor is turned or scaled, baked light left out", part.name.c_str());
+            continue;
+        }
+        placed.push_back({ part.source.light.get(), at, part.first_id });
+    }
+    return dailight::merge_lights(placed);
+}
+
+// Pictures go to the GPU and are dropped here; the sources keep theirs.
+void put_on(BakedLight light) {
+    WornLight &baked = state().baked;
+    release_charted();
+    if (light.key) upload(light);
+    else dai_render_baked_light(state().renderer, nullptr);
+    light.irradiance = std::vector<uint32_t>();
+    light.direction = std::vector<uint8_t>();
+    for (dailight::LightGroup &group : light.groups) group.irradiance = std::vector<uint32_t>();
+    baked.meshes.assign(light.meshes.size(), 0);
+    baked.light = std::move(light);
 }
 
 // `source` with the second UV set; 0 when it is not the mesh that was baked.
@@ -130,24 +174,25 @@ void apply_baked_light(bool entities_changed) {
     if (first) {
         release_baked_light();
         baked.path = path;
-        if (!read_file(path, &baked.light)) return;
-        upload(baked.light);
-        baked.light.irradiance = std::vector<uint32_t>();
-        baked.light.direction = std::vector<uint8_t>();
-        for (dailight::LightGroup &group : baked.light.groups) group.irradiance = std::vector<uint32_t>();
-        baked.meshes.assign(baked.light.meshes.size(), 0);
+        read_file(path, &baked.own);
     }
-    if (!baked.light.key || (!first && !entities_changed)) return;
+    const bool recompose = first || baked.parts_changed;
+    baked.parts_changed = false;
+    baked.just_put_on = recompose;
+    if (recompose) {
+        if (!g.run.parts.list.empty()) put_on(composed());
+        else if (baked.own.key) put_on(std::move(baked.own));
+    }
+    if (!baked.light.key || (!recompose && !entities_changed)) return;
     const size_t strangers = wear();
-    if (first)
+    if (recompose)
         log("baked light: %zu pieces, %zu changed since", baked.light.parts.size(), strangers);
 }
 
 void release_baked_light() {
     State &g = state();
     if (g.renderer) {
-        for (dai_mesh mesh : g.baked.meshes)
-            if (mesh) dai_render_mesh_destroy(g.renderer, mesh);
+        release_charted();
         dai_render_baked_light(g.renderer, nullptr);
     }
     g.baked = WornLight();

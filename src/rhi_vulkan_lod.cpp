@@ -3,6 +3,7 @@
 // Both answer the same question - how big is this instance - so they live
 // together.
 
+#include "cull/solid_box.hpp"
 #include "rhi_vulkan_lod.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -43,6 +44,12 @@ void vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count) {
         for (int a = 0; a < 3; ++a) ext[a] = fmaxf(ext[a], fabsf(p[a]));
     }
     for (int a = 0; a < 3; ++a) e->extent[a] = ext[a];
+    e->solid_box = false;       // decided by vk_mesh_solid(), which needs the indices
+}
+
+void vk_mesh_solid(MeshEntry *e, const dai_vertex *verts, const uint32_t *indices) {
+    e->solid_box = daicull::is_solid_box(&verts[0].position.x, sizeof(dai_vertex), e->vertex_count, indices,
+                                         e->index_count, &e->box_lo, &e->box_hi);
 }
 
 static float mesh_radius(const dai_renderer *r, const dai_render_instance &in) {
