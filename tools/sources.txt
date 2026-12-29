@@ -45,7 +45,7 @@ modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
 light       src/light/*.cpp
 light_bake  src/light/bake/*.cpp
 assetlib    src/assetlib/*.cpp
-zip         src/dai_zip.cpp
+zip         src/dai_zip.cpp src/dai_zip_unpack.cpp
 hdr         src/dai_hdr.cpp
 
 # running game and agent tool

@@ -1,7 +1,6 @@
 #include "dai_zip.hpp"
 
 #include "dai_crc32.hpp"
-#include "dai_png.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -101,18 +100,6 @@ bool read(const uint8_t *file, size_t size, std::vector<Entry> *out, std::string
         out->push_back(entry);
         at += CENTRAL_HEADER + name + extra + comment;
     }
-    return true;
-}
-
-bool unpack(const Entry &entry, size_t limit, std::vector<uint8_t> *out, std::string *why) {
-    out->clear();
-    if (entry.size > limit) return fail(why, entry.name + " is too large");
-    if (entry.data) { out->assign(entry.data, entry.data + entry.size); return true; }
-    if (!entry.packed) return fail(why, entry.name + " is packed in a way that is not read here");
-    out->reserve(entry.size);
-    if (!daiimg::inflate_raw(entry.packed, entry.packed_size, *out, entry.size) || out->size() != entry.size ||
-        dai_crc32(out->data(), out->size()) != entry.crc)
-        return fail(why, entry.name + " is damaged");
     return true;
 }
 
