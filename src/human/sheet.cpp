@@ -1,6 +1,8 @@
 #include "sheet.hpp"
 
 #include "../dai_parallel.hpp"
+#include "../modelling/morphs.hpp"
+#include "../modelling/simplify.hpp"
 
 #include <algorithm>
 #include <map>
@@ -21,17 +23,6 @@ Grip grip_of(const Rig &rig, const Anchor &a) {
         for (const auto &b : rig.grips[a.point[k]].bones) sum[b.first] += b.second * std::max(0.0f, a.share[k]);
     Grip out;
     for (const auto &s : sum) if (s.second > 0) out.bones.push_back(s);
-    return out;
-}
-
-std::vector<V3> normals_of(const std::vector<V3> &points, const std::vector<Quad> &quads) {
-    std::vector<V3> out(points.size(), v3(0, 0, 0));
-    for (const Quad &q : quads) {
-        const V3 n = cross(sub(points[q.v[2]], points[q.v[0]]), sub(points[q.v[3]], points[q.v[1]]));
-        const V3 face = q.v[2] == q.v[3] ? cross(sub(points[q.v[1]], points[q.v[0]]), sub(points[q.v[2]], points[q.v[0]])) : n;
-        for (size_t k = 0; k < (q.v[2] == q.v[3] ? 3u : 4u); ++k) out[q.v[k]] = add(out[q.v[k]], face);
-    }
-    for (V3 &n : out) n = length(n) > 0 ? normalise(n) : v3(0, 1, 0);
     return out;
 }
 
@@ -66,6 +57,13 @@ void add_backs(Sheet::Backs backs, TriMesh *m) {
         for (Morph &shape : back.morphs) for (V3 &t : shape.turn) t = mul(t, -1);
     }
     append(*m, back);
+}
+
+void thin_out(size_t budget, TriMesh *m) {
+    if (!budget || m->triangle_count() <= budget) return;
+    TriMesh thin = simplify(*m, budget);
+    carry_morphs(*m, thin);
+    *m = std::move(thin);
 }
 
 class FaceShapes {
@@ -123,6 +121,17 @@ private:
 
 } // namespace
 
+std::vector<V3> normals_of(const std::vector<V3> &points, const std::vector<Quad> &quads) {
+    std::vector<V3> out(points.size(), v3(0, 0, 0));
+    for (const Quad &q : quads) {
+        const V3 n = cross(sub(points[q.v[2]], points[q.v[0]]), sub(points[q.v[3]], points[q.v[1]]));
+        const V3 face = q.v[2] == q.v[3] ? cross(sub(points[q.v[1]], points[q.v[0]]), sub(points[q.v[2]], points[q.v[0]])) : n;
+        for (size_t k = 0; k < (q.v[2] == q.v[3] ? 3u : 4u); ++k) out[q.v[k]] = add(out[q.v[k]], face);
+    }
+    for (V3 &n : out) n = length(n) > 0 ? normalise(n) : v3(0, 1, 0);
+    return out;
+}
+
 Sheet sheet_of(const Body &body, const std::string &group) {
     Sheet out;
     out.points = body.points;
@@ -175,6 +184,7 @@ TriMesh to_mesh(const Body &body, const Sheet &sheet) {
     out.uv.resize(out.pos.size());
     for (const auto &c : corners.known) out.uv[c.second] = sheet.uvs[c.first.second];
     out.morphs = FaceShapes(body, sheet, posed, normals, motions).on(corners.point);
+    thin_out(sheet.budget, &out);
     add_backs(sheet.backs, &out);
     return out;
 }

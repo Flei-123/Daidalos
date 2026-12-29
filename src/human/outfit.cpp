@@ -132,7 +132,7 @@ void cover(const Build &b, Outfit *out) {
         if (worn & basic.part) continue;
         Choice c;
         c.item = find_item(Kind::CLOTHES, basic.item);
-        out->clothes.push_back(c);
+        out->clothes.insert(out->clothes.begin(), c);      /* next to the skin */
         out->notes.push_back(std::string("added ") + basic.item + ": the clothes left the body bare there");
     }
 }

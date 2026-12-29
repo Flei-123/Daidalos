@@ -21,8 +21,9 @@ struct Texel {
 };
 
 /* Texel centres inside each UV triangle, with a small overlap so that no
- * centre on a shared edge is lost to rounding. */
-void rasterise_triangle(const TriMesh &m, uint32_t t, int size, std::vector<Texel> &out) {
+ * centre on a shared edge is lost to rounding. With `keep` a taken texel stays: the
+ * back of a cloth shares its picture with the front, and only the front is in the light. */
+void rasterise_triangle(const TriMesh &m, uint32_t t, int size, bool keep, std::vector<Texel> &out) {
     double x[3], y[3];
     for (int k = 0; k < 3; ++k) {
         const Uv &uv = m.uv[m.idx[t * 3 + k]];
@@ -41,7 +42,8 @@ void rasterise_triangle(const TriMesh &m, uint32_t t, int size, std::vector<Texe
             const double b1 = (px * (y[2] - y[0]) - py * (x[2] - x[0])) / det;
             const double b2 = (py * (x[1] - x[0]) - px * (y[1] - y[0])) / det;
             if (b1 < -1e-4 || b2 < -1e-4 || b1 + b2 > 1 + 1e-4) continue;
-            out[size_t(j) * size + i] = Texel{ t, float(b1), float(b2) };
+            Texel &texel = out[size_t(j) * size + i];
+            if (!keep || texel.triangle == kNoTriangle) texel = Texel{ t, float(b1), float(b2) };
         }
 }
 
@@ -235,7 +237,8 @@ Maps bake(const BakeInput &in) {
         if (source.material->glows()) maps.emissive.assign(count * 4, 0);
     for (size_t i = 0; i < count; ++i) maps.normal[i * 4 + 2] = 255;
     std::vector<Texel> texels(count);
-    for (uint32_t t = 0; t < in.low->triangle_count(); ++t) rasterise_triangle(*in.low, t, in.size, texels);
+    for (uint32_t t = 0; t < in.low->triangle_count(); ++t)
+        rasterise_triangle(*in.low, t, in.size, (*in.sources)[(*in.source_of)[t]].material->worn(), texels);
     V3 lo, hi;
     bounds(*in.low, &lo, &hi);
     const Shader shader{ in, texels, maps, length(sub(hi, lo)) * 0.08 };

@@ -8,6 +8,7 @@ namespace {
 #define WORN(folder, id) folder "/" id "/" id ".mhclo"
 
 const Kind CLOTHES = Kind::CLOTHES;
+const int OVER_ALL = 90;           /* a depth: hangs over whatever else is worn */
 
 } // namespace
 

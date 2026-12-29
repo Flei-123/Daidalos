@@ -20,6 +20,7 @@ struct Item {
     unsigned    dresses;
     double      roughness;
     const char *about;
+    int         depth = 0;           /* overrides the published order of layers, 0 = keeps it */
 };
 
 const std::vector<Item> &catalogue();
