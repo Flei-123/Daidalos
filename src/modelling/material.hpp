@@ -28,6 +28,9 @@ struct Layer {
     Mask       mask;
 };
 
+/* A soft spot on the UVs that shines more (factor below 1) or less than the rest. */
+struct Shine { double u, v, reach_u, reach_v, factor; };
+
 /* Pictures a surface was published with, on UVs of its own. */
 struct Picture {
     int                  width = 0, height = 0;
@@ -36,11 +39,11 @@ struct Picture {
     std::vector<uint8_t> normal;           /* rgba, tangent space, or empty */
     V3                   tint = v3(1, 1, 1);
     bool                 holes = false;    /* the alpha cuts */
+    std::vector<Shine>   shine;
 };
 
-/* What the renderer has a light model of its own for. */
+/* What the renderer has a light model of its own for: the values of dai_nature. */
 enum class Nature { PLAIN, SKIN, EYE, HAIR, CLOTH };
-const char *nature_name(Nature nature);
 
 struct Material {
     std::string        name;
@@ -63,6 +66,7 @@ struct Material {
     /* Worn surfaces keep their UVs and get maps of their own; layers go on top. */
     std::shared_ptr<const Picture> picture;
     Nature             nature = Nature::PLAIN;
+    double             moisture = 0;       /* 0..1, sweat on skin */
 
     bool cut() const { return !pictures.empty(); }
 

@@ -21,24 +21,22 @@ void bilinear(const std::vector<uint8_t> &rgba, int w, int h, const Uv &uv, doub
     }
 }
 
-} // namespace
-
-const char *nature_name(Nature nature) {
-    switch (nature) {
-    case Nature::SKIN:  return "skin";
-    case Nature::EYE:   return "eye";
-    case Nature::HAIR:  return "hair";
-    case Nature::CLOTH: return "cloth";
-    case Nature::PLAIN: break;
+double shine_at(const Picture &p, const Uv &uv) {
+    double out = 1;
+    for (const Shine &s : p.shine) {
+        const double u = (uv[0] - s.u) / s.reach_u, v = (uv[1] - s.v) / s.reach_v, edge = std::max(0.0, 1 - u * u - v * v);
+        out *= 1 + (s.factor - 1) * edge * (2 - edge);
     }
-    return "";
+    return out;
 }
+
+} // namespace
 
 Sample look_up(const Material &m, const Uv &uv, V3 *normal, double *alpha) {
     const Picture &p = *m.picture;
     Sample s;
     s.color = p.tint;
-    s.roughness = m.roughness;
+    s.roughness = m.roughness * shine_at(p, uv);
     s.metallic = m.metallic;
     *normal = v3(0, 0, 1);
     *alpha = 1;

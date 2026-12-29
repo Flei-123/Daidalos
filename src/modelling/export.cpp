@@ -55,6 +55,8 @@ int add_material(daigltf::Scene &scene, const Surface &s) {
     m.alpha_cutoff = static_cast<float>(s.cutoff);
     m.charred = static_cast<float>(s.charred);
     m.embers = static_cast<float>(s.embers);
+    m.nature = static_cast<int>(s.nature);
+    m.moisture = static_cast<float>(s.moisture);
     m.orm_image = add_image(scene, s.maps.orm, s.maps.size, s.charred > 0);
     m.normal_image = add_image(scene, s.maps.normal, s.maps.size);
     m.emissive_image = add_image(scene, s.maps.emissive, s.maps.size);

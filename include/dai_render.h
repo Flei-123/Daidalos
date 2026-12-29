@@ -185,6 +185,15 @@ DAI_API void        dai_render_texture_destroy(dai_renderer *r, dai_texture t);
  * glTF, so the round trip needs no shader graph and no baking - see docs/MATERIALS.md.
  * Scalars multiply their map, so a material can be pure numbers, pure
  * textures, or both. */
+typedef enum dai_nature {
+    DAI_NATURE_PLAIN = 0,
+    DAI_NATURE_SKIN,             /* soft, reddish shadow edges, pores            */
+    DAI_NATURE_EYE,              /* wet, softly lit                              */
+    DAI_NATURE_HAIR,             /* glossy across the strands, which run along v;
+                                  * the alpha of its map covers a share          */
+    DAI_NATURE_CLOTH             /* with a nap                                   */
+} dai_nature;
+
 typedef struct dai_material_desc {
     dai_vec3    base_color;      /* multiplies base_color_tex, default 1,1,1   */
     float       metallic;        /* multiplies orm.b, default 0                */
@@ -254,6 +263,9 @@ typedef struct dai_material_desc {
     float       slime;           /* 0..1, not on glass: a thick wet skin of folds
                                   * and wrinkles. They move where a mesh writes how
                                   * far it has come: v = y - metres moved        */
+    int         nature;          /* dai_nature, not on glass: a light model of its
+                                  * own, as people need it (docs/PEOPLE.md)      */
+    float       moisture;        /* 0..1, on DAI_NATURE_SKIN: sweat, rain        */
 } dai_material_desc;
 
 #define DAI_DETAIL_REPEAT 8.0f

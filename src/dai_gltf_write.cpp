@@ -193,7 +193,11 @@ std::string material_json(const daigltf::Material &m) {
     if (m.translucency > 0)
         add_item(extensions, "\"KHR_materials_diffuse_transmission\":{\"diffuseTransmissionFactor\":" + fnum(m.translucency) + "}");
     if (!extensions.empty()) out += ",\"extensions\":{" + extensions + "}";
-    if (m.charred > 0) out += ",\"extras\":{\"charred\":" + fnum(m.charred) + ",\"embers\":" + fnum(m.embers) + "}";
+    std::string extras;
+    if (m.charred > 0) extras = "\"charred\":" + fnum(m.charred) + ",\"embers\":" + fnum(m.embers);
+    if (m.nature > 0) add_item(extras, "\"nature\":\"" + std::string(daigltf::NATURE_NAMES[m.nature]) + "\"");
+    if (m.moisture > 0) add_item(extras, "\"moisture\":" + fnum(m.moisture));
+    if (!extras.empty()) out += ",\"extras\":{" + extras + "}";
     return out + "}";
 }
 

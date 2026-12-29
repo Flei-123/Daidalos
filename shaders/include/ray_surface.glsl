@@ -39,6 +39,7 @@ Surface ray_surface(RayHit hit, vec3 from, vec3 dir, float width, out vec3 glow,
     uvec3 v = uvec3(ray_vertex(hit, 0u), ray_vertex(hit, 1u), ray_vertex(hit, 2u));
 
     Surface s;
+    s.living = LIFELESS;
     s.world = from + dir * hit.dist;
     vec3 flat_normal = ray_normal_to_world(i, cross(t.ab, t.ac));
     s.normal = flat_normal;

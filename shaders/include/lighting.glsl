@@ -13,6 +13,7 @@
 #include "sky.glsl"
 #include "rays.glsl"
 #include "ray_sampling.glsl"
+#include "living.glsl"
 
 layout(constant_id = 3) const bool REFLECTION_PROBES = false;   // set per pipeline, see ScenePassBits
 layout(constant_id = 5) const bool HAZE = false;
@@ -32,6 +33,7 @@ struct Surface {
     vec3 light_map;       // uv and page, or NO_LIGHT_MAP
     float transparency;   // share of the light from behind that is let in
     float translucency;   // share of the sun's scattered light that leaves on the other side: leaves
+    Living living;
 };
 
 #include "ray_surface.glsl"
@@ -55,6 +57,16 @@ float fresnel_edge(float u) {
     return x2 * x2 * x;
 }
 vec3 F_Schlick(vec3 f0, float u) { return mix(f0, vec3(1.0), fresnel_edge(u)); }
+
+// How bright the highlight of a lamp towards L is, without Fresnel.
+float gloss_towards(Surface s, vec3 H, float ndv, float ndl, float a) {
+    float ndh = max(dot(s.normal, H), 0.0);
+    if (LIVING && s.living.kind == HAIR) return strand_gloss(s.living.strand, s.normal, H, a);
+    float gloss = D_GGX(ndh, a) * V_Smith(ndv, ndl, a);
+    if (!LIVING || s.living.kind != SKIN) return gloss;
+    float film = a * SECOND_LOBE * SECOND_LOBE;
+    return mix(gloss, D_GGX(ndh, film) * V_Smith(ndv, ndl, film), SECOND_SHARE);
+}
 
 // Everything that is neither the sun nor a lamp, as irradiance / pi.
 vec3 ambient_light(Surface s) {
@@ -236,7 +248,7 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
             add_area_lamp(gLights.items[li], dist2, s, V, ndv, use + li, sum);
             continue;
         }
-        if (facing <= 0.0) continue;
+        if (facing <= 0.0 && !LIVING) continue;
         Light lg = gLights.items[li];
         float dist = sqrt(max(dist2, 1e-8));
         to_light /= dist;
@@ -244,14 +256,18 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
         if (atten <= 0.0001) continue;
         atten *= lamp_glass(lg, to_light);
 
-        float ndl = facing / dist;
+        float cosine = facing / dist, ndl = LIVING ? max(cosine, 0.0) : cosine, visible = 1.0;
         vec3 radiance = lg.color * (lg.intensity * atten * ndl);
-        if (SPOT_SHADOWS && lg.shadow_map > 0.5)
-            radiance *= lamp_shadow_factor(s.world, s.normal, ndl, to_light, dist, lamp_map(lg, to_light), shadow_blur(lg));
+        if (SPOT_SHADOWS && lg.shadow_map > 0.5) {
+            vec3 from = LIVING ? entry_point(s.living, s.world, s.normal, to_light, cosine) : s.world;
+            visible = lamp_shadow_factor(from, s.normal, ndl, to_light, dist, lamp_map(lg, to_light), shadow_blur(lg));
+            radiance *= visible;
+        }
         vec3 H = normalize(to_light + V);
-        float gloss = D_GGX(max(dot(s.normal, H), 0.0), a) * V_Smith(ndv, ndl, a);
+        float gloss = gloss_towards(s, H, ndv, ndl, a);
         float edge = fresnel_edge(max(dot(V, H), 0.0));
-        if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance;
+        if (!(lg.baked > 0.5 && has_light_map(s.light_map)))
+            sum.diffuse += LIVING ? lg.color * (lg.intensity * atten) * soft_cosine(s.living, cosine) * shadow_tint(s.living, visible) : radiance;
         sum.straight += radiance * (gloss * (1.0 - edge));
         sum.grazing += radiance * (gloss * edge);
     }
@@ -276,7 +292,11 @@ float sun_shadow(Surface s, vec3 L, float ndl, bool seen) {
 // Leaves of a twig lie all ways: their gloss never adds up to a mirror, least of all
 // where one flat card stands for them.
 const float GLOSS_OF_LEAVES = 0.15;
-float gloss_left(Surface s) { return s.translucency > 0.0 ? GLOSS_OF_LEAVES : 1.0; }
+const float GLOSS_OF_HAIR = 0.22;       // strands throw what is around them all ways
+float gloss_left(Surface s) {
+    if (LIVING && s.living.kind == HAIR) return GLOSS_OF_HAIR;
+    return s.translucency > 0.0 ? GLOSS_OF_LEAVES : 1.0;
+}
 
 // Leaves are closed bodies: their own far side, that close, is not in the way.
 const float LEAF_THICKNESS = 0.1;       // metres
@@ -296,22 +316,28 @@ vec3 light_through(Surface s, vec3 L, bool seen) {
 vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounce, out float sun_visibility) {
     vec3 N = s.normal;
     vec3 diffuse_color = s.albedo * ((1.0 - s.metallic) * (GLASS ? scattering_share(s.transparency) : 1.0));
+    if (LIVING) diffuse_color *= nap(s.living, ndv);
     float a = s.roughness * s.roughness;
 
     vec3 L = normalize(F.sun_dir.xyz);
-    float ndl = max(dot(N, L), 0.0);
+    float cosine = dot(N, L), ndl = max(cosine, 0.0);
     vec3 color = vec3(0.0);
     sun_visibility = 0.0;
-    if (ndl * F.sun_dir.w > 0.0 || F.cam_pos.w > 1.5) {
+    if ((LIVING ? 1.0 : ndl) * F.sun_dir.w > 0.0 || F.cam_pos.w > 1.5) {
         vec3 H = normalize(L + V);
-        sun_visibility = sun_shadow(s, L, ndl, bounce == 0);
-        vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (D_GGX(max(dot(N, H), 0.0), a) * V_Smith(ndv, ndl, a) * PI);
+        Surface entry = s;
+        if (LIVING) entry.world = entry_point(s.living, s.world, N, L, cosine);
+        sun_visibility = sun_shadow(entry, L, ndl, bounce == 0);
+        vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (gloss_towards(s, H, ndv, ndl, a) * PI);
         spec *= gloss_left(s);
-        color = (diffuse_color * (1.0 - s.translucency) + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
+        if (LIVING) color = (diffuse_color * soft_cosine(s.living, cosine) * shadow_tint(s.living, sun_visibility) +
+                             spec * (ndl * sun_visibility)) * F.sun_color.rgb * F.sun_dir.w;
+        else color = (diffuse_color * (1.0 - s.translucency) + spec) * F.sun_color.rgb * (F.sun_dir.w * ndl * sun_visibility);
     }
     color += light_through(s, L, bounce == 0);
     LampLight lamps = lamp_light(s, V, ndv, a, bounce * RAY_USES + 1);
     color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * PI;
+    if (LIVING) return color + diffuse_color * ambient * occlusion_tint(s.living, s.occlusion);
     return color + diffuse_color * ambient * s.occlusion;
 }
 

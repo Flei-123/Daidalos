@@ -14,6 +14,8 @@ namespace {
 
 const double GAP = 0.005;          /* metres between two layers, enough for bent knees */
 const double REACH = 0.045;        /* wide trouser legs stand this far off a boot */
+const double BULGE = 0.012;        /* the most a body sticks out of clothes made for it */
+const double OPENING = 0.05;       /* so far in from a hem one still sees skin */
 const double CELL = 0.03;
 const double SIDEWAYS = 0.004;     /* beside the edge of a strap is not outside of it */
 const double SLANT = 0.4;          /* but over a fold a point is beside both of its faces, the more the higher */
@@ -37,7 +39,7 @@ V3 nearest_on(const Triangle &t, V3 p) {
 
 class Surface {
 public:
-    explicit Surface(const Sheet &sheet) {
+    Surface(const Sheet &sheet, double reach) : reach_(reach) {
         for (const Quad &q : sheet.quads) {
             add_triangle(sheet.points[q.v[0]], sheet.points[q.v[1]], sheet.points[q.v[2]]);
             if (q.v[2] != q.v[3]) add_triangle(sheet.points[q.v[0]], sheet.points[q.v[2]], sheet.points[q.v[3]]);
@@ -47,7 +49,7 @@ public:
     /* Where `p` lies, and for OUTSIDE how far it has to go to lie below. A lining
      * faces the other way than the cloth under it and does not count. */
     Side side(V3 p, V3 outward, V3 *move) const {
-        double best = REACH;
+        double best = reach_;
         Side found = Side::BESIDE;
         for_near(p, [&](const Triangle &t) {
             if (dot(t.normal, outward) < 0.3) return;
@@ -77,7 +79,7 @@ private:
     }
 
     template <class F> void for_near(V3 p, F &&visit) const {
-        const int reach = int(std::ceil(REACH / CELL));
+        const int reach = int(std::ceil(reach_ / CELL));
         for (int x = -reach; x <= reach; ++x)
             for (int y = -reach; y <= reach; ++y)
                 for (int z = -reach; z <= reach; ++z) {
@@ -86,6 +88,7 @@ private:
                 }
     }
 
+    double reach_;
     std::vector<Triangle> all_;
     std::unordered_map<int64_t, std::vector<uint32_t>> cells_;
 };
@@ -96,12 +99,11 @@ V3 outward_at(const Anchor &a, const std::vector<V3> &skin) {
     return length(sum) > 0 ? normalise(sum) : v3(0, 1, 0);
 }
 
-} // namespace
-
-void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
-    const Surface surface(outer);
+/* Gives back which of the points that `may` lie under or have been moved there. */
+template <class May> std::vector<uint8_t> move_under(const Surface &surface, const std::vector<V3> &skin, Sheet *inner, const May &may) {
     std::vector<uint8_t> under(inner->points.size(), 0);     /* bytes: threads write side by side */
     daipar::for_rows(int(inner->points.size()), [&](int i) {
+        if (!may(size_t(i))) return;
         V3 &p = inner->points[size_t(i)], move;
         const V3 outward = outward_at(inner->anchors[size_t(i)], skin);
         Side side = surface.side(p, outward, &move);
@@ -111,9 +113,43 @@ void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
             side = surface.side(p, outward, &move);
         }
     }, 64);
+    return under;
+}
+
+void bury(const Sheet &outer, const std::vector<uint8_t> &under, Sheet *inner) {
     if (!outer.opaque) return;
     inner->buried.resize(inner->points.size(), false);
     for (size_t i = 0; i < under.size(); ++i) if (under[i]) inner->buried[i] = true;
+}
+
+/* A lined collar has no open edge, but whatever stands around a neck is open above. */
+bool on_neck(const Rig &rig, size_t point) {
+    const Weights held = rig.weights(rig.grips[point]);
+    const std::string &name = rig.skeleton.joints[held.joint[0]].name;
+    return name == "neck" || name == "head" || name == "jaw";
+}
+
+std::vector<uint8_t> near_opening(const Sheet &outer, const std::vector<V3> &points) {
+    const std::vector<V3> ends = open_ends(outer.points, outer.quads);
+    std::vector<uint8_t> out(points.size(), 0);
+    daipar::for_rows(int(points.size()), [&](int i) {
+        out[size_t(i)] = std::any_of(ends.begin(), ends.end(), [&](const V3 &e) { return length(sub(points[size_t(i)], e)) < OPENING; });
+    }, 256);
+    return out;
+}
+
+} // namespace
+
+void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &skin, Sheet *body) {
+    /* a double chin lies on the collar, not in it */
+    const std::vector<uint8_t> open = near_opening(outer, body->points);
+    const auto neck = [&](size_t i) { return on_neck(wearer.rig, i); };
+    move_under(Surface(outer, BULGE), skin, body, [&](size_t i) { return open[i] && !neck(i); });
+    bury(outer, move_under(Surface(outer, REACH), skin, body, [&](size_t i) { return !open[i] && !neck(i); }), body);
+}
+
+void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
+    bury(outer, move_under(Surface(outer, REACH), skin, inner, [](size_t) { return true; }), inner);
 }
 
 void drop_buried(Sheet *sheet) {

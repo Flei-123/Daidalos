@@ -6,6 +6,7 @@
 #include "names.hpp"
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 
 namespace daihuman {
@@ -19,6 +20,7 @@ struct Share { const char *name; double amount; };
 using Shares = std::vector<Share>;
 
 const double YOUNG = 25;       /* years at which the young shapes are full */
+const double OWN_FACE = 0.45;       /* how far a seed moves a slider at most */
 const double FAR = 1.5;        /* creatures may go this far beyond a slider's end */
 
 double between(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
@@ -66,14 +68,6 @@ void pull_fine(const Pack &pack, const char *pattern, double amount, std::vector
     }
 }
 
-bool read_share(const Json &human, const char *key, double *out, std::string *err) {
-    const Json *v = human.get(key);
-    if (!v) return true;
-    if (v->type != Json::NUMBER || v->number < 0 || v->number > 1) return fail(err, std::string("human.") + key + " is a number 0..1, 0.5 is average");
-    *out = v->number;
-    return true;
-}
-
 bool read_gender(const Json &human, Build *out, std::string *err) {
     const Json *v = human.get("gender");
     if (!v) return true;
@@ -117,7 +111,34 @@ bool read_fine(const Json &human, const char *group, const std::vector<Slider> &
     return true;
 }
 
+/* Features that would make a face look cross or sad for life. */
+const std::set<std::string> LOOKS_LIKE_A_MOOD = { "brow_angle", "mouth_corners", "eye_open", "eye_open_inner", "eye_open_outer", "eye_slant", "brow_ridge" };
+
+/* Nobody has the average face: every slider a recipe says nothing about gets a little
+ * of its own, out of "seed". */
+bool read_seed(const Json &human, Person *out, std::string *err) {
+    const Json *v = human.get("seed");
+    if (!v) return true;
+    if (v->type != Json::NUMBER || v->number < 0 || v->number > 4e9) return fail(err, "human.seed is a whole number, 0 or more");
+    uint32_t state = uint32_t(v->number) * 2654435761u + 1;
+    for (const Slider &s : face_sliders()) {
+        for (int turn = 0; turn < 3; ++turn) { state ^= state << 13; state ^= state >> 17; state ^= state << 5; }
+        if (!*s.less || LOOKS_LIKE_A_MOOD.count(s.name)) continue;       /* a hump or a cleft is not for everybody */
+        const bool said = std::any_of(out->fine.begin(), out->fine.end(), [&](const auto &f) { return f.first == &s; });
+        if (!said) out->fine.push_back({ &s, OWN_FACE * ((state >> 8) / 8388608.0 - 1) });
+    }
+    return true;
+}
+
 } // namespace
+
+bool read_share(const Json &human, const char *key, double *out, std::string *err) {
+    const Json *v = human.get(key);
+    if (!v) return true;
+    if (v->type != Json::NUMBER || v->number < 0 || v->number > 1) return fail(err, std::string("human.") + key + " is a number 0..1, 0.5 is average");
+    *out = v->number;
+    return true;
+}
 
 bool read_person(const Json &human, Person *out, std::string *err) {
     Build &b = out->build;
@@ -127,7 +148,7 @@ bool read_person(const Json &human, Person *out, std::string *err) {
     if (b.height != 0 && (b.height < 1.2 || b.height > 2.6)) return fail(err, "human.height is 1.2..2.6 metres");
     return read_gender(human, &b, err) && read_ancestry(human, &b, err) && read_share(human, "muscle", &b.muscle, err) &&
            read_share(human, "weight", &b.weight, err) && read_share(human, "proportions", &b.proportions, err) &&
-           read_share(human, "bust", &b.bust, err) && read_fine(human, "face", face_sliders(), out, err) &&
+           read_share(human, "bust", &b.bust, err) && read_fine(human, "face", face_sliders(), out, err) && read_seed(human, out, err) &&
            read_fine(human, "body", body_sliders(), out, err) && read_fine(human, "creature", creature_sliders(), out, err);
 }
 

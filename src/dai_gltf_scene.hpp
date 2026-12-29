@@ -11,6 +11,10 @@
 
 namespace daigltf {
 
+/* What a material's extras call each dai_nature. */
+constexpr int NATURE_COUNT = 5;
+inline const char *const NATURE_NAMES[NATURE_COUNT] = { "", "skin", "eye", "hair", "cloth" };
+
 struct Material {
     std::string name;
     float base_color[3] = { 1, 1, 1 };
@@ -25,6 +29,8 @@ struct Material {
     float refraction = 1.5f;     /* KHR_materials_ior */
     float translucency = 0;      /* above 0: leaves, KHR_materials_diffuse_transmission */
     float charred = 0, embers = 0;   /* burnt wood; the alpha of the ORM map says where */
+    int nature = 0;                  /* dai_nature */
+    float moisture = 0;
     bool double_sided = false;
 };
 

@@ -25,6 +25,9 @@ Bitmap from_sum(const std::vector<float> &sum, int width, int height);
 
 void tone(const Tone &tone, Bitmap *skin);
 
+/* Published irises glow like glass marbles: greyer, and red ones brown. */
+void calm_iris(Bitmap *eye);
+
 /* Another colour with the same folds and strands. Where a piece has a colour and
  * something white or black beside it (a shirt under dungarees), only the colour
  * changes. `mesh` says which pixels are worn at all. */

@@ -1,5 +1,7 @@
 #include "figure.hpp"
 
+#include "backs.hpp"
+#include "fringe.hpp"
 #include "layers.hpp"
 #include "library.hpp"
 #include "painting.hpp"
@@ -19,6 +21,7 @@ using daimodel::V3;
 namespace {
 
 const double CLOTH = 0.85;
+const double BEARD_FRINGE = 0.014;     /* metres */
 /* Triangles per side. Some published boots bring 15,000, more than the body. */
 const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000;
 
@@ -28,7 +31,7 @@ struct Worn {
     Sheet   sheet;
 };
 
-void use(Bitmap color, Bitmap normal, bool holes, V3 tint, Material *out) {
+void use(Bitmap color, Bitmap normal, bool holes, V3 tint, Material *out, std::vector<daimodel::Shine> shine = {}) {
     auto picture = std::make_shared<Picture>();
     picture->width = color.width;
     picture->height = color.height;
@@ -38,6 +41,7 @@ void use(Bitmap color, Bitmap normal, bool holes, V3 tint, Material *out) {
     picture->normal.swap(normal.rgba);
     picture->holes = holes;
     picture->tint = tint;
+    picture->shine = std::move(shine);
     out->picture = picture;
 }
 
@@ -68,15 +72,15 @@ public:
         part.material.name = name;
         part.material.nature = nature;
         const bool strands = nature == Nature::HAIR;
-        part.shades = !strands;
+        part.shades = !strands && nature != Nature::EYE;       /* the cornea is clear, the iris behind it is lit */
         Sheet sheet = worn.sheet;
         if (covered) hide(*covered, &sheet);
         drop_buried(&sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
-        sheet.backs = strands ? Sheet::STRANDS : worn.garment.look.both_sides ? Sheet::CLOTH : Sheet::NONE;
         sheet.budget = strands ? HAIR_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;
         part.mesh = to_mesh(body_, sheet);
+        add_backs(strands ? Backs::STRANDS : worn.garment.look.both_sides ? Backs::ALL : Backs::HEMS, &part.mesh);
         out_.parts.push_back(std::move(part));
         return true;
     }
@@ -96,7 +100,10 @@ private:
             return true;
         }
         if (worn.choice.coloured) recolour(worn.choice.colour, strands, worn.garment.mesh, &color);
-        const bool holes = (strands || look.see_through) && has_holes(worn.garment.mesh, color);
+        if (worn.choice.item->kind == Kind::BEARD) fray(worn.garment.mesh, BEARD_FRINGE, &color);
+        if (out->nature == Nature::EYE) calm_iris(&color);
+        /* published glasses keep quiet about their lenses */
+        const bool holes = (strands || look.see_through || worn.choice.item->dresses == NOTHING) && has_holes(worn.garment.mesh, color);
         use(std::move(color), std::move(normal), holes, daimodel::v3(1, 1, 1), out);
         return true;
     }
@@ -105,6 +112,23 @@ private:
     const Body &body_;
     Figure &out_;
 };
+
+/* Where every skin of the body has its forehead, nose and lips. */
+std::vector<daimodel::Shine> face_shine() {
+    return { { 0.790, 0.517, 0.045, 0.085, 0.86 }, { 0.862, 0.517, 0.030, 0.014, 0.74 }, { 0.909, 0.517, 0.017, 0.027, 0.62 } };
+}
+
+/* The iris lies in a hollow behind the cornea, which is not drawn. Its normals are
+ * those of the cornea: light glints on the wet ball in front, not in the hollow. */
+void round_off(TriMesh *eyes) {
+    V3 middle[2] = {};
+    double count[2] = {};
+    for (const V3 &p : eyes->pos) { middle[p.x > 0] = daimodel::add(middle[p.x > 0], p); count[p.x > 0] += 1; }
+    for (size_t i = 0; i < eyes->pos.size(); ++i) {
+        const size_t side = eyes->pos[i].x > 0;
+        eyes->nrm[i] = daimodel::normalise(daimodel::sub(eyes->pos[i], daimodel::mul(middle[side], 1 / count[side])));
+    }
+}
 
 bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::string *err) {
     std::vector<float> sum;
@@ -129,7 +153,8 @@ bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::stri
     out->name = "skin";
     out->nature = Nature::SKIN;
     out->roughness = outfit.tone.roughness;
-    use(std::move(color), std::move(normal), false, daimodel::v3(1, 1, 1), out);
+    out->moisture = outfit.tone.sweat;
+    use(std::move(color), std::move(normal), false, daimodel::v3(1, 1, 1), out, face_shine());
     return true;
 }
 
@@ -139,7 +164,8 @@ bool add_body(Library &library, const Body &body, const Outfit &outfit, const Dr
     if (!paint_skin(library, outfit, &part.material, err)) return false;
     Sheet sheet = sheet_of(body, "body");
     hide(dressed.covered, &sheet);
-    for (const Worn &w : dressed.clothes) tuck(w.sheet, dressed.skin, &sheet);
+    for (const Worn &w : dressed.clothes)
+        if (w.choice.item->dresses & ~unsigned(HEAD)) press_in(w.sheet, body, dressed.skin, &sheet);      /* glasses do not shape a nose */
     drop_buried(&sheet);
     part.mesh = to_mesh(body, sheet);
     out.parts.push_back(std::move(part));
@@ -147,7 +173,7 @@ bool add_body(Library &library, const Body &body, const Outfit &outfit, const Dr
 }
 
 /* The iris is a picture of its own; the eyeball it goes on is always the same. */
-bool add_eyes(Library &library, Tailor &tailor, const Outfit &outfit, std::string *err) {
+bool add_eyes(Library &library, Tailor &tailor, const Outfit &outfit, Figure &out, std::string *err) {
     if (!outfit.eyes.item) return true;
     static const Item BALLS = { "eyes", Kind::EYES, "makehuman_system_assets", "eyes/high-poly/high-poly.mhclo", "", NOTHING, 0.05, "" };
     Worn eyes;
@@ -158,7 +184,9 @@ bool add_eyes(Library &library, Tailor &tailor, const Outfit &outfit, std::strin
     eyes.garment.look = Look();
     if (!archive || !read_look(*archive, outfit.eyes.item->file, &eyes.garment.look, err)) return false;
     eyes.garment.look.roughness = BALLS.roughness;
-    return tailor.add(eyes, "eyes", Nature::EYE, nullptr, err);
+    if (!tailor.add(eyes, "eyes", Nature::EYE, nullptr, err)) return false;
+    round_off(&out.parts.back().mesh);
+    return true;
 }
 
 bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
@@ -230,7 +258,7 @@ bool make_figure(const Json &human, Figure &out, std::string *err) {
     dressed.covered.assign(body.points.size(), false);
     dressed.skin = outward_of(body);
     if (!add_clothes(tailor, outfit, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
-        !add_eyes(library, tailor, outfit, err) || !add_small_parts(tailor, outfit, err))
+        !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, outfit, err))
         return false;
     stand(out);
     out.origin.archives = library.used();

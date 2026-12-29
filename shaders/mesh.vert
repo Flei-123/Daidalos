@@ -40,6 +40,7 @@ layout(location = 9) flat out uint vOwn;     // iOwn
 layout(constant_id = 19) const bool CHARRED = false;    // set per pipeline, see ScenePassBits
 layout(constant_id = 23) const bool WORN = false;
 layout(constant_id = 24) const bool SLIME = false;
+#include "include/nature.glsl"
 
 // The depth pass and the lighting pass are two pipelines: without this the same
 // vertex may land a rounding error apart, and the surface flickers.
@@ -73,7 +74,7 @@ void main() {
     vNormal = normalize(rotq(iRot, n));
     vColor  = iColor;
     vWorld  = world;
-    vBody   = CHARRED || WORN || SLIME ? inPos * iScale : vec3(0.0);
+    vBody   = CHARRED || WORN || SLIME || LIVING ? inPos * iScale : vec3(0.0);
     vOwn    = iOwn;
     vMat    = iMat.yz;
     vFlags  = iFlags;

@@ -33,6 +33,7 @@ from agent_screens import screen_checks
 from agent_mirrors import mirror_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
+from agent_people import people_checks
 from agent_power import power_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
@@ -421,6 +422,7 @@ def main():
         ship(dai, project, tmp)
         saves_of_two_games(dai, project, tmp)
         model_checks(dai, check, tmp, png_samples, mean_colour)
+        people_checks(dai, check, tmp, png_samples)
         textures(dai, tmp)
         asset_library(dai, tmp)
         history_checks(dai, check, tmp)

@@ -110,6 +110,20 @@ void tone(const Tone &tone, Bitmap *skin) {
     });
 }
 
+void calm_iris(Bitmap *eye) {
+    const double GREYER = 0.4, DARKER = 0.85, RED = 2.2, WHITE = 0.8;
+    for (size_t i = 0; i + 3 < eye->rgba.size(); i += 4) {
+        uint8_t *p = &eye->rgba[i];
+        const double share = smooth(saturation(p), 0.12, 0.35), red = smooth(p[0] / (p[1] + 1.0), 1.3, RED);
+        const double wanted[3] = { double(p[0]), p[1] * (1 - red) + 0.6 * p[0] * red, p[2] * (1 - red) + 0.34 * p[0] * red };
+        const double grey = (wanted[0] + wanted[1] + wanted[2]) / 3;
+        for (size_t c = 0; c < 3; ++c) p[c] = to_byte(p[c] * WHITE * (1 - share) + (wanted[c] + (grey - wanted[c]) * GREYER) * DARKER * share);
+    }
+}
+
+/* Published hair is black here and blond there: brought closer together. */
+const double EVEN = 0.62;
+
 void recolour(V3 colour, bool everything, const ObjMesh &mesh, Bitmap *cloth) {
     double sum[2] = {}, count[2] = {};
     probe(mesh, *cloth, [&](const uint8_t *p) {
@@ -125,7 +139,8 @@ void recolour(V3 colour, bool everything, const ObjMesh &mesh, Bitmap *cloth) {
         for (int x = 0; x < cloth->width; ++x) {
             uint8_t *p = &cloth->rgba[(size_t(y) * size_t(cloth->width) + size_t(x)) * 4];
             const double share = all ? 1 : smooth(saturation(p), COLOURED * 0.5, COLOURED * 1.2);
-            const double light = std::min(2.2, brightness(p) / std::max(0.02, mean));
+            double light = std::min(2.2, brightness(p) / std::max(0.02, mean));
+            if (everything) light = std::pow(light, EVEN);
             for (size_t c = 0; c < 3; ++c) p[c] = to_byte(p[c] * (1 - share) + target[c] * light * share);
         }
     });

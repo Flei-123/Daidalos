@@ -35,6 +35,8 @@ Json large_sliders() {
     out.push(range("muscle", 0, 1, "0.5 is average"));
     out.push(range("weight", 0, 1, "0.5 is average"));
     out.push(range("proportions", 0, 1, "uneven to ideal"));
+    out.push(about("seed", "any whole number: small features of its own for every face slider the recipe leaves out"));
+    out.push(range("sweat", 0, 1, "0 dry .. 1 dripping"));
     out.push(range("bust", 0, 1, "0.5 is average"));
     out.push(about("ancestry", "african, asian, european, or a mixture: {\"asian\":2,\"european\":1}"));
     return out;
@@ -117,7 +119,7 @@ std::vector<Tile> tiles() {
     std::vector<Tile> out = {
         { nullptr, 0, { 0, 4, -1, 0 } },             { nullptr, 0, { 40, 4, -1, 0 } },
         { nullptr, 0, { 90, 4, -1, 0 } },            { "eye_l", FACE_RADIUS, { 0, 2, -1, 0 } },
-        { "eye_l", FACE_RADIUS, { 50, 2, -1, 0 } },  { "middle_01_l", HAND_RADIUS, { 60, 10, -1, 0 } },
+        { "eye_l", FACE_RADIUS, { 50, 2, -1, 0 } },  { "hand_l", HAND_RADIUS, { 60, 10, -1, 0 } },
     };
     for (const char *name : SHOWN_EXPRESSIONS) {
         Tile tile{ "eye_l", FACE_RADIUS, { 15, 2, -1, 0 } };

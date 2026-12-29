@@ -124,6 +124,7 @@ void worn_surfaces(const Recipe &recipe, const std::vector<Piece> &pieces, const
         Surface surface;
         surface.name = m->name;
         surface.nature = m->nature;
+        surface.moisture = m->moisture;
         surface.cutoff = m->picture->holes ? kCutoff : 0;
         for (const Piece &p : pieces) if (p.material == m) append(surface.mesh, p.low);
         const std::vector<uint32_t> source_of(surface.mesh.triangle_count(), 0);

@@ -154,7 +154,7 @@ struct MaterialPush {
     float uv[4];           // tiling x, tiling y, offset x, offset y
     float tri[4];          // triplanar: on, 1/metres per repeat, blend, share of emissive at the rim (glass) or translucency
     float detail[4];       // repeats per repeat, strength (0 = no map), anti-tiling, foliage
-    float nature[4];       // glass: thickness, refractive index, cracks, drops; the rest: charred, embers, slime
+    float nature[4];       // glass: thickness, refractive index, cracks, drops; the rest: charred, embers, slime, dai_nature + moisture / 2
 };
 
 static_assert(sizeof(MaterialPush) <= 128, "more than every Vulkan device takes");
@@ -285,6 +285,7 @@ enum ScenePassBits : uint32_t {
     SCENE_SLIME        = 1 << 24,   // shaders/include/slime.glsl
     SCENE_DECALS       = 1 << 25,   // there are any (shaders/include/decals.glsl)
     SCENE_FACE         = 1 << 26,   // the mesh has shapes (shaders/include/figure.glsl)
+    SCENE_LIVING       = 1 << 27,   // skin, eyes, hair, cloth (shaders/include/living.glsl)
 };
 // What a storm adds to the weather, as the host gave it (src/rhi_vulkan_storm.cpp).
 struct StormLook {
@@ -294,7 +295,7 @@ struct StormLook {
     uint32_t spot_count = 0;
 };
 
-const uint32_t SCENE_PASS_BIT_COUNT = 27;
+const uint32_t SCENE_PASS_BIT_COUNT = 28;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp

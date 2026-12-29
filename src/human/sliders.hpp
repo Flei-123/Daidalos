@@ -38,7 +38,9 @@ struct Person {
     std::vector<std::pair<const Slider *, double>> fine;
 };
 
-/* Reads "age", "gender", "height", ..., "face", "body" and "creature". */
+/* An optional 0..1; an error elsewhere. */
+bool read_share(const daimodel::Json &human, const char *key, double *out, std::string *err);
+/* Reads "age", "gender", "height", ..., "seed", "face", "body" and "creature". */
 bool read_person(const daimodel::Json &human, Person *out, std::string *err);
 
 std::vector<Pull> pulls_of(const Pack &pack, const Person &person);

@@ -1,3 +1,4 @@
+#include "dai_gltf_scene.hpp"
 #include "dai_gltf_mesh.hpp"
 #include "dai_gltf_morphs.hpp"
 #include "dai_material.h"
@@ -75,12 +76,15 @@ static void read_volume(const Value &material, dai_material_desc *d) {
     for (size_t i = 0; i < 3; ++i) *base[i] *= std::pow((float)color->at(i)->num(1), 0.01f / distance);
 }
 
-// No extension knows burnt wood; `extras` is where glTF leaves room for one's own.
-static void read_charring(const Value &material, dai_material_desc *d) {
+// No extension knows burnt wood or skin; `extras` is where glTF leaves room for one's own.
+static void read_extras(const Value &material, dai_material_desc *d) {
     const Value *extras = material.get("extras");
     if (!extras) return;
     d->charred = (float)extras->num_at("charred", 0.0);
     d->embers = (float)extras->num_at("embers", 0.0);
+    d->moisture = (float)extras->num_at("moisture", 0.0);
+    const std::string nature = extras->str_at("nature", "");
+    for (int i = 1; i < daigltf::NATURE_COUNT; ++i) if (nature == daigltf::NATURE_NAMES[i]) d->nature = i;
 }
 
 struct dai_model {
@@ -318,7 +322,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             d.transparency = transparency_of(*m);
             read_volume(*m, &d);
             d.translucency = translucency_of(*m);
-            read_charring(*m, &d);
+            read_extras(*m, &d);
 
             dai_material created = dai_render_material_create(r, &d);
             materials.push_back(created);

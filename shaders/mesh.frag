@@ -27,6 +27,7 @@ layout(location = 0, index = 0) out vec4 outColor;
 layout(location = 0, index = 1) out vec4 outPassed;
 #include "include/charred.glsl"
 #include "include/slime.glsl"
+#include "include/living_surface.glsl"
 #include "include/decals.glsl"
 #include "include/wet.glsl"
 #include "include/behind_glass.glsl"
@@ -93,6 +94,7 @@ void main() {
     s.light_map = vLightMap;
     s.transparency = M.scalars.w;
     s.translucency = GLASS ? 0.0 : M.tri.w;
+    make_living(s, vBody, vUV, GLASS ? 0.0 : M.nature.w);
     vec3 embers = char_surface(s, vBody, charred);
     float glowing = slime_surface(s, vBody, vUV.y, M.nature.z);
     float lens = wear_glass(s, vBody, vOwn);

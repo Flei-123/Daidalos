@@ -110,7 +110,8 @@ static void fill_push(MaterialEntry &m, const dai_material_desc &d) {
         { or_default(d.detail_repeat, DAI_DETAIL_REPEAT), d.detail_strength, anti_tile ? 1.0f : 0.0f, std::clamp(d.foliage, 0.0f, 8.0f) },
     };
     if (d.transparency > 0) set_nature(m, std::max(d.thickness, 0.0f), or_default(d.refraction, DAI_REFRACTION_GLASS), std::clamp(d.cracks, 0.0f, 1.0f), std::clamp(d.drops, 0.0f, 1.0f));
-    else set_nature(m, std::clamp(d.charred, 0.0f, 1.0f), std::max(d.embers, 0.0f), std::clamp(d.slime, 0.0f, 1.0f), 0.0f);
+    else set_nature(m, std::clamp(d.charred, 0.0f, 1.0f), std::max(d.embers, 0.0f), std::clamp(d.slime, 0.0f, 1.0f),
+                    (float)d.nature + 0.49f * std::clamp(d.moisture, 0.0f, 1.0f));
     count_maps(m);
     if (d.name) std::snprintf(m.name, sizeof(m.name), "%s", d.name);
 }
@@ -151,7 +152,7 @@ uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
     const MaterialPush &p = r->materials[g.material].p;
     uint32_t looks = (g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (r->meshes[g.mesh].shapes ? SCENE_FACE : 0);
     if (vk_is_glass(r, g.material)) looks |= (g.bends ? SCENE_BENDS : 0) | (g.worn ? SCENE_WORN : 0);
-    else looks |= (p.nature[0] > 0 ? SCENE_CHARRED : 0) | (p.nature[2] > 0 ? SCENE_SLIME : 0);
+    else looks |= (p.nature[0] > 0 ? SCENE_CHARRED : 0) | (p.nature[2] > 0 ? SCENE_SLIME : 0) | (p.nature[3] >= 1 ? SCENE_LIVING : 0);
     if (p.extra[1] < 0.5f) return looks;
     return looks | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
 }

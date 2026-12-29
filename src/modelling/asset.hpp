@@ -79,6 +79,7 @@ struct Surface {
     double      charred = 0, embers = 0;   /* above 0: the ORM map's alpha is how far it is burnt */
     double      cutoff = 0;       /* above 0: the base map has holes */
     Nature      nature = Nature::PLAIN;
+    double      moisture = 0;
 };
 
 /* The model again with fewer triangles; textures come from the full one. */

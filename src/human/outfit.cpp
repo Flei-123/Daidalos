@@ -90,6 +90,7 @@ bool named_skin(const std::string &name, Outfit *out, std::string *err) {
 
 /* "weathered", "freckles_male" or { "photo", "tone", "tint", "contrast", "roughness" } */
 bool read_skin(const Json &human, Outfit *out, std::string *err) {
+    if (!read_share(human, "sweat", &out->tone.sweat, err)) return false;
     const Json *v = human.get("skin");
     if (!v) return true;
     if (v->type == Json::STRING) return named_skin(v->str, out, err);

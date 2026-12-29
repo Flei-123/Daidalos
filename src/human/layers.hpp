@@ -11,6 +11,10 @@ namespace daihuman {
  * `skin` are the normals of the body: a turned-in hem has none that says what is outside. */
 void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner);
 
+/* The same for the body under its clothes, which were made for it: only a bulge sticks
+ * out near an opening, and a throat in a wide collar is no bulge. */
+void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &skin, Sheet *body);
+
 /* Leaves out what is buried, but for a seam along the edge of what lies over it: a
  * bent hip would push it through again. */
 void drop_buried(Sheet *sheet);

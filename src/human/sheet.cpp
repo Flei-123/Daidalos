@@ -47,18 +47,6 @@ void triangles(const Sheet &sheet, Corners &corners, TriMesh *out) {
     }
 }
 
-/* The other side of everything, because the renderer draws front faces only. */
-void add_backs(Sheet::Backs backs, TriMesh *m) {
-    if (backs == Sheet::NONE) return;
-    TriMesh back = *m;
-    for (size_t t = 0; t < back.idx.size(); t += 3) std::swap(back.idx[t + 1], back.idx[t + 2]);
-    if (backs == Sheet::CLOTH) {
-        for (V3 &n : back.nrm) n = mul(n, -1);
-        for (Morph &shape : back.morphs) for (V3 &t : shape.turn) t = mul(t, -1);
-    }
-    append(*m, back);
-}
-
 void thin_out(size_t budget, TriMesh *m) {
     if (!budget || m->triangle_count() <= budget) return;
     TriMesh thin = simplify(*m, budget);
@@ -120,6 +108,22 @@ private:
 };
 
 } // namespace
+
+std::vector<V3> open_ends(const std::vector<V3> &points, const std::vector<Quad> &quads) {
+    std::map<std::pair<uint16_t, uint16_t>, int> uses;
+    for (const Quad &q : quads)
+        for (size_t k = 0; k < 4; ++k) {
+            const uint16_t a = q.v[k], b = q.v[(k + 1) % 4];
+            if (a != b) ++uses[{ std::min(a, b), std::max(a, b) }];
+        }
+    std::vector<V3> out;
+    for (const auto &edge : uses) {
+        if (edge.second != 1) continue;
+        const V3 &a = points[edge.first.first], &b = points[edge.first.second];
+        out.insert(out.end(), { a, lerp(a, b, 0.5), b });
+    }
+    return out;
+}
 
 std::vector<V3> normals_of(const std::vector<V3> &points, const std::vector<Quad> &quads) {
     std::vector<V3> out(points.size(), v3(0, 0, 0));
@@ -185,7 +189,6 @@ TriMesh to_mesh(const Body &body, const Sheet &sheet) {
     for (const auto &c : corners.known) out.uv[c.second] = sheet.uvs[c.first.second];
     out.morphs = FaceShapes(body, sheet, posed, normals, motions).on(corners.point);
     thin_out(sheet.budget, &out);
-    add_backs(sheet.backs, &out);
     return out;
 }
 
