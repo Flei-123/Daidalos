@@ -1,4 +1,5 @@
 #include "clip_walk.hpp"
+#include "footfalls.hpp"
 
 #include "../game_state.hpp"
 
@@ -17,15 +18,12 @@ struct Subject {
     Stand stand;
 };
 
-uint8_t contacts_at(const dai_model *model, int clip, float seconds) {
-    float speed[2];
-    const uint8_t *contacts = nullptr;
-    uint32_t frames = 0;
-    if (!dai_model_animation_gait(model, (uint32_t)clip, speed, &contacts, &frames) || frames < 2) return 0;
-    const float length = dai_model_animation_at(model, (uint32_t)clip).duration;
+uint8_t down_at(const dai_model *model, const ClipWalk &w, float seconds) {
+    if (w.feet.empty()) return 0;
+    const float length = dai_model_animation_at(model, (uint32_t)w.playing).duration;
     if (length <= 0) return 0;
     const float t = seconds - std::floor(seconds / length) * length;
-    return contacts[std::min((uint32_t)std::lround(t / length * (frames - 1)), frames - 1)];
+    return w.feet[std::min((size_t)std::lround(t / length * (w.feet.size() - 1)), w.feet.size() - 1)];
 }
 
 // The signed way since the last tick, in model metres.
@@ -83,10 +81,11 @@ void step_node(const Subject &s, const ScenePose &pose, ClipWalk *w, float dt, s
     }
     w->last = s.stand.position;
     w->at = land_seconds(0);
-    const uint8_t down = contacts_at(s.model, pose.clip, seconds);
     const bool heard = w->placed && w->playing == pose.clip;
+    if (w->playing != pose.clip) w->feet = footfall_mask(s.model, pose.clip);
     w->playing = pose.clip;
     w->placed = true;
+    const uint8_t down = down_at(s.model, *w, seconds);
     if (walks && !daifigure::walk_moving(w->walk)) hear_closing(s, w, before, steps);
     else if (heard)
         for (int side = 0; side < 2; ++side)

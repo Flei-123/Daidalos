@@ -21,6 +21,7 @@ struct ClipWalk {
     dai_vec3 last{};                    // where the node was then
     bool placed = false;
     int playing = -1;                   // what the node played at that tick
+    std::vector<uint8_t> feet;          // footfall_mask() of `playing`
     uint8_t down = 0;                   // planted feet at that tick
     double landed[2] = { -1e9, -1e9 };
 };
