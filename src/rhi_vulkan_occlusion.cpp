@@ -66,6 +66,11 @@ std::vector<daicull::Box> occluders(const dai_renderer *r, const dai_render_inst
     return best;
 }
 
+// A screen or mirror has to be drawn: its sight query (rhi_vulkan_sight.cpp) is what says it is hidden.
+bool asks_for_sight(dai_renderer *r, const dai_render_instance &in) {
+    return in.material < r->materials.size() && vk_is_display(r, r->materials[in.material].tex[MAP_EMISSIVE]);
+}
+
 // Around everything the instance can draw, as for the frustum.
 daicull::Box bounds_of(const dai_renderer *r, const dai_render_instance &in) {
     const MeshEntry &e = r->meshes[in.mesh < r->meshes.size() ? in.mesh : (uint32_t)DAI_MESH_BOX];
@@ -94,7 +99,7 @@ void vk_hide_occluded(dai_renderer *r, const dai_render_instance *inst, std::vec
         if (!r->hiding.hides(box)) r->hiding.add_box(box);
     vk_terrain_occluders(r, &r->hiding);
     const auto hidden = std::remove_if(visible->begin(), visible->end(), [&](uint32_t i) {
-        return !inst[i].joint_count && r->hiding.hides(bounds_of(r, inst[i]));
+        return !inst[i].joint_count && !asks_for_sight(r, inst[i]) && r->hiding.hides(bounds_of(r, inst[i]));
     });
     r->last_hidden = (uint32_t)(visible->end() - hidden);
     visible->erase(hidden, visible->end());

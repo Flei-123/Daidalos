@@ -103,6 +103,15 @@ def gets_up(dai, check, project):
     check(run["outcome"] == "won" and findings == [], "the bot gets up from a seat: %s %s" % (run, findings))
 
 
+def warns_of_files(dai, check, project):
+    """What is shared every tick without a prefix is a file written every tick."""
+    dai.ok("project.create", path=project)
+    put_box(dai, project, "Player", [0.6, 1, 0.6], [0, 0.5, 0], "static")
+    dai.ok("script.write", project=project, path="player.js", source='function frame() { kit.share("pose", state.time); kit.share("scene-pose", state.time); }', attach="Player")
+    warnings = dai.ok("playtest", project=project, styles=["idle"], ticks=120)["warnings"]
+    check(len(warnings) == 1 and "'pose'" in warnings[0], "a key written every tick is warned of: %s" % warnings)
+
+
 def acts_on_a_ride(dai, check, project):
     """On a floor of its own above the map, a lift say, there is no way to a button, but the bot stands beside it."""
     dai.ok("project.create", path=project)
@@ -163,6 +172,7 @@ def bot_checks(dai, check, out_dir, dai_bin):
     forgets_the_retired(dai, check, os.path.join(out_dir, "Retired"))
     gets_up(dai, check, os.path.join(out_dir, "Bed"))
     acts_on_a_ride(dai, check, os.path.join(out_dir, "Ride"))
+    warns_of_files(dai, check, os.path.join(out_dir, "Files"))
 
 
 if __name__ == "__main__":

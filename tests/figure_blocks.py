@@ -29,7 +29,7 @@ function frame() {
 WHALE_JS = """
 function frame() {
     var cruise = kit.cruise(self, { path: [[0, -5, -20], [20, -5, 0]], loop: false, speed: 4, turn: 0.8 });
-    store.set("run-swim", JSON.stringify(swim));
+    store.set("run-swim", JSON.stringify(cruise));
 }
 """
 

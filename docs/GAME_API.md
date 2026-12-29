@@ -12,7 +12,8 @@ playtest bot, each in a section below.
 
 Behaviours of different nodes share no variables. They talk through `kit.flag`,
 the inventory and `store` keys starting with `run-` or `scene-`
-(docs/SCRIPTING.md, Saving). `script.eval` and `sim.step` inputs are both
+(docs/SCRIPTING.md, Saving). Every other key is a file: written each frame it slows the
+game down, and `playtest` warns about it. `script.eval` and `sim.step` inputs are both
 recorded, so evaluate nothing between two seeks that should replay the same run.
 
 ## The run as data
