@@ -28,7 +28,7 @@ def places(dai):
 
 
 def course(dai, check, out_dir):
-    project = os.path.join(out_dir, "Course")
+    project = os.path.join(out_dir, "FigureCourse")
     build_course(dai, project)
     dai.ok("sim.start", project=project)
     ticks = int(os.environ.get("DAI_FIGURE_TICKS", TEN_MINUTES))

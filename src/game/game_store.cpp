@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <set>
 
 namespace daigame {
 namespace {
@@ -58,6 +59,20 @@ bool in_memory(const char *key) { return starts_with(key, RUN_PREFIX) || starts_
 
 dai_store_dir g_store_dir;
 
+// A key written every tick is a file written every tick: the disk decides the frame rate.
+const int WRITES_A_SECOND = 20;
+struct DiskWrites { uint64_t since = 0; int count = 0; };
+std::map<std::string, DiskWrites> g_disk_writes;
+std::set<std::string> g_chatty_keys;
+
+void watch_disk_write(const std::string &key) {
+    DiskWrites &writes = g_disk_writes[key];
+    const uint64_t tick = run_tick();
+    if (tick < writes.since || tick - writes.since > (uint64_t)boot().tick_hz) writes = DiskWrites{ tick, 0 };
+    if (++writes.count <= WRITES_A_SECOND || !g_chatty_keys.insert(key).second) return;
+    log("store: '%s' is written to the disk many times a second; '%s%s' stays in memory", key.c_str(), SCENE_PREFIX, key.c_str());
+}
+
 int store_read(const char *key, char *out, size_t cap, void *) {
     if (!in_memory(key)) return dai_store_dir_read(key, out, cap, &g_store_dir);
     const auto found = state().run.memory.find(key);
@@ -67,7 +82,10 @@ int store_read(const char *key, char *out, size_t cap, void *) {
 }
 
 int store_write(const char *key, const char *value, size_t len, void *) {
-    if (!in_memory(key)) return dai_store_dir_write(key, value, len, &g_store_dir);
+    if (!in_memory(key)) {
+        watch_disk_write(key);
+        return dai_store_dir_write(key, value, len, &g_store_dir);
+    }
     state().run.memory[key].assign(value, len);
     return 1;
 }
@@ -102,6 +120,13 @@ std::string store_take(const std::string &key) {
     const auto values = read_store(state().save_dir);
     const auto found = values.find(key);
     return found == values.end() ? std::string() : found->second;
+}
+
+std::vector<std::string> take_chatty_keys() {
+    const std::vector<std::string> keys(g_chatty_keys.begin(), g_chatty_keys.end());
+    g_chatty_keys.clear();
+    g_disk_writes.clear();
+    return keys;
 }
 
 std::map<std::string, std::string> memory_across_scenes(const std::map<std::string, std::string> &memory) {

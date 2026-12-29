@@ -85,7 +85,7 @@ void pass_over(const Camera &camera, float alpha) {
     State &g = state();
     if (!g.renderer) return;
     alpha = shown_part(alpha);
-    apply_models();
+    dress_scene(alpha);
     look_from(shaken(camera, alpha));
     remember_frame(things_to_draw(alpha), alpha);
     dai_render_motion_begins(g.renderer);
