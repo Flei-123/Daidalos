@@ -46,7 +46,8 @@ out below the rim stays. A wrong name fails and suggests the right one.
 
 Everything else a recipe can do works on top (docs/MODELLING.md): `parts` on the bones
 (a belt, a tank, a tool), `fur` and `loft` with `on_surface` on the parts `body` or a
-garment, `materials` with the name of a part to put layers of dirt or rust over it, `clips`,
+garment, `materials` with the name of a material (`skin` for the body, else the part's name: `eyes`, `hair`,
+a garment) to put layers of dirt, rust or stone over it, `clips`,
 `like` another person and `without`. The bones: `hips`, `spine`, `chest`, `upper_chest`,
 `neck`, `head`, `jaw`, `eye_l`, `clavicle_l`, `shoulder_l`, `elbow_l`, `wrist_l`, `hand_l`,
 `index1_l`.., `thigh_l`, `knee_l`, `ankle_l`, `toe_l`, each with its twin `_r`.

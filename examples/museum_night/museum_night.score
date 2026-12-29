@@ -1,0 +1,21 @@
+# 72 bpm, 24 beats = 20 s: a low floor, a cluster from the moment the statue moves (beat 11).
+title   Night watch
+tempo   72
+key     Cm
+seed    7
+humanize 10 0.1
+master  lufs=-24 reverb=3.5 predelay=25
+
+inst drone = synth:sub_bass vol=-10
+inst cb    = basses vol=-5 send=0.3
+inst vla   = violas vol=-12 send=0.5
+inst high  = violins vol=-14 send=0.6 width=1.4
+inst drop  = synth:sub_drop vol=-7
+
+section night 6 chords="Cm Cm Cm Cm Cm Cm"
+ dyn p<mf
+ drone: r:2 c1:22
+ cb:    r:4 c2:8 db2:6 c2:6
+ vla @trem (pp<mf): r:11 [f#3 g3]:13
+ high @trem (pp<mp): r:14 [b5 c6]:8 r:2
+ drop:  r:18 c2:6
