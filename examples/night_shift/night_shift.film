@@ -39,6 +39,8 @@ shot sea 0 5.5 scene=scenes/sea.daidalos fade_in=1.2 warmup=6 subject=Derrick
   say 1.6 5.0 align=left x=0.06 y=0.88 size=0.040 tracking=0.06 enter=blur enter_time=0.5 Nordsee, 3:12 Uhr
 
 shot tube - +3.5 warmup=3 subject=Riser
+  # thin air: haze would lie pale over the black oil
+  env.fog 0.004
   Mara.anim listen
   Karl.anim work
   Mass.slime.level 0.44 0.62 ease=linear
@@ -93,13 +95,16 @@ shot mara_close - +3 warmup=3 subject=Mara
   say 0.4 2.4 by=Mara voice=voices/mara_3.wav Dann sag das dem Öl.
 
 shot crack - +2.5 warmup=3 subject=Riser
+  env.fog 0.004
   RiserWarm.light.enabled 1
+  RiserWarm.light.color 0.55,0.75,1
+  RiserWarm.light.intensity 0:2.2 0.74:7 0.95:2.6 1.54:11 1.9:3
   RiserCold.light.enabled 1
   RiserCold.light.intensity 0:3 0.74:6 1.0:3 1.54:8 1.95:3
   Riser.glass.cracks 0:0.25 0.7:0.25 0.74:0.5 1.5:0.52 1.54:1 ease=hold
-  cam.eye -1.50,1.02,-0.02 -1.62,0.98,-0.14
-  cam.target -2.33,1.0,-0.95
-  cam.lens 60
+  cam.eye -1.48,0.98,-0.00 -1.60,0.93,-0.12
+  cam.target -2.33,0.86,-0.95
+  cam.lens 50
   cam.shake 0:0.03 0.2:0.004 0.7:0.004 0.74:0.03 1:0.004 1.5:0.004 1.54:0.05 2:0.006
 
 shot dark - +3.5 warmup=3 subject=Pump
