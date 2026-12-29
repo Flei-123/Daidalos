@@ -266,7 +266,8 @@ if grep -nE "HOST_MEMORY *\|.*DEVICE_LOCAL|vk_make_mapped_buffer\(.*DEVICE_LOCAL
 fi
 Jwait
 echo "-- leak test: the host waits for the GPU only where the frames are counted"
-if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(frames|present|image)\.cpp"; then
+# readback: a picture on its way out has a fence of its own, so that the next frame need not wait for it.
+if grep -nE "vkQueueSubmit|vkWaitForFences" src/rhi_vulkan*.cpp | grep -vE "src/rhi_vulkan_(frames|present|image|readback)\.cpp"; then
     echo "   !! submit through vk_frame_submit, wait with vk_frames_wait (lines above)"; exit 1
 fi
 Jwait
