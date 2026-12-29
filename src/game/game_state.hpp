@@ -496,7 +496,7 @@ bool land_box(dai_node node, dai_vec3 *middle, dai_vec3 *half);     // around wh
 dai_material project_material(const std::string &name);            // 0 = the project has no such .daimat
 bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
 
-void apply_reflections();
+void apply_reflections(bool still);
 void release_reflections();
 // The document's UI and what the behaviours asked for, on one screen of the scene
 // or, with DAI_INVALID_NODE, over the player's picture.

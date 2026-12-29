@@ -335,6 +335,7 @@ struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
+struct ReflectionTake;      // src/rhi_vulkan_reflection_take.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
 struct RayUnits;            // src/rhi_vulkan_ray_units.cpp
@@ -437,9 +438,11 @@ struct dai_renderer {
     // Depth from a lamp: whole casters, and those whose fragments decide where they are.
     ScenePipeline *pipe_shadow = nullptr, *pipe_shadow_holes = nullptr;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
+    double pipeline_ms = 0;             // spent building variants a pass asked for the first time
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;
+    ReflectionTake *probe_take = nullptr;       // pictures still to be drawn
     dai_sky_image *sky_image = nullptr;
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any

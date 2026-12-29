@@ -177,9 +177,39 @@ void test_boxes(Room &room, const Picture &before) {
     check_look("small box in the large one", both, VIOLET);
 }
 
-dai_result update(Room &room, const std::vector<dai_reflection_probe> &probes) {
+dai_result begin_update(Room &room, const std::vector<dai_reflection_probe> &probes) {
     return dai_render_reflection_probes_update(room.r, probes.data(), (uint32_t)probes.size(), room.walls.data(),
                                                (uint32_t)room.walls.size());
+}
+
+// Draws what is left, and says how many steps that took.
+int finish_update(Room &room) {
+    int steps = 0;
+    for (; dai_render_reflection_probes_pending(room.r) && steps < 100; ++steps)
+        CHECK(dai_render_reflection_probes_step(room.r, room.walls.data(), (uint32_t)room.walls.size()) == DAI_OK,
+              "step: %s", dai_render_last_error(room.r));
+    return steps;
+}
+
+dai_result update(Room &room, const std::vector<dai_reflection_probe> &probes) {
+    const dai_result result = begin_update(room, probes);
+    finish_update(room);
+    return result;
+}
+
+// A new box must not cost one picture: a face per step, the old pictures shown meanwhile.
+void test_spread(Room &room) {
+    std::printf("[9] spread over steps\n");
+    const dai_reflection_probe other{ { 2, 0, 2 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+    const dai_quat right = turn(0, 1, 0, QUARTER / 2);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    CHECK(begin_update(room, { WHOLE_ROOM, other }) == DAI_OK, "added: %s", dai_render_last_error(room.r));
+    CHECK(dai_render_reflection_probes_pending(room.r), "a new box was taken at once");
+    check_look("while pending", room.middle(MIDDLE, right, room.smooth), RED);
+    const int steps = finish_update(room);
+    CHECK(steps == 6, "a new box took %d steps", steps);
+    CHECK(begin_update(room, { WHOLE_ROOM }) == DAI_OK, "removed: %s", dai_render_last_error(room.r));
+    CHECK(!dai_render_reflection_probes_pending(room.r), "a kept box was taken again");
 }
 
 // Boxes that come and go: what stays put keeps its picture, what is new is taken.
@@ -224,6 +254,7 @@ int main() {
     test_roughness(room);
     test_boxes(room, before);
     test_update(room);
+    test_spread(room);
     std::printf("[7] without\n");
     CHECK(dai_render_reflection_probes(room.r, nullptr, 0, nullptr, 0) == DAI_OK, "could not be removed");
     CHECK(room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth) == before, "the first picture did not come back");
