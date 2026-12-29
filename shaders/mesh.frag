@@ -98,9 +98,9 @@ void main() {
     vec3 embers = char_surface(s, vBody, charred);
     float glowing = slime_surface(s, vBody, vUV.y, M.nature.z);
     float lens = wear_glass(s, vBody, vOwn);
+    float frosted = s.roughness;    // before the marks that lie on it: dirt covers glass, it does not frost it
     lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
-    float frosted = s.roughness;
     widen_gloss(s);
     float sh;
     vec3 color = light_surface(s, sh);

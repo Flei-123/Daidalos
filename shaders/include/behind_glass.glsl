@@ -61,7 +61,7 @@ float blur_behind(vec3 world, vec2 screen, float depth, float roughness) {
 
 // `through` = way_through(). Something in front of the glass must not show inside it, so
 // a pixel that would find it looks straight ahead instead.
-// `frosted` = the roughness of the glass itself, without what widen_gloss() adds for bumps.
+// `frosted` = the roughness of the glass itself, without marks and what widen_gloss() adds for bumps.
 vec3 scene_behind(Surface s, vec3 through, float frosted) {
     vec2 here = on_screen(s.world), size = vec2(textureSize(uBehind, 0));
     vec2 per_pixel = vec2(dFdx(here.x), dFdy(here.y));      // the view may be a part of the picture
