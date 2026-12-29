@@ -15,6 +15,8 @@
 #include "timeline.hpp"
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
+
+#include <future>
 #include "power/game_power.hpp"
 #include "flood/game_flood.hpp"
 #include "parts/parts.hpp"
@@ -141,6 +143,7 @@ struct WornLight {
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
     bool parts_changed = false;         // a part with its own light came or went
     bool just_put_on = false;           // in this picture: an upload, keep other big work away
+    std::future<dailight::BakedLight> merging;  // reads `own`: wait for it before that goes
 };
 
 // One part of a glowing model, see game_glow.cpp.
