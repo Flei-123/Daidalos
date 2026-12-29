@@ -5,6 +5,7 @@
 #include "check_titles.hpp"
 #include "check_video.hpp"
 #include "check_view.hpp"
+#include "direction/review.hpp"
 #include "export.hpp"
 #include "projector.hpp"
 
@@ -79,7 +80,9 @@ void judge_picture(const Film &film, const Shot &shot, double time, const Look &
     if (look.burnt > BURNT_PART) report.add("burnt", shot.name, time, "a fifth of the picture is pure white");
     if (shot.footage) return;           // no camera: the rest is about the scene
     const std::string inside = camera_in(camera);
-    if (!inside.empty()) report.add("inside", shot.name, time, "the camera is in or against '" + inside + "'");
+    // over a shoulder the camera is meant to be next to that figure
+    const bool shoulder = shot.frame && shot.frame->over == inside;
+    if (!inside.empty() && !shoulder) report.add("inside", shot.name, time, "the camera is in or against '" + inside + "'");
     const float aspect = (float)film.width / film.height;
     const std::string under = camera_under(camera, aspect);
     if (!under.empty()) report.add("under", shot.name, time, "the camera is under or cuts into " + under);
@@ -102,34 +105,56 @@ void judge_motion(const Film &film, const Shot &shot, const Look &a, const Look 
     const bool shaking = std::any_of(shot.tracks.begin(), shot.tracks.end(),
                                      [](const Track &t) { return t.target == "cam.shake"; });
     const float before = angle_between(a.direction, b.direction), after = angle_between(b.direction, c.direction);
-    if (!shaking && std::fabs(after - before) > JERK_DEGREES * (float)(step * film.fps))
+    const bool fast = shot.frame && (shot.frame->motion == direction::Motion::WHIP ||
+                                     shot.frame->motion == direction::Motion::HANDHELD);
+    if (!shaking && !fast && std::fabs(after - before) > JERK_DEGREES * (float)(step * film.fps))
         report.add("jerk", shot.name, time, "the camera turns with a jolt");
 }
 
-bool judge_shot(const Film &film, const Shot &shot, int every, Projector &projector, Stage &stage, Report &report,
-                std::string *error) {
+// The pictures of a shot the check looks at: every n-th, or with every = 0 only
+// its first, middle and last one.
+std::vector<int> pictures_of(const Film &film, const Shot &shot, int every) {
     const int first = film.picture_at(shot.start), last = film.picture_at(shot.end);
+    if (every <= 0) return { first, (first + last) / 2, std::max(first, last - 1) };
+    std::vector<int> out;
+    for (int i = first; i < last; i += every) out.push_back(i);
+    return out;
+}
+
+bool judge_shot(const Film &film, size_t index, int every, Projector &projector, Stage &stage, Report &report,
+                direction::Review &review, std::string *error) {
+    const Shot &shot = film.shots[index];
     Look looks[3];
     int seen = 0;
     Picture picture;
     Moment moment;
-    for (int i = first; i < last; i += every) {
+    for (int i : pictures_of(film, shot, every)) {
         const double time = i / (double)film.fps;
         if (!projector.still(shot, time, "", &picture, error) || !stage.show(shot, time, &moment, error)) return false;
         Look &look = looks[seen % 3];
         const daigame::Camera &camera = moment.view.camera;
-        measure(picture, (int)dai_render_width(daigame::renderer()), (int)dai_render_height(daigame::renderer()),
-                &look);
+        const int width = (int)dai_render_width(daigame::renderer()), height = (int)dai_render_height(daigame::renderer());
+        measure(picture, width, height, &look);
         look.eye = camera.eye;
         look.direction = { camera.look.x - camera.eye.x, camera.look.y - camera.eye.y, camera.look.z - camera.eye.z };
         judge_picture(film, shot, time, look, camera, report);
+        review.look(index, time, picture, width, height, moment, stage.director());
         ++seen;
         const double step = every / (double)film.fps;
-        if (seen >= 3)
+        if (every > 0 && seen >= 3)
             judge_motion(film, shot, looks[(seen - 3) % 3], looks[(seen - 2) % 3], looks[(seen - 1) % 3],
                          time - step, step, report);
     }
     return true;
+}
+
+// "allow <kind>: why" of a shot takes its findings of that kind out.
+void drop_allowed(const Film &film, std::vector<Finding> *findings) {
+    const auto allowed = [&](const Finding &f) {
+        return std::any_of(film.shots.begin(), film.shots.end(),
+                           [&](const Shot &s) { return s.name == f.shot && s.allow.count(f.kind); });
+    };
+    findings->erase(std::remove_if(findings->begin(), findings->end(), allowed), findings->end());
 }
 
 void judge_cuts(const Film &film, Report &report) {
@@ -185,17 +210,20 @@ bool check_film(const Film &film, const std::string &project, int every, std::ve
     findings->clear();
     Stage stage(film);
     if (!stage.check_names(error)) return false;
-    Report report(findings, every / (double)film.fps);
+    Report report(findings, std::max(1, every) / (double)film.fps);
+    direction::Review review(film, project, report);
     judge_cuts(film, report);
     if (!judge_sound(film, project, report, error) || !judge_titles(film, project, report, error)) return false;
     Projector projector(film, stage, project);
     bool made = true;
     if (judge_recordings(film, projector.screens(), report)) {
-        for (const Shot &shot : film.shots)
-            if (!(made = judge_shot(film, shot, every, projector, stage, report, error))) break;
+        for (size_t i = 0; i < film.shots.size(); ++i)
+            if (!(made = judge_shot(film, i, every, projector, stage, report, review, error))) break;
+        if (made) review.finish();
         if (made) judge_materials(film, projector.screens(), report);
     }
     projector.release();
+    drop_allowed(film, findings);
     std::stable_sort(findings->begin(), findings->end(),
                      [](const Finding &a, const Finding &b) { return a.from < b.from; });
     return made;

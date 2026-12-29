@@ -5,6 +5,7 @@
 #include "../text_file.hpp"
 
 #include "check.hpp"
+#include "direction/guides.hpp"
 #include "export.hpp"
 #include "parse.hpp"
 #include "projector.hpp"
@@ -137,6 +138,12 @@ Result sheet_work(Opened &film, const Args &args) {
             char label[96];
             std::snprintf(label, sizeof(label), "%s  %.2f s", shot.name.c_str(), times[k]);
             if (!projector.still(shot, times[k], label, &picture, &error)) return Result::fail(code::RENDER, error);
+            daifilm::Moment moment;
+            if (args.flag("guides", false)) {
+                if (!stage.show(shot, times[k], &moment, &error)) return Result::fail(code::RENDER, error);
+                daifilm::direction::draw_guides(picture, (int)dai_render_width(r), (int)dai_render_height(r), shot,
+                                                moment);
+            }
             for (size_t p = 0; p * 3 < picture.size(); ++p)
                 std::copy(&picture[p * 3], &picture[p * 3] + 3, &tile[p * 4]);
             sheet.place(i * 3 + k, tile);
@@ -165,7 +172,7 @@ Result film_sheet(const Args &args) {
 Result check_work(Opened &film, const Args &args) {
     std::vector<daifilm::Finding> findings;
     std::string error;
-    const int every = std::max(1, args.integer("every", 1));
+    const int every = std::max(0, args.integer("every", 1));
     if (!daifilm::check_film(film.film, film.ref.project, every, &findings, &error))
         return Result::fail(code::CHECK_FAILED, error);
     Json list = Json::array();
@@ -183,7 +190,7 @@ Result film_check(const Args &args) {
     Opened film;
     Result result = open_film(args, &film);
     if (!result.ok) return result;
-    const int width = DEFAULT_CHECK_WIDTH;
+    const int width = std::max(160, args.integer("size", DEFAULT_CHECK_WIDTH)) & ~1;
     const int height = std::max(36, width * film.film.height / film.film.width) & ~1;
     return with_renderer(film, width, height, check_work, args);
 }
@@ -209,13 +216,15 @@ void register_film_commands() {
                   film_render, true });
     add_command({ "film.sheet", "First, middle and last picture of every shot in one image.",
                   join_params(film_params(), { { "out", STRING, true, "PNG file to write" },
+                                               { "guides", BOOLEAN, false, "draw thirds and the subject's box" },
                                                { "tile", INTEGER, false, "width of one picture (384)" } }),
                   film_sheet, true });
     add_command({ "film.check", "Looks for black or burnt pictures, camera in objects, lost subjects, flicker, "
                                 "jolts, cuts off the beat, sound of the wrong length, recordings that "
                                 "are missing, too short or on no material, and titles outside the "
                                 "picture, on top of each other or too short to read.",
-                  join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1)" } }),
+                  join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1); 0: three of each shot, quickly" },
+                                               { "size", INTEGER, false, "width of the pictures looked at (480)" } }),
                   film_check, false });
 }
 

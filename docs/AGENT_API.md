@@ -75,7 +75,8 @@ Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jo
 - `project` (string): project folder
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
-- `every` (integer): look at every n-th picture (1)
+- `every` (integer): look at every n-th picture (1); 0: three of each shot, quickly
+- `size` (integer): width of the pictures looked at (480)
 
 ## film.info
 
@@ -84,6 +85,14 @@ Shots and length of a film file, without rendering.
 - `project` (string): project folder
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
+
+## film.plan
+
+A film file from a short brief: genre (horror, action, product, dialogue, nature, mood) and steps naming who, how long and in what mood.
+
+- `project` (string): project folder
+- `brief*` (string): text file with the idea, relative to the project
+- `out*` (string): film file to write, relative to the project
 
 ## film.render
 
@@ -109,6 +118,7 @@ First, middle and last picture of every shot in one image.
 - `film*` (string): film file, relative to the project
 - `effects` (string): render effects on top of the film's
 - `out*` (string): PNG file to write
+- `guides` (boolean): draw thirds and the subject's box
 - `tile` (integer): width of one picture (384)
 
 ## light.bake
