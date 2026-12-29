@@ -34,6 +34,8 @@ void paint_materials();
 bool set_pose(dai_node node, const std::string &clip, float seconds);
 // Where a joint of the node's model is in the world, in its current pose.
 bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out);
+// Whether its model has the mouth shapes of speech (docs/PEOPLE.md).
+bool can_speak(dai_node node);
 // How long that clip is; 0 without one.
 float clip_seconds(dai_node node, const std::string &clip);
 void clear_poses();

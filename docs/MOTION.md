@@ -35,10 +35,10 @@ fast the figure has to be moved for its feet to stay put.
 `hips > thigh_l > knee_l > ankle_l > toe_l`; `*_r` is the twin. Rotations are
 relative to the T pose about the model's axes; Y up, the figure looks along +Z.
 
-## Speaking in a film
-`motion.lips` puts the clip `talk` (name with `clip=`) on a figure with a `jaw`
-joint. The film plays the recording with a `sound` line and the clip with the
-figure's `anim` track at the same time. A `say` line alone does not move a mouth.
+## Speaking
+A person with a face speaks by one line of the film: `say ... by=Anna voice=...`
+(docs/FILM.md). For a figure that has only a `jaw` joint, `motion.lips model=` puts the
+words on it as the clip `talk`, played with the figure's `anim` track.
 
 ## Library
 `assets/motion/` (`library.json`, one `.dmc` per motion). Own imports go to the

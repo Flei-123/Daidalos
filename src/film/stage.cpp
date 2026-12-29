@@ -1,6 +1,7 @@
 #include "stage.hpp"
 
 #include "moment.hpp"
+#include "speech.hpp"
 
 #include "dai_effects.h"
 #include "dai_environment.h"
@@ -265,9 +266,10 @@ bool with_touch_sounds(const Film &film, Stage &stage, Span span, Film *out, std
 
 bool Stage::check_names(std::string *error, Span span) {
     const Unseen unseen;
+    SpeakerSearch speakers(film_);
     for (const Shot &shot : film_.shots) {
         if (!span.meets(shot)) continue;
-        if (!start_take(shot, error)) return false;
+        if (!start_take(shot, error) || !speakers.look_in(shot, error)) return false;
         std::vector<std::string> texts{ effects_text(shot, 0, View{}) };
         for (const Binding &b : bindings_) {
             if (b.kind == TargetKind::CLIP) {
@@ -298,7 +300,7 @@ bool Stage::check_names(std::string *error, Span span) {
             }
     }
     shot_ = nullptr;
-    return true;
+    return speakers.found_all(error);
 }
 
 }  // namespace daifilm

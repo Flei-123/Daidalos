@@ -3,6 +3,7 @@
 #include "../blink.hpp"
 #include "../moment.hpp"
 #include "../parse.hpp"
+#include "../speech.hpp"
 #include "../stage.hpp"
 #include "dai_vfs.h"
 #include "handover.hpp"
@@ -32,6 +33,17 @@ bool read_project_file(const std::string &path, std::string *text) {
     return true;
 }
 
+// Recordings are the game's own business (kit.say), and what a key of the string table says is
+// not known here.
+bool words_move_mouths(Film *film, std::string *error) {
+    auto &lines = film->speeches;
+    lines.erase(std::remove_if(lines.begin(), lines.end(), [](const Speech &line) {
+        return line.speaker.empty() || line.text.empty() || line.text[0] == '@';
+    }), lines.end());
+    for (Speech &line : lines) line.voice.clear();
+    return let_speak(film, "", error);
+}
+
 }  // namespace
 
 bool Playback::open(const std::string &path, std::string *error) {
@@ -40,7 +52,7 @@ bool Playback::open(const std::string &path, std::string *error) {
         *error = "no file '" + path + "'";
         return false;
     }
-    if (!parse_film(text, &film_, error)) return false;
+    if (!parse_film(text, &film_, error) || !words_move_mouths(&film_, error)) return false;
     std::stable_sort(film_.titles.begin(), film_.titles.end(),
                      [](const Title &a, const Title &b) { return a.start < b.start; });
     std::vector<Binding> check;

@@ -138,6 +138,26 @@ void test_titles() {
     CHECK(film.titles[1].rows[0] == "x<=1 is text", "no option: '%s'", film.titles[1].rows[0].c_str());
 }
 
+void test_speeches() {
+    Film film;
+    std::string error;
+    CHECK(parse_film("scene s\nstyle default lang=de\nshot a 0 2\nshot b 2 6\n"
+                     "  say 1 2 by=Anna voice=v/a.wav Guten Abend\n"
+                     "  say 2 3 voice=v/b.wav\n"
+                     "  say 3 4 by=Anna lang=en caption=off volume=0.5 Hello\n"
+                     "  say 3 4 only a title\n", &film, &error), "%s", error.c_str());
+    CHECK(film.speeches.size() == 3 && film.titles.size() == 2, "%zu lines are said, %zu read", film.speeches.size(),
+          film.titles.size());
+    if (film.speeches.size() != 3) return;
+    const Speech &first = film.speeches[0], &last = film.speeches[2];
+    CHECK(first.speaker == "Anna" && first.voice == "v/a.wav" && first.lang == "de" && near(first.start, 3) && first.captioned,
+          "who, with what, when");
+    CHECK(!film.speeches[1].captioned && film.speeches[1].text.empty(), "a voice alone has no caption");
+    CHECK(last.lang == "en" && !last.captioned && last.text == "Hello" && near(last.volume, 0.5), "own options win");
+    expect_error("scene s\nshot a 0 2\n say 0 1 by=Anna\n", "say <start>");
+    expect_error("scene s\nshot a 0 2\n say 0 1 by=Anna lang=fr Bonjour\n", "de or en");
+}
+
 void test_cuts_and_footage() {
     Film film;
     std::string error;
@@ -319,6 +339,7 @@ int main() {
     test_times();
     test_parse();
     test_titles();
+    test_speeches();
     test_cuts_and_footage();
     test_errors();
     test_examples();

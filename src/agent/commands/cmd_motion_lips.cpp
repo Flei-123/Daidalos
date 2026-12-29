@@ -2,13 +2,10 @@
 #include "../registry.hpp"
 #include "../text_file.hpp"
 
-#include "dai_audio_voice.h"
 #include "../../motion/clip_extras.hpp"
 #include "../../motion/glb.hpp"
 #include "../../motion/glb_apply.hpp"
-#include "../../motion/lips/lips.hpp"
-
-#include <filesystem>
+#include "../../motion/lips/read_aloud.hpp"
 
 namespace daiagent {
 namespace {
@@ -18,28 +15,6 @@ using daimotion::lips::kShapeNames;
 using daimotion::lips::kShapes;
 
 const double kJawDegrees = 18;   /* jawOpen 1 on a figure without morph targets */
-
-/* Aulos reads the text so the sounds and their order are known. */
-bool reference_of(const std::string &text, const std::string &lang, daimotion::lips::Sound &sound,
-                  std::vector<daimotion::lips::Phone> &phones, std::string *error) {
-    Json request = Json::object();
-    request.set("text", text).set("lang", lang);
-    const std::string json = request.dump();
-    char why[256] = { 0 };
-    dai_speech *speech = dai_speech_render(json.c_str(), why, sizeof(why));
-    if (!speech) { *error = why; return false; }
-    for (uint32_t i = 0; i < dai_speech_phone_count(speech); ++i) {
-        const dai_speech_word p = dai_speech_phone_at(speech, i);
-        phones.push_back({ p.start, p.end, p.text });
-    }
-    const std::string wav = (std::filesystem::temp_directory_path() / "dai_lips_reference.wav").string();
-    const bool saved = dai_speech_save(speech, wav.c_str()) != 0;
-    dai_speech_free(speech);
-    const bool ok = saved && daimotion::lips::read_wav(wav, sound, error);
-    std::error_code ignored;
-    std::filesystem::remove(wav, ignored);
-    return ok;
-}
 
 Json channels_of(const daimotion::lips::Track &track) {
     Json channels = Json::object(), jaw = Json::array();
@@ -91,19 +66,14 @@ bool put_on_jaw(const daimotion::lips::Track &track, const std::string &model, c
 }
 
 Result motion_lips(const Args &args) {
-    daimotion::lips::Sound recording, reference;
+    daimotion::lips::Sound recording;
+    daimotion::lips::Track track;
     std::vector<daimotion::lips::Phone> phones;
     std::string error;
     if (!daimotion::lips::read_wav(args.str("wav"), recording, &error)) return Result::fail(code::IO, error);
     const std::string text = args.str("text");
-    if (!text.empty()) {
-        if (!reference_of(text, args.str("lang", "en"), reference, phones, &error))
-            return Result::fail(code::BAD_PARAM, error);
-        phones = daimotion::lips::align(reference, recording, phones);
-    } else {
-        phones = daimotion::lips::guess_phones(recording);
-    }
-    const daimotion::lips::Track track = daimotion::lips::track_of(recording, phones);
+    if (!daimotion::lips::lips_of(recording, text, args.str("lang", "en"), &phones, &track, &error))
+        return Result::fail(code::BAD_PARAM, error);
     Json data = Json::object();
     data.set("fps", kLipFps).set("frames", static_cast<int>(track.jaw.size())).set("aligned_to_text", !text.empty());
     Json sounds = Json::array();

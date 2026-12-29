@@ -9,6 +9,7 @@
 #include "export.hpp"
 #include "parse.hpp"
 #include "projector.hpp"
+#include "speech.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -34,7 +35,8 @@ Result open_film(const Args &args, Opened *out) {
     std::string text, error;
     if (!read_text(path, &text)) return Result::fail(code::NOT_FOUND, "no film file " + path);
     daifilm::Film &film = out->film;
-    if (!daifilm::parse_film(text, &film, &error)) return Result::fail(code::BAD_PARAM, name + " " + error);
+    if (!daifilm::parse_film(text, &film, &error) || !daifilm::let_speak(&film, out->ref.project, &error))
+        return Result::fail(code::BAD_PARAM, name + " " + error);
     film.width = args.integer("width", film.width);
     film.height = args.integer("height", film.height);
     film.samples = args.integer("samples", film.samples);
@@ -75,15 +77,24 @@ Json shot_json(const daifilm::Shot &shot) {
     return out;
 }
 
+Json speech_json(const daifilm::Speech &line) {
+    Json out = Json::object();
+    return out.set("line", line.line).set("by", line.speaker).set("voice", line.voice).set("start", line.start)
+              .set("seconds", line.seconds).set("lang", line.lang).set("text", line.text);
+}
+
 Result film_info(const Args &args) {
     Opened film;
     Result result = open_film(args, &film);
     if (!result.ok) return result;
     Json shots = Json::array();
     for (const daifilm::Shot &shot : film.film.shots) shots.push(shot_json(shot));
+    Json speeches = Json::array();
+    for (const daifilm::Speech &line : film.film.speeches) speeches.push(speech_json(line));
     Json out = Json::object();
     out.set("seconds", film.film.duration()).set("pictures", film.film.pictures()).set("fps", film.film.fps)
-       .set("width", film.film.width).set("height", film.film.height).set("shots", shots);
+       .set("width", film.film.width).set("height", film.film.height).set("shots", shots)
+       .set("speeches", speeches);
     return Result::success(out);
 }
 

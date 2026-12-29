@@ -12,6 +12,7 @@ import wave
 
 from agent_film_direction import direction_checks
 from agent_film_motion import motion_checks
+from agent_film_speech import speech_checks
 from agent_film_titles import title_checks
 from agent_film_video import video_checks as recording_checks
 
@@ -317,6 +318,7 @@ def film_checks(dai, check, tmp, png_samples):
     build(dai, lamps)
     lamp_checks(dai, check, lamps, out, png_samples)
     motion_checks(dai, check, tmp, png_samples)
+    speech_checks(dai, check, tmp, png_samples)
     recording_checks(dai, check, tmp, png_samples)
     title_checks(dai, check, tmp, project, png_samples)
 

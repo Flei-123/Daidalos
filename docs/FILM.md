@@ -91,7 +91,7 @@ Fog in the colour of the sky costs one line in the scene: `air.haze` without col
 **Beats**: `pulse <target> <amount> <times | on <mark> | every=1beat> [decay= attack=]`
 adds to the value and fades away.
 
-**Sound**: `music <file> [at= offset= volume= fade_in= fade_out=]`,
+**Sound**: `music <file> [at= offset= volume= fade_in= fade_out= duck=]`,
 `sound <event> <times | on <mark>> [volume= pitch=]` from the project's sound
 bank (or `bank <file>`).
 
@@ -99,6 +99,8 @@ bank (or `bank <file>`).
 [at= offset= speed= end=hold|loop fps= white= aspect=]`, see below.
 
 **Titles**: `say <start> <end> [options] words`, `style <name> options`, see below.
+
+**Speech**: `say <start> <end> by=<node> voice=<file.wav> words` moves a person's mouth, see "Somebody speaks".
 
 **Footage**: `footage <file|folder> [at= offset= speed= end= fps=]` in a shot, see below.
 
@@ -339,6 +341,37 @@ stands: keys separated by `;`, written like a track's values (`y=0.5;0.45`,
 other, or do not stand whole long enough (a quarter second per word, at least
 0.4 s).
 
+## Somebody speaks
+
+```
+style default lang=de                                   # all lines are German
+music music/room.mp3 duck=0.4
+shot anna - +2bar
+  frame Anna over=Ben size=medium
+  say 0.4 3.6 by=Anna voice=voices/anna_1.wav Hast du das auch gehört?
+  say 4.2 6 by=Ben caption=off Unter dem Boden.         # heard over her shot, no caption
+  say 6 8 voice=voices/narrator_1.wav                   # a voice from nowhere
+```
+
+| Option of `say` | | default |
+|---|---|---|
+| `by=` | the node that speaks: a person of the kit (docs/PEOPLE.md) or any model with the shapes `viseme_*` | nobody |
+| `voice=` | the recording (`.wav`), starts with the line; music steps back to `duck=` (0.4) while it lasts | silent |
+| `volume=` | of the recording | `1` |
+| `lang=` | `de` or `en`: the sounds of the words | `en` |
+| `caption=off` | said without a caption | `on` |
+
+The mouth follows the recording, and with the words beside it exactly. While there is no
+recording yet the words alone move it, so a film can be staged first and spoken later. Lips
+close for m, b and p; a track of your own on `Anna.face.viseme_aa` wins. Look and mood are
+other tracks: `Anna.face.expression`, `.amount`, `.look` (docs/PEOPLE.md).
+
+`film.info` lists the lines with their real length, to cut the shots to them; `film.check`
+reports a voice that outlasts its caption or the film (`voice`).
+
+Voices that sound like people: `tools/make_voice_lines.py cast.json --film <project> <film>`
+designs one per speaker from a description and records every `voice=` that is still missing.
+
 ## Colour and cuts
 
 ```
@@ -423,5 +456,5 @@ shot title - +2bar fade_out=1
   say 0.3 end size=0.12 y=0.5 TITLE
 ```
 
-A dialogue is `over=` in turn, then `size=close toward=` for what matters
+A dialogue is `over=` in turn, then `size=close toward=` for what matters; `say ... by=` moves the lips
 (`examples/film_language/room.film`).

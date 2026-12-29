@@ -34,6 +34,20 @@ struct Music {
     std::string file;               // relative to the project
     double at = 0, offset = 0, fade_in = 0, fade_out = 0;
     float volume = 1;
+    float duck = 0.4f;              // what is left of it while somebody speaks, 0..1
+};
+
+// Words somebody says (say ... by= voice=). Their caption is a title of its own.
+struct Speech {
+    std::string speaker;            // node whose mouth moves, "" = nobody in the picture
+    std::string voice;              // the recording, relative to the project, "" = only the mouth
+    std::string lang = "en";        // de or en: how the words sound
+    std::string text;
+    double start = 0, end = 0;      // film seconds of the caption
+    bool captioned = true;
+    double seconds = 0;             // how long it is really said, known after let_speak()
+    float volume = 1;
+    int line = 0;
 };
 
 // What a recording does when it has run out. UNSAID holds the last picture and
@@ -96,6 +110,7 @@ struct Film : Lane {
     std::vector<Title> titles;
     std::vector<Sound> sounds;
     std::vector<Music> music;
+    std::vector<Speech> speeches;
 
     double duration() const { return shots.empty() ? 0.0 : shots.back().end; }
     // First picture at or after `seconds`: the one rule for which pictures a span

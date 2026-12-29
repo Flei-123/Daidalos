@@ -79,12 +79,13 @@ A node that shows a person has these fields, for `scene.set`, scripts and film t
 | `face.look` | a node's name or `camera`: the eyes go there first, then the head follows |
 | `face.attention` | 0..1, how far it turns there |
 
-Speech is a row of mouths, about one every tenth of a second:
+Speech comes by itself: `say 1 3 by=Anna voice=voices/anna_1.wav Hello there` in a film
+moves her mouth to the words ("Somebody speaks" in docs/FILM.md). By hand it is a row of
+mouths, about one every tenth of a second:
 
 ```
 Anna.face.viseme_PP  0:0 0.1:1 0.2:0
 Anna.face.viseme_aa  0.1:0 0.25:0.9 0.4:0
-Anna.face.amount     0:0 3:1
 ```
 
 A clip may hold a face as well: `{ "face": "jawOpen", "keys": [[0, 0], [0.2, 1]] }` as a

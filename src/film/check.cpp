@@ -23,6 +23,7 @@ const float BURNT_PART = 0.2f;          // part of the pixels at full white
 const float SPIKE = 0.1f;               // a block's brightness up and down again
 const float SPIKE_PART = 0.05f;         // of the blocks
 const float JERK_DEGREES = 2.5f;        // change of turning speed between pictures
+const double CAPTION_SLACK = 0.3;       // seconds a voice may outlast what goes with it
 const int COLUMNS = 16, ROWS = 9;
 
 struct Look {
@@ -182,8 +183,25 @@ void judge_late_sounds(const Film &film, Report &report) {
     }
 }
 
+// What is said has to fit the film and stay as long as its caption does.
+void judge_voices(const Film &film, Report &report) {
+    for (const Speech &line : film.speeches) {
+        const double ends = line.start + line.seconds;
+        char text[160];
+        if (ends > film.duration() + CAPTION_SLACK)
+            std::snprintf(text, sizeof(text), "line %d is still being said when the film ends at %.2f s: it takes until %.2f s",
+                          line.line, film.duration(), ends);
+        else if (line.captioned && ends > line.end + CAPTION_SLACK)
+            std::snprintf(text, sizeof(text), "line %d: the caption goes at %.2f s, the voice at %.2f s", line.line,
+                          line.end, ends);
+        else continue;
+        report.add("voice", film.shots[film.shot_at(line.start)].name, line.start, text);
+    }
+}
+
 bool judge_sound(const Film &film, const std::string &project, Report &report, std::string *error) {
     judge_late_sounds(film, report);
+    judge_voices(film, report);
     Mix mix;
     if (!mix_film(film, project, bank_path(film, project), &mix, error)) return false;
     char text[120];

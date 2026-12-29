@@ -54,6 +54,15 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     return true;
 }
 
+bool can_speak(dai_node node) {
+    dai_node_desc record{};
+    if (!state().doc || dai_doc_get(state().doc, node, &record) != DAI_OK) return false;
+    const dai_model *model = model_of(record);
+    for (uint32_t i = 0; model && i < dai_model_shape_count(model); ++i)
+        if (std::strcmp(dai_model_shape_name(model, i), "viseme_aa") == 0) return true;
+    return false;
+}
+
 bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out) {
     State &g = state();
     dai_node_desc record{};
