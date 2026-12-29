@@ -7,11 +7,11 @@ game.title Whistle Peak
 goal.gate       The park is shut. Somebody must have left a key for the ticket booth.
 goal.lever      Open the gate from inside the booth.
 goal.lost       Main street. The lost property office is open.
-goal.street     The street gate has no handle. Look at the poster beside it.
-goal.organ      Listen to the organ of the carousel.
+goal.street         The street gate has no handle. Look at the poster beside it.
+goal.organ          Listen to the organ of the carousel.
 goal.theatre    Play the organ's tune to the theatre.
 goal.inside     Go inside.
-goal.workshop   Find the key to the costume workshop.
+goal.workshop       Unlock the dressing table and take the workshop key.
 goal.fuse       The fuse must be in the costume workshop.
 goal.out        Take the fuse out through the fire exit.
 goal.generator  Get the generator at the end of the jetty going.
@@ -45,8 +45,8 @@ take.fuse       Take the fuse
 take.pin        Take the enamel pin
 
 locked            Locked
-locked.exit       Not without the fuse
-locked.breaker    Needs a fuse and a running generator
+locked.exit         Not without the fuse and both counterweights
+locked.breaker      Needs a fuse, a running generator and the points set
 locked.ride       No power
 locked.microphone The hook is empty
 
@@ -100,3 +100,40 @@ voice.found.sound     voice_found_en
 end.thanks.sound      end_thanks_en
 end.open.sound        end_open_en
 end.goodNight.sound   end_goodNight_en
+
+goal.handle         The booth's lever has no handle. Someone sat on the bench by the gate to mend it.
+goal.streetEnd      The poster is torn: the end of the tune is missing. Somebody wrapped almonds in it.
+goal.streetPlay     Whistle both halves of the tune at the street gate.
+goal.organWind      The organ is silent. The carousel's switch is on the popcorn stall in the south-west corner.
+goal.organEnd       The organ knows only half. The rest is pinned to the lottery stall.
+goal.drawer         The workshop key is in the locked dressing table. The cloakroom figures kept its key.
+goal.weights        The fire exit is held. Pull both counterweight levers beside the stage.
+goal.plug           The generator has no spark plug. The boat hire kept spares on its table.
+goal.fuel           The generator is dry. The fuel can stayed in the last boat.
+goal.points         Set the points. The lever is in the boat shed at the far end.
+goal.serviceTune    Run. The service gate wants a tune: half is on the sign, half in the pipe room.
+goal.desk           The studio key is locked in a desk. Its key is hidden behind the barrels in the nook.
+use.bench           Search the bench
+use.switch          Switch on the carousel
+use.figures         Search the figures
+use.weight          Pull the counterweight
+use.table           Search the table
+use.boat            Search the boat
+use.points          Set the points
+use.barrel          Search behind the barrels
+use.search          Search
+locked.lever        The handle is missing
+locked.drawer       The drawer is locked
+locked.desk         The desk is locked
+locked.generator    Needs a spark plug and fuel
+part.first          [The first half of a tune]
+part.second         [The second half of a tune]
+sound.weights       [Chains run; something heavy settles]
+sound.points        [The rails clack into place]
+scare.shutter       [Something heavy shifts behind a shutter]
+scare.doors         [A door bangs somewhere in the dark]
+scare.ice           [Something knocks under the ice]
+scare.tunnel        [Metal scrapes along the tunnel]
+note.7              Cloakroom list: the drawer key is with the figures, not in anybody's pocket.
+note.8              Boat hire: the fuel can stays in the last boat. Spare plugs on my table.
+note.9              Night shift: the desk key is behind the barrels, as always.

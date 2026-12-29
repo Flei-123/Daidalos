@@ -19,6 +19,11 @@ story away. Play first, read later.**
 - `greybox.py` knows walls, rooms, doors, lamps and televisions; each `place_*.py` puts
   one scene together from them; `scripts/chapter.js` holds the order of the goals.
   Scripts hold no coordinates.
+- Puzzle parts: `search.js` (a spot on furniture that yields an item), `relay.js` (several
+  switches give one item), `scare.js` (a fright that happens once). Locks, doors, crank and
+  levers take "a+b" where two things are needed. Each scene places its own in `errands()`;
+  `greybox.spot` makes spots without a shape, so the draw budget of the park stays untouched.
+  A new key item also goes into `KEY_THINGS` of `tests/park_check.py`.
 - `soundscape/` ambience, footsteps and music (its own README); `scripts/mood.js` picks them.
 - `dress_*.py` put the models of `examples/models/park_kit` over the shapes: the shapes turn
   invisible and stay what the visitor bumps into. One file per place: road, street, square,

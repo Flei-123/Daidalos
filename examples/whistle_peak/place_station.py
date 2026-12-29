@@ -28,11 +28,21 @@ def build(out):
     dress_tunnel(station, HALF, BEND, HALL_WEST)
     dress_hall(station, HALL_WEST, HALL_EAST, HALL_NORTH, HALL_SOUTH, BEND)
     dress_studio(station, *STUDIO)
+    errands(station)
     station.parade([0, 6.4], 0, wakes="tunnel", speed=2.0, sight=11, hums="true", waits="studio")
     for i, (x, z) in enumerate([(0, -20), (0, -54), (20, -56), (40, -58)]):
         station.mark("Route%d" % i, [x, 0, z])
     station.inhabitants([0, 2], light="window")
     return station
+
+
+def errands(station):
+    """The second half of the service tune, and the key of the desk."""
+    station.spot("ServiceTuneEnd", [-4.6, 1.4, -37.3], "clue.js", size=(0.4, 0.3, 0.1), tune="ll", item="service tune end",
+                 text="@use.look", sound="sign", part="@part.second")
+    station.spot("DeskKey", [16.4, 1.0, BEND + 2 * HALF + 0.9], "search.js", item="desk key", text="@use.barrel")
+    station.note(9, [12.8, 0.82, BEND + 2 * HALF + 4.2])
+    station.scare("NookScare", [15, 1, BEND + 2 * HALF + 2], "+desk key", radius=10, lamp="BendLamp", words="@scare.tunnel")
 
 
 def tunnel(station):
@@ -63,8 +73,9 @@ def tunnel(station):
     station.wall("TuneWall", [8, BEND], [8, BEND + 2 * HALF], HEIGHT, gaps=[(0.8, 1.6)], color=TEAL)
     with station.wearing(station.HIDDEN):
         station.door("TuneGate", [0.15, 2.2, 1.6], [7.75, 1.1, BEND + 1.6], [0, 2.3, 0], DARK, "gate.js", flag="service gate", seconds=0.8)
-        station.thing("ServiceSign", [0.7, 0.5, 0.06], [4.5, 1.6, BEND + 0.2], "clue.js", tune="ss", item="service tune", sound="sign")
-        station.thing("ServiceLock", [0.2, 0.4, 0.4], [7.75, 2.45, BEND + 1.6], "lock.js", tune="ss", knows="service tune",
+        station.thing("ServiceSign", [0.7, 0.5, 0.06], [4.5, 1.6, BEND + 0.2], "clue.js", tune="ss", item="service tune", sound="sign",
+                      part="@part.first")
+        station.thing("ServiceLock", [0.2, 0.4, 0.4], [7.75, 2.45, BEND + 1.6], "lock.js", tune="ssll", knows="service tune+service tune end",
                       flag="service gate", range=7)
     station.room("StaffNook", 11, 18, BEND + 2 * HALF, BEND + 2 * HALF + 5, HEIGHT, north=[(2.4, 1.8)])
     station.hideout("StaffLocker", [17.2, BEND + 2 * HALF + 3.8], [1, 0])
@@ -94,7 +105,8 @@ def hall(station):
     station.room("StaffRoom", HALL_EAST + 0.3, HALL_EAST + 5, -56.4, -50.6, 2.8, west=[(1.9, 2)])
     with station.wearing(station.HIDDEN):
         station.block("StaffDesk", [0.8, 0.8, 2], [HALL_EAST + 4.2, 0.4, -53.4], WOOD)
-    station.thing("StudioKey", [0.12, 0.06, 0.25], [HALL_EAST + 4, 0.84, -53.4], "key.js", KEY, item="studio key")
+    station.thing("StudioKey", [0.12, 0.06, 0.25], [HALL_EAST + 4, 0.84, -53.4], "key.js", KEY, item="studio key", needs="desk key",
+                  locked="@locked.desk")
     station.lamp("StaffLamp", [HALL_EAST + 3, 2.5, -53.4], 3, 6)
 
 

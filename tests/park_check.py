@@ -16,12 +16,15 @@ import test_agent
 from test_agent import DAI, ROOT, check
 
 BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build_film.py")
-LONGEST = 22000                         # ticks; the bot needs about six minutes of play
+LONGEST = 36000                         # ticks; the bot needs about seven and a half minutes of play
 SEEDS = (1, 2, 3)
 AT_ONCE = 4                             # engines playing side by side
 DECISIONS = {"Microphone": "the park opens", "Parade": "the park sleeps"}     # who gets the whistle: what follows
 TONGUES = 0.05                          # metres a snow_drift's tongues are high; sunk deeper, the ruled edge of the way shows
-KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "Whistle", "Poster"], "scenes/theatre.daidalos": ["Fuse"]}
+KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "LeverHandle", "Whistle", "Poster", "StreetTuneEnd", "OrganSwitch", "OrganTuneEnd"],
+              "scenes/theatre.daidalos": ["DrawerKey", "Fuse", "WeightWest", "WeightEast"],
+              "scenes/lake.daidalos": ["SparkPlug", "FuelCan", "Points"],
+              "scenes/station.daidalos": ["ServiceTuneEnd", "DeskKey"]}
 
 
 def build(out):

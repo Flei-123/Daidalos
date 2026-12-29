@@ -24,6 +24,7 @@ def build(out):
     dress_foyer(theatre, WEST, EAST, FOYER)
     dress_hall(theatre, WEST, EAST, STAGE, ROWS)
     dress_backstage(theatre, CORRIDOR, REAR, BACK)
+    errands(theatre)
     theatre.parade([-12.5, -34.5], 180, wakes="+fuse", speed=1.0, sight=9)
     for i, (x, z) in enumerate([(-12.5, -31), (-13.5, -27.6), (-13.5, -10), (-13.4, -1.6), (0, -1.6), (13.4, -1.6),
                                 (13.5, -10), (13.5, -27.6), (0, -27.6)]):
@@ -31,6 +32,17 @@ def build(out):
     theatre.inhabitants([0, 8], light="indoors")
     hall_reverb(theatre)
     return theatre
+
+
+def errands(theatre):
+    """The drawer's key before the workshop's, two counterweights before the way out."""
+    theatre.spot("DrawerKey", [12.2, 1.0, 8.4], "search.js", item="drawer key", text="@use.figures")
+    for name, side, flag in (("WeightWest", -1, "weight west"), ("WeightEast", 1, "weight east")):
+        theatre.thing(name, [0.2, 0.4, 0.2], [side * 10.85, 1.2, -22], "lever.js", flag=flag, text="@use.weight")
+        theatre.dress(name, "park_kit/gate_lever")
+    theatre.mark("ExitRelay", [0, 0, 0], "relay.js{flags=weight west+weight east,item=exit released,found=@sound.weights}")
+    theatre.note(7, [-7, 1.12, 5])
+    theatre.scare("FoyerScare", [8, 1, 7], "+drawer key", radius=12, lamp="FoyerLamp", words="@scare.doors")
 
 
 def hall_reverb(theatre):
@@ -61,7 +73,7 @@ def foyer(theatre):
     theatre.pin(5, [-6, 0.1, 5.9])
     # the fire exit leads down to the lake
     with theatre.wearing(theatre.HIDDEN):
-        theatre.door("FireExit", [0.12, 2.3, 1.6], [EAST - 0.25, 1.15, 4.8], [0, 0, 1.7], TEAL, needs="fuse", locked="@locked.exit",
+        theatre.door("FireExit", [0.12, 2.3, 1.6], [EAST - 0.25, 1.15, 4.8], [0, 0, 1.7], TEAL, needs="fuse+exit released", locked="@locked.exit",
                      hold=0.6)
     theatre.floor("ExitFloor", EAST + 1, EAST + 5, 2, 8)
     theatre.room("ExitWay", EAST + 0.3, EAST + 4, 3.2, 6.6, 2.6, DARK, west=[(0.6, 1.8)])
@@ -108,7 +120,8 @@ def backstage(theatre):
     # dressing room, east: the key
     with theatre.wearing(theatre.HIDDEN):
         theatre.block("DressingTable", [2.6, 0.8, 0.7], [11, 0.4, BACK + 0.8], WOOD)
-    theatre.thing("WorkshopKey", [0.25, 0.06, 0.12], [11, 0.84, BACK + 0.9], "key.js", KEY, item="workshop key")
+    theatre.thing("WorkshopKey", [0.25, 0.06, 0.12], [11, 0.84, BACK + 0.9], "key.js", KEY, item="workshop key",
+                  needs="drawer key", locked="@locked.drawer")
     theatre.lamp("DressingLamp", [11, 2.6, -34], 4, 7)
     theatre.note(4, [12, 0.82, BACK + 0.8])
     theatre.pin(7, [13.8, 0.1, -30.5])

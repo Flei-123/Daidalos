@@ -11,7 +11,7 @@ goal.street     Das Straßentor hat keine Klinke. Sieh dir das Plakat daneben an
 goal.organ      Hör dir die Orgel am Karussell an.
 goal.theatre    Pfeif dem Theater die Melodie der Orgel vor.
 goal.inside     Geh hinein.
-goal.workshop   Finde den Schlüssel zur Kostümwerkstatt.
+goal.workshop       Schließ den Schminktisch auf und nimm den Werkstattschlüssel.
 goal.fuse       Die Sicherung muss in der Kostümwerkstatt sein.
 goal.out        Bring die Sicherung durch den Notausgang hinaus.
 goal.generator  Bring den Generator am Ende des Stegs in Gang.
@@ -45,8 +45,8 @@ take.fuse       Sicherung nehmen
 take.pin        Anstecker nehmen
 
 locked            Abgeschlossen
-locked.exit       Nicht ohne die Sicherung
-locked.breaker    Braucht eine Sicherung und einen laufenden Generator
+locked.exit         Nicht ohne Sicherung und beide Gegengewichte
+locked.breaker      Braucht Sicherung, laufenden Generator und gestellte Weiche
 locked.ride       Kein Strom
 locked.microphone Der Haken ist leer
 
@@ -100,3 +100,40 @@ voice.found.sound     voice_found_de
 end.thanks.sound      end_thanks_de
 end.open.sound        end_open_de
 end.goodNight.sound   end_goodNight_de
+
+goal.handle         Dem Hebel im Kassenhaus fehlt der Griff. Jemand saß zum Reparieren auf der Bank am Tor.
+goal.streetEnd      Das Plakat ist zerrissen: Das Ende der Melodie fehlt. Jemand hat Mandeln darin eingewickelt.
+goal.streetPlay     Pfeif beide Hälften der Melodie am Straßentor.
+goal.organWind      Die Orgel schweigt. Der Schalter des Karussells sitzt am Popcornstand in der Südwestecke.
+goal.organEnd       Die Orgel kennt nur die Hälfte. Der Rest hängt an der Losbude.
+goal.drawer         Der Werkstattschlüssel liegt im verschlossenen Schminktisch. Die Figuren an der Garderobe haben dessen Schlüssel.
+goal.weights        Der Notausgang klemmt. Zieh beide Gegengewichtshebel neben der Bühne.
+goal.plug           Dem Generator fehlt die Zündkerze. Der Bootsverleih hat Ersatz auf seinem Tisch.
+goal.fuel           Der Generator ist leer. Der Kanister ist im letzten Boot geblieben.
+goal.points         Stell die Weiche. Der Hebel ist im hintersten Bootsschuppen.
+goal.serviceTune    Lauf. Das Tor will eine Melodie: eine Hälfte am Schild, die andere im Rohrraum.
+goal.desk           Der Studioschlüssel liegt im verschlossenen Schreibtisch. Dessen Schlüssel steckt hinter den Fässern in der Nische.
+use.bench           Bank absuchen
+use.switch          Karussell einschalten
+use.figures         Figuren absuchen
+use.weight          Gegengewicht ziehen
+use.table           Tisch absuchen
+use.boat            Boot absuchen
+use.points          Weiche stellen
+use.barrel          Hinter den Fässern suchen
+use.search          Absuchen
+locked.lever        Der Griff fehlt
+locked.drawer       Die Schublade ist verschlossen
+locked.desk         Der Schreibtisch ist verschlossen
+locked.generator    Braucht Zündkerze und Treibstoff
+part.first          [Die erste Hälfte einer Melodie]
+part.second         [Die zweite Hälfte einer Melodie]
+sound.weights       [Ketten laufen; etwas Schweres setzt auf]
+sound.points        [Die Schienen rasten klackend ein]
+scare.shutter       [Hinter einem Rollladen rückt etwas Schweres]
+scare.doors         [Irgendwo im Dunkeln knallt eine Tür]
+scare.ice           [Etwas klopft unter dem Eis]
+scare.tunnel        [Metall schabt durch den Tunnel]
+note.7              Garderobenliste: Der Schubladenschlüssel ist bei den Figuren, in niemandes Tasche.
+note.8              Bootsverleih: Der Kanister bleibt im letzten Boot. Ersatzkerzen auf meinem Tisch.
+note.9              Nachtschicht: Der Schreibtischschlüssel ist hinter den Fässern, wie immer.
