@@ -57,6 +57,7 @@ Result playtest(const Args &args) {
 
     Findings findings(setup.out_dir);
     Json runs = Json::array(), warnings = Json::array();
+    daigame::take_chatty_keys();
     for (PlayStyle style : styles) {
         Playthrough run;
         result = play_through(setup, style, findings, &run);
@@ -66,6 +67,8 @@ Result playtest(const Args &args) {
         if (style == PlayStyle::GOAL && !run.knows_goal)
             warnings.push("the game calls no game.player/game.objective, so the bot cannot head for the goal");
     }
+    for (const std::string &key : daigame::take_chatty_keys())
+        warnings.push("store key '" + key + "' is written to the disk many times a second; called 'scene-" + key + "' it stays in memory");
     Json out = Json::object();
     out.set("runs", runs).set("findings", findings.list()).set("count", findings.list().size())
        .set("warnings", warnings);

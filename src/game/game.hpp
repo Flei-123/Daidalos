@@ -185,6 +185,8 @@ bool input_code(const std::string &code, std::string *json, std::string *error);
 std::string state_checksum();
 // Ticks of the whole run; the world's own count starts again in every scene.
 uint64_t run_tick();
+// Keys of the store that behaviours wrote to the disk nearly every tick; asked once, forgotten.
+std::vector<std::string> take_chatty_keys();
 // Scene, seed, script store at the start, every input and the current tick.
 std::string save_state();
 
