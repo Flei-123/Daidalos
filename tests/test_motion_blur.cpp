@@ -1,6 +1,6 @@
 // Daidalos - motion blur (dai_render_motion): what moves is smeared over its way.
 //
-//   DAI_SHADER_DIR=shaders ./build/test_motion
+//   DAI_SHADER_DIR=shaders ./build/test_motion_blur
 //
 //   [1] a turning camera smears what rests as far as it turns
 //   [2] what moves by itself is smeared, and nothing around it

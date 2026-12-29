@@ -464,7 +464,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
     J $CXX $FLAGS $ARCH -Iinclude tests/test_gather.cpp $VKLIBS -o build/test_gather
-    J $CXX $FLAGS $ARCH -Iinclude tests/test_motion.cpp $VKLIBS -o build/test_motion
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_motion_blur.cpp $VKLIBS -o build/test_motion_blur
     J $CXX $FLAGS $ARCH -Iinclude tests/test_weather.cpp $VKLIBS -o build/test_weather
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sky.cpp build/libdaidalos_model.a $VKLIBS -o build/test_sky
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map

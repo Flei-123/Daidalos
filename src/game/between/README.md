@@ -19,4 +19,4 @@ behaviours move, the joints of figures. What knows its own time (water, particle
 weather, tracks of a film) is asked for the moment itself (`since_tick`), and the
 shake of the camera blends its last two ticks. A hit stop has nothing between them.
 
-Tests: `tests/test_between.cpp`, `tests/test_motion.cpp`, in a film `tests/agent_film_motion.py`.
+Tests: `tests/test_between.cpp`, `tests/test_motion_blur.cpp`, in a film `tests/agent_film_motion.py`.
