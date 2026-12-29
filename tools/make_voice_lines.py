@@ -9,8 +9,10 @@ text is kept.
 SPEC: {"voice": "...description...", "reference": "...sentence...", "keys": ["voice.0", ...]}, read
 in every language of the string tables.
 CAST: {"Anna": {"voice": "...", "reference": "..."}, "narrator": {...}}: the names of by=, narrator
-for lines without one. Records what the `say ... voice=` lines of the film name and is not there
-yet (--list only tells which).
+for lines without one. An entry named like a recording without its ending ("anna_2") speaks that
+one instead, for a whispered or shouted line. "lang": "de" says the reference sentence is German,
+which rids a German speaker of an English accent. Records what the `say ... voice=` lines of the
+film name and is not there yet (--list only tells which).
 Needs: pip install qwen-tts faster-whisper soundfile (models are Apache 2.0 and MIT)."""
 import argparse
 import collections
@@ -69,7 +71,8 @@ def film_lines(cast, project, film, only):
         wanted = str(said["line"]) == only if only else not os.path.exists(path)
         if not said["voice"] or not said["text"] or not wanted:
             continue
-        who = said["by"] or "narrator"
+        own = os.path.splitext(os.path.basename(path))[0]
+        who = own if own in cast else said["by"] or "narrator"
         if who not in cast:
             sys.exit("line %d: the cast has no '%s'" % (said["line"], who))
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -121,7 +124,8 @@ class Studio:
         designer = self.load(DESIGN)
         for path, line in missing.items():
             self.torch.manual_seed(0)
-            waves, rate = designer.generate_voice_design(text=line.voice["reference"], language="English",
+            waves, rate = designer.generate_voice_design(text=line.voice["reference"],
+                                                         language=LANGUAGES[line.voice.get("lang", "en")],
                                                          instruct=line.voice["voice"], max_new_tokens=TOKENS)
             self.write(path, waves[0], rate, line.rate)
 
