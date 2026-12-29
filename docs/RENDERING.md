@@ -229,6 +229,13 @@ What to expect:
   beside another part of the pixel, and has its own noise. Their light is added
   up before the glow and the tone mapping, which run once. From four frames on
   there is nothing left for edge smoothing to do, from eight on no multisampling.
+  Together they take twice the samples of a frame alone, not each of them all: shade in
+  corners, light in the air, banks of fog and soft edges of shadows are looked at in a
+  few other places by each (`samples_here` in `shaders/include/frame.glsl`). Reflections
+  too faint to be worth a ray in every frame are sent by some of them for all, and of
+  eight frames every second shows the water what the one before it has mirrored.
+  What is left of the noise lies elsewhere in every picture (`dai_render_noise`), or it
+  would stick to the screen like dirt while the camera moves.
 - Motion blur: `motion_blur=0.5` leaves the shutter open for half of the time from
   one frame to the next, as a film camera does. Each pixel has a way since the last
   frame, from the camera and, for bodies, nodes and bending figures, from their own

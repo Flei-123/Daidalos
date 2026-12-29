@@ -177,8 +177,9 @@ void test_gathered(dai_renderer *r) {
     const Scene empty;
     const Picture before = draw(r, empty);
     const Picture smooth = gathered(r, empty, 64);
-    const double few = difference(gathered(r, empty, 2), smooth), many = difference(gathered(r, empty, 16), smooth);
-    CHECK(many < few * 0.6, "16 frames differ from 64 by %.3f, 2 by %.3f", many, few);
+    // together they take twice the samples of a frame alone, each of them others
+    const double alone = difference(before, smooth), many = difference(gathered(r, empty, 16), smooth);
+    CHECK(many < alone * 0.6, "16 frames differ from 64 by %.3f, one alone by %.3f", many, alone);
     CHECK(before == draw(r, empty), "an ordinary frame looks different after a gathered picture");
 }
 

@@ -30,11 +30,14 @@ struct Reflection {
 // False when no mirrored pass is wanted: quality below HIGH, no water, waves too high
 // for a mirror, or the camera is under the surface.
 bool vk_reflection_camera(const dai_renderer *r, float aspect, Reflection *out);
+// Whether this frame can show what the one before it has mirrored: `camera` becomes the
+// one that looked at that, and no pass is needed.
+bool vk_reflection_again(const dai_renderer *r, Reflection *camera);
 // Where the view lies in the mirrored picture: corner and size, 0..1.
 void vk_reflection_pane(const dai_renderer *r, float *out);
-// Opens the mirrored pass (half resolution, all of it at ULTRA) with its viewport
+// Opens the mirrored pass (half resolution, up to all of it at ULTRA) with its viewport
 // set, and closes it again leaving the result ready to sample.
-bool vk_reflection_begin(dai_renderer *r);
+bool vk_reflection_begin(dai_renderer *r, const Reflection &camera);
 void vk_reflection_end(dai_renderer *r);
 VkImageView vk_reflection_view(const dai_renderer *r);   // null before the first pass
 VkImageView vk_reflection_depth(const dai_renderer *r);

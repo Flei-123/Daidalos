@@ -5,6 +5,9 @@
 #include "rhi_vulkan_water.hpp"
 #include "rhi_vulkan_sea.hpp"
 #include "rhi_vulkan_frame.hpp"
+#include "rhi_vulkan_gather.hpp"
+
+#include <algorithm>
 
 namespace {
 
@@ -68,18 +71,26 @@ void frame_water(Mat4 *proj, const Mat4 &view) {
 struct dai_reflection {
     Image color, color_ms, depth, depth_ms;
     uint32_t width = 0, height = 0;
+    Reflection camera;      // that looked at what is in them
+    bool lasts = false;     // good for the next frame, too
 };
 
 namespace {
 
 // Waves of a sea break the mirrored picture up far more than the ripples of a lake,
 // so a coarser one costs less and looks the same.
-const float SEA_MIRROR_SCALE = 0.35f;
+const float SEA_MIRROR_SCALE = 0.35f, FINE_SEA_MIRROR_SCALE = 0.5f;
+const float LAKE_MIRROR_SCALE = 0.5f, ENOUGH_LINES = 1080.0f;       // more of them are lost in the ripples
+
+const uint32_t MANY_FRAMES = 8;     // of a gathered picture: every second shows what the one before it mirrors
 
 float scale_of(const dai_renderer *r) {
-    if (r->quality >= DAI_QUALITY_ULTRA) return 1.0f;
-    return vk_sea_active(r) ? SEA_MIRROR_SCALE : 0.5f;
+    const bool fine = r->quality >= DAI_QUALITY_ULTRA;
+    if (vk_sea_active(r)) return fine ? FINE_SEA_MIRROR_SCALE : SEA_MIRROR_SCALE;
+    return fine ? std::min(std::max(ENOUGH_LINES / (float)r->height, LAKE_MIRROR_SCALE), 1.0f) : LAKE_MIRROR_SCALE;
 }
+
+bool is_second(const dai_renderer *r) { return r->gather.index % 2 == 1; }
 
 bool make_target(dai_renderer *r, Image *out, VkFormat format, VkSampleCountFlagBits samples, VkImageUsageFlags usage) {
     const bool depth = format == VK_FORMAT_D32_SFLOAT;
@@ -192,9 +203,17 @@ void vk_reflection_pane(const dai_renderer *r, float *out) {
     out[3] = full ? 1.0f : clip[3] / r->height;
 }
 
-bool vk_reflection_begin(dai_renderer *r) {
+bool vk_reflection_again(const dai_renderer *r, Reflection *camera) {
+    if (!vk_gathers(r) || !is_second(r) || !r->reflection || !r->reflection->lasts) return false;
+    *camera = r->reflection->camera;
+    return true;
+}
+
+bool vk_reflection_begin(dai_renderer *r, const Reflection &camera) {
     if (!have_targets(r)) return false;
     dai_reflection *f = r->reflection;
+    f->camera = camera;
+    f->lasts = vk_gathers(r) && r->gather.count >= MANY_FRAMES && !is_second(r);
     open_targets(r, f);
     const VkRenderingAttachmentInfo ca = attachment(f->color, f->color_ms, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                                     VK_RESOLVE_MODE_AVERAGE_BIT);

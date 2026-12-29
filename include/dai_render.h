@@ -919,6 +919,10 @@ DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *
  * 16 frames are a good picture. Stays until changed; count 0 or 1: every frame is a
  * picture. */
 DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
+/* What is left of the noise in soft shadows, dull mirrors and fog lies elsewhere for
+ * another number: a film counts its pictures, or the noise would stick to the screen
+ * like dirt while the camera moves. The same number gives the same picture. Default 0. */
+DAI_API void dai_render_noise(dai_renderer *r, uint32_t number);
 /* Motion blur of the next frame. `earlier` holds the things it is going to draw, in the
  * same order, as they stood in the last one; what bends has its joints of then beside
  * those of now in dai_render_joints(). Without them only the camera moves, whose way the

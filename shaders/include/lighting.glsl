@@ -280,6 +280,7 @@ const int BOUNCES = 2;                  // mirrors in mirrors
 // the ambient light has to do: matt walls and cloth are most of a room, and a
 // graphics card took forty times as long to give them reflections nobody sees.
 const float NOT_WORTH = 0.01, WORTH = 0.02;
+const float CERTAIN = 0.1;              // from here on every frame of a gathered picture sends its own
 const float FARTHEST_SUN_BLOCKER = 1000.0;
 
 // `seen` = by the camera itself: the cascades of the sun's map lie around what it sees.
@@ -353,11 +354,15 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
         if (bounce == 0) sun_visibility = visibility;
         passed *= reflected_share(f0, s.roughness, ndv) * (s.occlusion * gloss_left(s) * (LIVING ? gleam_left(s.living, ndv) : 1.0));
 
-        float traced = RAYS && bounce < BOUNCES ? F.rays.x : 0.0;
-        traced *= smoothstep(NOT_WORTH, WORTH, max(max(passed.r, passed.g), passed.b) * (1.0 - s.roughness));
+        float worth = max(max(passed.r, passed.g), passed.b) * (1.0 - s.roughness);
+        float traced = RAYS && bounce < BOUNCES ? F.rays.x * smoothstep(NOT_WORTH, WORTH, worth) : 0.0;
         if (traced < 1.0) color += passed * (1.0 - traced) * surroundings(s, reflect(-V, s.normal), ambient);
         if (!RAYS || traced <= 0.0) return color;
         passed *= traced;
+        float frames = floor(1.0 / F.shutter.w + 0.5);
+        float senders = clamp(ceil(worth / CERTAIN * frames), min(SAMPLES_TOGETHER, frames), frames);
+        if (!sends_for_all(senders, frames, bounce * RAY_USES + RAY_USES - 1)) return color;
+        passed *= frames / senders;
 
         vec3 dir = glossy_direction(s.normal, V, s.roughness, ray_random(bounce * RAY_USES));
         vec3 from = ray_start(s.world, s.normal);
@@ -382,7 +387,10 @@ vec3 light_along_ray(Surface s, out float sun_visibility) {
 vec3 light_surface(Surface s, out float sun_visibility) {
     if (!RAYS) return light_along_ray(s, sun_visibility);
     vec3 sum = vec3(0.0);
-    for (ray_turn = 0; ray_turn < int(F.rays.w); ++ray_turn) sum += light_along_ray(s, sun_visibility);
+    for (float i = 0.0; i < F.rays.w; ++i) {
+        ray_number = F.quality.w * F.rays.w + i;
+        sum += light_along_ray(s, sun_visibility);
+    }
     return sum / F.rays.w;
 }
 

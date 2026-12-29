@@ -112,6 +112,10 @@ void vk_gather_camera(const dai_renderer *r, Viewpoint *camera) {
     vk_shift_picture(r, pixels, &camera->proj);
 }
 
+float vk_gather_share(const dai_renderer *r) {
+    return vk_gathers(r) ? 1.0f / (float)r->gather.count : 1.0f;
+}
+
 float vk_gather_blur_share(const dai_renderer *r) {
     return vk_gathers(r) ? std::min(1.0f, OVERLAP / sqrtf((float)r->gather.count)) : 1.0f;
 }

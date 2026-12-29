@@ -2,7 +2,7 @@
 // camera (light_shafts.frag), or the water that mirrors it (water.frag). Needs
 // include/lighting.glsl first. What the air takes away is in fog.glsl.
 
-const int SUN_STEPS = 20, LAMP_STEPS = 6;     // LAMP_STEPS: for who looks straight at it
+const int SUN_STEPS = 20, LAMP_STEPS = 6;     // LAMP_STEPS: for who looks straight at it; both of a frame alone
 const float SUN_REACH = 60.0;               // metres; the widest shadow map ends about there
 const float FORWARD = 0.55;                 // droplets mostly throw light onwards
 
@@ -34,8 +34,9 @@ float sun_reaches(vec3 at) {
 
 vec3 sun_shafts(vec3 from, vec3 dir, float metres, float noise) {
     if (F.sun_dir.w <= 0.0) return vec3(0.0);
-    float reach = min(metres, SUN_REACH), stride = reach / float(SUN_STEPS), sum = 0.0;
-    for (int i = 0; i < SUN_STEPS; ++i) {
+    int steps = samples_here(SUN_STEPS, 4);
+    float reach = min(metres, SUN_REACH), stride = reach / float(steps), sum = 0.0;
+    for (int i = 0; i < steps; ++i) {
         float t = (float(i) + noise) * stride;
         vec3 at = from + dir * t;
         sum += droplets(at) * clear_way(from, dir, t) * sun_reaches(at);
@@ -79,9 +80,9 @@ vec3 lamp_shaft(Light lg, vec3 from, vec3 dir, float metres, float noise, int st
 // All directions together share what a droplet throws; light is kept over pi.
 const float SHARE_OF_ALL_DIRECTIONS = 0.25;
 
-vec3 lamps_in_air(vec3 from, vec3 dir, float metres, float noise, int steps) {
+vec3 lamps_in_air(vec3 from, vec3 dir, float metres, float noise, int alone) {
     vec3 light = vec3(0.0);
-    int lamps = int(F.cascade_split.w + 0.5);
+    int lamps = int(F.cascade_split.w + 0.5), steps = samples_here(alone, 2);
     for (int i = 0; i < lamps; ++i) light += lamp_shaft(gLights.items[i], from, dir, metres, noise, steps);
     return light * SHARE_OF_ALL_DIRECTIONS;
 }

@@ -37,7 +37,7 @@ float area_shadow_map(Light lg, AreaLamp area, vec3 world, vec3 N, float turn) {
 
     float blockers = 0.0, sum = 0.0;
     vec2 search = lamp * (1.0 / NEAREST_BLOCKER - 1.0) / deep;
-    for (int i = 0; i < BLOCKER_TAPS; ++i) {
+    for (int i = 0; i < BLOCKER_TAPS; ++i) {        // all of them in every frame: what it misses casts no shadow
         vec2 at = clamp(place.xy + spread(i, turn) * search, 0.0, 0.9999);
         float there = metres_in_front(texelFetch(uLampDepth, ivec3(ivec2(at * size), map), 0).r, lg.range);
         if (there < surface_metres(normal, plane, at, tangents, lg.range) - slack) { sum += there; blockers += 1.0; }
@@ -45,10 +45,11 @@ float area_shadow_map(Light lg, AreaLamp area, vec3 world, vec3 N, float turn) {
     float blocker = blockers > 0.0 ? sum / blockers : deep;
     vec2 edge = max(lamp * (1.0 / max(blocker, MAP_NEAR) - 1.0 / deep), vec2(1.5 / size));
     float lit = 0.0;
-    for (int i = 0; i < EDGE_TAPS; ++i) {
+    int taps = samples_here(EDGE_TAPS, 4);
+    for (int i = 0; i < taps; ++i) {
         vec2 at = place.xy + spread(i, turn) * edge;
         float surface = surface_metres(normal, plane, at, tangents, lg.range) - slack;
         lit += texture(uLampShadow, vec4(at, float(map), map_depth(max(surface, MAP_NEAR), lg.range)));
     }
-    return lit / float(EDGE_TAPS);
+    return lit / float(taps);
 }

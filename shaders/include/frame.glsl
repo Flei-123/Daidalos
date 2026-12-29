@@ -57,7 +57,15 @@ layout(set = 0, binding = 0) uniform Frame {
     mat4 seen_earlier;        // a streak of rain ago
     vec4 shutter;             // for what is drawn smeared: 1 / seconds since x = seen_before, z = seen_earlier;
                               // y = seconds it is open, 0 = drawn as at one moment
+                              // w = the part of its picture that this frame is: 1 alone, 1 / frames when gathered
 } F;
+
+// The frames of a gathered picture take that many times the samples of one alone, together:
+// with F.quality.w in their noise the others look at what lies between.
+const float SAMPLES_TOGETHER = 2.0;
+int samples_here(int alone, int least) {
+    return max(int(ceil(float(alone) * min(SAMPLES_TOGETHER * F.shutter.w, 1.0))), least);
+}
 
 // Every depth only pass has a number: the sun's cascades first, then the lamps,
 // then what is open to the rain.

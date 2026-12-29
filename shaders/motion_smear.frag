@@ -19,7 +19,8 @@ layout(push_constant) uniform Push {
 
 layout(location = 0) out vec4 outColor;
 
-const int TAPS = 12;
+const int TAPS = 12;             // of a frame alone
+const float TAP_APART = 4.0;    // pixels between two of them, where that needs fewer
 const float APART = 0.05;       // of its distance something has to be nearer to lie wholly before the other
 
 // Along the view. An orthographic one has no eye to measure from: there it is only an order.
@@ -51,10 +52,11 @@ void main() {
     float here = distance_at(centre), reach = length(way) * 0.5;
     // two things may cross: half of the looks go along the pixel's own way
     vec2 other = reach > 0.5 ? way : longest;
+    int taps = clamp(2 * int(ceil(length(longest) / (2.0 * TAP_APART))), samples_here(TAPS, 4), TAPS);
     vec3 sum = vec3(0.0);
     float weights = 0.0;
-    for (int i = 0; i < TAPS; ++i) {
-        vec2 aside = ((i & 1) == 0 ? longest : other) * ((float(i) + noise) / float(TAPS) - 0.5);
+    for (int i = 0; i < taps; ++i) {
+        vec2 aside = ((i & 1) == 0 ? longest : other) * ((float(i) + noise) / float(taps) - 0.5);
         ivec2 pixel = inside(centre + ivec2(round(aside)));
         // What lies before this pixel covers it as far as it moves itself; what lies behind
         // shows as far as this one moves out of its way.
@@ -63,5 +65,5 @@ void main() {
         sum += texelFetch(uScene, pixel, 0).rgb * weight;
         weights += weight;
     }
-    outColor.rgb = (sum + own * (float(TAPS) - weights)) / float(TAPS);
+    outColor.rgb = (sum + own * (float(taps) - weights)) / float(taps);
 }

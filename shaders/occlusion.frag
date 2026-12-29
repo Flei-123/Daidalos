@@ -48,12 +48,13 @@ vec3 normal_at(ivec2 pixel, vec3 at) {
 }
 
 float hemisphere_occlusion(vec3 at, vec3 N, float radius, float noise) {
-    const int SAMPLES = 12;
+    int samples = samples_here(12, 4);
+    float shift = fract(0.5 + F.quality.w * 0.7548776662);
     vec3 T = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
     vec3 B = cross(N, T);
     float occluded = 0.0;
-    for (int i = 0; i < SAMPLES; ++i) {
-        float part = (float(i) + 0.5) / float(SAMPLES);
+    for (int i = 0; i < samples; ++i) {
+        float part = (float(i) + shift) / float(samples);
         float angle = (noise + float(i) * 0.61803399) * 2.0 * PI;
         // cosine distributed direction, samples denser near the surface
         float sine = sqrt(part);
@@ -69,7 +70,7 @@ float hemisphere_occlusion(vec3 at, vec3 N, float radius, float noise) {
         if (dot(blocker, N) < 0.02 * radius) continue;
         occluded += smoothstep(2.0, 1.0, length(blocker) / radius);
     }
-    return occluded / float(SAMPLES);
+    return occluded / float(samples);
 }
 
 // Cosine of the highest horizon along one screen direction.
@@ -91,14 +92,14 @@ float horizon(vec2 origin, vec3 at, vec3 V, vec2 step_pixels, float lowest, floa
 }
 
 float horizon_visibility(vec2 origin, vec3 at, vec3 N, float radius, float noise) {
-    const int SLICES = 4;
+    int slices = samples_here(4, 2);        // two across each other: one alone favours some directions
     vec3 V = view_direction(origin, P.view);
     vec4 edge = F.viewproj * vec4(at + F.cam_right.xyz * radius, 1.0);
     float reach = length(pixel_of_ndc(edge.xy / edge.w, P.view) - origin);
     reach = min(reach, P.view.w * 0.25);
     float visible = 0.0, open = 0.0;
-    for (int i = 0; i < SLICES; ++i) {
-        float phi = (float(i) + noise) * PI / float(SLICES);
+    for (int i = 0; i < slices; ++i) {
+        float phi = (float(i) + noise) * PI / float(slices);
         vec2 dir = vec2(cos(phi), sin(phi));
         // screen y points down, the camera's up vector does not
         vec3 along = F.cam_right.xyz * dir.x - F.cam_up.xyz * dir.y;
@@ -128,8 +129,8 @@ void main() {
     vec3 N = normal_at(pixel, at);
     vec2 origin = vec2(pixel) + 0.5;
     if (dot(N, view_direction(origin, P.view)) < 0.0) N = -N;
-    // a 4x4 pattern, exactly what noise_blur.frag averages away
-    float noise = interleaved_noise(mod(floor(gl_FragCoord.xy), 4.0));
+    // a 4x4 pattern, exactly what noise_blur.frag averages away, and another one in the next picture
+    float noise = fract(interleaved_noise(mod(floor(gl_FragCoord.xy), 4.0)) + F.quality.w * 0.61803399);
     // lifted off the surface, or depth precision shades distant flat walls
     vec3 lifted = at + N * length(F.cam_pos.xyz - at) * 0.001;
     float visible = P.settings.y > 0.5 ? horizon_visibility(origin, lifted, N, P.settings.x, noise)

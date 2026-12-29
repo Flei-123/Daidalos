@@ -119,6 +119,7 @@ void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t cast
     Viewpoint camera = vk_viewpoint(r, aspect);
     u.reproject = vk_antialias_camera(r, camera.view, &camera.proj);
     u.quality[3] = vk_antialias_noise(r);
+    u.shutter[3] = vk_gather_share(r);
     set_camera_fields(&u, camera.view, mat_mul(camera.proj, camera.view), camera.eye);
     std::memcpy(r->frame->ubo.mapped, &u, sizeof(u));
     if (mirror) {
