@@ -17,6 +17,7 @@
 #include "rhi_vulkan_side_view.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_water.hpp"
+#include "rhi_vulkan_underwater.hpp"
 #include "dai_meshgen.hpp"
 
 #include <algorithm>
@@ -323,6 +324,7 @@ void dai_render_destroy(dai_renderer *r) {
                                   &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         vk_display_destroy(r);
         vk_water_destroy(r);
+        vk_underwater_destroy(r);
         vk_weather_destroy(r);
         vk_particles_destroy(r);
         vk_side_view_destroy(r);

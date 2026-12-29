@@ -9,6 +9,7 @@ namespace {
 
 void apply_models() {
     State &g = state();
+    prewarm_part_assets();
     apply_materials(g.sync_changed);
     apply_baked_light(g.sync_changed);      // after the materials: they build the blockout meshes
     g.sync_changed = false;

@@ -1,7 +1,9 @@
 // The C API: which bodies of a world are ground, which are in the way, and when
 // the bake is out of date.
 #include "nav_grid.hpp"
+#include "nav_links.hpp"
 #include "nav_search.hpp"
+#include "nav_world.hpp"
 
 #include "dai_vecmath.hpp"
 #include "dai_world.hpp"
@@ -12,18 +14,24 @@
 
 using dainav::NO_NODE;
 
-struct dai_nav {
-    dai_world *world = nullptr;
-    dai_nav_settings settings{};
-    std::map<dai_body, dai_nav_role> roles;
-    dainav::Grid grid;
-    std::vector<uint8_t> blocked;           // per node
-    dainav::SearchMemory memory;
-    std::vector<uint8_t> out_of_reach;      // of the last start dai_nav_reach was asked for
-    uint64_t ground_key = 0, obstacle_key = 0;
-    uint32_t builds = 0;
-    float build_ms = 0;
-};
+namespace dainav {
+
+dai_vec3 shape_origin(const dai::BodySlot &b) {
+    if (b.desc.shape != DAI_SHAPE_COMPOUND) return b.cur_pos;
+    // The backend reports a compound's centre of mass; its parts are placed
+    // relative to the origin it was described with.
+    const dai_vec3 to_centre = daimath::rotate(
+        daimath::conjugate(b.desc.rotation), { b.spawn_pos.x - b.desc.position.x,
+        b.spawn_pos.y - b.desc.position.y, b.spawn_pos.z - b.desc.position.z });
+    const dai_vec3 now = daimath::rotate(b.cur_rot, to_centre);
+    return { b.cur_pos.x - now.x, b.cur_pos.y - now.y, b.cur_pos.z - now.z };
+}
+
+void append_body(const dai::BodySlot &b, dai_vec3 origin, dai_quat rotation, std::vector<Solid> *out) {
+    append_solids(b.desc, b.parts.data(), (uint32_t)b.parts.size(), origin, rotation, out);
+}
+
+}  // namespace dainav
 
 namespace {
 
@@ -64,17 +72,7 @@ uint64_t pose_key(const dai_nav &nav, Use use) {
 std::vector<dainav::Solid> solids_of(const dai_nav &nav, Use use) {
     std::vector<dainav::Solid> solids;
     each_body(nav, use, [&](const dai::BodySlot &b) {
-        dai_vec3 origin = b.cur_pos;
-        if (b.desc.shape == DAI_SHAPE_COMPOUND) {
-            // The backend reports a compound's centre of mass; its parts are
-            // placed relative to the origin it was described with.
-            const dai_vec3 to_centre = daimath::rotate(
-                daimath::conjugate(b.desc.rotation), { b.spawn_pos.x - b.desc.position.x,
-                b.spawn_pos.y - b.desc.position.y, b.spawn_pos.z - b.desc.position.z });
-            const dai_vec3 now = daimath::rotate(b.cur_rot, to_centre);
-            origin = { origin.x - now.x, origin.y - now.y, origin.z - now.z };
-        }
-        dainav::append_solids(b.desc, b.parts.data(), (uint32_t)b.parts.size(), origin, b.cur_rot, &solids);
+        dainav::append_body(b, dainav::shape_origin(b), b.cur_rot, &solids);
     });
     return solids;
 }
@@ -181,8 +179,12 @@ void dai_nav_set_role(dai_nav *nav, dai_body body, dai_nav_role role) {
     else nav->roles[body] = role;
 }
 
-dai_nav_result dai_nav_path(dai_nav *nav, dai_vec3 from, dai_vec3 to, dai_vec3 *points, uint32_t max,
-                            uint32_t *count) {
+void dai_nav_set_links(dai_nav *nav, const dai_nav_link *links, uint32_t count) {
+    if (nav) nav->links.assign(links, links + (links ? count : 0));
+}
+
+dai_nav_result dai_nav_route(dai_nav *nav, dai_vec3 from, dai_vec3 to, const dai_nav_agent *agent,
+                             dai_nav_step *steps, uint32_t max, uint32_t *count) {
     if (count) *count = 0;
     if (!nav) return DAI_NAV_NONE;
     refresh(nav);
@@ -195,25 +197,24 @@ dai_nav_result dai_nav_path(dai_nav *nav, dai_vec3 from, dai_vec3 to, dai_vec3 *
         towards = dainav::nearest_node(nav->grid, nullptr, to, 1e9f, 16.0f);
         if (towards == NO_NODE) towards = start;
     }
-    const dainav::Route route = dainav::find_route(nav->grid, nav->blocked, start, towards, &nav->memory);
-    const std::vector<int> corners = dainav::straighten(nav->grid, nav->blocked, route.nodes);
+    const dainav::Edges edges = dainav::link_edges(*nav, agent);
+    const dainav::Route route = dainav::find_route(nav->grid, nav->blocked, start, towards, &nav->memory, &edges);
     const bool complete = route.complete && goal != NO_NODE;
-    std::vector<dai_vec3> way;
-    for (size_t i = 1; i < corners.size(); ++i) way.push_back(nav->grid.point(corners[i]));
-    if (complete) {
-        const dai_vec3 end = nav->grid.point(goal);
-        const float cell = nav->grid.frame.cell;
-        // The goal itself where its own cell was reached, not the cell's centre.
-        if (std::abs(to.x - end.x) <= cell && std::abs(to.z - end.z) <= cell) {
-            if (!way.empty()) way.pop_back();
-            way.push_back({ to.x, end.y, to.z });
-        } else if (way.empty()) {
-            way.push_back(end);
-        }
-    }
-    for (uint32_t i = 0; points && i < max && i < way.size(); ++i) points[i] = way[i];
+    std::vector<dai_nav_step> way = dainav::steps_of(*nav, route);
+    if (complete) dainav::end_at(nav->grid, goal, to, &way);
+    for (uint32_t i = 0; steps && i < max && i < way.size(); ++i) steps[i] = way[i];
     if (count) *count = (uint32_t)way.size();
     return complete ? DAI_NAV_COMPLETE : DAI_NAV_PARTIAL;
+}
+
+dai_nav_result dai_nav_path(dai_nav *nav, dai_vec3 from, dai_vec3 to, dai_vec3 *points, uint32_t max,
+                            uint32_t *count) {
+    std::vector<dai_nav_step> steps(points ? max : 0);
+    uint32_t n = 0;
+    const dai_nav_result result = dai_nav_route(nav, from, to, nullptr, steps.data(), (uint32_t)steps.size(), &n);
+    for (uint32_t i = 0; points && i < max && i < n; ++i) points[i] = steps[i].point;
+    if (count) *count = n;
+    return result;
 }
 
 int dai_nav_nearest(dai_nav *nav, dai_vec3 p, dai_vec3 *out) {

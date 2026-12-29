@@ -72,7 +72,14 @@ struct dai_reflection {
 
 namespace {
 
-float scale_of(const dai_renderer *r) { return r->quality >= DAI_QUALITY_ULTRA ? 1.0f : 0.5f; }
+// Waves of a sea break the mirrored picture up far more than the ripples of a lake,
+// so a coarser one costs less and looks the same.
+const float SEA_MIRROR_SCALE = 0.35f;
+
+float scale_of(const dai_renderer *r) {
+    if (r->quality >= DAI_QUALITY_ULTRA) return 1.0f;
+    return vk_sea_active(r) ? SEA_MIRROR_SCALE : 0.5f;
+}
 
 bool make_target(dai_renderer *r, Image *out, VkFormat format, VkSampleCountFlagBits samples, VkImageUsageFlags usage) {
     const bool depth = format == VK_FORMAT_D32_SFLOAT;

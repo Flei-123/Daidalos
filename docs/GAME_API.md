@@ -47,10 +47,12 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 |---|---|
 | `kit.walk(self, {speed, jump, facing, run, sneak, steps})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
 | `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}`. A body for mirrors and shadows: docs/MIRRORS.md |
+| `kit.walk`/`kit.firstPerson` in deep water | they swim and dive by themselves; `dive: {air, breath}`, `kit.breath(self)`; `water.depth/room/opening`, `kit.leak` (docs/DIVING.md) |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
+| `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.cruise`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
 | `kit.clip(node, name, {once, speed})` | plays a clip of its model; another name starts that one. True when a `once` clip has ended |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | a list to choose from with keys, pad or mouse, returns the chosen item |
@@ -232,6 +234,11 @@ kit.tuneLock(self, { tune: "sls", needs: ["whistle", "gate tune"], flag: "gate" 
 | `kit.caption(text, {seconds, at, range})`, `kit.captions(self)` | words for what can be heard, `"@key"` for the project's language; the second one, on the player, draws them |
 | `kit.goal(node, text)` | the one thing to do now, for the player as words and for the bot as objective |
 | `kit.checkpoint(self, player, radius)`, `kit.retry()` | an empty node to pass; back to the last one. What was found, opened and learnt stays |
+
+## Parts of a world
+
+`kit.parts.load(name)` / `unload` / `auto` / `state` / `ready`, and `kit.lift` floors with
+`part`: scene files that load while the game runs ([STREAMING.md](STREAMING.md)).
 
 ## Changing scenes
 

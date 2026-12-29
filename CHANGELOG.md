@@ -5,6 +5,10 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- Figures: ladders, vents, leaps, edges, stairs and powered lifts as ways for walkers, paths on
+  moving floors, feet planted on the ground (crawlers on their arms), heads that look and hands
+  that grip (`docs/FIGURES.md`). Blocks for leap-and-cling fights, hit zones, guns, big swimmers
+  and a director that paces the scares.
 - Glass bends light, swallows it by its thickness and blurs it when rough; cracks and running drops
   per node (`docs/GLASS.md`). Black behind clear glass stays black.
 - Slime that creeps up a pipe, fills a tank or runs down a wall, driven by a pump in a script

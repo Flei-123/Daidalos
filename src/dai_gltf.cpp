@@ -11,6 +11,7 @@ struct RawNode {
     float r[4] = { 0, 0, 0, 1 };
     float s[3] = { 1, 1, 1 };
     int mesh = -1, skin = -1;
+    std::string name;
     std::vector<int> children;
     bool has_matrix = false;
     M4 matrix{};
@@ -352,6 +353,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
         for (size_t i = 0; i < nlist->size(); ++i) {
             const Value *n = nlist->at(i);
             RawNode &rn = model->raw[i];
+            rn.name = n->str_at("name", "");
             rn.mesh = n->int_at("mesh", -1);
             rn.skin = n->int_at("skin", -1);
             if (const Value *m = n->get("matrix")) {
@@ -658,6 +660,17 @@ int dai_model_animation_channel_at(const dai_model *m, uint32_t animation,
 
 uint32_t dai_model_hierarchy_count(const dai_model *m) { return m ? (uint32_t)m->raw.size() : 0; }
 
+int dai_model_hierarchy_node(const dai_model *m, uint32_t index, const char **name, int32_t *parent) {
+    if (!m || index >= m->raw.size()) return 0;
+    if (name) *name = m->raw[index].name.c_str();
+    if (!parent) return 1;
+    *parent = -1;
+    for (size_t i = 0; i < m->raw.size(); ++i)
+        for (int child : m->raw[i].children)
+            if (child == (int)index) *parent = (int32_t)i;
+    return 1;
+}
+
 uint32_t dai_model_rest_pose(const dai_model *m, float *trs, uint32_t max_nodes) {
     if (!m) return 0;
     const uint32_t n = (uint32_t)m->raw.size();
@@ -813,6 +826,23 @@ uint32_t dai_model_pose_blend(dai_model *m, int anim_a, float time_a,
         blend_nodes(a, b, weight > 1.0f ? 1.0f : weight);
     }
     return finish_pose(m, a, joints, max_joints);
+}
+
+uint32_t dai_model_sample(dai_model *m, int animation, float time, float *trs, uint32_t max_nodes) {
+    if (!m || !trs) return 0;
+    std::vector<RawNode> posed = m->raw;
+    apply_clip(m, posed, animation, time);
+    for (size_t i = 0; i < posed.size() && i < max_nodes; ++i) {
+        const RawNode &n = posed[i];
+        float *o = trs + i * 10;
+        dai_vec3 t{ n.t[0], n.t[1], n.t[2] }, sc{ n.s[0], n.s[1], n.s[2] };
+        dai_quat q{ n.r[0], n.r[1], n.r[2], n.r[3] };
+        if (n.has_matrix) m4_decompose(n.matrix, &t, &q, &sc);
+        o[0] = t.x; o[1] = t.y; o[2] = t.z;
+        o[3] = q.x; o[4] = q.y; o[5] = q.z; o[6] = q.w;
+        o[7] = sc.x; o[8] = sc.y; o[9] = sc.z;
+    }
+    return (uint32_t)posed.size();
 }
 
 uint32_t dai_model_pose(dai_model *m, int animation, float time, float *joints, uint32_t max_joints) {

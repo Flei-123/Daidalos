@@ -6,6 +6,8 @@
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_sea.hpp"
 #include "rhi_vulkan_terrain.hpp"
+#include "rhi_vulkan_underwater.hpp"
+#include "dai_underwater.h"
 #include "dai_terrain_lod.hpp"
 
 namespace {
@@ -28,6 +30,8 @@ struct WaterUBO {
     float waves[4];
     float drift[4];
     SeaValues sea;
+    float room_count[4];  // the open water ends at rooms, see include/water_rooms.glsl
+    float room_lo[DAI_WATER_ROOMS][4], room_hi[DAI_WATER_ROOMS][4];
 };
 const uint32_t kPictures = 8;           // bindings of the set, one of them the block above
 const uint32_t kBlock = 4;
@@ -217,6 +221,7 @@ void vk_water_prepare(dai_renderer *r, const Reflection *mirror) {
     WaterUBO u = water_values(r->water_desc, t);
     mirror_values(r, mirror, &u);
     vk_sea_values(r, &u.sea);
+    u.room_count[0] = (float)vk_underwater_rooms(r, u.room_lo, u.room_hi);
     std::memcpy(r->water->ubo[r->slot].mapped, &u, sizeof(u));
     write_set(r, r->water, t);
 }

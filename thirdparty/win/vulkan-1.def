@@ -19,6 +19,7 @@ vkCmdBindIndexBuffer
 vkCmdBindPipeline
 vkCmdBindVertexBuffers
 vkCmdBlitImage
+vkCmdClearColorImage
 vkCmdCopyBuffer
 vkCmdCopyBufferToImage
 vkCmdCopyImage

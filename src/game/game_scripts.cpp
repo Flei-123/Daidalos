@@ -1,4 +1,5 @@
 // Behaviours: one QuickJS context per script entry of a node.
+#include <algorithm>
 #include "game_state.hpp"
 #include "game_ui.hpp"
 #include "script_params.hpp"
@@ -170,6 +171,23 @@ void start_scripts() {
         for (const std::string &entry : split_entries(r.script)) start_one(node, entry);
     }
     log("scripts: %u running", (unsigned)g.scripts.size());
+}
+
+void start_node_scripts(const std::vector<dai_node> &nodes) {
+    State &g = state();
+    for (dai_node node : nodes) {
+        dai_node_desc r{};
+        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.script[0]) continue;
+        for (const std::string &entry : split_entries(r.script)) start_one(node, entry);
+    }
+}
+
+void stop_node_scripts(const std::set<dai_node> &nodes) {
+    State &g = state();
+    const auto gone = std::stable_partition(g.scripts.begin(), g.scripts.end(),
+                                            [&](const RunningScript &r) { return !nodes.count(r.node); });
+    for (auto it = gone; it != g.scripts.end(); ++it) dai_script_destroy(it->script);
+    g.scripts.erase(gone, g.scripts.end());
 }
 
 void run_scripts(double dt, const char *hook) {

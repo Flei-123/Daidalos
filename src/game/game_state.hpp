@@ -5,6 +5,7 @@
 #include "between/between_ticks.hpp"
 #include "between/last_frame.hpp"
 #include "ride/ride.hpp"
+#include "figure/figure.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
 #include "glow_plate.hpp"
@@ -14,6 +15,8 @@
 #include "light/baked_light.hpp"
 #include "dai_particles.h"
 #include "power/game_power.hpp"
+#include "flood/game_flood.hpp"
+#include "parts/parts.hpp"
 #include "game_cutscene.hpp"
 #include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
@@ -132,8 +135,11 @@ struct LightCache {
 // The .light file next to the scene, see game_baked_light.cpp.
 struct WornLight {
     std::string path;                   // of the file it was looked for in, read once
-    dailight::BakedLight light;         // without its pictures once they are on the GPU
+    dailight::BakedLight own;           // of the scene itself; kept whole while it has parts
+    dailight::BakedLight light;         // what is on: without its pictures once they are on the GPU
     std::vector<dai_mesh> meshes;       // per BakedLight::meshes, 0 = not made yet
+    bool parts_changed = false;         // a part with its own light came or went
+    bool just_put_on = false;           // in this picture: an upload, keep other big work away
 };
 
 // One part of a glowing model, see game_glow.cpp.
@@ -188,6 +194,7 @@ struct WornScreen {
 // Whether the pictures for smooth surfaces are taken, see game_reflections.cpp.
 struct Reflections {
     std::string scene;                  // they were taken for
+    bool boxes_changed = false;         // a part brought or took some
 };
 
 struct Shake {
@@ -212,6 +219,7 @@ struct WornSwarm {
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
     dairide::State ride;       // who stands on which moving floor
+    Figures figures;           // kit.figure, see figure/
     std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
@@ -235,9 +243,11 @@ struct Run {
     std::map<dai_node, WornSwarm> swarms;
     SoundScene sounds;
     PowerRun power;
+    FloodRun flood;
     EyesRun eyes;
     CutsceneRun cutscene;
     LaidDecals decals;          // by behaviours
+    PartsRun parts;             // scene files loaded on top of this one
 };
 
 struct Feel {
@@ -333,11 +343,13 @@ std::string join_rel(const std::string &base, const std::string &rel);
 std::vector<dai_node> all_nodes(const dai_doc *doc);
 
 bool load_scene(dai_doc *doc, const std::string &vpath, std::string *error);
-void fix_blockout_extents();
+void fix_blockout_extents(dai_doc *doc);
 
 uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *user);
 std::vector<dai_render_part> model_parts(const char *asset);
 void release_assets();
+bool prewarm_asset(const char *asset);     // loads its model if it is not there; true if it did
+void rebuild_reverb_zones();
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
 void live_set_transform(dai_node node, const dai_vec3 *pos, const dai_quat *rot);
@@ -353,6 +365,7 @@ float ride_take_turn(dai_node n);       // yaw the floor turned it since last as
 
 void bodies_under(dai_node node, std::vector<dai_body> *out);
 void release_navigation();
+dai_model *node_model(dai_node node);    // of its asset, null without a renderer
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();
@@ -418,6 +431,8 @@ void start_scene_audio();               // "play on start" sources
 void silence_audio();                   // the run ends, the bank stays
 
 void start_scripts();
+void start_node_scripts(const std::vector<dai_node> &nodes);
+void stop_node_scripts(const std::set<dai_node> &nodes);
 void run_scripts(double dt, const char *hook);     // frame(), or paused() during a pause
 void stop_scripts();
 void record_script_error(const std::string &script, const char *phase,

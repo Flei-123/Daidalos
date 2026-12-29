@@ -117,6 +117,8 @@ void dai_render_lights(dai_renderer *r, const dai_light *lights, uint32_t count)
 uint32_t dai_render_max_lights(dai_renderer *r) { return r ? DAI_MAX_LIGHTS : 0; }
 void dai_render_culling(dai_renderer *r, int on) { if (r) r->culling = on ? 1 : 0; }
 uint32_t dai_render_last_culled(dai_renderer *r) { return r ? r->last_culled : 0; }
+void dai_render_occlusion(dai_renderer *r, int on) { if (r) r->occlusion = on ? 1 : 0; }
+uint32_t dai_render_last_hidden(dai_renderer *r) { return r ? r->last_hidden : 0; }
 uint32_t dai_render_last_visible(dai_renderer *r) { return r ? r->last_visible : 0; }
 
 void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t vertex_count,
