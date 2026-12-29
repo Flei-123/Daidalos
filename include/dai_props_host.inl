@@ -45,6 +45,7 @@ struct PropRef {
     size_t   str_len = 0;
     int      bool_of_int = 0;   // 1 = the int is a flag, and 0/1 is the answer
     int      invert = 0;        // no_body is "enabled" upside down
+    int     *while_off = nullptr;   // the int names a kind: where it is kept while switched off
 };
 
 PropRef prop_ref(dai_node_desc &r, const char *name) {
@@ -52,6 +53,7 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     auto num = [&](float *f) { p.kind = P_NUM; p.f = f; return p; };
     auto ival = [&](int *i) { p.kind = P_NUM; p.i = i; return p; };
     auto flag = [&](int *i, int inv) { p.kind = P_NUM; p.i = i; p.bool_of_int = 1; p.invert = inv; return p; };
+    auto kind = [&](int *i, int *while_off) { flag(i, 0); p.while_off = while_off; return p; };
     auto vec = [&](dai_vec3 *v) { p.kind = P_VEC; p.v = v; return p; };
     auto text = [&](char *c, size_t n) { p.kind = P_STR; p.str = c; p.str_len = n; return p; };
     if (!name) return p;
@@ -107,7 +109,7 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "reflection.box"))       return vec(&r.reflection_box);
 
     if (!std::strcmp(name, "camera.mode"))          return ival(&r.camera);
-    if (!std::strcmp(name, "camera.enabled"))       return flag(&r.camera, 0);
+    if (!std::strcmp(name, "camera.enabled"))       return kind(&r.camera, &r.camera_off);
     if (!std::strcmp(name, "camera.fov"))           return num(&r.camera_fov);
     if (!std::strcmp(name, "camera.size"))          return num(&r.camera_size);
     if (!std::strcmp(name, "camera.near"))          return num(&r.camera_near);
@@ -116,7 +118,7 @@ PropRef prop_ref(dai_node_desc &r, const char *name) {
     if (!std::strcmp(name, "camera.effects"))       return text(r.camera_effects, sizeof(r.camera_effects));
 
     if (!std::strcmp(name, "light.mode"))           return ival(&r.light);
-    if (!std::strcmp(name, "light.enabled"))        return flag(&r.light, 0);
+    if (!std::strcmp(name, "light.enabled"))        return kind(&r.light, &r.light_off);
     if (!std::strcmp(name, "light.range"))          return num(&r.light_range);
     if (!std::strcmp(name, "light.intensity"))      return num(&r.light_intensity);
     if (!std::strcmp(name, "light.cone"))           return num(&r.light_cone);
@@ -176,12 +178,14 @@ void comp_set_num(dai_node id, const char *name, double value) {
     else if (p.i) {
         if (p.bool_of_int) {
             int on = value != 0.0 ? 1 : 0;
-            // A flag that names a KIND (camera 1/2, light 1/2/3) must not be
-            // stamped back to 1 when it was already 3 - turning a sun on
-            // would quietly make it a point light.
+            // A flag that names a KIND (camera 1/2, light 1/2/3/4) must not be
+            // stamped to 1: a sun switched on would quietly be a point light.
             if (p.invert)                  *p.i = on ? 0 : 1;
-            else if (!on)                  *p.i = 0;
-            else if (*p.i == 0)            *p.i = 1;
+            else if (!on) {
+                if (p.while_off && *p.i)   *p.while_off = *p.i;
+                *p.i = 0;
+            }
+            else if (*p.i == 0)            *p.i = p.while_off && *p.while_off ? *p.while_off : 1;
         } else {
             *p.i = (int)value;
         }

@@ -235,6 +235,8 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("powerstart", "power.start", power_start, NUMBER),
     DAI_FIELD("lgroup", "light.group", light_group, TEXT),
     DAI_FIELD("lpattern", "light.pattern", light_pattern, NUMBER),
+    DAI_FIELD("lightoff", "light.modeWhileOff", light_off, INTEGER),
+    DAI_FIELD("cameraoff", "camera.modeWhileOff", camera_off, INTEGER),
     DAI_FIELD("glasscracks", "glass.cracks", glass_cracks, NUMBER),
     DAI_FIELD("glassdrops", "glass.drops", glass_drops, NUMBER),
     DAI_FIELD("slime", "slime.enabled", slime, INTEGER),

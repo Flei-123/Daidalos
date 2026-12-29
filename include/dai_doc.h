@@ -680,6 +680,10 @@ typedef struct dai_node_desc {
     dai_vec3 decal_size;            /* metres: width, height, how deep it reaches */
     dai_vec3 decal_color;           /* times that of the material                */
     float    decal_opacity;         /* 0..1                                      */
+
+    /* The kind of `camera` and `light` while they are switched off: turned on
+     * again, a spot is a spot and not a bare bulb. 0 = never switched off.      */
+    int      camera_off, light_off;
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */
