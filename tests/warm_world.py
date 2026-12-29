@@ -53,6 +53,8 @@ def build(dai, project, props=40):
         dai.ok("scene.add", project=project, scene=scene, name=name, **more)
 
     add(MAIN, "World", kind="empty", props={"environment": "fog=0"})
+    # land builds pipelines of its own, made while the scene is set up
+    add(MAIN, "Land", kind="terrain", size=[64, 0, 0], position=[0, -30, 0])
     add(MAIN, "steam", kind="empty", position=[0, 0.5, 3], props={"emitter.enabled": 0})
     arriving = tower.part_scene(ARRIVING_FLOOR)
     tag = tower.part_name(ARRIVING_FLOOR)

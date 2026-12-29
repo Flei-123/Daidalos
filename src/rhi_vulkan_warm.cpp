@@ -5,10 +5,12 @@
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_motion.hpp"
+#include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_pipeline_cache.hpp"
 #include "rhi_vulkan_rays.hpp"
 #include "rhi_vulkan_reflection_probes.hpp"
 #include "rhi_vulkan_side_view.hpp"
+#include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_underwater.hpp"
 #include "rhi_vulkan_water.hpp"
 
@@ -33,6 +35,7 @@ void queue_late_passes(dai_renderer *r) {
     if (vk_effects_prepare(r) && vk_effects_ensure(r)) vk_motion_build(r);
     if (vk_bounce_active(r)) vk_bounce_ensure(r);
     vk_water_make(r);
+    vk_terrain_make_pipelines(r);
     vk_underwater_ensure(r);
     vk_side_view_ensure(r);
     vk_reflection_filter_ensure(r);
@@ -88,7 +91,7 @@ extern "C" int dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *t
     const uint32_t all = warm ? (uint32_t)warm->jobs.size() : 0, built = warm ? warm->done.load() : 0;
     if (done) *done = built;
     if (total) *total = all;
-    if (built < all) return 0;
+    if (built < all || (r && !vk_particles_take_expected(r))) return 0;
     vk_warm_end(r);
     return 1;
 }
