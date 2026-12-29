@@ -95,6 +95,7 @@ test_bloom
 test_fog
 test_weather
 test_film
+test_film_direction
 test_titles
 test_sky
 test_normal_map

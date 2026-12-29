@@ -52,14 +52,14 @@ bool Stage::start_take(const Shot &shot, std::string *error) {
     shot_ = &shot;
     ticks_ = 0;
     trail_.clear();
-    return !follows() || start_following(shot, error);
+    if (!probing_) director_.forget();
+    return (!follows() && !direction::Director::directs(shot)) || start_probed(shot, error);
 }
 
 bool Stage::follows() const { return !camera_word(bindings_, "follow", 0).empty(); }
 
-// The take is run once to its middle to learn where a standing camera has to
-// be, then loaded again. Deterministic, so the second run is the first.
-bool Stage::start_following(const Shot &shot, std::string *error) {
+bool Stage::check_following(const Shot &shot, std::string *error) const {
+    if (!follows()) return true;
     const std::string name = camera_word(bindings_, "follow", 0);
     float at[3];
     if (!node_place(name, at)) {
@@ -72,26 +72,40 @@ bool Stage::start_following(const Shot &shot, std::string *error) {
         *error = "shot '" + shot.name + "': cam.move is chase, low, flyby or impact, not '" + move + "'";
         return false;
     }
+    return true;
+}
+
+// The take is run once to its middle to learn where a camera has to be, then
+// loaded again. Deterministic, so the second run is the first.
+bool Stage::start_probed(const Shot &shot, std::string *error) {
+    if (!check_following(shot, error)) return false;
     if (probing_) return true;
     probing_ = true;
-    probe(shot, name);
-    const bool again = start_take(shot, error);
+    const bool again = probe(shot, error) && start_take(shot, error);
     probing_ = false;
+    if (again) director_.light();
     return again;
 }
 
-// Runs the take to its middle and keeps where the node is there.
-void Stage::probe(const Shot &shot, const std::string &name) {
+bool Stage::probe(const Shot &shot, std::string *error) {
     const Unseen unseen;
-    float at[3] = { 0, 0, 0 };
-    const long middle = (long)std::floor(simulated((shot.end - shot.start) * 0.5) / tick_length() + 1e-6);
+    const double half = (shot.end - shot.start) * 0.5;
+    const long middle = (long)std::floor(simulated(half) / tick_length() + 1e-6);
     while (ticks_ < middle) {
         tick();
         sample_trail(daigame::take_heard());
     }
-    node_place(name, at);
-    anchor_ = { at[0], at[1], at[2] };
-    anchor_heading_ = trail_.heading();
+    if (follows()) {
+        float at[3] = { 0, 0, 0 };
+        node_place(camera_word(bindings_, "follow", 0), at);
+        anchor_ = { at[0], at[1], at[2] };
+        anchor_heading_ = trail_.heading();
+    }
+    if (!direction::Director::directs(shot)) return true;
+    apply(half);
+    if (director_.solve(shot, film_, scene_camera_.eye, error)) return true;
+    *error = "shot '" + shot.name + "': " + *error;
+    return false;
 }
 
 Follow Stage::follow_at(double local) const {
@@ -113,9 +127,20 @@ Follow Stage::follow_at(double local) const {
 
 View Stage::view_at(double local) const {
     const float aspect = (float)film_.width / (float)film_.height;
-    if (!follows()) return film_view(bindings_, local, scene_camera_, node_place, nullptr, aspect);
-    const Follow follow = follow_at(local);
-    return film_view(bindings_, local, scene_camera_, node_place, &follow, aspect);
+    // a framed shot starts from the director's camera; cam.* lines still have the last word
+    const daigame::Camera base = director_.frames() ? director_.camera(local) : scene_camera_;
+    View view;
+    if (!follows()) {
+        view = film_view(bindings_, local, base, node_place, nullptr, aspect);
+    } else {
+        const Follow follow = follow_at(local);
+        view = film_view(bindings_, local, base, node_place, &follow, aspect);
+    }
+    if (director_.frames() && !view.focus_named) {
+        view.focus = director_.focus(view.camera);
+        view.focus_named = true;
+    }
+    return view;
 }
 
 void Stage::sample_trail(const std::vector<daigame::Heard> &heard) {
@@ -151,6 +176,7 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
     }
     apply(local);
     daigame::set_moment(simulated(local) - ticks_ * length);
+    director_.follow();
     out->view = view_at(local);
     out->effects = effects_text(shot, local, out->view);
     return true;

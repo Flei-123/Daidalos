@@ -5,6 +5,7 @@
 #define DAI_FILM_STAGE_HPP
 
 #include "bindings.hpp"
+#include "direction/director.hpp"
 #include "rig.hpp"
 
 #include <string>
@@ -37,6 +38,9 @@ public:
     // What the shot makes heard by itself, as sounds of the film.
     bool listen(const Shot &shot, std::vector<Sound> *out, std::string *error);
 
+    // Camera and lamps of the running take when the shot is written in film language.
+    const direction::Director &director() const { return director_; }
+
     // Forget the running take, so the next show() starts over.
     void reset() { shot_ = nullptr; }
 
@@ -48,8 +52,10 @@ private:
     double simulated(double local) const;
     void tick();
     bool follows() const;
-    bool start_following(const Shot &shot, std::string *error);
-    void probe(const Shot &shot, const std::string &name);
+    // Runs the take to its middle first, for cameras that need to know what happens there.
+    bool start_probed(const Shot &shot, std::string *error);
+    bool check_following(const Shot &shot, std::string *error) const;
+    bool probe(const Shot &shot, std::string *error);
     Follow follow_at(double local) const;
     View view_at(double local) const;
     void sample_trail(const std::vector<daigame::Heard> &heard);
@@ -62,6 +68,7 @@ private:
     long ticks_ = 0;
     bool probing_ = false;
     Trail trail_;
+    direction::Director director_;
     dai_vec3 anchor_{}, anchor_heading_{ 0, 0, 1 };   // of the followed node, mid shot
 };
 

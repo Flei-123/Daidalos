@@ -64,6 +64,7 @@ std::string Stage::effects_text(const Shot &shot, double local, const View &view
     if (lids > 0) text += " lids=" + std::to_string(lids);
     bool antialias_named = text.find("antialias=") != std::string::npos;
     char part[96];
+    if (director_.blur() > 0) text += " blur_size=" + std::to_string(director_.blur());
     if (view.focus > 0) {
         std::snprintf(part, sizeof(part), " depth_of_field=on focus_distance=%.4g", view.focus);
         text += part;

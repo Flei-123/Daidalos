@@ -39,6 +39,9 @@ bool statement_sound(Parsing &p, const Line &line);
 bool statement_music(Parsing &p, const Line &line);
 bool statement_video(Parsing &p, const Line &line);
 bool statement_footage(Parsing &p, const Line &line);
+bool statement_frame(Parsing &p, const Line &line);
+bool statement_light(Parsing &p, const Line &line);
+bool statement_allow(Parsing &p, const Line &line);
 
 }  // namespace daifilm
 

@@ -7,6 +7,7 @@
 // Everything below the drawable nodes: the hierarchy has to survive the import
 // or animation is impossible - you cannot pose a scene you flattened away.
 struct RawNode {
+    std::string name;
     float t[3] = { 0, 0, 0 };
     float r[4] = { 0, 0, 0, 1 };
     float s[3] = { 1, 1, 1 };
@@ -352,6 +353,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
         for (size_t i = 0; i < nlist->size(); ++i) {
             const Value *n = nlist->at(i);
             RawNode &rn = model->raw[i];
+            rn.name = n->str_at("name", "");
             rn.mesh = n->int_at("mesh", -1);
             rn.skin = n->int_at("skin", -1);
             if (const Value *m = n->get("matrix")) {
@@ -908,6 +910,19 @@ uint32_t finish_pose(dai_model *m, std::vector<RawNode> &posed, float *joints, u
 }
 
 } // namespace
+
+int dai_model_node_position(dai_model *m, const char *name, int animation, float time, float position[3]) {
+    if (!m || !name) return 0;
+    for (size_t i = 0; i < m->raw.size(); ++i) {
+        if (m->raw[i].name != name) continue;
+        std::vector<RawNode> posed = m->raw;
+        apply_clip(m, posed, animation, time);
+        finish_pose(m, posed, nullptr, 0);
+        for (int k = 0; k < 3; ++k) position[k] = m->world[i].m[12 + k];
+        return 1;
+    }
+    return 0;
+}
 
 uint32_t dai_model_instances(const dai_model *m, dai_render_instance *out, uint32_t max,
                              dai_vec3 offset, dai_quat rot, float scale) {

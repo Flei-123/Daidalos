@@ -2,6 +2,7 @@
 #ifndef DAI_FILM_HPP
 #define DAI_FILM_HPP
 
+#include "direction/spec.hpp"
 #include "title/title.hpp"
 #include "track.hpp"
 
@@ -70,6 +71,9 @@ struct Shot : Lane {
     double warmup = 0;              // simulated before the first picture
     double speed = 1;               // of the simulation, below 1 is slow motion
     std::string subject;            // node that has to stay in the picture
+    std::optional<direction::Frame> frame;      // the camera in film language
+    std::vector<direction::LightSpec> lights;   // set lamps of this shot alone
+    direction::Allowed allow;       // findings of film.check that are meant
     double blink = 0;               // the cut into this shot is a blink of so many seconds
     bool tired = false;             // a heavy blink that sags before the eyes stay open
     double from_player = 0;         // in a running game: seconds from the player's view into the shot's
