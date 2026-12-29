@@ -253,4 +253,5 @@ for s in $SUITES_SKIPPED; do report "skipped $s"; done
 # The gate of the lanes themselves: a red or dead lane must turn the run red.
 if have_python; then
     STRICT=1 passed_suite test_testrun timeout 120 python3 tests/test_testrun.py
+    STRICT=1 passed_suite test_gpu_box timeout 120 python3 tests/test_gpu_box.py
 fi

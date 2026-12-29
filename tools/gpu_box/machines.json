@@ -1,0 +1,11 @@
+{
+ "FLEI-ONE": {
+  "card": "RTX 3060, 12 GB",
+  "folder": "C:\\Users\\Public\\dai-box",
+  "lock": "C:\\Users\\Public\\dai-gpu.lock",
+  "python": "C:\\Users\\Admin\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+  "env": {
+   "DAI_FFMPEG": "C:\\xoffi_render\\ffmpeg\\ffmpeg-9.1-essentials_build\\bin\\ffmpeg.exe"
+  }
+ }
+}
