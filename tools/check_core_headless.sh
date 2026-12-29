@@ -24,7 +24,8 @@ done
 
 if [ "$fail" = 0 ]; then
     # Every object of the three archives at once: a reference into the editor
-    # from any of them is an undefined symbol here.
+    # from any of them is an undefined symbol here. The game takes motions and
+    # speech from the model library.
     TALOS=${TALOS:-$PWD/../talos}
     AULOS=${AULOS:-$PWD/../aulos}
     libs=""
@@ -38,7 +39,7 @@ if [ "$fail" = 0 ]; then
     # shellcheck disable=SC2086
     g++ -pthread "$out/main.cpp" -Wl,--whole-archive build/libdaidalos_game.a \
         build/libdaidalos_vk.a build/libdaidalos.a -Wl,--no-whole-archive \
-        $libs -lvulkan -lm -ldl -o "$out/link" 2> "$out/link.log" || {
+        build/libdaidalos_model.a $libs -lvulkan -lm -ldl -o "$out/link" 2> "$out/link.log" || {
         report "the headless archives do not link without the editor:"
         grep -m5 'undefined reference' "$out/link.log" | sed 's/^/      /'
     }
