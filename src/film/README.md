@@ -16,7 +16,7 @@ running game in one process. Callers: `src/agent/commands/cmd_film.cpp`
 | `track.hpp` | a value that changes over time, for tracks and title options |
 | `curve.cpp` | keys, easing, pulses |
 | `bindings.cpp` | what a target (`cam.`, `fx.`, `env.`, `<node>.<property>`) means in a scene |
-| `stage.cpp`, `looks.cpp`, `rig.cpp` | the game at a moment: takes, ticks, properties, effects, camera |
+| `stage.cpp`, `looks.cpp`, `rig.cpp`, `lens.hpp` | the game at a moment: takes, ticks, properties, effects, camera |
 | `projector.cpp` | has the renderer draw: moments gathered into a picture, footage, dissolving shots |
 | `darkroom.cpp`, `finisher.cpp`, `pixels.cpp` | what happens to a drawn picture, on a thread of its own: dissolves, titles, fades, on to the encoder |
 | `spent.hpp` | where the time went, stage by stage (`spent_ms` of `film.render`) |

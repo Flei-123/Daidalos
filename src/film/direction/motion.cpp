@@ -1,5 +1,6 @@
 #include "motion.hpp"
 
+#include "../lens.hpp"
 #include "../shake.hpp"
 #include "vec.hpp"
 
@@ -9,7 +10,6 @@ namespace daifilm {
 namespace direction {
 namespace {
 
-const float SENSOR_HEIGHT_MM = 24.0f;
 const double WHIP_SECONDS = 0.3;
 const float REVEAL_PART = 0.7f;             // of the shot until the subject stands clear
 const float HANDHELD_METRES_PER_METRE = 0.004f;
@@ -79,7 +79,7 @@ void move_camera(Move &m, const Frame &f, double local, double length) {
             // the subject keeps its size while everything behind it swells or shrinks
             const float factor = std::max(0.4f, 1 - rate * middle);
             m.reach(factor);
-            m.c.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / (m.s.lens * factor)) * 180 / PI;
+            m.c.fov = fov_of_lens(m.s.lens * factor);
             break;
         }
         case Motion::HANDHELD:
@@ -100,7 +100,7 @@ daigame::Camera camera_at(const Setup &s, const Frame &f, double local, double l
     daigame::Camera c;
     c.eye = s.eye;
     c.look = s.look;
-    c.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / s.lens) * 180 / PI;
+    c.fov = fov_of_lens(s.lens);
     c.roll = s.roll;
     Move move{ s, c, unit(s.look - s.eye), right_of(s.look - s.eye) };
     move_camera(move, f, local, length);

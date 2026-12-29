@@ -39,6 +39,32 @@ def face_in_a_scene(dai, check, out_dir, recipe, png_samples):
         dai.ok("render.shot", project=project, out=out, eye=[0, 1.68, 0.7], target=[0, 1.66, 0], width=160, height=160)
         pictures[name] = png_samples(out)[2]
     check(len(set(map(repr, pictures.values()))) == 3, "a face in a scene opens its mouth and smiles")
+    return project
+
+
+# Placed by hand, a table in front of the legs: the face alone, then all of the body but the head.
+HAND_SET = """size 160x90
+fps 10
+scene scenes/main.daidalos
+shot face 0 0.5 subject=Extra
+  cam.eye 0,1.68,1.2
+  cam.target 0,1.64,0
+  cam.lens 85
+shot headless 0.5 1 subject=Extra
+  cam.eye 0,0.9,3.2
+  cam.target 0,0.7,0
+  cam.lens 50
+"""
+
+
+def hand_set_shots(dai, check, project):
+    dai.ok("scene.add", project=project, name="Table", size=[1.6, 1.0, 0.4], position=[0, 0.5, 0.5])
+    with open(os.path.join(project, "hand_set.film"), "w") as f:
+        f.write(HAND_SET)
+    found = dai.ok("film.check", project=project, film="hand_set.film", every=0, size=160)["findings"]
+    kinds = {shot: {f["kind"] for f in found if f["shot"] == shot} for shot in ("face", "headless")}
+    check(not kinds["face"] & {"subject", "headroom", "hidden", "small"}, "a close shot of a face is no fault: %s" % found)
+    check("headroom" in kinds["headless"], "a body without its head is told: %s" % found)
 
 
 def people_checks(dai, check, out_dir, png_samples):
@@ -57,4 +83,19 @@ def people_checks(dai, check, out_dir, png_samples):
     glb = built_twice(dai, check, out_dir, recipe)
     if glb:
         dai.ok("human.sheet", model=glb, out=os.path.join(out_dir, "sheet.png"), width=64, height=80)
-        face_in_a_scene(dai, check, out_dir, recipe, png_samples)
+        project = face_in_a_scene(dai, check, out_dir, recipe, png_samples)
+        hand_set_shots(dai, check, project)
+
+
+if __name__ == "__main__":
+    import sys
+    import tempfile
+
+    import test_agent
+
+    agent = test_agent.Dai()
+    with tempfile.TemporaryDirectory() as folder:
+        people_checks(agent, test_agent.check, folder, test_agent.png_samples)
+        agent.close()
+    print("%d passed, %d failed" % (test_agent.passed, test_agent.failed))
+    sys.exit(1 if test_agent.failed else 0)

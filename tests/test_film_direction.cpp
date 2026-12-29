@@ -4,6 +4,7 @@
 //   ./build/test_film_direction
 
 #include "direction/motion.hpp"
+#include "direction/screen.hpp"
 #include "direction/vec.hpp"
 
 #include <cstdio>
@@ -101,6 +102,43 @@ void test_wall_moves_the_camera() {
     CHECK(length(again.eye - s.eye) == 0 && again.lens == s.lens, "the same input gives the same picture");
 }
 
+// A table hides the legs: a close shot does not show them, a full one does.
+void test_only_what_the_picture_shows_has_to_be_seen() {
+    Obstacles o = open_ground();
+    o.add("Table", { { 0, 0.5f, 0.8f }, { 0, 0, 0, 1 }, { 1.2f, 0.5f, 0.3f } });
+    Frame f;
+    f.angle = 0.0f;
+    f.size = Size::CLOSE;
+    const Setup close = solved(f, 16.0f / 9, o);
+    CHECK(close.moved.empty() && close.blocked.empty(), "a close shot stays: '%s'", close.moved.c_str());
+    f.size = Size::FULL;
+    CHECK(!solved(f, 16.0f / 9, o).moved.empty(), "a full one looks for a free view");
+}
+
+daigame::Camera camera_from(dai_vec3 eye, dai_vec3 look, float fov) {
+    daigame::Camera camera;
+    camera.eye = eye;
+    camera.look = look;
+    camera.fov = fov;
+    return camera;
+}
+
+void test_places_in_the_picture() {
+    const Subject anna = person("Anna", 0, 0);
+    const daigame::Camera close = camera_from({ 0, 1.6f, 1 }, { 0, 1.6f, 0 }, 25);
+    CHECK(shown(close, 1.5f, anna.points).size() == 2, "a close picture shows the face and the chest, not the legs");
+    float x = 0, y = 0;
+    const dai_vec3 way = look_through(close, 1.5f, 0.4f, -0.7f);
+    const bool seen = daifilm::direction::project(close, 1.5f, close.eye + way * 3, &x, &y);
+    CHECK(seen && near(x, 0.4f) && near(y, -0.7f), "looking through a place leads back to it: %g %g", x, y);
+    // from low and close up into the face: the feet are behind the camera
+    Frame2d f;
+    const daigame::Camera low = camera_from({ 0, 0.3f, 0.6f }, { 0, 1.6f, 0 }, 40);
+    CHECK(outline(low, 1.5f, anna, &f) && f.bottom < -1 && f.top > 0 && f.top < 1.5f,
+          "the body goes on below the picture: %g..%g", f.bottom, f.top);
+    CHECK(!outline(camera_from({ 0, 1, 3 }, { 0, 1, 6 }, 40), 1.5f, anna, &f), "nothing of who is behind the camera");
+}
+
 void test_low_camera_stays_above_ground() {
     Frame f;
     f.height = Height::KNEE;
@@ -148,6 +186,8 @@ int main() {
     test_size_and_place();
     test_every_size_fits_portrait_and_wide();
     test_wall_moves_the_camera();
+    test_only_what_the_picture_shows_has_to_be_seen();
+    test_places_in_the_picture();
     test_low_camera_stays_above_ground();
     test_two_people_keep_the_line();
     test_moves();

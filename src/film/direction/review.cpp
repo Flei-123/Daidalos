@@ -16,6 +16,9 @@ const float HIDDEN_BELOW = 0.85f;
 const float ALIKE_COLOUR = 0.045f, BUSY_ENOUGH = 0.09f;
 const float FLAT_SPREAD = 0.055f, DARK = 0.03f;
 const float MOST_AIR = 0.05f;           // highest point of a figure, -1..1, below which there is too much above
+const float EDGE = 1.02f;               // -1..1, with a hair of tolerance
+const float EYES_AT_THE_EDGE = 0.92f;
+const float DETAIL_PART = 0.4f;         // less of a body in the picture is a detail of it: hands, feet
 const float SOFT_PART = 0.2f;           // focus off by this part of the distance
 const float SECONDS_PER_WIDTH = 7.0f;   // the fastest a camera may turn and the eye still follow
 const float BRIGHT_GROUND = 0.62f, BUSY_GROUND = 0.24f;
@@ -41,16 +44,24 @@ bool lost_in_background(const Picture &picture, int width, int height, const Fra
     return apart < ALIKE_COLOUR && std::fabs(in.spread - out.spread) < BUSY_ENOUGH / 3 && in.spread < BUSY_ENOUGH;
 }
 
-void judge_room(const Shot &shot, double time, const Subject &s, const Frame2d &f, Report &report) {
+// A shot set by hand names no size: a close one cuts the crown on purpose, but none its eyes.
+bool loses_eyes(const daigame::Camera &camera, float aspect, const Subject &s, const Frame2d &f) {
+    const float part = (std::min(f.top, 1.0f) - std::max(f.bottom, -1.0f)) / (f.top - f.bottom);
+    float x = 0, y = 0;
+    return f.top > EDGE && part > DETAIL_PART && project(camera, aspect, s.eyes, &x, &y) && y > EYES_AT_THE_EDGE;
+}
+
+void judge_room(const Shot &shot, double time, const daigame::Camera &camera, float aspect, const Subject &s,
+                const Frame2d &f, Report &report) {
     const Size size = shot.frame ? shot.frame->size : Size::FULL;
     const float share = (f.top - f.bottom) / 2;
     if (share < SMALL_SHARE && (!shot.frame || size != Size::EXTREME_WIDE))
         report.add("small", shot.name, time, "'" + s.name + "' is only " + percent(share) +
                    " of the picture high: go closer or take a longer lens");
     if (!s.person || s.joint || size >= Size::CLOSE) return;
-    if (f.top > 1.02f && f.bottom < -1.0f && size <= Size::FULL)
+    if (shot.frame ? f.top > EDGE && f.bottom < -1.0f && size <= Size::FULL : loses_eyes(camera, aspect, s, f))
         report.add("headroom", shot.name, time, "the head of '" + s.name + "' is cut off: tilt up or widen the shot");
-    else if (f.top > 1.02f && size == Size::MEDIUM)
+    else if (f.top > EDGE && size == Size::MEDIUM)
         report.add("headroom", shot.name, time, "the head of '" + s.name + "' is cut off: aim higher");
     else if (f.top < MOST_AIR && size >= Size::FULL)
         report.add("headroom", shot.name, time, "too much air above '" + s.name + "': aim lower or go closer");
@@ -85,7 +96,7 @@ void Review::compose(const Shot &shot, double time, const Picture &picture, int 
     Frame2d f;
     if (!outline(camera, aspect, s, &f)) return;
     record->share = (f.top - f.bottom) / 2;
-    judge_room(shot, time, s, f, report_);
+    judge_room(shot, time, camera, aspect, s, f, report_);
     Subject other;
     const std::string partner = !shot.frame ? "" : !shot.frame->over.empty() ? shot.frame->over
                               : !shot.frame->toward.empty() ? shot.frame->toward
@@ -98,7 +109,7 @@ void Review::compose(const Shot &shot, double time, const Picture &picture, int 
     Obstacles obstacles;
     obstacles.gather({ s });      // a partner covering the subject counts too
     std::string by;
-    const float seen = obstacles.seen(camera.eye, s.points, &by);
+    const float seen = obstacles.seen(camera.eye, shown(camera, aspect, s.points), &by);
     if (seen < HIDDEN_BELOW)
         report_.add("hidden", shot.name, time, percent(1 - seen) + " of '" + s.name + "' is behind '" + by +
                     "': turn angle= or move what is in the way");

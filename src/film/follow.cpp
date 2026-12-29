@@ -1,5 +1,7 @@
 #include "follow.hpp"
 
+#include "lens.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -14,7 +16,6 @@ const float BLOW_SHAKE = 0.1f;          // metres of camera shake of a full blow
 const double BLOW_FADE = 0.25;          // seconds
 const float ROOM = 1.15f;               // air around what must stay in the picture
 const float WIDEST = 70.0f;             // degrees; beyond it the camera steps back instead
-const float SENSOR_HEIGHT_MM = 24.0f;
 
 const struct { const char *name; Move move; FollowOffsets offsets; } MOVES[] = {
     { "chase", Move::CHASE, { 7.0f, 0, 2.2f, 32 } },
@@ -66,7 +67,7 @@ void place_follow_camera(Move move, const Follow &follow, const FollowOffsets &o
     camera->look = follow.subject;
     // a chasing camera looks a little past it, so the way ahead is in the picture
     if (!stays) camera->look = sum(follow.subject, times(ahead, 1.5f));
-    camera->fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / offsets.lens) * 180 / PI;
+    camera->fov = fov_of_lens(offsets.lens);
 }
 
 void keep_in_picture(const Follow &follow, float aspect, daigame::Camera *camera) {

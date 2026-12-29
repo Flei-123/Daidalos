@@ -1,6 +1,6 @@
 #include "rig.hpp"
 
-#include "dai_effects.h"
+#include "lens.hpp"
 #include "staging.hpp"
 #include "shake.hpp"
 
@@ -10,7 +10,6 @@ namespace daifilm {
 namespace {
 
 const float PI = 3.14159265f;
-const float SENSOR_HEIGHT_MM = DAI_SENSOR_HEIGHT * 1000;       // what "lens" refers to
 
 const Binding *camera_value(const std::vector<Binding> &bindings, const char *name) {
     for (const Binding &b : bindings)
@@ -148,7 +147,7 @@ View film_view(const std::vector<Binding> &bindings, double time, const daigame:
     values.vector("target", &camera.look);
     if (!follow) orbit(values, &camera);
     float lens = 0, shake = 0, rate = 0.7f, seed = 1;
-    if (!follow && values.number("lens", &lens) && lens > 0) camera.fov = 2 * std::atan(SENSOR_HEIGHT_MM / 2 / lens) * 180 / PI;
+    if (!follow && values.number("lens", &lens) && lens > 0) camera.fov = fov_of_lens(lens);
     if (follow) follow_move(values, *follow, aspect, &camera);
     values.number("fov", &camera.fov);
     values.number("roll", &camera.roll);

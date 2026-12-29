@@ -191,7 +191,7 @@ on the beat. The result is an ordinary film: change any line.
 |---|---|
 | `black`, `burnt`, `flat` | nothing to see, or everything equally bright |
 | `inside`, `under`, `blocked`, `moved` | the camera or the asked place |
-| `subject`, `small`, `headroom`, `hidden` | lost, tiny, head cut or too much air, over 15 % covered |
+| `subject`, `small`, `headroom`, `hidden` | lost, tiny, head cut or too much air, over 15 % of what the picture shows of it covered |
 | `background`, `soft` | subject melts into what is behind, or out of focus |
 | `repeat`, `axis`, `exposure`, `beat` | between shots: same picture twice, line crossed, brightness jump, cut off the beat |
 | `speed`, `flicker`, `jerk` | too fast for the eye |

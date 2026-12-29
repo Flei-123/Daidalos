@@ -25,6 +25,7 @@ const float SPIKE_PART = 0.05f;         // of the blocks
 const float JERK_DEGREES = 2.5f;        // change of turning speed between pictures
 const double CAPTION_SLACK = 0.3;       // seconds a voice may outlast what goes with it
 const double CLEAR_DB = 6;              // a voice over music and sounds
+const double HARDLY_DB = 0.5;           // nobody hears that difference
 const int COLUMNS = 16, ROWS = 9;
 
 struct Look {
@@ -204,7 +205,7 @@ void judge_voices(const Film &film, Report &report) {
 void judge_clearness(const Film &film, const Mix &mix, Report &report) {
     for (size_t i = 0; i < mix.over_rest.size(); ++i) {
         const Speech &line = film.speeches[i];
-        if (mix.over_rest[i] >= CLEAR_DB) continue;
+        if (mix.over_rest[i] >= CLEAR_DB - HARDLY_DB) continue;
         char text[160];
         std::snprintf(text, sizeof(text), "line %d is %.0f dB %s what plays beside it, %.0f more make it clear: raise its "
                       "volume=, or lower the music (duck=) and the sounds", line.line, std::fabs(mix.over_rest[i]),

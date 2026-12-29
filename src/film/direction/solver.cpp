@@ -1,6 +1,8 @@
 #include "solver.hpp"
 
+#include "../lens.hpp"
 #include "composition.hpp"
+#include "screen.hpp"
 #include "vec.hpp"
 #include "vocabulary.hpp"
 
@@ -11,7 +13,6 @@ namespace daifilm {
 namespace direction {
 namespace {
 
-const float SENSOR_HEIGHT_MM = 24.0f;   // what cam.lens refers to
 const float ENOUGH_SEEN = 0.85f;
 const float WIDEST_LENS = 18.0f;
 const float THIRD = 0.17f;              // off the middle, towards a third
@@ -49,14 +50,33 @@ dai_vec3 eye_at(const Composition &c, float turn, float distance, float raise) {
     return c.aim + (out + dai_vec3{ 0, std::sin(radians(elevation)), 0 }) * distance;
 }
 
-void judge(const std::vector<Subject> &subjects, const Obstacles &obstacles, Candidate *k) {
+// The aim lands `aim_x`, `aim_y` (-1..1) in the picture of a camera at `eye`.
+dai_vec3 look_for(dai_vec3 eye, dai_vec3 aim, float lens, float aspect, float aim_x, float aim_y) {
+    const dai_vec3 forward = unit(aim - eye), right = right_of(forward), up = cross(right, forward);
+    const float far_off = length(aim - eye), tall = SENSOR_HEIGHT_MM / 2 / lens;
+    return aim - right * (aim_x * tall * aspect * far_off) - up * (aim_y * tall * far_off);
+}
+
+daigame::Camera camera_with(dai_vec3 eye, dai_vec3 look, float lens) {
+    daigame::Camera camera;
+    camera.eye = eye;
+    camera.look = look;
+    camera.fov = fov_of_lens(lens);
+    return camera;
+}
+
+// Only what the picture shows has to be seen: a table may hide the legs of a close shot.
+void judge(const Composition &c, const std::vector<Subject> &subjects, float aspect, const Obstacles &obstacles,
+           Candidate *k) {
+    const daigame::Camera camera = camera_with(k->eye, look_for(k->eye, c.aim, k->lens, aspect, 0, c.aim_y), k->lens);
     k->held = obstacles.holds(k->eye);
     k->seen = 1;
     for (const Subject &s : subjects)
-        k->seen = std::min(k->seen, obstacles.seen(k->eye, s.points, &k->hidden_by));
+        k->seen = std::min(k->seen, obstacles.seen(k->eye, shown(camera, aspect, s.points), &k->hidden_by));
 }
 
-Candidate search(const Composition &c, const std::vector<Subject> &subjects, float lens, const Obstacles &obstacles) {
+Candidate search(const Composition &c, const std::vector<Subject> &subjects, float lens, float aspect,
+                 const Obstacles &obstacles) {
     Candidate best;
     best.seen = -10;
     for (float turn : TURNS)
@@ -66,7 +86,7 @@ Candidate search(const Composition &c, const std::vector<Subject> &subjects, flo
                 k.turn = turn;
                 k.lens = std::max(WIDEST_LENS, lens * closer);
                 k.eye = eye_at(c, turn, distance_for(c.picture, k.lens), raise);
-                judge(subjects, obstacles, &k);
+                judge(c, subjects, aspect, obstacles, &k);
                 if (k.good()) return k;
                 if (k.score() > best.score()) best = k;
             }
@@ -74,7 +94,7 @@ Candidate search(const Composition &c, const std::vector<Subject> &subjects, flo
 }
 
 Candidate over_shoulder(const Composition &c, const std::vector<Subject> &subjects, const Subject &shoulder,
-                        const Frame &f, const Obstacles &obstacles) {
+                        const Frame &f, float aspect, const Obstacles &obstacles) {
     const dai_vec3 way = shoulder.eyes - subjects[0].eyes;
     const dai_vec3 back = unit(dai_vec3{ way.x, 0, way.z }), side = line_side(subjects[0], shoulder, f.other_side);
     const float head = std::max(SMALLEST_HEAD, std::min(BIGGEST_HEAD, shoulder.head));
@@ -89,19 +109,12 @@ Candidate over_shoulder(const Composition &c, const std::vector<Subject> &subjec
             // the place is given by the shoulder, so the lens makes the size
             const float fitting = length(k.eye - c.aim) * SENSOR_HEIGHT_MM / c.picture;
             k.lens = f.lens.value_or(std::max(WIDEST_LENS, std::min(200.0f, fitting)));
-            judge(subjects, obstacles, &k);
+            judge(c, subjects, aspect, obstacles, &k);
             if (k.good()) return k;
             if (!have || k.score() > best.score()) best = k;
             have = true;
         }
     return best;
-}
-
-// The aim lands `aim_x`, `aim_y` (-1..1) in the picture of a camera at `eye`.
-dai_vec3 look_for(dai_vec3 eye, dai_vec3 aim, float lens, float aspect, float aim_x, float aim_y) {
-    const dai_vec3 forward = unit(aim - eye), right = right_of(forward), up = cross(right, forward);
-    const float far_off = length(aim - eye), tall = SENSOR_HEIGHT_MM / 2 / lens;
-    return aim - right * (aim_x * tall * aspect * far_off) - up * (aim_y * tall * far_off);
 }
 
 float gaze_of(const Subject &s, const Subject *partner, dai_vec3 eye, float least) {
@@ -112,13 +125,14 @@ float gaze_of(const Subject &s, const Subject *partner, dai_vec3 eye, float leas
 }
 
 // How far to the side the camera has to start so that something hides the subject.
-float hiding_shift(const Setup &s, const std::vector<Subject> &subjects, const Obstacles &obstacles) {
+float hiding_shift(const Setup &s, const Subject &subject, const Obstacles &obstacles) {
     const dai_vec3 right = right_of(s.look - s.eye);
     const float width = s.picture * s.aspect;
+    const std::vector<dai_vec3> points = shown(camera_with(s.eye, s.look, s.lens), s.aspect, subject.points);
     for (int step = 3; step <= 12; ++step)
         for (float sign : { 1.0f, -1.0f }) {
             const dai_vec3 from = s.eye + right * (sign * width * step * 0.1f);
-            if (obstacles.holds(from).empty() && obstacles.seen(from, subjects[0].points) < 0.5f)
+            if (obstacles.holds(from).empty() && obstacles.seen(from, points) < 0.5f)
                 return sign * width * step * 0.1f;
         }
     return width * 0.6f;
@@ -148,9 +162,9 @@ Setup solve_frame(const Frame &f, const std::vector<Subject> &subjects, const Su
     Candidate wanted;
     wanted.lens = lens;
     wanted.eye = eye_at(c, 0, distance_for(c.picture, lens), 0);
-    judge(subjects, obstacles, &wanted);
-    const Candidate k = over ? over_shoulder(c, subjects, *partner, f, obstacles)
-                        : wanted.good() ? wanted : search(c, subjects, lens, obstacles);
+    judge(c, subjects, aspect, obstacles, &wanted);
+    const Candidate k = over ? over_shoulder(c, subjects, *partner, f, aspect, obstacles)
+                        : wanted.good() ? wanted : search(c, subjects, lens, aspect, obstacles);
     Setup s;
     s.eye = k.eye;
     s.lens = k.lens;
@@ -166,7 +180,7 @@ Setup solve_frame(const Frame &f, const std::vector<Subject> &subjects, const Su
         s.blocked = "no free view: " + (k.held.empty() ? k.hidden_by + " hides the subject" : "the camera is in " + k.held);
     else if (!over && !wanted.good())
         s.moved = what_gave(k, wanted, lens);
-    if (f.motion == Motion::REVEAL) s.reveal = hiding_shift(s, subjects, obstacles);
+    if (f.motion == Motion::REVEAL) s.reveal = hiding_shift(s, subjects[0], obstacles);
     return s;
 }
 

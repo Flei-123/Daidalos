@@ -1,40 +1,43 @@
 #include "check_view.hpp"
 
+#include "direction/screen.hpp"
+#include "direction/sight.hpp"
 #include "staging.hpp"
-
-#include <algorithm>
-#include <cmath>
-#include <vector>
 
 namespace daifilm {
 namespace {
 
-const float PI = 3.14159265f;
+using namespace direction;
+
 // Boxes larger than this surround a set (a room): being in them is no fault.
 const float LARGEST_OBSTACLE = 3.0f;    // metres, half size
+const float HARDLY_COVERED = 0.15f;     // of the picture: a rest of the subject at the edge
+const float EDGE = 1.02f;               // -1..1, with a hair of tolerance
 
-struct V { float x, y, z; };
-V operator-(V a, V b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-V cross(V a, V b) { return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x }; }
-V unit(V v) {
-    const float length = std::sqrt(dot(v, v));
-    return length > 0 ? V{ v.x / length, v.y / length, v.z / length } : v;
-}
-V of(dai_vec3 v) { return { v.x, v.y, v.z }; }
-
-V turn(const dai_quat &q, V v) {
-    const V u{ q.x, q.y, q.z };
-    const V a = cross(u, v), b = cross(u, a);
-    return { v.x + 2 * (q.w * a.x + b.x), v.y + 2 * (q.w * a.y + b.y), v.z + 2 * (q.w * a.z + b.z) };
-}
-
-float distance_to(const daigame::NodeBox &box, V point) {
+float distance_to(const daigame::NodeBox &box, dai_vec3 point) {
     const dai_quat back{ -box.rotation.x, -box.rotation.y, -box.rotation.z, box.rotation.w };
-    const V local = turn(back, point - of(box.centre));
-    const float x = std::max(std::fabs(local.x) - box.half.x, 0.0f), y = std::max(std::fabs(local.y) - box.half.y, 0.0f);
-    const float z = std::max(std::fabs(local.z) - box.half.z, 0.0f);
-    return std::sqrt(x * x + y * y + z * z);
+    const dai_vec3 local = rotate_by(back, point - box.centre);
+    return length({ std::max(std::fabs(local.x) - box.half.x, 0.0f), std::max(std::fabs(local.y) - box.half.y, 0.0f),
+                    std::max(std::fabs(local.z) - box.half.z, 0.0f) });
+}
+
+// Part of the picture a box fills.
+float covered_by(const daigame::Camera &camera, float aspect, const daigame::NodeBox &box) {
+    const int columns = 16, rows = 9;
+    Obstacles only;
+    only.add("subject", box);
+    int hits = 0;
+    for (int i = 0; i < columns * rows; ++i) {
+        const float x = (i % columns + 0.5f) / columns * 2 - 1, y = (i / columns + 0.5f) / rows * 2 - 1;
+        hits += !only.blocks(camera.eye, camera.eye + look_through(camera, aspect, x, y) * camera.far_plane).empty();
+    }
+    return hits / (float)(columns * rows);
+}
+
+// Not its middle alone: a close up of a face leaves the middle of the body below the picture.
+bool in_picture(const daigame::Camera &camera, float aspect, const Subject &subject, const daigame::NodeBox &box) {
+    if (!shown(camera, aspect, subject.points).empty()) return true;
+    return !subject.joint && covered_by(camera, aspect, box) >= HARDLY_COVERED;
 }
 
 }  // namespace
@@ -49,60 +52,43 @@ std::string camera_in(const daigame::Camera &camera) {
         if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || dai_node_is_land(&r) ||
             !daigame::node_box(n, &box)) continue;
         if (std::max({ box.half.x, box.half.y, box.half.z }) > LARGEST_OBSTACLE) continue;
-        if (distance_to(box, of(camera.eye)) <= camera.near_plane) return r.name;
+        if (distance_to(box, camera.eye) <= camera.near_plane) return r.name;
     }
     return "";
 }
 
 std::string camera_under(const daigame::Camera &camera, float aspect) {
-    const V eye = of(camera.eye), forward = unit(of(camera.look) - eye);
-    const V right = unit(cross(forward, of(daigame::camera_up(camera)))), up = cross(right, forward);
-    const float reach = camera.near_plane, tall = reach * std::tan(camera.fov * PI / 360), wide = tall * aspect;
-    std::vector<V> points{ eye };
-    for (int corner = 0; corner < 4; ++corner) {
-        const float x = corner & 1 ? wide : -wide, y = (camera.shift + (corner & 2 ? 1 : -1)) * tall;
-        points.push_back({ eye.x + forward.x * reach + right.x * x + up.x * y,
-                           eye.y + forward.y * reach + right.y * x + up.y * y,
-                           eye.z + forward.z * reach + right.z * x + up.z * y });
-    }
+    std::vector<dai_vec3> points{ camera.eye };
+    for (float x : { -1.0f, 1.0f })
+        for (float y : { -1.0f, 1.0f })
+            points.push_back(camera.eye + look_through(camera, aspect, x, y) * camera.near_plane);
     float surface = 0;
-    for (const V &p : points)
+    for (const dai_vec3 &p : points)
         if (daigame::ground_height(p.x, p.z, &surface) && p.y < surface) return "the ground";
-    for (const V &p : points)
+    for (const dai_vec3 &p : points)
         if (daigame::water_height(p.x, p.z, &surface) && p.y < surface) return "the water";
     return "";
 }
 
 Framing framing_of(const daigame::Camera &camera, float aspect, const std::string &node) {
-    const dai_node n = dai_doc_find(daigame::document(), node.c_str());
+    Subject subject;
     daigame::NodeBox box;
-    if (!n || !daigame::node_box(n, &box)) return Framing::UNKNOWN;
-    const V eye = of(camera.eye), forward = unit(of(camera.look) - eye);
-    const V right = unit(cross(forward, of(daigame::camera_up(camera)))), up = cross(right, forward);
-    const float tan_v = std::tan(camera.fov * PI / 360), tan_h = tan_v * aspect;
-    const auto project = [&](V point, float *x, float *y) {
-        const V d = point - eye;
-        const float depth = dot(d, forward);
-        if (depth <= camera.near_plane) return false;
-        *x = dot(d, right) / (depth * tan_h);
-        *y = dot(d, up) / (depth * tan_v) - camera.shift;
-        return true;
-    };
-    float cx = 0, cy = 0, low_x = 1e9f, high_x = -1e9f, low_y = 1e9f, high_y = -1e9f;
-    if (!project(of(box.centre), &cx, &cy) || std::fabs(cx) > 1 || std::fabs(cy) > 1) return Framing::OUT;
+    std::string unused;
+    if (!find_subject(node, &subject, &unused) || !daigame::node_box(subject.node, &box)) return Framing::UNKNOWN;
+    if (!in_picture(camera, aspect, subject, box)) return Framing::OUT;
+    if (subject.joint) return Framing::WHOLE;
+    Frame2d f;
     for (int corner = 0; corner < 8; ++corner) {
-        const V local{ corner & 1 ? box.half.x : -box.half.x, corner & 2 ? box.half.y : -box.half.y,
-                       corner & 4 ? box.half.z : -box.half.z };
-        const V turned = turn(box.rotation, local);
+        const dai_vec3 half{ corner & 1 ? box.half.x : -box.half.x, corner & 2 ? box.half.y : -box.half.y,
+                             corner & 4 ? box.half.z : -box.half.z };
         float x = 0, y = 0;
-        if (!project({ box.centre.x + turned.x, box.centre.y + turned.y, box.centre.z + turned.z }, &x, &y))
+        if (!project(camera, aspect, box.centre + rotate_by(box.rotation, half), &x, &y))
             return Framing::WHOLE;      // a close up: the subject is bigger than the picture
-        low_x = std::min(low_x, x); high_x = std::max(high_x, x);
-        low_y = std::min(low_y, y); high_y = std::max(high_y, y);
+        f.take_in(x, y);
     }
     // bigger than the picture is a close up, not a mistake
-    const bool fits = high_x - low_x < 2 && high_y - low_y < 2;
-    const bool outside = low_x < -1.02f || high_x > 1.02f || low_y < -1.02f || high_y > 1.02f;
+    const bool fits = f.right - f.left < 2 && f.top - f.bottom < 2;
+    const bool outside = f.left < -EDGE || f.right > EDGE || f.bottom < -EDGE || f.top > EDGE;
     return fits && outside ? Framing::CUT_OFF : Framing::WHOLE;
 }
 
