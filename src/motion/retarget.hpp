@@ -25,6 +25,8 @@ struct Retargeted {
     double                 speed_x = 0, speed_z = 0;   /* m/s the figure has to travel */
     std::vector<NodeTrack> tracks;
     Quality                quality;
+    /* per frame, how far the hips are from the rest pose, model space metres */
+    std::vector<V3>        path;
 };
 
 bool retarget(const Motion &motion, const Rig &figure, Retargeted &out, std::string *err);

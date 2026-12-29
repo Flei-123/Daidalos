@@ -35,6 +35,9 @@ enum class Loop { AUTO, YES, NO };
  * contacts, takes the travel of a loop out as a velocity and closes the loop. */
 bool convert(const Source &source, Loop loop, Motion &out, std::string *err);
 
+/* Legs, hips and travel of `legs`, everything from the spine up of `upper`. A
+ * shorter upper motion starts again (a loop) or holds its last pose. */
+Motion combine(const Motion &legs, const Motion &upper);
 void mirror(Motion &m);
 /* Keeps [from, to] seconds; the result is not a loop any more. */
 void cut(Motion &m, double from, double to);

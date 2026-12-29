@@ -73,7 +73,38 @@ Result motion_make(const Args &args) {
     return imported(bvh, how);
 }
 
+Result motion_combine(const Args &args) {
+    daimotion::Motion legs, upper;
+    std::string error;
+    if (!daimotion::load_by_name(args.str("legs"), legs, &error) ||
+        !daimotion::load_by_name(args.str("upper"), upper, &error))
+        return Result::fail(code::NOT_FOUND, error);
+    daimotion::Motion both = daimotion::combine(legs, upper);
+    both.name = args.str("name");
+    daimotion::Entry entry;
+    entry.name = both.name;
+    entry.words_en = args.str("words");
+    entry.words_de = args.str("words_de");
+    entry.source = "composed of " + args.str("legs") + " and " + args.str("upper");
+    entry.license = args.str("license");
+    const std::string folder = args.str("library", daimotion::user_library());
+    if (!daimotion::add_to_library(folder, both, entry, &error)) return Result::fail(code::BAD_PARAM, error);
+    Json out = Json::object();
+    out.set("name", both.name).set("duration", both.duration()).set("library", folder);
+    return Result::success(out);
+}
+
 void register_motion_make_commands() {
+    add_command({ "motion.combine", "A new motion: the legs of one, the body from the spine up of another.",
+                  { { "name", STRING, true, "motion name" },
+                    { "legs", STRING, true, "motion for hips, legs and travel" },
+                    { "upper", STRING, true, "motion for the upper body" },
+                    { "license", STRING, true, "licence covering both parts" },
+                    { "words", STRING, false, "English keywords" },
+                    { "words_de", STRING, false, "German keywords" },
+                    { "library", STRING, false, "library folder (default: the user's)" } },
+                  motion_combine, true });
+
     add_command({ "motion.import", "Takes a BVH or GLB animation of any common skeleton into a motion library.",
                   { { "file", STRING, true, ".bvh or .glb" },
                     { "license", STRING, true, "licence of the data" },

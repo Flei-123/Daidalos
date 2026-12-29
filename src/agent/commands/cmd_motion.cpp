@@ -101,6 +101,10 @@ Result photograph(const std::string &glb, const Args &args, const daimotion::App
     std::vector<uint8_t> tile;
     for (int f = 0; f < frames; ++f) {
         const float time = static_cast<float>(clip.duration * f / frames);
+        if (!clip.path.empty()) {
+            const daimotion::V3 &at = clip.path[(clip.path.size() - 1) * f / frames];
+            stage.follow(static_cast<float>(at.x), static_cast<float>(at.z));
+        }
         if (!stage.draw({ static_cast<float>(args.num("yaw", VIEW_YAW)), VIEW_PITCH, index, time }, tile))
             return Result::fail(code::RENDER, "cannot read the picture back");
         sheet.place(f, tile);

@@ -19,7 +19,7 @@ walk_sad|6|1|walk sad head down|gehen traurig kopf hängen niedergeschlagen|A sa
 walk_happy|5|1|walk happy cheerful bouncy|gehen fröhlich glücklich beschwingt|A happy person walks forward with a bouncy, cheerful step.
 walk_scared|6|1|walk scared nervous cautious look around|gehen ängstlich vorsichtig umsehen nervös|A scared person walks forward cautiously, looking around nervously.
 walk_cold|6|1|walk cold freezing shiver|gehen kalt frieren zittern|A freezing person walks forward hugging themselves against the cold.
-walk_wind|6|1|walk strong wind storm lean|gehen wind sturm gegenwind stemmen|A person walks forward against a very strong wind, leaning forward.
+brace_wind|6|1|brace against strong wind storm lean|stemmen gegen wind sturm gegenwind|A person leans far forward and struggles to walk against a violent storm wind, one arm raised to shield the face.
 walk_dark|7|1|walk dark feel way hands out blind|gehen dunkel tasten hände vorsichtig blind|A person walks slowly in the dark with their arms stretched out, feeling the way.
 walk_in_water|6|1|wade walk water deep|waten wasser tief|A person wades slowly through waist deep water.
 walk_brisk|4|1|walk brisk fast hurry|gehen schnell eilig zügig|A person walks forward quickly in a hurry.
@@ -43,7 +43,7 @@ stand_nervous|7|1|stand nervous fidget anxious|stehen nervös unruhig zappeln ä
 stand_tired|7|1|stand tired yawn stretch|stehen müde gähnen strecken|A tired person yawns and stretches their arms.
 stand_cold|6|1|stand cold shiver rub hands|stehen frieren zittern kalt hände reiben|A freezing person stands shivering and rubbing their hands together.
 stand_guard|6|1|stand guard attention straight|wache stehen stramm aufrecht|A guard stands at attention, very straight.
-stand_lean_wall|6|1|lean against wall relaxed|anlehnen wand lehnen|A person leans back casually against a wall.
+stand_lean_wall|6|1|lean against wall relaxed|anlehnen wand lehnen|A person leans their back and shoulders against a wall, arms folded, one foot crossed over the other, and stays there relaxed.
 stand_check_watch|4|0|check watch time wrist|uhr schauen zeit armbanduhr|A person lifts their left wrist and checks their watch.
 stand_scratch_head|4|0|scratch head confused think|kopf kratzen verwirrt überlegen ratlos|A confused person scratches their head.
 stand_think|5|0|think chin ponder|nachdenken grübeln kinn überlegen|A person thinks, stroking their chin.
@@ -180,3 +180,4 @@ squats|7|1|squats exercise|kniebeugen sport training|A person does squats.
 run_stop|5|0|run sprint stop abrupt brake halt|rennen laufen abrupt stehen bleiben bremsen|A person runs forward fast, then stops abruptly and stands still, catching their balance.
 climb_ladder_down|6|1|climb ladder down descend rungs|leiter runter klettern absteigen sprossen|A person climbs down a ladder, facing the ladder, hand under hand.
 walk_sneak_lamp|6|1|walk sneak careful lamp lantern light hand|schleichen vorsichtig lampe laterne licht hand|A person sneaks forward slowly and cautiously, holding a lantern up in front of them with the right hand.
+pick_up_floor|4|0|pick up floor ground bend take something|aufheben vom boden bücken nehmen etwas|A person bends down, picks up a small object from the floor and stands up again.

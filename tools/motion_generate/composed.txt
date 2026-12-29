@@ -1,0 +1,2 @@
+# name|legs|upper body|english words|german words
+walk_sneak_lamp|walk_sneak|idle_lantern|walk sneak careful lamp lantern light hand|schleichen vorsichtig lampe laterne licht hand

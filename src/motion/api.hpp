@@ -15,6 +15,7 @@ struct Applied {
     double      duration = 0, speed_x = 0, speed_z = 0;
     bool        loop = false;
     Quality     quality;
+    std::vector<V3> path;   /* see Retargeted */
 };
 
 /* `clips` is an array of motion names or {"name", "motion", "mirror", "from", "to"}.
