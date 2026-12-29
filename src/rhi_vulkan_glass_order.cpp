@@ -68,10 +68,15 @@ bool vk_glass_worn(const dai_renderer *r, const dai_render_instance &in) {
     return p.scalars[3] > 0.0f && (in.cracks || in.drops || p.nature[2] > 0.0f || p.nature[3] > 0.0f);
 }
 
-bool vk_glass_bends(const dai_renderer *r, const dai_render_instance &in) {
+bool vk_glass_blurs(const dai_renderer *r, const dai_render_instance &in) {
     const MaterialPush &p = look_of(r, in);
     const float roughness = p.scalars[1] * (in.roughness > 0.0f ? in.roughness : 1.0f);
-    return p.scalars[3] > 0.0f && (p.nature[0] > 0.0f || roughness > CLEAR_ROUGHNESS || vk_glass_worn(r, in));
+    return p.scalars[3] > 0.0f && (roughness > CLEAR_ROUGHNESS || in.cracks || p.nature[2] > 0.0f);
+}
+
+bool vk_glass_bends(const dai_renderer *r, const dai_render_instance &in) {
+    const MaterialPush &p = look_of(r, in);
+    return p.scalars[3] > 0.0f && (p.nature[0] > 0.0f || vk_glass_blurs(r, in) || vk_glass_worn(r, in));
 }
 
 VkRect2D vk_glass_area(const dai_renderer *r, const dai_render_instance &in, const Mat4 &viewproj) {

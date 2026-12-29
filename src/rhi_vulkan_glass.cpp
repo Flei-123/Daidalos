@@ -180,10 +180,6 @@ void take_depth(dai_renderer *r) {
     own_depth_ready(r, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 }
 
-bool is_rough(const dai_renderer *r, const DrawRange &g) {
-    return g.bends && r->materials[g.material].p.scalars[1] > CLEAR_ROUGHNESS;
-}
-
 } // namespace
 
 bool vk_glass_init(dai_renderer *r) {
@@ -203,7 +199,7 @@ bool vk_glass_prepare(dai_renderer *r, DrawList *draws) {
         for (DrawRange &d : draws->glass) d.bends = d.new_picture = false;
         return false;
     }
-    g->blurs = g->levels > 1 && std::any_of(draws->glass.begin(), draws->glass.end(), [r](const DrawRange &d) { return is_rough(r, d); });
+    g->blurs = g->levels > 1 && std::any_of(draws->glass.begin(), draws->glass.end(), [](const DrawRange &d) { return d.bends && d.blurs; });
     write_set(r, WITH, g->scene.view, vk_glass_solid_depth(r).view);
     return true;
 }

@@ -14,6 +14,7 @@ struct DrawRange {
     // of glass alone, see rhi_vulkan_glass.hpp
     bool bends = false;
     bool worn = false;
+    bool blurs = false;     // some of it shows what is behind it blurred
     bool new_picture = false;
     VkRect2D area{};     // of the picture that it may touch
 };

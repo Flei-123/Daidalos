@@ -100,6 +100,7 @@ void main() {
     float lens = wear_glass(s, vBody, vOwn);
     lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
+    float frosted = s.roughness;
     widen_gloss(s);
     float sh;
     vec3 color = light_surface(s, sh);
@@ -130,7 +131,7 @@ void main() {
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(sh), 1.0); return; }
 
     if (BENDS) {
-        color += passed * scene_behind(s, through);
+        color += passed * scene_behind(s, through, frosted);
         passed = vec3(0.0);
         cover = 1.0;
     }
