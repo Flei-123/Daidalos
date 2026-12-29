@@ -86,7 +86,6 @@ void apply_lights(float alpha) {
     apply_glows(g.lights.glows, &light.lamps);
     apply_light_strings(g.lights.strings, moment, &light.lamps);
     apply_dirt(g.lights.dirt);
-    power_surfaces();
     dim_lamp_groups(light.lamps, light.owners);
     light_storm(since_tick(alpha), &light);
     apply_slime(g.lights.slime, moment);

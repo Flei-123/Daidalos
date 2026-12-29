@@ -15,6 +15,7 @@ uint32_t list_things(float alpha) {
     // A model asset draws several parts per entity.
     g.instances.resize(std::max<size_t>(8192, dai_scene_count(g.scene) * 4));
     hide_posed_nodes();
+    power_surfaces();       // the things carry it, so it has to be in what a tick keeps
     const uint32_t own = dai_scene_instances(g.scene, g.instances.data(), (uint32_t)g.instances.size(), alpha);
     g.owners.assign(dai_scene_drawn_entities(g.scene), dai_scene_drawn_entities(g.scene) + own);
     const uint32_t all = add_made_shapes(add_posed_models(own, alpha));
