@@ -159,4 +159,13 @@ void clear_sound_scene() {
     g.run.sounds = SoundScene();
 }
 
+void rebuild_reverb_zones() {
+    State &g = state();
+    if (!g.audio) return;
+    for (const ReverbZone &zone : g.run.sounds.zones)
+        dai_audio_bus_send(g.audio, REVERB_SOURCE_BUS, zone.bus.c_str(), 0.0f);
+    g.run.sounds.zones.clear();
+    g.run.sounds.zones_built = false;
+}
+
 }  // namespace daigame

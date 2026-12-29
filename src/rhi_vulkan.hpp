@@ -3,6 +3,7 @@
 #ifndef DAI_RHI_VULKAN_HPP
 #define DAI_RHI_VULKAN_HPP
 
+#include "cull/occlusion.hpp"
 #include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_upload.hpp"
@@ -198,6 +199,9 @@ struct MeshEntry {
     // Largest |x|, |y|, |z| over the vertices: culling and LOD selection must
     // not assume a mesh fits the unit cube the built in shapes happen to fit.
     float    extent[3] = { 1, 1, 1 };
+    // Its surface is that of this box: it may hide what is behind it (src/cull/).
+    bool     solid_box = false;
+    dai_vec3 box_lo{}, box_hi{};
     // Coarser levels of this mesh (their own slots), finest first.
     uint32_t lod_count = 0;
     uint32_t lod_mesh[DAI_MAX_LOD_LEVELS - 1] = {};
@@ -433,12 +437,16 @@ struct dai_renderer {
     std::vector<dai_light> light_list;   // the same lights as the host gave them
     int culling = 1;
     uint32_t last_culled = 0, last_visible = 0;
+    int occlusion = 1;
+    uint32_t last_hidden = 0;
+    daicull::Occlusion hiding;          // kept for its memory
     float    lod_bias = 1.0f;
     int      quality = DAI_QUALITY_MEDIUM;
     dai_terrain *terrain = nullptr;
     dai_scatters *scatters = nullptr;
     dai_water *water = nullptr;
     dai_water_desc water_desc{};
+    struct dai_underwater *underwater = nullptr;
     dai_sea *sea = nullptr;
     dai_ground_look ground_look{};
     bool water_on = false;
@@ -571,6 +579,10 @@ ScenePipeline *vk_create_ui_pipeline(dai_renderer *r, bool alone);
 void vk_output_destroy(dai_renderer *r);
 // The first view's camera, for culling and for the frame's uniforms.
 Mat4 vk_camera_projection(const dai_renderer *r, float aspect);
+// rhi_vulkan_occlusion.cpp: takes out of `visible` what is wholly behind walls or hills.
+void vk_hide_occluded(dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *visible);
+// rhi_vulkan_terrain.cpp: the ground, lowered, as an occluder.
+void vk_terrain_occluders(const dai_renderer *r, daicull::Occlusion *into);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.
@@ -652,6 +664,7 @@ void vk_sight_destroy(dai_renderer *r, SightQueries *s);
 
 // ---- bounds (src/rhi_vulkan_lod.cpp) --------------------------------------
 void  vk_mesh_bounds(MeshEntry *e, const dai_vertex *verts, uint32_t count);
+void  vk_mesh_solid(MeshEntry *e, const dai_vertex *verts, const uint32_t *indices);
 // World space radius of the sphere around the instance's origin that holds it.
 float vk_instance_radius(const dai_renderer *r, const dai_render_instance &in);
 

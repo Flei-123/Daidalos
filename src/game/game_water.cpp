@@ -57,6 +57,7 @@ void apply_water(float alpha) {
     const dai_water_desc *shown = water_now(&water, alpha) ? &water : nullptr;
     dai_render_water(state().renderer, shown);
     apply_sea(shown, alpha);
+    apply_underwater();
     show_wet_spots();
 }
 

@@ -99,5 +99,8 @@ struct EffectRun {
     uint32_t slot = pass;
 };
 void vk_effect_run(dai_renderer *r, EffectRun run);
+// The pixels of a view for a pass that draws at 1 / `divisor` of the size; `rect`
+// gets the view in full pixels.
+VkRect2D vk_effect_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]);
 
 #endif

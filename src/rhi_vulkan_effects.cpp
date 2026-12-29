@@ -8,6 +8,7 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_particles.hpp"
+#include "rhi_vulkan_underwater.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
 namespace {
@@ -116,7 +117,8 @@ bool ensure_targets(dai_renderer *r) {
         { &dai_scene_effects::occlusion, has_occlusion(fx), VK_FORMAT_R8_UNORM, 2, one },
         { &dai_scene_effects::shafts_raw, has_shafts(r), r->hdr_format, 2, one },
         { &dai_scene_effects::shafts, has_shafts(r), r->hdr_format, 2, one },
-        { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx), r->hdr_format, 1, one },
+        { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx) || vk_underwater_active(r),
+          r->hdr_format, 1, one },
         { &dai_scene_effects::picture, fx.antialias >= DAI_ANTIALIAS_FXAA, DAI_DISPLAY_FORMAT, 1, one },
     };
     for (const Wanted &w : wanted)
@@ -243,7 +245,16 @@ EffectRun lens_run(dai_renderer *r) {
     return run;
 }
 
-VkRect2D view_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]) {
+void free_image(dai_renderer *r, Image *i) {
+    if (i->view) vkDestroyImageView(r->dev, i->view, nullptr);
+    if (i->image) vkDestroyImage(r->dev, i->image, nullptr);
+    if (i->mem) vkFreeMemory(r->dev, i->mem, nullptr);
+    *i = Image{};
+}
+
+} // namespace
+
+VkRect2D vk_effect_area(const dai_renderer *r, int view, uint32_t divisor, float rect[4]) {
     vk_view_pixels(r, view, rect);
     const float d = (float)divisor;
     const int32_t x0 = (int32_t)floorf(rect[0] / d), y0 = (int32_t)floorf(rect[1] / d);
@@ -254,22 +265,13 @@ VkRect2D view_area(const dai_renderer *r, int view, uint32_t divisor, float rect
     return { { x0, y0 }, { (uint32_t)(x1 > x0 ? x1 - x0 : 0), (uint32_t)(y1 > y0 ? y1 - y0 : 0) } };
 }
 
-void free_image(dai_renderer *r, Image *i) {
-    if (i->view) vkDestroyImageView(r->dev, i->view, nullptr);
-    if (i->image) vkDestroyImage(r->dev, i->image, nullptr);
-    if (i->mem) vkFreeMemory(r->dev, i->mem, nullptr);
-    *i = Image{};
-}
-
-} // namespace
-
 VkImageView vk_effects_depth(const dai_renderer *r) {
     return multisampled(r) ? r->scene_effects->depth.view : r->depth.view;
 }
 
 bool vk_effects_need_depth(const dai_renderer *r) {
     return has_occlusion(r->active) || has_lens(r->active) || has_shafts(r) ||
-           r->active.antialias == DAI_ANTIALIAS_TAA || r->particle_count > 0;
+           r->active.antialias == DAI_ANTIALIAS_TAA || r->particle_count > 0 || vk_underwater_active(r);
 }
 
 bool vk_effects_prepare(dai_renderer *r) {
@@ -291,7 +293,7 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
     vk_color_to_target(r, run.target->image);
     for (int view = 0; view < vk_view_count(r); ++view) {
         FullscreenPass p;
-        p.area = view_area(r, view, run.divisor, run.push.view);
+        p.area = vk_effect_area(r, view, run.divisor, run.push.view);
         if (!p.area.extent.width || !p.area.extent.height) continue;
         const uint32_t offset = (uint32_t)view * r->ubo_stride;
         const VkDescriptorSet sets[2] = { r->frame->dset, r->scene_effects->sets[r->slot][run.slot] };
@@ -333,6 +335,14 @@ const Image *vk_effects_record(dai_renderer *r) {
     if (r->particle_count) {
         vk_particles_draw_over(r, *lit);
         vk_timing_mark(r, "particles");
+    }
+    // before the lens, which blurs and amplifies what the water has left
+    if (vk_underwater_active(r) && vk_underwater_prepare(r)) {
+        vk_underwater_run(r, *lit, *spare);
+        const Image *swapped = spare;
+        spare = lit;
+        lit = swapped;
+        vk_timing_mark(r, "underwater");
     }
     if (has_lens(r->active)) apply(lens_run(r), "lens");
     return lit;

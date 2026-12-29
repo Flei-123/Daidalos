@@ -40,7 +40,8 @@ namespace {
 
 // ---------------------------------------------------------------- small bits
 
-char g_err[512] = { 0 };
+// per thread: parts of a scene are read on a worker (src/game/parts/)
+thread_local char g_err[512] = { 0 };
 
 void set_err(const char *fmt, ...) {
     va_list ap;

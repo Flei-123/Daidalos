@@ -551,6 +551,10 @@ DAI_API uint32_t dai_render_max_lights(dai_renderer *r);
 DAI_API void     dai_render_culling(dai_renderer *r, int enabled);
 DAI_API uint32_t dai_render_last_culled(dai_renderer *r);
 DAI_API uint32_t dai_render_last_visible(dai_renderer *r);
+/* Occlusion culling, on by default: instances wholly behind solid, opaque boxes
+ * or the terrain are not drawn for the camera (docs/OCCLUSION.md). */
+DAI_API void     dai_render_occlusion(dai_renderer *r, int enabled);
+DAI_API uint32_t dai_render_last_hidden(dai_renderer *r);
 
 /* ---- UI overlay -------------------------------------------------------- */
 

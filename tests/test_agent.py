@@ -17,6 +17,7 @@ from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
 from agent_decals import decal_checks
 from agent_enemy import enemy_checks
+from agent_figures import figure_checks
 from agent_film import film_checks
 from agent_fire import fire_checks
 from agent_first_person import first_person_checks
@@ -34,8 +35,12 @@ from agent_mirrors import mirror_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
+from agent_occlusion import occlusion_checks
+from agent_parts import parts_checks
 from agent_rays import rays_checks
 from agent_sea import sea_checks
+from agent_diving import diving_checks
+from agent_swim import swim_checks
 from agent_seams import seam_checks
 from agent_scene_change import scene_change_checks
 from agent_slime import slime_checks
@@ -443,12 +448,17 @@ def main():
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
         sea_checks(dai, check, tmp)
+        diving_checks(dai, check, tmp)
+        swim_checks(dai, check, tmp)
         seam_checks(dai, check, tmp, png_samples)
         enemy_checks(dai, check, tmp)
+        figure_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
+        parts_checks(dai, check, tmp)
+        occlusion_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

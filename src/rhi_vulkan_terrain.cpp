@@ -345,6 +345,33 @@ void vk_terrain_destroy(dai_renderer *r) {
     delete t;
 }
 
+// Cells of the height field as triangles that lie below every height around them.
+void vk_terrain_occluders(const dai_renderer *r, daicull::Occlusion *into) {
+    const uint32_t CELLS = 48;      // along a side: hills hide, small bumps do not matter
+    const dai_terrain *t = r->terrain;
+    if (!t || t->grid.samples < 2) return;
+    const daiterrain::Grid &g = t->grid;
+    const uint32_t step = std::max(1u, (g.samples - 1) / CELLS);
+    const uint32_t side = (g.samples - 1) / step + 1;
+    std::vector<dai_vec3> at(side * side);
+    for (uint32_t z = 0; z < side; ++z)
+        for (uint32_t x = 0; x < side; ++x) {
+            const uint32_t cx = x * step, cz = z * step;
+            float low = g.heights[cz * g.samples + cx];
+            for (uint32_t j = cz > step ? cz - step : 0; j <= std::min(cz + step, g.samples - 1); ++j)
+                for (uint32_t i = cx > step ? cx - step : 0; i <= std::min(cx + step, g.samples - 1); ++i)
+                    low = std::min(low, g.heights[j * g.samples + i]);
+            at[z * side + x] = { g.origin[0] + (float)cx * g.spacing, g.origin[1] + low,
+                                 g.origin[2] + (float)cz * g.spacing };
+        }
+    for (uint32_t z = 0; z + 1 < side; ++z)
+        for (uint32_t x = 0; x + 1 < side; ++x) {
+            const uint32_t n = z * side + x;
+            into->add_under_surface(at[n], at[n + 1], at[n + side + 1]);
+            into->add_under_surface(at[n], at[n + side + 1], at[n + side]);
+        }
+}
+
 extern "C" dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *desc) {
     if (!r) return DAI_ERR_INVALID_ARG;
     if (!desc) { vk_terrain_destroy(r); return DAI_OK; }

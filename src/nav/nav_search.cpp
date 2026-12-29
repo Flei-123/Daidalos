@@ -78,7 +78,8 @@ void SearchMemory::begin(size_t nodes) {
     ++search;
 }
 
-Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, int goal, SearchMemory *memory) {
+Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, int goal,
+                 SearchMemory *memory, const Edges *edges) {
     // (estimate through the node, estimate to the goal, node): ties are settled
     // by those numbers alone.
     struct Open {
@@ -115,12 +116,25 @@ Route find_route(const Grid &g, const std::vector<uint8_t> &blocked, int start, 
             const int left = estimate(there, target);
             open.push({ step + left, left, next });
         }
+        if (!edges) continue;
+        for (auto [it, end] = edges->equal_range(at.node); it != end; ++it) {
+            const Edge &edge = it->second;
+            const int step = so_far + edge.cost;
+            if (blocked[edge.next] || step >= m.cost(edge.next)) continue;
+            m.entries[edge.next] = { m.search, step, at.node, edge.link };
+            const int left = estimate(place_of(g, edge.next), target);
+            open.push({ step + left, left, edge.next });
+        }
     }
     Route route;
     route.complete = m.cost(goal) != INT32_MAX;
     for (int node = route.complete ? goal : closest; node != NO_NODE; node = m.entries[node].parent)
+    {
         route.nodes.push_back(node);
+        route.via.push_back(m.entries[node].via);
+    }
     std::reverse(route.nodes.begin(), route.nodes.end());
+    std::reverse(route.via.begin(), route.via.end());
     return route;
 }
 

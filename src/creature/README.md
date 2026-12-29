@@ -6,6 +6,7 @@ What creatures perceive, how they walk and what they decide: the native side of
 - `creature.hpp` everything callers need; options with their defaults.
 - `senses.cpp` seeing and hearing, `walk.cpp` one tick towards a goal,
   `enemy.cpp` patrol, investigate, chase, search, give up.
+- `traverse.cpp` one tick along a ladder, vent, leap, ledge or lift (docs/FIGURES.md).
 - `world.*` the world as a creature meets it: the hosts bound to its script. The
   same code runs in the game and in the editor's preview, which has no game host:
   there nothing blocks the view and ways are straight.

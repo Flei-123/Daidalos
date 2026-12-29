@@ -106,6 +106,8 @@ dai_test(test_gamepad  tests/test_gamepad.cpp src/game/gamepad.cpp src/game/game
 target_include_directories(test_gamepad PRIVATE src/game)
 dai_test(test_float    tests/test_float.cpp src/game/float/float.cpp)
 target_include_directories(test_float PRIVATE src src/game)
+dai_test(test_figure   tests/test_figure.cpp src/figure/rig.cpp src/figure/gait.cpp)
+target_include_directories(test_figure PRIVATE src)
 dai_test(test_editor   tests/test_editor.cpp)
 dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)

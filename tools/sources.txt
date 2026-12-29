@@ -19,7 +19,7 @@ material    src/dai_material.cpp
 nav         src/nav/*.cpp
 
 # renderer, HUD and the files they read
-render      src/rhi_vulkan*.cpp !src/rhi_vulkan_window*.cpp src/dai_terrain_lod.cpp src/dai_glow.cpp
+render      src/rhi_vulkan*.cpp !src/rhi_vulkan_window*.cpp src/dai_terrain_lod.cpp src/dai_glow.cpp src/cull/*.cpp
 render      src/particles/*.cpp
 window_x11      src/rhi_vulkan_window.cpp
 window_wayland  src/rhi_vulkan_window_wayland.cpp
@@ -48,7 +48,7 @@ hdr         src/dai_hdr.cpp
 # running game and agent tool
 script      src/dai_script.cpp src/dai_script_*.cpp src/creature/*.cpp
 json_write  src/dai_json_write.cpp
-game        src/game/*.cpp src/game/touch/*.cpp src/game/lights/*.cpp src/game/shapes/*.cpp src/game/dirt/*.cpp src/game/swarm/*.cpp src/game/ride/*.cpp src/game/float/*.cpp src/game/power/*.cpp src/game/slime/*.cpp src/game/decals/*.cpp src/film/*.cpp src/film/title/*.cpp src/film/live/*.cpp src/land/*.cpp src/sea/*.cpp src/game/sea/*.cpp src/dai_vfs.cpp src/dai_export.cpp
+game        src/game/*.cpp src/game/touch/*.cpp src/game/lights/*.cpp src/game/shapes/*.cpp src/game/dirt/*.cpp src/game/swarm/*.cpp src/game/ride/*.cpp src/game/figure/*.cpp src/figure/*.cpp src/game/float/*.cpp src/game/power/*.cpp src/game/flood/*.cpp src/game/slime/*.cpp src/game/decals/*.cpp src/game/parts/*.cpp src/film/*.cpp src/film/title/*.cpp src/film/live/*.cpp src/land/*.cpp src/sea/*.cpp src/game/sea/*.cpp src/dai_vfs.cpp src/dai_export.cpp
 agent       src/agent/*.cpp src/agent/commands/*.cpp
 
 # in no build: an animation mixer nothing links yet (tests/test_anim.cpp)

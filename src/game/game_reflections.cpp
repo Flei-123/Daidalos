@@ -55,8 +55,11 @@ bool stands_still(const dai_node_desc &node) {
 
 void apply_reflections() {
     State &g = state();
-    if (g.reflections.scene == g.scene_path) return;
+    const bool fresh = g.reflections.scene != g.scene_path;
+    // a part's light goes to the GPU in the picture it arrives: its probes wait for the next one
+    if (!fresh && (!g.reflections.boxes_changed || g.baked.just_put_on)) return;
     g.reflections.scene = g.scene_path;
+    g.reflections.boxes_changed = false;
     const std::vector<dai_node> nodes = all_nodes(g.doc);
     std::vector<dai_reflection_probe> probes = find_probes(nodes);
     if (probes.size() > DAI_MAX_REFLECTION_PROBES) {
@@ -67,7 +70,8 @@ void apply_reflections() {
     const std::vector<dai_entity> hidden = hide_what_moves(nodes);
     const uint32_t n = dai_scene_instances(g.scene, standing.data(), (uint32_t)standing.size(), 1.0f);
     for (dai_entity e : hidden) dai_scene_set_visible(g.scene, e, 1);
-    if (dai_render_reflection_probes(g.renderer, probes.data(), (uint32_t)probes.size(), standing.data(), n) != DAI_OK)
+    const auto take = fresh ? dai_render_reflection_probes : dai_render_reflection_probes_update;
+    if (take(g.renderer, probes.data(), (uint32_t)probes.size(), standing.data(), n) != DAI_OK)
         log("reflections: %s", dai_render_last_error(g.renderer));
 }
 
