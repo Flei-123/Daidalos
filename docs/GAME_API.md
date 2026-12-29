@@ -54,7 +54,8 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
 | `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.cruise`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
-| `kit.clip(node, name, {once, speed, fade, upper})` | plays a clip of its model; another name fades that one in (`fade` 0.25 s, 0 cuts). `upper`: a second clip for the spine and above. True when a `once` clip has ended |
+| `kit.clip(node, name, {once, speed, fade, upper})` | plays a clip of its model; another name switches to it and the pose left behind dies out (`fade` 0.25 s, 0 cuts). `upper`: a second clip for the spine and above. True when a `once` clip has ended |
+| `kit.push(node, x, y, z)` | a blow in m/s: hair, hems and tail swing and the body rocks. False when nothing on the node gives way |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | a list to choose from with keys, pad or mouse, returns the chosen item |
 | `kit.gameMenu(opts)` | title, pause and settings of a whole game (below) |

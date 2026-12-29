@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "secondary.hpp"
 #include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
 #include "key_names.hpp"
@@ -114,6 +115,7 @@ void after_physics(double dt) {
     g.times.ui += since_ms(&mark);
     update_touches();
     update_swarms(dt);
+    update_secondary(dt);   // after the scripts chose clips and places
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
@@ -209,6 +211,7 @@ void unload_run() {
     g.effects.applied.clear();
     g.effects.resolved = dai_effects{};
     g.poses.clear();
+    g.secondary.clear();    // a new run swings from rest
     g.sync_changed = true;
     release_emitters();
     release_screens();

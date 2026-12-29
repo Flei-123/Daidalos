@@ -29,6 +29,7 @@ from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
 from agent_motion import motion_checks
+from agent_secondary import secondary_checks
 from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
@@ -451,6 +452,7 @@ def main():
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
         motion_checks(dai, check, tmp, DAI)
+        secondary_checks(dai, tmp, check, png_samples)
         sea_checks(dai, check, tmp)
         diving_checks(dai, check, tmp)
         swim_checks(dai, check, tmp)

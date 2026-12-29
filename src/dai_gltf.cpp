@@ -998,6 +998,20 @@ static std::vector<M4> joint_matrices(dai_model *m, int animation, float time) {
     return joints;
 }
 
+float dai_model_node_radius(const dai_model *m, uint32_t node) {
+    for (size_t s = 0; m && s < m->skins.size(); ++s)
+        for (size_t j = 0; j < m->skins[s].joints.size(); ++j) {
+            const size_t at = m->skins[s].offset + j;
+            if (m->skins[s].joints[j] != (int)node || at >= m->reach.size() || m->reach[at].empty()) continue;
+            const daigltf::Reach &r = m->reach[at];
+            const float size[3] = { r.hi[0] - r.lo[0], r.hi[1] - r.lo[1], r.hi[2] - r.lo[2] };
+            // Half the mean of the two shorter sides: the longest runs along the bone.
+            const float longest = std::max({ size[0], size[1], size[2] });
+            return (size[0] + size[1] + size[2] - longest) / 4;
+        }
+    return 0;
+}
+
 int dai_model_pose_bounds(dai_model *m, int animation, float time, dai_vec3 *lo, dai_vec3 *hi) {
     if (!m) return 0;
     const std::vector<M4> joints = joint_matrices(m, animation, time);
