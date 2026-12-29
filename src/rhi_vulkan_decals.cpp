@@ -40,6 +40,7 @@ struct dai_decal_pass {
     VkImageView bound[PICTURES] = {};       // what set 0 points at
     GpuBuffer buffers[FRAMES_IN_FLIGHT];
     DecalCells cells;
+    bool stale[FRAMES_IN_FLIGHT];       // the shaders always look, so no decals means empty buckets
 };
 
 namespace {
@@ -160,6 +161,7 @@ void prepare_pictures(dai_renderer *r, const std::vector<dai_decal> &decals) {
 
 bool vk_decals_init(dai_renderer *r) {
     r->decal_pass = new dai_decal_pass();
+    std::fill(std::begin(r->decal_pass->stale), std::end(r->decal_pass->stale), true);
     if (!create_buffers(r) || !create_pictures(r)) return false;
     bind_sampler(r);
     bind_pictures(r);
@@ -177,11 +179,19 @@ void vk_decals_destroy(dai_renderer *r) {
     r->decal_pass = nullptr;
 }
 
-uint32_t vk_decals_prepare(dai_renderer *r) {
+void vk_decals_prepare(dai_renderer *r) {
     dai_decal_pass &pass = *r->decal_pass;
     std::vector<dai_decal> shown;
     std::copy_if(pass.wanted.begin(), pass.wanted.end(), std::back_inserter(shown), [r](const dai_decal &d) { return usable(r, d); });
-    if (shown.empty()) return 0;
+    const GpuBuffer &to = pass.buffers[r->slot];
+    if (shown.empty()) {
+        if (pass.stale[r->slot]) {
+            std::fill(std::begin(pass.cells.buckets), std::end(pass.cells.buckets), 0u);
+            vk_upload(r, to, 0, pass.cells.buckets, sizeof(pass.cells.buckets));
+            pass.stale[r->slot] = false;
+        }
+        return;
+    }
     prepare_pictures(r, shown);
     std::vector<DecalBox> boxes;
     std::vector<GpuDecal> decals;
@@ -192,11 +202,10 @@ uint32_t vk_decals_prepare(dai_renderer *r) {
         decals.push_back(packed(r, d, boxes.back()));
     }
     const uint32_t entries = vk_decal_cells_fill(boxes, &pass.cells);
-    const GpuBuffer &to = pass.buffers[r->slot];
+    pass.stale[r->slot] = true;
     vk_upload(r, to, 0, pass.cells.buckets, sizeof(pass.cells.buckets));
     vk_upload(r, to, offsetof(DecalCells, entries), pass.cells.entries, entries * sizeof(uint32_t));
     vk_upload(r, to, DECALS_AT, decals.data(), decals.size() * sizeof(GpuDecal));
-    return entries ? SCENE_DECALS : 0;
 }
 
 void vk_decals_record(dai_renderer *r) {

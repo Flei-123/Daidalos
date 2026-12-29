@@ -63,3 +63,23 @@ done; boxes that stayed keep their picture, a film or still picture takes all at
 **Baked light:** `light.bake` on the part's scene. The light maps are appended
 to the scene's and the probe grids are sampled into one grid. The anchor must
 not be turned or scaled.
+
+## Nothing compiles in play
+
+A pipeline built while drawing is a hitch (a second on an empty driver cache), so all of
+them are built behind a loading picture before the first one (`dai_render_warm_begin`,
+`src/game/game_warm.cpp`):
+
+- Pass features that would come on in play (steam shadow, wet, haze, decals, lamp
+  shadows, area lamps, reflection boxes) are always compiled in (`SCENE_STABLE`) and
+  switch off by uniforms and empty lists. Do not add a feature bit that play can flip.
+- Material looks come from the loaded materials and meshes, including those of every part
+  (parts are read once while loading). A new pipeline must be a `ScenePipeline` or be
+  asked for in `queue_late_passes`.
+- The driver's pipeline cache is kept in the user's cache folder for the next start.
+- Gate: `tests/agent_warm.py` (`pipeline_build_ms` stays 0 while steam, rain, a decal and
+  a floor come on).
+
+Variants are built ahead instead of with `VK_EXT_graphics_pipeline_library`: the set a
+scene can ask for is known at load time (the idea of Unreal's PSO precaching), so no
+extension, second code path or slower fast linked pipeline is needed.

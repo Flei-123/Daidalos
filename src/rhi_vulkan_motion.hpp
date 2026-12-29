@@ -17,6 +17,7 @@ bool vk_motion_on(const dai_renderer *r);
 uint32_t vk_motion_tile(const dai_renderer *r);
 // The pipeline for what moves by itself, made when it is first needed.
 bool vk_motion_ensure(dai_renderer *r);
+bool vk_motion_build(dai_renderer *r);      // whether or not anything blurs yet
 
 // Remembers the camera for the next frame.
 void vk_motion_uniforms(dai_renderer *r, FrameUBO *u);

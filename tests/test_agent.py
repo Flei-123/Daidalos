@@ -56,6 +56,7 @@ from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_vehicle import vehicle_checks
 from agent_voice import voice_checks
+from agent_warm import warm_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
@@ -464,6 +465,7 @@ def main():
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         parts_checks(dai, check, tmp)
+        warm_checks(dai, check, tmp)
         occlusion_checks(dai, check, tmp)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)

@@ -2,6 +2,7 @@
 #ifndef DAI_RHI_VULKAN_FRAME_HPP
 #define DAI_RHI_VULKAN_FRAME_HPP
 
+#include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan.hpp"
 
 #include <cmath>
@@ -24,6 +25,11 @@ struct DrawRange {
 bool vk_cut_out(const dai_renderer *r, const DrawRange &g);
 // The ScenePassBits a material and its mesh need, for pipelines that read them.
 uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g);
+// Every set of them the loaded materials and meshes can ask of a pipeline of that kind.
+std::vector<uint32_t> vk_material_looks(const dai_renderer *r, Looks kind);
+
+// src/rhi_vulkan_frame.cpp. The ScenePassBits of the whole pass, without what rays add.
+uint32_t vk_state_pass_bits(const dai_renderer *r);
 
 // Views are numbered as in shaders/include/frame.glsl: cascades, lamps, rain.
 struct LampEye {

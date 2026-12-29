@@ -24,8 +24,6 @@ struct ReflectionFilter {
     VkSampler sampler = VK_NULL_HANDLE;
     VkDescriptorPool pool = VK_NULL_HANDLE;
     VkDescriptorSet set = VK_NULL_HANDLE;
-    VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkPipeline pipe = VK_NULL_HANDLE;
 };
 
 struct GpuBox {
@@ -61,6 +59,8 @@ dai_result vk_reflection_take_face(dai_renderer *r, ReflectionTake *take, const 
 bool vk_reflection_take_done(const ReflectionTake *take);
 void vk_reflection_take_destroy(dai_renderer *r, ReflectionTake *take);
 
+bool vk_reflection_filter_ensure(dai_renderer *r);         // the pipeline all filters share
+void vk_reflection_filter_shared_destroy(dai_renderer *r);
 bool vk_reflection_filter_create(dai_renderer *r, uint32_t size, ReflectionFilter *out);
 void vk_reflection_filter_destroy(dai_renderer *r, ReflectionFilter *f);
 // From the six drawn faces, level 0 of `raw` in GENERAL, to cube number `index`

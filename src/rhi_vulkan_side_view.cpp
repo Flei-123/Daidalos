@@ -194,6 +194,8 @@ dai_result draw_view(dai_renderer *r, const dai_side_view &v, const dai_render_i
 
 } // namespace
 
+bool vk_side_view_ensure(dai_renderer *r) { return ensure_pass(r); }
+
 void vk_side_view_destroy(dai_renderer *r) {
     dai_side_pass *p = r->side_pass;
     if (!p) return;

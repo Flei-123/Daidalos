@@ -14,6 +14,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_uniforms.cpp` | cameras, light and weather for the shaders |
 | `rhi_vulkan_present.cpp`, `_window*.cpp` | swapchain, one way for all; X11, Win32, Wayland windows |
 | `rhi_vulkan_draw_list.cpp`, `_lod.*` | culling per view and shadow cascade, levels of detail, batching |
+| `rhi_vulkan_warm.cpp`, `_loading.cpp`, `_pipeline_cache.*` | builds every variant ahead on worker threads, the loading picture, the driver's cache on disk (docs/STREAMING.md) |
 | `rhi_vulkan_underwater.cpp` | the view under water and the water of rooms (docs/DIVING.md) |
 | `rhi_vulkan_baked_light.cpp`, `_image.cpp` | light maps and light probes (docs/LIGHTING.md); images and their upload |
 | `rhi_vulkan_reflection_probes.cpp`, `_reflection_take.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |

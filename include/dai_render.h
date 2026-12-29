@@ -173,6 +173,14 @@ DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
 /* Milliseconds spent so far building pipelines in the middle of drawing: each is
  * a hitch the first time a game shows something new. */
 DAI_API double      dai_render_pipeline_ms(const dai_renderer *r);
+
+/* Builds ahead everything the scene as set up now can ask for, on worker threads: call it
+ * once materials, meshes, effects and sky are in place. Until _poll returns 1 only
+ * _loading_picture may draw, and no material, mesh or setting may change. */
+DAI_API void        dai_render_warm_begin(dai_renderer *r);
+DAI_API int         dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *total);
+/* A moving progress picture of share 0..1, to present like any frame. */
+DAI_API dai_result  dai_render_loading_picture(dai_renderer *r, float share, float seconds);
 /* Surface maps loaded from now on are compressed (the default) or not. Returns
  * whether they are: 0 on a GPU without block compression, whatever was asked. */
 DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);
