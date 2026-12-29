@@ -5,8 +5,10 @@
 
 #include "creature/world.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <unordered_map>
+#include <vector>
 
 namespace daicreature {
 
@@ -42,21 +44,42 @@ struct Hearing {
 // The loudest noise newer than `ear`, which moves on to the newest one heard of.
 bool hears(const World &world, double listener, double *ear, const Hearing &how, Noise *loudest);
 
-// ---- walk.cpp --------------------------------------------------------------
-
-struct Trip {                           // the way a node is on
-    double planned_at = 0;
-    Point goal;
-    std::vector<Point> points;
-    size_t next = 0;
-    bool complete = true;
-};
+// ---- walk.cpp, traverse.cpp ------------------------------------------------
 
 struct Pace {
     double speed = 2.5, reach = 0.4;
+    uint32_t can = 0;                   // way kinds it may use, bits of dainav::kWayKinds
+    double height = 0;                  // how tall it is, 0 = fits everywhere
+    double dt = 1.0 / 60;
 };
 enum class Walk { going, there, blocked };
-// One tick towards `goal`, around walls. Blocked: no way further than here.
+
+// Taking a special way: the body is carried along it, physics only watches.
+struct Crossing {
+    int link = 0;                       // the way's node, negative: from its far end; 0 = none
+    int kind = -1;
+    double lift = 0;                    // node of the lift it rides
+    std::vector<Point> points;
+    size_t leg = 0;                     // towards points[leg]
+    double travelled = 0;               // metres of this leg
+    double stands = 0;                  // height of the node's origin above its feet
+    double waited = 0, still = 0;       // s at a lift in all, and with its floor there
+};
+
+struct Trip {
+    Point goal;
+    std::vector<Step> points;
+    size_t next = 0;
+    double planned_at = -1e9;           // tick
+    bool complete = true;
+    bool moving = false;                // on a floor that moves
+    Crossing crossing;
+};
+
+bool begin_crossing(const World &world, Crossing *crossing, double node, int link);
+// One tick along the way; false once it is over.
+bool cross(const World &world, Crossing *crossing, double node, const Pace &pace);
+
 Walk go_to(const World &world, Trip *trip, double node, Point goal, const Pace &pace);
 void halt(const World &world, double node);
 
@@ -91,6 +114,7 @@ struct Orders {
     size_t route_points = 0;
     std::function<Point(size_t)> route; // asked only for the point it walks to
     Temper temper;
+    Pace ways;                          // only what it can use and how tall it is
     double dt = 0;
 };
 

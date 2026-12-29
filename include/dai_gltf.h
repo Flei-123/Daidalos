@@ -223,6 +223,13 @@ DAI_API int      dai_model_animation_channel_at(const dai_model *m, uint32_t ani
  * anywhere between the importer and the player. */
 DAI_API uint32_t dai_model_hierarchy_count(const dai_model *m);
 
+/* Name and parent (-1 = root) of a hierarchy node. 1 = filled. */
+DAI_API int dai_model_hierarchy_node(const dai_model *m, uint32_t index, const char **name, int32_t *parent);
+
+/* The local transforms of a clip at a time (10 floats per node, looping), the
+ * rest pose for animation < 0: what dai_model_pose_local takes, to be changed first. */
+DAI_API uint32_t dai_model_sample(dai_model *m, int animation, float time, float *trs, uint32_t max_nodes);
+
 /* The rest pose: every node's local transform as the file has it, 10 floats
  * per node (tx ty tz | rx ry rz rw | sx sy sz - the layout of dai_anim_trs).
  * Nodes stored as a matrix are decomposed, which loses shear; glTF allows it,

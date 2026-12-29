@@ -143,7 +143,7 @@ const NumberCall CALLS[] = {
 };
 
 // Domains register here; see script_calls.hpp.
-CallTable (*const TABLES[])() = { session_calls, shell_calls, query_calls, nav_calls, pad_calls, pose_calls,
+CallTable (*const TABLES[])() = { session_calls, shell_calls, query_calls, nav_calls, pad_calls, pose_calls, way_calls, figure_calls,
                               power_calls, eyes_calls, cutscene_calls,
                               sea_calls, decal_calls };
 

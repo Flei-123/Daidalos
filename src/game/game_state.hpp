@@ -3,6 +3,7 @@
 #define DAI_GAME_STATE_HPP
 
 #include "ride/ride.hpp"
+#include "figure/figure.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
 #include "glow_plate.hpp"
@@ -202,6 +203,7 @@ struct WornSwarm {
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
     dairide::State ride;       // who stands on which moving floor
+    Figures figures;           // kit.figure, see figure/
     std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
@@ -337,6 +339,7 @@ float ride_take_turn(dai_node n);       // yaw the floor turned it since last as
 
 void bodies_under(dai_node node, std::vector<dai_body> *out);
 void release_navigation();
+dai_model *node_model(dai_node node);    // of its asset, null without a renderer
 
 const dai_script_node_host *node_host();
 const dai_script_play_host *play_host();

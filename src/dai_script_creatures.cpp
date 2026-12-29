@@ -3,6 +3,8 @@
 // docs/GAME_API.md documents their options.
 #include "dai_script_internal.hpp"
 
+#include "nav/way_kinds.hpp"
+
 namespace {
 
 using namespace daicreature;
@@ -53,6 +55,32 @@ JSValue point_value(JSContext *ctx, Point p) {
     const double xyz[3] = { p.x, p.y, p.z };
     for (uint32_t i = 0; i < 3; ++i) JS_SetPropertyUint32(ctx, list, i, JS_NewFloat64(ctx, xyz[i]));
     return list;
+}
+
+uint32_t ways_of(JSContext *ctx, JSValueConst options) {
+    const Property can(ctx, options, "can");
+    if (!JS_IsObject(can.value)) return 0;
+    uint32_t mask = 0;
+    const uint32_t count = (uint32_t)Property(ctx, can.value, "length").number();
+    for (uint32_t i = 0; i < count; ++i) {
+        const int kind = dainav::way_kind(str(ctx, Property(ctx, can.value, i).value).c_str());
+        if (kind >= 0) mask |= 1u << kind;
+    }
+    return mask;
+}
+
+// What the node is doing on its way: { kind, posture, leg }, or null while it walks.
+JSValue js_way(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
+    dai_script *s = self_of(ctx);
+    const auto trip = s->creatures.trips.find((uint32_t)num(ctx, argv[0]));
+    if (trip == s->creatures.trips.end() || !trip->second.crossing.link) return JS_NULL;
+    const dainav::WayKind &kind = dainav::kWayKinds[trip->second.crossing.kind];
+    JSValue out = JS_NewObject(ctx);
+    JS_SetProperty(ctx, out, atom_of(ctx, "kind"), JS_NewString(ctx, kind.name));
+    JS_SetProperty(ctx, out, atom_of(ctx, "posture"), JS_NewString(ctx, kind.posture));
+    JS_SetProperty(ctx, out, atom_of(ctx, "leg"), JS_NewInt32(ctx, (int)trip->second.crossing.leg));
+    JS_SetProperty(ctx, out, atom_of(ctx, "to"), point_value(ctx, trip->second.crossing.points.back()));
+    return out;
 }
 
 // sees(viewer, target, options)
@@ -107,13 +135,20 @@ JSValue js_hears(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     return out;
 }
 
+// { speed, reach, can: ["ladder", ...], height }
+void read_pace(JSContext *ctx, JSValueConst given, Pace *pace) {
+    read_options(ctx, given, { { "speed", &pace->speed }, { "reach", &pace->reach }, { "height", &pace->height } });
+    pace->can = ways_of(ctx, given);
+    pace->dt = dai_script_get_number(self_of(ctx), "dt", pace->dt);
+}
+
 // goTo(node, target, options)
 JSValue js_go_to(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     dai_script *s = self_of(ctx);
     Point goal;
     if (!point_of(ctx, argv[1], &goal)) return JS_EXCEPTION;
     Pace pace;
-    read_options(ctx, argv[2], { { "speed", &pace.speed }, { "reach", &pace.reach } });
+    read_pace(ctx, argv[2], &pace);
     const double node = num(ctx, argv[0]);
     static const char *const names[] = { "going", "there", "blocked" };
     return JS_NewString(ctx, names[(int)go_to(world_of(s), &s->creatures.trips[(uint32_t)node], node, goal, pace)]);
@@ -147,6 +182,8 @@ JSValue js_enemy(JSContext *ctx, JSValueConst, int, JSValueConst *argv) {
     };
     read_temper(ctx, argv[1], &orders.temper);
     orders.dt = dai_script_get_number(s, "dt", 0);
+    orders.ways.can = ways_of(ctx, argv[1]);
+    orders.ways.height = Property(ctx, argv[1], "height").given() ? Property(ctx, argv[1], "height").number() : 0;
     const Outcome outcome = think(world_of(s), &s->creatures, num(ctx, argv[0]), orders);
     if (bad_route) return JS_EXCEPTION;
     const Brain &brain = *outcome.brain;
@@ -166,7 +203,7 @@ void install_creatures(JSContext *ctx, JSValue global) {
     static const struct { const char *name; JSCFunction *run; int count; } FUNCTIONS[] = {
         { "sees", js_sees, 3 },  { "noise", js_noise, 3 }, { "hears", js_hears, 3 },
         { "goTo", js_go_to, 3 }, { "halt", js_halt, 1 },   { "enemy", js_enemy, 2 },
-        { "posture", js_posture, 3 },
+        { "posture", js_posture, 3 }, { "way", js_way, 1 },
     };
     JSValue creatures = JS_NewObject(ctx);
     for (const auto &f : FUNCTIONS)

@@ -112,6 +112,8 @@ R"JS(
         if (asked && asked.seq !== lift.seq) {
             lift.seq = asked.seq;
             if (asked.floor !== undefined) lift.target = asked.floor;
+            // A walker knows the height it wants, not the floor's number.
+            if (asked.at !== undefined) lift.target = nearest(o.floors, asked.at);
             if (asked.stopped !== undefined) lift.stopped = asked.stopped;
         }
         o.powered = o.powered && kit.powered(n);
@@ -124,6 +126,12 @@ R"JS(
         return { floor: lift.floor, target: lift.target, y: lift.y, speed: lift.speed,
                  open: lift.open, stopped: lift.stopped };
     };
+
+    function nearest(floors, y) {
+        var best = 0;
+        floors.forEach(function (floor, i) { if (Math.abs(floor.y - y) < Math.abs(floors[best].y - y)) best = i; });
+        return best;
+    }
 
     function ask(n, request) {
         var key = "scene-lift-" + +n, last = kit.shared(key, { seq: 0 });

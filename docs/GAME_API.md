@@ -51,6 +51,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
+| `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.swim`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
 | `kit.clip(node, name, {once, speed})` | plays a clip of its model; another name starts that one. True when a `once` clip has ended |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | a list to choose from with keys, pad or mouse, returns the chosen item |
