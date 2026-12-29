@@ -257,6 +257,17 @@ DAI_API int dai_model_node_position(dai_model *m, const char *name, int animatio
  * rest pose, arms spread. 0: the model has no skin. */
 DAI_API int dai_model_pose_bounds(dai_model *m, int animation, float time, dai_vec3 *lo, dai_vec3 *hi);
 
+/* What stands for the skin in that pose, moved as dai_model_instances would: one box for
+ * every joint it follows, so an arm that reaches out does not fill the room above it.
+ * Returns how many were written. */
+typedef struct dai_model_box {
+    dai_vec3 centre;
+    dai_quat rotation;
+    dai_vec3 half;
+} dai_model_box;
+DAI_API uint32_t dai_model_pose_boxes(dai_model *m, int animation, float time, dai_vec3 offset, dai_quat rotation,
+                                      float scale, dai_model_box *out, uint32_t max);
+
 /* ---- faces ---------------------------------------------------------------
  *
  * The morph targets of all meshes, counted once by name ("jawOpen", "viseme_aa").

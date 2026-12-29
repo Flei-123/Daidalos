@@ -1,8 +1,9 @@
-// How far the skin of each joint reaches: from it the box of a pose is known without
-// moving a single vertex. Caller: dai_gltf.cpp (dai_model_pose_bounds).
+// How far the skin of each joint reaches: from it the boxes of a pose are known without
+// moving a single vertex. Caller: dai_gltf.cpp (dai_model_pose_bounds, dai_model_pose_boxes).
 #ifndef DAI_GLTF_REACH_HPP
 #define DAI_GLTF_REACH_HPP
 
+#include "dai_gltf_common.hpp"
 #include "dai_render.h"
 
 #include <algorithm>
@@ -27,10 +28,21 @@ struct Reach {
         take_in(other.lo[0], other.lo[1], other.lo[2]);
         take_in(other.hi[0], other.hi[1], other.hi[2]);
     }
+    // The box around this one once a joint has moved it.
+    Reach moved(const M4 &joint) const {
+        Reach out;
+        const float *m = joint.m;
+        for (int corner = 0; !empty() && corner < 8; ++corner) {
+            const float x = corner & 1 ? hi[0] : lo[0], y = corner & 2 ? hi[1] : lo[1], z = corner & 4 ? hi[2] : lo[2];
+            out.take_in(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13],
+                        m[2] * x + m[6] * y + m[10] * z + m[14]);
+        }
+        return out;
+    }
 };
 
-// One box per joint of the skin, in the space the mesh was made in, around the vertices
-// that follow this joint more than any other. Empty for a mesh without a skin.
+// One per joint of the skin, in the space the mesh was made in, around the vertices that
+// follow this joint more than any other. None for a mesh without a skin.
 inline std::vector<Reach> reach_of(const std::vector<dai_vertex> &vertices) {
     std::vector<Reach> joints;
     for (const dai_vertex &v : vertices) {
@@ -41,23 +53,6 @@ inline std::vector<Reach> reach_of(const std::vector<dai_vertex> &vertices) {
         joints[joint].take_in(v.position.x, v.position.y, v.position.z);
     }
     return joints;
-}
-
-// All of them with each joint at its matrix, column major as for skinning.
-inline Reach posed(const std::vector<Reach> &joints, const float *matrices) {
-    Reach out;
-    for (size_t j = 0; j < joints.size(); ++j) {
-        if (joints[j].empty()) continue;
-        const float *m = matrices + j * 16;
-        for (int corner = 0; corner < 8; ++corner) {
-            const float x = corner & 1 ? joints[j].hi[0] : joints[j].lo[0];
-            const float y = corner & 2 ? joints[j].hi[1] : joints[j].lo[1];
-            const float z = corner & 4 ? joints[j].hi[2] : joints[j].lo[2];
-            out.take_in(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13],
-                        m[2] * x + m[6] * y + m[10] * z + m[14]);
-        }
-    }
-    return out;
 }
 
 }  // namespace daigltf

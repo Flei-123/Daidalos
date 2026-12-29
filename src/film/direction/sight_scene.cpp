@@ -43,14 +43,15 @@ void Obstacles::gather(const std::vector<Subject> &subjects) {
     if (!ids.empty()) dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
     for (dai_node n : ids) {
         dai_node_desc r{};
-        daigame::NodeBox box;
         if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || r.trigger || dai_node_is_land(&r) ||
-            belongs_to(doc, n, subjects) || !daigame::node_box(n, &box))
+            belongs_to(doc, n, subjects))
             continue;
-        // a box around the subject is the set it stands in (a room as one model)
-        const bool around = std::any_of(subjects.begin(), subjects.end(),
-                                        [&](const Subject &s) { return surrounds(box, s.eyes); });
-        if (!around) add(r.name, box);
+        for (const daigame::NodeBox &box : daigame::node_boxes(n)) {
+            // a box around the subject is the set it stands in (a room as one model)
+            const bool around = std::any_of(subjects.begin(), subjects.end(),
+                                            [&](const Subject &s) { return surrounds(box, s.eyes); });
+            if (!around) add(r.name, box);
+        }
     }
 }
 

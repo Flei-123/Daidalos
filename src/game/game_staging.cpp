@@ -1,4 +1,4 @@
-// Properties and sizes of the running scene for a director (staging.hpp).
+// Properties of the running scene for a director (staging.hpp).
 #include "game_state.hpp"
 #include "staging.hpp"
 #include "dai_prelude.h"
@@ -91,38 +91,6 @@ void paint_materials() { apply_materials(state().sync_changed); }
 void show_changes() {
     State &g = state();
     if (g.sync && dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
-}
-
-bool node_box(dai_node node, NodeBox *out) {
-    State &g = state();
-    dai_node_desc record{};
-    if (!g.doc || dai_doc_get(g.doc, node, &record) != DAI_OK || record.hidden) return false;
-    if (dai_node_is_land(&record)) return land_box(node, &out->centre, &out->half);
-    dai_vec3 position{}, scale{ 1, 1, 1 };
-    dai_quat rotation{ 0, 0, 0, 1 };
-    dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
-    shown_transform(node, &position, &rotation);
-    dai_vec3 middle{ 0, 0, 0 }, half = record.half_extent;
-    if (record.asset[0]) {
-        const std::string asset = record.asset;
-        const auto model = g.models.find("assets/" + asset.substr(0, asset.find('#')));
-        if (model == g.models.end()) return false;
-        const dai_model_info info = dai_model_get_info(model->second);
-        dai_vec3 lo = info.bounds_min, hi = info.bounds_max;
-        const auto posed = g.poses.find(node);
-        if (posed != g.poses.end()) dai_model_pose_bounds(model->second, posed->second.clip, posed->second.seconds, &lo, &hi);
-        middle = dai_vec3{ (lo.x + hi.x) * 0.5f * scale.x, (lo.y + hi.y) * 0.5f * scale.y, (lo.z + hi.z) * 0.5f * scale.z };
-        half = dai_vec3{ (hi.x - lo.x) * 0.5f * scale.x, (hi.y - lo.y) * 0.5f * scale.y, (hi.z - lo.z) * 0.5f * scale.z };
-    } else if (record.blockout) {
-        half = dai_vec3{ record.blockout_size.x * 0.5f, record.blockout_size.y * 0.5f, record.blockout_size.z * 0.5f };
-    } else if (record.no_body && record.no_collider) {
-        return false;       // a place, not a thing
-    }
-    const dai_vec3 turned = rotate(rotation, middle);
-    out->centre = dai_vec3{ position.x + turned.x, position.y + turned.y, position.z + turned.z };
-    out->rotation = rotation;
-    out->half = dai_vec3{ std::fabs(half.x), std::fabs(half.y), std::fabs(half.z) };
-    return true;
 }
 
 }  // namespace daigame

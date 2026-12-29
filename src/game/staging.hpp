@@ -78,6 +78,8 @@ struct NodeBox {
 };
 // The box around what a node shows, a posed model in its pose. false for one that shows nothing.
 bool node_box(dai_node node, NodeBox *out);
+// The room it takes: this box, or one for every joint of a skinned model. Empty for one that shows nothing.
+std::vector<NodeBox> node_boxes(dai_node node);
 
 }  // namespace daigame
 

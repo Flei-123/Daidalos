@@ -21,11 +21,11 @@ float distance_to(const daigame::NodeBox &box, dai_vec3 point) {
                     std::max(std::fabs(local.z) - box.half.z, 0.0f) });
 }
 
-// Part of the picture a box fills.
-float covered_by(const daigame::Camera &camera, float aspect, const daigame::NodeBox &box) {
+// Part of the picture a node fills.
+float covered_by(const daigame::Camera &camera, float aspect, dai_node node) {
     const int columns = 16, rows = 9;
     Obstacles only;
-    only.add("subject", box);
+    for (const daigame::NodeBox &box : daigame::node_boxes(node)) only.add("subject", box);
     int hits = 0;
     for (int i = 0; i < columns * rows; ++i) {
         const float x = (i % columns + 0.5f) / columns * 2 - 1, y = (i / columns + 0.5f) / rows * 2 - 1;
@@ -35,9 +35,17 @@ float covered_by(const daigame::Camera &camera, float aspect, const daigame::Nod
 }
 
 // Not its middle alone: a close up of a face leaves the middle of the body below the picture.
-bool in_picture(const daigame::Camera &camera, float aspect, const Subject &subject, const daigame::NodeBox &box) {
+bool in_picture(const daigame::Camera &camera, float aspect, const Subject &subject) {
     if (!shown(camera, aspect, subject.points).empty()) return true;
-    return !subject.joint && covered_by(camera, aspect, box) >= HARDLY_COVERED;
+    return !subject.joint && covered_by(camera, aspect, subject.node) >= HARDLY_COVERED;
+}
+
+bool too_near(const daigame::Camera &camera, dai_node node) {
+    for (const daigame::NodeBox &box : daigame::node_boxes(node)) {
+        const bool a_set = std::max({ box.half.x, box.half.y, box.half.z }) > LARGEST_OBSTACLE;
+        if (!a_set && distance_to(box, camera.eye) <= camera.near_plane) return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -47,12 +55,9 @@ std::string camera_in(const daigame::Camera &camera) {
     std::vector<dai_node> ids(dai_doc_count(doc));
     if (!ids.empty()) dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
     for (dai_node n : ids) {
-        daigame::NodeBox box;
         dai_node_desc r{};
-        if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || dai_node_is_land(&r) ||
-            !daigame::node_box(n, &box)) continue;
-        if (std::max({ box.half.x, box.half.y, box.half.z }) > LARGEST_OBSTACLE) continue;
-        if (distance_to(box, camera.eye) <= camera.near_plane) return r.name;
+        if (dai_doc_get(doc, n, &r) != DAI_OK || r.camera || r.light || dai_node_is_land(&r)) continue;
+        if (too_near(camera, n)) return r.name;
     }
     return "";
 }
@@ -75,7 +80,7 @@ Framing framing_of(const daigame::Camera &camera, float aspect, const std::strin
     daigame::NodeBox box;
     std::string unused;
     if (!find_subject(node, &subject, &unused) || !daigame::node_box(subject.node, &box)) return Framing::UNKNOWN;
-    if (!in_picture(camera, aspect, subject, box)) return Framing::OUT;
+    if (!in_picture(camera, aspect, subject)) return Framing::OUT;
     if (subject.joint) return Framing::WHOLE;
     Frame2d f;
     for (int corner = 0; corner < 8; ++corner) {

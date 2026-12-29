@@ -43,8 +43,8 @@ def face_in_a_scene(dai, check, out_dir, recipe, png_samples):
     return project
 
 
-# Placed by hand, a table in front of the legs: the face alone past somebody whose arms hang down, the same
-# with these arms spread as they were modelled, then all of the body but the head.
+# Placed by hand, a table in front of the legs: the face alone, close past the shoulder of somebody else, the
+# same through the head of that one, then all of the body but the head.
 HAND_SET = """size 160x90
 fps 10
 scene scenes/main.daidalos
@@ -53,8 +53,9 @@ shot face 0 0.5 subject=Extra
   cam.eye 0,1.68,1.2
   cam.target 0,1.64,0
   cam.lens 85
-shot arms 0.5 1 subject=Extra
-  cam.eye 0,1.68,1.2
+shot behind 0.5 1 subject=Extra
+  Other.anim stand
+  cam.eye 0.9,1.72,1.125
   cam.target 0,1.64,0
   cam.lens 85
 shot headless 1 1.5 subject=Extra
@@ -71,9 +72,9 @@ def hand_set_shots(dai, check, project):
     with open(os.path.join(project, "hand_set.film"), "w") as f:
         f.write(HAND_SET)
     found = dai.ok("film.check", project=project, film="hand_set.film", every=0, size=160)["findings"]
-    kinds = {shot: {f["kind"] for f in found if f["shot"] == shot} for shot in ("face", "arms", "headless")}
+    kinds = {shot: {f["kind"] for f in found if f["shot"] == shot} for shot in ("face", "behind", "headless")}
     check(not kinds["face"] & {"subject", "headroom", "hidden", "small"}, "a close shot of a face is no fault: %s" % found)
-    check("hidden" in kinds["arms"], "arms before the face are told: %s" % found)
+    check("hidden" in kinds["behind"], "a head before the face is told: %s" % found)
     check("headroom" in kinds["headless"], "a body without its head is told: %s" % found)
 
 

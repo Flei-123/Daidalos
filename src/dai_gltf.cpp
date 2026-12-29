@@ -992,15 +992,43 @@ int dai_model_node_position(dai_model *m, const char *name, int animation, float
     return 0;
 }
 
+static std::vector<M4> joint_matrices(dai_model *m, int animation, float time) {
+    std::vector<M4> joints(m->reach.size());
+    if (!joints.empty()) dai_model_pose(m, animation, time, joints[0].m, (uint32_t)joints.size());
+    return joints;
+}
+
 int dai_model_pose_bounds(dai_model *m, int animation, float time, dai_vec3 *lo, dai_vec3 *hi) {
-    if (!m || m->reach.empty()) return 0;
-    std::vector<float> joints(m->reach.size() * 16);
-    dai_model_pose(m, animation, time, joints.data(), (uint32_t)m->reach.size());
-    const daigltf::Reach box = daigltf::posed(m->reach, joints.data());
+    if (!m) return 0;
+    const std::vector<M4> joints = joint_matrices(m, animation, time);
+    daigltf::Reach box;
+    for (size_t j = 0; j < joints.size(); ++j) box.take_in(m->reach[j].moved(joints[j]));
     if (box.empty()) return 0;
     if (lo) *lo = { box.lo[0], box.lo[1], box.lo[2] };
     if (hi) *hi = { box.hi[0], box.hi[1], box.hi[2] };
     return 1;
+}
+
+uint32_t dai_model_pose_boxes(dai_model *m, int animation, float time, dai_vec3 offset, dai_quat rotation,
+                              float scale, dai_model_box *out, uint32_t max) {
+    if (!m || !out) return 0;
+    const float at[3] = { offset.x, offset.y, offset.z }, turn[4] = { rotation.x, rotation.y, rotation.z, rotation.w };
+    const float size[3] = { scale, scale, scale };
+    const M4 placed = m4_trs(at, turn, size);
+    const std::vector<M4> joints = joint_matrices(m, animation, time);
+    uint32_t count = 0;
+    for (size_t j = 0; j < joints.size() && count < max; ++j) {
+        const daigltf::Reach &reach = m->reach[j];
+        if (reach.empty()) continue;
+        M4 middle = m4_identity();
+        for (int k = 0; k < 3; ++k) middle.m[12 + k] = (reach.lo[k] + reach.hi[k]) * 0.5f;
+        dai_vec3 grown{};
+        dai_model_box &box = out[count++];
+        m4_decompose(m4_mul(m4_mul(placed, joints[j]), middle), &box.centre, &box.rotation, &grown);
+        box.half = { fabsf(grown.x) * (reach.hi[0] - reach.lo[0]) * 0.5f, fabsf(grown.y) * (reach.hi[1] - reach.lo[1]) * 0.5f,
+                     fabsf(grown.z) * (reach.hi[2] - reach.lo[2]) * 0.5f };
+    }
+    return count;
 }
 
 uint32_t dai_model_shape_count(const dai_model *m) { return m ? (uint32_t)m->shapes.size() : 0; }
