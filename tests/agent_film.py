@@ -280,6 +280,7 @@ scene scenes/main.daidalos
 shot near 0 0.1 subject=Box
   cam.eye 0,1,4
   cam.target 0,1,0
+  cam.lens 85
 {lines}
 """
 
