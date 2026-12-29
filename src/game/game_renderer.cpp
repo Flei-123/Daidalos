@@ -122,6 +122,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_effects();
     show_motion(n, alpha);
     apply_postfx();
+    if (g.warm_due) warm_pipelines();
     g.times.render += since_ms(&mark);
     apply_reflections(still);   // draws the scene as it is set up by now
     g.times.reflections += since_ms(&mark);

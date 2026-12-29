@@ -166,6 +166,7 @@ bool load_run(const std::string &scene, std::string *error) {
 
 void finish_load() {
     State &g = state();
+    g.warm_due = true;
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);

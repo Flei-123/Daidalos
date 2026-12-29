@@ -148,13 +148,38 @@ bool vk_cut_out(const dai_renderer *r, const DrawRange &g) {
 }
 
 // Without maps the ways to read them mean nothing.
-uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
-    const MaterialPush &p = r->materials[g.material].p;
-    uint32_t looks = (g.fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (r->meshes[g.mesh].shapes ? SCENE_FACE : 0);
-    if (vk_is_glass(r, g.material)) looks |= (g.bends ? SCENE_BENDS : 0) | (g.worn ? SCENE_WORN : 0);
+static uint32_t look_of(const dai_renderer *r, uint32_t material, bool fading, bool shaped, bool bends, bool worn) {
+    const MaterialPush &p = r->materials[material].p;
+    uint32_t looks = (fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (shaped ? SCENE_FACE : 0);
+    if (vk_is_glass(r, material)) looks |= (bends ? SCENE_BENDS : 0) | (worn ? SCENE_WORN : 0);
     else looks |= (p.nature[0] > 0 ? SCENE_CHARRED : 0) | (p.nature[2] > 0 ? SCENE_SLIME : 0) | (p.nature[3] >= 1 ? SCENE_LIVING : 0);
     if (p.extra[1] < 0.5f) return looks;
     return looks | SCENE_MAPS | (p.tri[0] > 0.5f ? SCENE_TRIPLANAR : 0) | (p.detail[2] > 0.5f ? SCENE_ANTI_TILING : 0);
+}
+
+uint32_t vk_material_bits(const dai_renderer *r, const DrawRange &g) {
+    return look_of(r, g.material, g.fading, r->meshes[g.mesh].shapes != 0, g.bends, g.worn);
+}
+
+std::vector<uint32_t> vk_material_looks(const dai_renderer *r, Looks kind) {
+    if (kind == Looks::None) return { 0 };
+    const bool faces = std::any_of(r->meshes.begin(), r->meshes.end(), [](const MeshEntry &m) { return m.shapes != 0; });
+    const bool fades = std::any_of(r->meshes.begin(), r->meshes.end(), [](const MeshEntry &m) { return m.lod_count != 0; });
+    std::vector<uint32_t> out;
+    for (uint32_t material = 0; material < r->materials.size(); ++material) {
+        const MaterialPush &p = r->materials[material].p;
+        const bool glass = vk_is_glass(r, material);
+        for (int variant = 0; variant < 4; ++variant) {
+            const bool shaped = variant & 1, fading = variant & 2;
+            if ((shaped && !faces) || (fading && !fades)) continue;
+            const bool cut = fading || p.base_color[3] > 0.0f || p.detail[3] > 0.0f;
+            if (kind == Looks::Glass ? !glass : glass || (kind == Looks::CutOut && !cut)) continue;
+            out.push_back(look_of(r, material, fading, shaped, false, false));
+            if (glass) out.push_back(look_of(r, material, fading, shaped, true, false));
+            if (glass) out.push_back(look_of(r, material, fading, shaped, true, true));
+        }
+    }
+    return out;
 }
 
 extern "C" {

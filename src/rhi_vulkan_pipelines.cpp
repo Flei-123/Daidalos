@@ -117,8 +117,12 @@ bool build_world(dai_renderer *r) {
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, (lit & ~(SCENE_CHARRED | SCENE_SLIME | SCENE_LIVING)) | SCENE_BENDS | SCENE_WORN);
     r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_AIR);
-    return r->pipe_shadow && r->pipe_shadow_holes && r->pipe_depth && r->pipe_holes && r->pipe_known &&
-           r->pipe_mesh && r->pipe_glass && r->pipe_sky;
+    if (!(r->pipe_shadow && r->pipe_shadow_holes && r->pipe_depth && r->pipe_holes && r->pipe_known &&
+          r->pipe_mesh && r->pipe_glass && r->pipe_sky)) return false;
+    for (ScenePipeline *solid : { r->pipe_shadow, r->pipe_depth, r->pipe_known, r->pipe_mesh }) solid->looks = Looks::NotGlass;
+    r->pipe_shadow_holes->looks = r->pipe_holes->looks = Looks::CutOut;
+    r->pipe_glass->looks = Looks::Glass;
+    return true;
 }
 
 // line list, depth tested against the scene, no depth write. The vertex is a

@@ -117,6 +117,7 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
     s.attrs = &point; s.attr_count = 1;
     s.pass = SCENE_SEA;
     w->sea = vk_create_scene_pipeline(r, s, reads | SCENE_SEA);
+    for (ScenePipeline *surface : { w->level, w->sea }) if (surface) surface->optional = SCENE_FINE_WATER;
     return w->level && w->sea;
 }
 

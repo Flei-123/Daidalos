@@ -71,7 +71,7 @@ void look_for_emitters() {
         dai_node_desc r{};
         if (dai_doc_get(g.doc, n, &r) != DAI_OK) continue;
         // also what is still switched off, or the game stands still when it comes on
-        if (r.emitter && g.renderer) dai_render_particles_expect(g.renderer, blend_of(r.emitter_look));
+        expect_emitter(r);
         if (!emits(r)) continue;
         const auto known = [n](const WornEmitter &e) { return e.node == n; };
         if (std::any_of(g.emitters.begin(), g.emitters.end(), known)) continue;
@@ -125,6 +125,10 @@ void warm_up() {
 }
 
 }  // namespace
+
+void expect_emitter(const dai_node_desc &r) {
+    if (r.emitter && state().renderer) dai_render_particles_expect(state().renderer, blend_of(r.emitter_look));
+}
 
 dai_particles *particles() {
     State &g = state();

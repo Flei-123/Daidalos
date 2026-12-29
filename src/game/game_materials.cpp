@@ -111,6 +111,11 @@ void apply_materials(bool entities_changed) {
     }
 }
 
+void prewarm_material(const std::string &list) {
+    const std::string first = list.substr(0, list.find(';'));
+    if (dai_matfile_is_file(first.c_str())) project_material(first);
+}
+
 dai_material project_material(const std::string &name) {
     const dai_ext_host h = make_host();
     return dai_material_host_for(&h, name);

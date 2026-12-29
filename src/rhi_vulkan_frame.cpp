@@ -285,6 +285,12 @@ bool vk_set_view_rect(dai_renderer *r, int view) {
     return true;
 }
 
+uint32_t vk_state_pass_bits(const dai_renderer *r) {
+    return SCENE_STABLE | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
+         | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
+         | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0);
+}
+
 static dai_result no_memory(dai_renderer *r, const char *for_what) {
     std::snprintf(r->err, sizeof(r->err), "no memory for %s", for_what);
     return DAI_ERR_OUT_OF_MEMORY;
@@ -312,17 +318,12 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_lamp_shadow_fit(r, camera, &shadow);
     vk_rain_cover_fit(r, &shadow);
     vk_smoke_shadow_fit(r, &shadow);
-    r->scene_pass = (shadow.lamps ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
-                  | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
-                  | ((r->wetness > 0.0f && shadow.rain) || r->storm.spot_count ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
-                  | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
-                  | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
-                  | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
-                  | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
+    r->scene_pass = vk_state_pass_bits(r);
     const bool mirrors = !r->side_view && vk_rays_active(r);
     const bool rays_ready = !r->side_view && (mirrors || vk_bounce_active(r)) && vk_rays_prepare(r, inst, count);
     if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
-    r->scene_pass |= vk_bounce_prepare(r, rays_ready) | vk_decals_prepare(r);
+    r->scene_pass |= vk_bounce_prepare(r, rays_ready);
+    vk_decals_prepare(r);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, looks_up, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, looks_up ? &looks_up->viewproj : nullptr) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");

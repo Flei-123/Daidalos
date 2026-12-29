@@ -330,7 +330,16 @@ struct StormLook {
 };
 
 const uint32_t SCENE_PASS_BIT_COUNT = 28;
+
+// Always compiled in: their shaders switch off by uniforms and empty lists, and a bit that
+// came on in play (steam, rain, a first decal or reflection box) rebuilt every material.
+const uint32_t SCENE_STABLE = SCENE_SPOT_SHADOWS | SCENE_REFLECTION_PROBES | SCENE_WET | SCENE_HAZE |
+                              SCENE_AREA_LAMPS | SCENE_SMOKE_SHADOW | SCENE_DECALS;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
+struct PipelineJob;       // rhi_vulkan_pipeline.hpp
+struct dai_warm;          // rhi_vulkan_warm.cpp
+void vk_warm_end(dai_renderer *r);      // waits for the workers
+struct ReflectionFilterPipeline { VkPipelineLayout layout = VK_NULL_HANDLE; VkPipeline pipe = VK_NULL_HANDLE; };
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
@@ -438,7 +447,12 @@ struct dai_renderer {
     // Depth from a lamp: whole casters, and those whose fragments decide where they are.
     ScenePipeline *pipe_shadow = nullptr, *pipe_shadow_holes = nullptr;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
-    double pipeline_ms = 0;             // spent building variants a pass asked for the first time
+    double pipeline_ms = 0;             // spent building pipelines on the drawing thread
+    std::vector<ScenePipeline *> scene_pipelines;           // all alive ones
+    std::vector<PipelineJob> *pipeline_queue = nullptr;     // set while collecting for the loading screen
+    dai_warm *warm = nullptr;
+    VkPipelineCache pipeline_cache = VK_NULL_HANDLE;
+    ReflectionFilterPipeline reflection_filter;
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;

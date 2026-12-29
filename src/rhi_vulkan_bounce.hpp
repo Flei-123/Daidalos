@@ -9,6 +9,7 @@ bool vk_bounce_active(const dai_renderer *r);
 // Places the grid and binds it, or puts the baked probes back. Returns the
 // ScenePassBits this frame is to be drawn with. `rays_ready`: vk_rays_prepare ran.
 uint32_t vk_bounce_prepare(dai_renderer *r, bool rays_ready);
+bool vk_bounce_ensure(dai_renderer *r);
 // Computes this frame's share of the probes. Outside of any pass, after the
 // shadow maps.
 void vk_bounce_record(dai_renderer *r);

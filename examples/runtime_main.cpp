@@ -227,6 +227,15 @@ void keep_mouse(dai_window *win, bool *was_paused) {
     if (buttons) dai_window_mouse_capture(win, 1);
 }
 
+dai_window *loading_window = nullptr;       // the hook below has no room for a pointer
+
+void show_loading(float share, float seconds) {
+    if (!loading_window) return;
+    dai_window_poll(loading_window);
+    dai_render_loading_picture(daigame::renderer(), share, seconds);
+    dai_window_present(loading_window);
+}
+
 void run_window(dai_window *win) {
     dai_renderer *r = daigame::renderer();
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
@@ -236,6 +245,10 @@ void run_window(dai_window *win) {
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
+    // The first picture builds the pipelines behind the loading picture: its time is not game time.
+    loading_window = win;
+    daigame::render_frame(daigame::game_camera(), 1.0f, true);
+    dai_window_present(win);
     auto last = std::chrono::high_resolution_clock::now();
     while (dai_window_poll(win)) {
         const auto now = std::chrono::high_resolution_clock::now();
@@ -277,6 +290,7 @@ int run(const Arguments &args, const char *self) {
     // a GPU and no display can do.
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
+    options.on_loading = show_loading;
     options.open_audio_device = !args.headless_frames;
     // A player gets a new run every time; a headless check the same one. A save
     // carries its seed, so either can be loaded again.

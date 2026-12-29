@@ -5,6 +5,8 @@
 // testable without a display - here through Mesa lavapipe, on a real GPU the
 // exact same code path.
 
+#include "rhi_vulkan_pipeline_cache.hpp"
+#include "rhi_vulkan_reflection_probes.hpp"
 #include "rhi_vulkan_particles.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_glass.hpp"
@@ -154,6 +156,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     if (vkCreateDevice(r->phys, &dci, nullptr, &r->dev) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("vkCreateDevice failed (dynamicRendering/sync2 missing?)"); }
     vkGetDeviceQueue(r->dev, r->qfam, 0, &r->queue);
+    vk_pipeline_cache_open(r);
     vk_trace_init(r);
     if (ray_units) vk_ray_units_init(r);
 
@@ -326,7 +329,10 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
 void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
+        vk_warm_end(r);
         vkDeviceWaitIdle(r->dev);
+        vk_reflection_filter_shared_destroy(r);
+        vk_pipeline_cache_destroy(r);
         for (ScenePipeline **p : { &r->pipe_shadow, &r->pipe_shadow_holes, &r->pipe_depth, &r->pipe_holes, &r->pipe_known,
                                   &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);
         vk_display_destroy(r);

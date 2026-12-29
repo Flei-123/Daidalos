@@ -316,6 +316,8 @@ bool vk_effects_prepare(dai_renderer *r) {
     return give_up(r);
 }
 
+bool vk_effects_ensure(dai_renderer *r) { return r->scene_effects || create_effects(r); }
+
 void vk_effect_run(dai_renderer *r, EffectRun run) {
     bind_inputs(r, run);
     (run.adds ? vk_color_back_to_target : vk_color_to_target)(r, run.target->image);

@@ -27,19 +27,21 @@ bool build_set(dai_renderer *r, ReflectionFilter *f) {
     return true;
 }
 
-bool build_pipeline(dai_renderer *r, ReflectionFilter *f) {
+bool build_pipeline(dai_renderer *r) {
+    ReflectionFilterPipeline &shared = r->reflection_filter;
+    if (shared.pipe) return true;
     const VkPushConstantRange pcr{ VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(FilterPush) };
     VkPipelineLayoutCreateInfo plci{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
     plci.setLayoutCount = 1; plci.pSetLayouts = &r->post_dsl;
     plci.pushConstantRangeCount = 1; plci.pPushConstantRanges = &pcr;
-    if (vkCreatePipelineLayout(r->dev, &plci, nullptr, &f->layout) != VK_SUCCESS) return false;
+    if (!shared.layout && vkCreatePipelineLayout(r->dev, &plci, nullptr, &shared.layout) != VK_SUCCESS) return false;
     PipelineSpec s;
     s.vert = "post.vert.spv"; s.frag = "reflection_filter.frag.spv";
-    s.layout = f->layout;
+    s.layout = shared.layout;
     s.depth_test = s.depth_write = false;
     s.depth = VK_FORMAT_UNDEFINED;
     s.color = r->hdr_format;
-    return vk_build_pipeline(r, s, &f->pipe);
+    return vk_build_pipeline(r, s, &shared.pipe);
 }
 
 // GENERAL to GENERAL is a plain barrier: each level is read as soon as it is
@@ -73,14 +75,23 @@ void draw_face(dai_renderer *r, const ReflectionFilter &f, VkImageView target, u
     FullscreenPass p;
     p.target = target;
     p.area = { { 0, 0 }, { size, size } };
-    p.pipe = f.pipe;
-    p.layout = f.layout;
+    p.pipe = r->reflection_filter.pipe;
+    p.layout = r->reflection_filter.layout;
     p.sets = &f.set; p.set_count = 1;
     p.push = &push; p.push_size = sizeof(push);
     vk_fullscreen_pass(r, p);
 }
 
 } // namespace
+
+bool vk_reflection_filter_ensure(dai_renderer *r) { return build_pipeline(r); }
+
+void vk_reflection_filter_shared_destroy(dai_renderer *r) {
+    ReflectionFilterPipeline &shared = r->reflection_filter;
+    if (shared.pipe) vkDestroyPipeline(r->dev, shared.pipe, nullptr);
+    if (shared.layout) vkDestroyPipelineLayout(r->dev, shared.layout, nullptr);
+    shared = {};
+}
 
 bool vk_reflection_filter_create(dai_renderer *r, uint32_t size, ReflectionFilter *f) {
     f->size = size;
@@ -91,13 +102,11 @@ bool vk_reflection_filter_create(dai_renderer *r, uint32_t size, ReflectionFilte
     s.layers = kCubeFaces; s.mips = raw_levels(size);
     s.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     f->sampler = vk_smooth_sampler(r);
-    return f->sampler && vk_image_create(r, s, &f->raw) && build_set(r, f) && build_pipeline(r, f);
+    return f->sampler && vk_image_create(r, s, &f->raw) && build_set(r, f) && build_pipeline(r);
 }
 
 void vk_reflection_filter_destroy(dai_renderer *r, ReflectionFilter *f) {
     vk_image_destroy(r, &f->raw);
-    if (f->pipe) vkDestroyPipeline(r->dev, f->pipe, nullptr);
-    if (f->layout) vkDestroyPipelineLayout(r->dev, f->layout, nullptr);
     if (f->pool) vkDestroyDescriptorPool(r->dev, f->pool, nullptr);
     if (f->sampler) vkDestroySampler(r->dev, f->sampler, nullptr);
     *f = ReflectionFilter();

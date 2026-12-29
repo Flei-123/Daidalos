@@ -12,6 +12,7 @@ bool vk_underwater_active(const dai_renderer *r);
 // Creates what the pass needs and uploads this frame's values; outside of any
 // pass, after the scene has been drawn. false: the pass is left out.
 bool vk_underwater_prepare(dai_renderer *r);
+bool vk_underwater_ensure(dai_renderer *r);     // its pipeline, before anyone dives
 // `from` with the water over it into `to`, which is ready to sample afterwards.
 void vk_underwater_run(dai_renderer *r, const Image &from, const Image &to);
 // The boxes of the rooms for the surface of the open water, which ends at them
