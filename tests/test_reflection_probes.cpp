@@ -11,6 +11,7 @@
 //   [6] a changed list keeps the pictures of the boxes that stayed
 //   [7] taking the probes away gives the first picture again, to the byte
 //   [8] the same pictures when they are drawn into the corner of a larger frame
+//   [10] taking a box keeps the host's sample count
 
 #include "dai_reflection_probes.h"
 
@@ -71,8 +72,9 @@ struct Room {
         return dai_render_material_create(r, &d);
     }
 
-    bool open() {
+    bool open(int msaa = 0) {
         dai_render_desc desc = {};
+        desc.msaa = msaa;
         desc.width = WIDTH;
         desc.height = HEIGHT;
         desc.validation = std::getenv("DAI_VALIDATION") ? 1 : 0;
@@ -244,6 +246,27 @@ void test_in_a_corner(Room &room) {
 
 }  // namespace
 
+// Faces drawn with another sample count than the host's would rebuild all targets for
+// each face and build every pipeline a second time.
+void test_same_samples() {
+    std::printf("[10] the host's sample count\n");
+    Room room;
+    if (!room.open(4)) { CHECK(false, "no renderer"); return; }
+    dai_effects fx{};
+    fx.enabled = 1;
+    fx.antialias = DAI_ANTIALIAS_TAA;       // draws one sample per pixel whatever `msaa` says
+    dai_render_effects(room.r, &fx);
+    room.middle(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    // without the averaging the host needs its 4 samples, which nothing may have used yet
+    fx.antialias = DAI_ANTIALIAS_OFF;
+    dai_render_effects(room.r, &fx);
+    const double built = dai_render_pipeline_ms(room.r);
+    room.middle(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth);
+    CHECK(dai_render_pipeline_ms(room.r) > built, "the faces were drawn with 4 samples");
+    dai_render_destroy(room.r);
+}
+
 int main() {
     Room room;
     if (!room.open()) return 1;
@@ -260,6 +283,7 @@ int main() {
     CHECK(room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth) == before, "the first picture did not come back");
     test_in_a_corner(room);
     dai_render_destroy(room.r);
+    test_same_samples();
     std::printf("reflection probes: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

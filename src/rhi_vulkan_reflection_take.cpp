@@ -9,19 +9,12 @@
 
 namespace {
 
-// A probe sees the scene without overlays, particles, falling rain and effects; the
-// lamps keep their shadows, or they would shine through walls in the mirror only.
-void leave_out_effects(dai_renderer *r, const dai_effects &hosts) {
+// A probe sees the scene without overlays, particles and falling rain. Effects are left
+// to vk_effects_prepare: changing them here would change the sample count, and every
+// face would rebuild all targets.
+void leave_out_passing_things(dai_renderer *r) {
     r->particle_count = r->ui_vertex_count = 0;
     r->rain = 0;
-    r->effects = dai_effects{};
-    r->effects.enabled = hosts.enabled;
-    r->effects.occlusion = DAI_OCCLUSION_OFF;
-    r->effects.antialias = DAI_ANTIALIAS_OFF;
-    r->effects.bloom = DAI_EFFECT_OFF;
-    r->effects.light_shafts = DAI_EFFECT_OFF;
-    r->effects.reflections = DAI_EFFECT_OFF;
-    r->effects.spot_shadows = hosts.spot_shadows;
 }
 
 void look_along(dai_renderer *r, const dai_vec3 &from, uint32_t face) {
@@ -82,7 +75,7 @@ dai_result vk_reflection_take_face(dai_renderer *r, ReflectionTake *take, const 
     const uint32_t size = take->target->size, width = r->width, height = r->height;
     const uint32_t per_round = (uint32_t)take->wanted.size() * kCubeFaces;
     const HeldView held(r);
-    leave_out_effects(r, held.effects());
+    leave_out_passing_things(r);
     // The faces are drawn into a corner of the frame's targets: rebuilding those twice
     // cost 15 ms in a running game. Only a smaller frame has to grow.
     dai_result result = dai_render_resize(r, std::max(width, size), std::max(height, size));

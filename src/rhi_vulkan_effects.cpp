@@ -156,9 +156,10 @@ bool give_up(dai_renderer *r) {
     return false;
 }
 
-// The view on a screen comes once, small, between two frames: whatever remembers the
-// frame before would mix the two.
+// A view on a screen or a probe's face is a small picture between two frames: whatever
+// remembers the frame before would mix the two.
 void keep_it_plain(dai_effects *fx) {
+    fx->reflections = DAI_EFFECT_OFF;
     fx->occlusion = DAI_OCCLUSION_OFF;
     fx->antialias = DAI_ANTIALIAS_OFF;
     fx->light_shafts = fx->bloom = fx->depth_of_field = DAI_EFFECT_OFF;
@@ -307,7 +308,7 @@ bool vk_effects_prepare(dai_renderer *r) {
     const bool one = vk_antialias_averages(r) || vk_gather_smooths(r);
     const VkSampleCountFlagBits samples = one ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
     if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
-    if (r->side_view) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
+    if (vk_picture_aside(r)) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
                      r->active.bloom == DAI_EFFECT_ON || vk_gathers(r);
     if (!any) return true;
