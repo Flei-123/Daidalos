@@ -26,6 +26,10 @@ const double CLOTH_MARGIN = 0.08, SKIN_MARGIN = 0.02;
 /* Leaves out what is buried and well covered. */
 void drop_buried(Sheet *sheet, double margin);
 
+/* Leaves out the shreds that cutting `whole` has set loose: the last corner of a hem in a
+ * boot. A button was a piece of its own before and stays. */
+void drop_shreds(const Sheet &whole, Sheet *cut);
+
 } // namespace daihuman
 
 #endif

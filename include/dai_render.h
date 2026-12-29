@@ -191,7 +191,8 @@ typedef enum dai_nature {
     DAI_NATURE_EYE,              /* wet, softly lit                              */
     DAI_NATURE_HAIR,             /* glossy across the strands, which run along v;
                                   * the alpha of its map covers a share          */
-    DAI_NATURE_CLOTH             /* with a nap                                   */
+    DAI_NATURE_CLOTH,            /* with a nap                                   */
+    DAI_NATURE_MOUTH             /* teeth and tongue: light that came past lips  */
 } dai_nature;
 
 typedef struct dai_material_desc {

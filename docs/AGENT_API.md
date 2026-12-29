@@ -111,6 +111,22 @@ First, middle and last picture of every shot in one image.
 - `out*` (string): PNG file to write
 - `tile` (integer): width of one picture (384)
 
+## human.options
+
+Everything the key "human" of a model recipe takes: sliders with their range, skins, hair, clothes, expressions.
+
+- `kind` (string): only one list: person, face, body, creature, skin, eyes, hair, beard, brows, clothes, colours, expressions, channels
+
+## human.sheet
+
+Photographs a person from model.build: front, three-quarter, side, face, hand and six expressions in one PNG.
+
+- `model*` (string): .glb file
+- `out*` (string): PNG file to write
+- `width` (integer): pixels per picture (default 480)
+- `height` (integer): pixels per picture (default 640)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
 ## light.bake
 
 Computes light maps and light probes of a scene into <scene>.light.
@@ -175,6 +191,7 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `views` (array): [[yaw,pitch],...] in degrees (default: four sides and above)
 - `clip` (string): animation clip to film instead
 - `frames` (integer): pictures of the clip (default 4)
+- `face` (string): an expression or channels: 'happy', 'jawOpen=0.6 eyeBlinkLeft=1' (docs/PEOPLE.md)
 - `focus` (array): [x,y,z] to look at a detail
 - `radius` (number): size of the detail in metres
 - `away` (number): distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1)

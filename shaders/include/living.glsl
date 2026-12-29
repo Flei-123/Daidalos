@@ -6,7 +6,7 @@
 #include "nature.glsl"
 
 const vec3  SKIN_WRAP = vec3(0.32, 0.13, 0.08);         // how far light creeps around, per colour
-const float EYE_WRAP = 0.2, HAIR_WRAP = 0.45, CLOTH_WRAP = 0.12;
+const float EYE_WRAP = 0.2, HAIR_WRAP = 0.45, CLOTH_WRAP = 0.12, MOUTH_WRAP = 0.4;
 const float SKIN_DEPTH = 0.012;                         // metres that thin parts are lit through
 const float SECOND_LOBE = 0.6, SECOND_SHARE = 0.09;      // the oily film: share and narrowness
 
@@ -20,7 +20,7 @@ const Living LIFELESS = Living(0, 0.0, vec3(0.0));
 
 vec3 wrap_of(Living l) {
     if (l.kind == SKIN) return SKIN_WRAP;
-    return vec3(l.kind == EYE ? EYE_WRAP : l.kind == HAIR ? HAIR_WRAP : l.kind == CLOTH ? CLOTH_WRAP : 0.0);
+    return vec3(l.kind == EYE ? EYE_WRAP : l.kind == HAIR ? HAIR_WRAP : l.kind == CLOTH ? CLOTH_WRAP : l.kind == MOUTH ? MOUTH_WRAP : 0.0);
 }
 
 // Lambert's cosine, reaching around the edge without giving out more light than came in.
@@ -34,8 +34,15 @@ vec3 entry_point(Living l, vec3 world, vec3 N, vec3 L, float ndl) {
     return l.kind == SKIN ? world + (L + 0.4 * N) * (SKIN_DEPTH * (1.0 - smoothstep(0.0, 0.35, ndl))) : world;
 }
 
+// Lips, cheeks and gums throw light on: in their shadow a tooth is not black, and the
+// sky in there is not blue.
+const vec3 PAST_LIPS = vec3(1.1, 0.98, 0.84);
+const float LEAST_IN_MOUTH = 0.3;
+vec3 light_around(Living l, vec3 ambient) { return l.kind == MOUTH ? PAST_LIPS * dot(ambient, vec3(0.3, 0.59, 0.11)) : ambient; }
+
 // The edge of a shadow on skin is red: that light came through the skin.
 vec3 shadow_tint(Living l, float visible) {
+    if (l.kind == MOUTH) return mix(PAST_LIPS * LEAST_IN_MOUTH, vec3(1.0), visible);
     return l.kind == SKIN ? vec3(pow(visible, 0.62), visible, pow(visible, 1.1)) : vec3(visible);
 }
 
@@ -53,7 +60,7 @@ float strand_gloss(vec3 strand, vec3 N, vec3 H, float a) {
 
 // A card of hair is flat, the strands on it are round: seen from its edge it would mirror
 // like glass, they do not.
-float gleam_left(Living l, float ndv) { return l.kind == HAIR ? 0.1 + 0.9 * smoothstep(0.1, 0.75, ndv) : 1.0; }
+float gleam_left(Living l, float ndv) { return l.kind == HAIR ? 0.1 + 0.9 * smoothstep(0.1, 0.75, ndv) : l.kind == MOUTH ? 0.35 : 1.0; }
 
 // More light of the nap the flatter one looks at it.
 float nap(Living l, float ndv) {

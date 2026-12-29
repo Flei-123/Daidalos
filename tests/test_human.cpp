@@ -9,9 +9,11 @@
 #include "human/layers.hpp"
 #include "human/outfit.hpp"
 #include "human/pack_build.hpp"
+#include "human/painting.hpp"
 #include "human/sliders.hpp"
 #include "modelling/levels.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -105,6 +107,19 @@ void test_layers() {
     drop_buried(&inner, SKIN_MARGIN);
     CHECK(inner.quads.size() < before, "what lies buried is left out");
 
+    Sheet cut = flat(20, 0);
+    const Quad button = { { 0, 1, 22, 21 }, { 0, 1, 22, 21 } };
+    cut.quads.erase(std::remove_if(cut.quads.begin(), cut.quads.end(), [](const Quad &q) { const int row = q.v[0] / 21; return row == 1 || row == 2; }), cut.quads.end());
+    cut.quads.erase(cut.quads.begin() + 3, cut.quads.begin() + 20);
+    const size_t left = cut.quads.size();
+    drop_shreds(flat(20, 0), &cut);
+    CHECK(cut.quads.size() == left - 3, "a shred of three faces goes, the piece stays: %zu of %zu", cut.quads.size(), left);
+    Sheet alone = flat(20, 0);
+    alone.quads = { button };
+    const Sheet same = alone;
+    drop_shreds(same, &alone);
+    CHECK(alone.quads.size() == 1, "a button stays");
+
     Sheet belly = flat(20, 0.02);
     press_in(shirt, wearer(belly.points.size(), "chest"), skin, &belly);
     CHECK(belly.points[middle].z < 0, "a belly stays under the shirt");
@@ -191,6 +206,47 @@ void test_recipe() {
     CHECK(person("{\"seed\":8}", &q, &o, &err) && q.fine.back().second != p.fine.back().second, "another seed, another face");
 }
 
+/* A square from the arm (left) to the fingers (right), and what its pixel at `x` shows. */
+Bitmap strip(int arm, int palm) {
+    Bitmap out;
+    out.width = out.height = 64;
+    for (int i = 0; i < 64 * 64; ++i) {
+        const uint8_t v = uint8_t(i % 64 < 16 ? arm : palm);
+        out.rgba.insert(out.rgba.end(), { v, uint8_t(v * 0.7), uint8_t(v * 0.5), 255 });
+    }
+    return out;
+}
+int red(const Bitmap &b, int x) { return b.rgba[size_t(32 * 64 + x) * 4]; }
+
+ObjMesh square() {
+    ObjMesh out;
+    out.points = { v3(0, 0, 0), v3(1, 0, -1), v3(1, 1, -1), v3(0, 1, 0) };
+    out.uvs = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } };
+    Quad q;
+    for (size_t k = 0; k < 4; ++k) { q.v[k] = uint16_t(k); q.uv[k] = uint16_t(k); }
+    out.groups["body"] = { q };
+    return out;
+}
+
+void test_palms() {
+    const std::vector<double> held = { 0, 1, 1, 0 };
+    Bitmap dark = strip(110, 235), pale = strip(225, 240);
+    calm_palms(square(), held, &dark);
+    calm_palms(square(), held, &pale);
+    CHECK(red(dark, 62) > red(dark, 1) && red(dark, 62) < 1.35 * red(dark, 1), "a palm is a little lighter than its arm: %d beside %d", red(dark, 62), red(dark, 1));
+    int step = 0;
+    for (int x = 1; x < 64; ++x) step = std::max(step, std::abs(red(dark, x) - red(dark, x - 1)));
+    CHECK(step < 12, "no edge at the wrist: a step of %d", step);
+    CHECK(red(pale, 62) == 240, "pale skin keeps its palms: %d", red(pale, 62));
+}
+
+void test_mouth() {
+    Bitmap teeth = strip(230, 230);
+    shade_mouth(square(), &teeth);
+    CHECK(red(teeth, 1) > 0.9 * 230, "front teeth keep their colour: %d", red(teeth, 1));
+    CHECK(red(teeth, 62) < 0.5 * 230 && red(teeth, 62) > 0.2 * 230, "back teeth lie in shade: %d", red(teeth, 62));
+}
+
 void test_catalogue() {
     std::set<std::string> names;
     for (const Item &item : catalogue()) {
@@ -209,6 +265,8 @@ int main() {
     test_fringe();
     test_backs();
     test_recipe();
+    test_palms();
+    test_mouth();
     test_catalogue();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

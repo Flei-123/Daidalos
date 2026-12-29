@@ -83,6 +83,18 @@ action daidalos.film_sheet write "First, middle and last picture of every shot i
   arg tile int optional "width of one picture (384)"
   returns text string "The command's JSON answer"
 
+action daidalos.human_options read "Everything the key 'human' of a model recipe takes: sliders with their range, skins, hair, clothes, expressions."
+  arg kind string optional "only one list: person, face, body, creature, skin, eyes, hair, beard, brows, clothes, colours, expressions, channels"
+  returns text string "The command's JSON answer"
+
+action daidalos.human_sheet write "Photographs a person from model.build: front, three-quarter, side, face, hand and six expressions in one PNG."
+  arg model string required ".glb file"
+  arg out string required "PNG file to write"
+  arg width int optional "pixels per picture (default 480)"
+  arg height int optional "pixels per picture (default 640)"
+  arg effects string optional "render effects for this call, e.g. 'quality=high occlusion=gtao depth_of_field=on'"
+  returns text string "The command's JSON answer"
+
 action daidalos.light_bake write "Computes light maps and light probes of a scene into <scene>.light."
   arg project string optional "project directory (default: the running session or DAI_PROJECT)"
   arg scene string optional "scene inside the project (default: the startup scene)"
@@ -130,6 +142,7 @@ action daidalos.model_render write "Photographs a .glb from several sides, or fr
   arg views string optional "[[yaw,pitch],...] in degrees (default: four sides and above) (a JSON array)"
   arg clip string optional "animation clip to film instead"
   arg frames int optional "pictures of the clip (default 4)"
+  arg face string optional "an expression or channels: 'happy', 'jawOpen=0.6 eyeBlinkLeft=1' (docs/PEOPLE.md)"
   arg focus string optional "[x,y,z] to look at a detail (a JSON array)"
   arg radius string optional "size of the detail in metres (a decimal number)"
   arg away string optional "distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1) (a decimal number)"

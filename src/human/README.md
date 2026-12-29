@@ -19,7 +19,8 @@ Tests: `tests/test_human.cpp` (without downloads), `tests/agent_people.py`.
 | `garment`, `sheet` | a published garment, fitted to the body at hand |
 | `layers` | clothes over clothes over skin: nothing pokes through, nothing hidden is drawn |
 | `backs` | inner sides of cloth and strands |
-| `painting`, `fringe` | skin tones, dyed cloth and hair, frayed beards |
+| `painting`, `fringe` | skin tones, palms, shade in the mouth, dyed cloth and hair, frayed beards |
+| `raster` | the pixels of a picture that a mesh wears |
 | `figure` | puts it all together |
 
 Only data is used, never code, of MakeHuman and its add-ons. The archives hold CC0

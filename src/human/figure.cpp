@@ -21,7 +21,6 @@ using daimodel::V3;
 namespace {
 
 const double CLOTH = 0.85;
-const double IN_THE_MOUTH = 0.6;       /* share of the light that gets past the lips; the bake cannot tell, it sees them shut */
 const double BEARD_FRINGE = 0.014;     /* metres */
 /* Triangles per side. Some published boots bring 15,000, more than the body. */
 const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000, MOUTH_BUDGET = 1500;
@@ -73,12 +72,13 @@ public:
         part.name = name;
         part.material.name = name;
         part.material.nature = nature;
-        const bool strands = nature == Nature::HAIR, mouth = worn.choice.item->kind == Kind::TEETH;
+        const bool strands = nature == Nature::HAIR, mouth = nature == Nature::MOUTH;
         /* The cornea is clear, the iris behind it is lit. The bake sees the mouth shut: teeth would stay black in an open one. */
         part.shades = !strands && !mouth && nature != Nature::EYE;
         Sheet sheet = worn.sheet;
         if (covered) hide(*covered, &sheet);
         drop_buried(&sheet, CLOTH_MARGIN);
+        drop_shreds(worn.sheet, &sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
         sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;
@@ -106,10 +106,10 @@ private:
         if (worn.choice.coloured) recolour(worn.choice.colour, strands, worn.garment.mesh, &color);
         if (worn.choice.item->kind == Kind::BEARD) fray(worn.garment.mesh, BEARD_FRINGE, &color);
         if (out->nature == Nature::EYE) calm_iris(&color);
+        if (out->nature == Nature::MOUTH) shade_mouth(worn.garment.mesh, &color);
         /* published glasses keep quiet about their lenses */
         const bool holes = (strands || look.see_through || worn.choice.item->dresses == NOTHING) && has_holes(worn.garment.mesh, color);
-        const double light = worn.choice.item->kind == Kind::TEETH ? IN_THE_MOUTH : 1;
-        use(std::move(color), std::move(normal), holes, daimodel::v3(light, light, light), out);
+        use(std::move(color), std::move(normal), holes, daimodel::v3(1, 1, 1), out);
         return true;
     }
 
@@ -117,6 +117,12 @@ private:
     const Body &body_;
     Figure &out_;
 };
+
+bool in_hand_or_foot(const std::string &joint) {
+    for (const char *part : { "wrist", "hand", "thumb", "index", "middle", "ring", "little", "ankle", "toe" })
+        if (joint.compare(0, std::string(part).size(), part) == 0) return true;
+    return false;
+}
 
 /* Where every skin of the body has its forehead, nose and lips. */
 std::vector<daimodel::Shine> face_shine() {
@@ -135,7 +141,33 @@ void round_off(TriMesh *eyes) {
     }
 }
 
-bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::string *err) {
+ObjMesh worn_body(const Body &body) {
+    ObjMesh out;
+    out.points = body.points;
+    out.uvs = body.pack->uvs;
+    out.groups["body"] = body.pack->groups.at("body");
+    return out;
+}
+
+/* How much of each point the bones of a hand or a foot hold, evened out across the joint. */
+std::vector<double> hands_and_feet(const Body &body) {
+    const int ROUNDS = 10;
+    std::vector<double> held(body.points.size(), 0);
+    for (size_t i = 0; i < held.size(); ++i) {
+        const daimodel::Weights w = body.rig.weights(body.rig.grips[i]);
+        for (size_t k = 0; k < w.joint.size(); ++k)
+            if (in_hand_or_foot(body.rig.skeleton.joints[w.joint[k]].name)) held[i] += w.weight[k];
+    }
+    for (int round = 0; round < ROUNDS; ++round) {
+        std::vector<double> sum(held.size(), 0), count(held.size(), 0);
+        for (const Quad &q : body.pack->groups.at("body"))
+            for (size_t k = 0; k < 4; ++k) { sum[q.v[k]] += held[q.v[(k + 1) % 4]] + held[q.v[(k + 3) % 4]]; count[q.v[k]] += 2; }
+        for (size_t i = 0; i < held.size(); ++i) if (count[i] > 0) held[i] = 0.5 * held[i] + 0.5 * sum[i] / count[i];
+    }
+    return held;
+}
+
+bool paint_skin(Library &library, const Body &body, const Outfit &outfit, Material *out, std::string *err) {
     std::vector<float> sum;
     Bitmap normal, one;
     int width = 0, height = 0;
@@ -154,6 +186,7 @@ bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::stri
     }
     for (float &v : sum) v = float(v / taken);
     Bitmap color = from_sum(sum, width, height);
+    calm_palms(worn_body(body), hands_and_feet(body), &color);
     tone(outfit.tone, &color);
     out->name = "skin";
     out->nature = Nature::SKIN;
@@ -166,7 +199,7 @@ bool paint_skin(Library &library, const Outfit &outfit, Material *out, std::stri
 bool add_body(Library &library, const Body &body, const Outfit &outfit, const Dressed &dressed, Figure &out, std::string *err) {
     FigurePart part;
     part.name = "body";
-    if (!paint_skin(library, outfit, &part.material, err)) return false;
+    if (!paint_skin(library, body, outfit, &part.material, err)) return false;
     Sheet sheet = sheet_of(body, "body");
     hide(dressed.covered, &sheet);
     for (const Worn &w : dressed.clothes)
@@ -198,8 +231,10 @@ bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
     static const Item TONGUE = { "tongue", Kind::TEETH, "makehuman_system_assets", "tongue/tongue01/tongue01.mhclo", "", NOTHING, 0.35, "" };
     Choice tongue;
     tongue.item = &TONGUE;
+    tongue.coloured = true;               /* the published one is pink as a sweet */
+    tongue.colour = daimodel::v3(0.42, 0.2, 0.19);
     const struct { const Choice &choice; const char *name; Nature nature; } parts[] = {
-        { outfit.teeth, "teeth", Nature::PLAIN }, { tongue, "tongue", Nature::PLAIN }, { outfit.lashes, "lashes", Nature::HAIR },
+        { outfit.teeth, "teeth", Nature::MOUTH }, { tongue, "tongue", Nature::MOUTH }, { outfit.lashes, "lashes", Nature::HAIR },
         { outfit.brows, "brows", Nature::HAIR },  { outfit.hair, "hair", Nature::HAIR }, { outfit.beard, "beard", Nature::HAIR },
     };
     for (const auto &p : parts) {
