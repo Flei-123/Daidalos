@@ -33,6 +33,9 @@ std::vector<V3> open_ends(const std::vector<V3> &points, const std::vector<Quad>
 /* Per point, as the quads lie. */
 std::vector<V3> normals_of(const std::vector<V3> &points, const std::vector<Quad> &quads);
 
+/* The bare triangles, for rays. */
+daimodel::TriMesh solid(const Sheet &sheet);
+
 /* Into the rest pose, with normals, weights and, where the face moves it, morphs. */
 daimodel::TriMesh to_mesh(const Body &body, const Sheet &sheet);
 

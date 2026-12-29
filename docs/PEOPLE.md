@@ -40,7 +40,9 @@ skin, the brows and what an old head of hair looks like.
 | `clothes` | names from the inside out: what is named later goes over what came before |
 
 A garment may carry a colour: `"overall_orange"`, or `{ "item": "boots", "color": [0.1, 0.1, 0.1] }`.
-It keeps its folds and seams. A wrong name fails and suggests the right one.
+It keeps its folds and seams. `beanie` and `hard_hat` are made to the head that wears them, and
+whatever covers a head (cap, helmet, hood) presses the hair under it flat or leaves it out; what hangs
+out below the rim stays. A wrong name fails and suggests the right one.
 
 Everything else a recipe can do works on top (docs/MODELLING.md): `parts` on the bones
 (a belt, a tank, a tool), `fur` and `loft` with `on_surface` on the parts `body` or a

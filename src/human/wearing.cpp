@@ -51,16 +51,6 @@ Line line_to(const Rig &rig, const Grip &grip, V3 p) {
     return { from, far > 0 ? mul(way, 1 / far) : v3(0, 1, 0), far };
 }
 
-TriMesh solid(const Sheet &sheet) {
-    TriMesh out;
-    out.pos = sheet.points;
-    for (const Quad &q : sheet.quads) {
-        out.idx.insert(out.idx.end(), { q.v[0], q.v[1], q.v[2] });
-        if (q.v[2] != q.v[3]) out.idx.insert(out.idx.end(), { q.v[0], q.v[2], q.v[3] });
-    }
-    return out;
-}
-
 Grip grip_at(const Sheet &sheet, const TriMesh &mesh, const Hit &hit) {
     const uint32_t *corner = &mesh.idx[size_t(hit.triangle) * 3];
     return mixed({ { &sheet.grips[corner[0]], &sheet.grips[corner[1]], &sheet.grips[corner[2]] } },

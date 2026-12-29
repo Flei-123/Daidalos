@@ -271,7 +271,7 @@ void test_catalogue() {
     std::set<std::string> names;
     for (const Item &item : catalogue()) {
         CHECK(names.insert(std::string(kind_name(item.kind)) + "/" + item.name).second, "%s is listed twice", item.name);
-        CHECK(find_published(item.archive) != nullptr, "%s comes from an unknown archive", item.name);
+        CHECK(!item.archive || find_published(item.archive) != nullptr, "%s comes from an unknown archive", item.name);
     }
     CHECK(names.size() > 100, "%zu things to choose from", names.size());
 }

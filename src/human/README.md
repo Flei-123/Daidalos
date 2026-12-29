@@ -18,6 +18,8 @@ motion: no layer comes out of the one over it), `tests/agent_people.py`.
 | `catalogue`, `catalogue_*.inc` | hair, clothes, skins, eyes: a new one is one line |
 | `outfit` | what the recipe chose of them |
 | `garment`, `sheet` | a published garment, fitted to the body at hand |
+| `headwear`, `skull`, `knit` | caps and helmets made to the head at hand, and their wool |
+| `under_hat` | whatever covers the head displaces hair and beard: one rule for all of it |
 | `wearing` | clothes over clothes: the softer one gives way and moves along |
 | `layers` | skin under clothes; nothing hidden is drawn |
 | `backs` | inner sides of cloth and strands |

@@ -158,6 +158,16 @@ void hide(const std::vector<bool> &covered, Sheet *sheet) {
     }), sheet->quads.end());
 }
 
+TriMesh solid(const Sheet &sheet) {
+    TriMesh out;
+    out.pos = sheet.points;
+    for (const Quad &q : sheet.quads) {
+        out.idx.insert(out.idx.end(), { q.v[0], q.v[1], q.v[2] });
+        if (q.v[2] != q.v[3]) out.idx.insert(out.idx.end(), { q.v[0], q.v[2], q.v[3] });
+    }
+    return out;
+}
+
 TriMesh to_mesh(const Body &body, const Sheet &sheet) {
     TriMesh out;
     Corners corners;

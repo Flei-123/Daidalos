@@ -2,10 +2,13 @@
 
 #include "backs.hpp"
 #include "fringe.hpp"
+#include "headwear.hpp"
+#include "knit.hpp"
 #include "layers.hpp"
 #include "library.hpp"
 #include "painting.hpp"
 #include "sheet.hpp"
+#include "under_hat.hpp"
 #include "wearing.hpp"
 
 #include <algorithm>
@@ -59,8 +62,7 @@ public:
 
     bool read(const Choice &choice, Worn *worn, std::string *err) {
         worn->choice = choice;
-        const Archive *archive = library_.archive(choice.item->archive, err);
-        if (!archive || !read_garment(*archive, choice.item->file, body_.points.size(), &worn->garment, err)) return false;
+        if (!cut_out(*choice.item, &worn->garment, err)) return false;
         if (choice.item->depth) worn->garment.depth = choice.item->depth;
         worn->sheet = sheet_of(body_, worn->garment);
         worn->sheet.stiff = choice.item->dresses & FEET;
@@ -92,15 +94,30 @@ public:
     }
 
 private:
+    /* Published, or made here to fit this body. */
+    bool cut_out(const Item &item, Garment *out, std::string *err) {
+        if (!item.archive) return make_headwear(body_, item.file, out, err);
+        const Archive *archive = library_.archive(item.archive, err);
+        return archive && read_garment(*archive, item.file, body_.points.size(), out, err);
+    }
+
+    bool pictures(const Worn &worn, Bitmap *color, Bitmap *normal, std::string *err) {
+        const Look &look = worn.garment.look;
+        if (!worn.choice.item->archive) {
+            if (look.knitted) knit(look.tint, color, normal);
+            return true;
+        }
+        const Archive *archive = library_.archive(worn.choice.item->archive, err);
+        return archive && (look.color.empty() || read_bitmap(*archive, look.color, color, err)) &&
+               (look.normal.empty() || read_bitmap(*archive, look.normal, normal, err));
+    }
+
     bool paint(const Worn &worn, bool strands, Material *out, std::string *err) {
         const Look &look = worn.garment.look;
-        const Archive *archive = library_.archive(worn.choice.item->archive, err);
-        if (!archive) return false;
         out->roughness = look.roughness >= 0 ? look.roughness : worn.choice.item->roughness;
         out->metallic = look.metallic;
         Bitmap color, normal;
-        if (!look.color.empty() && !read_bitmap(*archive, look.color, &color, err)) return false;
-        if (!look.normal.empty() && !read_bitmap(*archive, look.normal, &normal, err)) return false;
+        if (!pictures(worn, &color, &normal, err)) return false;
         if (color.empty()) {
             use(Bitmap(), std::move(normal), false, worn.choice.coloured ? worn.choice.colour : look.tint, out);
             return true;
@@ -230,7 +247,7 @@ bool add_eyes(Library &library, Tailor &tailor, const Outfit &outfit, Figure &ou
     return true;
 }
 
-bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
+bool add_small_parts(Tailor &tailor, const Body &body, const Outfit &outfit, const Dressed &dressed, std::string *err) {
     static const Item TONGUE = { "tongue", Kind::TEETH, "makehuman_system_assets", "tongue/tongue01/tongue01.mhclo", "", NOTHING, 0.35, "" };
     Choice tongue;
     tongue.item = &TONGUE;
@@ -243,7 +260,11 @@ bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
     for (const auto &p : parts) {
         Worn worn;
         if (!p.choice.item) continue;
-        if (!tailor.read(p.choice, &worn, err) || !tailor.add(worn, p.name, p.nature, nullptr, err)) return false;
+        if (!tailor.read(p.choice, &worn, err)) return false;
+        const Kind kind = p.choice.item->kind;
+        for (const Worn &w : dressed.clothes)
+            if ((w.choice.item->dresses & HEAD) && (kind == Kind::HAIR || kind == Kind::BEARD)) press_under(body, w.sheet, &worn.sheet);
+        if (!tailor.add(worn, p.name, p.nature, nullptr, err)) return false;
     }
     return true;
 }
@@ -305,7 +326,7 @@ bool make_figure(const Json &human, Figure &out, std::string *err) {
     dressed.well_covered = dressed.covered;
     dressed.skin = outward_of(body);
     if (!add_clothes(tailor, outfit, body, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
-        !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, outfit, err))
+        !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, body, outfit, dressed, err))
         return false;
     stand(out);
     out.origin.archives = library.used();

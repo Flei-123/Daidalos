@@ -22,6 +22,7 @@ struct Look {                      /* the published material */
     double roughness = -1, metallic = 0;
     bool   see_through = false;    /* its picture has holes */
     bool   both_sides = false;
+    bool   knitted = false;        /* made here: the picture is drawn, see knit.hpp */
 };
 
 struct Garment {
