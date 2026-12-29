@@ -22,7 +22,3 @@ class Stage(ProjectBuilder):
 
     def set(self, node, props):
         self.order("scene.set", project=self.project, scene=self.scene, node=node, props=props)
-
-    def behave(self, node, script):
-        with open(os.path.join(HERE, "scripts", script)) as source:
-            self.order("script.write", project=self.project, scene=self.scene, path=script, source=source.read(), attach=node)

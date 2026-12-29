@@ -33,7 +33,7 @@ shot sea 0 5.5 scene=scenes/sea.daidalos fade_in=1.2 warmup=6 subject=Derrick
   cam.far 9000
   cam.focus 0
   cam.shake 0.12
-  Bolt.transform.position 0:0,-1,0 3.3:270,1,-680 ease=hold
+  Weather.storm.strike 0:0,0,0 3.3:270,0,-680 ease=hold
   say 1.6 5.0 align=left x=0.06 y=0.88 size=0.040 tracking=0.06 enter=blur enter_time=0.5 Nordsee, 3:12 Uhr
 
 shot tube - +3.5 warmup=3 subject=Riser
@@ -109,7 +109,7 @@ shot dark - +3.5 warmup=3 subject=Pump
   FuseB.power.off 0:0 0.95:1 ease=hold
   FuseC.power.off 0:0 1.4:1 ease=hold
   Generator.power.off 0:0 1.9:1 ease=hold
-  Bolt.transform.position 0:600,-1,-150 2.6:600,1,-150 ease=hold
+  Weather.storm.strike 0:0,0,0 2.6:600,0,-150 ease=hold
   cam.eye -0.3,1.75,2.15 -0.25,1.74,2.10
   cam.target 0.0,1.25,-0.4
   env.exposure 0:1.5 2.2:2.1
@@ -133,7 +133,7 @@ shot whisper - +4 warmup=4 subject=Karl
   KeyKarl.light.enabled 1
   KeyKarl.light.color 0.70,0.80,1
   KeyKarl.light.intensity 0.8
-  Bolt.transform.position 0:600,-1,-150 0.5:600,1,-150 ease=hold
+  Weather.storm.strike 0:0,0,0 0.5:600,0,-150 ease=hold
   say 1.4 3.4 by=Karl voice=voices/karl_whisper.wav volume=1.7 Nicht bewegen.
 
 shot empty - +4.5 warmup=4 subject=Mara
@@ -168,6 +168,6 @@ shot end - +6.5 scene=scenes/sea.daidalos warmup=9 subject=Derrick fade_out=0.8
   FuseDeck.power.off 0:0 0.6:1 ease=hold
   FuseQuarters.power.off 0:0 1.2:1 ease=hold
   FuseDerrick.power.off 0:0 1.8:1 ease=hold
-  Bolt.transform.position 0:0,-1,0 2.8:-520,1,-740 ease=hold
+  Weather.storm.strike 0:0,0,0 2.8:-520,0,-740 ease=hold
   say 3.0 6.2 size=0.15 y=0.33 tracking=0.22 enter=cut NACHTSCHICHT
   say 3.9 6.2 size=0.040 y=0.47 tracking=0.05 opacity=0.85 Gebaut und gerendert mit Daidalos

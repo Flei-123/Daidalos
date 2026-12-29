@@ -24,7 +24,6 @@ the library models are fetched again from `licences.json`.
 | `forms.py`, `models.py` | shared forms and materials; builds all recipes |
 | `people/` | `crew.json` is what both share, `karl.json` and `mara.json` the rest |
 | `sounds.py`, `night_shift.score` | sound effects and music |
-| `scripts/bolt.js` | lightning at the moment a film track lifts the node `Bolt` out of the ground |
 
 Lamps of the film crew (`KeyMara`, `RimKarl`, ...) are off in the scene; each shot switches on its own.
 What glows in a model is a material of its own, so `model.glb#window_warm` hangs on a fuse and goes dark with it.

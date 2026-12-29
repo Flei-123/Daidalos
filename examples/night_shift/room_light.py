@@ -49,8 +49,6 @@ def add_night(stage):
         "sky.sunward": "0:0.020,0.028,0.040;0.3:0.012,0.018,0.030;1:0.005,0.008,0.015", "sky.toward": [1, 0.3, -0.2], "sky.clouds": 0.8, "sky.heaps": 0.4,
         "sky.cloudLow": [0.020, 0.026, 0.034], "sky.cloudHigh": [0.035, 0.044, 0.060], "sky.cloudDrift": [0.004, 0, 0.005]})
     stage.add("Weather", kind="storm", props={"storm.strength": 0.9, "storm.rain": 0, "storm.lightning": 0, "storm.fog": 0})
-    stage.add("Bolt", kind="empty", position=[600, -1, -150])
-    stage.behave("Bolt", "bolt.js")
 
 
 def build(stage):

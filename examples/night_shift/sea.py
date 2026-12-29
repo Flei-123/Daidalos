@@ -90,8 +90,6 @@ def add_weather(stage):
         "water.color": [0.006, 0.022, 0.026], "water.deepColor": [0.002, 0.009, 0.013], "water.waveStrength": 0.5,
         "water.waveSize": 2.2, "water.flow": [0.5, 0, 0.6], "water.seaHeight": 9, "water.seaLength": 170})
     stage.add("Weather", kind="storm", props={"storm.strength": 1, "storm.lightning": 0})
-    stage.add("Bolt", kind="empty", position=[-300, -1, -700])
-    stage.behave("Bolt", "bolt.js")
 
 
 def build(stage):
