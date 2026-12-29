@@ -20,7 +20,7 @@ struct SkinShare { const Item *item; double share; };
 
 struct Tone {                              /* how the photographed skin is changed */
     V3     tint = daimodel::v3(1, 1, 1);
-    double contrast = 1, roughness = 0.52;
+    double contrast = 1, roughness = 0.6;
     double sweat = 0;                      /* 0 dry .. 1 dripping */
 };
 

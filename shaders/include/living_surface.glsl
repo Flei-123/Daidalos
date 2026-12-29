@@ -38,6 +38,27 @@ vec3 strand_along(vec3 world, vec2 uv, vec3 N) {
     return len > 1e-3 ? way / len : normalize(cross(N, vec3(1.0, 0.0, 0.0)) + 1e-5);
 }
 
+// The pictures of hair are too coarse for single strands: each gets a shade and a side
+// of its own, or all of it shines like one piece of plastic.
+const float STRANDS = 640.0, WAVES = 5.0;       // across and along a picture
+void part_strands(inout Surface s, vec2 uv) {
+    float near = fades_out(length(fwidth(uv)) * STRANDS, 1.0);
+    float fine = gradient_noise(vec3(uv * vec2(STRANDS, WAVES), 0.0)).w, lock = gradient_noise(vec3(uv * vec2(STRANDS / 9.0, WAVES * 0.5), 5.0)).w;
+    float shade = 0.55 * fine * near + 0.6 * lock;
+    s.albedo *= clamp(1.0 + shade, 0.45, 1.7);
+    s.normal = normalize(s.normal + cross(s.living.strand, s.normal) * (0.5 * shade));
+}
+
+// Published clothes are smooth as paint: small folds, and threads where one is near.
+const float CLOTH_FOLD = 0.045, THREAD = 0.0013;      // metres
+void cloth_relief(vec3 body, inout Surface s) {
+    float pixel = length(fwidth(body)), near = fades_out(pixel, THREAD);
+    vec4 folds = gradient_noise(body * vec3(1.0, 0.45, 1.0) / CLOTH_FOLD) + 0.5 * gradient_noise(body.zxy * vec3(1.0, 1.0, 0.6) / (0.4 * CLOTH_FOLD)).yzxw;
+    vec4 threads = gradient_noise(body / THREAD);
+    s.normal = normalize(s.normal - folds.xyz * (0.085 * fades_out(pixel, CLOTH_FOLD)) - threads.xyz * (0.07 * near));
+    s.occlusion *= clamp(1.0 + 0.3 * folds.w, 0.6, 1.0) * (1.0 + 0.12 * near * threads.w);
+}
+
 // `nature` = the kind and, behind the comma, the moisture (vk_describe_material).
 void make_living(inout Surface s, vec3 body, vec2 uv, float nature) {
     s.living = LIFELESS;
@@ -45,5 +66,8 @@ void make_living(inout Surface s, vec3 body, vec2 uv, float nature) {
     s.living.kind = int(nature);
     s.living.moisture = fract(nature) * 2.0;
     if (s.living.kind == SKIN) skin_relief(body, s.living.moisture, s.normal, s.roughness, s.occlusion);
-    if (s.living.kind == HAIR) s.living.strand = strand_along(s.world, uv, s.normal);
+    if (s.living.kind == CLOTH) cloth_relief(body, s);
+    if (s.living.kind != HAIR) return;
+    s.living.strand = strand_along(s.world, uv, s.normal);
+    part_strands(s, uv);
 }

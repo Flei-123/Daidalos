@@ -21,6 +21,7 @@ using daimodel::V3;
 namespace {
 
 const double CLOTH = 0.85;
+const double IN_THE_MOUTH = 0.6;       /* share of the light that gets past the lips; the bake cannot tell, it sees them shut */
 const double BEARD_FRINGE = 0.014;     /* metres */
 /* Triangles per side. Some published boots bring 15,000, more than the body. */
 const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000, MOUTH_BUDGET = 1500;
@@ -107,7 +108,8 @@ private:
         if (out->nature == Nature::EYE) calm_iris(&color);
         /* published glasses keep quiet about their lenses */
         const bool holes = (strands || look.see_through || worn.choice.item->dresses == NOTHING) && has_holes(worn.garment.mesh, color);
-        use(std::move(color), std::move(normal), holes, daimodel::v3(1, 1, 1), out);
+        const double light = worn.choice.item->kind == Kind::TEETH ? IN_THE_MOUTH : 1;
+        use(std::move(color), std::move(normal), holes, daimodel::v3(light, light, light), out);
         return true;
     }
 

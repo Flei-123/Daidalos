@@ -8,7 +8,7 @@
 const vec3  SKIN_WRAP = vec3(0.32, 0.13, 0.08);         // how far light creeps around, per colour
 const float EYE_WRAP = 0.2, HAIR_WRAP = 0.45, CLOTH_WRAP = 0.12;
 const float SKIN_DEPTH = 0.012;                         // metres that thin parts are lit through
-const float SECOND_LOBE = 0.6, SECOND_SHARE = 0.16;      // the oily film: share and narrowness
+const float SECOND_LOBE = 0.6, SECOND_SHARE = 0.09;      // the oily film: share and narrowness
 
 struct Living {
     int   kind;         // 0 = nothing of all this

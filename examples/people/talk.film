@@ -12,7 +12,7 @@ shot talk 0 8 subject=Person
   cam.eye 0.34,1.56,1.7 0.26,1.55,1.45
   cam.target 0,1.51,0
   cam.lens 85
-  Person.face.look 0:Lens 4:Rim 6.2:Lens
+  Person.face.look 0:Lens 4:Key 6.2:Lens
   Person.face.expression 0:happy 4.2:afraid 6.3:happy
   Person.face.amount 0:0.25 0.5:0.35 3.4:0.7 4:0.1 4.4:0.1 4.9:0.85 6:0.6 6.3:0 7:0.6 8:0.5
   Person.face.viseme_E 0.6:0 0.7:0.8 0.8:0 2.45:0 2.55:0.6 2.65:0 2.95:0 3.08:0.8 3.2:0
