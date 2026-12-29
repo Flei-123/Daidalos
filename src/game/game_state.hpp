@@ -3,6 +3,7 @@
 #define DAI_GAME_STATE_HPP
 
 #include "pose_mix.hpp"
+#include "figure/lean.hpp"
 #include "between/between_ticks.hpp"
 #include "between/last_frame.hpp"
 #include "face/game_faces.hpp"
@@ -85,6 +86,18 @@ struct EffectLayers {
     std::string host;
     std::string applied;        // what the renderer was last told
     dai_effects resolved{};     // the text above, parsed: the look for the post chain
+};
+
+// The swing of a posed node's chains and the lean of its spine, from tick to tick.
+struct Secondary {
+    const dai_model *model = nullptr;
+    daifigure::Skeleton skeleton;
+    daifigure::SpringRig springs;
+    int spine = -1;
+    daifigure::SpringState swing;
+    daifigure::LeanState lean;
+    daifigure::Root root;
+    float tick_seconds = 0;
 };
 
 // A skinned model's node and the moment of the clip it is shown in.
@@ -320,6 +333,7 @@ struct State {
     bool screens_held = false;          // hold_screens()
     bool filming = false;               // a film directs the run (restart_take)
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
+    std::map<dai_node, Secondary> secondary;    // what swings and leans on them, see secondary.hpp
     FaceNodes faces;
     PhaseTimes times;
 

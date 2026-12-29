@@ -84,8 +84,8 @@ void write_clips(const std::vector<Binding> &bindings, double local, double simu
         double since = 0;
         const float fade = clip_setting(bindings, b.node, TargetKind::CLIP_FADE, local, CLIP_FADE_SECONDS);
         if (b.previous_word(local, &before, &since) && since < fade) {
-            const float t = (float)(since / fade);
-            daigame::fade_from(b.node, before, seconds, t * t * (3 - 2 * t));
+            const float at_switch = seconds - (float)since;
+            daigame::fade_from(b.node, before, at_switch, at_switch, (float)since, fade);
         }
         for (const Binding &other : bindings)
             if (other.node == b.node && other.kind == TargetKind::CLIP_UPPER && other.word(local) != NO_CLIP)

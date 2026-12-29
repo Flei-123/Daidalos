@@ -1,4 +1,5 @@
 #include "figure.hpp"
+#include "swing.hpp"
 
 #include "backs.hpp"
 #include "fringe.hpp"
@@ -330,6 +331,7 @@ bool make_figure(const Json &human, Figure &out, std::string *err) {
         !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, body, outfit, dressed, err))
         return false;
     stand(out);
+    add_swing_chains(out);
     out.origin.archives = library.used();
     return true;
 }

@@ -32,9 +32,9 @@ void paint_materials();
 // Poses a node's skinned model at a time of one of its clips until
 // clear_poses(). false: the node has no model with a clip of that name.
 bool set_pose(dai_node node, const std::string &clip, float seconds);
-// Both after set_pose, which clears them: the clip still fading out under it, and
+// Both after set_pose, which clears them: the clip it was switched from, and
 // another one for the spine and above.
-bool fade_from(dai_node node, const std::string &clip, float seconds, float weight);
+bool fade_from(dai_node node, const std::string &clip, float from_at, float to_at, float since, float length);
 bool set_upper(dai_node node, const std::string &clip, float seconds);
 // Where a joint of the node's model is in the world, in its current pose.
 bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out);

@@ -37,6 +37,20 @@ fast the figure has to be moved for its feet to stay put.
 `hips > thigh_l > knee_l > ankle_l > toe_l`; `*_r` is the twin. Rotations are
 relative to the T pose about the model's axes; Y up, the figure looks along +Z.
 
+## Secondary motion
+Clips are followed by what hangs on them, the same in the game and in a film:
+
+- Joints whose names start with `tail`, `hair` or `cloth` form chains that swing
+  after the pose and stay out of the body. People get `hair_*` and `cloth_*`
+  chains by themselves (long hair, skirts, robes).
+- A clip switch shows the new clip at once; the difference to the old pose dies
+  out at the speed it had (inertialization), there is no crossfade.
+- A body with a spine leans into speeding up and into curves.
+- `kit.push(node, x, y, z)` is a blow (docs/GAME_API.md).
+
+It runs in the fixed tick: the same run swings the same way. It is what is seen
+only, so it is not part of the game's checksum.
+
 ## Speaking
 A person with a face speaks by one line of the film: `say ... by=Anna voice=...`
 (docs/FILM.md). For a figure that has only a `jaw` joint, `motion.lips model=` puts the

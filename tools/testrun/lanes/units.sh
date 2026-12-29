@@ -19,6 +19,7 @@ test_nav
 test_gamepad
 test_float
 test_figure
+test_secondary
 test_power
 test_editor
 test_editor_live

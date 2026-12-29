@@ -103,8 +103,9 @@ forehead, nose and lips; eyes need something bright to mirror.
 
 ## Limits
 - Adults only, always dressed.
-- Hair is made of flat cards that do not move by themselves.
-- Hems and skirts follow the legs, they do not swing.
+- Hair is made of flat cards. Hair below the ears and the hems of skirts and robes
+  swing on their own joint chains (docs/MOTION.md, "Secondary motion"); short hair
+  does not, and there is no real cloth.
 - A deep bend of the shoulder looks a little too full.
 - Copies in a swarm (docs/SWARM.md) keep the face they were built with.
 

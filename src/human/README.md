@@ -25,6 +25,7 @@ motion: no layer comes out of the one over it), `tests/agent_people.py`.
 | `backs` | inner sides of cloth and strands |
 | `painting`, `fringe` | skin tones, palms, shade in the mouth, dyed cloth and hair, frayed beards |
 | `raster` | the pixels of a picture that a mesh wears |
+| `swing` | joint chains for long hair and hems, so that they swing |
 | `figure` | puts it all together |
 
 Only data is used, never code, of MakeHuman and its add-ons. The archives hold CC0

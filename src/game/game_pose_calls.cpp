@@ -2,6 +2,7 @@
 // are no models, so a headless run answers 0 and shows nothing.
 #include "game_state.hpp"
 #include "script_calls.hpp"
+#include "secondary.hpp"
 #include "staging.hpp"
 
 namespace daigame {
@@ -12,9 +13,15 @@ double pose(const CallArgs &a) {
     return set_pose((dai_node)(uint32_t)a.at(0), a.text, (float)a.at(1)) ? 1 : 0;
 }
 
-// text: the clip fading out; values: node, seconds into it, weight of the new one.
+// text: the clip switched from; values: node, where it was, seconds since, seconds it takes.
 double pose_from(const CallArgs &a) {
-    return fade_from((dai_node)(uint32_t)a.at(0), a.text, (float)a.at(1), (float)a.at(2)) ? 1 : 0;
+    const float since = (float)a.at(2);
+    return fade_from((dai_node)(uint32_t)a.at(0), a.text, (float)a.at(1), 0, since, (float)a.at(3)) ? 1 : 0;
+}
+
+// values: node, velocity of the blow in the world (x y z).
+double pose_push(const CallArgs &a) {
+    return push_body((dai_node)(uint32_t)a.at(0), { (float)a.at(1), (float)a.at(2), (float)a.at(3) }) ? 1 : 0;
 }
 
 // text: the clip of the upper body; values: node, seconds into it.
@@ -24,7 +31,7 @@ double pose_upper(const CallArgs &a) {
 
 double clip_length(const CallArgs &a) { return clip_seconds((dai_node)(uint32_t)a.at(0), a.text); }
 
-const NumberCall CALLS[] = { { "pose", pose }, { "pose.from", pose_from },
+const NumberCall CALLS[] = { { "pose", pose }, { "pose.from", pose_from }, { "pose.push", pose_push },
                              { "pose.upper", pose_upper }, { "clip.length", clip_length } };
 
 }  // namespace
