@@ -39,7 +39,7 @@ daitex      src/daitex/*.cpp
 gputex      src/gputex/*.cpp
 modelling   src/modelling/*.cpp
 # motions: one biped skeleton, retargeting, the library
-motion      src/motion/*.cpp src/motion/lips/*.cpp
+motion      src/motion/*.cpp src/motion/lips/*.cpp src/motion/autorig/*.cpp
 modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp
 light       src/light/*.cpp
 light_bake  src/light/bake/*.cpp

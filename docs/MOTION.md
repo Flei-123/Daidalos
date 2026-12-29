@@ -45,3 +45,12 @@ figure's `anim` track at the same time. A `say` line alone does not move a mouth
 user's library and win on equal names; `DAI_MOTION_DIR` points elsewhere.
 Sources: Quaternius Universal Animation Library 1 and 2 (CC0), and motions
 generated with NVIDIA Kimodo (see each entry's `license`).
+
+## Rigging a finished model
+`model.rig model=x.glb out=x.glb [kind=biped|quadruped] [yaw=180]` places the
+house joints from the shape and binds all meshes together, so clothes move with
+the body; small loose pieces stay rigid. A biped has to stand with its arms held
+away from the trunk (T or A pose). No fingers, jaw or eyes. A quadruped gets the
+same names (front legs are arms); library motions are for bipeds only.
+Measured on five skinned models with their skin replaced: mean joint error
+1.4 to 3.2 % of body height, shoulders being the least exact.

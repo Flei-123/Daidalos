@@ -7,4 +7,5 @@ Motions for bipeds: read foreign animation files, put them on any figure, keep a
 - Transfer: `retarget.cpp`, then `feet.cpp` (planting) and `arms.cpp` (hands out of the body).
 - Library: `clip_file.cpp` (`.dmc`), `library.cpp`, `search.cpp`, `check.cpp`.
 - `lips/`: mouth shapes from speech.
+- `autorig/`: `model.rig`, a skeleton for a model that has none.
 - Tests: `tests/test_motion.cpp`. Manual: `docs/MOTION.md`.

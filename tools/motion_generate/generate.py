@@ -15,7 +15,8 @@ import encode
 import prompts
 
 MODEL = "Kimodo-SOMA-RP-v1.2"
-DIFFUSION_STEPS = 100
+DIFFUSION_STEPS = 50
+BATCH = 16
 
 
 def load():
@@ -26,22 +27,35 @@ def load():
     return load_model(MODEL, device=device, text_encoder=encode.CachedEncoder()), device
 
 
-def generate(model, device, text, seconds, seed, out):
+def generate(model, device, todo):
+    """One batch: (text, seconds, seed, out) with equal seconds and seed."""
     from kimodo.exports.bvh import save_motion_bvh
     from kimodo.skeleton import SOMASkeleton30, global_rots_to_local_rots
     from kimodo.tools import seed_everything
 
-    seed_everything(seed)
-    output = model([text], [int(seconds * model.fps)], constraint_lst=[], num_denoising_steps=DIFFUSION_STEPS,
-                   num_samples=1, multi_prompt=True, num_transition_frames=5, post_processing=False,
-                   return_numpy=True, progress_bar=lambda steps, **_: steps)
+    seed_everything(todo[0][2])
+    frames = [int(todo[0][1] * model.fps)] * len(todo)
+    output = model([r[0] for r in todo], frames, constraint_lst=[], num_denoising_steps=DIFFUSION_STEPS,
+                   multi_prompt=False, post_processing=False, return_numpy=True,
+                   progress_bar=lambda steps, **_: steps)
     skeleton = model.skeleton
     if isinstance(skeleton, SOMASkeleton30):
         skeleton = skeleton.somaskel77.to(device)
-    positions = torch.from_numpy(output["posed_joints"][0]).to(device)
-    rotations = torch.from_numpy(output["global_rot_mats"][0]).to(device)
-    save_motion_bvh(str(out), global_rots_to_local_rots(rotations, skeleton), positions[:, skeleton.root_idx, :],
-                    skeleton=skeleton, fps=model.fps, standard_tpose=True)
+    for i, request in enumerate(todo):
+        positions = torch.from_numpy(output["posed_joints"][i]).to(device)
+        rotations = torch.from_numpy(output["global_rot_mats"][i]).to(device)
+        save_motion_bvh(str(request[3]), global_rots_to_local_rots(rotations, skeleton),
+                        positions[:, skeleton.root_idx, :], skeleton=skeleton, fps=model.fps, standard_tpose=True)
+
+
+def batches(todo):
+    """Motions of one length and seed are denoised together: far cheaper each."""
+    groups = {}
+    for request in todo:
+        groups.setdefault((request[1], request[2]), []).append(request)
+    for group in groups.values():
+        for start in range(0, len(group), BATCH):
+            yield group[start:start + BATCH]
 
 
 def requests_from(args):
@@ -68,10 +82,13 @@ def main():
     if not todo:
         return
     model, device = load()
-    for index, (text, seconds, seed, out) in enumerate(todo):
+    done = 0
+    for batch in batches(todo):
         started = time.time()
-        generate(model, device, text, seconds, seed, out)
-        print(f"generated {index + 1}/{len(todo)} {out.stem} {time.time() - started:.1f} s", flush=True)
+        generate(model, device, batch)
+        done += len(batch)
+        print(f"generated {done}/{len(todo)} in {time.time() - started:.1f} s: {' '.join(r[3].stem for r in batch)}",
+              flush=True)
 
 
 if __name__ == "__main__":
