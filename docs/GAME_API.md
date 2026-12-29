@@ -46,7 +46,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | call | does |
 |---|---|
 | `kit.walk(self, {speed, jump, facing, run, sneak, steps})` | WASD/arrows, space jumps, shift runs, C sneaks; steps make noise |
-| `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}` |
+| `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}`. A body for mirrors and shadows: docs/MIRRORS.md |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
@@ -160,6 +160,7 @@ the target is.
 | `kit.noise(node or [x,y,z], radius, kind)` | something audible within `radius` m: sneaking 1.5, walking 6, running 14 |
 | `kit.hears(listener, ear, {hearing, muffle, eyes})` | loudest new noise `{at, radius, kind, by}` or `null`; `ear` is `{}` kept by the caller; walls halve the reach |
 
+| `kit.turn(node, yaw, pitch)` | stands it that way, in radians; yaw 0 looks along -Z, pitch may be left out |
 | `kit.posture(node, top, hidden)` | how high its head is above its origin, and whether it is out of sight; `kit.firstPerson` says it |
 | `kit.say("@key", {at, seconds, range})` | a spoken line: caption and, where the string table has `key.sound`, that recording in the player's language (`audio.play("@key.sound")`) |
 | `voice.say(text, {voice})`, `voice.sing(notes)` | speech and song made by the engine at run time (docs/SOUND.md) |

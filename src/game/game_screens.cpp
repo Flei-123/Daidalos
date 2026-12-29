@@ -1,6 +1,7 @@
 // Screens in the scene (docs/SCREENS.md): each wears a material of its own that shows
 // a display, and the picture on it is taken anew when it is due and somebody sees it.
 // Screens with the same source, size and nothing else on them share one picture.
+#include "mirrors.hpp"
 #include "screen_views.hpp"
 
 #include "dai_baked_light.h"
@@ -27,13 +28,14 @@ struct Due {
 
 std::string key_of(const dai_node_desc &r) {
     char key[512];
-    std::snprintf(key, sizeof(key), "%s|%s|%d|%d|%d", r.asset, r.screen_material, r.screen_width, r.screen_height, r.screen_tube > 0);
+    std::snprintf(key, sizeof(key), "%s|%s|%d|%d|%d|%d", r.asset, r.screen_material, r.screen_mirror, r.screen_width, r.screen_height, r.screen_tube > 0);
     return key;
 }
 
-dai_texture make_display(const dai_node_desc &r) {
+dai_texture make_display(const dai_node_desc &r, const WornScreen &worn) {
     uint32_t width = 0, height = 0;
     screen_size(r, &width, &height);
+    if (r.screen_mirror) width = mirror_width(pane_in_world(worn.node, worn.pane), height);
     const uint32_t detail = r.screen_tube > 0 ? std::min(TUBE_DETAIL, std::max(TUBE_HEIGHT / height, 1u)) : 1;
     return dai_render_display_create(state().renderer, width * detail, height * detail, SCREEN_WHITE);
 }
@@ -60,6 +62,14 @@ void put_on(const std::vector<dai_render_part> &shining, WornScreen *worn) {
             if (part.material == s.material) part.material = worn->material;
 }
 
+void cut_glass(const dai_node_desc &r, WornScreen *worn) {
+    std::vector<dai_render_part *> glass;
+    for (dai_render_part &part : worn->parts)
+        if (part.material == worn->material) glass.push_back(&part);
+    if (!lay_mirror(glass, &worn->pane, &worn->glass)) log("mirror '%s': '%s' has no flat side", r.name, r.asset);
+    worn->face.front = worn->pane.front;
+}
+
 void dress(const dai_node_desc &r, WornScreen *worn) {
     dai_material_desc look = dai_material_desc_default();
     look.base_color = dai_vec3{ 0, 0, 0 };
@@ -70,14 +80,21 @@ void dress(const dai_node_desc &r, WornScreen *worn) {
     if (r.asset[0]) {
         shining = take_screen_parts(r, worn, &look);
         worn->face = read_screen_face(shining);
+        if (r.screen_mirror) look.base_color = dai_vec3{ 0, 0, 0 };
     } else {
         // the built-in shapes have the first row of a picture at their feet
         look.uv_scale.y = -1;
         look.uv_offset.y = 1;
+        if (r.screen_mirror) {
+            look.uv_scale.x = -1;
+            look.uv_offset.x = 1;
+        }
     }
+    if (r.screen_mirror) look.roughness = 1;            // its gloss is the picture
     worn->material = dai_render_material_create(state().renderer, &look);
     put_on(shining, worn);
-    worn->display = make_display(r);
+    if (r.screen_mirror && !shining.empty()) cut_glass(r, worn);
+    worn->display = make_display(r, *worn);
     dai_render_material_show(state().renderer, worn->name.c_str(), worn->display);
 }
 
@@ -94,6 +111,8 @@ void release(WornScreen *worn) {
     dai_renderer *r = state().renderer;
     if (r && worn->display) dai_render_texture_destroy(r, worn->display);
     if (r && worn->material) dai_render_material_destroy(r, worn->material);
+    for (dai_mesh mesh : worn->glass)
+        if (r) dai_render_mesh_destroy(r, mesh);
     *worn = WornScreen();
 }
 
@@ -118,7 +137,7 @@ bool seen(const WornScreen &worn, const Camera &camera) {
 
 // The number of the picture that belongs on a screen now.
 long long picture_number(const dai_node_desc &r, double seconds, const WornScreen &worn) {
-    if (r.screen_fps <= 0) return worn.shown + 1;
+    if (r.screen_fps <= 0 || r.screen_mirror) return worn.shown + 1;
     const double ROUNDING = 1e-6;           // or a picture right on time would be late
     return (long long)std::floor(std::max(seconds, 0.0) * r.screen_fps + ROUNDING);
 }
@@ -140,15 +159,27 @@ std::vector<Due> find_due(const Camera &camera, double seconds, bool still) {
 }
 
 bool same_picture(const Due &a, const Due &b) {
+    if (a.record.screen_mirror || b.record.screen_mirror) return false;
     const dai_vec3 &p = a.record.screen_background, &q = b.record.screen_background;
     return a.ui.counts.empty() && b.ui.counts.empty() && !std::strcmp(a.record.screen_source, b.record.screen_source) &&
            a.record.screen_width == b.record.screen_width && a.record.screen_height == b.record.screen_height &&
            p.x == q.x && p.y == q.y && p.z == q.z;
 }
 
-void take_picture(const Due &first, const std::vector<dai_screen_look> &looks, float alpha, uint32_t count) {
+bool view_of(const Due &due, const Camera &camera, ScreenView *out) {
+    if (!due.record.screen_mirror) {
+        *out = screen_view(due.record);
+        return true;
+    }
+    uint32_t width = 0, height = 0;
+    screen_size(due.record, &width, &height);
+    return mirror_view(pane_in_world(due.worn->node, due.worn->pane), camera, height, out);
+}
+
+void take_picture(const Due &first, const std::vector<dai_screen_look> &looks, const Camera &camera, float alpha, uint32_t count) {
     State &g = state();
-    ScreenView shown = screen_view(first.record);
+    ScreenView shown;
+    if (!view_of(first, camera, &shown)) return;
     shown.view.number = (uint32_t)(first.worn - g.screens.data());
     ++g.times.screen_pictures;
     if (shown.view.scene && !shown.view.alone) draw_particles(shown.camera, alpha);
@@ -196,6 +227,7 @@ void refresh_screens(const Camera &camera, float alpha, uint32_t count, bool sti
     const double seconds = land_seconds(since_tick(alpha));
     std::vector<Due> due = find_due(camera, seconds, still);
     for (Due &d : due) {
+        if (d.record.screen_mirror) continue;
         uint32_t width = 0, height = 0;
         screen_size(d.record, &width, &height);
         d.ui = lay_out_ui(d.worn->node, (float)width, (float)height);
@@ -208,7 +240,7 @@ void refresh_screens(const Camera &camera, float alpha, uint32_t count, bool sti
             due[k].taken = true;
             looks.push_back(dai_screen_look{ due[k].worn->display, std::max(due[k].record.screen_brightness * power_level(due[k].worn->node), 1e-4f), due[k].record.screen_tube, (float)seconds });
         }
-        take_picture(due[i], looks, alpha, count);
+        take_picture(due[i], looks, camera, alpha, count);
     }
 }
 

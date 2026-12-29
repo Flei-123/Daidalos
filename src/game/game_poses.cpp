@@ -86,8 +86,9 @@ bool figure_joints(dai_model *model, dai_node node, const Figure &figure, float 
 }
 
 // One skinned or still copy of a model into the instances; its joints join the frame's.
-uint32_t add_copy(dai_model *model, int clip, float seconds, dai_vec3 position, dai_quat rotation, float scale,
-                  uint32_t count, std::vector<float> *joints, const Figure *figure = nullptr, dai_node node = 0) {
+uint32_t add_copy(dai_model *model, const dai_node_desc &r, int clip, float seconds, dai_vec3 position, dai_quat rotation,
+                  float scale, uint32_t count, std::vector<float> *joints, const Figure *figure = nullptr,
+                  dai_node node = 0) {
     State &g = state();
     const uint32_t base = (uint32_t)joints->size() / 16, wanted = dai_model_get_info(model).joints;
     joints->resize(joints->size() + (size_t)wanted * 16);
@@ -96,8 +97,10 @@ uint32_t add_copy(dai_model *model, int clip, float seconds, dai_vec3 position, 
         dai_model_pose(model, clip, seconds, out, wanted);
     dai_render_instance *parts = g.instances.data() + count;
     const uint32_t n = dai_model_instances(model, parts, MAX_PARTS, position, rotation, scale);
-    for (uint32_t i = 0; i < n; ++i)
+    for (uint32_t i = 0; i < n; ++i) {
+        parts[i].flags |= dai_node_render_flags(&r);
         if (parts[i].joint_count) parts[i].joint_offset += base;
+    }
     return n;
 }
 
@@ -115,7 +118,7 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
             const float length = dai_model_animation_count(model)
                                      ? dai_model_animation_at(model, (uint32_t)clip).duration : 0;
             const dai_quat turn{ 0, std::sin(w.yaw * 0.5f), 0, std::cos(w.yaw * 0.5f) };
-            count += add_copy(model, clip, w.walked + w.phase * length, w.position, turn, r.scale.x, count, joints);
+            count += add_copy(model, r, clip, w.walked + w.phase * length, w.position, turn, r.scale.x, count, joints);
         }
     }
     return count;
@@ -138,8 +141,8 @@ uint32_t add_posed_models(uint32_t count) {
         dai_doc_world_transform(g.doc, pose.first, &position, &rotation, &scale);
         live_transform(pose.first, &position, &rotation);
         const auto figure = g.run.figures.find(pose.first);
-        const uint32_t n = add_copy(model, pose.second.clip, pose.second.seconds, position, rotation, scale.x, count, &joints,
-                                    figure == g.run.figures.end() ? nullptr : &figure->second, pose.first);
+        const uint32_t n = add_copy(model, record, pose.second.clip, pose.second.seconds, position, rotation, scale.x, count,
+                                    &joints, figure == g.run.figures.end() ? nullptr : &figure->second, pose.first);
         pose.second.first = count;
         pose.second.count = n;
         count += n;

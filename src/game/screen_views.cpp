@@ -1,6 +1,7 @@
 #include "screen_views.hpp"
 
 #include "dai_baked_light.h"
+#include "dai_vecmath.hpp"
 #include "staging.hpp"
 
 #include <algorithm>
@@ -9,6 +10,14 @@
 namespace daigame {
 namespace {
 
+using daimath::cross;
+using daimath::difference;
+using daimath::dot;
+using daimath::length;
+using daimath::scaled;
+using daimath::sum;
+using daimath::unit;
+
 const float RADIANS = 3.14159265f / 180.0f;
 const int LARGEST_SCREEN = 4096;
 const uint32_t MOST_PIECES = 256;           // of one node
@@ -16,19 +25,6 @@ const float PORTRAIT_FOV = 30.0f;           // narrow, as portraits are taken
 const float PORTRAIT_ROOM = 1.08f;          // around the thing
 const float FLAT_ENOUGH = 0.8f;             // a tube's front is, a ball is not
 const float SMALLEST_SEEN = 2.0f;           // pixels from its middle to its rim
-
-dai_vec3 sum(const dai_vec3 &a, const dai_vec3 &b) { return dai_vec3{ a.x + b.x, a.y + b.y, a.z + b.z }; }
-dai_vec3 difference(const dai_vec3 &a, const dai_vec3 &b) { return dai_vec3{ a.x - b.x, a.y - b.y, a.z - b.z }; }
-dai_vec3 scaled(const dai_vec3 &v, float k) { return dai_vec3{ v.x * k, v.y * k, v.z * k }; }
-float dot(const dai_vec3 &a, const dai_vec3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-float length(const dai_vec3 &v) { return std::sqrt(dot(v, v)); }
-dai_vec3 cross(const dai_vec3 &a, const dai_vec3 &b) {
-    return dai_vec3{ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-}
-dai_vec3 unit(const dai_vec3 &v) {
-    const float l = length(v);
-    return l > 0 ? scaled(v, 1 / l) : v;
-}
 
 // A node and everything below it.
 void collect_nodes(dai_node node, std::vector<dai_node> *out) {
@@ -137,16 +133,12 @@ struct Surface {
     float area = 0;
 
     void add(const dai_render_part &part) {
-        dai_renderer *r = state().renderer;
-        uint32_t vertex_count = 0, index_count = 0;
-        if (!dai_render_mesh_read(r, part.mesh, 0, nullptr, &vertex_count, nullptr, &index_count, nullptr)) return;
-        std::vector<dai_vertex> vertices(vertex_count);
-        std::vector<uint32_t> indices(index_count);
-        if (!dai_render_mesh_read(r, part.mesh, 0, vertices.data(), &vertex_count, indices.data(), &index_count, nullptr)) return;
+        std::vector<dai_vertex> vertices;
+        std::vector<uint32_t> indices;
+        if (!read_part(part, &vertices, &indices)) return;
         std::vector<dai_vec3> points;
         for (const dai_vertex &v : vertices) {
-            const dai_vec3 sized{ v.position.x * part.scale.x, v.position.y * part.scale.y, v.position.z * part.scale.z };
-            points.push_back(sum(part.position, rotate(part.rotation, sized)));
+            points.push_back(point_of_part(part, v.position));
             grow(points.back());
         }
         for (size_t i = 0; i + 2 < indices.size(); i += 3) {
@@ -163,6 +155,19 @@ struct Surface {
 };
 
 }  // namespace
+
+bool read_part(const dai_render_part &part, std::vector<dai_vertex> *vertices, std::vector<uint32_t> *indices) {
+    dai_renderer *r = state().renderer;
+    uint32_t vertex_count = 0, index_count = 0;
+    if (!dai_render_mesh_read(r, part.mesh, 0, nullptr, &vertex_count, nullptr, &index_count, nullptr)) return false;
+    vertices->resize(vertex_count);
+    indices->resize(index_count);
+    return dai_render_mesh_read(r, part.mesh, 0, vertices->data(), &vertex_count, indices->data(), &index_count, nullptr) != 0;
+}
+
+dai_vec3 point_of_part(const dai_render_part &part, const dai_vec3 &corner) {
+    return sum(part.position, rotate(part.rotation, daimath::mul(corner, part.scale)));
+}
 
 void screen_size(const dai_node_desc &screen, uint32_t *width, uint32_t *height) {
     *width = (uint32_t)std::min(std::max(screen.screen_width, 1), LARGEST_SCREEN);

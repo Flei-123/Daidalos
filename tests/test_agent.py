@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import zlib
 
 from agent_area_lamp import area_lamp_checks
@@ -30,6 +31,7 @@ from agent_models import FLAPPER, model_checks
 from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
+from agent_mirrors import mirror_checks
 from agent_nav import nav_checks
 from agent_cutscene import cutscene_checks
 from agent_power import power_checks
@@ -64,13 +66,17 @@ function frame() {
 passed = failed = 0
 
 
+COUNTING = threading.Lock()              # park_check plays side by side
+
+
 def check(ok, what):
     global passed, failed
-    if ok:
-        passed += 1
-    else:
-        failed += 1
-        print("  FAIL %s" % what)
+    with COUNTING:
+        if ok:
+            passed += 1
+        else:
+            failed += 1
+            print("  FAIL %s" % what)
     return ok
 
 
@@ -266,7 +272,14 @@ def project_checks(dai, project):
 
 def ship(dai, project, out_dir):
     game = os.path.join(out_dir, "game")
+    raw = os.path.join(project, "assets", "raw", "deeper")
+    os.makedirs(raw)
+    for path, text in ((os.path.join(raw, "take.txt"), "only for making it"), (os.path.join(raw, os.pardir, ".noexport"), "")):
+        with open(path, "w") as f:
+            f.write(text)
     check(dai.ok("export", project=project, out=game).get("bytes", 0) > 100000, "export wrote a binary")
+    with open(game, "rb") as f:
+        check(b"take.txt" not in f.read(), "a folder with .noexport stays out of the game")
     run = subprocess.run([game, "--headless", "30", "--save-dir", os.path.join(out_dir, "saves")],
                          capture_output=True, text=True, timeout=120, cwd=out_dir)
     check(run.returncode == 0 and "scripts: 1 running" in run.stdout
@@ -423,6 +436,7 @@ def main():
         slime_checks(dai, check, tmp, mean_colour)
         decal_checks(dai, check, tmp, mean_colour)
         screen_checks(dai, check, tmp, png_samples)
+        mirror_checks(dai, check, tmp, png_samples)
         scene_kit_checks(dai, check, tmp, mean_colour)
         tool_checks(dai, check, tmp)
         text_checks(dai, check, tmp)

@@ -163,8 +163,11 @@ inline constexpr Field kFields[] = {
     DAI_FIELD("emitterwarmup", "emitter.warmup", emitter_warmup, NUMBER),
     DAI_FIELD("emitterseed", "emitter.seed", emitter_seed, INTEGER),
 
+    DAI_FIELD("unseen", "renderer.unseenByPlayer", unseen_by_player, INTEGER),
+
     DAI_FIELD("screen", "screen.enabled", screen, INTEGER),
     DAI_FIELD("screenmaterial", "screen.material", screen_material, TEXT),
+    DAI_FIELD("screenmirror", "screen.mirror", screen_mirror, INTEGER),
     DAI_FIELD("screensource", "screen.source", screen_source, TEXT),
     DAI_FIELD("screenwidth", "screen.width", screen_width, INTEGER),
     DAI_FIELD("screenheight", "screen.height", screen_height, INTEGER),
