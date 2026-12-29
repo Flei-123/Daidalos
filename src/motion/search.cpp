@@ -10,10 +10,13 @@ namespace {
 const size_t kStem = 4;                 /* letters two words must share to be related */
 const double kNameWeight = 1.5;
 
-const char *const kStop[] = { "a",   "an",  "the", "and", "or",  "of",   "to",  "in",   "on",  "with", "is",  "his",
-                              "her", "der", "die", "das", "ein", "eine", "und", "oder", "mit", "auf",  "im",  "sich",
-                              "er",  "sie", "es",  "zu",  "von", "den",  "dem", "man",  "someone", "somebody", "person",
-                              "jemand", "figur", "figure", "einen", "einem", "einer", "seine", "seinen", "his" };
+/* People also ask in German. */
+const char *const kStop[] = {
+    "a", "an", "the", "and", "or", "of", "to", "in", "on", "with", "is", "his", "her", "someone", "somebody", "person", "figure",
+    /* english: ok */ "der", "die", "das", "ein", "eine", "einen", "einem", "einer", "und", "oder", "mit",
+    /* english: ok */ "auf", "im", "zu", "von", "den", "dem", "man", "sich", "er", "sie", "es", "seine",
+    "seinen", "jemand", "figur"
+};
 
 /* Lower case, umlauts written out, one word per entry. */
 std::vector<std::string> words(const std::string &text) {
