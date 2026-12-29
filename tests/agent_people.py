@@ -23,11 +23,12 @@ def built_twice(dai, check, out_dir, recipe):
     return glb
 
 
-def face_in_a_scene(dai, check, out_dir, glb, png_samples):
+def face_in_a_scene(dai, check, out_dir, recipe, png_samples):
     project = os.path.join(out_dir, "people")
     dai.ok("project.create", path=project)
-    with open(glb, "rb") as source, open(os.path.join(project, "assets", "extra.glb"), "wb") as f:
-        f.write(source.read())
+    dai.ok("model.build", recipe=recipe, out=os.path.join(project, "assets", "extra.glb"))
+    listed = json.dumps(dai.ok("asset.licences", project=project))
+    check("makehuman_core" in listed and "CC0-1.0" in listed, "a person in a project is in its licence list: %s" % listed)
     dai.ok("scene.add", project=project, name="Extra", position=[0, 0, 0], motion="static",
            props={"node.asset": "extra.glb", "face.life": 0})
     pictures = {}
@@ -37,7 +38,7 @@ def face_in_a_scene(dai, check, out_dir, glb, png_samples):
         out = os.path.join(out_dir, "face_%s.png" % name)
         dai.ok("render.shot", project=project, out=out, eye=[0, 1.68, 0.7], target=[0, 1.66, 0], width=160, height=160)
         pictures[name] = png_samples(out)[2]
-    check(len(set(map(bytes, pictures.values()))) == 3, "a face in a scene opens its mouth and smiles")
+    check(len(set(map(repr, pictures.values()))) == 3, "a face in a scene opens its mouth and smiles")
 
 
 def people_checks(dai, check, out_dir, png_samples):
@@ -56,4 +57,4 @@ def people_checks(dai, check, out_dir, png_samples):
     glb = built_twice(dai, check, out_dir, recipe)
     if glb:
         dai.ok("human.sheet", model=glb, out=os.path.join(out_dir, "sheet.png"), width=64, height=80)
-        face_in_a_scene(dai, check, out_dir, glb, png_samples)
+        face_in_a_scene(dai, check, out_dir, recipe, png_samples)

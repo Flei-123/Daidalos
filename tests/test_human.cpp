@@ -10,6 +10,7 @@
 #include "human/outfit.hpp"
 #include "human/pack_build.hpp"
 #include "human/sliders.hpp"
+#include "modelling/levels.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -154,6 +155,8 @@ void test_backs() {
     bool rising = true;
     for (size_t i = 1; i < m.morphs[0].at.size(); ++i) rising = rising && m.morphs[0].at[i] > m.morphs[0].at[i - 1];
     CHECK(rising && m.morphs[0].at.size() == 5 && m.pos[m.morphs[0].at[3]].x == 0 && m.morphs[0].at[3] >= points, "and follows the face");
+    const size_t half = daimodel::coarser(m, m.triangle_count() / 2).triangle_count();
+    CHECK(half * 4 > m.triangle_count(), "further off front and back are both still there: %zu of %zu", half, m.triangle_count());
 }
 
 bool person(const char *text, Person *out, Outfit *outfit, std::string *err) {

@@ -1,3 +1,4 @@
+#include "rhi_vulkan_dual.hpp"
 #include "rhi_vulkan_rays.hpp"
 
 #include <algorithm>
@@ -10,20 +11,26 @@ const uint32_t LEAF_TRIANGLES = 3;
 const size_t   WORTH_CLEANING = 200000;     // abandoned triangles, about 15 MB
 const uint32_t KEPT_FRAMES = 2;             // for shapes that change all the time
 
-// As skin_matrix() in shaders/include/figure.glsl.
+// As posed_vertex() in shaders/include/figure.glsl.
 void pose(const dai_renderer *r, const dai_render_instance &in, const dai_vertex &v, float p[3]) {
     float total = 0;
     for (float w : v.weights) total += w;
     if (total <= 1e-4f) return;
+    const bool limb = in.material < r->materials.size() && r->materials[in.material].p.nature[3] >= 1;
+    DualQuat dual;
     float sum[3] = {};
     for (int k = 0; k < 4; ++k) {
         const size_t joint = in.joint_offset + std::min<uint32_t>(v.joints[k], in.joint_count - 1);
         if (v.weights[k] <= 0 || (joint + 1) * 16 > r->joints.size()) continue;
         const float *m = &r->joints[joint * 16];
+        if (limb) dual.mix_in(m, v.weights[k]);
         for (int a = 0; a < 3; ++a)
             sum[a] += v.weights[k] * (m[a] * p[0] + m[4 + a] * p[1] + m[8 + a] * p[2] + m[12 + a]);
     }
-    for (int a = 0; a < 3; ++a) p[a] = sum[a] / total;
+    const dai_vec3 kept = limb ? dual.moved({ p[0], p[1], p[2] }) : dai_vec3{ sum[0] / total, sum[1] / total, sum[2] / total };
+    p[0] = kept.x;
+    p[1] = kept.y;
+    p[2] = kept.z;
 }
 
 void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, float shaft, Shape *shape) {

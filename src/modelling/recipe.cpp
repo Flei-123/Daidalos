@@ -9,6 +9,9 @@ namespace daimodel {
 
 namespace {
 
+/* A person comes with 50,000 triangles, a crowd stands mostly far away. */
+const LevelStep kPersonLevels[] = { { 0.5, 0.5 * kScreenPerRatio }, { 0.2, 0.2 * kScreenPerRatio } };
+
 const int kMinTexture = 64, kMaxTexture = 4096;
 
 /* A ratio alone says when it takes over as well (kScreenPerRatio). */
@@ -51,6 +54,7 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     if (out.scale <= 0) return fail(err, "scale must be positive");
     out.raise = number(root, "raise", 0);
     const Json *lods = root.get("lods");
+    if (human && !lods) out.lods.assign(std::begin(kPersonLevels), std::end(kPersonLevels));
     for (size_t i = 0; lods && i < lods->size(); ++i) {
         LevelStep step;
         if (!read_step(*lods->at(i), step)) return fail(err, "lods are triangle ratios between 0 and 1, or [ratio, share of the view height]");

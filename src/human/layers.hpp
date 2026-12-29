@@ -15,8 +15,11 @@ void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner);
  * out near an opening, and a throat in a wide collar is no bulge. */
 void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &skin, Sheet *body);
 
-/* Leaves out what is buried, but for a seam along the edge of what lies over it: a
- * bent hip would push it through again. */
+/* What is covered, less a margin along the edge: what lies below goes on under a wide
+ * cuff for as far as one can look in, and a bent hip does not push it through. */
+std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points);
+
+/* Leaves out what is buried and well covered. */
 void drop_buried(Sheet *sheet);
 
 } // namespace daihuman

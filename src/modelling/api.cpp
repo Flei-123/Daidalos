@@ -3,6 +3,7 @@
 #include "asset.hpp"
 #include "dai_gltf.h"
 #include "json_write.hpp"
+#include "../human/credits.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -59,6 +60,7 @@ extern "C" dai_result dai_modelling_build(const char *recipe, size_t recipe_len,
     Model model;
     if (!build_model(*doc.root(), base_dir ? base_dir : "", model, &error)) return failed(DAI_ERR_INVALID_ARG, error, err, err_len);
     if (!export_model(model, out_glb, &error)) return failed(DAI_ERR_FILE, error, err, err_len);
+    if (!daihuman::credit(model.origin.archives, out_glb, &error)) return failed(DAI_ERR_FILE, error, err, err_len);
     if (report) *report = duplicate(report_json(model));
     return DAI_OK;
 }

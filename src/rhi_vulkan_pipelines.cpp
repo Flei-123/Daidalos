@@ -108,9 +108,9 @@ bool build_world(dai_renderer *r) {
                          SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW | SCENE_CHARRED | SCENE_SLIME |
                          SCENE_DECALS | SCENE_FACE | SCENE_LIVING;
     const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN | SCENE_FACE | SCENE_LIVING;
-    r->pipe_shadow = vk_create_scene_pipeline(r, shadow, SCENE_FACE);
+    r->pipe_shadow = vk_create_scene_pipeline(r, shadow, SCENE_FACE | SCENE_LIVING);
     r->pipe_shadow_holes = vk_create_scene_pipeline(r, shadow_holes, cut);
-    r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_FACE);
+    r->pipe_depth = vk_create_scene_pipeline(r, depth, SCENE_FACE | SCENE_LIVING);
     r->pipe_holes = vk_create_scene_pipeline(r, holes, cut);
     r->pipe_known = vk_create_scene_pipeline(r, known, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);

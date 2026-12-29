@@ -2,6 +2,9 @@
 // the joints. For every pass that draws meshes, or its shadow parts from the body.
 // Needs inJoints, inWeights, inCap, iSkin.
 
+#include "nature.glsl"
+#include "dual_quaternion.glsl"
+
 layout(constant_id = 26) const bool FACE = false;      // set per pipeline, see ScenePassBits
 
 layout(set = 0, binding = 2) readonly buffer Joints { mat4 joint[]; } J;
@@ -45,10 +48,23 @@ mat4 skin_matrix() {
     return m / w;
 }
 
+// People: joints that keep their girth.
+Posed limb_vertex(Posed v) {
+    float w = inWeights.x + inWeights.y + inWeights.z + inWeights.w;
+    if (w <= 0.0001) return v;
+    DualQuat sum = DualQuat(vec4(0.0), vec4(0.0));
+    for (int i = 0; i < 4; ++i) mix_in(sum, J.joint[iSkin.x + min(inJoints[i], iSkin.y - 1u)], inWeights[i]);
+    float len = length(sum.turn);
+    sum.turn /= len;
+    sum.shift /= len;
+    return Posed(moved(sum, v.position), turned(sum, v.normal));
+}
+
 Posed posed_vertex(vec3 position, vec3 normal) {
     Posed v = Posed(position, normal);
     if (FACE) add_shapes(v);
     if (iSkin.y == 0u) return v;
+    if (LIVING) return limb_vertex(v);
     mat4 skin = skin_matrix();
     return Posed((skin * vec4(v.position, 1.0)).xyz, mat3(skin) * v.normal);
 }

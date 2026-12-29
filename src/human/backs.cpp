@@ -10,6 +10,9 @@ using namespace daimodel;
 namespace {
 
 const double LOOKS_IN = 0.09;          /* metres */
+/* On the very same points a coarser level would take front and back for a fold in the
+ * mesh and remove both. */
+const double GAP = 0.0003;
 
 /* Vertices are split where the picture has a seam, places are not. */
 std::vector<V3> open_places(const TriMesh &m) {
@@ -75,6 +78,7 @@ TriMesh part_of(const TriMesh &m, const std::vector<bool> &wanted) {
 
 void add_backs(Backs backs, TriMesh *m) {
     TriMesh back = backs == Backs::HEMS ? part_of(*m, near_hem(*m)) : *m;
+    for (size_t v = 0; v < back.pos.size(); ++v) back.pos[v] = sub(back.pos[v], mul(back.nrm[v], GAP));
     for (size_t t = 0; t < back.idx.size(); t += 3) std::swap(back.idx[t + 1], back.idx[t + 2]);
     if (backs != Backs::STRANDS) {
         for (V3 &n : back.nrm) n = mul(n, -1);

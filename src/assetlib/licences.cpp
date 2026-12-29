@@ -73,6 +73,8 @@ bool Licences::save(std::string *why) const {
     for (size_t i = 0; i < entries_.size(); ++i)
         text += "  " + entry_json(entries_[i]).dump() + (i + 1 < entries_.size() ? ",\n" : "\n");
     text += "] }\n";
+    std::error_code reported_below;
+    fs::create_directories(assets_ + "library", reported_below);
     if (daifile::write(path().c_str(), text.data(), text.size())) return true;
     return fail(why, "cannot write " + path());
 }

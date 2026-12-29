@@ -23,7 +23,7 @@ namespace {
 const double CLOTH = 0.85;
 const double BEARD_FRINGE = 0.014;     /* metres */
 /* Triangles per side. Some published boots bring 15,000, more than the body. */
-const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000;
+const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000, MOUTH_BUDGET = 1500;
 
 struct Worn {
     Choice  choice;
@@ -48,6 +48,7 @@ void use(Bitmap color, Bitmap normal, bool holes, V3 tint, Material *out, std::v
 struct Dressed {
     std::vector<Worn> clothes;             /* from the outside in */
     std::vector<bool> covered;             /* per point of the body */
+    std::vector<bool> well_covered;        /* the same for other clothes */
     std::vector<V3>   skin;                /* outward_of() it */
 };
 
@@ -71,16 +72,18 @@ public:
         part.name = name;
         part.material.name = name;
         part.material.nature = nature;
-        const bool strands = nature == Nature::HAIR;
-        part.shades = !strands && nature != Nature::EYE;       /* the cornea is clear, the iris behind it is lit */
+        const bool strands = nature == Nature::HAIR, mouth = worn.choice.item->kind == Kind::TEETH;
+        /* The cornea is clear, the iris behind it is lit. The bake sees the mouth shut: teeth would stay black in an open one. */
+        part.shades = !strands && !mouth && nature != Nature::EYE;
         Sheet sheet = worn.sheet;
         if (covered) hide(*covered, &sheet);
         drop_buried(&sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
-        sheet.budget = strands ? HAIR_BUDGET : CLOTH_BUDGET;
+        sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;
         part.mesh = to_mesh(body_, sheet);
-        add_backs(strands ? Backs::STRANDS : worn.garment.look.both_sides ? Backs::ALL : Backs::HEMS, &part.mesh);
+        const bool closed = mouth || nature == Nature::EYE;
+        if (!closed) add_backs(strands ? Backs::STRANDS : worn.garment.look.both_sides ? Backs::ALL : Backs::HEMS, &part.mesh);
         out_.parts.push_back(std::move(part));
         return true;
     }
@@ -208,7 +211,7 @@ bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
 /* From the outside in: each piece hides what lies under it of the ones further in.
  * Most say nothing about their depth; there the later one in the recipe lies over the
  * earlier one. */
-bool add_clothes(Tailor &tailor, const Outfit &outfit, Dressed *out, std::string *err) {
+bool add_clothes(Tailor &tailor, const Outfit &outfit, const std::vector<V3> &body, Dressed *out, std::string *err) {
     std::vector<Worn> &clothes = out->clothes;
     const std::vector<V3> &skin = out->skin;
     clothes.resize(outfit.clothes.size());
@@ -218,8 +221,12 @@ bool add_clothes(Tailor &tailor, const Outfit &outfit, Dressed *out, std::string
     for (size_t outer = 0; outer < clothes.size(); ++outer)
         for (size_t inner = outer + 1; inner < clothes.size(); ++inner) tuck(clothes[outer].sheet, skin, &clothes[inner].sheet);
     for (const Worn &w : clothes) {
-        if (!tailor.add(w, w.choice.item->name, Nature::CLOTH, &out->covered, err)) return false;
-        for (size_t i = 0; i < out->covered.size(); ++i) if (w.garment.covers[i]) out->covered[i] = true;
+        if (!tailor.add(w, w.choice.item->name, Nature::CLOTH, &out->well_covered, err)) return false;
+        const std::vector<bool> deep = well_covered(w.garment.covers, body);
+        for (size_t i = 0; i < out->covered.size(); ++i) {
+            if (w.garment.covers[i]) out->covered[i] = true;
+            if (deep[i]) out->well_covered[i] = true;
+        }
     }
     return true;
 }
@@ -256,8 +263,9 @@ bool make_figure(const Json &human, Figure &out, std::string *err) {
     Tailor tailor(library, body, out);
     Dressed dressed;
     dressed.covered.assign(body.points.size(), false);
+    dressed.well_covered = dressed.covered;
     dressed.skin = outward_of(body);
-    if (!add_clothes(tailor, outfit, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
+    if (!add_clothes(tailor, outfit, body.points, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
         !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, outfit, err))
         return false;
     stand(out);

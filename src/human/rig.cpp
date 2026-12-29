@@ -137,6 +137,8 @@ std::vector<std::pair<uint8_t, float>> takers(const std::string &bone, const Ske
 const double UPPER_ARM[] = { 0.515, -0.857, -0.034 }, FOREARM[] = { 0.446, -0.873, 0.194 };
 /* How far an ankle stands outside of its hip; thick thighs need the room. */
 const double STANCE = 0.02;
+/* A hand at rest: how much of the spread goes, and degrees per part of a finger. */
+const double RADIANS = 0.017453292519943295, CLOSER = 0.6, BENT[] = { 9, 14, 9 };
 
 class RestPose {
 public:
@@ -155,7 +157,29 @@ public:
         set("upperarm", side, Motion::about_point(upper, shoulder, shoulder));
         set("lowerarm01", side, Motion::about_point(part_of(palm, 0.3) * fore, elbow, new_elbow));
         set("lowerarm02", side, Motion::about_point(part_of(palm, 0.75) * fore, elbow, new_elbow));
-        for (const char *bone : { "wrist", "metacarpal", "finger" }) set(bone, side, Motion::about_point(palm * fore, wrist, new_wrist));
+        const Motion hand = Motion::about_point(palm * fore, wrist, new_wrist);
+        for (const char *bone : { "wrist", "metacarpal", "finger" }) set(bone, side, hand);
+        for (int finger = 0; finger < 4; ++finger) loosen(side, finger, hand);
+    }
+
+    /* The published hand is spread like a star: fingers closer together, and a little bent. */
+    void loosen(char side, int finger, const Motion &hand) {
+        static const char *const FINGERS[] = { "index", "middle", "ring", "little" };
+        const auto joint = [&](const std::string &name) { return at((name + "_*").c_str(), side); };
+        const std::string name = FINGERS[finger];
+        const V3 across = sub(joint("little1"), joint("index1")), ahead = sub(joint("middle2"), joint("middle1"));
+        const V3 own = sub(joint(name + "2"), joint(name + "1"));
+        const V3 palm = mul(cross(ahead, across), side == 'l' ? 1 : -1);
+        Quat q = part_of(between(own, ahead), CLOSER);
+        Motion before = hand;
+        for (int part = 0; part < 3; ++part) {
+            const std::string number = std::to_string(part + 1);
+            const V3 pivot = joint(name + number);
+            q = about(cross(own, palm), BENT[part] * RADIANS) * q;
+            const Motion now = Motion::about_point(hand.q * q, pivot, before(pivot));
+            set("finger" + std::to_string(finger + 2) + "-" + number, side, now);
+            before = now;
+        }
     }
 
     void leg(char side) {
