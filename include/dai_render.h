@@ -905,6 +905,8 @@ DAI_API void dai_render_gather(dai_renderer *r, uint32_t index, uint32_t count);
  * effect motion_blur says so. Between two frames of a gathered picture 1 leaves no gap. */
 DAI_API void dai_render_motion(dai_renderer *r, const dai_render_instance *earlier, uint32_t count,
                                float seconds, float share);
+/* Stands for a frame that is not drawn: the way of the next one begins at the camera as it is set now. */
+DAI_API void dai_render_motion_begins(dai_renderer *r);
 /* A finished picture of a scene that stands still, for photos: temporal
  * antialiasing adds up several frames, this draws as many as it takes. Without
  * it the same as dai_render_frame. Forgets what was drawn before, so the same

@@ -17,6 +17,12 @@
 
 namespace daifilm {
 
+struct Exposure {
+    int samples;
+    double shutter;         // seconds
+    double low, high;       // of the shot: blur does not reach over a cut
+};
+
 class Projector {
 public:
     // Gets every plate, in the order of the pictures. False stops the film.
@@ -45,15 +51,11 @@ public:
     const Spent &spent() const { return spent_; }
 
 private:
-    struct Exposure {
-        int samples;
-        double shutter;         // seconds
-        double low, high;       // of the shot: blur does not reach over a cut
-    };
     struct OnTheWay {
         int index;
         bool beneath;
     };
+    bool pass_over_last(const Shot &shot, double time, const Exposure &exposure, std::string *error);
     bool expose(const Shot &shot, double time, const Exposure &exposure, std::string *error);
     bool sources(const Shot &shot, double time, std::string *error);
     float smeared(const Shot &shot, double moment, double length);

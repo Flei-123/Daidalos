@@ -38,12 +38,20 @@ struct MovingLayout {
     }
 };
 
+void remember(Motion *m, const Viewpoint &camera) {
+    m->seen = mat_mul(camera.proj, camera.view);
+    m->known = true;
+    std::copy_n(camera.eye, 3, m->eye);
+}
+
 // For what is drawn smeared by itself: how long the shutter is open, and which way the
 // camera has gone.
 void shutter_uniforms(const dai_renderer *r, bool goes_on, Motion *m, FrameUBO *u) {
     const bool open = vk_motion_on(r) && m->seconds > 0.0f;
     if (!open || !goes_on) m->path.clear();     // also at the first frame of a shot, which smears nothing
     if (!open) return;
+    // a picture of a film knows the moment before it and no more, or a part of a film would differ from the whole
+    if (m->share >= 0.0f && r->gather.index == 0 && m->path.size() > 1) m->path.erase(m->path.begin(), m->path.end() - 1);
     for (Motion::Look &look : m->path) look.ago += m->seconds;
     m->path.push_back({ 0.0f, u->seen_now });
     while (m->path.size() > 2 && m->path[1].ago >= STREAK) m->path.erase(m->path.begin());
@@ -135,17 +143,17 @@ bool vk_motion_ensure(dai_renderer *r) {
     return vk_build_pipeline(r, s, &e->moving_things);
 }
 
-void vk_motion_uniforms(dai_renderer *r, const Viewpoint &camera, FrameUBO *u) {
+void vk_motion_uniforms(dai_renderer *r, FrameUBO *u) {
     if (vk_picture_aside(r)) return;
+    const Viewpoint camera = vk_resting_viewpoint(r);
     Motion &m = r->motion;
     float moved = 0.0f;
     for (int i = 0; i < 3; ++i) moved += (camera.eye[i] - m.eye[i]) * (camera.eye[i] - m.eye[i]);
     const bool goes_on = m.known && sqrtf(moved) * r->active.motion_blur < CUT;
-    u->seen_now = mat_mul(camera.proj, camera.view);
-    u->seen_before = goes_on ? m.seen : u->seen_now;
-    m.seen = u->seen_now;
-    m.known = true;
-    std::copy_n(camera.eye, 3, m.eye);
+    const Mat4 before = m.seen;
+    remember(&m, camera);
+    u->seen_now = m.seen;
+    u->seen_before = goes_on ? before : m.seen;
     shutter_uniforms(r, goes_on, &m, u);
 }
 
@@ -190,4 +198,10 @@ extern "C" void dai_render_motion(dai_renderer *r, const dai_render_instance *ea
     r->motion.seconds = seconds;
     r->motion.share = share;
     r->motion.earlier.assign(earlier, earlier + (earlier ? count : 0));
+}
+
+extern "C" void dai_render_motion_begins(dai_renderer *r) {
+    if (!r) return;
+    remember(&r->motion, vk_resting_viewpoint(r));
+    r->motion.path = { { 0.0f, r->motion.seen } };
 }

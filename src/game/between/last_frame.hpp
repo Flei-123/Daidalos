@@ -13,6 +13,8 @@ struct LastFrame {
     float share = -1;           // what open_shutter() said
 };
 
+// Keeps the `count` things in State::instances as what the frame drew at that moment.
+void remember_frame(uint32_t count, float alpha);
 // Hands the renderer the joints of the `count` things in State::instances and, if they
 // are smeared, where all of them were. After apply_effects().
 void show_motion(uint32_t count, float alpha);

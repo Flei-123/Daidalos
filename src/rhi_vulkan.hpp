@@ -607,6 +607,8 @@ void vk_output_destroy(dai_renderer *r);
 // stands a little beside r->eye. What must not change between them, such as levels of
 // detail and shadow maps, goes by r->eye.
 Viewpoint vk_viewpoint(const dai_renderer *r, float aspect);
+// Without what moves the camera for one frame of many.
+Viewpoint vk_resting_viewpoint(const dai_renderer *r);
 Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect);
 // The scene value that tone maps to `display`: the clear colour is specified as
 // it should appear, but it is written into the HDR target.

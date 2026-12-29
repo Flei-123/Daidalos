@@ -18,8 +18,8 @@ uint32_t vk_motion_tile(const dai_renderer *r);
 // The pipeline for what moves by itself, made when it is first needed.
 bool vk_motion_ensure(dai_renderer *r);
 
-// `camera` without the shifts of a single frame. Remembers it for the next one.
-void vk_motion_uniforms(dai_renderer *r, const Viewpoint &camera, FrameUBO *u);
+// Remembers the camera for the next frame.
+void vk_motion_uniforms(dai_renderer *r, FrameUBO *u);
 // Whether thing `i` of this frame stood, or bent, differently in the last.
 bool vk_motion_has_moved(const dai_renderer *r, const dai_render_instance &now, uint32_t i);
 

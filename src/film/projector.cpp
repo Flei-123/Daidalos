@@ -29,6 +29,12 @@ void count_gpu(dai_renderer *r, Spent *spent) {
     for (uint32_t i = 0; const char *name = dai_render_gpu_pass(r, i, &ms); ++i) spent->add_gpu(name, ms / 1000);
 }
 
+// The moment of frame `k` of the picture at `time`.
+double moment_of(double time, const Exposure &exposure, int k) {
+    const double offset = ((k + 0.5) / exposure.samples - 0.5) * exposure.shutter;
+    return std::min(exposure.high, std::max(exposure.low, time + offset));
+}
+
 // While it lives, the renderer's frames are parts of the picture of that number.
 class Gathering {
 public:
@@ -73,14 +79,25 @@ float Projector::smeared(const Shot &shot, double moment, double length) {
     return goes_on ? (float)std::min(length / since, 1.0) : 0.0f;
 }
 
+// Things are smeared from the last moment of the picture before, the one at `time`. When that
+// was not drawn, it is looked at: a part of a film equals the whole.
+bool Projector::pass_over_last(const Shot &shot, double time, const Exposure &exposure, std::string *error) {
+    const double last = moment_of(time, exposure, exposure.samples - 1);
+    if (shot.footage || time < shot.start || (&shot == last_shot_ && last == last_moment_)) return true;
+    Moment moment;
+    if (!stage_.show(shot, last, &moment, error)) return false;
+    daigame::pass_over(moment.view.camera, moment.between);
+    last_shot_ = &shot;
+    last_moment_ = last;
+    return true;
+}
+
 bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, std::string *error) {
     dai_renderer *r = daigame::renderer();
-    // footage stands still within a picture and has no edges to smooth
-    const int samples = shot.footage ? 1 : exposure.samples;
+    const int samples = exposure.samples;
     Gathering frames(r, std::lround(time * film_.fps));
     for (int k = 0; k < samples; ++k) {
-        const double offset = ((k + 0.5) / samples - 0.5) * exposure.shutter;
-        const double at = std::min(exposure.high, std::max(exposure.low, time + offset));
+        const double at = moment_of(time, exposure, k);
         Moment moment;
         {
             const Stopwatch playing(&spent_.play);
@@ -118,7 +135,9 @@ bool Projector::collect(const Deliver &deliver, std::string *error) {
 
 bool Projector::take(const Shot &shot, double high, OnTheWay what, const Deliver &deliver, std::string *error) {
     dai_renderer *r = daigame::renderer();
-    const Exposure exposure{ film_.samples, film_.shutter / film_.fps, shot.start, high - 1e-4 };
+    // footage stands still within a picture and has no edges to smooth
+    const Exposure exposure{ shot.footage ? 1 : film_.samples, film_.shutter / film_.fps, shot.start, high - 1e-4 };
+    if (!pass_over_last(shot, (what.index - 1) / (double)film_.fps, exposure, error)) return false;
     if (!expose(shot, what.index / (double)film_.fps, exposure, error)) return false;
     if (dai_render_readback_waiting(r) == DAI_READBACKS && !collect(deliver, error)) return false;
     if (dai_render_readback_begin(r) != DAI_OK) {

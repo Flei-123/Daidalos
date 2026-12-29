@@ -90,7 +90,6 @@ Mat4 projection(const dai_renderer *r, float aspect) {
     return proj;
 }
 
-// Without what moves the camera for one frame of many.
 Viewpoint resting_viewpoint(const dai_renderer *r, float aspect) {
     return { { r->eye[0], r->eye[1], r->eye[2] }, mat_look_at(r->eye, r->target, r->up), projection(r, aspect) };
 }
@@ -98,6 +97,8 @@ Viewpoint resting_viewpoint(const dai_renderer *r, float aspect) {
 } // namespace
 
 float vk_view_aspect(const dai_renderer *r) { return aspect_of(r, r->world_clip); }
+
+Viewpoint vk_resting_viewpoint(const dai_renderer *r) { return resting_viewpoint(r, vk_view_aspect(r)); }
 
 Viewpoint vk_viewpoint(const dai_renderer *r, float aspect) {
     Viewpoint v = resting_viewpoint(r, aspect);
@@ -114,7 +115,7 @@ Mat4 vk_camera_viewproj(const dai_renderer *r, float aspect) {
 void vk_write_uniforms(dai_renderer *r, const ShadowSetup &shadow, uint32_t casters, const Reflection *mirror) {
     FrameUBO u = scene_uniforms(r, shadow, casters);
     float aspect = aspect_of(r, r->world_clip);
-    vk_motion_uniforms(r, resting_viewpoint(r, aspect), &u);
+    vk_motion_uniforms(r, &u);
     Viewpoint camera = vk_viewpoint(r, aspect);
     u.reproject = vk_antialias_camera(r, camera.view, &camera.proj);
     u.quality[3] = vk_antialias_noise(r);
