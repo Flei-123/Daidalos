@@ -37,16 +37,21 @@ OWN = [
 ]
 
 
+# The film plays in German, and so do its signs. english: ok
+SAYS = {"pressure": "HOCHDRUCK\nNICHT ÖFFNEN", "stop": "NOT-AUS",
+        "days": "SICHERHEIT ZUERST", "count": "TAGE OHNE UNFALL"}      # english: ok
+
+
 def signs():
     return {
         "pressure": sign("High pressure", YELLOW, patch("plate", "box", 0.5, 0.5, 0.98, 0.62, 0.03), [
             (patch("rim", "box", 0.5, 0.5, 0.93, 0.56, 0.02), BLACK), (patch("field", "box", 0.5, 0.5, 0.90, 0.53, 0.02), YELLOW),
-            (words("text", "HOCHDRUCK\nNICHT ÖFFNEN", 0.5, 0.5, 0.10, 1.7), BLACK)]),
+            (words("text", SAYS["pressure"], 0.5, 0.5, 0.10, 1.7), BLACK)]),
         "stop": sign("Emergency stop", WHITE, patch("plate", "box", 0.5, 0.5, 0.98, 0.40, 0.03), [
-            (patch("field", "box", 0.5, 0.5, 0.93, 0.34, 0.02), RED), (words("text", "NOT-AUS", 0.5, 0.5, 0.15), WHITE)]),
+            (patch("field", "box", 0.5, 0.5, 0.93, 0.34, 0.02), RED), (words("text", SAYS["stop"], 0.5, 0.5, 0.15), WHITE)]),
         "days": sign("Days without an accident", WHITE, patch("plate", "box", 0.5, 0.5, 0.98, 0.70, 0.03), [
-            (patch("head", "box", 0.5, 0.27, 0.92, 0.18, 0.02), (0.04, 0.16, 0.09)), (words("title", "SICHERHEIT ZUERST", 0.5, 0.27, 0.062), WHITE),
-            (words("text", "TAGE OHNE UNFALL", 0.5, 0.45, 0.060), BLACK), (words("count", "212", 0.5, 0.66, 0.19), RED)]),
+            (patch("head", "box", 0.5, 0.27, 0.92, 0.18, 0.02), (0.04, 0.16, 0.09)), (words("title", SAYS["days"], 0.5, 0.27, 0.062), WHITE),
+            (words("text", SAYS["count"], 0.5, 0.45, 0.060), BLACK), (words("count", "212", 0.5, 0.66, 0.19), RED)]),
         "pump03": sign("Pump 03", WHITE, words("plate", "P-03", 0.5, 0.5, 0.36), []),
     }
 
