@@ -37,7 +37,7 @@ vec3 entry_point(Living l, vec3 world, vec3 N, vec3 L, float ndl) {
 // Lips, cheeks and gums throw light on: in their shadow a tooth is not black, and the
 // sky in there is not blue.
 const vec3 PAST_LIPS = vec3(1.1, 0.98, 0.84);
-const float LEAST_IN_MOUTH = 0.3;
+const float LEAST_IN_MOUTH = 0.42;
 vec3 light_around(Living l, vec3 ambient) { return l.kind == MOUTH ? PAST_LIPS * dot(ambient, vec3(0.3, 0.59, 0.11)) : ambient; }
 
 // The edge of a shadow on skin is red: that light came through the skin.

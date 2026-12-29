@@ -14,8 +14,8 @@ struct Expression { const char *name; std::vector<Pull> pulls; };
 const std::vector<Expression> &expressions() {
     static const std::vector<Expression> all = {
         // Full corners alone are a smirk: the cheeks come up and forward and show the upper teeth.
-        { "happy", { { "mouthSmile", 0.75f }, { "cheekSquint", 0.9f }, { "cheekPuff", 0.15f }, { "eyeSquint", 0.5f }, { "mouthUpperUp", 0.5f },
-                     { "mouthLowerDown", 0.25f }, { "mouthStretch", 0.2f }, { "jawOpen", 0.07f }, { "browOuterUp", 0.12f } } },
+        { "happy", { { "mouthSmile", 0.9f }, { "cheekSquint", 0.9f }, { "cheekPuff", 0.1f }, { "eyeSquint", 0.35f }, { "mouthUpperUp", 0.45f },
+                     { "mouthLowerDown", 0.25f }, { "mouthStretch", 0.2f }, { "jawOpen", 0.06f }, { "browInnerUp", 0.3f }, { "browOuterUp", 0.2f } } },
         { "sad", { { "browInnerUp", 1.0f }, { "mouthFrown", 0.95f }, { "mouthShrugLower", 0.6f }, { "eyeSquint", 0.25f },
                    { "eyeBlink", 0.22f }, { "eyeLookDown", 0.3f } } },
         { "angry", { { "browDown", 1.0f }, { "noseSneer", 0.4f }, { "eyeWide", 0.35f }, { "mouthPress", 0.9f }, { "mouthRollLower", 0.3f },
