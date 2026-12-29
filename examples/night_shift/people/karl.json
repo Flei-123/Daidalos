@@ -17,22 +17,21 @@
   },
   "skin": "weathered",
   "hair": "short02",
-  "hair_color": [
-   0.34,
-   0.33,
-   0.32
-  ],
+  "hair_color": [0.34, 0.33, 0.32],
   "beard": "full",
-  "beard_color": [
-   0.42,
-   0.41,
-   0.4
-  ],
+  "beard_color": [0.42, 0.41, 0.4],
   "eyes": "brown",
   "clothes": [
-   { "item": "sweater", "color": [0.05, 0.06, 0.08] },
+   {
+    "item": "sweater",
+    "color": [0.05, 0.06, 0.08]
+   },
    "overall_orange",
-   "boots"
+   "boots",
+   {
+    "item": "beanie",
+    "color": [0.045, 0.055, 0.075]
+   }
   ]
  },
  "bake": {
@@ -40,19 +39,6 @@
   "ao_rays": 8
  },
  "materials": {
-  "wool": {
-   "layers": [
-    {
-     "texture": "../../models/textures/knit.daitex",
-     "tile": 0.1,
-     "tint": [
-      0.045,
-      0.055,
-      0.075
-     ]
-    }
-   ]
-  },
   "overall": {
    "weathered": [
     {
@@ -68,62 +54,5 @@
     }
    ]
   }
- },
- "parts": [
-  {
-   "name": "beanie",
-   "material": "wool",
-   "rigid": "head",
-   "shape": {
-    "type": "sdf",
-    "cell": 0.006,
-    "blend": 0.004,
-    "nodes": [
-     {
-      "shape": "ellipsoid",
-      "at": [
-       "head",
-       0,
-       0.105,
-       0.022
-      ],
-      "radii": [
-       0.093,
-       0.115,
-       0.116
-      ]
-     },
-     {
-      "shape": "box",
-      "op": "subtract",
-      "at": [
-       "head",
-       0,
-       -0.03,
-       0.0
-      ],
-      "half": [
-       0.2,
-       0.125,
-       0.2
-      ],
-      "rotate": [
-       -10,
-       0,
-       0
-      ]
-     }
-    ]
-   },
-   "displace": [
-    {
-     "pattern": "fbm",
-     "scale": 0.05,
-     "amount": 0.004,
-     "octaves": 3,
-     "seed": 4
-    }
-   ]
-  }
- ]
+ }
 }
