@@ -27,6 +27,9 @@ bool vk_make_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = vk_find_mem(r->phys, req.memoryTypeBits, props);
     if (ai.memoryTypeIndex == UINT32_MAX) return false;
+    VkMemoryAllocateFlagsInfo addressed{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO };
+    addressed.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    if (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) ai.pNext = &addressed;
     if (vkAllocateMemory(r->dev, &ai, nullptr, &out->mem) != VK_SUCCESS) return false;
     if (vkBindBufferMemory(r->dev, out->buf, out->mem, 0) != VK_SUCCESS) return false;
     out->size = size;

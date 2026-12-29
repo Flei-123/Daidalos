@@ -1,4 +1,4 @@
-#version 450
+#version 460
 // Fills the live probe grid (src/rhi_vulkan_bounce.cpp): one fragment is one
 // probe, its three colour outputs are what include/baked_light.glsl reads, the
 // fourth what stands around it. A ray that hits is lit like any surface, the
@@ -51,7 +51,7 @@ vec3 walls_around(vec3 at, float spacing) {
 
 bool met_from_behind(RayHit hit, vec3 dir) {
     RayTriangle t = gRayTriangles.items[hit.triangle];
-    return dot(ray_normal_to_world(gRayInstances.items[hit.instance], cross(t.ab, t.ac)), dir) > 0.0;
+    return dot(ray_normal_to_world(gRayInstances.items[hit.instance], cross(t.b - t.a, t.c - t.a)), dir) > 0.0;
 }
 
 vec3 light_from(vec3 from, vec3 dir, RayHit hit) {

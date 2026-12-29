@@ -46,6 +46,9 @@ typedef struct dai_render_desc {
 DAI_API dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t err_len);
 DAI_API void          dai_render_destroy(dai_renderer *r);
 DAI_API const char   *dai_render_device_name(dai_renderer *r);
+/* 1 = the graphics card's own units find what rays meet, 0 = its shaders do, which
+ * shows the same and takes longer. DAI_RAY_UNITS=0 in the environment asks for that. */
+DAI_API int           dai_render_ray_units(dai_renderer *r);
 
 /* ---- meshes ------------------------------------------------------------ */
 

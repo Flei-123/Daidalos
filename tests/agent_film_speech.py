@@ -9,8 +9,6 @@ import subprocess
 import sys
 import wave
 
-import test_agent
-
 RECORDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "make_voice_lines.py")
 
 RATE = 48000
@@ -128,6 +126,7 @@ def mistake_checks(dai, check, project):
 
 def recorder_checks(check, project):
     """What is still to be recorded for a film, without recording it."""
+    import test_agent           # it imports this file
     lines = FILM + "  say 0 1 voice=voices/new.wav One\\ntwo\n  say 1 2 voice=voices/word.wav Aha\n"
     cast = film(project, "cast.json", json.dumps({"narrator": {"voice": "calm", "reference": "Hello."}}))["film"]
     film(project, "new.film", lines)

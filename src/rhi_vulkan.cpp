@@ -11,7 +11,7 @@
 #include "rhi_vulkan_decals.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_gather.hpp"
-#include "rhi_vulkan_rays.hpp"
+#include "rhi_vulkan_ray_units.hpp"
 #include "rhi_vulkan_readback.hpp"
 #include "rhi_vulkan_scatter.hpp"
 #include "rhi_vulkan_side_view.hpp"
@@ -143,6 +143,9 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
             r->has_swapchain_ext = true;
         }
     if (const char *trace = vk_trace_extension(dexts)) dwant.push_back(trace);
+    RayUnitsFeatures ray_features;
+    const bool ray_units = vk_ray_units_ask(r->phys, dexts, &dwant, &ray_features);
+    if (ray_units) f13.pNext = &ray_features.addresses;
 
     VkDeviceCreateInfo dci{ VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO };
     dci.pNext = &f2; dci.queueCreateInfoCount = 1; dci.pQueueCreateInfos = &qci;
@@ -152,6 +155,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
         { dai_render_destroy(r); return fail("vkCreateDevice failed (dynamicRendering/sync2 missing?)"); }
     vkGetDeviceQueue(r->dev, r->qfam, 0, &r->queue);
     vk_trace_init(r);
+    if (ray_units) vk_ray_units_init(r);
 
     VkCommandPoolCreateInfo pci{ VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO };
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
@@ -370,6 +374,7 @@ void dai_render_destroy(dai_renderer *r) {
         vk_shadow_maps_destroy(r, &r->lamp_maps);
         for (ShadowMaps &maps : r->side_lamp_maps) vk_shadow_maps_destroy(r, &maps);
         if (r->pool) vkDestroyCommandPool(r->dev, r->pool, nullptr);
+        vk_ray_units_destroy(r);
         vkDestroyDevice(r->dev, nullptr);
     }
     if (r->instance) vkDestroyInstance(r->instance, nullptr);

@@ -18,6 +18,9 @@ struct PendingUpload {
 
 // Graphics memory for vk_upload(); not mapped.
 bool vk_make_card_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage, GpuBuffer *out);
+// One like that with room for `bytes`: `b` as it is or a larger one, empty then. The card
+// must be done with the old one.
+bool vk_reserve_card_buffer(dai_renderer *r, GpuBuffer *b, VkDeviceSize bytes, VkBufferUsageFlags usage);
 // Takes a copy of `data`. It is in the buffer before anything of the next frame
 // reads it, and after the frames before that are done with the old contents.
 void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes);

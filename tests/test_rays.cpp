@@ -9,9 +9,12 @@
 //   [3] the reflection follows: places, colours, pictures, a bending figure
 //   [4] a mirror in a mirror, and holes in what is cut out
 //   [5] switched off again nothing of it is left, and an empty scene is no problem
+//   [6] a card's ray units find what the walk through the tree finds
+//       (tools/testrun/lanes/ray_units.sh has a driver with such units)
 
 #include "stage.hpp"
 
+#include <cstdlib>
 #include <cstring>
 
 using namespace stage;
@@ -78,6 +81,14 @@ dai_texture plain_picture(dai_renderer *r, uint8_t red, uint8_t green, uint8_t a
     std::vector<uint8_t> px(8 * 8 * 4);
     for (size_t i = 0; i < px.size(); i += 4) { px[i] = red; px[i + 1] = green; px[i + 2] = 0; px[i + 3] = alpha; }
     return dai_render_texture_create(r, px.data(), 8, 8, DAI_TEXTURE_COLOR_MAP);
+}
+
+// Every other square is a hole.
+dai_texture checker(dai_renderer *r) {
+    const uint32_t side = 32;
+    std::vector<uint8_t> px((size_t)side * side * 4, 255);
+    for (uint32_t i = 0; i < side * side; ++i) px[(size_t)i * 4 + 3] = (i % side / 8 + i / side / 8) % 2 ? 255 : 0;
+    return dai_render_texture_create(r, px.data(), side, side, DAI_TEXTURE_COLOR_MAP);
 }
 
 // In the middle half of the rays meet the red wall.
@@ -277,6 +288,48 @@ void check_off(Stage *s, const Picture &before) {
     CHECK(s->draw(1).middle().sum() < 3, "an empty scene shows something");
 }
 
+// Turned, stretched, mirrored and flat things, some with holes, under a lamp whose shadows
+// come from rays: a wide dull mirror and a bright one show all of it.
+void crowd(Stage *s) {
+    s->things.clear();
+    s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 3, 2, 0.02f }, WHITE, s->material(0.03f, 1));
+    s->add(DAI_MESH_BOX, { 0, -1.5f, 3 }, { 4, 0.05f, 4 }, WHITE, s->material(0.3f, 0.5f));
+    const dai_material plain = s->material(0.8f, 0), shiny = s->material(0.1f, 1);
+    const dai_material grating = s->material(1, 0, 0.5f, checker(s->r));
+    for (int i = 0; i < 24; ++i) {
+        const float a = 0.7f * (float)i, x = std::sin(a) * 2, z = 3 + std::cos(a) * 2, size = 0.15f + 0.01f * (float)i;
+        const dai_material looks[3] = { plain, shiny, grating };
+        const dai_vec3 color = { i % 2 ? 1.0f : 0.2f, i % 3 ? 0.8f : 0.1f, i % 5 ? 0.3f : 1.0f };
+        s->add(i % 2 ? DAI_MESH_BOX : DAI_MESH_SPHERE, { x, -1 + 0.1f * (float)i, z },
+               { size, i % 4 ? size : 0.0f, i % 7 ? size * 2 : -size }, color, looks[i % 3]).rotation = turn_x(a);
+    }
+    s->lamps = { dai_light_area({ 0, 3, 4 }, { 0, -1, -0.2f }, { 1, 0, 0 }, 1, 1, WHITE, 6, 30) };
+    s->look({ 0.5f, 1.2f, 8 }, { 0, -0.2f, 0 }, 40);
+    s->effects("reflections=on spot_shadows=on");
+}
+
+void check_units(Stage *units) {
+    std::printf("[6] the card's ray units\n");
+    if (!dai_render_ray_units(units->r)) { std::printf("  not compared: this card has none\n"); return; }
+    setenv("DAI_RAY_UNITS", "0", 1);
+    Stage walk;
+    const bool open = walk.open();
+    unsetenv("DAI_RAY_UNITS");
+    CHECK(open && !dai_render_ray_units(walk.r), "no renderer that walks the tree itself");
+    if (!open) return;
+    crowd(units);
+    crowd(&walk);
+    const Picture a = units->draw(2), b = walk.draw(2);
+    int apart = 0;
+    double light = 0;
+    for (size_t i = 0; i < a.px.size(); ++i) { apart += std::fabs(a.px[i] - b.px[i]) > 3; light += a.px[i]; }
+    CHECK(light > 20.0 * (double)a.px.size(), "the scene is dark: %.1f", light / (double)a.px.size());
+    // where a ray just grazes an edge the two may round differently
+    CHECK(apart * 1000 < (int)a.px.size(), "%d of %zu values differ", apart, a.px.size());
+    units->lamps.clear();
+    dai_render_destroy(walk.r);
+}
+
 } // namespace
 
 int main() {
@@ -297,6 +350,7 @@ int main() {
     check_figure(&s);
     check_mirrors_and_holes(&s);
     check_off(&s, before);
+    check_units(&s);
     dai_render_destroy(s.r);
     return finish("rays");
 }

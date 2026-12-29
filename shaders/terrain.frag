@@ -1,4 +1,4 @@
-#version 450
+#version 460
 #extension GL_GOOGLE_include_directive : require
 // Four layers blended by the weight map: flat ground, rock, shore, patches. Rock breaks
 // into walls and ledges, layer 3 grows on those, and snow lies on everything that is

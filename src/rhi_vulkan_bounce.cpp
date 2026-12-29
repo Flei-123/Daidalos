@@ -33,6 +33,7 @@ bool create(dai_renderer *r) {
     dai_bounce *b = r->bounce = new dai_bounce();
     PipelineSpec p;
     p.vert = "post.vert.spv"; p.frag = "bounce.frag.spv";
+    p.rays = true;
     p.layout = r->layout;
     p.depth_test = p.depth_write = false;
     p.depth = VK_FORMAT_UNDEFINED;

@@ -33,7 +33,7 @@ void pose(const dai_renderer *r, const dai_render_instance &in, const dai_vertex
     p[2] = kept.z;
 }
 
-void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, float shaft, Shape *shape) {
+void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, float shaft, uint32_t leaf_size, Shape *shape) {
     const MeshEntry &e = r->meshes[mesh];
     std::vector<float> at(e.vertex_count * 3);
     for (uint32_t i = 0; i < e.vertex_count; ++i) {
@@ -50,14 +50,15 @@ void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, 
     for (uint32_t t = 0; t < count; ++t)
         for (int k = 0; k < 3; ++k) boxes[t].add(corner(t, k));
     if (shape->tree.order.size() == count) refit_tree(boxes, &shape->tree);     // the same figure, moved
-    else shape->tree = build_tree(boxes, LEAF_TRIANGLES);
+    else shape->tree = build_tree(boxes, leaf_size);
     shape->triangles.resize(count);
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t t = shape->tree.order[i];
-        const float *a = corner(t, 0), *b = corner(t, 1), *c = corner(t, 2);
         Triangle &out = shape->triangles[i];
         out = {};
-        for (int k = 0; k < 3; ++k) { out.a[k] = a[k]; out.ab[k] = b[k] - a[k]; out.ac[k] = c[k] - a[k]; }
+        std::copy_n(corner(t, 0), 3, out.a);
+        std::copy_n(corner(t, 1), 3, out.b);
+        std::copy_n(corner(t, 2), 3, out.c);
         out.corner = e.first_index + t * 3;
     }
     shape->version = e.version;
@@ -95,6 +96,7 @@ void Meshes::append(Shape *shape, size_t node_base, size_t triangle_base, std::v
     const uint32_t first_node = (uint32_t)(node_base + to_nodes->size());
     const uint32_t first_triangle = (uint32_t)(triangle_base + to_triangles->size());
     shape->root = first_node;
+    shape->first_triangle = first_triangle;
     for (Node n : shape->tree.nodes) {
         n.first += n.count ? first_triangle : first_node;
         to_nodes->push_back(n);
@@ -102,7 +104,7 @@ void Meshes::append(Shape *shape, size_t node_base, size_t triangle_base, std::v
     to_triangles->insert(to_triangles->end(), shape->triangles.begin(), shape->triangles.end());
 }
 
-const Shape *Meshes::find(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh) {
+Shape *Meshes::find(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh) {
     if (mesh >= r->meshes.size() || r->meshes[mesh].index_count < 3) return nullptr;
     const bool bends = in.joint_count > 0;
     const float shaft = in.param != 0.0f ? in.param / std::max(std::fabs(in.scale.y), 1e-6f) : 0.0f;
@@ -110,9 +112,14 @@ const Shape *Meshes::find(const dai_renderer *r, const dai_render_instance &in, 
     const bool fresh = shape.triangles.empty(), first_time = shape.last_used != frame_;
     shape.last_used = frame_;
     const uint64_t pose = r->joint_hash ^ (in.face ? r->face_hash : 0);
-    if (fresh || (bends && shape.pose != pose)) build(r, in, mesh, shaft, &shape);
+    if (fresh || (bends && shape.pose != pose))
+        build(r, in, mesh, shaft, trees ? LEAF_TRIANGLES : r->meshes[mesh].index_count, &shape);
     shape.pose = pose;
-    if (bends && first_time) moving_.push_back(&shape);
+    if (bends && first_time) {
+        shape.moves = true;
+        shape.structure = 0;
+        moving_.push_back(&shape);
+    }
     if (!bends && fresh) append(&shape, 0, 0, &nodes, &triangles);
     return &shape;
 }

@@ -13,6 +13,8 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `light_rects.glsl` - where on the light map each mesh lies and how bright the lamp groups burn
 - `lamp_glass.glsl` - the pattern of a torch's glass in its cone
 - `rays.glsl`, `ray_surface.glsl`, `ray_sampling.glsl` - what a ray meets, what is there, and where to send it
+- `ray_query.glsl`, `ray_walk.glsl` - how `rays.glsl` finds what a ray meets: by the ray units of the
+  card (`-DRAY_UNITS`, `*.units.spv`), or by walking the tree of boxes on any other
 - `tone_curve.glsl` - scene light to display colours and back, for `tonemap.frag` and `temporal.frag`
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze, ground fog and banks of mist, for `lighting.glsl`, the sky and the effects

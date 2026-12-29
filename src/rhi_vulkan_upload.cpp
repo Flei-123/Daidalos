@@ -9,6 +9,7 @@ namespace {
 
 // Loading a level takes far more than any frame after it; that much is given back.
 const VkDeviceSize KEPT_STAGING = 16u << 20;
+const VkDeviceSize SMALLEST_RESERVED = 64u << 10;
 
 bool fill_staging(dai_renderer *r, GpuBuffer *staging) {
     size_t total = 0;
@@ -50,6 +51,14 @@ void wait_for_readers(VkCommandBuffer cmd) {
 bool vk_make_card_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage, GpuBuffer *out) {
     return vk_make_buffer(r, size, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, out,
                           false);
+}
+
+bool vk_reserve_card_buffer(dai_renderer *r, GpuBuffer *b, VkDeviceSize bytes, VkBufferUsageFlags usage) {
+    if (b->size >= bytes) return true;
+    VkDeviceSize size = SMALLEST_RESERVED;
+    while (size < bytes) size *= 2;
+    vk_free_buffer(r, b);
+    return vk_make_card_buffer(r, size, usage, b);
 }
 
 void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes) {
