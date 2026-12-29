@@ -121,6 +121,22 @@ First, middle and last picture of every shot in one image.
 - `guides` (boolean): draw thirds and the subject's box
 - `tile` (integer): width of one picture (384)
 
+## human.options
+
+Everything the key "human" of a model recipe takes: sliders with their range, skins, hair, clothes, expressions.
+
+- `kind` (string): only one list: person, face, body, creature, skin, eyes, hair, beard, brows, clothes, colours, expressions, channels
+
+## human.sheet
+
+Photographs a person from model.build: front, three-quarter, side, face, hand and six expressions in one PNG.
+
+- `model*` (string): .glb file
+- `out*` (string): PNG file to write
+- `width` (integer): pixels per picture (default 480)
+- `height` (integer): pixels per picture (default 640)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
 ## light.bake
 
 Computes light maps and light probes of a scene into <scene>.light.
@@ -185,6 +201,7 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `views` (array): [[yaw,pitch],...] in degrees (default: four sides and above)
 - `clip` (string): animation clip to film instead
 - `frames` (integer): pictures of the clip (default 4)
+- `face` (string): an expression or channels: 'happy', 'jawOpen=0.6 eyeBlinkLeft=1' (docs/PEOPLE.md)
 - `focus` (array): [x,y,z] to look at a detail
 - `radius` (number): size of the detail in metres
 - `away` (number): distance, times the one that fills the picture: 0.3 for a detail, 10 for a level of detail (default 1)
@@ -192,6 +209,93 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `height` (integer): pixels per picture (default 480)
 - `columns` (integer): pictures per row (default 3)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
+## model.rig
+
+Gives a .glb without a skeleton one: a biped with arms held out, or a quadruped.
+
+- `model*` (string): .glb; an existing skin is replaced
+- `out*` (string): .glb to write (may be the model)
+- `kind` (string): auto, biped or quadruped (default auto)
+- `yaw` (number): degrees the figure looks away from +Z
+
+## motion.apply
+
+Puts library motions on any biped .glb and reports speed, foot slide and loop seam.
+
+- `model*` (string): .glb with a skeleton
+- `clips*` (array): names, or {name, motion, mirror, from, to}
+- `out*` (string): .glb to write (may be the model)
+
+## motion.find
+
+Finds motions of the library by German or English words.
+
+- `query*` (string): what the figure does
+- `limit` (integer): how many (default 8)
+
+## motion.import
+
+Takes a BVH or GLB animation of any common skeleton into a motion library.
+
+- `file*` (string): .bvh or .glb
+- `license*` (string): licence of the data
+- `name` (string): motion name (default: the file's or animation's)
+- `clip` (string): one animation of a .glb (default: all)
+- `words` (string): English keywords, space separated
+- `words_de` (string): German keywords
+- `source` (string): where it comes from
+- `loop` (boolean): repeats endlessly (default: detected)
+- `find_loop` (boolean): cut to the most seamless window
+- `from` (number): start in seconds
+- `to` (number): end in seconds
+- `library` (string): library folder (default: the user's)
+
+## motion.info
+
+Duration, loop, speed, source and licence of one motion.
+
+- `name*` (string): motion name
+
+## motion.lips
+
+The 15 mouth shapes and jawOpen at 30/s from a recording; with its text the timing is aligned.
+
+- `wav*` (string): the recording
+- `text` (string): what is said
+- `lang` (string): de or en (default en)
+- `out` (string): JSON file for the track (default: in the answer)
+- `model` (string): .glb with a jaw joint that gets the words as a clip
+- `model_out` (string): .glb to write (default: the model)
+- `clip` (string): name of that clip (default talk)
+
+## motion.make
+
+Generates a new motion from an English sentence with an external model.
+
+- `text*` (string): what the person does
+- `name*` (string): motion name
+- `seconds` (number): length, at most 10 (default 4)
+- `seed` (integer): another try (default 1)
+- `license` (string): licence note
+- `words` (string): English keywords
+- `words_de` (string): German keywords
+- `loop` (boolean): repeats endlessly
+- `find_loop` (boolean): cut to the most seamless window
+- `library` (string): library folder (default: the user's)
+
+## motion.render
+
+A strip of pictures of one motion on a figure.
+
+- `motion*` (string): motion name
+- `out*` (string): PNG to write
+- `model` (string): .glb figure (default: the mannequin)
+- `frames` (integer): pictures (default 8)
+- `columns` (integer): pictures per row (default 4)
+- `width` (integer): pixels per picture (default 320)
+- `height` (integer): pixels per picture (default 320)
+- `yaw` (number): camera turn in degrees (default 35)
 
 ## music.build
 

@@ -10,11 +10,14 @@ namespace daihuman {
 struct Sheet {
     std::vector<V3>     points;            /* published pose */
     std::vector<Anchor> anchors;           /* what holds each point */
+    std::vector<Grip>   grips;             /* and the bones that move it */
     std::vector<Quad>   quads;
     std::vector<Uv>     uvs;
     size_t              budget = 0;        /* triangles per side, 0 = all */
+    bool                stiff = false;     /* a shoe keeps its shape, cloth gives way */
     bool                opaque = true;     /* lace shows what lies under it */
     std::vector<bool>   buried;            /* per point: under an opaque layer, empty = none is */
+    double              sight = 0.05;      /* metres one can look in at what lies buried */
 };
 
 /* The body itself, or any group of the published mesh. */

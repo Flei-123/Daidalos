@@ -1,5 +1,7 @@
 #include "painting.hpp"
 
+#include "raster.hpp"
+
 #include "../dai_parallel.hpp"
 #include "../dai_png.hpp"
 
@@ -118,6 +120,51 @@ void tone(const Tone &tone, Bitmap *skin) {
                 const double base = blurred.at(x, y, c);
                 v = to_byte((base + (v - base) * tone.contrast) * tint[c]);
             }
+    });
+}
+
+namespace {
+
+/* The mean of the skin just before the wrists and the ankles: what a palm has to go with. */
+V3 beside_the_hands(const ObjMesh &body, const std::vector<double> &hands_and_feet, Bitmap *skin) {
+    const double FROM = 0.002, TO = 0.05;
+    V3 sum = daimodel::v3(0, 0, 0);
+    double count = 0;
+    each_pixel(body, hands_and_feet, skin, [&](int, double share, const uint8_t *p) {
+        if (share < FROM || share > TO) return;
+        sum = daimodel::add(sum, daimodel::v3(p[0], p[1], p[2]));
+        count += 1;
+    });
+    return daimodel::mul(sum, 1 / std::max(1.0, count));
+}
+
+} // namespace
+
+void calm_palms(const ObjMesh &body, const std::vector<double> &hands_and_feet, Bitmap *skin) {
+    const double LIGHTER = 0.07, LEFT = 0.05;       /* than the arm, and the share of what goes beyond */
+    const V3 arm = beside_the_hands(body, hands_and_feet, skin);
+    const double rgb[3] = { arm.x, arm.y, arm.z };
+    const double dark = 1 - smooth((rgb[0] + rgb[1] + rgb[2]) / (3 * 255), 0.35, 0.6);
+    if (dark <= 0) return;
+    each_pixel(body, hands_and_feet, skin, [&](int, double share, uint8_t *p) {
+        const double here = dark * smooth(share, 0.0, 0.1), deep = smooth(share, 0.3, 1.0);
+        for (int c = 0; c < 3; ++c) {
+            const double most = rgb[c] * (1 + LIGHTER * deep);
+            if (p[c] > most) p[c] = to_byte(p[c] + (most + (p[c] - most) * LEFT - p[c]) * here);
+        }
+    });
+}
+
+void shade_mouth(const ObjMesh &mesh, Bitmap *picture) {
+    const double BACK = 0.3;
+    double front = -1e9, back = 1e9;
+    for (const V3 &p : mesh.points) { front = std::max(front, p.z); back = std::min(back, p.z); }
+    std::vector<double> light;
+    for (const V3 &p : mesh.points) light.push_back(1 - (1 - BACK) * smooth((front - p.z) / std::max(1e-9, front - back), 0.2, 0.9));
+    const Bitmap before = *picture;
+    each_pixel(mesh, light, picture, [&](int, double share, uint8_t *p) {
+        const uint8_t *was = &before.rgba[size_t(p - picture->rgba.data())];
+        for (int c = 0; c < 3; ++c) p[c] = to_byte(was[c] * share);
     });
 }
 

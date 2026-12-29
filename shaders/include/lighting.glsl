@@ -337,7 +337,7 @@ vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounc
     color += light_through(s, L, bounce == 0);
     LampLight lamps = lamp_light(s, V, ndv, a, bounce * RAY_USES + 1);
     color += diffuse_color * lamps.diffuse + (f0 * lamps.straight + lamps.grazing) * (LIVING ? PI * gleam_left(s.living, ndv) : PI);
-    if (LIVING) return color + diffuse_color * ambient * occlusion_tint(s.living, s.occlusion);
+    if (LIVING) return color + diffuse_color * light_around(s.living, ambient) * occlusion_tint(s.living, s.occlusion);
     return color + diffuse_color * ambient * s.occlusion;
 }
 

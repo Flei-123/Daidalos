@@ -45,6 +45,7 @@ test_modelling_motion
 test_motion
 test_modelling_text
 test_human
+test_clothes
 test_light_bake
 test_fracture
 test_update

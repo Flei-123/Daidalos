@@ -43,7 +43,7 @@ struct Picture {
 };
 
 /* What the renderer has a light model of its own for: the values of dai_nature. */
-enum class Nature { PLAIN, SKIN, EYE, HAIR, CLOTH };
+enum class Nature { PLAIN, SKIN, EYE, HAIR, CLOTH, MOUTH };
 
 struct Material {
     std::string        name;

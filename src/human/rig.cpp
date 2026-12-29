@@ -1,6 +1,7 @@
 #include "rig.hpp"
 
 #include <algorithm>
+#include <map>
 
 namespace daihuman {
 
@@ -245,6 +246,15 @@ void place_joints(Rig &rig) {
 
 } // namespace
 
+Grip mixed(const std::array<const Grip *, 3> &of, const std::array<float, 3> &share) {
+    std::map<uint16_t, float> sum;
+    for (size_t k = 0; k < 3; ++k)
+        for (const auto &b : of[k]->bones) sum[b.first] += b.second * std::max(0.0f, share[k]);
+    Grip out;
+    for (const auto &s : sum) if (s.second > 0) out.bones.push_back(s);
+    return out;
+}
+
 Motion Rig::motion(const Grip &grip) const {
     Mix mix;
     for (const auto &b : grip.bones) mix.add(rest[b.first], b.second);
@@ -273,6 +283,7 @@ bool make_rig(const Pack &pack, const std::vector<V3> &points, Rig *out, std::st
     read_grips(pack, out);
     for (const std::string &bone : out->bones) out->house.push_back(takers(bone, out->skeleton));
     const Skeleton published = out->skeleton;
+    for (const Joint &j : published.joints) out->published.push_back(j.pos);
     RestPose rest(*out, published);
     for (char side : SIDES) { rest.arm(side); rest.leg(side); }
     place_joints(*out);
