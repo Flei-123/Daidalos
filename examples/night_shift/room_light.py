@@ -12,8 +12,8 @@ EMERGENCY = [("Red window", [3.42, 2.62, -0.05], 1.6), ("Red door", [-3.42, 2.62
 
 # name, place, where it points, size, brightness, colour
 CREW = [
-    ("KeyMara", [0.15, 2.15, 1.55], [-0.85, 1.52, 0.0], [0.9, 0.7], 2.6, WARM),
-    ("RimMara", [-1.95, 2.35, -0.55], [-0.85, 1.45, 0.05], [0.3, 0.9], 2.4, COLD),
+    ("KeyMara", [0.30, 1.95, -1.30], [-0.85, 1.52, 0.05], [0.8, 0.7], 3.4, WARM),
+    ("RimMara", [-1.95, 2.35, 0.75], [-0.85, 1.45, 0.05], [0.3, 0.9], 2.4, COLD),
     ("KeyKarl", [0.05, 1.95, -1.15], [0.85, 1.5, 0.05], [0.9, 0.6], 2.8, TUNGSTEN),
     ("RimKarl", [2.35, 2.2, -0.75], [0.95, 1.5, 0.05], [0.5, 0.8], 3.2, COLD),
     ("RiserWarm", [-1.45, 2.05, 0.15], [-2.35, 1.5, -0.95], [0.25, 0.9], 1.9, WARM),
@@ -43,11 +43,11 @@ def add_crew(stage):
 
 
 def add_night(stage):
-    """What the window shows: clouds that a strike lights up, and rain."""
+    """What the window shows: clouds that a strike lights up. The rain is on its pane alone, none may fall in here."""
     stage.add("Sky", kind="sky", props={
         "sky.sunward": "0:0.020,0.028,0.040;0.3:0.012,0.018,0.030;1:0.005,0.008,0.015", "sky.toward": [1, 0.3, -0.2], "sky.clouds": 0.8, "sky.heaps": 0.4,
         "sky.cloudLow": [0.020, 0.026, 0.034], "sky.cloudHigh": [0.035, 0.044, 0.060], "sky.cloudDrift": [0.004, 0, 0.005]})
-    stage.add("Weather", kind="storm", props={"storm.strength": 0.9, "storm.lightning": 0, "storm.fog": 0})
+    stage.add("Weather", kind="storm", props={"storm.strength": 0.9, "storm.rain": 0, "storm.lightning": 0, "storm.fog": 0})
     stage.add("Bolt", kind="empty", position=[600, -1, -150])
     stage.behave("Bolt", "bolt.js")
 

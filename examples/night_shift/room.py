@@ -14,7 +14,7 @@ PUMP = [0.2, 0, -0.17]
 KARL, MARA = [0.98, 0, 0.05], [-0.85, 0, 0.05]
 NORTH, SOUTH, WEST, EAST = -shell.DEPTH / 2, shell.DEPTH / 2, -shell.LENGTH / 2, shell.LENGTH / 2
 BENCH = [EAST - 0.37, 0, 1.05]
-WORLD = "sky=0.010,0.014,0.020 ground=0.006,0.006,0.006 ambient=0.35 exposure=1.25 fog=0.035 fog_color=0.012,0.016,0.019"
+WORLD = "sky=0.010,0.014,0.020 ground=0.006,0.006,0.006 ambient=0.22 exposure=1.25 fog=0.02 fog_color=0.012,0.016,0.019"
 MARKS = ("rust_run", "slime_streak", "grime")
 
 # name, folder in the library, place, degrees around y
@@ -60,6 +60,7 @@ def add_walls(stage):
 def add_things(stage):
     for name, model, at, turn in OWN:
         stage.model(name, model, at, turn)
+    stage.set("Window", {"glass.drops": 0.9})
     for name, thing, at, turn in FOUND:
         stage.found(name, thing, at, turn)
     low, length = furniture.RISER
@@ -82,6 +83,7 @@ def add_marks(stage):
 
 
 def add_crew(stage):
+    stage.add("Gaze", kind="empty", position=[RISER[0], 1.5, RISER[2]])       # where the two look when the glass breaks
     for name, at, turn in (("Karl", KARL, -90), ("Mara", MARA, 90)):
         stage.add(name, kind="empty", position=at, rotation=[0, turn, 0], props={"node.asset": "models/%s.glb" % name.lower(), "renderer.enabled": 1})
 

@@ -1,67 +1,938 @@
-{ "assets": [
-  {"source":"ambientcg","id":"DiamondPlate008C","name":"Diamond Plate 008 C","authors":"ambientCG","licence":"CC0-1.0","licence_url":"https://docs.ambientcg.com/license/","page":"https://ambientcg.com/a/DiamondPlate008C","kind":"surface","resolution_k":2,"tile_m":2,"relief_m":0.00736101,"graph":true,"files":["color.jpg","height.jpg","normal.jpg","orm.png","DiamondPlate008C.daimat","DiamondPlate008C.daitex"]},
-  {"source":"fsd50k","id":"136859","name":"industrial18g","authors":"mitchelk","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/136859/","kind":"sound","resolution_k":2,"files":["136859.wav"]},
-  {"source":"fsd50k","id":"172407","name":"Creaking Metal - With Metallic Reverb","authors":"EagleStealthTeam","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/172407/","kind":"sound","resolution_k":2,"files":["172407.wav"]},
-  {"source":"fsd50k","id":"172892","name":"Abrasive Squelch.aif","authors":"candlegravity","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/172892/","kind":"sound","resolution_k":2,"files":["172892.wav"]},
-  {"source":"fsd50k","id":"182328","name":"gen_off.wav","authors":"simplen00b","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/182328/","kind":"sound","resolution_k":2,"files":["182328.wav"]},
-  {"source":"fsd50k","id":"186938","name":"engine2_down.wav","authors":"ReadeOnly","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/186938/","kind":"sound","resolution_k":2,"files":["186938.wav"]},
-  {"source":"fsd50k","id":"203372","name":"glass-shattering_04.ogg","authors":"C_Rogers","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/203372/","kind":"sound","resolution_k":2,"files":["203372.wav"]},
-  {"source":"fsd50k","id":"249931","name":"pressing a light toggle switch","authors":"hintringer","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/249931/","kind":"sound","resolution_k":2,"files":["249931.wav"]},
-  {"source":"fsd50k","id":"256862","name":"Howling Wind","authors":"Kodack","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/256862/","kind":"sound","resolution_k":2,"files":["256862.wav"]},
-  {"source":"fsd50k","id":"329744","name":"Ice break","authors":"humanoide7000","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/329744/","kind":"sound","resolution_k":2,"files":["329744.wav"]},
-  {"source":"fsd50k","id":"369394","name":"Timpani C2","authors":"Terry93D","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/369394/","kind":"sound","resolution_k":2,"files":["369394.wav"]},
-  {"source":"fsd50k","id":"386116","name":"Anvil - Lokomo A 100 kg - Forging hot steel 1 time","authors":"ldezem","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/386116/","kind":"sound","resolution_k":2,"files":["386116.wav"]},
-  {"source":"fsd50k","id":"388506","name":"DrippingWater.wav","authors":"singingmonk02","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/388506/","kind":"sound","resolution_k":2,"files":["388506.wav"]},
-  {"source":"fsd50k","id":"392830","name":"lluvia.wav","authors":"danialarcon0698","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/392830/","kind":"sound","resolution_k":2,"files":["392830.wav"]},
-  {"source":"fsd50k","id":"394071","name":"thunder1.aif","authors":"sophoclesarvanitis","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/394071/","kind":"sound","resolution_k":2,"files":["394071.wav"]},
-  {"source":"fsd50k","id":"394731","name":"Humming Electric Sound.mp3","authors":"jasonlee3071","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/394731/","kind":"sound","resolution_k":2,"files":["394731.wav"]},
-  {"source":"fsd50k","id":"399326","name":"thunder - thunder roll 02.wav","authors":"Anthousai","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/399326/","kind":"sound","resolution_k":2,"files":["399326.wav"]},
-  {"source":"fsd50k","id":"411761","name":"Water Bubbles and Gurgles","authors":"Jamsponge","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/411761/","kind":"sound","resolution_k":2,"files":["411761.wav"]},
-  {"source":"fsd50k","id":"425074","name":"sea 01.wav","authors":"hmilleo","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/425074/","kind":"sound","resolution_k":2,"files":["425074.wav"]},
-  {"source":"fsd50k","id":"432468","name":"Drainpipe contact mic rain Venice","authors":"Vortichez","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/432468/","kind":"sound","resolution_k":2,"files":["432468.wav"]},
-  {"source":"fsd50k","id":"434570","name":"Watery.mp3","authors":"mouse85224","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/434570/","kind":"sound","resolution_k":2,"files":["434570.wav"]},
-  {"source":"fsd50k","id":"82270","name":"Wind-sea 03-091007.wav","authors":"ra_gun","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://freesound.org/s/82270/","kind":"sound","resolution_k":2,"files":["82270.wav"]},
-  {"source":"makehuman","id":"animal01","name":"Animal shapes","authors":"culturalibre, Elvaerwyn, JALdMIC, titleknown","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/asset_packs/animal01/animal01_cc0.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"bodyparts05","name":"Beards","authors":"culturalibre, grinsegold, RehmanPolanski, WDG","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/asset_packs/bodyparts05/bodyparts05_cc0.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"faceunits01","name":"ARKit face shapes","authors":"Mika Suominen","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/functional/faceunits01.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"makehuman_core","name":"MakeHuman base mesh, shapes and weights","authors":"Data Collection AB, Joel Palmius, Jonas Hauquier","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://codeload.github.com/makehumancommunity/makehuman/zip/a8bc2d54ff0ac92e78ff71431b1023eda42bf482","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"makehuman_system_assets","name":"MakeHuman system assets","authors":"Data Collection AB, Joel Palmius, Jonas Hauquier","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"shoes01","name":"Shoes","authors":"Cortu, culturalibre, grinsegold, scailman, MargaretToigo","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/asset_packs/shoes01/shoes01_cc0.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"skins01","name":"Skins, women","authors":"callharvey3d, CutOff3D, darthfurby, OnlyTheGhosts, MargaretToigo","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/asset_packs/skins01/skins01_cc0.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"makehuman","id":"visemes02","name":"Mouth shapes of speech","authors":"Mika Suominen","licence":"CC0-1.0","licence_url":"https://creativecommons.org/publicdomain/zero/1.0/","page":"https://files.makehumancommunity.org/functional/visemes02.zip","kind":"model","resolution_k":2,"triangles":40000,"files":[]},
-  {"source":"polyhaven","id":"Barrel_01","name":"Barrel_01","authors":"Jorge Camacho","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/Barrel_01","kind":"model","resolution_k":1,"triangles":12000,"files":["Barrel_01.glb"]},
-  {"source":"polyhaven","id":"adjustable_wrench","name":"Adjustable Wrench","authors":"Mateusz Sadek","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/adjustable_wrench","kind":"model","resolution_k":1,"triangles":12000,"files":["adjustable_wrench.glb"]},
-  {"source":"polyhaven","id":"barrel_03","name":"Barrel 03","authors":"Serhii Khromov","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/barrel_03","kind":"model","resolution_k":1,"triangles":12000,"files":["barrel_03.glb"]},
-  {"source":"polyhaven","id":"caged_hanging_light","name":"Caged Hanging Light","authors":"Ulan Cabanilla","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/caged_hanging_light","kind":"model","resolution_k":1,"triangles":12000,"files":["caged_hanging_light.glb"]},
-  {"source":"polyhaven","id":"cardboard_box_01","name":"Cardboard Box 01","authors":"Rahul Chaudhary","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/cardboard_box_01","kind":"model","resolution_k":1,"triangles":12000,"files":["cardboard_box_01.glb"]},
-  {"source":"polyhaven","id":"desk_lamp_arm_01","name":"Desk Lamp Arm 01","authors":"Yann Kervran, Kuutti Siitonen","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/desk_lamp_arm_01","kind":"model","resolution_k":1,"triangles":12000,"files":["desk_lamp_arm_01.glb"]},
-  {"source":"polyhaven","id":"drain_cleaner","name":"Drain Cleaner","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/drain_cleaner","kind":"model","resolution_k":1,"triangles":12000,"files":["drain_cleaner.glb"]},
-  {"source":"polyhaven","id":"garden_gloves_01","name":"Garden Gloves 01","authors":"Satyaki Mandal","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/garden_gloves_01","kind":"model","resolution_k":1,"triangles":12000,"files":["garden_gloves_01.glb"]},
-  {"source":"polyhaven","id":"green_metal_rust","name":"Green Metal Rust","authors":"Rob Tuytel","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/green_metal_rust","kind":"surface","resolution_k":2,"tile_m":1,"relief_m":0.00159229,"graph":true,"files":["color.jpg","normal.jpg","height.jpg","orm.jpg","green_metal_rust.daimat","green_metal_rust.daitex"]},
-  {"source":"polyhaven","id":"hanging_industrial_lamp","name":"Hanging Industrial Lamp","authors":"Kuutti Siitonen","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/hanging_industrial_lamp","kind":"model","resolution_k":1,"triangles":12000,"files":["hanging_industrial_lamp.glb"]},
-  {"source":"polyhaven","id":"industrial_caged_sconce","name":"Industrial Caged Sconce","authors":"Ulan Cabanilla","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/industrial_caged_sconce","kind":"model","resolution_k":1,"triangles":12000,"files":["industrial_caged_sconce.glb"]},
-  {"source":"polyhaven","id":"industrial_storage_cart","name":"Industrial Storage Cart","authors":"Jule Bielitz","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/industrial_storage_cart","kind":"model","resolution_k":1,"triangles":12000,"files":["industrial_storage_cart.glb"]},
-  {"source":"polyhaven","id":"korean_fire_extinguisher_01","name":"Korean Fire Extinguisher 01","authors":"UM JOORIN","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/korean_fire_extinguisher_01","kind":"model","resolution_k":1,"triangles":12000,"files":["korean_fire_extinguisher_01.glb"]},
-  {"source":"polyhaven","id":"ladder_sectioned_01","name":"Ladder Sectioned 01","authors":"MP","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/ladder_sectioned_01","kind":"model","resolution_k":1,"triangles":12000,"files":["ladder_sectioned_01.glb"]},
-  {"source":"polyhaven","id":"lubricant_spray","name":"Lubricant Spray","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/lubricant_spray","kind":"model","resolution_k":1,"triangles":12000,"files":["lubricant_spray.glb"]},
-  {"source":"polyhaven","id":"measuring_tape_01","name":"Measuring Tape 01","authors":"Kuutti Siitonen","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/measuring_tape_01","kind":"model","resolution_k":1,"triangles":12000,"files":["measuring_tape_01.glb"]},
-  {"source":"polyhaven","id":"metal_plate_02","name":"Metal Plate 02","authors":"Rob Tuytel","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/metal_plate_02","kind":"surface","resolution_k":2,"tile_m":2,"relief_m":0.00898349,"graph":true,"files":["color.jpg","normal.jpg","height.jpg","orm.jpg","metal_plate_02.daimat","metal_plate_02.daitex"]},
-  {"source":"polyhaven","id":"metal_tool_chest","name":"Metal Tool Chest","authors":"Yann Kervran, John Hutcheson","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/metal_tool_chest","kind":"model","resolution_k":1,"triangles":12000,"files":["metal_tool_chest.glb"]},
-  {"source":"polyhaven","id":"metal_toolbox","name":"Metal Toolbox","authors":"Mateusz Sadek","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/metal_toolbox","kind":"model","resolution_k":1,"triangles":12000,"files":["metal_toolbox.glb"]},
-  {"source":"polyhaven","id":"modular_electric_cables","name":"Modular Electric Cables","authors":"Kuutti Siitonen","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/modular_electric_cables","kind":"model","resolution_k":1,"triangles":12000,"files":["modular_electric_cables.glb"]},
-  {"source":"polyhaven","id":"modular_industrial_pipes_01","name":"Modular Industrial Pipes 01","authors":"Jorge Camacho","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/modular_industrial_pipes_01","kind":"model","resolution_k":1,"triangles":12000,"files":["modular_industrial_pipes_01_pipe01.glb","modular_industrial_pipes_01_pipe02.glb","modular_industrial_pipes_01_pipe03.glb","modular_industrial_pipes_01_pipe05.glb","modular_industrial_pipes_01_pipe06.glb","modular_industrial_pipes_01_pipe07.glb","modular_industrial_pipes_01_pipe08.glb","modular_industrial_pipes_01_pipe04.glb"]},
-  {"source":"polyhaven","id":"old_drill_press","name":"Old Drill Press","authors":"Harsh Vardhan Singh","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/old_drill_press","kind":"model","resolution_k":1,"triangles":12000,"files":["old_drill_press.glb"]},
-  {"source":"polyhaven","id":"painted_wooden_stool","name":"Painted Wooden Stool","authors":"Kirill Sannikov","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/painted_wooden_stool","kind":"model","resolution_k":1,"triangles":12000,"files":["painted_wooden_stool.glb"]},
-  {"source":"polyhaven","id":"pipe_wrench","name":"Pipe Wrench","authors":"Will Evarts","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/pipe_wrench","kind":"model","resolution_k":1,"triangles":12000,"files":["pipe_wrench.glb"]},
-  {"source":"polyhaven","id":"plastic_crate_01","name":"Plastic Crate 01","authors":"PierreB3D","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/plastic_crate_01","kind":"model","resolution_k":1,"triangles":12000,"files":["plastic_crate_01.glb"]},
-  {"source":"polyhaven","id":"power_box_01","name":"Power Box 01","authors":"Rico Cilliers, Yann Kervran","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/power_box_01","kind":"model","resolution_k":1,"triangles":12000,"files":["power_box_01.glb"]},
-  {"source":"polyhaven","id":"propane_tank","name":"Propane Tank","authors":"Slinc","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/propane_tank","kind":"model","resolution_k":1,"triangles":12000,"files":["propane_tank.glb"]},
-  {"source":"polyhaven","id":"rubber_boots","name":"Rubber Boots","authors":"L","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/rubber_boots","kind":"model","resolution_k":1,"triangles":12000,"files":["rubber_boots_l.glb","rubber_boots_r.glb","rubber_boots_dirty_l.glb","rubber_boots_dirt_r.glb"]},
-  {"source":"polyhaven","id":"rusty_painted_metal","name":"Rusty Painted Metal","authors":"Amal Kumar","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/rusty_painted_metal","kind":"surface","resolution_k":2,"tile_m":2.2,"relief_m":0.0508263,"graph":true,"files":["color.jpg","normal.jpg","height.jpg","orm.jpg","rusty_painted_metal.daimat","rusty_painted_metal.daitex"]},
-  {"source":"polyhaven","id":"steel_frame_shelves_01","name":"Steel Frame Shelves 01","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/steel_frame_shelves_01","kind":"model","resolution_k":1,"triangles":12000,"files":["steel_frame_shelves_01.glb"]},
-  {"source":"polyhaven","id":"steel_frame_shelves_02","name":"Steel Frame Shelves 02","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/steel_frame_shelves_02","kind":"model","resolution_k":1,"triangles":12000,"files":["steel_frame_shelves_02.glb"]},
-  {"source":"polyhaven","id":"utility_box_01","name":"Utility Box 01","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/utility_box_01","kind":"model","resolution_k":1,"triangles":12000,"files":["utility_box_01.glb"]},
-  {"source":"polyhaven","id":"utility_box_02","name":"Utility Box 02","authors":"James Ray Cock","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/utility_box_02","kind":"model","resolution_k":1,"triangles":12000,"files":["utility_box_02.glb"]},
-  {"source":"polyhaven","id":"vintage_radio_transceiver","name":"Vintage Radio Transceiver","authors":"Mateusz Sadek","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/vintage_radio_transceiver","kind":"model","resolution_k":1,"triangles":12000,"files":["vintage_radio_transceiver.glb"]},
-  {"source":"polyhaven","id":"wall_clock","name":"Wall Clock","authors":"PierreB3D","licence":"CC0-1.0","licence_url":"https://polyhaven.com/license","page":"https://polyhaven.com/a/wall_clock","kind":"model","resolution_k":1,"triangles":12000,"files":["wall_clock.glb"]}
-] }
+{
+ "assets": [
+  {
+   "source": "ambientcg",
+   "id": "DiamondPlate008C",
+   "name": "Diamond Plate 008 C",
+   "authors": "ambientCG",
+   "licence": "CC0-1.0",
+   "licence_url": "https://docs.ambientcg.com/license/",
+   "page": "https://ambientcg.com/a/DiamondPlate008C",
+   "kind": "surface",
+   "resolution_k": 2,
+   "tile_m": 2,
+   "relief_m": 0.00736101,
+   "graph": true,
+   "files": [
+    "color.jpg",
+    "height.jpg",
+    "normal.jpg",
+    "orm.png",
+    "DiamondPlate008C.daimat",
+    "DiamondPlate008C.daitex"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "172407",
+   "name": "Creaking Metal - With Metallic Reverb",
+   "authors": "EagleStealthTeam",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/172407/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "172407.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "172892",
+   "name": "Abrasive Squelch.aif",
+   "authors": "candlegravity",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/172892/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "172892.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "186938",
+   "name": "engine2_down.wav",
+   "authors": "ReadeOnly",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/186938/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "186938.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "203372",
+   "name": "glass-shattering_04.ogg",
+   "authors": "C_Rogers",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/203372/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "203372.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "249931",
+   "name": "pressing a light toggle switch",
+   "authors": "hintringer",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/249931/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "249931.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "256862",
+   "name": "Howling Wind",
+   "authors": "Kodack",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/256862/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "256862.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "329744",
+   "name": "Ice break",
+   "authors": "humanoide7000",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/329744/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "329744.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "369394",
+   "name": "Timpani C2",
+   "authors": "Terry93D",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/369394/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "369394.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "386116",
+   "name": "Anvil - Lokomo A 100 kg - Forging hot steel 1 time",
+   "authors": "ldezem",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/386116/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "386116.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "392830",
+   "name": "lluvia.wav",
+   "authors": "danialarcon0698",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/392830/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "392830.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "394071",
+   "name": "thunder1.aif",
+   "authors": "sophoclesarvanitis",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/394071/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "394071.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "394731",
+   "name": "Humming Electric Sound.mp3",
+   "authors": "jasonlee3071",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/394731/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "394731.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "399326",
+   "name": "thunder - thunder roll 02.wav",
+   "authors": "Anthousai",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/399326/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "399326.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "406110",
+   "name": "Generator.wav",
+   "authors": "Yin_Yang_Jake007",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/406110/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "406110.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "411761",
+   "name": "Water Bubbles and Gurgles",
+   "authors": "Jamsponge",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/411761/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "411761.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "425074",
+   "name": "sea 01.wav",
+   "authors": "hmilleo",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/425074/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "425074.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "434570",
+   "name": "Watery.mp3",
+   "authors": "mouse85224",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/434570/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "434570.wav"
+   ]
+  },
+  {
+   "source": "fsd50k",
+   "id": "82270",
+   "name": "Wind-sea 03-091007.wav",
+   "authors": "ra_gun",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://freesound.org/s/82270/",
+   "kind": "sound",
+   "resolution_k": 2,
+   "files": [
+    "82270.wav"
+   ]
+  },
+  {
+   "source": "makehuman",
+   "id": "animal01",
+   "name": "Animal shapes",
+   "authors": "culturalibre, Elvaerwyn, JALdMIC, titleknown",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/asset_packs/animal01/animal01_cc0.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "bodyparts05",
+   "name": "Beards",
+   "authors": "culturalibre, grinsegold, RehmanPolanski, WDG",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/asset_packs/bodyparts05/bodyparts05_cc0.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "faceunits01",
+   "name": "ARKit face shapes",
+   "authors": "Mika Suominen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/functional/faceunits01.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "makehuman_core",
+   "name": "MakeHuman base mesh, shapes and weights",
+   "authors": "Data Collection AB, Joel Palmius, Jonas Hauquier",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://codeload.github.com/makehumancommunity/makehuman/zip/a8bc2d54ff0ac92e78ff71431b1023eda42bf482",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "makehuman_system_assets",
+   "name": "MakeHuman system assets",
+   "authors": "Data Collection AB, Joel Palmius, Jonas Hauquier",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "shoes01",
+   "name": "Shoes",
+   "authors": "Cortu, culturalibre, grinsegold, scailman, MargaretToigo",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/asset_packs/shoes01/shoes01_cc0.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "skins01",
+   "name": "Skins, women",
+   "authors": "callharvey3d, CutOff3D, darthfurby, OnlyTheGhosts, MargaretToigo",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/asset_packs/skins01/skins01_cc0.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "makehuman",
+   "id": "visemes02",
+   "name": "Mouth shapes of speech",
+   "authors": "Mika Suominen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "page": "https://files.makehumancommunity.org/functional/visemes02.zip",
+   "kind": "model",
+   "resolution_k": 2,
+   "triangles": 40000,
+   "files": []
+  },
+  {
+   "source": "polyhaven",
+   "id": "Barrel_01",
+   "name": "Barrel_01",
+   "authors": "Jorge Camacho",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/Barrel_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "Barrel_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "adjustable_wrench",
+   "name": "Adjustable Wrench",
+   "authors": "Mateusz Sadek",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/adjustable_wrench",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "adjustable_wrench.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "barrel_03",
+   "name": "Barrel 03",
+   "authors": "Serhii Khromov",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/barrel_03",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "barrel_03.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "caged_hanging_light",
+   "name": "Caged Hanging Light",
+   "authors": "Ulan Cabanilla",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/caged_hanging_light",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "caged_hanging_light.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "cardboard_box_01",
+   "name": "Cardboard Box 01",
+   "authors": "Rahul Chaudhary",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/cardboard_box_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "cardboard_box_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "desk_lamp_arm_01",
+   "name": "Desk Lamp Arm 01",
+   "authors": "Yann Kervran, Kuutti Siitonen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/desk_lamp_arm_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "desk_lamp_arm_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "drain_cleaner",
+   "name": "Drain Cleaner",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/drain_cleaner",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "drain_cleaner.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "garden_gloves_01",
+   "name": "Garden Gloves 01",
+   "authors": "Satyaki Mandal",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/garden_gloves_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "garden_gloves_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "green_metal_rust",
+   "name": "Green Metal Rust",
+   "authors": "Rob Tuytel",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/green_metal_rust",
+   "kind": "surface",
+   "resolution_k": 2,
+   "tile_m": 1,
+   "relief_m": 0.00159229,
+   "graph": true,
+   "files": [
+    "color.jpg",
+    "normal.jpg",
+    "height.jpg",
+    "orm.jpg",
+    "green_metal_rust.daimat",
+    "green_metal_rust.daitex"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "hanging_industrial_lamp",
+   "name": "Hanging Industrial Lamp",
+   "authors": "Kuutti Siitonen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/hanging_industrial_lamp",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "hanging_industrial_lamp.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "industrial_caged_sconce",
+   "name": "Industrial Caged Sconce",
+   "authors": "Ulan Cabanilla",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/industrial_caged_sconce",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "industrial_caged_sconce.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "industrial_storage_cart",
+   "name": "Industrial Storage Cart",
+   "authors": "Jule Bielitz",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/industrial_storage_cart",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "industrial_storage_cart.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "korean_fire_extinguisher_01",
+   "name": "Korean Fire Extinguisher 01",
+   "authors": "UM JOORIN",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/korean_fire_extinguisher_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "korean_fire_extinguisher_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "ladder_sectioned_01",
+   "name": "Ladder Sectioned 01",
+   "authors": "MP",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/ladder_sectioned_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "ladder_sectioned_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "lubricant_spray",
+   "name": "Lubricant Spray",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/lubricant_spray",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "lubricant_spray.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "measuring_tape_01",
+   "name": "Measuring Tape 01",
+   "authors": "Kuutti Siitonen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/measuring_tape_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "measuring_tape_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "metal_plate_02",
+   "name": "Metal Plate 02",
+   "authors": "Rob Tuytel",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/metal_plate_02",
+   "kind": "surface",
+   "resolution_k": 2,
+   "tile_m": 2,
+   "relief_m": 0.00898349,
+   "graph": true,
+   "files": [
+    "color.jpg",
+    "normal.jpg",
+    "height.jpg",
+    "orm.jpg",
+    "metal_plate_02.daimat",
+    "metal_plate_02.daitex"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "metal_tool_chest",
+   "name": "Metal Tool Chest",
+   "authors": "Yann Kervran, John Hutcheson",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/metal_tool_chest",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "metal_tool_chest.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "metal_toolbox",
+   "name": "Metal Toolbox",
+   "authors": "Mateusz Sadek",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/metal_toolbox",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "metal_toolbox.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "modular_electric_cables",
+   "name": "Modular Electric Cables",
+   "authors": "Kuutti Siitonen",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/modular_electric_cables",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "modular_electric_cables.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "modular_industrial_pipes_01",
+   "name": "Modular Industrial Pipes 01",
+   "authors": "Jorge Camacho",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/modular_industrial_pipes_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "modular_industrial_pipes_01_pipe01.glb",
+    "modular_industrial_pipes_01_pipe02.glb",
+    "modular_industrial_pipes_01_pipe03.glb",
+    "modular_industrial_pipes_01_pipe05.glb",
+    "modular_industrial_pipes_01_pipe06.glb",
+    "modular_industrial_pipes_01_pipe07.glb",
+    "modular_industrial_pipes_01_pipe08.glb",
+    "modular_industrial_pipes_01_pipe04.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "old_drill_press",
+   "name": "Old Drill Press",
+   "authors": "Harsh Vardhan Singh",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/old_drill_press",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "old_drill_press.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "painted_wooden_stool",
+   "name": "Painted Wooden Stool",
+   "authors": "Kirill Sannikov",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/painted_wooden_stool",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "painted_wooden_stool.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "pipe_wrench",
+   "name": "Pipe Wrench",
+   "authors": "Will Evarts",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/pipe_wrench",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "pipe_wrench.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "plastic_crate_01",
+   "name": "Plastic Crate 01",
+   "authors": "PierreB3D",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/plastic_crate_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "plastic_crate_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "power_box_01",
+   "name": "Power Box 01",
+   "authors": "Rico Cilliers, Yann Kervran",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/power_box_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "power_box_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "propane_tank",
+   "name": "Propane Tank",
+   "authors": "Slinc",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/propane_tank",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "propane_tank.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "rubber_boots",
+   "name": "Rubber Boots",
+   "authors": "L",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/rubber_boots",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "rubber_boots_l.glb",
+    "rubber_boots_r.glb",
+    "rubber_boots_dirty_l.glb",
+    "rubber_boots_dirt_r.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "rusty_painted_metal",
+   "name": "Rusty Painted Metal",
+   "authors": "Amal Kumar",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/rusty_painted_metal",
+   "kind": "surface",
+   "resolution_k": 2,
+   "tile_m": 2.2,
+   "relief_m": 0.0508263,
+   "graph": true,
+   "files": [
+    "color.jpg",
+    "normal.jpg",
+    "height.jpg",
+    "orm.jpg",
+    "rusty_painted_metal.daimat",
+    "rusty_painted_metal.daitex"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "steel_frame_shelves_01",
+   "name": "Steel Frame Shelves 01",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/steel_frame_shelves_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "steel_frame_shelves_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "steel_frame_shelves_02",
+   "name": "Steel Frame Shelves 02",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/steel_frame_shelves_02",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "steel_frame_shelves_02.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "utility_box_01",
+   "name": "Utility Box 01",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/utility_box_01",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "utility_box_01.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "utility_box_02",
+   "name": "Utility Box 02",
+   "authors": "James Ray Cock",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/utility_box_02",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "utility_box_02.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "vintage_radio_transceiver",
+   "name": "Vintage Radio Transceiver",
+   "authors": "Mateusz Sadek",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/vintage_radio_transceiver",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "vintage_radio_transceiver.glb"
+   ]
+  },
+  {
+   "source": "polyhaven",
+   "id": "wall_clock",
+   "name": "Wall Clock",
+   "authors": "PierreB3D",
+   "licence": "CC0-1.0",
+   "licence_url": "https://polyhaven.com/license",
+   "page": "https://polyhaven.com/a/wall_clock",
+   "kind": "model",
+   "resolution_k": 1,
+   "triangles": 12000,
+   "files": [
+    "wall_clock.glb"
+   ]
+  }
+ ]
+}

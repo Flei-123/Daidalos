@@ -13,8 +13,8 @@ def glowing(color, strength):
 
 
 MATERIALS = {
-    "wall_low": painted([0.050, 0.092, 0.088], aged("rust", 0.8, 2), aged("wet", 0.5, 12)),
-    "wall_high": painted([0.33, 0.34, 0.29], aged("rust", 0.85, 5), aged("wet", 0.35, 14)),
+    "wall_low": painted([0.045, 0.085, 0.080], aged("rust", 0.55, 2), aged("wet", 0.5, 12)),
+    "wall_high": painted([0.21, 0.235, 0.20], aged("rust", 0.5, 5), aged("wet", 0.35, 14)),
     "ceiling": painted([0.15, 0.155, 0.14], aged("rust", 0.7, 6), aged("oil", 0.3, 7)),
     "green": painted([0.060, 0.115, 0.10], aged("rust", 0.7, 2, 0.7), aged("oil", 0.4, 3, 0.7)),
     "blue": painted([0.035, 0.075, 0.12], aged("rust", 0.55, 4, 0.5), aged("oil", 0.6, 9, 0.6)),

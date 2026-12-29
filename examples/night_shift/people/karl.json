@@ -43,7 +43,7 @@
    "layers": [
     {
      "texture": "../../models/textures/knit.daitex",
-     "tile": 0.10,
+     "tile": 0.1,
      "tint": [
       0.045,
       0.055,
@@ -56,13 +56,13 @@
    "weathered": [
     {
      "with": "oil",
-     "amount": 0.55,
+     "amount": 0.26,
      "seed": 3,
-     "size": 0.5
+     "size": 0.12
     },
     {
      "with": "wet",
-     "amount": 0.3,
+     "amount": 0.25,
      "seed": 5
     }
    ]
