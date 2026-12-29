@@ -95,17 +95,18 @@ void ModelStage::pose(const StageShot &shot) {
 bool ModelStage::draw(const StageShot &shot, std::vector<uint8_t> &rgba) {
     const float yaw = radians(shot.yaw), pitch = radians(shot.pitch);
     const float distance = framing_distance(yaw, pitch) * away_;
-    const dai_vec3 eye{ centre_.x + distance * std::sin(yaw) * std::cos(pitch),
-                        centre_.y + distance * std::sin(pitch),
-                        centre_.z + distance * std::cos(yaw) * std::cos(pitch) };
-    dai_render_camera(renderer_, eye, centre_, dai_vec3{ 0, 1, 0 }, FOV, radius_ * 0.02f, distance * 6);
+    const dai_vec3 target{ centre_.x + drift_.x, centre_.y, centre_.z + drift_.z };
+    const dai_vec3 eye{ target.x + distance * std::sin(yaw) * std::cos(pitch),
+                        target.y + distance * std::sin(pitch),
+                        target.z + distance * std::cos(yaw) * std::cos(pitch) };
+    dai_render_camera(renderer_, eye, target, dai_vec3{ 0, 1, 0 }, FOV, radius_ * 0.02f, distance * 6);
     pose(shot);
     std::vector<dai_render_instance> list(MAX_INSTANCES);
     uint32_t n = dai_model_instances(model_, list.data(), MAX_INSTANCES - 1, dai_vec3{ 0, 0, 0 },
                                      dai_quat{ 0, 0, 0, 1 }, 1.0f);
     for (uint32_t i = 0; i < n; ++i) list[i].face = faced_ ? 1 : 0;
     dai_render_instance ground{};
-    ground.position = dai_vec3{ centre_.x, floor_, centre_.z };
+    ground.position = dai_vec3{ target.x, floor_, target.z };
     ground.rotation = dai_quat{ 0, 0, 0, 1 };
     ground.scale = dai_vec3{ radius_ * 5, 1, radius_ * 5 };
     ground.color = dai_vec3{ 0.11f, 0.11f, 0.09f };

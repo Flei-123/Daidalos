@@ -450,7 +450,7 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
-        motion_checks(dai, check, tmp)
+        motion_checks(dai, check, tmp, DAI)
         sea_checks(dai, check, tmp)
         diving_checks(dai, check, tmp)
         swim_checks(dai, check, tmp)

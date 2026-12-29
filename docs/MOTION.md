@@ -12,6 +12,7 @@ once on the house skeleton and fitted to each figure when it is used.
 | `motion.apply model=x.glb out=x.glb clips='["walk",{"name":"w2","motion":"walk","mirror":true}]'` | adds clips to any biped |
 | `motion.import file=a.bvh license=... [library=DIR]` | takes a BVH or GLB animation |
 | `motion.make text="..." name=x seconds=4` | generates a new one (`tools/motion_generate`) |
+| `motion.combine name=x legs=walk_sneak upper=idle_lantern license=CC0` | legs of one motion, spine and above of another |
 | `motion.lips wav=line.wav text="..." lang=de [model=x.glb]` | mouth shapes and jaw |
 
 In a model recipe: `"clips": [{ "name": "walk", "motion": "walk" }]` next to the
@@ -23,7 +24,8 @@ are translated; unmatched required joints are named in the error. The bind pose
 may be an A or T pose. Hips travel scales with the leg length, planted feet are
 held by leg IK, arms are pushed out of a broad trunk.
 
-Loops run in place. `speed_m_s` in the answer (and in the clip's extras) is how
+Loops run in place; a motion that is not a loop keeps its own way over the floor
+(`motion.render` follows it). `speed_m_s` in the answer (and in the clip's extras) is how
 fast the figure has to be moved for its feet to stay put.
 
 `quality` reports, in centimetres: `foot_slide_cm` (planted foot moving),

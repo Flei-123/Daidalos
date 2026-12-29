@@ -36,6 +36,8 @@ public:
     void whole();
     /* 1 fills the picture; further away the coarser levels of detail show. */
     void step_back(float times) { away_ = times; }
+    /* Keeps a figure that walks off in the picture; metres over the floor. */
+    void follow(float x, float z) { drift_ = dai_vec3{ x, 0, z }; }
     // Renders one picture and reads it back as RGBA.
     bool draw(const StageShot &shot, std::vector<uint8_t> &rgba);
 
@@ -54,6 +56,7 @@ private:
     dai_renderer *renderer_ = nullptr;
     dai_model    *model_ = nullptr;
     dai_vec3      centre_{ 0, 0, 0 };
+    dai_vec3      drift_{ 0, 0, 0 };
     dai_vec3      half_{ 0, 0, 0 };   // bounding box, zero when framing a detail
     float         radius_ = 1, floor_ = 0, away_ = 1;
     uint32_t      joints_ = 0;

@@ -1,4 +1,5 @@
 // motion.import and motion.make: new motions for the library.
+#include "../../dai_temp_dir.hpp"
 #include "../registry.hpp"
 #include "../text_file.hpp"
 
@@ -56,27 +57,54 @@ Result motion_make(const Args &args) {
                                              "(tools/motion_generate/README.md)");
     const double seconds = args.num("seconds", 4);
     if (seconds <= 0 || seconds > MAX_SECONDS) return Result::fail(code::BAD_PARAM, "seconds is above 0, at most 10");
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "dai_motion_make";
-    std::error_code ignored;
-    std::filesystem::create_directories(folder, ignored);
-    const std::string request = (folder / "request.json").string(), bvh = (folder / "motion.bvh").string();
+    const dai::TempDir work("dai-motion-make-");
+    if (!work.ok()) return Result::fail(code::IO, "no temporary folder");
+    const std::string request = work.file("request.json"), bvh = work.file("motion.bvh");
     Json ask = Json::object();
     ask.set("text", args.str("text")).set("seconds", seconds).set("seed", args.integer("seed", 1)).set("out", bvh);
     if (!write_text(request, ask.dump())) return Result::fail(code::IO, "cannot write " + request);
     const std::string command = std::string("\"") + python + "\" \"" + tool + "\" --request \"" + request + "\"";
-    std::filesystem::remove(bvh, ignored);
     if (std::system(command.c_str()) != 0 || !std::filesystem::exists(bvh))
         return Result::fail(code::CHECK_FAILED, "the generator failed, see its output");
     daimotion::Import how = import_of(args);
     how.entry.text = args.str("text");
     how.entry.source = "kimodo";
     if (how.entry.license.empty()) how.entry.license = "NVIDIA Open Model License (generated output)";
-    const Result result = imported(bvh, how);
-    std::filesystem::remove_all(folder, ignored);
-    return result;
+    return imported(bvh, how);
+}
+
+Result motion_combine(const Args &args) {
+    daimotion::Motion legs, upper;
+    std::string error;
+    if (!daimotion::load_by_name(args.str("legs"), legs, &error) ||
+        !daimotion::load_by_name(args.str("upper"), upper, &error))
+        return Result::fail(code::NOT_FOUND, error);
+    daimotion::Motion both = daimotion::combine(legs, upper);
+    both.name = args.str("name");
+    daimotion::Entry entry;
+    entry.name = both.name;
+    entry.words_en = args.str("words");
+    entry.words_de = args.str("words_de");
+    entry.source = "composed of " + args.str("legs") + " and " + args.str("upper");
+    entry.license = args.str("license");
+    const std::string folder = args.str("library", daimotion::user_library());
+    if (!daimotion::add_to_library(folder, both, entry, &error)) return Result::fail(code::BAD_PARAM, error);
+    Json out = Json::object();
+    out.set("name", both.name).set("duration", both.duration()).set("library", folder);
+    return Result::success(out);
 }
 
 void register_motion_make_commands() {
+    add_command({ "motion.combine", "A new motion: the legs of one, the body from the spine up of another.",
+                  { { "name", STRING, true, "motion name" },
+                    { "legs", STRING, true, "motion for hips, legs and travel" },
+                    { "upper", STRING, true, "motion for the upper body" },
+                    { "license", STRING, true, "licence covering both parts" },
+                    { "words", STRING, false, "English keywords" },
+                    { "words_de", STRING, false, "German keywords" },
+                    { "library", STRING, false, "library folder (default: the user's)" } },
+                  motion_combine, true });
+
     add_command({ "motion.import", "Takes a BVH or GLB animation of any common skeleton into a motion library.",
                   { { "file", STRING, true, ".bvh or .glb" },
                     { "license", STRING, true, "licence of the data" },
@@ -85,6 +113,7 @@ void register_motion_make_commands() {
                     { "words", STRING, false, "English keywords, space separated" },
                     { "words_de", STRING, false, "German keywords" },
                     { "source", STRING, false, "where it comes from" },
+                    { "prompt", STRING, false, "the sentence it was generated from" },
                     { "loop", BOOLEAN, false, "repeats endlessly (default: detected)" },
                     { "find_loop", BOOLEAN, false, "cut to the most seamless window" },
                     { "from", NUMBER, false, "start in seconds" },

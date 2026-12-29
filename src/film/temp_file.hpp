@@ -1,27 +1,17 @@
-// A scratch file in the system's temporary folder that leaves with its owner.
+// A scratch file in a folder of its own that leaves with its owner.
 #ifndef DAI_FILM_TEMP_FILE_HPP
 #define DAI_FILM_TEMP_FILE_HPP
 
-#include <chrono>
+#include "../dai_temp_dir.hpp"
+
 #include <cstdio>
-#include <cstdlib>
 #include <string>
 
 namespace daifilm {
 
 class TempFile {
 public:
-    explicit TempFile(const std::string &name) {
-        const char *folder = nullptr;
-        for (const char *variable : { "TMPDIR", "TEMP", "TMP" })
-            if (!folder || !*folder) folder = std::getenv(variable);
-        // the clock keeps two exports running at once apart
-        const auto stamp = std::chrono::high_resolution_clock::now().time_since_epoch().count();
-        path_ = std::string(folder && *folder ? folder : "/tmp") + "/dai-" + std::to_string(stamp) + "-" + name;
-    }
-    TempFile(const TempFile &) = delete;
-    TempFile &operator=(const TempFile &) = delete;
-    ~TempFile() { std::remove(path_.c_str()); }
+    explicit TempFile(const std::string &name) : folder_("dai-film-"), path_(folder_.file(name)) {}
 
     const std::string &path() const { return path_; }
 
@@ -33,7 +23,8 @@ public:
     }
 
 private:
-    std::string path_;
+    const dai::TempDir folder_;
+    const std::string  path_;
 };
 
 }  // namespace daifilm

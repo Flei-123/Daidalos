@@ -43,7 +43,7 @@ bool apply_to_glb(const std::string &model, const daijson::Value &clips, const s
         const bool loaded = plain ? load_by_name(name, motion, err) : load_edited(spec, name, motion, err);
         if (!loaded || !retarget(motion, rig, result, err)) return false;
         animations.push_back(animation_of(clip, result, gltf_node));
-        report.push_back({ clip, name, result.duration, result.speed_x, result.speed_z, result.loop, result.quality });
+        report.push_back({ clip, name, result.duration, result.speed_x, result.speed_z, result.loop, result.quality, result.path });
     }
     if (animations.empty()) { *err = "no clips asked for"; return false; }
     return add_animations(model, out, animations, err);

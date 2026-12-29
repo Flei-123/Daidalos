@@ -175,6 +175,7 @@ void emit(const Figure &f, const Motion &m, const std::vector<Pose> &poses, size
             const V3 world = rotate(back, sub(pose.pos[n], travel));
             const V3 origin = above < 0 ? v3(0, 0, 0) : rotate(back, f.rig.nodes[above].pos);
             const V3 local = mul(rotate(conj(parent), sub(world, origin)), 1 / node.scale);
+            out.path.push_back(sub(world, rotate(back, f.rig.nodes[hips].pos)));
             const double at[3] = { local.x, local.y, local.z };
             push(move, i / kFps, at, 3);
         }

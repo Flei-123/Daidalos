@@ -9,6 +9,11 @@ namespace daimotion {
 namespace {
 
 const int kSeamFrames = 5, kSeamPasses = 3;
+/* A loop window keeps this share of the clip and of its liveliness: the ends
+ * that match best are otherwise found where the performer stands still. */
+const double kLeastShare = 0.35, kLeastActivity = 0.85;
+/* Hip heights: a loop cut out of a climb is left this far up at most. */
+const double kHighestLoop = 1.2;
 
 Quat mirrored(const Quat &q) { return { q.x, -q.y, -q.z, q.w }; }
 
@@ -51,6 +56,14 @@ void soften_seam(Motion &m) {
     m.hips[period] = m.hips[0];
 }
 
+/* The film or the game places a climber; the loop itself starts near the floor. */
+void lower_to_floor(Motion &m) {
+    double lowest = m.hips.front().y;
+    for (const V3 &h : m.hips) lowest = std::min(lowest, h.y);
+    if (lowest <= kHighestLoop) return;
+    for (V3 &h : m.hips) h.y -= lowest - 1;
+}
+
 } // namespace
 
 void mirror(Motion &m) {
@@ -87,12 +100,17 @@ void close_loop(Motion &m) {
 }
 
 void find_loop(Motion &m, double shortest_seconds) {
-    const size_t n = m.frames(), shortest = static_cast<size_t>(shortest_seconds * kFps);
+    const size_t n = m.frames(),
+                 shortest = std::max(static_cast<size_t>(shortest_seconds * kFps), static_cast<size_t>(n * kLeastShare));
     if (n <= shortest + 1) return;
     size_t best_a = 0, best_b = n - 1;
     double best = 1e30;
+    std::vector<double> moved(1, 0);
+    for (size_t i = 0; i + 1 < n; ++i) moved.push_back(moved.back() + gap(m, i, i + 1));
+    const double least = kLeastActivity * moved.back() / (n - 1);
     for (size_t a = 0; a + shortest < n; ++a)
         for (size_t b = a + shortest; b < n - 1; ++b) {
+            if (moved[b] - moved[a] < least * (b - a)) continue;
             /* The next frames must agree too, else the two move in other directions. */
             const double d = gap(m, a, b) + gap(m, a + 1, b + 1);
             if (d < best) { best = d; best_a = a; best_b = b; }
@@ -104,6 +122,7 @@ void find_loop(Motion &m, double shortest_seconds) {
     m.vx += travel.x;
     m.vz += travel.z;
     close_loop(m);
+    lower_to_floor(m);
 }
 
 } // namespace daimotion

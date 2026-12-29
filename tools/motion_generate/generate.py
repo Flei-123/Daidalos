@@ -15,8 +15,10 @@ import encode
 import prompts
 
 MODEL = "Kimodo-SOMA-RP-v1.2"
-DIFFUSION_STEPS = 50
-BATCH = 16
+# The model was trained for 100; a CPU run can trade some of it for time.
+DIFFUSION_STEPS = int(os.environ.get("DAI_MOTION_STEPS", "100"))
+# A GPU gains a lot from batches, a CPU nothing: 1 there, run several processes instead.
+BATCH = int(os.environ.get("DAI_MOTION_BATCH", "16"))
 
 
 def load():
