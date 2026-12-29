@@ -67,17 +67,29 @@ void write_properties(const std::vector<Binding> &bindings, double local, bool t
     }
 }
 
+// The value of another track on the same node, `fallback` without one.
+float clip_setting(const std::vector<Binding> &bindings, dai_node node, TargetKind kind, double local, float fallback) {
+    for (const Binding &b : bindings)
+        if (b.node == node && b.kind == kind) return b.numbers(local, node_place)[0];
+    return fallback;
+}
+
 void write_clips(const std::vector<Binding> &bindings, double local, double simulated) {
     for (const Binding &b : bindings) {
         if (b.kind != TargetKind::CLIP) continue;
-        float seconds = (float)simulated;
-        for (const Binding &other : bindings)
-            if (other.node == b.node && other.kind == TargetKind::CLIP_SPEED)
-                seconds *= other.numbers(local, node_place)[0];
-        for (const Binding &other : bindings)
-            if (other.node == b.node && other.kind == TargetKind::CLIP_TIME)
-                seconds = other.numbers(local, node_place)[0];
+        const float run = (float)simulated * clip_setting(bindings, b.node, TargetKind::CLIP_SPEED, local, 1.0f);
+        const float seconds = clip_setting(bindings, b.node, TargetKind::CLIP_TIME, local, run);
         daigame::set_pose(b.node, b.word(local), seconds);
+        std::string before;
+        double since = 0;
+        const float fade = clip_setting(bindings, b.node, TargetKind::CLIP_FADE, local, CLIP_FADE_SECONDS);
+        if (b.previous_word(local, &before, &since) && since < fade) {
+            const float t = (float)(since / fade);
+            daigame::fade_from(b.node, before, seconds, t * t * (3 - 2 * t));
+        }
+        for (const Binding &other : bindings)
+            if (other.node == b.node && other.kind == TargetKind::CLIP_UPPER && other.word(local) != NO_CLIP)
+                daigame::set_upper(b.node, other.word(local), run);
     }
 }
 
