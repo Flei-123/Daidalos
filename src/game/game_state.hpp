@@ -28,6 +28,8 @@
 #include "decals/decals.hpp"
 #include "swarm/swarm_steer.hpp"
 #include "touch/touch.hpp"
+#include "face/gaze_track.hpp"
+#include "walk/clip_walk.hpp"
 
 #include "dai_audio.h"
 #include "sound_state.hpp"
@@ -105,6 +107,7 @@ struct ScenePose {
     int clip = 0;
     float seconds = 0;
     ClipMix mix;
+    bool timed = false;                 // the author said when in the clip it is
     uint32_t first = 0, count = 0;      // its pieces among State::instances
 };
 
@@ -239,6 +242,8 @@ struct WornSwarm {
 struct Run {
     dairide::State ride;       // who stands on which moving floor
     Figures figures;           // kit.figure, see figure/
+    ClipWalks walks;           // walk clips on moving nodes, see walk/
+    GazeTracks gazes;          // what faces looked at lately, see face/gaze_track.hpp
     std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
@@ -527,6 +532,7 @@ void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
 uint32_t add_posed_models(uint32_t count, float alpha);
+void update_figure_motion(double dt);    // once per tick: what faces look at, how far walkers got
 dai_vec3 viewer_eye();                  // what a swarm and a face call "camera"
 void load_strings(const std::string &language, const std::string &table = std::string());
 // "@key" to the words of the loaded language; anything else is already the words.

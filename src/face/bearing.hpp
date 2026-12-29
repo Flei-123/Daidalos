@@ -10,11 +10,22 @@
 
 namespace daiface {
 
+// Something the face looked at before; `ago` = seconds since the look left it.
+struct PastGaze {
+    bool     on = false;
+    dai_vec3 at{};
+    float    ago = 0;
+};
+
 struct Gaze {
     bool     on = false;
     dai_vec3 at{};              // in the space of the model
-    float    attention = 1;     // 0..1: the eyes are there first, the head follows
+    float    attention = 1;     // 0..1: how much the head goes along with the eyes
+    // Oldest first: a change of the look takes time, the eyes are there first.
+    std::vector<PastGaze> before;
 };
+
+const float GAZE_MEMORY = 0.8f;     // s after which an earlier target no longer shows
 
 // What the lids have to do so that they stay on the eyes, -1 down .. 1 up.
 struct Bearing { float eyes_up = 0; };

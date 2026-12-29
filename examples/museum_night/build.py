@@ -20,7 +20,7 @@ SCENE = "scenes/hall.daidalos"
 STONE = [0.34, 0.33, 0.31]
 WALL = [0.13, 0.15, 0.17]
 FLOOR = [0.11, 0.09, 0.08]
-CLOCK, STEPS, SCRAPE = 417593, 406678, 392055
+CLOCK, SCRAPE = 417593, 392055
 
 
 def box(stage, name, size, position, color, **more):
@@ -65,8 +65,8 @@ def build_light(stage):
 
 
 def build_sounds(stage):
+    stage.order("touch.sounds", project=PROJECT)     # footfalls, played by the walk itself
     recordings.build(stage, "clock", 20, [layer(clip(stage, CLOCK), length=20, gain=-4, fade=(0.5, 1.0))], 0.45, -18)
-    recordings.build(stage, "steps", 4.2, [layer(clip(stage, STEPS), start=0.5, length=4.2, fade=(0.05, 0.4))], 0.5, -9)
     recordings.build(stage, "scrape", 2.4, [layer(clip(stage, SCRAPE), start=0.2, length=2.4, freq=0.55, fade=(0.1, 0.8),
                                                   filter="lowpass", cutoff=2500)], 0.5, -10)
 

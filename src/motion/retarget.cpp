@@ -199,6 +199,7 @@ bool retarget(const Motion &motion, const Rig &figure, Retargeted &out, std::str
     out = Retargeted();
     out.duration = motion.duration();
     out.loop = motion.loop;
+    out.contacts = motion.contacts;
     const V3 speed = rotate(conj(f.turn), v3(motion.vx * f.body.hip, 0, motion.vz * f.body.hip));
     out.speed_x = speed.x;
     out.speed_z = speed.z;

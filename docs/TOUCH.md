@@ -31,7 +31,8 @@ soft ground wins (snow, earth), then metal, then wood.
 | `touch.sound`, `touch.effect` | per node, 1 as made, 0 off |
 | `env.touch_sound`, `env.touch_effect` | per scene or film shot, same |
 
-Sounds are the bank events `touch_<material>_<hit|slide|roll>`. A bank without
+Sounds are the bank events `touch_<material>_<hit|slide|roll|step>` (`step`: a foot of a walk clip landing,
+docs/MOTION.md). A bank without
 them stays silent. In a film they are mixed automatically, quieter the farther
 from the camera.
 

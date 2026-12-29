@@ -3,6 +3,7 @@
 #include "follow.hpp"
 #include "staging.hpp"
 
+#include <cmath>
 #include <cstdio>
 #include <set>
 #include <sstream>
@@ -50,10 +51,34 @@ void write_environment(const std::vector<Binding> &bindings, const std::string &
     if (node) daigame::write_property_word(node, "environment", without(environment, keys) + pairs);
 }
 
+// Whether the author said when in its clip a node is, or how fast the clip runs.
+bool timed(const std::vector<Binding> &bindings, dai_node node) {
+    for (const Binding &b : bindings)
+        if (b.node == node && (b.kind == TargetKind::CLIP_TIME || b.kind == TargetKind::CLIP_SPEED) &&
+            (b.track || !b.pulses.empty()))
+            return true;
+    return false;
+}
+
+// Somebody who walks as a shot begins was already walking through its warmup, or he would
+// set off in the first picture: the way is carried back at the pace it starts with.
+void walk_in(const std::vector<Binding> &bindings, const Binding &place, double lead, std::vector<float> *value) {
+    const double LOOK_AHEAD = 0.1, MOVING = 0.05;
+    if (lead >= 0 || place.name != "transform.position" || timed(bindings, place.node)) return;
+    bool walks = false;
+    for (const Binding &b : bindings)
+        if (b.node == place.node && b.kind == TargetKind::CLIP) walks = daigame::clip_travel(b.node, b.word(0)) > 0;
+    if (!walks) return;
+    const std::vector<float> from = place.numbers(0, node_place), to = place.numbers(LOOK_AHEAD, node_place);
+    if (from.size() < 3 || to.size() < 3 || std::hypot(to[0] - from[0], to[2] - from[2]) < MOVING * LOOK_AHEAD) return;
+    for (int i = 0; i < 3; ++i) (*value)[i] = from[i] + (float)((to[i] - from[i]) * lead / LOOK_AHEAD);
+}
+
 // A change to the document (a new asset above all) may rebuild a node from it and
 // drop the pose it has in the running game. So everything else is written and
 // synced first, transforms are laid on afterwards.
-void write_properties(const std::vector<Binding> &bindings, double local, bool transforms) {
+// `lead` is the time before the first picture (<= 0), only a walk uses it.
+void write_properties(const std::vector<Binding> &bindings, double local, double lead, bool transforms) {
     for (const Binding &b : bindings) {
         if (b.kind != TargetKind::PROPERTY || (!b.track && b.pulses.empty())) continue;
         if ((b.name.rfind("transform.", 0) == 0) != transforms) continue;
@@ -63,6 +88,7 @@ void write_properties(const std::vector<Binding> &bindings, double local, bool t
         }
         std::vector<float> v = b.numbers(local, node_place);
         v.resize(3, 0.0f);
+        walk_in(bindings, b, lead, &v);
         daigame::write_property(b.node, b.name, v.data());
     }
 }
@@ -80,6 +106,7 @@ void write_clips(const std::vector<Binding> &bindings, double local, double simu
         const float run = (float)simulated * clip_setting(bindings, b.node, TargetKind::CLIP_SPEED, local, 1.0f);
         const float seconds = clip_setting(bindings, b.node, TargetKind::CLIP_TIME, local, run);
         daigame::set_pose(b.node, b.word(local), seconds);
+        if (timed(bindings, b.node)) daigame::keep_clip_time(b.node);
         std::string before;
         double since = 0;
         const float fade = clip_setting(bindings, b.node, TargetKind::CLIP_FADE, local, CLIP_FADE_SECONDS);
@@ -151,10 +178,12 @@ std::string environment_of(const std::vector<Binding> &bindings) {
 
 void apply_bindings(const std::vector<Binding> &bindings, const std::string &environment, double local,
                     double simulated) {
+    const double lead = std::min(local, 0.0);
+    local = std::max(local, 0.0);
     daigame::clear_poses();
-    write_properties(bindings, local, false);
+    write_properties(bindings, local, lead, false);
     daigame::show_changes();
-    write_properties(bindings, local, true);
+    write_properties(bindings, local, lead, true);
     write_clips(bindings, local, simulated);
     // last, so that it aims from where the node has just been put
     for (const Binding &b : bindings) {

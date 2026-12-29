@@ -38,16 +38,48 @@ std::vector<dai_node> nodes_with_faces(ModelOf model_of) {
     return out;
 }
 
+// The faces of the scene, found again when the scene or the loaded models change.
+const std::vector<dai_node> &faces_of_scene(ModelOf model_of) {
+    State &g = state();
+    const uint64_t revision = dai_doc_revision(g.doc);
+    if (g.faces.doc != g.doc || g.faces.revision != revision || g.faces.models != g.models.size())
+        g.faces = { g.doc, revision, g.models.size(), nodes_with_faces(model_of) };
+    return g.faces.nodes;
+}
+
+void aim(daiface::Gaze *gaze, dai_node node, const dai_node_desc &r, const Stand &stand, double moment) {
+    if (stand.scale <= 0) return;
+    const auto found = state().run.gazes.find(node);
+    if (found == state().run.gazes.end() || found->second.empty()) {       // no tick yet
+        gaze->on = looks_at(r.face_look, stand, &gaze->at);
+        return;
+    }
+    const std::vector<GazeChange> &track = found->second;
+    for (size_t i = 0; i + 1 < track.size(); ++i) {
+        daiface::PastGaze past;
+        past.on = looks_at(track[i].target.c_str(), stand, &past.at);
+        past.ago = (float)std::max(0.0, moment - track[i + 1].at);
+        gaze->before.push_back(past);
+    }
+    gaze->on = looks_at(track.back().target.c_str(), stand, &gaze->at);
+}
+
 }  // namespace
 
 void pose_faces(ModelOf model_of) {
     State &g = state();
     if (!g.doc) return;
-    const uint64_t revision = dai_doc_revision(g.doc);
-    if (g.faces.doc != g.doc || g.faces.revision != revision || g.faces.models != g.models.size())
-        g.faces = { g.doc, revision, g.models.size(), nodes_with_faces(model_of) };
-    for (dai_node node : g.faces.nodes)
+    for (dai_node node : faces_of_scene(model_of))
         if (!g.poses.count(node)) g.poses[node].clip = -1;
+}
+
+void update_gazes(ModelOf model_of) {
+    State &g = state();
+    if (!g.doc) return;
+    for (dai_node node : faces_of_scene(model_of)) {
+        dai_node_desc r{};
+        if (dai_doc_get(g.doc, node, &r) == DAI_OK) note_gaze(&g.run.gazes[node], r.face_look, land_seconds(0));
+    }
 }
 
 std::vector<float> play_face(dai_node node, const dai_node_desc &r, dai_model *model, int clip, float seconds,
@@ -58,7 +90,7 @@ std::vector<float> play_face(dai_node node, const dai_node_desc &r, dai_model *m
     order.amount = r.face_amount;
     order.life = r.face_life;
     order.seed = r.face_seed ? (uint32_t)r.face_seed : (uint32_t)node;      // two people do not blink together
-    order.gaze.on = stand.scale > 0 && looks_at(r.face_look, stand, &order.gaze.at);
+    aim(&order.gaze, node, r, stand, moment);
     order.gaze.attention = r.face_attention;
     return daiface::play_on(model, clip, seconds, order, moment, trs);
 }

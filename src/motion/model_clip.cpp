@@ -27,6 +27,7 @@ bool model_clip(const daimodel::Json &spec, const daimodel::Skeleton &skeleton, 
     if (!rig_of(skeleton, floor, rig, err) || !retarget(motion, rig, result, err)) return false;
     out.duration = result.duration;
     out.loop = result.loop;
+    out.contacts = result.contacts;
     out.speed_x = result.speed_x;
     out.speed_z = result.speed_z;
     for (const NodeTrack &t : result.tracks) {

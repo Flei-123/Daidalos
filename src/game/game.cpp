@@ -115,6 +115,7 @@ void after_physics(double dt) {
     g.times.ui += since_ms(&mark);
     update_touches();
     update_swarms(dt);
+    update_figure_motion(dt);
     update_secondary(dt);   // after the scripts chose clips and places
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;

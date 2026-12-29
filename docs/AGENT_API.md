@@ -761,7 +761,7 @@ The surfaces that ship with the engine.
 
 ## touch.sounds
 
-Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
+Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide, roll and footfall of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
 
 - `project` (string): project directory (default: DAI_PROJECT)
 

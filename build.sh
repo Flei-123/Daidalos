@@ -344,6 +344,7 @@ J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_stride.cpp src/figure/{rig,stride}.cpp src/game/face/gaze_track.cpp -o build/test_stride
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_secondary.cpp src/figure/{rig,spring,inertial,lean}.cpp -o build/test_secondary
 
 # The modelling core is its own archive and its test links nothing else: the

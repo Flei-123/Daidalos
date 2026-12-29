@@ -154,6 +154,25 @@ void test_shapes_on_screen(dai_renderer *r, bool joints) {
 
 float yaw_of(const std::vector<float> &trs, int node) { return 2 * std::atan2(trs[(size_t)node * 10 + 4], trs[(size_t)node * 10 + 6]) * 57.29578f; }
 
+// From 45 degrees left to 45 right: `since` seconds after the change.
+daiface::Played turning(dai_model *m, float since) {
+    daiface::Order order;
+    order.life = 0;
+    order.gaze = { true, { -1.0f, 0.2f, 1.1f }, 1 };
+    order.gaze.before = { { true, { 1.0f, 0.2f, 1.1f }, since } };
+    return daiface::play(m, -1, 0, order, 0);
+}
+
+void test_gaze_turn(dai_model *m, int neck, int head, int eye) {
+    const auto head_of = [&](float since) { const daiface::Played p = turning(m, since); return yaw_of(p.trs, neck) + yaw_of(p.trs, head); };
+    float most = 0;
+    for (int i = 1; i <= 24; ++i) most = std::max(most, std::fabs(head_of(i / 24.0f) - head_of((i - 1) / 24.0f)));
+    CHECK(most > 1 && most < 10, "the head turns at most %.1f degrees a picture", most);
+    CHECK(head_of(0) > 25 && head_of(0.8f) < -25, "from the old target to the new: %.0f to %.0f", head_of(0), head_of(0.8f));
+    CHECK(yaw_of(turning(m, 0.11f).trs, eye) < -20 && head_of(0.11f) > 0, "the eyes are over before the head");
+    CHECK(head_of(0.3f) == head_of(0.3f), "a single picture comes out the same");
+}
+
 void test_gaze(dai_renderer *r) {
     dai_model *m = load(r, true);
     if (!m) return;
@@ -168,7 +187,9 @@ void test_gaze(dai_renderer *r) {
     CHECK(yaw_of(first.trs, eye) > 20 && turned_first < 8, "eyes first: eye %.0f, head %.0f degrees", yaw_of(first.trs, eye), turned_first);
     CHECK(turned > 25 && std::fabs(turned + yaw_of(then.trs, eye) - 45) < 6, "then the head, and together they meet it: %.0f + %.0f", turned, yaw_of(then.trs, eye));
 
+    test_gaze_turn(m, neck, head, eye);
     order.gaze.on = false;
+    order.gaze.before.clear();
     order.expression = "surprised";
     const daiface::Played played = daiface::play(m, -1, 0, order, 0);
     CHECK(played.weights.size() == 2 && played.weights[0] > 0.3f && played.weights[1] == 0, "an expression opens the mouth");

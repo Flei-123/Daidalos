@@ -178,7 +178,7 @@ void Stage::sample_trail(const std::vector<daigame::Heard> &heard) {
 // Writes everything that is not the camera or an effect into the running game.
 void Stage::apply(double local) {
     apply_bindings(bindings_, environment_, local, simulated(local));
-    daigame::set_viewer(view_at(local).camera.eye);
+    daigame::set_viewer(view_at(std::max(local, 0.0)).camera.eye);
 }
 
 bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error) {
@@ -202,7 +202,8 @@ bool Stage::show(const Shot &shot, double time, Moment *out, std::string *error)
 }
 
 double Stage::local_at(long tick) const {
-    return std::max(0.0, (tick * tick_length() - shot_->warmup) / shot_->speed);
+    // below 0 = in the warmup, which lets walkers come up to the first picture
+    return (tick * tick_length() - shot_->warmup) / shot_->speed;
 }
 
 // Tracks are written before each tick, as playing would do it.

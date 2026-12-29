@@ -53,6 +53,7 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     pose.clip = index;
     pose.seconds = seconds;
     pose.mix = ClipMix();
+    pose.timed = false;
     return true;
 }
 
@@ -77,6 +78,16 @@ bool set_upper(dai_node node, const std::string &clip, float seconds) {
     posed->second.mix.upper = index;
     posed->second.mix.upper_seconds = seconds;
     return true;
+}
+
+void keep_clip_time(dai_node node) {
+    const auto posed = state().poses.find(node);
+    if (posed != state().poses.end()) posed->second.timed = true;
+}
+
+float clip_travel(dai_node node, const std::string &clip) {
+    const dai_model *model = node_model(node);
+    return model ? travel_speed(model, clip_of(model, clip)) : 0;
 }
 
 bool can_speak(dai_node node) {
@@ -153,6 +164,7 @@ void moved_pose(Posing *p, std::vector<float> *trs) {
             p->stand = { frame.position, frame.rotation, p->stand.scale };
         }
     }
+    else if (p->node && walk_pose(p->node, p->model, p->clip, &p->seconds, &p->mix, p->moment, trs)) return;
     if (trs->empty() && p->mix.needed()) mixed_sample(p->model, p->clip, p->seconds, p->mix, trs);
 }
 
@@ -228,10 +240,51 @@ bool tick_pose(dai_node node, const ScenePose &pose, dai_model **model, Stand *s
     dai_quat rotation{ 0, 0, 0, 1 };
     dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
     live_transform(node, &position, &rotation);
-    Posing p{ *model, record, node, pose.clip, pose.seconds, 0, { position, rotation, scale.x }, pose.mix };
+    Posing p{ *model, record, node, pose.clip, pose.seconds, land_seconds(0), { position, rotation, scale.x }, pose.mix };
     moved_pose(&p, trs);
     if (trs->empty()) sample_clip(p, trs);
     *stand = p.stand;
+    return true;
+}
+
+void update_figure_motion(double dt) {
+    update_gazes(model_of);
+    update_walks(dt);
+}
+
+std::vector<dai_node> posed_nodes() {
+    pose_faces(model_of);
+    std::vector<dai_node> nodes;
+    for (const auto &pose : state().poses) nodes.push_back(pose.first);
+    return nodes;
+}
+
+bool posed_joints(dai_node node, double late, const std::vector<std::string> &names, std::vector<JointNow> *out) {
+    State &g = state();
+    const auto found = g.poses.find(node);
+    dai_node_desc record{};
+    if (found == g.poses.end() || dai_doc_get(g.doc, node, &record) != DAI_OK || record.hidden) return false;
+    dai_model *model = model_of(record);
+    if (!model) return false;
+    dai_vec3 position{}, scale{ 1, 1, 1 };
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
+    shown_transform(node, &position, &rotation);
+    const ScenePose &shown = found->second;
+    Posing p{ model, record, node, shown.clip, shown.seconds, land_seconds(late), { position, rotation, scale.x }, shown.mix };
+    std::vector<float> trs, weights;
+    if (!pose_by_hand(&p, &trs, &weights)) sample_clip(p, &trs);
+    const daifigure::Skeleton skeleton = skeleton_of(model);
+    const daifigure::Pose pose{ std::move(trs) };
+    out->assign(names.size(), JointNow());
+    for (size_t i = 0; i < names.size(); ++i) {
+        const int joint = skeleton.find(names[i]);
+        if (joint < 0) continue;
+        const daifigure::Placed at = daifigure::placed(skeleton, pose, joint);
+        const dai_vec3 turned = rotate(p.stand.rotation, daimath::scaled(at.position, p.stand.scale));
+        (*out)[i] = { true, at.position, at.rotation,
+                      { p.stand.position.x + turned.x, p.stand.position.y + turned.y, p.stand.position.z + turned.z } };
+    }
     return true;
 }
 
