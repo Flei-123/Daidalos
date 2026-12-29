@@ -6,8 +6,9 @@
 //   [1] a resting scene looks as in a single frame, with smooth edges
 //   [2] light is averaged as light: what shines half of the time is half as bright
 //   [3] a lens is sharp in one plane; before and behind it blurs as the optics say
-//   [4] pictures come out in the order they went in, while the next are drawn
-//   [5] fine light: a blue that gets slowly brighter does so without steps
+//   [4] few frames make a lamp out of focus as wide as high
+//   [5] pictures come out in the order they went in, while the next are drawn
+//   [6] fine light: a blue that gets slowly brighter does so without steps
 
 #include "stage.hpp"
 #include "../src/tone_curve.hpp"
@@ -107,8 +108,35 @@ void check_lens(Stage *s) {
     }
 }
 
+// The width of a lamp out of focus where it is narrowest by where it is widest, 1 = round.
+double roundness(Stage *s, uint32_t frames) {
+    const int REACH = 16;       // pixels around the middle: the disc and nothing else
+    s->things.clear();
+    s->add(DAI_MESH_SPHERE, { 0, 0, -9 }, { 0.12f, 0.12f, 0.12f }, { 1, 1, 1 }, 0, 2);
+    const Picture p = s->draw(frames);
+    double xx = 0, xy = 0, yy = 0;
+    for (int py = -REACH; py < REACH; ++py)
+        for (int px = -REACH; px < REACH; ++px) {
+            const double light = light_of(p.at(WIDTH / 2 + px, HEIGHT / 2 + py).r), x = px + 0.5, y = py + 0.5;
+            xx += light * x * x; xy += light * x * y; yy += light * y * y;
+        }
+    const double middle = (xx + yy) / 2, off = std::hypot((xx - yy) / 2, xy);
+    return std::sqrt((middle - off) / (middle + off));
+}
+
+void check_round(Stage *s) {
+    std::printf("[4] few spots of the lens\n");
+    for (const char *stop : { "0.1", "0.3" }) {
+        s->effects(std::string("depth_of_field=on focus_distance=3 fstop=") + stop);
+        for (const uint32_t frames : { 3u, 4u, 6u, 8u }) {
+            const double round = roundness(s, frames);
+            CHECK(round > 0.93, "f/%s: a lamp of %u frames is round by %.2f", stop, frames, round);
+        }
+    }
+}
+
 void check_order(Stage *s) {
-    std::printf("[4] on their way out\n");
+    std::printf("[5] on their way out\n");
     s->things.clear();
     s->effects("");
     std::vector<uint8_t> px((size_t)WIDTH * HEIGHT * 4);
@@ -148,7 +176,7 @@ int largest_step(bool fine_light) {
 }
 
 void check_fine_light() {
-    std::printf("[5] fine light\n");
+    std::printf("[6] fine light\n");
     const int fine = largest_step(true), usual = largest_step(false);
     CHECK(fine == 1, "a step of %d", fine);
     CHECK(usual > 1, "the usual light has none either: %d", usual);
@@ -162,6 +190,7 @@ int main() {
     check_rest(&s);
     check_light(&s);
     check_lens(&s);
+    check_round(&s);
     check_order(&s);
     dai_render_destroy(s.r);
     check_fine_light();
