@@ -11,6 +11,7 @@ namespace {
 
 const float EYES_UP_THE_HEAD = 0.2f;            // without eye joints: part of the head above its joint
 const float PLACE_SIZE = 0.3f;                  // of a node that shows nothing
+const float LEAST_HEAD = 0.12f;                 // part of the body, for one that lies: its top is no longer above
 
 void body_of(dai_node node, Subject *s) {
     daigame::NodeBox box;
@@ -74,7 +75,7 @@ bool find_subject(const std::string &name, Subject *out, std::string *error) {
     dai_vec3 head{};
     s.person = daigame::joint_position(s.node, "head", &head);
     if (s.person) {
-        s.head = std::max(0.05f, s.base.y + s.height - head.y);
+        s.head = std::max(LEAST_HEAD * std::max(s.height, s.width), s.base.y + s.height - head.y);
         s.eyes = eyes_of(s.node, head, s.head);
     }
     if (dot_at != std::string::npos) {

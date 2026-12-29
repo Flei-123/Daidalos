@@ -30,7 +30,7 @@ void plan_lamps(const LightSpec &spec, const Subject &s, dai_vec3 camera, const 
     const LightStyle &style = light_styles()[(size_t)spec.style];
     const float ratio = spec.ratio.value_or(style.ratio);
     const float to_camera = heading_of(camera - s.eyes), side = key_side(spec, s, camera);
-    const float scale = s.person || s.joint ? s.height / USUAL_PERSON : std::max(s.height, s.width) / USUAL_PERSON;
+    const float scale = std::max(s.height, s.width) / USUAL_PERSON;
     for (const LampRule &rule : style.lamps) {
         const float yaw = to_camera + rule.azimuth * side, up = radians(rule.elevation);
         const dai_vec3 way = heading(yaw) * std::cos(up) + dai_vec3{ 0, std::sin(up), 0 };

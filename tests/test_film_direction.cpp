@@ -180,10 +180,34 @@ void test_moves() {
     CHECK(near(camera_at(s, f, 2, 4, gone).eye.x - s.eye.x, 1), "tracking goes with the subject");
 }
 
+// Somebody asleep on the ground, the head at x = -0.8.
+void test_who_lies_is_shown_too() {
+    Subject lying = person("Anna", 0, 0);
+    lying.eyes = { -0.8f, 0.2f, 0 };
+    lying.height = 0.4f;
+    lying.width = 1.75f;
+    lying.points = { lying.eyes, { 0, 0.2f, 0 }, { 0.8f, 0.2f, 0 } };
+    Frame f;
+    f.angle = 0.0f;
+    f.size = Size::FULL;
+    const Setup whole = solve_frame(f, { lying }, nullptr, 16.0f / 9, open_ground());
+    for (const dai_vec3 &p : lying.points) {
+        float x = 0, y = 0;
+        project(whole, p, &x, &y);
+        CHECK(std::fabs(x) < 0.95f && std::fabs(y) < 0.95f, "a full shot has all of a lying one: %g %g", x, y);
+    }
+    f.size = Size::CLOSE;
+    const Setup close = solve_frame(f, { lying }, nullptr, 16.0f / 9, open_ground());
+    float x = 0, y = 0;
+    project(close, lying.eyes, &x, &y);
+    CHECK(near(y, 1.0f / 3, 0.04f) && std::fabs(x) < 0.5f, "a close one the face: %g %g", x, y);
+}
+
 }  // namespace
 
 int main() {
     test_size_and_place();
+    test_who_lies_is_shown_too();
     test_every_size_fits_portrait_and_wide();
     test_wall_moves_the_camera();
     test_only_what_the_picture_shows_has_to_be_seen();

@@ -108,7 +108,9 @@ bool node_box(dai_node node, NodeBox *out) {
         const auto model = g.models.find("assets/" + asset.substr(0, asset.find('#')));
         if (model == g.models.end()) return false;
         const dai_model_info info = dai_model_get_info(model->second);
-        const dai_vec3 lo = info.bounds_min, hi = info.bounds_max;
+        dai_vec3 lo = info.bounds_min, hi = info.bounds_max;
+        const auto posed = g.poses.find(node);
+        if (posed != g.poses.end()) dai_model_pose_bounds(model->second, posed->second.clip, posed->second.seconds, &lo, &hi);
         middle = dai_vec3{ (lo.x + hi.x) * 0.5f * scale.x, (lo.y + hi.y) * 0.5f * scale.y, (lo.z + hi.z) * 0.5f * scale.z };
         half = dai_vec3{ (hi.x - lo.x) * 0.5f * scale.x, (hi.y - lo.y) * 0.5f * scale.y, (hi.z - lo.z) * 0.5f * scale.z };
     } else if (record.blockout) {

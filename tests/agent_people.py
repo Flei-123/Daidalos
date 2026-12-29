@@ -5,6 +5,7 @@ import os
 PERSON = {"name": "extra",
           "human": {"age": 44, "gender": "male", "seed": 3, "hair": "short02", "beard": "full",
                     "clothes": ["overall_orange", "boots"]},
+          "clips": [{"name": "stand", "motion": "idle_neutral"}],
           "bake": {"size": 256, "ao_rays": 0}}
 
 
@@ -42,15 +43,22 @@ def face_in_a_scene(dai, check, out_dir, recipe, png_samples):
     return project
 
 
-# Placed by hand, a table in front of the legs: the face alone, then all of the body but the head.
+# Placed by hand, a table in front of the legs: the face alone past somebody whose arms hang down, the same
+# with these arms spread as they were modelled, then all of the body but the head.
 HAND_SET = """size 160x90
 fps 10
 scene scenes/main.daidalos
 shot face 0 0.5 subject=Extra
+  Other.anim stand
   cam.eye 0,1.68,1.2
   cam.target 0,1.64,0
   cam.lens 85
-shot headless 0.5 1 subject=Extra
+shot arms 0.5 1 subject=Extra
+  cam.eye 0,1.68,1.2
+  cam.target 0,1.64,0
+  cam.lens 85
+shot headless 1 1.5 subject=Extra
+  Other.anim stand
   cam.eye 0,0.9,3.2
   cam.target 0,0.7,0
   cam.lens 50
@@ -59,11 +67,13 @@ shot headless 0.5 1 subject=Extra
 
 def hand_set_shots(dai, check, project):
     dai.ok("scene.add", project=project, name="Table", size=[1.6, 1.0, 0.4], position=[0, 0.5, 0.5])
+    dai.ok("scene.add", project=project, name="Other", position=[0.48, 0, 0.6], motion="static", props={"node.asset": "extra.glb"})
     with open(os.path.join(project, "hand_set.film"), "w") as f:
         f.write(HAND_SET)
     found = dai.ok("film.check", project=project, film="hand_set.film", every=0, size=160)["findings"]
-    kinds = {shot: {f["kind"] for f in found if f["shot"] == shot} for shot in ("face", "headless")}
+    kinds = {shot: {f["kind"] for f in found if f["shot"] == shot} for shot in ("face", "arms", "headless")}
     check(not kinds["face"] & {"subject", "headroom", "hidden", "small"}, "a close shot of a face is no fault: %s" % found)
+    check("hidden" in kinds["arms"], "arms before the face are told: %s" % found)
     check("headroom" in kinds["headless"], "a body without its head is told: %s" % found)
 
 

@@ -3,6 +3,7 @@
 #include "dai_gltf_morphs.hpp"
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
+#include "dai_gltf_reach.hpp"
 
 // ---------------------------------------------------------------- model
 
@@ -104,6 +105,7 @@ struct dai_model {
     std::vector<Animation> anims;
     std::vector<std::string> shapes;        // what its faces can be pushed into
     std::vector<M4> world;                  // scratch, one per raw node
+    std::vector<daigltf::Reach> reach;      // one per joint matrix
     dai_model_info info{};
 };
 
@@ -115,6 +117,7 @@ struct Prim {
     std::string  surface;               // name of the material
     uint32_t     tris, verts;
     float        lo[3], hi[3];   // local AABB, for real bounds
+    std::vector<daigltf::Reach> reach;  // of the joints of its skin
     daigltf::UvAxes uv;
 };
 
@@ -126,6 +129,7 @@ void measure(const Geometry &g, Prim &out) {
     }
     out.tris = (uint32_t)(g.indices.size() / 3);
     out.verts = (uint32_t)g.vertices.size();
+    out.reach = daigltf::reach_of(g.vertices);
     out.uv = daigltf::uv_axes(g.vertices.data(), g.indices.data(), g.indices.size());
 }
 
@@ -407,6 +411,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             model->skins.push_back(std::move(s));
         }
         model->info.joints = offset;
+        model->reach.resize(offset);
     }
 
     // ---- animations
@@ -465,6 +470,13 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
         float *bmin, *bmax;
         std::vector<char> &visited;
 
+        void add_reach(const Prim &p, int skin) {
+            if (skin < 0 || (size_t)skin >= model->skins.size()) return;
+            const Skin &worn = model->skins[(size_t)skin];
+            const size_t joints = std::min(p.reach.size(), worn.joints.size());
+            for (size_t j = 0; j < joints; ++j) model->reach[worn.offset + j].take_in(p.reach[j]);
+        }
+
         // parent_draw: the piece a child should point at, -1 at the root.
         // parent_world: that piece's world matrix, needed to turn a flattened
         // world transform back into a local one.
@@ -510,6 +522,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                     model->node_of_draw.push_back(index);
                     model->skin_of_draw.push_back(n->int_at("skin", -1));
                     model->surface_of_draw.push_back(p.surface);
+                    add_reach(p, model->skin_of_draw.back());
                     // real bounds: transform the mesh AABB corners, not the pivot.
                     // A pivot based box says a 4 m limb is 1 m tall, and every
                     // camera that frames the model then sits inside it.
@@ -977,6 +990,17 @@ int dai_model_node_position(dai_model *m, const char *name, int animation, float
         return 1;
     }
     return 0;
+}
+
+int dai_model_pose_bounds(dai_model *m, int animation, float time, dai_vec3 *lo, dai_vec3 *hi) {
+    if (!m || m->reach.empty()) return 0;
+    std::vector<float> joints(m->reach.size() * 16);
+    dai_model_pose(m, animation, time, joints.data(), (uint32_t)m->reach.size());
+    const daigltf::Reach box = daigltf::posed(m->reach, joints.data());
+    if (box.empty()) return 0;
+    if (lo) *lo = { box.lo[0], box.lo[1], box.lo[2] };
+    if (hi) *hi = { box.hi[0], box.hi[1], box.hi[2] };
+    return 1;
 }
 
 uint32_t dai_model_shape_count(const dai_model *m) { return m ? (uint32_t)m->shapes.size() : 0; }

@@ -76,7 +76,7 @@ struct NodeBox {
     dai_quat rotation{ 0, 0, 0, 1 };
     dai_vec3 half{};
 };
-// The box around what a node shows. false for one that shows nothing.
+// The box around what a node shows, a posed model in its pose. false for one that shows nothing.
 bool node_box(dai_node node, NodeBox *out);
 
 }  // namespace daigame

@@ -17,14 +17,17 @@ const float TWO_SHOT_AIR = 1.25f;       // picture height over the span of two w
 const float DUTCH_ROLL = 12.0f;
 const float HIGH_ELEVATION = 28.0f, TOP_ELEVATION = 80.0f;
 
+// The picture height that has room for all of it: somebody may lie.
+float whole_of(const Subject &s, float aspect) { return std::max(s.height, s.width / aspect); }
+
 float visible_height(const Frame &f, const Subject &s, float aspect) {
     const SizeRule &rule = rule_of(f.size);
-    if (s.person || s.joint) return std::max(rule.person * s.height, rule.heads * s.head);
-    return rule.thing * std::max(s.height, s.width / aspect);
+    if (!s.person && !s.joint) return rule.thing * whole_of(s, aspect);
+    return std::max(rule.person * (f.size <= Size::FULL ? whole_of(s, aspect) : s.height), rule.heads * s.head);
 }
 
 // The whole figure sits in the middle; a closer one hangs by its eyes on the upper third.
-void place_vertically(const Frame &f, const Subject &s, Composition *c) {
+void place_vertically(const Frame &f, const Subject &s, float aspect, Composition *c) {
     c->aim = s.eyes;
     if (s.joint) return;
     if (!s.person) {
@@ -32,7 +35,7 @@ void place_vertically(const Frame &f, const Subject &s, Composition *c) {
         c->aim_y = f.size <= Size::WIDE ? -0.15f : 0.0f;
         return;
     }
-    if (c->picture < s.height) {
+    if (c->picture < whole_of(s, aspect)) {
         c->aim_y = f.size == Size::DETAIL ? 0.0f : UPPER_THIRD;
         return;
     }
@@ -45,8 +48,8 @@ void two_subjects(const Frame &f, const Subject &a, const Subject &b, float aspe
     const float apart = std::hypot(between.x, between.z);
     c->picture = std::max(c->picture, (apart + TWO_SHOT_MARGIN) / aspect);
     Composition other = *c;
-    place_vertically(f, b, &other);
-    place_vertically(f, a, c);
+    place_vertically(f, b, aspect, &other);
+    place_vertically(f, a, aspect, c);
     c->aim = (c->aim + other.aim) * 0.5f;
     if (f.size <= Size::FULL) {
         // the taller head and the lower feet both belong into the picture
@@ -92,7 +95,7 @@ Composition compose(const Frame &f, const std::vector<Subject> &subjects, const 
     if (subjects.size() > 1) {
         two_subjects(f, first, subjects[1], aspect, &c);
     } else {
-        place_vertically(f, first, &c);
+        place_vertically(f, first, aspect, &c);
         if (partner) c.yaw = yaw_toward(first, *partner, f);
     }
     place_height(f, first, &c);

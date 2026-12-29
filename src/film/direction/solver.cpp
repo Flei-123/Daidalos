@@ -16,6 +16,7 @@ namespace {
 const float ENOUGH_SEEN = 0.85f;
 const float WIDEST_LENS = 18.0f;
 const float THIRD = 0.17f;              // off the middle, towards a third
+const float EDGE_AIR = 0.05f;           // of the picture, beside a whole subject
 const float SIDEWAYS = 0.25f;           // gaze below this counts as looking at the camera
 // Tried in this order: what was asked, then ever further from it.
 const float TURNS[] = { 0, 15, -15, 30, -30, 45, -45, 65, -65, 90, -90, 120, -120, 150, -150, 180 };
@@ -124,6 +125,12 @@ float gaze_of(const Subject &s, const Subject *partner, dai_vec3 eye, float leas
     return std::fabs(across) < least ? 0.0f : across > 0 ? 1.0f : -1.0f;
 }
 
+// How far off the middle: a wide subject shown whole must not lose a side to the third.
+float third_for(const Frame &f, const Subject &s, float across) {
+    if (f.size > Size::FULL) return THIRD;
+    return std::clamp(0.5f - EDGE_AIR - s.width / 2 / across, 0.0f, THIRD);
+}
+
 // How far to the side the camera has to start so that something hides the subject.
 float hiding_shift(const Setup &s, const Subject &subject, const Obstacles &obstacles) {
     const dai_vec3 right = right_of(s.look - s.eye);
@@ -174,7 +181,7 @@ Setup solve_frame(const Frame &f, const std::vector<Subject> &subjects, const Su
     s.aspect = aspect;
     s.distance = length(k.eye - c.aim);
     s.gaze = subjects.size() > 1 ? 0 : gaze_of(subjects[0], partner, k.eye, over ? 0.0f : SIDEWAYS);
-    s.at = f.at.value_or(0.5f - THIRD * s.gaze);
+    s.at = f.at.value_or(0.5f - third_for(f, subjects[0], c.picture * aspect) * s.gaze);
     s.look = look_for(k.eye, c.aim, k.lens, aspect, 2 * s.at - 1, c.aim_y);
     if (!k.good())
         s.blocked = "no free view: " + (k.held.empty() ? k.hidden_by + " hides the subject" : "the camera is in " + k.held);
