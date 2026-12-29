@@ -169,6 +169,11 @@ struct ScreenFace {
     float radius = 0;
     dai_vec3 front{};                   // 0 = seen from all sides
 };
+// The glass of a mirror, as who stands in front of it sees it (mirrors.cpp).
+struct MirrorPane {
+    dai_vec3 middle{}, right{}, up{}, front{};      // front 0 = the node is no model
+    float half_width = 0, half_height = 0;
+};
 struct WornScreen {
     std::string key;                    // what it was made of
     dai_node node = DAI_INVALID_NODE;
@@ -177,6 +182,8 @@ struct WornScreen {
     dai_material material = 0;
     dai_texture display = 0;
     ScreenFace face;
+    MirrorPane pane;
+    std::vector<dai_mesh> glass;        // of a mirror, made for it
     long long shown = -1;               // the picture it shows, counted from the start of the run
 };
 

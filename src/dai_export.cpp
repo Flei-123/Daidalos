@@ -62,11 +62,15 @@ std::string trim_sep(const char *s) {
     return t;
 }
 
+// A folder with this file in it is for making the game, not for playing it.
+const char *const KEPT_BACK = ".noexport";
+
 // Every regular file under <root>/<rel>, as paths relative to <root>. Sorted,
 // so two exports of the same project produce byte identical archives - which
 // is what makes "did anything actually change" answerable with a checksum.
 void collect(const std::string &root, const std::string &rel, std::vector<std::string> &out) {
     std::string here = rel.empty() ? root : root + "/" + rel;
+    if (is_file(here + "/" + KEPT_BACK)) return;
     DIR *d = opendir(here.c_str());
     if (!d) return;
     std::vector<std::string> names;

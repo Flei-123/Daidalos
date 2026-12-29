@@ -40,7 +40,8 @@ R"JS(
     kit.forward = function (yaw, pitch) {
         return [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
     };
-    kit.turn = function (n, yaw, pitch) {
+    kit.turn = function (n, yaw, pitch) {       // pitch 0 when left out
+        pitch = pitch || 0;
         var cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2);
         var cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
         node.setRot(+n, cy * sp, sy * cp, -sy * sp, cy * cp);

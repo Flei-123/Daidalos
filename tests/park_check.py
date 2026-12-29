@@ -6,9 +6,11 @@ import glob
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 import test_agent
 from test_agent import DAI, ROOT, check
@@ -16,6 +18,7 @@ from test_agent import DAI, ROOT, check
 BUILD = os.path.join(ROOT, "examples", "whistle_peak", "build_film.py")
 LONGEST = 22000                         # ticks; the bot needs about six minutes of play
 SEEDS = (1, 2, 3)
+AT_ONCE = 4                             # engines playing side by side
 DECISIONS = {"Microphone": "the park opens", "Parade": "the park sleeps"}     # who gets the whistle: what follows
 TONGUES = 0.05                          # metres a snow_drift's tongues are high; sunk deeper, the ruled edge of the way shows
 KEY_THINGS = {"scenes/park.daidalos": ["BoothKey", "Whistle", "Poster"], "scenes/theatre.daidalos": ["Fuse"]}
@@ -76,35 +79,52 @@ def rides_turn(dai, project):
         f.write(whole)
 
 
-def play(dai, project, **args):
-    found = dai.ok("playtest", project=project, styles=["goal"], ticks=LONGEST, **args)
-    return found["runs"][0], found["findings"]
+class Attempt:
+    """One time through the chapter, in a copy of the game of its own, so that several run side by side."""
+
+    def __init__(self, change, verdict, **args):
+        self.change, self.verdict, self.args = change, verdict, args
+
+    def play(self, original):
+        with tempfile.TemporaryDirectory() as folder:
+            project = os.path.join(folder, "Park")
+            shutil.copytree(original, project)
+            dai = test_agent.Dai()
+            self.change(dai, project)
+            found = dai.ok("playtest", project=project, styles=["goal"], ticks=LONGEST, **self.args)
+            dai.close()
+        return found["runs"][0], found["findings"]
 
 
-def plays_to_the_end(dai, project):
-    for seed in SEEDS:
-        run, findings = play(dai, project, seed=seed)
-        check(run["outcome"] == "won" and run["reason"] == DECISIONS["Microphone"] and findings == [],
-              "seed %d: %s %s" % (seed, run, findings))
+def reaches(decision):
+    """The end that follows from who gets the whistle, without anything the bot has to say about the way there."""
+    def verdict(run, findings):
+        check(run["outcome"] == "won" and run["reason"] == DECISIONS[decision] and findings == [], "%s: %s %s" % (decision, run, findings))
+    return verdict
 
 
 def decides_otherwise(dai, project):
     dai.ok("scene.set", project=project, scene="scenes/station.daidalos", node="Chapter", script="chapter.js{decision=Parade}")
-    run, findings = play(dai, project)
-    check(run["outcome"] == "won" and run["reason"] == DECISIONS["Parade"] and findings == [], "%s %s" % (run, findings))
 
 
-def misses(dai, project, scene, name):
-    """Without this thing nobody gets to the end. The scene is put back afterwards."""
-    path = os.path.join(project, scene)
-    with open(path) as f:
-        whole = f.read()
-    dai.ok("scene.remove", project=project, scene=scene, node=name)
-    run, findings = play(dai, project)
-    kinds = [finding["kind"] for finding in findings]
-    check(run["outcome"] != "won" and "unreachable" in kinds, "without %s: %s %s" % (name, run, findings))
-    with open(path, "w") as f:
-        f.write(whole)
+def without(scene, name):
+    """Without this thing nobody gets to the end."""
+    def change(dai, project):
+        dai.ok("scene.remove", project=project, scene=scene, node=name)
+
+    def verdict(run, findings):
+        kinds = [finding["kind"] for finding in findings]
+        check(run["outcome"] != "won" and "unreachable" in kinds, "without %s: %s %s" % (name, run, findings))
+    return Attempt(change, verdict)
+
+
+def plays(project):
+    attempts = [Attempt(lambda dai, project: None, reaches("Microphone"), seed=seed) for seed in SEEDS]
+    attempts += [without(scene, name) for scene, names in KEY_THINGS.items() for name in names]
+    attempts.append(Attempt(decides_otherwise, reaches("Parade")))
+    with ThreadPoolExecutor(AT_ONCE) as pool:
+        for attempt, result in zip(attempts, pool.map(lambda attempt: attempt.play(project), attempts)):
+            attempt.verdict(*result)
 
 
 def lake_keeps_off_the_path():
@@ -147,12 +167,8 @@ def main():
         dai = test_agent.Dai()
         film_holds_together(dai, project)
         rides_turn(dai, project)
-        plays_to_the_end(dai, project)
-        for scene, names in KEY_THINGS.items():
-            for name in names:
-                misses(dai, project, scene, name)
-        decides_otherwise(dai, project)
         dai.close()
+        plays(project)
     print("%d passed, %d failed" % (test_agent.passed, test_agent.failed))
     return 1 if test_agent.failed else 0
 

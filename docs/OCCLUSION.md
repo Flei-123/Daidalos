@@ -11,8 +11,8 @@ default; code in `src/cull/` and `src/rhi_vulkan_occlusion.cpp`.
   lines high, only where they cover a pixel completely; an instance is left out
   if every pixel its bounding box touches has something nearer. No frame of
   delay: nothing pops in, however fast the camera turns.
-- **Not culled:** shadows, the water's mirror, reflection probes, screens with
-  a second view (all are culled off while one is drawn), orthographic cameras.
+- **Not culled:** shadows, the water's mirror, reflection probes, screens and mirrors
+  (their pictures are drawn whole), orthographic cameras.
 - **Off and counters:** `occlusion=false` on `perf` and `shot`;
   `perf` reports `drawn`, `hidden`, `draw_calls`.
 

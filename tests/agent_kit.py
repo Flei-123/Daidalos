@@ -75,6 +75,13 @@ def chase_and_hit(dai, check, project):
     check(len(sounds) == 1, "kit.hit asks for its sound once: %s" % sounds)
 
 
+def turning(dai, check, project):
+    dai.ok("sim.start", project=project)
+    dai.ok("script.eval", code="kit.turn(scene.find('Wolf'), Math.PI)")
+    wolf, muzzle = where(dai, "Wolf"), where(dai, "Muzzle")
+    check(abs(muzzle[2] - wolf[2] - 0.7) < 0.05, "kit.turn without a pitch turns round what hangs below: %s" % muzzle)
+
+
 def feel_picture(dai, check, project, out_dir):
     pictures = []
     for switch in ("on", "off"):
@@ -98,5 +105,6 @@ def kit_checks(dai, check, out_dir):
     flight(dai, check, project)
     walking_and_camera(dai, check, project)
     chase_and_hit(dai, check, project)
+    turning(dai, check, project)
     feel_picture(dai, check, project, out_dir)
     dai.ok("sim.stop")

@@ -434,7 +434,9 @@ DAI_API uint32_t dai_render_max_joints(dai_renderer *r);
 typedef enum dai_render_flags {
     DAI_RI_NO_SHADOW   = 1 << 0,   /* does not cast a shadow                 */
     DAI_RI_CHECKER     = 1 << 1,   /* checkerboard pattern in world XZ       */
-    DAI_RI_WIREFRAME   = 1 << 2    /* reserved                               */
+    DAI_RI_WIREFRAME   = 1 << 2,   /* reserved                               */
+    DAI_RI_UNSEEN      = 1 << 3    /* the camera of the frame does not see it: mirrors, side
+                                    * views, rays and shadows do             */
 } dai_render_flags;
 
 /* Convenience: fills in the sane defaults (scale 1, identity rotation,
@@ -907,7 +909,7 @@ typedef struct dai_side_view {
     dai_vec3 background;        /* as it is displayed, 0..1                      */
     dai_vec3 eye, target, up;
     float    fov, nearest, farthest;
-    float    shift;             /* up, as dai_render_lens_shift                  */
+    float    shift, shift_right; /* as dai_render_lens_shift, `shift` is up       */
     uint32_t number;            /* the same for the same camera in every frame:
                                  * the shadows it sees can then be kept          */
 } dai_side_view;

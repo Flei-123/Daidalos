@@ -307,10 +307,10 @@ static void dai_blockout_host_sync(const dai_ext_host *h) {
          * The document's own mesh field stays 0xFFFFFFFF, which is what makes
          * dai_doc_sync's own set_render leave this mesh alone. */
         if (b.has_mesh && (b.entity != e)) {
-            dai_scene_set_render(h->scene, e, b.mesh, r.roughness, r.emissive, r.render_flags);
+            dai_scene_set_render(h->scene, e, b.mesh, r.roughness, r.emissive, dai_node_render_flags(&r));
             b.entity = e;
         } else if (b.has_mesh) {
-            dai_scene_set_render(h->scene, e, b.mesh, r.roughness, r.emissive, r.render_flags);
+            dai_scene_set_render(h->scene, e, b.mesh, r.roughness, r.emissive, dai_node_render_flags(&r));
         }
         dai_scene_set_visible(h->scene, e, !(r.hidden || r.disabled));
     }

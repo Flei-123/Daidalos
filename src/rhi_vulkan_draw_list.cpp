@@ -16,10 +16,12 @@ std::vector<uint32_t> visible_instances(dai_renderer *r, const dai_render_instan
     const Frustum frustum(vk_camera_viewproj(r, vk_view_aspect(r)));
     std::vector<uint32_t> visible;
     visible.reserve(count);
-    for (uint32_t i = 0; i < count; ++i)
+    for (uint32_t i = 0; i < count; ++i) {
+        if ((inst[i].flags & DAI_RI_UNSEEN) && !r->side_view) continue;
         // a second view looks elsewhere, so it needs the whole list
         if (!r->culling || r->view2_active || frustum.holds_sphere(inst[i].position, vk_instance_radius(r, inst[i])))
             visible.push_back(i);
+    }
     r->last_culled = count - (uint32_t)visible.size();
     vk_hide_occluded(r, inst, &visible);
     r->last_visible = (uint32_t)visible.size();

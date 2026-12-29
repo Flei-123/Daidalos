@@ -38,13 +38,21 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     float mid = (n + f) * 0.5f;
     float centre_d = mid + (rf * rf - rn * rn) / (4.0f * fmaxf(mid - n, 1e-3f));
     if (centre_d < n) centre_d = mid;
+    // a shifted lens looks past its own axis: the slice slides aside with depth
+    float right[3], up[3], along[3];
+    v_cross(fwd, r->up, right); v_norm(right);
+    v_cross(right, fwd, up);
+    const float aside[2] = { r->lens_shift[0] * t * aspect, r->lens_shift[1] * t };
+    for (int i = 0; i < 3; ++i) along[i] = fwd[i] + right[i] * aside[0] + up[i] * aside[1];
+    const float slant = sqrtf(aside[0] * aside[0] + aside[1] * aside[1]);
+    if (slant > 0.0f) radius = fmaxf(radius, sqrtf(1.0f + slant * slant) * fmaxf(f - centre_d, centre_d - n) + rf);
     radius = fmaxf(radius, 1.0f);
     *half = radius;
 
     float ctr[3], lp[3], lup[3] = { 0, 1, 0 };
     if (fabsf(r->sun_dir[1]) > 0.98f) { lup[1] = 0; lup[2] = 1; }
     for (int i = 0; i < 3; ++i) {
-        ctr[i] = r->eye[i] + fwd[i] * centre_d;
+        ctr[i] = r->eye[i] + along[i] * centre_d;
         lp[i] = ctr[i] + r->sun_dir[i] * radius * 2.5f;
     }
     Mat4 view = mat_look_at(lp, ctr, lup);

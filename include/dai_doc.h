@@ -327,6 +327,8 @@ typedef struct dai_node_desc {
     float    emissive;
     uint32_t render_flags;      /* dai_render_flags                             */
     int      bake;              /* dai_bake: its part in baked light            */
+    int      unseen_by_player;  /* mirrors, screens, water and lamps see it, the
+                                   player's camera does not: a body in first person */
     int      hidden;            /* the RENDERER is off: the object still
                                    exists, still collides, still runs its
                                    scripts. This is Unity's MeshRenderer
@@ -626,6 +628,8 @@ typedef struct dai_node_desc {
      * the Text and Image components of the nodes below it. */
     int      screen;
     char     screen_material[64];   /* of the model, empty = all of it           */
+    int      screen_mirror;         /* 1 = a flat mirror: source, width, fps, tube
+                                       and UI do not count                      */
     char     screen_source[64];     /* a node: what a camera sees, or the thing
                                        itself; empty = `background`              */
     int      screen_width;          /* pixels of the picture                     */
@@ -685,6 +689,11 @@ typedef struct dai_node_desc {
 /* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */
 static inline int dai_node_is_land(const dai_node_desc *r) {
     return r->terrain || r->water || r->scatter || r->sky || r->air || r->storm;
+}
+
+/* What its instances carry. */
+static inline uint32_t dai_node_render_flags(const dai_node_desc *r) {
+    return r->render_flags | (r->unseen_by_player ? (uint32_t)DAI_RI_UNSEEN : 0u);
 }
 
 /* What `blockout` holds. The numbers are the file format, so they never move -

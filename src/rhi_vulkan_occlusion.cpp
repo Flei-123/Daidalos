@@ -78,8 +78,11 @@ daicull::Box bounds_of(const dai_renderer *r, const dai_render_instance &in) {
 
 void vk_hide_occluded(dai_renderer *r, const dai_render_instance *inst, std::vector<uint32_t> *visible) {
     r->last_hidden = 0;
-    // a second view looks elsewhere, and without perspective nothing is behind a near thing in this sense
-    if (!r->occlusion || !r->culling || r->view2_active || r->ortho_size > 0.0f) return;
+    // a second view looks elsewhere, and without perspective nothing is behind a near thing in this sense.
+    // A side view may be a mirror, whose eye is behind the wall it hangs on. A
+    // probe takes six small faces at once, where the culling costs more than it saves.
+    if (!r->occlusion || !r->culling || r->view2_active || r->side_view || r->ortho_size > 0.0f ||
+        vk_reflection_probes_capturing(r)) return;
     const float aspect = vk_view_aspect(r);
     const Mat4 viewproj = vk_camera_viewproj(r, aspect);
     const dai_vec3 eye{ r->eye[0], r->eye[1], r->eye[2] };
