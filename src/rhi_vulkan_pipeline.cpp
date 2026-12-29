@@ -1,5 +1,7 @@
 #include "rhi_vulkan_pipeline.hpp"
 
+#include <chrono>
+
 #include <string>
 
 namespace {
@@ -116,7 +118,10 @@ static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t p
     spec.depth_write |= (pass & spec.depth_write_with) != 0;
     if (!spec.resolved) spec.samples = r->samples;
     VkPipeline made = VK_NULL_HANDLE;
-    if (!vk_build_pipeline(r, spec, &made)) return VK_NULL_HANDLE;
+    const auto start = std::chrono::high_resolution_clock::now();
+    const bool built = vk_build_pipeline(r, spec, &made);
+    r->pipeline_ms += std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - start).count();
+    if (!built) return VK_NULL_HANDLE;
     return pipe->variants[key] = made;
 }
 
@@ -145,3 +150,5 @@ void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe) {
     delete *pipe;
     *pipe = nullptr;
 }
+
+double dai_render_pipeline_ms(const dai_renderer *r) { return r ? r->pipeline_ms : 0; }

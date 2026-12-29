@@ -30,6 +30,7 @@ Json phase_averages(int ticks) {
     out.set("physics", t.physics / ticks).set("scripts", t.scripts / ticks)
        .set("sync", t.sync / ticks).set("materials", t.materials / ticks)
        .set("lights", t.lights / ticks).set("render", t.render / ticks)
+       .set("reflections", t.reflections / ticks).set("draw", t.draw / ticks)
        .set("ui_layout", t.ui / ticks).set("ui_paint", t.ui_paint / ticks);
     return out;
 }
@@ -54,6 +55,7 @@ Result perf(const Args &args) {
     result = probe.load_budget(session().ref);
     if (!result.ok) return result;
     daigame::phase_times() = daigame::PhaseTimes();
+    const double built_before = render ? dai_render_pipeline_ms(daigame::renderer()) : 0;
     double total = 0, worst = 0;
     std::vector<double> times;
     for (int i = 0; i < ticks; ++i) {
@@ -80,6 +82,7 @@ Result perf(const Args &args) {
     if (render) {
         dai_renderer *r = daigame::renderer();
         probe.describe(out);
+        out.set("pipeline_build_ms", dai_render_pipeline_ms(r) - built_before);
         out.set("screen_pictures", (double)daigame::phase_times().screen_pictures);
         out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
            .set("device", dai_render_device_name(r))

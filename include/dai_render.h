@@ -170,6 +170,9 @@ DAI_API dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
 /* GPU memory of all textures, mips included. */
 DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
+/* Milliseconds spent so far building pipelines in the middle of drawing: each is
+ * a hitch the first time a game shows something new. */
+DAI_API double      dai_render_pipeline_ms(const dai_renderer *r);
 /* Surface maps loaded from now on are compressed (the default) or not. Returns
  * whether they are: 0 on a GPU without block compression, whatever was asked. */
 DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);

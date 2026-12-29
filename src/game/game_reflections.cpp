@@ -53,11 +53,24 @@ bool stands_still(const dai_node_desc &node) {
     return !driven && !node.script[0];
 }
 
-void apply_reflections() {
+namespace {
+
+// Everything that stands still, as the pictures are to show it.
+uint32_t standing_instances(const std::vector<dai_node> &nodes, std::vector<dai_render_instance> *out) {
     State &g = state();
-    const bool fresh = g.reflections.scene != g.scene_path;
-    // a part's light is merged and then goes to the GPU: its probes wait until that is done
-    if (!fresh && (!g.reflections.boxes_changed || g.baked.merging.valid() || g.baked.just_put_on)) return;
+    out->resize(g.instances.size());
+    const std::vector<dai_entity> hidden = hide_what_moves(nodes);
+    const uint32_t n = dai_scene_instances(g.scene, out->data(), (uint32_t)out->size(), 1.0f);
+    for (dai_entity e : hidden) dai_scene_set_visible(g.scene, e, 1);
+    return n;
+}
+
+void report(dai_result result) {
+    if (result != DAI_OK) log("reflections: %s", dai_render_last_error(state().renderer));
+}
+
+void take_boxes(bool fresh) {
+    State &g = state();
     g.reflections.scene = g.scene_path;
     g.reflections.boxes_changed = false;
     const std::vector<dai_node> nodes = all_nodes(g.doc);
@@ -66,13 +79,29 @@ void apply_reflections() {
         log("reflections: %zu boxes, only the first %d count", probes.size(), DAI_MAX_REFLECTION_PROBES);
         probes.resize(DAI_MAX_REFLECTION_PROBES);
     }
-    std::vector<dai_render_instance> standing(g.instances.size());
-    const std::vector<dai_entity> hidden = hide_what_moves(nodes);
-    const uint32_t n = dai_scene_instances(g.scene, standing.data(), (uint32_t)standing.size(), 1.0f);
-    for (dai_entity e : hidden) dai_scene_set_visible(g.scene, e, 1);
+    std::vector<dai_render_instance> standing;
+    const uint32_t n = standing_instances(nodes, &standing);
     const auto take = fresh ? dai_render_reflection_probes : dai_render_reflection_probes_update;
-    if (take(g.renderer, probes.data(), (uint32_t)probes.size(), standing.data(), n) != DAI_OK)
-        log("reflections: %s", dai_render_last_error(g.renderer));
+    report(take(g.renderer, probes.data(), (uint32_t)probes.size(), standing.data(), n));
+}
+
+void continue_taking() {
+    std::vector<dai_render_instance> standing;
+    const uint32_t n = standing_instances(all_nodes(state().doc), &standing);
+    report(dai_render_reflection_probes_step(state().renderer, standing.data(), n));
+}
+
+}  // namespace
+
+void apply_reflections(bool still) {
+    State &g = state();
+    const bool fresh = g.reflections.scene != g.scene_path;
+    // a part's light is merged and then goes to the GPU: its probes wait until that is done
+    if (!fresh && (g.baked.merging.valid() || g.baked.just_put_on)) return;
+    if (fresh || g.reflections.boxes_changed) take_boxes(fresh);
+    else if (dai_render_reflection_probes_pending(g.renderer)) continue_taking();
+    // a still picture is complete at once, so that a jump in a film shows what playing shows
+    while (still && dai_render_reflection_probes_pending(g.renderer)) continue_taking();
 }
 
 void release_reflections() {
