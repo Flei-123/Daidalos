@@ -159,8 +159,11 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
     s->drawn = n;
 
     uint32_t w = 0;
-    auto draw = [&](const Renderable &r, const dai_vec3 &at, const dai_quat &turned) {
+    s->drawn_entities.clear();
+    auto draw = [&](dai_entity e, const dai_vec3 &at, const dai_quat &turned) {
+        const Renderable &r = s->ents[e];
         const uint32_t made = write_pieces(r, at, turned, out + w, max - w);
+        s->drawn_entities.insert(s->drawn_entities.end(), made, e);
         for (uint32_t i = 0; i < made && !r.lit.empty(); ++i) wear_light(r, i, &out[w + i]);
         w += made;
     };
@@ -169,17 +172,19 @@ uint32_t dai_scene_instances(dai_scene *s, dai_render_instance *out, uint32_t ma
         const Renderable &r = s->ents[i];
         if (!r.alive || !r.visible || r.body != DAI_INVALID_BODY) continue;
         const Pose pose = loose_pose(s, r, s->scratch.data(), n);
-        draw(r, pose.position, pose.rotation);
+        draw((dai_entity)i, pose.position, pose.rotation);
     }
     for (uint32_t i = 0; i < n && w < max; ++i) {
         const dai_transform &t = s->scratch[i];
         auto it = s->by_body.find(t.body);
         if (it == s->by_body.end()) continue;
         const Renderable &r = s->ents[it->second];
-        if (r.alive && r.visible) draw(r, t.position, t.rotation);
+        if (r.alive && r.visible) draw(it->second, t.position, t.rotation);
     }
     return w;
 }
+
+const dai_entity *dai_scene_drawn_entities(const dai_scene *s) { return s ? s->drawn_entities.data() : nullptr; }
 
 dai_result dai_scene_drawn_pose(dai_scene *s, dai_entity e, dai_vec3 *position, dai_quat *rotation, uint32_t *group) {
     if (!s || !position || !rotation || !group) return DAI_ERR_INVALID_ARG;

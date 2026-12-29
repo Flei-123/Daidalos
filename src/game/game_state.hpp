@@ -2,6 +2,7 @@
 #ifndef DAI_GAME_STATE_HPP
 #define DAI_GAME_STATE_HPP
 
+#include "between/between_ticks.hpp"
 #include "ride/ride.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
@@ -256,6 +257,8 @@ struct State {
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
+    std::vector<float> joints;          // of the skinned ones among them, 4x4 each
+    KeptTicks ticks;
 
     std::shared_ptr<GameUi> ui;                     // game_ui.cpp
     float view_width = 0, view_height = 0;          // of the player's picture, pixels
@@ -275,6 +278,7 @@ struct State {
     dai_postfx fx{};
     bool fx_on = false;
     float flash_decay = 0.0f;
+    long grain_number = -1;             // seed_grain(); -1 = the tick
     EffectLayers effects;
 
     bool sync_changed = true;

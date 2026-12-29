@@ -6,13 +6,15 @@
 //   [2] the clear colour reaches the screen as specified, inside the world
 //       rectangle (scene target) and outside it (display target)
 //   [3] overlays are not tone mapped
-//   [4] the neutral curve keeps the hue of bright colours, and under both curves
-//       a display and the clear colour come out in their own colours
+//   [4] the neutral curve keeps the hue of bright colours, the film curve pales them
+//       to white, and under each curve a display and the clear colour come out in
+//       their own colours
 
 #include "daidalos.h"
 #include "dai_effects.h"
 #include "dai_render.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -122,6 +124,36 @@ static void check_neutral_curve(dai_renderer *r) {
     CHECK(std::fabs(green_in_blue(dim) - 0.25f) < 0.03f, "dim colours are the light as it is: %.2f", green_in_blue(dim));
 }
 
+// How far a colour is from grey: 0 = grey, 1 = pure.
+static float purity(Pixel p) {
+    const int bright = std::max(p.r, std::max(p.g, p.b)), dark = std::min(p.r, std::min(p.g, p.b));
+    return bright ? 1.0f - (float)dark / (float)bright : 0.0f;
+}
+
+static void check_film_curve(dai_renderer *r) {
+    dai_render_exposure(r, 1.0f);
+    const auto orange = [](float times) { return dai_vec3{ 1.0f * times, 0.35f * times, 0.05f * times }; };
+    use_curve(r, "aces");
+    const Pixel grey = shown_light(r, { 0.18f, 0.18f, 0.18f }), wall = shown_light(r, { 0.8f, 0.8f, 0.8f });
+    const dai_vec3 blue_lamp{ 0.0f, 2.0f, 8.0f };
+    const Pixel cyan = shown_light(r, blue_lamp);
+    use_curve(r, "film");
+    const Pixel film_grey = shown_light(r, { 0.18f, 0.18f, 0.18f }), film_wall = shown_light(r, { 0.8f, 0.8f, 0.8f });
+    CHECK(std::abs(film_grey.g - grey.g) <= 8 && std::abs(film_wall.g - wall.g) <= 8,
+          "as bright as the curve games use: grey %d, was %d; wall %d, was %d", film_grey.g, grey.g, film_wall.g, wall.g);
+    float last = 1.0f;
+    for (float times : { 0.5f, 2.0f, 8.0f, 32.0f }) {
+        const Pixel lamp = shown_light(r, orange(times));
+        CHECK(purity(lamp) < last, "an orange lamp %.1f times as bright is no paler: %d %d %d", times, lamp.r, lamp.g, lamp.b);
+        CHECK(lamp.r >= lamp.g && lamp.g >= lamp.b, "and keeps its hue: %d %d %d", lamp.r, lamp.g, lamp.b);
+        last = purity(lamp);
+    }
+    CHECK(last < 0.25f, "the brightest is nearly white: %.2f from grey", last);
+    const Pixel pale = shown_light(r, blue_lamp);
+    CHECK(cyan.r < 20 && pale.r > 180 && pale.b > pale.g, "a blue lamp pales instead of turning cyan: %d %d %d, was %d %d %d",
+          pale.r, pale.g, pale.b, cyan.r, cyan.g, cyan.b);
+}
+
 static void check_display(dai_renderer *r, const char *curve) {
     const uint8_t colors[4][3] = { { 20, 40, 60 }, { 250, 250, 250 }, { 200, 90, 40 }, { 60, 120, 230 } };
     const float WHITE = 0.9f;
@@ -167,6 +199,9 @@ int main() {
     check_clear_colour(r);
     check_display(r, "aces");
     check_display(r, "neutral");
+    check_film_curve(r);
+    check_clear_colour(r);
+    check_display(r, "film");
     dai_render_destroy(r);
     std::printf("%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

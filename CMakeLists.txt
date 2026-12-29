@@ -124,6 +124,8 @@ dai_test(test_film     tests/test_film.cpp src/film/words.cpp src/film/time_valu
                        src/film/pixels.cpp src/film/video_time.cpp src/film/display_size.cpp
                        src/film/title/parse_title.cpp)
 target_include_directories(test_film PRIVATE src/film)
+dai_test(test_between  tests/test_between.cpp src/game/between/blend.cpp)
+target_include_directories(test_between PRIVATE src/game)
 dai_test(test_titles   tests/test_titles.cpp src/film/words.cpp src/film/time_value.cpp src/film/parse.cpp
                        src/film/parse_tracks.cpp src/film/parse_media.cpp src/film/parse_video.cpp src/film/curve.cpp
                        src/film/pixels.cpp src/film/check_titles.cpp src/film/title/parse_title.cpp

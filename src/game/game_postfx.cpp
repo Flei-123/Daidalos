@@ -1,6 +1,7 @@
 // The fx.* global: grain, vignette and the hit flash. The render effects
 // it also takes are kept in game_effects.cpp.
 #include "game_state.hpp"
+#include "staging.hpp"
 
 namespace daigame {
 namespace {
@@ -39,6 +40,8 @@ const dai_script_fx_host g_fx_host = { fx_set, fx_flash, fx_off, set_script_effe
 
 const dai_script_fx_host *fx_host() { return &g_fx_host; }
 
+void seed_grain(long number) { state().grain_number = number; }
+
 // A look named by the effects (scene, film, command line) wins over fx.*; the
 // flash and the scanlines only exist there.
 void apply_postfx() {
@@ -55,13 +58,14 @@ void apply_postfx() {
     fx.saturation = look.saturation;
     fx.warmth = look.warmth;
     fx.tint = look.tint;
+    fx.split_tone = look.split_tone;
     const bool graded = look.gamma != 0.0f || look.lift != 0.0f || look.contrast != 0.0f || look.saturation != 0.0f ||
-                        look.warmth != 0.0f || look.tint != 0.0f;
+                        look.warmth != 0.0f || look.tint != 0.0f || look.split_tone != 0.0f;
     const bool named = look.vignette > 0.0f || look.grain > 0.0f || look.aberration > 0.0f || look.lids > 0.0f || graded;
     const bool wanted = g.fx_on || (look.enabled && named);
     fx.enabled = wanted ? 1 : 0;
-    // grain is seeded per tick, so a picture at a time is always the same one
-    fx.frame_index = g.fx.frame_index + (uint32_t)run_tick();
+    // never by the clock, so a picture at a time is always the same one
+    fx.frame_index = g.grain_number >= 0 ? (uint32_t)g.grain_number : g.fx.frame_index + (uint32_t)run_tick();
     dai_render_postfx(g.renderer, wanted ? &fx : nullptr);
 }
 

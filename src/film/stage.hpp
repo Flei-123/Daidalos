@@ -20,6 +20,7 @@ struct Span {
 
 struct Moment {
     View view;
+    float between = 1;              // the last two ticks, for daigame::render_frame()
     std::string effects;            // for daigame::override_effects()
 };
 
@@ -47,10 +48,15 @@ private:
     float subject_focus(const Shot &shot, const daigame::Camera &camera) const;
     double simulated(double local) const;
     void tick();
+    void stand_at_tick();
+    void keep();
+    void run_to(double tick);
+    double local_at(long tick) const;
     bool follows() const;
     bool start_following(const Shot &shot, std::string *error);
     void probe(const Shot &shot, const std::string &name);
     Follow follow_at(double local) const;
+    dai_vec3 heading() const;
     View view_at(double local) const;
     void sample_trail(const std::vector<daigame::Heard> &heard);
 
@@ -60,8 +66,11 @@ private:
     std::string environment_;       // the scene's own text, before any track
     daigame::Camera scene_camera_;
     long ticks_ = 0;
+    bool kept_ = false;             // the tick it stands at, for what lies before it
+    float between_ = 1;             // the last two ticks: the moment shown
     bool probing_ = false;
     Trail trail_;
+    dai_vec3 heading_before_{ 0, 0, 1 }, heading_after_{ 0, 0, 1 };     // at the last two ticks
     dai_vec3 anchor_{}, anchor_heading_{ 0, 0, 1 };   // of the followed node, mid shot
 };
 

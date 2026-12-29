@@ -32,7 +32,7 @@ Session &session();
 // project/scene from the arguments, the running session or DAI_PROJECT.
 Result resolve_scene(const Args &args, SceneRef *out);
 Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_t height,
-                     const std::string &feel = std::string(), bool pausable = false);
+                     const std::string &feel = std::string(), bool pausable = false, bool fine_light = false);
 void stop_session();
 // Starts a session unless one for the named scene is already running.
 Result ensure_session(const Args &args);

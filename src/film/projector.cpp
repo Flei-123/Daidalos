@@ -4,6 +4,7 @@
 #include "video_time.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace daifilm {
 namespace {
@@ -28,11 +29,14 @@ void count_gpu(dai_renderer *r, Spent *spent) {
     for (uint32_t i = 0; const char *name = dai_render_gpu_pass(r, i, &ms); ++i) spent->add_gpu(name, ms / 1000);
 }
 
-// While it lives, the renderer's frames are parts of one picture.
+// While it lives, the renderer's frames are parts of the picture of that number.
 class Gathering {
 public:
-    explicit Gathering(dai_renderer *r) : r_(r) {}
-    ~Gathering() { dai_render_gather(r_, 0, 1); }
+    Gathering(dai_renderer *r, long picture) : r_(r) { daigame::seed_grain(picture); }
+    ~Gathering() {
+        dai_render_gather(r_, 0, 1);
+        daigame::seed_grain(-1);
+    }
     Gathering(const Gathering &) = delete;
     Gathering &operator=(const Gathering &) = delete;
     void next(int index, int count) { dai_render_gather(r_, (uint32_t)index, (uint32_t)count); }
@@ -59,7 +63,7 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
     dai_renderer *r = daigame::renderer();
     // footage stands still within a picture and has no edges to smooth
     const int samples = shot.footage ? 1 : exposure.samples;
-    Gathering frames(r);
+    Gathering frames(r, std::lround(time * film_.fps));
     for (int k = 0; k < samples; ++k) {
         const double offset = ((k + 0.5) / samples - 0.5) * exposure.shutter;
         Moment moment;
@@ -72,7 +76,7 @@ bool Projector::expose(const Shot &shot, double time, const Exposure &exposure, 
         frames.next(k, samples);
         daigame::hold_screens(k > 0);
         const Stopwatch drawing(&spent_.draw);
-        if (!daigame::render_frame(moment.view.camera, 1.0f, false, true)) {
+        if (!daigame::render_frame(moment.view.camera, moment.between, false, true)) {
             *error = dai_render_last_error(r);
             return false;
         }

@@ -19,11 +19,15 @@ layout(push_constant) uniform Push {
     float bloom;
     float gathered;  // 1 = the scene is the sum of many frames
     float curve;     // dai_tone_curve
+    float halation;
 } P;
 
 layout(location = 0) out vec4 outColor;
 
 const float SHARPEN = 0.5;
+// Light that went through all layers of a film comes back from its base: most of it
+// reaches the red layer, little the green one above, hardly any the blue one.
+const vec3 HALATION = vec3(3.0, 0.8, 0.1);      // times what the lens scatters
 
 // Fetching a history between two pixels while the camera moves costs fine
 // texture detail. Added on the way to the screen only: in the history itself
@@ -71,10 +75,9 @@ void main() {
     if (P.bloom > 0.0) {
         // mixed, not added: scattered light is missing where it came from
         vec2 uv = gl_FragCoord.xy * 0.5 / vec2(textureSize(uBloom, 0));
-        scene = mix(scene, texture(uBloom, uv).rgb, P.bloom);
+        scene = mix(scene, texture(uBloom, uv).rgb, min(P.bloom * (1.0 + P.halation * HALATION), 1.0));
     }
-    vec3 light = scene * P.exposure;
-    vec3 shown = P.curve > 1.5 ? neutral_display_of_light(light) : display_of_light(light);
+    vec3 shown = shown_by_curve(P.curve, scene * P.exposure);
     // The sum of many frames has no noise of its own left to hide the rounding to 8
     // bits: as large as one step of them, this turns bands in the dark into fine grain.
     if (P.gathered > 0.5) shown += (interleaved_noise(gl_FragCoord.xy) - 0.5) / 255.0;

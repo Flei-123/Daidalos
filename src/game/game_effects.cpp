@@ -26,11 +26,14 @@ std::string scene_effects() {
 }
 
 std::string script_effects() {
-    // "enabled" goes last: naming any other field switches the effects on
-    std::string text, enabled;
-    for (const auto &entry : state().effects.script)
-        (entry.first == "enabled" ? enabled : text) += entry.first + "=" + entry.second + " ";
-    return text + enabled;
+    // "look" goes first: what is named beside it wins. "enabled" goes last: naming any
+    // other field switches the effects on
+    std::string look, text, enabled;
+    for (const auto &entry : state().effects.script) {
+        std::string &part = entry.first == "look" ? look : entry.first == "enabled" ? enabled : text;
+        part += entry.first + "=" + entry.second + " ";
+    }
+    return look + text + enabled;
 }
 
 }  // namespace

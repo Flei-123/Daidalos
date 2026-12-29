@@ -66,6 +66,7 @@ struct dai_scene {
     std::unordered_map<uint32_t, uint32_t> by_body;     // body handle -> index
     std::vector<dai_transform> scratch;                 // as last drawn, the first `drawn`
     uint32_t drawn = 0;
+    std::vector<dai_entity> drawn_entities;             // whose each instance is, as last drawn
     // Slots of removed entities, reused by the next attach. Without this an
     // editor session that rebuilds a body on every drag frame grows this
     // vector without bound. Entity ids are therefore NOT unique over time -

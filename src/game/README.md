@@ -43,6 +43,7 @@ so both behave the same.
 - `staging.hpp` (`game_staging.cpp`, `game_poses.cpp`, `restart_take` in
   `game_history.cpp`) is how `src/film/` directs a running game: takes,
   property writes, clip poses, node sizes.
+- `between/` what the world looks like between two ticks, for films.
 - `game_state.hpp` is private to this folder.
 - Behaviour API: `docs/GAME_API.md`; ready made parts in `include/kit/`.
 - Tests: `tests/test_agent.py` (with `agent_history.py`, `agent_kit.py`, `agent_scene_change.py`, `agent_land.py`, `agent_light.py`, `agent_fire.py`, `agent_screens.py`, `agent_tools.py`); gate `tools/check_core_headless.sh` (no editor

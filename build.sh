@@ -429,6 +429,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scat
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
     src/film/title/parse_title.cpp -o build/test_film
+J $CXX $FLAGS $ARCH -Iinclude -Isrc/game tests/test_between.cpp src/game/between/blend.cpp -o build/test_between
 # Titles: layout, painting and what film.check says about them.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_titles.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,check_titles}.cpp \
@@ -462,6 +463,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_gather.cpp $VKLIBS -o build/test_gather
     J $CXX $FLAGS $ARCH -Iinclude tests/test_weather.cpp $VKLIBS -o build/test_weather
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sky.cpp build/libdaidalos_model.a $VKLIBS -o build/test_sky
     J $CXX $FLAGS $ARCH -Iinclude tests/test_normal_map.cpp $VKLIBS -o build/test_normal_map

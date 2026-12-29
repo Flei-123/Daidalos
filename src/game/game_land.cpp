@@ -135,7 +135,7 @@ void update_land(double dt) {
     land.cloud_shapes.go(dai_vec3{ cloud_change(r), 0, 0 }, dt);
 }
 
-double since_tick(float alpha) { return state().run.land.moment + (alpha - 1.0) * tick_seconds(); }
+double since_tick(float alpha) { return (alpha - 1.0) * tick_seconds(); }
 double land_seconds(double late) { return (double)run_tick() * tick_seconds() + late; }
 
 void release_land() {

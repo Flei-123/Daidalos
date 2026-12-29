@@ -120,8 +120,8 @@ def unfiltered(kind, row, above, channels):
     return row
 
 
-def png_samples(path):
-    """Width, height and every fourth pixel both ways of an 8 bit RGB(A) PNG."""
+def png_samples(path, step=4):
+    """Width, height and every step-th pixel both ways of an 8 bit RGB(A) PNG."""
     with open(path, "rb") as f:
         data = f.read()
     at, idat, width, height, channels = 8, b"", 0, 0, 3
@@ -139,8 +139,8 @@ def png_samples(path):
     pixels, row = [], bytearray(stride - 1)
     for y in range(height):
         row = unfiltered(raw[y * stride], bytearray(raw[y * stride + 1:(y + 1) * stride]), row, channels)
-        if y % 4 == 0:
-            pixels += [bytes(row[x:x + channels]) for x in range(0, len(row) - channels, channels * 4)]
+        if y % step == 0:
+            pixels += [bytes(row[x:x + channels]) for x in range(0, len(row) - channels, channels * step)]
     return width, height, pixels
 
 

@@ -1,8 +1,10 @@
 #include "moment.hpp"
 
+#include "follow.hpp"
 #include "staging.hpp"
 
 #include <cstdio>
+#include <set>
 #include <sstream>
 
 namespace daifilm {
@@ -89,6 +91,29 @@ bool node_place(const std::string &name, float out[3]) {
     out[1] = position.y;
     out[2] = position.z;
     return true;
+}
+
+bool shown_place(const std::string &name, float out[3]) {
+    const dai_node node = dai_doc_find(daigame::document(), name.c_str());
+    dai_vec3 position{};
+    if (!node || !daigame::shown_transform(node, &position, nullptr)) return false;
+    out[0] = position.x;
+    out[1] = position.y;
+    out[2] = position.z;
+    return true;
+}
+
+std::vector<dai_node> watched_nodes(const std::vector<Binding> &bindings, const std::string &subject) {
+    std::set<std::string> names{ subject };
+    for (const Binding &b : bindings) {
+        if (b.kind != TargetKind::CAMERA || !b.track) continue;
+        for (const Key &key : b.track->keys)
+            for (const std::string &name : comma_names(key.value.word)) names.insert(name);
+    }
+    std::vector<dai_node> nodes;
+    for (const std::string &name : names)       // some are words, as "low" of cam.move
+        if (const dai_node node = dai_doc_find(daigame::document(), name.c_str())) nodes.push_back(node);
+    return nodes;
 }
 
 std::string environment_of(const std::vector<Binding> &bindings) {

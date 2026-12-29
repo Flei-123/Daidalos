@@ -55,8 +55,10 @@ typedef enum dai_tone_curve {
     DAI_TONE_AUTO = 0,       /* ACES                                           */
     DAI_TONE_ACES,           /* channel by channel: film-like contrast, very
                               * bright colours change their hue                */
-    DAI_TONE_NEUTRAL         /* Khronos PBR Neutral: colours keep their hue,
+    DAI_TONE_NEUTRAL,        /* Khronos PBR Neutral: colours keep their hue,
                               * midtones come out darker                       */
+    DAI_TONE_FILM            /* AgX: as bright as ACES, but bright colours pale
+                              * to white as on film                            */
 } dai_tone_curve;
 
 /* Light that surfaces throw on each other, computed while the game runs
@@ -88,6 +90,8 @@ typedef struct dai_effects {
 
     int   bloom;               /* dai_effect_switch: glow around bright light  */
     float bloom_strength;      /* 0 -> 1, what a clean lens scatters           */
+    float halation;            /* 0..1, how much redder that glow is on film: it
+                                * comes back from behind the emulsion          */
 
     int   light_shafts;        /* dai_effect_switch: sun and lamps light the
                                 * fog, which without them is evenly grey       */
@@ -121,6 +125,8 @@ typedef struct dai_effects {
     float saturation;          /* -1..3, -1 is black and white                 */
     float warmth;              /* -1..1, lamplight above 0, moonlight below    */
     float tint;                /* -1..1, magenta above 0, green below          */
+    float split_tone;          /* -1..1, dark parts towards teal and bright ones
+                                * towards orange; below 0 the other way round  */
 
     float lod_bias;            /* 0 -> 1, times dai_render_lod_bias(): half of it
                                 * keeps every level of detail twice as far     */

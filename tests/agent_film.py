@@ -10,6 +10,7 @@ import shutil
 import struct
 import wave
 
+from agent_film_motion import motion_checks
 from agent_film_titles import title_checks
 from agent_film_video import video_checks as recording_checks
 
@@ -53,12 +54,13 @@ shot black 0.5 1
   env.exposure 0
 """
 
-# Three still pictures of the same moment: aiming straight ahead changes
-# nothing, aiming elsewhere turns the floor.
+# Three still pictures of the same moment, without the grain that differs from one to
+# the next: aiming straight ahead changes nothing, aiming elsewhere turns the floor.
 AIM = """
 size 192x108
 fps 10
 scene scenes/main.daidalos
+effects grain=0
 shot plain 0 0.1
   cam.eye 0,6,9
   cam.target 0,0,0
@@ -78,6 +80,7 @@ TURNED = """
 size 192x108
 fps 10
 scene scenes/main.daidalos
+effects grain=0
 shot plain 0 0.1
   cam.eye 0,6,9
   cam.target 0,0,0
@@ -311,6 +314,7 @@ def film_checks(dai, check, tmp, png_samples):
     lamps = os.path.join(tmp, "Lamps")
     build(dai, lamps)
     lamp_checks(dai, check, lamps, out, png_samples)
+    motion_checks(dai, check, tmp, png_samples)
     recording_checks(dai, check, tmp, png_samples)
     title_checks(dai, check, tmp, project, png_samples)
 

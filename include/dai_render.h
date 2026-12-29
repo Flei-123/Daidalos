@@ -39,6 +39,8 @@ typedef struct dai_render_desc {
     int      shadow_size;   /* 0 -> 2048, <0 -> no shadow map */
     int      prefer_device; /* 0 -> first discrete GPU, else the first device found */
     int      validation;    /* 1 -> enable VK_LAYER_KHRONOS_validation if present */
+    int      fine_light;    /* 1 -> the light of the scene in 64 instead of 32 bits a pixel: no steps in a
+                             * dawn sky or a fog. For films; a game does without */
 } dai_render_desc;
 
 DAI_API dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t err_len);
@@ -837,7 +839,7 @@ typedef struct dai_postfx {
     float lids;               /* 0..1, eyelids closed over the picture, 1 = black */
 
     /* Colour grade, all changes with 0 = none; see dai_effects. */
-    float gamma, lift, contrast, saturation, warmth, tint;
+    float gamma, lift, contrast, saturation, warmth, tint, split_tone;
 
     /* A hit flash: colour added over the whole frame, scaled by amount. The
      * host drives amount down over a few frames itself - the renderer has no

@@ -42,6 +42,7 @@ bool restart_take(const std::string &scene, std::string *error) {
     // taken again from the fresh scene, so a take does not depend on the one before
     release_reflections();
     release_baked_light();
+    forget_ticks();
     g.filming = true;
     g.timeline = Timeline();
     return restart(error);

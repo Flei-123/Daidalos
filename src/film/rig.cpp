@@ -1,6 +1,7 @@
 #include "rig.hpp"
 
 #include "dai_effects.h"
+#include "staging.hpp"
 
 #include <cmath>
 
@@ -131,7 +132,7 @@ void carry(const std::string &node_name, daigame::Camera *camera) {
     const dai_node node = dai_doc_find(daigame::document(), node_name.c_str());
     dai_vec3 position{};
     dai_quat q{ 0, 0, 0, 1 };
-    if (!node || !daigame::live_transform(node, &position, &q)) return;
+    if (!node || !daigame::shown_transform(node, &position, &q)) return;
     for (dai_vec3 *point : { &camera->eye, &camera->look }) {
         const dai_vec3 r = rotated(q, *point);
         *point = dai_vec3{ position.x + r.x, position.y + r.y, position.z + r.z };

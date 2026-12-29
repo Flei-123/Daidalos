@@ -65,7 +65,7 @@ std::string focus_text(const daigame::Camera &camera, float metres) {
 float Stage::subject_focus(const Shot &shot, const daigame::Camera &camera) const {
     const std::string subject = subject_of(shot);
     float at[3];
-    if (shot.footage || subject.empty() || !node_place(subject, at)) return 0;
+    if (shot.footage || subject.empty() || !shown_place(subject, at)) return 0;
     return metres_ahead(camera, { at[0], at[1], at[2] });
 }
 

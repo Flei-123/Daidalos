@@ -3,14 +3,15 @@
 ## Light and tone mapping
 
 The world is rendered into a linear HDR target (B10G11R11, RGBA16F where that
-is missing). `shaders/tonemap.frag` is the only place that applies exposure
+is missing and for films, `fine_light`). `shaders/tonemap.frag` is the only place that applies exposure
 (`dai_render_exposure`), the tone curve and gamma; lines and UI are drawn after
 it and keep their colours. `build.sh` fails when another shader tone maps.
 Post effects (`docs/POSTFX.md`) run on the finished picture.
 
-Two curves, chosen by the effect `tone_curve`: `aces` (the default) bends every channel alone.
-That gives film-like contrast, but very bright blue turns cyan, and orange and violet
-get pale. `neutral` (Khronos PBR Neutral, what Blender calls "Khronos PBR Neutral") keeps the hue
+Three curves, chosen by the effect `tone_curve`: `aces` (the default) bends every channel alone.
+That gives film-like contrast, but very bright blue turns cyan, and orange lamps turn yellow.
+`film` (AgX) is as bright and pales bright colours to white the way film does, with room for ten
+times more light above a white wall; the looks for films wear it. `neutral` (Khronos PBR Neutral, what Blender calls "Khronos PBR Neutral") keeps the hue
 until a colour is so bright that it fades to white; midtones come out darker, so raise
 `exposure` by about 1.6. Take it for glowing colours, dawn skies and products.
 
@@ -170,9 +171,10 @@ the quality level:
 | `bloom` | - | on | on | on |
 | `light_shafts` (only with fog) | - | - | on | on |
 | `depth_of_field`, `night_vision` | - | - | - | - |
-| `tone_curve` (`aces`, `neutral`) | aces | aces | aces | aces |
+| `tone_curve` (`aces`, `film`, `neutral`) | aces | aces | aces | aces |
+| `halation` (a redder glow, docs/POSTFX.md) | - | - | - | - |
 | `vignette`, `grain`, `aberration`, `lids` (eyelids, docs/FILM.md) | - | - | - | - |
-| `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint` (colour grade) | - | - | - | - |
+| `gamma`, `lift`, `contrast`, `saturation`, `warmth`, `tint`, `split_tone` (colour grade) | - | - | - | - |
 | `lod_bias` (levels of detail, see above) | 1 | 1 | 1 | 1 |
 
 The rows from `tone_curve` to the grade are a look, so no level switches them on (the last two of them are

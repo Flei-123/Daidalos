@@ -28,13 +28,22 @@ Vignette, grain and colour fringe are render effects too, so they go wherever
 effects go (`docs/RENDERING.md`): the camera's `camera.effects` text, `fx.set`,
 a film's `effects` line or `fx.<name>` track, and `effects=` on `render.shot`.
 
-Three looks carry the usual mixtures by name; a pair beside the look wins over it:
+The looks carry whole mixtures by name; a pair beside the look wins over it:
 
 | `look=` | |
 |---|---|
 | `plain` | nothing |
 | `cinema` | a little contrast, grain, vignette and bloom; films start with it |
 | `lamplight` | warm, more contrast, glowing lamps: streets, fairs and rooms at night |
+| `blockbuster` | teal shadows against orange lights, strong contrast and colour |
+| `horror` | cold, drained of colour, dark corners, coarse grain |
+| `nature` | clear and full of colour, hardly any grain: landscapes, animals, travel |
+| `product` | clean, true colours, no grain: things on a table, architecture |
+| `dream` | pale and warm with a wide glow: memories, music videos |
+| `noir` | black and white, hard contrast |
+
+All but `plain` and `product` develop the picture with the film curve (`tone_curve=film`,
+docs/RENDERING.md).
 
 ```
 effects quality=high look=lamplight grain=0
@@ -46,10 +55,17 @@ The grade values are changes, 0 leaves the picture alone: `gamma` moves the
 midtones (brightness to `1/(1+gamma)`), `lift` the blacks, `contrast` the spread
 around middle grey, `saturation` the colour (`-1` is black and white), `warmth` the white point
 (`1` is late sun, `-1` moonlight) and `tint` what is left of it (magenta above 0,
-green below). The last two keep the brightness of a grey. Negative values go the other way.
+green below). The last two keep the brightness of a grey. `split_tone` pulls the dark parts
+towards teal and the bright ones towards orange, so skin stands out from its surroundings.
+Negative values go the other way.
+
+`grain` is soft and has the same size in a 4K picture as in a small one. It is strongest in
+the midtones; black and white have none. `halation` makes the glow round a lamp redder, as the
+light does that comes back from behind the emulsion; without `bloom` there is no glow to colour.
 
 A running game merges them with what a script asked for (`hud` flash,
-scanlines) and seeds the grain from the tick, so a replay grains alike.
+scanlines) and seeds the grain from the tick, so a replay grains alike; a film
+seeds it from the number of the picture.
 `bloom` is its own effect with `bloom_strength`.
 
 Bloom, contact occlusion, reflections, depth of field, edge smoothing and night vision
@@ -86,7 +102,7 @@ The order is the order light actually meets a camera, and it is one pass:
 | flash | light in the scene, so it is darkened by the lens like everything else |
 | grade | develops the scene and the flash, not the vignette or the grain |
 | vignette | the barrel darkens the corners of whatever arrived |
-| grain | the sensor adds noise to the image it captured |
+| grain | the film adds its own to the image it captured |
 | scanlines | the display's raster is the last thing in the chain |
 
 Four separate passes would each cost a full read and a full write of the frame.
@@ -108,10 +124,10 @@ frame that reads the clock cannot be replayed, and a recording would grain
 differently every time it was played back.
 
 The same `frame_index` always produces the same picture. `tests/test_postfx.cpp`
-[4a] renders frame 7, then frame 99, then frame 7 again, and asserts that the
-first and third are bit identical while the second differs. [4c] then checks
-that 74.6% of pixels actually changed between two indices - a hash that was
-nearly constant would pass [4a] and [4b] and still not be film grain.
+[3a] renders frame 7, then frame 99, then frame 7 again, and asserts that the
+first and third are bit identical while the second differs. [3c] then checks
+that most lit pixels actually changed between two indices - a hash that was
+nearly constant would pass [3a] and [3b] and still not be film grain.
 
 The counter reaches the shader as a float reduced modulo 4096: a float32 stops
 being able to represent consecutive integers at 2^24, and a session left
@@ -148,23 +164,21 @@ Nothing in this document is a number that was not produced by a run.
 
 ## What the tests measure
 
-`tests/test_postfx.cpp` - 26 checks. Every one counts something:
+`tests/test_postfx.cpp` - 30 checks. Every one counts something:
 
 | check | measurement |
 |---|---|
 | [1a] [1b] | frame digest with the chain off equals the digest before it existed |
 | [1c] | the chain on *does* change the frame, so [1a] is not vacuous |
-| [2a] | lit pixels 3752 -> 12028, a factor of **3.21** |
-| [2b] | the far corner stays under 0.004 - a halo, not a constant add |
-| [2c] [2d] | the halo falls off: 0.0661 at 42 px out, 0.0185 at 60 px out |
-| [2e] | intensity is a dial: 0.4 gives 0.0224 where 1.2 gives 0.0661 |
-| [3a] | the corner keeps 0.203 of its light where the middle keeps 1.000 |
-| [3b] | the centre is untouched - the vignette starts outside the middle third |
-| [4a] [4b] [4c] | same index = same picture, different index = 74.6% of pixels differ |
-| [5a] [5b] | channels separate at the edge, and not on the optical axis |
-| [6a] [6b] [6c] | flash brightens and keeps its colour; scanlines alternate 0.607 / 0.305 |
-| [7a]..[7e] | a resize rebuilds the chain instead of sampling a freed image |
+| [2a] | the corner keeps 0.203 of its light where the middle keeps 1.000 |
+| [2b] | the centre is untouched - the vignette starts outside the middle third |
+| [3a] [3b] [3c] | same index = same picture, different index = 95% of the lit pixels differ |
+| [3d] | black stays black: no grain without light |
+| [4a] [4b] | channels separate at the edge, and not on the optical axis |
+| [5a] [5b] [5c] | flash brightens and keeps its colour; scanlines alternate 0.607 / 0.305 |
+| [6a]..[6e] | a resize rebuilds the chain instead of sampling a freed image |
 | [7a]..[7c] | disarming does not retroactively change a frame already drawn |
+| [8a]..[8h] | each value of the grade does what its name says, and zeros do nothing |
 
 The pictures are `.gauntlet-shots/postfx-off.png` and `postfx-on.png`, from
 `tools/postfx_shot.cpp`. `tools/shot_guard.py` confirms them distinct:
@@ -173,8 +187,8 @@ The pictures are `.gauntlet-shots/postfx-off.png` and `postfx-on.png`, from
 shot_guard: ok - 2 pictures, all distinct, none blank, canary caught
 ```
 
-The off shot has 343 colours, the on shot 7177 - which is the grain and the
-bloom gradient, and is by itself a reason the two files can never be confused.
+The off shot has 343 colours, the on shot 7177 - which is the grain, and is by
+itself a reason the two files can never be confused.
 
 ---
 
@@ -188,8 +202,8 @@ targets and `vk_post_make_targets` inside the same rebuild that recreates
 `color_rt`, which also **rewrites the descriptor sets**. Without that rewrite
 the first post-fx frame after a resize samples freed memory - which usually
 does not crash, it just renders garbage, and that is the worst kind of bug to
-find later. [7c] and [7d] check the sphere is still there and the corner still
-black after a resize; [7e] checks that "off is off" still holds at the new size.
+find later. [6c] and [6d] check the sphere is still there and the corner still
+black after a resize; [6e] checks that "off is off" still holds at the new size.
 
 ---
 

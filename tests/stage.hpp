@@ -46,10 +46,11 @@ public:
     std::vector<dai_render_instance> things;
     std::vector<dai_light> lamps;
 
-    bool open() {
+    bool open(bool fine_light = false) {
         dai_render_desc desc = {};
         desc.width = WIDTH;
         desc.height = HEIGHT;
+        desc.fine_light = fine_light;
         desc.validation = std::getenv("DAI_VALIDATION") ? 1 : 0;
         char err[256] = { 0 };
         r = dai_render_create(&desc, err, sizeof(err));

@@ -106,8 +106,8 @@ uint32_t add_walkers(uint32_t count, std::vector<float> *joints) {
 
 uint32_t add_posed_models(uint32_t count) {
     State &g = state();
-    if (g.poses.empty() && g.run.swarms.empty()) return count;
-    std::vector<float> joints;
+    std::vector<float> &joints = g.joints;
+    joints.clear();
     for (auto &pose : g.poses) {
         pose.second.count = 0;
         dai_node_desc record{};
@@ -123,9 +123,7 @@ uint32_t add_posed_models(uint32_t count) {
         pose.second.count = n;
         count += n;
     }
-    count = add_walkers(count, &joints);
-    if (!joints.empty()) dai_render_joints(g.renderer, joints.data(), (uint32_t)joints.size() / 16);
-    return count;
+    return add_walkers(count, &joints);
 }
 
 }  // namespace daigame

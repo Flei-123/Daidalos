@@ -7,6 +7,7 @@
 //   [2] light is averaged as light: what shines half of the time is half as bright
 //   [3] a lens is sharp in one plane; before and behind it blurs as the optics say
 //   [4] pictures come out in the order they went in, while the next are drawn
+//   [5] fine light: a blue that gets slowly brighter does so without steps
 
 #include "stage.hpp"
 #include "../src/tone_curve.hpp"
@@ -128,6 +129,31 @@ void check_order(Stage *s) {
     dai_render_clear_color(s->r, 0, 0, 0);
 }
 
+// The largest step between neighbours, while blue light doubles in small steps.
+int largest_step(bool fine_light) {
+    Stage s;
+    if (!s.open(fine_light)) return -1;
+    s.add(DAI_MESH_BOX, { 0, 0, 0 }, { 5, 5, 0.1f }, { 0, 0, 1 });
+    s.look({ 0, 0, 4 }, { 0, 0, 0 });
+    s.effects("");
+    int before = -1, largest = 0;
+    for (int i = 0; i <= 100; ++i) {
+        s.things[0].emissive = 0.1f * std::pow(2.0f, (float)i / 100);
+        const int blue = (int)s.draw(1).middle().b;
+        if (before >= 0) largest = std::max(largest, std::abs(blue - before));
+        before = blue;
+    }
+    dai_render_destroy(s.r);
+    return largest;
+}
+
+void check_fine_light() {
+    std::printf("[5] fine light\n");
+    const int fine = largest_step(true), usual = largest_step(false);
+    CHECK(fine == 1, "a step of %d", fine);
+    CHECK(usual > 1, "the usual light has none either: %d", usual);
+}
+
 } // namespace
 
 int main() {
@@ -138,5 +164,6 @@ int main() {
     check_lens(&s);
     check_order(&s);
     dai_render_destroy(s.r);
+    check_fine_light();
     return finish("gather");
 }

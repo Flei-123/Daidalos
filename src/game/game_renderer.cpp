@@ -11,6 +11,7 @@ bool open_renderer(std::string *error) {
     desc.width = g.options.width ? g.options.width : (uint32_t)g.boot.width;
     desc.height = g.options.height ? g.options.height : (uint32_t)g.boot.height;
     desc.msaa = g.boot.msaa;
+    desc.fine_light = g.options.fine_light;
     char err[512] = { 0 };
     g.renderer = dai_render_create(&desc, err, sizeof(err));
     if (!g.renderer) {
@@ -62,11 +63,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     dai_render_camera(g.renderer, shaken.eye, shaken.look, camera_up(shaken),
                       shaken.fov, shaken.near_plane, shaken.far_plane);
     dai_render_lens_shift(g.renderer, 0, shaken.shift);
-    // A model asset draws several parts per entity.
-    g.instances.resize(std::max<size_t>(8192, dai_scene_count(g.scene) * 4));
-    hide_posed_nodes();
-    const uint32_t n = add_made_shapes(add_posed_models(dai_scene_instances(g.scene, g.instances.data(),
-                                                            (uint32_t)g.instances.size(), alpha)));
+    const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
     apply_postfx();

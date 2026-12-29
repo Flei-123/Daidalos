@@ -1,0 +1,96 @@
+"""Motion in a film between the ticks of the game: slow motion glides, and what
+moves fast is blurred evenly instead of standing in the picture twice.
+Part of tests/agent_film.py.
+"""
+import os
+
+# Moves 9 m/s to the right, placed anew by each tick.
+GLIDE = """
+let speed = 9;
+var x = -4;
+function frame() { x += speed * state.dt; self.position = [x, 0, 0]; }
+"""
+
+SLOW = """
+size 384x96
+fps 10
+scene scenes/main.daidalos
+effects look=plain quality=low
+shot slow 0 1 speed=0.1
+  cam.eye 0,0,20
+  cam.target 0,0,0
+  cam.fov 20
+"""
+
+FAST = """
+size 384x96
+fps 30
+blur samples=8 shutter=0.5
+scene scenes/main.daidalos
+effects look=plain quality=low
+shot fast 0 0.1 warmup=0.4
+  cam.eye 0,0,1.6
+  cam.target 0,0,0
+  cam.fov 20
+"""
+
+
+GRAINY = """
+size 192x96
+fps 10
+scene scenes/main.daidalos
+effects look=plain quality=low grain=1
+shot calm 0 0.3 speed=0.01
+  cam.eye 0,40,20
+  cam.target 0,40,0
+  env.fog_color 0.2,0.2,0.2
+"""
+
+
+def write(project, name, text):
+    with open(os.path.join(project, name), "w") as f:
+        f.write(text)
+
+
+def columns(png_samples, path):
+    """Brightness of every column but the last, summed over its pixels."""
+    width, _, pixels = png_samples(path, 1)
+    sums = [0] * (width - 1)
+    for i, pixel in enumerate(pixels):
+        sums[i % len(sums)] += pixel[0]
+    return sums
+
+
+def middle(sums):
+    return sum(i * v for i, v in enumerate(sums)) / max(1, sum(sums))
+
+
+def motion_checks(dai, check, tmp, png_samples):
+    project, out = os.path.join(tmp, "Motion"), os.path.join(tmp, "motion-out")
+    os.makedirs(out)
+    dai.ok("project.create", path=project)
+    write(os.path.join(project, "assets"), "glow.daimat", "daidalos-material 1\ncolor 1 1 1\nemissive 1\n")
+    dai.ok("script.write", project=project, path="glide.js", source=GLIDE)
+    dai.ok("scene.add", project=project, name="Glider", size=[0.5, 0.5, 0.5], position=[-4, 0, 0], motion="kinematic",
+           script="glide.js", props={"material": "glow.daimat"})
+    dai.ok("scene.add", project=project, name="Night", kind="empty", position=[0, 8, 0],
+           props={"environment": "sky=0,0,0 ground=0,0,0 ambient=0 fog=0 fog_color=0,0,0", "renderer.enabled": 0})
+    write(project, "slow.film", SLOW)
+    dai.ok("film.render", project=project, film="slow.film", out=os.path.join(out, "slow"), samples=8)
+    places = [middle(columns(png_samples, os.path.join(out, "slow", "f%05d.png" % i))) for i in range(10)]
+    steps = [b - a for a, b in zip(places[1:], places[2:])]
+    mean = sum(steps) / len(steps)
+    check(mean > 1 and max(abs(s - mean) for s in steps) < 0.2 * mean,
+          "slow motion moves on evenly from picture to picture: %s" % ["%.2f" % s for s in steps])
+
+    write(project, "fast.film", FAST)
+    dai.ok("film.render", project=project, film="fast.film", out=os.path.join(out, "fast"))
+    sums = columns(png_samples, os.path.join(out, "fast", "f00001.png"))
+    top = max(sums)
+    levels = {round(20 * v / top) for v in sums if 0.04 * top < v < 0.96 * top}
+    check(len(levels) >= 6, "eight frames blur its edges in many steps: %s" % sorted(levels))
+
+    write(project, "grainy.film", GRAINY)
+    dai.ok("film.render", project=project, film="grainy.film", out=os.path.join(out, "grainy"), samples=2)
+    second, third = (png_samples(os.path.join(out, "grainy", "f%05d.png" % i))[2] for i in (1, 2))
+    check(second != third, "two pictures out of the same tick have grain of their own")

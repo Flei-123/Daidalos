@@ -36,7 +36,36 @@ inline void neutral_light(float color[3]) {
     for (int i = 0; i < 3; ++i) color[i] += offset;
 }
 
+// Out of `channel` in the logarithm of light, 0..1 over all stops.
+inline float film_curve_back(float channel) {
+    const float GREY_AT = 10.0f / 16.5f, GREY_SHOWN = 0.548f, CONTRAST = 3.4f;
+    const float rise = channel - GREY_SHOWN, bend = rise < 0 ? 1.5f : 1.8f, reach = rise < 0 ? 0.604628f : 0.491988f;
+    const float room = std::max(1.0f - std::pow(std::fabs(rise) / reach, bend), 1e-4f);
+    return std::min(std::max(rise / std::pow(room, 1.0f / bend) / CONTRAST + GREY_AT, 0.0f), 1.0f);
+}
+
+// AgX: mixes the channels, so all three at once.
+inline void film_light(const float shown[3], float light[3]) {
+    const float MIX[3][3] = { { 0.842479062f, 0.0784336f, 0.079223745f }, { 0.042328242f, 0.878468636f, 0.079166127f },
+                              { 0.042375655f, 0.0784336f, 0.879142974f } };
+    const float UNMIX[3][3] = { { 1.196879005f, -0.098020881f, -0.099029744f }, { -0.052896852f, 1.15190313f, -0.098961177f },
+                                { -0.052971636f, -0.09804345f, 1.151073673f } };
+    const float GREY = 0.18f, BELOW = 10.0f, STOPS = 16.5f;
+    float mixed[3];
+    for (int i = 0; i < 3; ++i) {
+        const float channel = MIX[i][0] * shown[0] + MIX[i][1] * shown[1] + MIX[i][2] * shown[2];
+        mixed[i] = GREY * std::exp2(film_curve_back(channel) * STOPS - BELOW);
+    }
+    for (int i = 0; i < 3; ++i)
+        light[i] = std::max(UNMIX[i][0] * mixed[0] + UNMIX[i][1] * mixed[1] + UNMIX[i][2] * mixed[2], 0.0f);
+}
+
 inline void light_of_display(int curve, const float shown[3], float light[3]) {
+    if (curve == DAI_TONE_FILM) {
+        const float within[3] = { std::min(std::max(shown[0], 0.0f), 1.0f), std::min(std::max(shown[1], 0.0f), 1.0f),
+                                  std::min(std::max(shown[2], 0.0f), 1.0f) };
+        return film_light(within, light);
+    }
     for (int i = 0; i < 3; ++i) light[i] = std::pow(std::min(std::max(shown[i], 0.0f), 1.0f), GAMMA);
     if (curve == DAI_TONE_NEUTRAL) return neutral_light(light);
     for (int i = 0; i < 3; ++i) light[i] = aces_light(light[i]);

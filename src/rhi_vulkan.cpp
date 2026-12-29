@@ -160,7 +160,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     vk_timing_init(r, qs[r->qfam].timestampValidBits, props.limits.timestampPeriod);
 
     // ---- targets
-    r->hdr_format = vk_pick_hdr_format(r->phys);
+    r->hdr_format = desc && desc->fine_light ? VK_FORMAT_R16G16B16A16_SFLOAT : vk_pick_hdr_format(r->phys);
     r->sum_format = vk_pick_sum_format(r->phys);
     if (!vk_targets_create(r)) { dai_render_destroy(r); return fail("frame targets could not be created"); }
 

@@ -10,8 +10,12 @@
 
 namespace daifilm {
 
-// Where a node stands right now, for "@Node".
+// Where a node stands right now, for "@Node" in what is written into the scene.
 bool node_place(const std::string &name, float out[3]);
+// Where it is in the picture, which may show a moment between two ticks: for cameras.
+bool shown_place(const std::string &name, float out[3]);
+// The nodes the camera of a shot goes by, and its subject.
+std::vector<dai_node> watched_nodes(const std::vector<Binding> &bindings, const std::string &subject);
 
 // The scene's own environment text of the node the env.* tracks edit, "" without one.
 std::string environment_of(const std::vector<Binding> &bindings);

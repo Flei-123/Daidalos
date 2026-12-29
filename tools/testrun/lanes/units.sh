@@ -93,8 +93,10 @@ test_landscape
 test_lod_fade
 test_bloom
 test_fog
+test_gather
 test_weather
 test_film
+test_between
 test_titles
 test_sky
 test_normal_map

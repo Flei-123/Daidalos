@@ -60,6 +60,4 @@ void apply_water(float alpha) {
     show_wet_spots();
 }
 
-void set_moment(double seconds) { state().run.land.moment = seconds; }
-
 }  // namespace daigame

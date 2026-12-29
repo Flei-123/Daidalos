@@ -16,7 +16,7 @@ const char *const kSwitchNames[] = { "auto", "off", "on", nullptr };
 const char *const kOcclusionNames[] = { "auto", "off", "ssao", "gtao", nullptr };
 const char *const kBounceNames[] = { "auto", "off", "medium", "high", nullptr };
 const char *const kAntialiasNames[] = { "auto", "off", "fxaa", "taa", nullptr };
-const char *const kToneNames[] = { "auto", "aces", "neutral", nullptr };
+const char *const kToneNames[] = { "auto", "aces", "neutral", "film", nullptr };
 const char *const kBoolNames[] = { "off", "on", nullptr };
 const char *const kQualityNames[] = { "low", "medium", "high", "ultra", nullptr };
 
@@ -41,6 +41,7 @@ const Field kFields[] = {
     { "antialias", kAntialiasNames, &dai_effects::antialias, nullptr },
     { "bloom", kSwitchNames, &dai_effects::bloom, nullptr },
     { "bloom_strength", nullptr, nullptr, &dai_effects::bloom_strength },
+    { "halation", nullptr, nullptr, &dai_effects::halation },
     { "light_shafts", kSwitchNames, &dai_effects::light_shafts, nullptr },
     { "shaft_strength", nullptr, nullptr, &dai_effects::shaft_strength },
     { "depth_of_field", kSwitchNames, &dai_effects::depth_of_field, nullptr },
@@ -60,14 +61,26 @@ const Field kFields[] = {
     { "saturation", nullptr, nullptr, &dai_effects::saturation, -1.0f },
     { "warmth", nullptr, nullptr, &dai_effects::warmth, -1.0f },
     { "tint", nullptr, nullptr, &dai_effects::tint, -1.0f },
+    { "split_tone", nullptr, nullptr, &dai_effects::split_tone, -1.0f },
     { "lod_bias", nullptr, nullptr, &dai_effects::lod_bias },
 };
 struct Look { const char *name, *text; };
-// "cinema" suits any scene; "lamplight" is for warm lamps in a blue evening.
+// What they are for: docs/POSTFX.md.
 const Look kLooks[] = {
     { "plain", "" },
-    { "cinema", "contrast=0.08 grain=0.015 vignette=0.2 bloom_strength=1.3" },
-    { "lamplight", "warmth=0.35 contrast=0.12 saturation=-0.08 grain=0.03 vignette=0.25 bloom_strength=1.6" },
+    { "cinema", "tone_curve=film contrast=0.08 grain=0.02 vignette=0.2 bloom_strength=1.3 halation=0.4" },
+    { "lamplight", "tone_curve=film warmth=0.35 contrast=0.12 saturation=-0.08 grain=0.035 vignette=0.25 bloom_strength=1.6 "
+                   "halation=0.7" },
+    { "blockbuster", "tone_curve=film split_tone=0.45 contrast=0.16 saturation=0.1 grain=0.015 vignette=0.25 bloom_strength=1.4 "
+                     "halation=0.3" },
+    { "horror", "tone_curve=film contrast=0.18 saturation=-0.38 warmth=-0.2 tint=-0.12 grain=0.05 vignette=0.5 "
+                "bloom_strength=1.2 halation=0.3" },
+    { "nature", "tone_curve=film contrast=0.06 saturation=0.12 warmth=0.08 grain=0.01 vignette=0.12 bloom_strength=1.1 "
+                "halation=0.15" },
+    { "product", "tone_curve=neutral contrast=0.05 saturation=0.08 vignette=0.1 bloom_strength=0.8" },
+    { "dream", "tone_curve=film gamma=0.12 lift=0.05 contrast=-0.05 saturation=-0.08 warmth=0.12 grain=0.02 vignette=0.15 "
+               "bloom_strength=3 halation=0.6" },
+    { "noir", "tone_curve=film saturation=-1 contrast=0.28 grain=0.05 vignette=0.45 bloom_strength=1.6" },
 };
 const uint32_t kLookCount = sizeof(kLooks) / sizeof(kLooks[0]);
 
@@ -91,9 +104,11 @@ bool parse_number(const char *text, float lowest, float *out) {
 bool wear_look(const char *name, dai_effects *fx) {
     for (const Look &look : kLooks) {
         if (std::strcmp(look.name, name)) continue;
+        fx->tone_curve = DAI_TONE_AUTO;
         for (float dai_effects::*part : { &dai_effects::vignette, &dai_effects::grain, &dai_effects::aberration, &dai_effects::gamma,
                                           &dai_effects::lift, &dai_effects::contrast, &dai_effects::saturation, &dai_effects::warmth,
-                                          &dai_effects::tint, &dai_effects::bloom_strength })
+                                          &dai_effects::tint, &dai_effects::split_tone, &dai_effects::bloom_strength,
+                                          &dai_effects::halation })
             fx->*part = 0;
         return dai_effects_parse(look.text, fx, nullptr, nullptr, 0) != 0;
     }
@@ -142,6 +157,8 @@ dai_effects dai_effects_resolve(const dai_effects *fx, int quality) {
     out.night_vision = std::fmin(out.night_vision, 1.0f);
     out.warmth = std::fmin(out.warmth, 1.0f);
     out.tint = std::fmin(out.tint, 1.0f);
+    out.split_tone = std::fmin(out.split_tone, 1.0f);
+    out.halation = std::fmin(out.halation, 1.0f);
     return out;
 }
 
