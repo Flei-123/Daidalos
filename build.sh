@@ -353,6 +353,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_soft.cpp build/libdaida
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_weather.cpp build/libdaidalos_model.a -o build/test_modelling_weather
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_text.cpp build/libdaidalos_model.a -o build/test_modelling_text
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_motion.cpp build/libdaidalos_model.a -o build/test_motion
 J $CXX $FLAGS $ARCH -ffp-contract=off -Iinclude -Isrc tests/test_light_bake.cpp build/libdaidalos_model.a -o build/test_light_bake
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex.cpp build/libdaidalos_model.a -o build/test_daitex
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_daitex_surfaces.cpp build/libdaidalos_model.a -o build/test_daitex_surfaces

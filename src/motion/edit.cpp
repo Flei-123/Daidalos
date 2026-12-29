@@ -8,6 +8,8 @@ namespace daimotion {
 
 namespace {
 
+const int kSeamFrames = 5, kSeamPasses = 3;
+
 Quat mirrored(const Quat &q) { return { q.x, -q.y, -q.z, q.w }; }
 
 double gap(const Motion &m, size_t a, size_t b) {
@@ -23,6 +25,30 @@ void keep(Motion &m, size_t first, size_t last) {
     m.contacts.assign(m.contacts.begin() + first, m.contacts.begin() + last + 1);
     const V3 start = m.hips.front();
     for (V3 &h : m.hips) h = v3(h.x - start.x, h.y, h.z - start.z);
+}
+
+/* Matching the two end poses leaves a kink in the speed of joints at the seam,
+ * which shows as a twitch once per round. The frames around it are averaged
+ * with their neighbours, fully at the seam and fading out. */
+void soften_seam(Motion &m) {
+    const int period = static_cast<int>(m.frames()) - 1;
+    if (period < 4 * kSeamFrames) return;
+    const auto wrap = [period](int i) { return static_cast<size_t>((i + period) % period); };
+    for (int pass = 0; pass < kSeamPasses; ++pass) {
+        const Motion before = m;
+        for (int d = -kSeamFrames + 1; d < kSeamFrames; ++d) {
+            const size_t i = wrap(d), a = wrap(d - 1), b = wrap(d + 1);
+            const double w = 1 - std::abs(d) / static_cast<double>(kSeamFrames);
+            for (size_t j = 0; j < m.joints.size(); ++j) {
+                const Quat around = normalised(nlerp(before.at(a, j), before.at(b, j), 0.5));
+                m.at(i, j) = normalised(nlerp(before.at(i, j), around, w * 0.5));
+            }
+            const V3 mid = mul(add(before.hips[a], before.hips[b]), 0.5);
+            m.hips[i] = add(before.hips[i], mul(sub(mid, before.hips[i]), w * 0.5));
+        }
+    }
+    for (size_t j = 0; j < m.joints.size(); ++j) m.at(period, j) = m.at(0, j);
+    m.hips[period] = m.hips[0];
 }
 
 } // namespace
@@ -56,6 +82,7 @@ void close_loop(Motion &m) {
     const V3 drift = sub(m.hips.back(), m.hips.front());
     for (size_t i = 0; i < n; ++i) m.hips[i] = sub(m.hips[i], mul(drift, static_cast<double>(i) / (n - 1)));
     m.contacts.back() = m.contacts.front();
+    soften_seam(m);
     m.loop = true;
 }
 
