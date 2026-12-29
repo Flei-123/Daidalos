@@ -5,25 +5,37 @@ tempo 96 4
 scene scenes/yard.daidalos
 
 shot place - +2bar fade_in=0.8
+  Nora.anim idle
+  Tilly.anim curious
   frame Nora size=wide angle=left height=high move=push speed=2%
   light Nora style=soft
 
 shot nora - +2bar
+  Nora.anim idle
+  Tilly.anim curious
   frame Nora size=medium angle=right move=push speed=3%
   light Nora style=soft color=warm
   say 0.6 3.6 Somebody left the gate open.
 
 shot eyes - +1bar
+  Nora.anim idle
+  Tilly.anim curious
   frame Nora.head size=close angle=left lens=85
   light Nora.head style=rembrandt ratio=3 color=warm
 
 shot other - +2bar
+  Nora.anim idle
+  Tilly.anim curious
   frame Tilly size=medium angle=left height=eye move=push speed=2%
   light Tilly style=soft
 
 shot both - +2bar
+  Nora.anim idle
+  Tilly.anim curious
   frame Nora,Tilly size=full angle=front height=low move=push speed=2%
   light Nora style=rim
 
 shot away - +3bar fade_out=1.5
+  Nora.anim idle
+  Tilly.anim curious
   frame Nora size=extreme_wide angle=back_left height=high move=pull speed=3%

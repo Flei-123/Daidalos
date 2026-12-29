@@ -86,7 +86,8 @@ void judge_picture(const Film &film, const Shot &shot, double time, const Look &
     const float aspect = (float)film.width / film.height;
     const std::string under = camera_under(camera, aspect);
     if (!under.empty()) report.add("under", shot.name, time, "the camera is under or cuts into " + under);
-    const std::string subject = subject_of(shot);
+    // a framed shot cuts its subject on purpose; direction/review judges it by size
+    const std::string subject = shot.frame ? "" : subject_of(shot);
     if (subject.empty()) return;
     const Framing framing = framing_of(camera, aspect, subject);
     if (framing == Framing::OUT) report.add("subject", shot.name, time, "'" + subject + "' is out of the picture");

@@ -18,6 +18,7 @@ struct Subject {
     dai_vec3 base{};                // middle of what it stands on
     dai_vec3 eyes{};                // the point to look at: eyes, joint, or middle of a thing
     float height = 1, width = 0.5f; // metres
+    float head = 0.22f;             // metres from the head joint to the top, hat and all
     float facing = 0;               // heading in degrees it looks to
     std::vector<dai_vec3> points;   // spread over it, for sight lines; the eyes come first
 };

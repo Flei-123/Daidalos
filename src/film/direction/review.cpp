@@ -85,19 +85,17 @@ void Review::compose(const Shot &shot, double time, const Picture &picture, int 
     if (!outline(camera, aspect, s, &f)) return;
     record->share = (f.top - f.bottom) / 2;
     judge_room(shot, time, s, f, report_);
-    std::vector<Subject> involved{ s };
     Subject other;
     const std::string partner = !shot.frame ? "" : !shot.frame->over.empty() ? shot.frame->over
                               : !shot.frame->toward.empty() ? shot.frame->toward
                               : shot.frame->subjects.size() > 1 ? shot.frame->subjects[1] : "";
     if (!partner.empty() && find_subject(partner, &other, &unused)) {
-        involved.push_back(other);
         const Subject &a = s.name < other.name ? s : other, &b = s.name < other.name ? other : s;
         record->line = a.name + "|" + b.name;
         record->line_side = dot(camera.eye - a.eyes, right_of(b.eyes - a.eyes)) < 0 ? -1.0f : 1.0f;
     }
     Obstacles obstacles;
-    obstacles.gather(involved);
+    obstacles.gather({ s });      // a partner covering the subject counts too
     std::string by;
     const float seen = obstacles.seen(camera.eye, s.points, &by);
     if (seen < HIDDEN_BELOW)

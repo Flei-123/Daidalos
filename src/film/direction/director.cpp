@@ -45,16 +45,15 @@ bool Director::solve(const Shot &shot, const Film &film, dai_vec3 scene_eye, std
     if (!find_all(shot, error)) return false;
     shot_ = &shot;
     Obstacles obstacles;
-    std::vector<Subject> involved = subjects_;
     if (shot.frame) {
         const Frame &f = *shot.frame;
         const std::string &other = !f.over.empty() ? f.over : f.toward;
         Subject partner;
         if (!other.empty()) {
             if (!find(other, f.line, &partner, error)) return false;
-            involved.push_back(partner);
         }
-        obstacles.gather(involved);
+        // the partner stays an obstacle: over its shoulder it must not cover the subject
+        obstacles.gather(subjects_);
         setup_ = solve_frame(f, subjects_, other.empty() ? nullptr : &partner, (float)film.width / film.height,
                              obstacles);
     } else {

@@ -15,6 +15,7 @@ struct SizeRule {
     const char *name;
     float person;           // picture height as a part of a person's height
     float thing;            // the same for anything without a head
+    float heads;            // at least this many head heights, so a big head still fits
     float lens;             // mm, when the shot names none
     float blur;             // depth of field, 0 = everything sharp
 };

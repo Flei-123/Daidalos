@@ -20,7 +20,13 @@ const float SIDEWAYS = 0.25f;           // gaze below this counts as looking at 
 const float TURNS[] = { 0, 15, -15, 30, -30, 45, -45, 65, -65, 90, -90, 120, -120, 150, -150, 180 };
 const float CLOSER[] = { 1.0f, 0.75f, 0.55f };      // a wider lens from nearer keeps the size
 const float RAISES[] = { 0, 14 };
-const float SHOULDER_BACK = 0.65f, SHOULDER_SIDE = 0.34f, SHOULDER_UP = 0.1f;   // metres
+// The camera behind a shoulder, in heads of that partner. Beside it at least by the
+// partner's width, or a wide one covers who the shot is about.
+const float SHOULDER_BACK = 3.0f, SHOULDER_SIDE = 1.5f, SHOULDER_UP = 0.4f;
+const float SMALLEST_HEAD = 0.2f, BIGGEST_HEAD = 0.6f;       // metres
+// Further out and higher until the partner no longer covers the subject.
+const float SHOULDER_SIDES[] = { 0.65f, 1.0f, 1.4f, 1.9f };
+const float SHOULDER_RISES[] = { 1.0f, 3.0f };
 
 struct Candidate {
     dai_vec3 eye{};
@@ -71,12 +77,24 @@ Candidate over_shoulder(const Composition &c, const std::vector<Subject> &subjec
                         const Frame &f, const Obstacles &obstacles) {
     const dai_vec3 way = shoulder.eyes - subjects[0].eyes;
     const dai_vec3 back = unit(dai_vec3{ way.x, 0, way.z }), side = line_side(subjects[0], shoulder, f.other_side);
-    Candidate k;
-    k.eye = shoulder.eyes + back * SHOULDER_BACK + side * SHOULDER_SIDE + dai_vec3{ 0, SHOULDER_UP, 0 };
-    // the place is given by the shoulder, so the lens makes the size
-    k.lens = f.lens.value_or(std::max(WIDEST_LENS, std::min(200.0f, length(k.eye - c.aim) * SENSOR_HEIGHT_MM / c.picture)));
-    judge(subjects, obstacles, &k);
-    return k;
+    const float head = std::max(SMALLEST_HEAD, std::min(BIGGEST_HEAD, shoulder.head));
+    const float beside = std::max(SHOULDER_SIDE * head, shoulder.width);
+    Candidate best;
+    bool have = false;
+    for (float rise : SHOULDER_RISES)
+        for (float out : SHOULDER_SIDES) {
+            Candidate k;
+            k.eye = shoulder.eyes + back * (SHOULDER_BACK * head) + side * (beside * out) +
+                    dai_vec3{ 0, SHOULDER_UP * head * rise, 0 };
+            // the place is given by the shoulder, so the lens makes the size
+            const float fitting = length(k.eye - c.aim) * SENSOR_HEIGHT_MM / c.picture;
+            k.lens = f.lens.value_or(std::max(WIDEST_LENS, std::min(200.0f, fitting)));
+            judge(subjects, obstacles, &k);
+            if (k.good()) return k;
+            if (!have || k.score() > best.score()) best = k;
+            have = true;
+        }
+    return best;
 }
 
 // The aim lands `aim_x`, `aim_y` (-1..1) in the picture of a camera at `eye`.

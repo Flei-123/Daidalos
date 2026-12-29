@@ -9,8 +9,7 @@ namespace daifilm {
 namespace direction {
 namespace {
 
-const float EYES_ABOVE_HEAD_JOINT = 0.04f;      // of a 1.75 m person
-const float USUAL_PERSON = 1.75f;
+const float EYES_UP_THE_HEAD = 0.2f;            // without eye joints: part of the head above its joint
 const float PLACE_SIZE = 0.3f;                  // of a node that shows nothing
 
 void body_of(dai_node node, Subject *s) {
@@ -51,6 +50,14 @@ void joint_points(Subject *s) {
                   s->eyes - dai_vec3{ 0, reach, 0 } };
 }
 
+// Big headed figures carry their eyes far above the head joint.
+dai_vec3 eyes_of(dai_node node, dai_vec3 head, float extent) {
+    dai_vec3 left{}, right{};
+    if (daigame::joint_position(node, "eye_l", &left) && daigame::joint_position(node, "eye_r", &right))
+        return (left + right) * 0.5f;
+    return head + dai_vec3{ 0, EYES_UP_THE_HEAD * extent, 0 };
+}
+
 }  // namespace
 
 bool find_subject(const std::string &name, Subject *out, std::string *error) {
@@ -66,7 +73,10 @@ bool find_subject(const std::string &name, Subject *out, std::string *error) {
     body_of(s.node, &s);
     dai_vec3 head{};
     s.person = daigame::joint_position(s.node, "head", &head);
-    if (s.person) s.eyes = head + dai_vec3{ 0, EYES_ABOVE_HEAD_JOINT * s.height / USUAL_PERSON, 0 };
+    if (s.person) {
+        s.head = std::max(0.05f, s.base.y + s.height - head.y);
+        s.eyes = eyes_of(s.node, head, s.head);
+    }
     if (dot_at != std::string::npos) {
         const std::string joint = name.substr(dot_at + 1);
         dai_vec3 at{};

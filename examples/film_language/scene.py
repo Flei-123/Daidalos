@@ -26,7 +26,7 @@ def stem(recipe):
 
 def build(dai, project):
     dai.ok("project.create", path=project)
-    models = os.path.join(project, "models")
+    models = os.path.join(project, "assets", "models")
     os.makedirs(models, exist_ok=True)
     for recipe in FIGURES + YARD_PROPS + ROOM_PROPS:
         dai.ok("model.build", recipe=os.path.abspath(os.path.join(MODELS, recipe + ".json")),
@@ -50,7 +50,7 @@ class Set:
         self.add(name, size=size, position=position, color=color, motion="static")
 
     def model(self, name, recipe, position, turn=0, **props):
-        self.add(name, position=position, rotation=[0, turn, 0], motion="none",
+        self.add(name, position=position, rotation=[0, turn, 0], motion="static",
                  props=dict({"node.asset": "models/%s.glb" % stem(recipe)}, **props))
 
     def surroundings(self, text):
@@ -70,8 +70,8 @@ def build_yard(dai, project):
     for i, (x, z) in enumerate(((-2.2, -6.5), (2.2, -6.5), (-2.4, 3.5), (5.5, 1.5))):
         yard.model("Planter %d" % i, "street/planter", [x, 0, z])
     yard.model("Bin", "street/litter_bin", [-2.1, 0, -1.8])
-    yard.model("Nora", "explorer", [0, 0, 0], 0, anim="idle")
-    yard.model("Tilly", "park/tilly", [1.3, 0, 0.3], -70, anim="curious")
+    yard.model("Nora", "explorer", [0, 0, 0], 0)
+    yard.model("Tilly", "park/tilly", [1.3, 0, 0.3], -70)
     yard.add("Sun", kind="light", light="sun", position=[8, 10, 6], rotation=[-38, 40, 0], intensity=2.2)
     yard.surroundings(DAY)
 
@@ -88,8 +88,8 @@ def build_room(dai, project):
     room.model("Floor lamp", "room/floor_lamp", [1.9, 0, -2.8])
     room.model("Books", "room/bookshelf", [-3.6, 0, -1.6], 90)
     room.model("Plant", "room/houseplant", [3.3, 0, -2.9])
-    room.model("Anna", "explorer", [-0.75, 0, 0], 90, anim="idle")
-    room.model("Ben", "park/tilly", [0.55, 0, 0], -90, anim="idle")
+    room.model("Anna", "explorer", [-0.75, 0, 0], 90)
+    room.model("Ben", "park/tilly", [0.55, 0, 0], -90)
     room.add("Glow", kind="light", light="point", position=[1.9, 1.5, -2.6], intensity=5, range=6,
              props={"light.color": [1.0, 0.7, 0.4]})
     room.add("Window", kind="light", light="area", position=[-3.8, 1.8, 0.8], rotation=[0, 90, 0], intensity=3,

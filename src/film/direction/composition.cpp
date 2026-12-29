@@ -13,12 +13,13 @@ const float UPPER_THIRD = 1.0f / 3.0f;
 const float THREE_QUARTER = 35.0f;      // the angle of a shot that names none
 const float TOWARD_LINE = 28.0f;        // off the line to the partner a single looks along
 const float TWO_SHOT_MARGIN = 0.8f;     // metres beside two subjects
+const float TWO_SHOT_AIR = 1.25f;       // picture height over the span of two whole figures
 const float DUTCH_ROLL = 12.0f;
 const float HIGH_ELEVATION = 28.0f, TOP_ELEVATION = 80.0f;
 
 float visible_height(const Frame &f, const Subject &s, float aspect) {
     const SizeRule &rule = rule_of(f.size);
-    if (s.person || s.joint) return rule.person * s.height;
+    if (s.person || s.joint) return std::max(rule.person * s.height, rule.heads * s.head);
     return rule.thing * std::max(s.height, s.width / aspect);
 }
 
@@ -47,6 +48,13 @@ void two_subjects(const Frame &f, const Subject &a, const Subject &b, float aspe
     place_vertically(f, b, &other);
     place_vertically(f, a, c);
     c->aim = (c->aim + other.aim) * 0.5f;
+    if (f.size <= Size::FULL) {
+        // the taller head and the lower feet both belong into the picture
+        const float top = std::max(a.base.y + a.height, b.base.y + b.height), bottom = std::min(a.base.y, b.base.y);
+        c->picture = std::max(c->picture, (top - bottom) * TWO_SHOT_AIR);
+        c->aim.y = (top + bottom) / 2;
+        c->aim_y = 0;
+    }
     c->yaw = heading_of(line_side(a, b, f.other_side)) + f.angle.value_or(0);
 }
 

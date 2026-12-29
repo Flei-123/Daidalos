@@ -9,9 +9,9 @@ namespace {
 // Picture heights for a 1.75 m person: full 2.2 m, wide 3.5 m, medium 0.9 m,
 // close 0.45 m, detail under 0.2 m. Blur stays restrained on purpose.
 const SizeRule SIZES[] = {
-    { "extreme_wide", 6.0f, 6.0f, 24, 0 },  { "wide", 2.0f, 3.0f, 28, 0 },
-    { "full", 1.25f, 1.35f, 35, 0 },        { "medium", 0.52f, 0.9f, 50, 1.5f },
-    { "close", 0.27f, 0.6f, 75, 2.5f },     { "detail", 0.11f, 0.3f, 90, 3.5f },
+    { "extreme_wide", 6.0f, 6.0f, 0, 24, 0 },  { "wide", 2.0f, 3.0f, 0, 28, 0 },
+    { "full", 1.25f, 1.35f, 0, 35, 0 },        { "medium", 0.52f, 0.9f, 2.2f, 50, 1.5f },
+    { "close", 0.27f, 0.6f, 1.8f, 75, 2.5f },  { "detail", 0.11f, 0.3f, 1.0f, 90, 3.5f },
 };
 const char *const HEIGHTS[] = { "low", "knee", "eye", "high", "top", "dutch" };
 const char *const MOTIONS[] = { "static", "push", "pull", "pan", "tilt", "track",

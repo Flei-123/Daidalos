@@ -5,28 +5,40 @@ tempo 96 4
 scene scenes/room.daidalos
 
 shot room - +2bar fade_in=0.8
+  Anna.anim idle
+  Ben.anim idle
   frame Anna,Ben size=full move=push speed=2%
   light Anna style=window ratio=4 color=warm
 
 shot anna - +2bar
+  Anna.anim idle
+  Ben.anim idle
   frame Anna over=Ben size=medium
   light Anna style=rembrandt ratio=3 color=warm
   say 0.4 4.2 You heard it too, did you not?
 
 shot ben - +2bar
+  Anna.anim idle
+  Ben.anim idle
   frame Ben over=Anna size=medium
   light Ben style=soft ratio=3
   say 0.4 4.2 Under the floor. Twice.
 
 shot anna_close - +2bar
+  Anna.anim idle
+  Ben.anim idle
   frame Anna size=close toward=Ben move=push speed=3%
   light Anna style=rembrandt ratio=5 color=warm
   say 0.6 4.0 Then we are not alone.
 
 shot ben_close - +2bar
+  Anna.anim idle
+  Ben.anim idle
   frame Ben size=close toward=Anna move=push speed=3%
   light Ben style=rembrandt ratio=5 color=cool
 
 shot end - +2bar fade_out=1.5
+  Anna.anim idle
+  Ben.anim idle
   frame Anna,Ben size=wide angle=15 move=pull speed=2%
   light Anna style=window ratio=6 color=moon
