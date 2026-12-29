@@ -83,7 +83,9 @@ run over the whole film.
 
 **Look**: every film wears `look=cinema`: a little contrast, grain, vignette and bloom, and the
 camera focuses on the subject of the shot (`subject=`, else the node of `cam.target` or `cam.follow`)
-up to 25 m away. `effects look=lamplight` is for warm lamps in the night, `look=plain` shows the scene
+through a lens that is a little open: what lies behind a face goes soft, a wide picture stays sharp.
+`effects fstop=2.8` opens it further, `fstop=11` closes it, `cam.focus 0` keeps everything sharp.
+`effects look=lamplight` is for warm lamps in the night, `look=plain` shows the scene
 as it is with everything sharp; the line works for the film and inside a shot, and anything named beside it wins
 (`effects look=lamplight grain=0`). Recordings and footage start plain. The looks are listed in docs/POSTFX.md.
 Fog in the colour of the sky costs one line in the scene: `air.haze` without colours (docs/LAND.md).
