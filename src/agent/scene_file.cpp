@@ -85,6 +85,7 @@ Json node_json(const dai_doc *doc, dai_node node, bool detail) {
     else if (r.slime) out.set("kind", "slime");
     else if (r.decal) out.set("kind", "decal");
     else if (r.light) out.set("kind", "light");
+    else if (r.light_off) out.set("kind", "light").set("on", false);
     else if (r.reflection_box.x > 0) out.set("kind", "reflection").set("size", Json::vec3(r.reflection_box));
     else if (dai_node_is_land(&r)) out.set("kind", land_kind(r));
     else if (!r.hidden) out.set("kind", shape_name(r.shape));

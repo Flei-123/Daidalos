@@ -299,6 +299,21 @@ int main(void) {
         CHECK(js_num(s, buf) == 1, "children() gave the wrong length");
     }
 
+    // ---- 10. off and on again: a lamp and a camera stay what they were -----
+    {
+        dai_node lamp = add("Torch", 0, dai_vec3{ 0, 0, 0 });
+        for (const char *kind : { "light", "camera" }) {
+            const std::string mode = std::string(kind) + ".mode", enabled = std::string(kind) + ".enabled";
+            comp_set_num(lamp, enabled.c_str(), 1);
+            CHECK(comp_get_num(lamp, mode.c_str(), 0) == 1, "%s: switched on for the first time is kind 1", kind);
+            comp_set_num(lamp, mode.c_str(), 2);
+            for (int i = 0; i < 2; ++i) comp_set_num(lamp, enabled.c_str(), 0);
+            CHECK(comp_get_num(lamp, mode.c_str(), 9) == 0, "%s: still on", kind);
+            comp_set_num(lamp, enabled.c_str(), 1);
+            CHECK(comp_get_num(lamp, mode.c_str(), 0) == 2, "%s: came back as kind %g", kind, comp_get_num(lamp, mode.c_str(), 0));
+        }
+    }
+
     dai_script_destroy(s);
     dai_doc_destroy(g_doc);
     std::printf("%d passed, %d failed\n", g_pass, g_fail);

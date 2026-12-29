@@ -717,6 +717,10 @@ typedef struct dai_node_desc {
     int      face_seed;             /* another one blinks at other moments       */
     char     face_look[64];         /* the node it looks at, or "camera"         */
     float    face_attention;        /* 0..1: the eyes go first, then the head    */
+
+    /* The kind of `camera` and `light` while they are switched off: turned on
+     * again, a spot is a spot and not a bare bulb. 0 = never switched off.      */
+    int      camera_off, light_off;
 } dai_node_desc;
 
 /* It is ground, water, a forest, the sky, the air or the weather: nothing at the node itself. */
