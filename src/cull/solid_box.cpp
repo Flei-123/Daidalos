@@ -64,17 +64,22 @@ bool same_turn(const Box &a, const Box &b) {
            std::fabs(a.turn.w - b.turn.w) < 1e-4f;
 }
 
-// Joins along axis `a` what agrees on the two others.
+// Joins along axis `a` what agrees on the two others. The sort keys are made
+// once per box: rounding inside the comparison cost more than the sort.
 void join_along(std::vector<Box> *boxes, int a) {
     const int b = (a + 1) % 3, c = (a + 2) % 3;
-    const auto key = [&](const Box &x) {
+    using Key = std::tuple<long, long, long, long, long, long, long, long, float>;
+    std::vector<std::pair<Key, Box>> sorted;
+    sorted.reserve(boxes->size());
+    for (const Box &x : *boxes) {
         const auto q = [](float v) { return std::lround(v / SAME); };
-        return std::make_tuple(std::lround(x.turn.x * 1e4f), std::lround(x.turn.y * 1e4f),
+        sorted.push_back({ Key(std::lround(x.turn.x * 1e4f), std::lround(x.turn.y * 1e4f),
                                std::lround(x.turn.z * 1e4f), std::lround(x.turn.w * 1e4f),
                                q(axis(x.lo, b)), q(axis(x.hi, b)), q(axis(x.lo, c)), q(axis(x.hi, c)),
-                               axis(x.lo, a));
-    };
-    std::sort(boxes->begin(), boxes->end(), [&](const Box &x, const Box &y) { return key(x) < key(y); });
+                               axis(x.lo, a)), x });
+    }
+    std::sort(sorted.begin(), sorted.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+    for (size_t i = 0; i < sorted.size(); ++i) (*boxes)[i] = sorted[i].second;
     size_t kept = 0;
     for (size_t i = 0; i < boxes->size(); ++i) {
         const Box next = (*boxes)[i];

@@ -85,7 +85,9 @@ void vk_hide_occluded(dai_renderer *r, const dai_render_instance *inst, std::vec
     const dai_vec3 eye{ r->eye[0], r->eye[1], r->eye[2] };
     const uint32_t width = std::max(16u, (uint32_t)std::lround((float)PICTURE_LINES * aspect));
     r->hiding.begin(viewproj.m, eye, r->znear, width, PICTURE_LINES);
-    for (const daicull::Box &box : occluders(r, inst, *visible, eye)) r->hiding.add_box(box);
+    // what the picture already covers completely cannot add anything to it: not worth filling
+    for (const daicull::Box &box : occluders(r, inst, *visible, eye))
+        if (!r->hiding.hides(box)) r->hiding.add_box(box);
     vk_terrain_occluders(r, &r->hiding);
     const auto hidden = std::remove_if(visible->begin(), visible->end(), [&](uint32_t i) {
         return !inst[i].joint_count && r->hiding.hides(bounds_of(r, inst[i]));
