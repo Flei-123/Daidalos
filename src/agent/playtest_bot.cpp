@@ -127,6 +127,12 @@ Hands PlaytestBot::begin(std::deque<Act> acts) {
     return carry_on();
 }
 
+// Its key, for as long as the thing wants it held.
+Hands PlaytestBot::press_key() {
+    const int held = (int)std::ceil(errand_.thing.hold * daigame::boot().tick_hz) + ANSWER_TICKS;
+    return begin({ { {}, SETTLE_TICKS }, { { errand_.thing.key }, held }, { {}, 1 } });
+}
+
 Hands PlaytestBot::press(const Body &body) {
     const daigame::Goal &goal = daigame::goal();
     if (goal.controls == "look") {
@@ -135,8 +141,7 @@ Hands PlaytestBot::press(const Body &body) {
     } else if (off_heading(body.from, body.facing, body.target) > FACING_SLACK) {
         return { walk_keys(body.from, body.target, goal.facing) };
     }
-    const int held = (int)std::ceil(errand_.thing.hold * daigame::boot().tick_hz) + ANSWER_TICKS;
-    return begin({ { {}, SETTLE_TICKS }, { { errand_.thing.key }, held }, { {}, 1 } });
+    return press_key();
 }
 
 Hands PlaytestBot::play_tune() {
@@ -186,7 +191,7 @@ Hands PlaytestBot::sit(dai_node holder, dai_node player) {
     for (const daigame::Usable &thing : daigame::usables()) {
         if (thing.node != holder || (thing.hides && !caution_.may_come_out(player, purpose_))) continue;
         errand_ = Errand{ holder, true, false, thing };
-        return begin({ { {}, SETTLE_TICKS }, { { thing.key }, ANSWER_TICKS }, { {}, 1 } });
+        return press_key();
     }
     return {};
 }

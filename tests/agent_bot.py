@@ -85,12 +85,12 @@ def forgets_the_retired(dai, check, project):
 
 BED = """
 function init() { kit.hold(self, { exit: [2, 0.5, 6] }); }
-function frame() { if (kit.heldBy() && kit.usable(self, { text: "Get up" }) === "used") { kit.letGo(); kit.forget(self); } }
+function frame() { if (kit.heldBy() && kit.usable(self, { text: "Get up", hold: 1 }) === "used") { kit.letGo(); kit.forget(self); } }
 """
 
 
 def gets_up(dai, check, project):
-    """A game that starts in a bed, which hides nobody: the bot gets out of it and goes on."""
+    """A game that starts in a bed, which hides nobody: the bot holds the key as long as that takes and goes on."""
     dai.ok("project.create", path=project)
     put_box(dai, project, "Floor", [24, 1, 24], [0, -0.5, 0], "static")
     dai.ok("scene.add", project=project, name="Bed", kind="empty", position=[0, 0.5, 6])
@@ -101,6 +101,20 @@ def gets_up(dai, check, project):
         dai.ok("script.write", project=project, path=name.lower() + ".js", source=source, attach=name)
     run, findings = play(dai, project)
     check(run["outcome"] == "won" and findings == [], "the bot gets up from a seat: %s %s" % (run, findings))
+
+
+def acts_on_a_ride(dai, check, project):
+    """On a floor of its own above the map, a lift say, there is no way to a button, but the bot stands beside it."""
+    dai.ok("project.create", path=project)
+    put_box(dai, project, "Ground", [8, 1, 8], [30, -20, 0], "static")
+    put_box(dai, project, "Cabin", [2, 0.2, 2], [0, 5, 0], "kinematic")
+    dai.ok("scene.add", project=project, name="Button", kind="empty", position=[0.8, 6, 0])
+    put_box(dai, project, "Player", [0.6, 1, 0.6], [-0.5, 5.65, 0], "dynamic")
+    for name, source in (("Button", 'function frame() { kit.goal(self, "Down"); if (kit.usable(self) === "used") game.win("down"); }'),
+                         ("Player", "function frame() { kit.walk(self, { speed: 3 }); kit.use(self); }")):
+        dai.ok("script.write", project=project, path=name.lower() + ".js", source=source, attach=name)
+    run, findings = play(dai, project)
+    check(run["outcome"] == "won" and findings == [], "the bot presses a button on a lift: %s %s" % (run, findings))
 
 
 def put_box(dai, project, name, size, position, motion):
@@ -148,6 +162,7 @@ def bot_checks(dai, check, out_dir, dai_bin):
     turned_controls(dai, check, good)
     forgets_the_retired(dai, check, os.path.join(out_dir, "Retired"))
     gets_up(dai, check, os.path.join(out_dir, "Bed"))
+    acts_on_a_ride(dai, check, os.path.join(out_dir, "Ride"))
 
 
 if __name__ == "__main__":
