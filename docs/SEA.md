@@ -46,6 +46,9 @@ clouds darken and close, sun or moon fade, rain slants, things get wet within se
 dry within minutes, smoke and flakes of all emitters go with the wind. Below a roof (up to
 25 m above) an emitter is sheltered.
 
+A hard line where the sea ends: the scene's own `fog_color` is darker or brighter than the sky just above
+the horizon. Give it the colour of the sky there (`examples/night_shift/sea.py`).
+
 ## From a script
 
 ```js

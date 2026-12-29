@@ -6,7 +6,7 @@ import rig
 
 SCENE = "scenes/sea.daidalos"
 DECK = rig.DECK
-NIGHT = "sky=0.014,0.021,0.034 ground=0.005,0.007,0.010 ambient=0.6 exposure=1.5 fog=0.0022 fog_color=0.010,0.015,0.022 shadow_extent=120"
+NIGHT = "sky=0.014,0.021,0.034 ground=0.005,0.007,0.010 ambient=0.6 exposure=1.5 fog=0.0035 fog_color=0.022,0.029,0.039 shadow_extent=120"
 HORIZON = "0:0.026,0.034,0.046;0.1:0.018,0.026,0.040;0.4:0.009,0.014,0.025;1:0.004,0.008,0.015"
 MOON = [-0.55, 0.40, -0.73]
 STEEL = {"yellow": ((1.3, 0.82, 0.20), 2.2), "plate": ((0.55, 0.40, 0.36), 2.2)}      # tints of the rusting steel, metres a repeat
@@ -88,7 +88,7 @@ def add_weather(stage):
         "sky.cloudHigh": [0.040, 0.050, 0.068], "sky.cloudHighUp": 0.6, "sky.cloudDrift": [0.004, 0, 0.005]})
     stage.add("Sea", kind="water", position=[0, 0, 0], size=[16000, 0, 16000], props={
         "water.color": [0.006, 0.022, 0.026], "water.deepColor": [0.002, 0.009, 0.013], "water.waveStrength": 0.5,
-        "water.waveSize": 2.2, "water.flow": [0.5, 0, 0.6], "water.seaHeight": 9, "water.seaLength": 170})
+        "water.waveSize": 2.2, "water.flow": [0.5, 0, 0.6], "water.seaHeight": 14, "water.seaLength": 140})
     stage.add("Weather", kind="storm", props={"storm.strength": 1, "storm.lightning": 0})
 
 
