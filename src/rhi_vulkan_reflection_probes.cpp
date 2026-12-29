@@ -226,7 +226,10 @@ dai_result take_pictures(dai_renderer *r, const std::vector<dai_reflection_probe
     const HeldView held(r);
     leave_out_effects(r, held.effects());
     ReflectionFilter filter;
-    dai_result result = dai_render_resize(r, size, size);
+    // The faces are drawn into a corner of the frame's targets: rebuilding those twice
+    // cost 15 ms in a running game. Only a smaller frame has to grow.
+    dai_result result = dai_render_resize(r, std::max(width, size), std::max(height, size));
+    r->world_clip[2] = r->world_clip[3] = (float)size;         // HeldView puts it back
     if (result == DAI_OK && !vk_reflection_filter_create(r, size, &filter)) result = DAI_ERR_OUT_OF_MEMORY;
     r->reflection_probes->capturing = true;
     if (result == DAI_OK) result = capture(r, probes, wanted, rounds, filter, inst, inst_count);

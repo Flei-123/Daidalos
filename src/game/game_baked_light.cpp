@@ -70,10 +70,12 @@ void release_charted() {
 
 const float UNTURNED = 0.99999f;    // |w| of a quaternion that turns by nothing
 
-// The scene's own light and that of every part that is here, as one.
-BakedLight composed() {
+// The scene's own light and that of every part that is here, as one. Who is here is
+// decided now; the merging itself runs when and where `how` says.
+std::future<BakedLight> merge_of_the_parts(std::launch how) {
     State &g = state();
     std::vector<dailight::PlacedLight> placed;
+    std::vector<std::shared_ptr<const BakedLight>> held;
     if (g.baked.own.key) placed.push_back({ &g.baked.own, {}, 0 });
     for (const Part &part : g.run.parts.list) {
         if (part.stage != PartStage::READY || !part.source.light) continue;
@@ -85,8 +87,11 @@ BakedLight composed() {
             continue;
         }
         placed.push_back({ part.source.light.get(), at, part.first_id });
+        held.push_back(part.source.light);
     }
-    return dailight::merge_lights(placed);
+    return std::async(how, [placed = std::move(placed), held = std::move(held)] {
+        return dailight::merge_lights(placed);
+    });
 }
 
 // Pictures go to the GPU and are dropped here; the sources keep theirs.
@@ -176,13 +181,21 @@ void apply_baked_light(bool entities_changed) {
         baked.path = path;
         read_file(path, &baked.own);
     }
-    const bool recompose = first || baked.parts_changed;
+    // Merging takes some 10 ms, so it happens beside the picture a part comes or goes in
+    // and is put on in the next one: fixed, so a film or a replay shows the same.
+    bool recompose = first;
+    if (baked.merging.valid()) {
+        put_on(baked.merging.get());
+        recompose = true;
+    }
+    if (first) {
+        if (!g.run.parts.list.empty()) put_on(merge_of_the_parts(std::launch::deferred).get());
+        else if (baked.own.key) put_on(std::move(baked.own));
+    } else if (baked.parts_changed) {
+        baked.merging = merge_of_the_parts(std::launch::async);
+    }
     baked.parts_changed = false;
     baked.just_put_on = recompose;
-    if (recompose) {
-        if (!g.run.parts.list.empty()) put_on(composed());
-        else if (baked.own.key) put_on(std::move(baked.own));
-    }
     if (!baked.light.key || (!recompose && !entities_changed)) return;
     const size_t strangers = wear();
     if (recompose)
@@ -195,6 +208,7 @@ void release_baked_light() {
         release_charted();
         dai_render_baked_light(g.renderer, nullptr);
     }
+    if (g.baked.merging.valid()) g.baked.merging.wait();
     g.baked = WornLight();
 }
 
