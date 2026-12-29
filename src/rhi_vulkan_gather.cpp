@@ -1,6 +1,6 @@
 // The places a gathered picture is taken from are spread evenly over the lens and
-// around the middle of the pixel. The frames take them in a shuffled order: what
-// moves must not end up blurred towards one side of the lens.
+// around the middle of the pixel. The frames take those of the lens in a shuffled
+// order: what moves must not end up blurred towards one side.
 
 #include "rhi_vulkan_gather.hpp"
 
@@ -36,39 +36,43 @@ uint32_t shuffled(const Gather &g) {
     return rank;
 }
 
+std::vector<Spot> spiral(uint32_t count, float (*radius)(float share)) {
+    std::vector<Spot> spots(count);
+    for (uint32_t i = 0; i < count; ++i) spots[i] = at_angle(radius(((float)i + 0.5f) / (float)count), i);
+    return spots;
+}
+
 // Few spots of a spiral lie more to one side, and farther apart in one direction: a lamp out of
 // focus would be longer than wide. Turned into places around the middle that spread evenly.
-Spot evened(const std::vector<Spot> &spots, uint32_t place, float spread) {
+std::vector<Spot> evened(std::vector<Spot> spots, float spread) {
     const float share = 1.0f / (float)spots.size();
     Spot middle{ 0, 0 };
     for (const Spot &s : spots) { middle.x += s.x * share; middle.y += s.y * share; }
     float xx = 0, xy = 0, yy = 0;
-    for (const Spot &s : spots) {
-        const float x = s.x - middle.x, y = s.y - middle.y;
-        xx += x * x * share; xy += x * y * share; yy += y * y * share;
+    for (Spot &s : spots) {
+        s.x -= middle.x; s.y -= middle.y;
+        xx += s.x * s.x * share; xy += s.x * s.y * share; yy += s.y * s.y * share;
     }
-    const float x = spots[place].x - middle.x, y = spots[place].y - middle.y;
     // times the inverse of the root of their covariance
     const float root = sqrtf(std::max(xx * yy - xy * xy, 0.0f)), size = root * sqrtf(xx + yy + 2.0f * root);
-    if (size < 1e-6f) return { x * spread, y * spread };        // two lie on a line
-    return { spread * ((yy + root) * x - xy * y) / size, spread * ((xx + root) * y - xy * x) / size };
-}
-
-Spot spot_of(const Gather &g, float (*radius)(float share), float spread) {
-    std::vector<Spot> spots(g.count);
-    for (uint32_t i = 0; i < g.count; ++i) spots[i] = at_angle(radius(((float)i + 0.5f) / (float)g.count), i);
-    return evened(spots, shuffled(g), spread);
+    const bool on_a_line = size < 1e-6f;        // two frames
+    for (Spot &s : spots)
+        s = on_a_line ? Spot{ s.x * spread, s.y * spread }
+                      : Spot{ spread * ((yy + root) * s.x - xy * s.y) / size, spread * ((xx + root) * s.y - xy * s.x) / size };
+    return spots;
 }
 
 Spot spot_of_lens(const Gather &g) {
-    return spot_of(g, [](float share) { return sqrtf(share); }, 0.5f);      // as a full disc spreads
+    const float SPREAD = 0.5f;      // of a full disc
+    return evened(spiral(g.count, [](float share) { return sqrtf(share); }), SPREAD)[shuffled(g)];
 }
 
-// Normally distributed: a filter without an edge of its own. A quarter turn ahead of the spot
-// of the lens, so that the two together are round as well; y runs down the picture.
+// Normally distributed: a filter without an edge of its own. The frames go round the middle,
+// two in a row close to each other: where they jump, the trail of a spark has joints.
 Spot spot_of_pixel(const Gather &g) {
-    const Spot s = spot_of(g, [](float share) { return sqrtf(-2.0f * logf(1.0f - share)); }, PIXEL_SPREAD);
-    return { -s.y, -s.x };
+    std::vector<Spot> spots = evened(spiral(g.count, [](float share) { return sqrtf(-2.0f * logf(1.0f - share)); }), PIXEL_SPREAD);
+    std::sort(spots.begin(), spots.end(), [](const Spot &a, const Spot &b) { return atan2f(a.y, a.x) < atan2f(b.y, b.x); });
+    return spots[g.index];
 }
 
 // Sideways by a part of the opening, and turned back so that what is in focus stays
