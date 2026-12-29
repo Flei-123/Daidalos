@@ -39,6 +39,8 @@ node.setNum(pane, "glass.drops", 0.7);     // some of them run down with the tim
 ```
 
 Cracks lie on the body, turn with it and only ever grow, so stages are just larger numbers.
+They have the colour of the lamp that shines on them: a cold one from the side of the camera
+reads as broken glass, a warm one as gold wire.
 
 ## What it costs
 
@@ -51,6 +53,9 @@ their own copy, at most three.
 
 - What is outside the picture cannot show in the glass: bending fades out near its edge.
 - What stands in front of the glass never shows inside it.
+- Light shafts and depth of field take the depth of what lies straight behind the glass, not of
+  what it shows there. In thick haze that is a pale rim beside a dark filling: thin the air there
+  (`env.fog 0.004` for one shot of a film).
 - Bending glass in front of other bending glass takes another copy, only where the two
   overlap on the screen.
 - Glass casts no shadow and is left out of rays and `light.bake`.

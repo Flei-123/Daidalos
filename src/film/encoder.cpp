@@ -3,6 +3,7 @@
 #include "dai_png.hpp"
 #include "ffmpeg.hpp"
 
+#include <cmath>
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <direct.h>
@@ -10,6 +11,10 @@
 
 namespace daifilm {
 namespace {
+
+// Film grain does not compress: without a ceiling 42 s in 3440x1440 were 663 MB. With this one, 50 Mbit/s
+// there, the grain stays and nobody sees a difference.
+const double MOST_BITS_PER_PIXEL = 0.42;
 
 #ifdef _WIN32
 void make_folder(const std::string &path) { _mkdir(path.c_str()); }
@@ -23,10 +28,12 @@ bool ends_in(const std::string &text, const std::string &end) {
 
 std::string command_line(const std::string &ffmpeg, const std::string &out, const VideoFormat &f,
                          const std::string &wav, const std::string &log) {
-    char input[160], length[64];
+    char input[160], length[64], ceiling[80];
     std::snprintf(input, sizeof(input), " -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i -",
                   f.width, f.height, f.fps);
     std::snprintf(length, sizeof(length), " -t %.6f", f.seconds);
+    const long most = std::lround(MOST_BITS_PER_PIXEL * f.width * f.height * f.fps / 1000);
+    std::snprintf(ceiling, sizeof(ceiling), " -maxrate %ldk -bufsize %ldk", most, 2 * most);
     std::string line = shell_quoted(ffmpeg) + input;
     if (!wav.empty()) line += " -i " + shell_quoted(wav) + " -c:a aac -b:a 192k";
     // the matrix, the range and their tags have to agree or players shift the colours
@@ -35,7 +42,7 @@ std::string command_line(const std::string &ffmpeg, const std::string &out, cons
             "setparams=color_primaries=bt709:color_trc=bt709"
             // "slow" at 14 takes four times as long, a third more space and nobody sees it (VMAF 99.5
             // against 99.8 in 4K): a graphics card would wait for it
-            " -c:v libx264 -preset faster -crf 17"
+            " -c:v libx264 -preset faster -crf 17" + std::string(ceiling) +
             // spends its bits on dark gradients, which otherwise break into blocks
             " -x264-params aq-mode=3:deblock=-1,-1"
             " -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv";
