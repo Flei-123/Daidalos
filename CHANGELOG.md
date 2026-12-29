@@ -5,6 +5,10 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- A motion library of 232 clips for every two legged figure, found by German or English words,
+  new ones from a sentence, `model.rig` for models without a skeleton, mouth shapes from speech
+  (`docs/MOTION.md`).
+- Clips fade into each other and take the upper body from a second one (`kit.clip`, `<node>.anim`).
 - Figures: ladders, vents, leaps, edges, stairs and powered lifts as ways for walkers, paths on
   moving floors, feet planted on the ground (crawlers on their arms), heads that look and hands
   that grip (`docs/FIGURES.md`). Blocks for leap-and-cling fights, hit zones, guns, big swimmers
