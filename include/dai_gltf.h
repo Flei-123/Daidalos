@@ -174,8 +174,13 @@ DAI_API uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find,
 
 DAI_API uint32_t           dai_model_animation_count(const dai_model *m);
 DAI_API dai_animation_info dai_model_animation_at(const dai_model *m, uint32_t index);
+/* What a clip says about walking: `speed` (x, z) in m/s it has to travel with, and one byte per
+ * evenly spaced frame with the planted feet (1 left, 2 right). 0: no such clip. */
+DAI_API int dai_model_animation_gait(const dai_model *m, uint32_t index, float speed[2], const uint8_t **contacts,
+                                     uint32_t *frames);
 
-/* Poses the model: samples the animation at `time` (looping), recomputes the
+/* Poses the model: samples the animation at `time` (looping unless the clip
+ * says it runs once: then it holds its ends), recomputes the
  * node hierarchy and writes the joint matrices for every skin into `joints`
  * as column major 4x4 floats. Returns how many matrices were written.
  *
@@ -228,7 +233,7 @@ DAI_API uint32_t dai_model_hierarchy_count(const dai_model *m);
 /* Name and parent (-1 = root) of a hierarchy node. 1 = filled. */
 DAI_API int dai_model_hierarchy_node(const dai_model *m, uint32_t index, const char **name, int32_t *parent);
 
-/* The local transforms of a clip at a time (10 floats per node, looping), the
+/* The local transforms of a clip at a time (10 floats per node, looping unless it runs once), the
  * rest pose for animation < 0: what dai_model_pose_local takes, to be changed first. */
 DAI_API uint32_t dai_model_sample(dai_model *m, int animation, float time, float *trs, uint32_t max_nodes);
 

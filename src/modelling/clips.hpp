@@ -28,6 +28,7 @@ struct Clip {
     std::vector<FaceTrack> faces;
     bool               loop = true;
     double             speed_x = 0, speed_z = 0;   /* m/s the figure travels with an on-the-spot loop */
+    std::vector<uint8_t> contacts;       /* planted feet per frame, library motions only */
 };
 
 /* Rotations are in degrees about model axes (bind pose has no joint rotation),

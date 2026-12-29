@@ -8,9 +8,12 @@
 namespace daigame {
 namespace {
 
-// text: the clip; values: node, seconds into it.
+// text: the clip; values: node, seconds into it, 1 = the script set the pace itself.
 double pose(const CallArgs &a) {
-    return set_pose((dai_node)(uint32_t)a.at(0), a.text, (float)a.at(1)) ? 1 : 0;
+    const dai_node node = (dai_node)(uint32_t)a.at(0);
+    if (!set_pose(node, a.text, (float)a.at(1))) return 0;
+    if (a.at(2) != 0) keep_clip_time(node);
+    return 1;
 }
 
 // text: the clip switched from; values: node, where it was, seconds since, seconds it takes.

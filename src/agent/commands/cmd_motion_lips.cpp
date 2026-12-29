@@ -60,7 +60,7 @@ bool put_on_jaw(const daimotion::lips::Track &track, const std::string &model, c
     }
     daigltf::Animation animation;
     animation.name = clip;
-    animation.extras = daimotion::clip_extras(false, 0, 0);
+    animation.extras = daimotion::clip_extras(false, 0, 0, {});
     animation.channels.push_back(channel);
     return daimotion::add_animations(model, out, { animation }, error);
 }

@@ -16,7 +16,7 @@
 namespace daigame {
 
 enum class Matter { METAL, WOOD, STONE, EARTH, SNOW, COUNT };
-enum class TouchKind { HIT, SLIDE, ROLL };
+enum class TouchKind { HIT, SLIDE, ROLL, STEP };
 
 const char *matter_name(Matter matter);
 const char *touch_kind_name(TouchKind kind);
@@ -59,6 +59,8 @@ Matter matter_of_node(dai_node node);
 // A body its script keeps moving is a figure walking, not a thing being dragged.
 void note_steered(dai_body body);
 std::vector<Touch> sense_touches();             // of the tick just simulated
+// A foot of `walker` coming down at `foot`, on whatever is under it.
+Touch step_touch(dai_node walker, dai_vec3 foot);
 void sound_touches(const std::vector<Touch> &touches);
 void burst_touches(const std::vector<Touch> &touches);
 void expect_touch_effects();                    // after loading: pictures of the puffs

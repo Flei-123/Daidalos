@@ -1,6 +1,7 @@
 # src/figure
 
-The body of a figure as pure arithmetic: `gait.*` where feet (or a crawler's hands)
+The body of a figure as pure arithmetic: `stride.*` walking by the way covered and
+the closing step of a stop (`tests/test_stride.cpp`), `gait.*` where feet (or a crawler's hands)
 stand and swing, `rig.*` two-bone reach, look-at and an upper body layer on a
 sampled pose. No engine state.
 

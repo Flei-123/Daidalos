@@ -79,7 +79,7 @@ A node that shows a person has these fields, for `scene.set`, scripts and film t
 | `face.jawOpen`, `face.viseme_aa`, ... | one of 67 channels: the 52 of ARKit and 15 mouths of speech. They add to the expression |
 | `face.life` | 1 = blinks every 2 to 6 seconds, breathes, the eyes wander; 0 = a doll |
 | `face.seed` | another rhythm; 0 = one of the node's own |
-| `face.look` | a node's name (of a person: its eyes) or `camera`: the eyes go there first, then the head follows |
+| `face.look` | a node's name (of a person: its eyes) or `camera`: a change takes time, the eyes go first (0.1 s), then the head follows (0.4 to 0.7 s) |
 | `face.attention` | 0..1, how far it turns there |
 
 Speech comes by itself: `say 1 3 by=Anna voice=voices/anna_1.wav Hello there` in a film

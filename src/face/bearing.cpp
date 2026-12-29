@@ -21,6 +21,9 @@ const float EYE_YAW = 30, EYE_PITCH = 20;
 const float NECK_SHARE = 0.4f;                      // of the turn of the head
 const float BEHIND_FROM = 110, BEHIND_TO = 150;     // nobody follows a thing behind his back
 const float BREATH_CHEST = 1.1f, BREATH_SHOULDER = 1.4f;       // degrees
+const float EYE_SECONDS = 0.1f;                     // a saccade
+const float HEAD_SECONDS = 0.4f, HEAD_SECONDS_FAR = 0.7f;       // a small turn and one of FAR_TURN
+const float FAR_TURN = 90;                          // degrees
 
 float smooth(float t) {
     t = std::min(std::max(t, 0.0f), 1.0f);
@@ -118,6 +121,58 @@ void turn_head(Body &body, int head, Angles by, float roll) {
     body.turn(head, turned({ by.yaw * (1 - share), by.pitch * (1 - share) }, roll * (1 - share)));
 }
 
+Angles mixed(Angles a, Angles b, float share) {
+    return { a.yaw + (b.yaw - a.yaw) * share, a.pitch + (b.pitch - a.pitch) * share };
+}
+
+// One thing looked at, seen from the rest of the head.
+struct Aim { bool on; dai_vec3 at; float ago; };
+
+std::vector<Aim> aims_of(const Gaze &gaze) {
+    std::vector<Aim> out;
+    for (const PastGaze &past : gaze.before) out.push_back({ past.on, past.at, past.ago });
+    out.push_back({ gaze.on, gaze.at, 0 });
+    return out;
+}
+
+// How far in front of the figure the thing is: nobody follows it behind his back.
+float seen_share(float yaw) { return 1 - smooth((std::fabs(yaw) - BEHIND_FROM) / (BEHIND_TO - BEHIND_FROM)); }
+
+Angles head_way_to(const Body &body, int eye, int head, const Aim &aim, float attention) {
+    if (!aim.on) return { 0, 0 };
+    const Angles all = seen_from(body, eye, head, aim.at);
+    const float follows = seen_share(all.yaw) * smooth((attention - 0.2f) / 0.8f) * HEAD_SHARE;
+    return { within(all.yaw * follows, HEAD_YAW), within(all.pitch * follows, HEAD_PITCH) };
+}
+
+Angles eye_way_to(const Body &body, int eye, int head, const Aim &aim, float attention) {
+    if (!aim.on) return { 0, 0 };
+    const Angles way = seen_from(body, eye, head, aim.at);
+    const float on = seen_share(way.yaw) * smooth(attention / 0.35f);
+    return { within(way.yaw, EYE_YAW) * on, within(way.pitch, EYE_PITCH) * on };
+}
+
+// The head's turn after every change so far, each taking longer the further it goes.
+Angles head_turn(const Body &body, int eye, int head, const Gaze &gaze) {
+    const std::vector<Aim> aims = aims_of(gaze);
+    Angles way = head_way_to(body, eye, head, aims[0], gaze.attention);
+    for (size_t i = 1; i < aims.size(); ++i) {
+        const Angles to = head_way_to(body, eye, head, aims[i], gaze.attention);
+        const float far = std::min(1.0f, std::hypot(to.yaw - way.yaw, to.pitch - way.pitch) / FAR_TURN);
+        const float seconds = HEAD_SECONDS + (HEAD_SECONDS_FAR - HEAD_SECONDS) * far;
+        way = mixed(way, to, smooth(aims[i - 1].ago / seconds));
+    }
+    return way;
+}
+
+Angles eye_turn(const Body &body, int eye, int head, const Gaze &gaze) {
+    const std::vector<Aim> aims = aims_of(gaze);
+    Angles way = eye_way_to(body, eye, head, aims[0], gaze.attention);
+    for (size_t i = 1; i < aims.size(); ++i)
+        way = mixed(way, eye_way_to(body, eye, head, aims[i], gaze.attention), smooth(aims[i - 1].ago / EYE_SECONDS));
+    return way;
+}
+
 }  // namespace
 
 bool joint_place(dai_model *model, const char *name, dai_vec3 *out) {
@@ -135,25 +190,18 @@ Bearing bear(const dai_model *model, const Gaze &gaze, const Life &life, float a
     if (head < 0) return {};
     breathe(body, 0.5f + (life.breath - 0.5f) * amount);
     Angles head_way{ life.head_yaw * amount, life.head_pitch * amount };
-    float eyes_on = 0;
-    if (gaze.on) {
-        const Angles all = seen_from(body, eyes[0] >= 0 ? eyes[0] : head, head, gaze.at);
-        const float seen = 1 - smooth((std::fabs(all.yaw) - BEHIND_FROM) / (BEHIND_TO - BEHIND_FROM));
-        const float follows = seen * smooth((gaze.attention - 0.2f) / 0.8f) * HEAD_SHARE;
-        eyes_on = seen * smooth(gaze.attention / 0.35f);
-        head_way.yaw += within(all.yaw * follows, HEAD_YAW);
-        head_way.pitch += within(all.pitch * follows, HEAD_PITCH);
-    }
+    const Angles looked = head_turn(body, eyes[0] >= 0 ? eyes[0] : head, head, gaze);
+    head_way.yaw += looked.yaw;
+    head_way.pitch += looked.pitch;
     turn_head(body, head, head_way, life.head_roll * amount);
     Bearing out;
     for (int eye : eyes) {
         if (eye < 0) continue;
-        Angles way{ 0, 0 };
-        if (gaze.on) way = seen_from(body, eye, head, gaze.at);
-        way.yaw = within(way.yaw, EYE_YAW) * eyes_on + life.eye_yaw * amount;
-        way.pitch = within(way.pitch, EYE_PITCH) * eyes_on + life.eye_pitch * amount;
-        body.turn(eye, turned(way));
+        Angles way = eye_turn(body, eye, head, gaze);
         out.eyes_up += 0.5f * way.pitch / EYE_PITCH;
+        way.yaw += life.eye_yaw * amount;
+        way.pitch += life.eye_pitch * amount;
+        body.turn(eye, turned(way));
     }
     return out;
 }

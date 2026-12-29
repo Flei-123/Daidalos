@@ -614,7 +614,7 @@ action daidalos.texture_render write "Photographs a texture on a ball and a boar
 action daidalos.texture_templates read "The surfaces that ship with the engine."
   returns text string "The command's JSON answer"
 
-action daidalos.touch_sounds write "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent."
+action daidalos.touch_sounds write "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide, roll and footfall of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent."
   arg project string optional "project directory (default: DAI_PROJECT)"
   returns text string "The command's JSON answer"
 

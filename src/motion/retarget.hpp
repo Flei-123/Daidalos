@@ -23,6 +23,7 @@ struct Retargeted {
     double                 duration = 0;
     bool                   loop = false;
     double                 speed_x = 0, speed_z = 0;   /* m/s the figure has to travel */
+    std::vector<uint8_t>   contacts;                   /* per frame, which feet are planted */
     std::vector<NodeTrack> tracks;
     Quality                quality;
     /* per frame, how far the hips are from the rest pose, model space metres */
