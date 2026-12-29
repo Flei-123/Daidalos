@@ -15,6 +15,7 @@ import send  # noqa: E402
 
 DAI = """#!/bin/sh
 [ "$1" = fail ] && { echo '{"ok":false,"error":"no such film"}'; exit 1; }
+[ "$1" = vanish ] && rm "$0"   # the run after this one breaks off
 mkdir -p out && cat project/scenes/a.txt > "out/$1.txt" && echo "%s $LOCALAPPDATA" >> "out/$1.txt"
 echo "a word before the answer"; echo '{"ok":true,"data":{"ms":7}}'
 """
@@ -29,7 +30,14 @@ def check(good, what):
 
 
 class Shelf(http.server.SimpleHTTPRequestHandler):
+    refusals = {}       # start of a path: how many more times the line is down for it
+
     def do_PUT(self):
+        for start in self.refusals:
+            if self.path.startswith(start) and self.refusals[start] > 0:
+                self.refusals[start] -= 1
+                self.close_connection = True
+                return
         target = self.translate_path(self.path)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "wb") as out:
@@ -130,6 +138,24 @@ def waits_for_the_lock(desk):
     check(desk.work(["one"], let_go).endswith("DONE"), "it starts once the lock is free")
 
 
+def line_drops(desk):
+    """Down for a picture until the card is free again, and for one line of the log."""
+    Shelf.refusals = {"/out/one.txt": 5, "/log.txt": 1}
+    last = desk.work(["one"])
+    check(last.endswith("DONE") and not any(Shelf.refusals.values()), "it gets through in the end: " + last)
+    check(read(desk.shelf, "out", "one.txt").startswith("the scene"), "the file is there")
+    check("1_one: started" in read(desk.shelf, "log.txt"), "no line of the log is missing")
+    check(not os.path.exists(desk.away), "and nothing is left on the machine")
+
+
+def breaks_off(desk):
+    """A run that breaks off the whole job must not take the files of the runs before it along."""
+    Shelf.refusals = {"/out/vanish.txt": 5}
+    last = desk.work(["vanish", "one"])
+    check(last.endswith("FAILED") and "FileNotFoundError" in read(desk.shelf, "log.txt"), "the job fails: " + last)
+    check(read(desk.shelf, "out", "vanish.txt").startswith("the scene"), "what was finished still comes back")
+
+
 def start_line():
     line = send.start_command({"folder": "C:\\box", "python": "C:\\py\\python.exe"}, "http://far/secret/", "night")
     check("C:\\box\\night\\box.py" in line and "http://far/secret'" in line, "the start command names folder and address: " + line)
@@ -141,6 +167,8 @@ if __name__ == "__main__":
         good_job(table)
         bad_jobs(table)
         waits_for_the_lock(table)
+        line_drops(table)
+        breaks_off(table)
         start_line()
         table.server.shutdown()
     print("%d passed, %d failed" % (passed, failed))

@@ -20,6 +20,7 @@ Runs `dai` on a machine with a graphics card and brings the results back: films,
 - A job waits until the lock file is free, the card has less than 6 GB in use and stays below 35 % load.
   Nobody is thrown off the card: a game or a model of somebody else simply comes first.
 - Caches go into the working folder, so nothing is left on the machine.
-- When results cannot be sent back, the folder stays on the machine.
+- When the line drops, results are tried again for an hour, with the card free for others meanwhile. If
+  that does not help either, the folder stays on the machine.
 
 Test: `python3 tests/test_gpu_box.py`, with a stand-in for `dai` and a server of its own.

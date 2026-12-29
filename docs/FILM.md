@@ -20,6 +20,8 @@ words ("Shots in film language") and let the engine place camera and lamps.
 
 `.mp4` needs ffmpeg (`DAI_FFMPEG` names it); give `out=` a folder instead and
 you get `f00000.png ...` and `audio.wav`.
+The bit rate has a ceiling of 0.42 bits per pixel, which only grainy films reach; those alone
+do not come out byte for byte the same twice.
 
 ## The file
 

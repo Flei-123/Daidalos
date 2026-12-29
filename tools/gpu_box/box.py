@@ -21,7 +21,9 @@ import urllib.request
 BUSY_PERCENT, BUSY_MEGABYTES = 35, 6000
 CALM_LOOKS, LOOK_SECONDS = 4, 5
 STALE_LOCK_SECONDS = 3600
-SEND_TRIES, SEND_PAUSE_SECONDS = 6, 10
+FIRST_PAUSE_SECONDS, LONGEST_PAUSE_SECONDS = 1, 30
+# Between two runs, where the card waits, and at the end: a line that drops must not cost a finished film.
+SOON_SECONDS, PATIENT_SECONDS = 10, 3600
 CHUNK = 1 << 20
 # Whoever sits at the machine comes first.
 IN_THE_BACKGROUND = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
@@ -41,17 +43,30 @@ class Far:
         with web.open(self.url(name), timeout=60) as answer, open(name, "wb") as out:
             shutil.copyfileobj(answer, out, CHUNK)
 
-    def send(self, name):
-        for left in reversed(range(SEND_TRIES)):
+    def send(self, name, patience):
+        """Tries again until `patience` seconds are over."""
+        end, pause = time.time() + patience, FIRST_PAUSE_SECONDS
+        while True:
             try:
                 with open(name, "rb") as data:
                     size = {"Content-Length": str(os.path.getsize(name))}
                     web.open(urllib.request.Request(self.url(name), data, size, method="PUT"), timeout=600).close()
                 return
             except OSError:
-                if not left:
+                if time.time() + pause > end:
                     raise
-                time.sleep(SEND_PAUSE_SECONDS)
+                time.sleep(pause)
+                pause = min(2 * pause, LONGEST_PAUSE_SECONDS)
+
+    def not_through(self, names, patience):
+        """Sends them; returns those that did not get there."""
+        left = []
+        for name in names:
+            try:
+                self.send(name, patience)
+            except OSError:
+                left.append(name)
+        return left
 
 
 class Log:
@@ -59,12 +74,13 @@ class Log:
         self.far, self.last = far, ""
 
     def say(self, text):
+        """A line that does not get through goes along with the next one."""
         if text == self.last:       # still waiting for the same thing
             return
         self.last = text
         with open("log.txt", "a", encoding="utf-8") as out:
             out.write(time.strftime("%H:%M:%S ") + text + "\n")
-        self.far.send("log.txt")
+        self.far.not_through(["log.txt"], 0)
 
 
 def unpack(far, job):
@@ -168,12 +184,14 @@ def outcome(folder="out"):
     return {os.path.join(at, f) for at, _, files in os.walk(folder) for f in files}
 
 
-def work(job, far, log):
-    """True when every run went well."""
+def work(job, far, log, waiting):
+    """Whether every run went well. What still has to go back once others may use the card is left in
+    `waiting`, which the caller keeps even when a run breaks off."""
     good, known = True, set()
     lock = Lock(job["lock"])
     with lock.held(job["name"], log):
         for one in job["runs"]:
+            waiting[:] = far.not_through(waiting, SOON_SECONDS)
             wait_until_idle(lock, log)
             log.say("%s: started" % one["name"])
             result = run(job, one, lock, log)
@@ -181,8 +199,7 @@ def work(job, far, log):
                 out.write(json.dumps(result) + "\n")
             good = good and went_well(result)
             log.say("%s: %.1f s, %s" % (one["name"], result["seconds"], "ok" if went_well(result) else json.dumps(result["answer"])[:400]))
-            for name in ["results.jsonl"] + sorted(outcome() - known):
-                far.send(name)
+            waiting += [f for f in ["results.jsonl"] + sorted(outcome() - known) if f not in waiting]
             known = outcome()
     return good
 
@@ -191,18 +208,21 @@ def main(address):
     folder = os.path.dirname(os.path.abspath(__file__))
     os.chdir(folder)
     far = Far(address)
-    log = Log(far)
+    log, waiting = Log(far), []
     try:
         far.fetch("job.json")
         with open("job.json", encoding="utf-8") as f:
             job = json.load(f)
         unpack(far, job)
         os.makedirs("out", exist_ok=True)
-        good = work(job, far, log)
+        good = work(job, far, log, waiting)
     except Exception as error:      # whatever it is, the other end is waiting for a last line
         log.say("%s: %s" % (type(error).__name__, error))
         good = False
-    log.say("DONE" if good else "FAILED")
+    lost = far.not_through(waiting, PATIENT_SECONDS)
+    log.say("DONE" if good and not lost else "FAILED")
+    if lost or far.not_through(["log.txt"], PATIENT_SECONDS):
+        return                      # the results stay here
     os.chdir(os.path.dirname(folder))
     shutil.rmtree(folder, ignore_errors=True)
 

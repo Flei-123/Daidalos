@@ -46,7 +46,8 @@ std::string command_line(const std::string &ffmpeg, const std::string &out, cons
             // spends its bits on dark gradients, which otherwise break into blocks
             " -x264-params aq-mode=3:deblock=-1,-1"
             " -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv";
-    // no dates or program versions in the file: the same film gives the same bytes
+    // no dates or program versions in the file: the same film gives the same bytes. Only where the
+    // ceiling bites they differ from run to run, x264 steers the rate across threads
     line += " -map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart";
     return line + length + " " + shell_quoted(out) + " 2>" + shell_quoted(log);
 }
