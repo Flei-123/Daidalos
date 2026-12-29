@@ -51,17 +51,18 @@ def signs():
     }
 
 
-def build(room):
-    """Bakes them all into materials marks/<name>.daimat."""
+def build(room, shipped=SHIPPED, drawn=None):
+    """Bakes them all into materials marks/<name>.daimat; another room names its own."""
+    drawn = signs() if drawn is None else drawn
     folder = room.folder("marks")
-    for name in SHIPPED:
+    for name in shipped:
         path = os.path.join(folder, name + ".daitex")
         if not os.path.exists(path):
             room.order("texture.new", template=name, out=path)
-    for name, graph in signs().items():
+    for name, graph in drawn.items():
         with open(os.path.join(folder, name + ".daitex"), "w") as f:
             json.dump(graph, f, indent=1)
-    for name in SHIPPED + tuple(signs()):
+    for name in tuple(shipped) + tuple(drawn):
         room.order("texture.bake", texture=os.path.join(folder, name + ".daitex"), material=os.path.join(folder, name + ".daimat"))
 
 

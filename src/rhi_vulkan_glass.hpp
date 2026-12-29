@@ -35,6 +35,8 @@ bool vk_is_glass(const dai_renderer *r, uint32_t material);
 std::pair<float, float> vk_glass_distance(const dai_renderer *r, const dai_render_instance &in);
 bool vk_glass_bends(const dai_renderer *r, const dai_render_instance &in);
 bool vk_glass_worn(const dai_renderer *r, const dai_render_instance &in);       // cracks or drops
+// Reads the smaller levels of the picture behind it: frosted glass, and the lines of cracks.
+bool vk_glass_blurs(const dai_renderer *r, const dai_render_instance &in);
 // For glass sorted from far to near: which of it stands in front of other glass on the
 // screen, and has to be drawn over a new picture that shows that as well.
 std::vector<bool> vk_glass_new_pictures(const dai_renderer *r, const dai_render_instance *inst,

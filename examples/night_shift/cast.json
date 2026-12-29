@@ -1,0 +1,22 @@
+{
+  "Mara": {
+    "lang": "de",
+    "voice": "A German woman around thirty, a technician on an oil platform. Native German speaker, low and slightly rough natural voice, tired, dry humour, unimpressed, close to the microphone, realistic film dialogue, no theatrical acting.",
+    "reference": "Die Pumpe läuft, der Druck stimmt angeblich, und ich glaube trotzdem kein einziges Wort davon."
+  },
+  "Karl": {
+    "lang": "de",
+    "voice": "A German man near sixty, an old offshore worker. Native German speaker, deep gravelly weathered bass voice, slow and grumpy, speaks quietly and dryly, close to the microphone, realistic film dialogue.",
+    "reference": "Ich bin seit dreißig Jahren auf dieser Plattform, und das Öl ist immer dahin gelaufen, wo ich es haben wollte."
+  },
+  "karl_whisper": {
+    "lang": "de",
+    "voice": "An old German man whispering in fear. Native German speaker. A breathy, voiceless, very quiet whisper, tense and slow, very close to the microphone, no tone in the voice at all, only breath.",
+    "reference": "Dreh dich nicht um. Mach kein Geräusch. Es kann uns atmen hören, hier im Dunkeln."
+  },
+  "mara_whisper": {
+    "lang": "de",
+    "voice": "A young German woman whispering in fear. Native German speaker. A breathy, voiceless, very quiet whisper, trembling and slow, very close to the microphone, no tone in the voice at all, only breath.",
+    "reference": "Dreh dich nicht um. Da steht etwas hinter der Pumpe, und es sieht uns an."
+  }
+}

@@ -47,3 +47,6 @@ examples/whistle_peak/project/
 
 # built by examples/pump_room/build.py
 examples/pump_room/project/
+
+# built by examples/night_shift/build.py
+examples/night_shift/project/

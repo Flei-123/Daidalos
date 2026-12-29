@@ -232,6 +232,11 @@ void test_rough(dai_renderer *r) {
     const int touching = blur_of(draw(r, { frosted, right_half(0.95f), board(0.94f, BLACK, 0) }));
     CHECK(soft >= sharp + 4, "an edge behind frosted glass is %d pixels wide, behind clear %d", soft, sharp);
     CHECK(touching <= soft - 3, "what touches frosted glass is as blurred as what is far off: %d, %d", touching, soft);
+
+    // only frosted glass fills the blurred pictures of what is behind: clear glass must not read what others left there
+    draw(r, { frosted, board(-3, WHITE, 0) });
+    const Picture almost = draw(r, { board(1, WHITE, thick(r, 0.004f, 0.1f)), board(-3, BLACK, 0) });
+    CHECK(middle(almost)[1] < 60, "clear glass shows an older picture: %d", middle(almost)[1]);
 }
 
 bool has_pass(dai_renderer *r, const char *wanted) {

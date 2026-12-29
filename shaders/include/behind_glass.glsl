@@ -11,6 +11,7 @@ const float TINT_DEPTH = 0.01;          // metres after which white light has th
 const float FLATTEST = 0.25;            // cosine: at the very rim a path through the glass has no end
 const float EDGE = 0.06;                // of the picture, where bending dies away: there is nothing beyond
 const float FARTHEST_BLUR = 4.0;        // metres behind the glass
+const float CLEAR_ROUGHNESS = 0.1;       // mirrors src/rhi_vulkan_glass.hpp: up to there the levels are not filled
 const float LAST_LEVEL = 5.0;          // LEVELS - 1 there; textureQueryLevels() is 1 on lavapipe
 const float GOES_IN_FRONT = 1e-5;       // depth
 
@@ -60,7 +61,8 @@ float blur_behind(vec3 world, vec2 screen, float depth, float roughness) {
 
 // `through` = way_through(). Something in front of the glass must not show inside it, so
 // a pixel that would find it looks straight ahead instead.
-vec3 scene_behind(Surface s, vec3 through) {
+// `frosted` = the roughness of the glass itself, without marks and what widen_gloss() adds for bumps.
+vec3 scene_behind(Surface s, vec3 through, float frosted) {
     vec2 here = on_screen(s.world), size = vec2(textureSize(uBehind, 0));
     vec2 per_pixel = vec2(dFdx(here.x), dFdy(here.y));      // the view may be a part of the picture
     vec2 straight = gl_FragCoord.xy / size;
@@ -76,5 +78,6 @@ vec3 scene_behind(Surface s, vec3 through) {
         at = straight;
         depth = textureLod(uBehindDepth, at, 0.0).r;
     }
-    return behind_blurred(at, blur_behind(s.world, here + shift, depth, s.roughness));
+    if (frosted <= CLEAR_ROUGHNESS) return textureLod(uBehind, at, 0.0).rgb;
+    return behind_blurred(at, blur_behind(s.world, here + shift, depth, frosted));
 }

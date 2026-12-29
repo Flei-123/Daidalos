@@ -15,6 +15,19 @@ SHOT = {"width": 640, "height": 360}
 BAKE = {"samples": 48, "bounces": 3, "density": 6}
 
 
+# The very first picture after a cut: what glows has to know that its feed is off.
+FILM = """size 64x64
+fps 10
+scene scenes/glow.daidalos
+effects look=plain quality=low
+shot cover 0 0.1 warmup=0.5
+  cam.eye 0,0,3
+  cam.target 0,0,0
+  cam.fov 10
+  Mains.power.off %d
+"""
+
+
 def floor_brightness(png_samples, path):
     """Mean brightness of each floor's strip of the picture, top floor last."""
     width, height, pixels = png_samples(path)
@@ -82,6 +95,25 @@ def power_checks(dai, check, out_dir, png_samples):
         check(f.read() == before, "nothing was baked again")
     check(dai.ok("light.status", project=project)["state"] == "fresh", "and the light is still fresh")
     history_checks(dai, check, project, out_dir, step_to)
+    film_checks(dai, check, project, out_dir, png_samples)
+
+
+def film_checks(dai, check, project, out_dir, png_samples):
+    scene = dict(project=project, scene="scenes/glow.daidalos")
+    dai.ok("scene.create", **scene)
+    dai.ok("scene.add", name="Black", kind="empty", props={"environment": "sky=0,0,0 ground=0,0,0 ambient=0 fog=0"}, **scene)
+    dai.ok("scene.add", name="Mains", kind="empty", props={"power.supply": 100}, **scene)
+    dai.ok("scene.add", name="Cover", size=[1, 1, 1], position=[0, 0, 0], motion="static",
+           props={"material": "materials/cover.daimat", "power.from": "Mains"}, **scene)
+    shown = []
+    for off in (0, 1):
+        with open(os.path.join(project, "glow.film"), "w") as f:
+            f.write(FILM % off)
+        out = os.path.join(out_dir, "glow_%d" % off)
+        dai.ok("film.render", project=project, film="glow.film", out=out, samples=1)
+        pixels = png_samples(os.path.join(out, sorted(os.listdir(out))[0]))[2]
+        shown.append(sum(sum(p[:3]) for p in pixels) / 3 / len(pixels))
+    check(shown[0] > 100 and shown[1] < 10, "a film cuts to a dark cover: %s" % rounded(shown))
 
 
 def rounded(values):

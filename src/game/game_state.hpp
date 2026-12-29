@@ -461,6 +461,7 @@ void dim_lamp_groups(const std::vector<dai_light> &lamps, const std::vector<dai_
 void apply_slime(const std::vector<dai_node> &nodes, double moment);
 void apply_decals(const std::vector<dai_node> &nodes, float alpha);     // after the instances: it needs what they stand on
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
+uint32_t add_fresh_shapes(uint32_t count);      // slime likewise: its mesh lives for one picture, so no tick may keep it
 void release_made_shapes();
 void place_worn(dai_node node, WornMeshes *worn);   // where the node stands now
 const dailight::PhotoSky *photo_sky(const dai_environment &env);

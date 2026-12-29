@@ -1,0 +1,128 @@
+{
+ "name": "karl",
+ "like": "crew.json",
+ "human": {
+  "age": 58,
+  "gender": "male",
+  "height": 1.84,
+  "muscle": 0.62,
+  "weight": 0.66,
+  "seed": 21,
+  "sweat": 0.3,
+  "face": {
+   "nose_width": 0.35,
+   "jaw": 0.4,
+   "eye_bags": 0.9,
+   "face_length": 0.25
+  },
+  "skin": "weathered",
+  "hair": "short02",
+  "hair_color": [
+   0.34,
+   0.33,
+   0.32
+  ],
+  "beard": "full",
+  "beard_color": [
+   0.42,
+   0.41,
+   0.4
+  ],
+  "eyes": "light_blue",
+  "clothes": [
+   "overall_orange",
+   "boots"
+  ]
+ },
+ "bake": {
+  "size": 2048,
+  "ao_rays": 8
+ },
+ "materials": {
+  "wool": {
+   "layers": [
+    {
+     "texture": "../../models/textures/knit.daitex",
+     "tile": 0.1,
+     "tint": [
+      0.045,
+      0.055,
+      0.075
+     ]
+    }
+   ]
+  },
+  "overall": {
+   "weathered": [
+    {
+     "with": "oil",
+     "amount": 0.26,
+     "seed": 3,
+     "size": 0.12
+    },
+    {
+     "with": "wet",
+     "amount": 0.25,
+     "seed": 5
+    }
+   ]
+  }
+ },
+ "parts": [
+  {
+   "name": "beanie",
+   "material": "wool",
+   "rigid": "head",
+   "shape": {
+    "type": "sdf",
+    "cell": 0.006,
+    "blend": 0.004,
+    "nodes": [
+     {
+      "shape": "ellipsoid",
+      "at": [
+       "head",
+       0,
+       0.105,
+       0.022
+      ],
+      "radii": [
+       0.093,
+       0.115,
+       0.116
+      ]
+     },
+     {
+      "shape": "box",
+      "op": "subtract",
+      "at": [
+       "head",
+       0,
+       -0.03,
+       0.0
+      ],
+      "half": [
+       0.2,
+       0.125,
+       0.2
+      ],
+      "rotate": [
+       -10,
+       0,
+       0
+      ]
+     }
+    ]
+   },
+   "displace": [
+    {
+     "pattern": "fbm",
+     "scale": 0.05,
+     "amount": 0.004,
+     "octaves": 3,
+     "seed": 4
+    }
+   ]
+  }
+ ]
+}

@@ -97,7 +97,8 @@ void main() {
     make_living(s, vBody, vUV, GLASS ? 0.0 : M.nature.w);
     vec3 embers = char_surface(s, vBody, charred);
     float glowing = slime_surface(s, vBody, vUV.y, M.nature.z);
-    float lens = wear_glass(s, vBody, vOwn);
+    float lens = wear_glass(s, vBody, vWorld, gN, vOwn);
+    float frosted = s.roughness;    // before the marks that lie on it: dirt covers glass, it does not frost it
     lay_decals(s, gN, vOwn >> 16);
     make_wet(s, gN);
     widen_gloss(s);
@@ -130,7 +131,7 @@ void main() {
     if (F.cam_pos.w > 1.5) { outColor = vec4(vec3(sh), 1.0); return; }
 
     if (BENDS) {
-        color += passed * scene_behind(s, through);
+        color += passed * scene_behind(s, through, frosted);
         passed = vec3(0.0);
         cover = 1.0;
     }

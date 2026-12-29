@@ -50,9 +50,17 @@ float blow(inout vec3 lean, vec3 away, vec3 n, float reach, ivec3 seed, float pi
     return max(line * mix(0.45, 1.0, piece.x), crushed);
 }
 
-// More and more blows as `share` grows, and each goes on spreading.
-void crack(inout Surface s, vec3 body, float share) {
-    vec3 lean = vec3(0.0), n = normalize(cross(dFdx(body), dFdy(body)));
+// The smooth normal of the surface in the space of the body. The flat one of each triangle
+// would break every line at the edges of a round pane.
+vec3 normal_on_body(vec3 body, vec3 world, vec3 normal) {
+    vec3 wx = dFdx(world), wy = dFdy(world), wn = cross(wx, wy);
+    vec3 bx = dFdx(body), by = dFdy(body);
+    return normalize(bx * dot(cross(wy, wn), normal) + by * dot(cross(wn, wx), normal) + cross(bx, by) * dot(wn, normal));
+}
+
+// More and more blows as `share` grows, and each goes on spreading. `n` = normal_on_body().
+void crack(inout Surface s, vec3 body, vec3 n, float share) {
+    vec3 lean = vec3(0.0);
     float pixel = length(fwidth(body));
     float line = 0.0;
     vec3 base = floor(body / BLOW_CELL - 0.5);
@@ -113,10 +121,11 @@ float add_drops(inout Surface s, vec3 body, float share) {
     return DROP_LENS * inside;
 }
 
-// `own` holds the cracks and drops of this one body, a byte each. Returns add_drops().
-float wear_glass(inout Surface s, vec3 body, uint own) {
+// `normal` = the smooth one in the world, before any map. `own` holds the cracks and drops
+// of this one body, a byte each. Returns add_drops().
+float wear_glass(inout Surface s, vec3 body, vec3 world, vec3 normal, uint own) {
     if (!WORN) return 0.0;
     float cracks = max(M.nature.z, float(own & 255u) / 255.0), drops = max(M.nature.w, float((own >> 8) & 255u) / 255.0);
-    if (cracks > 0.0) crack(s, body, cracks);
+    if (cracks > 0.0) crack(s, body, normal_on_body(body, world, normal), cracks);
     return drops > 0.0 ? add_drops(s, body, drops) : 0.0;
 }

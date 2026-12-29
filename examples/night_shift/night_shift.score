@@ -1,0 +1,26 @@
+# The pad under the film, half a second a beat. It stops with the power (beat 51), comes
+# back with the whisper about the empty riser (62) and ends on the title (77).
+title   Night shift
+tempo   120
+key     Cm
+seed    21
+humanize 14 0.1
+master  lufs=-24 reverb=3.8 predelay=20
+
+inst drone = synth:sub_bass vol=-9
+inst cb    = basses vol=-3 send=0.3
+inst vla   = violas vol=-10 send=0.5
+inst high  = violins vol=-13 send=0.6 width=1.4
+inst timp  = timpani vol=-2 send=0.4
+inst tuba  = tuba vol=-4 send=0.4
+inst drop  = synth:sub_drop vol=-5
+
+section shift 22 chords="Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm Cm"
+ dyn p<mf
+ drone: r:11 c1:40 r:11 c1:9 r:6 c1:11
+ cb:    r:18 c2:18 db2:6 c2:9 r:11 c2:9 r:6 c2:11
+ vla @trem (pp<mf): r:36 [f#3 g3]:6 r:46
+ high @trem (pp<mp): r:62 [b5 c6]:9 r:17
+ timp:  r:77 c2:11
+ tuba:  r:77 c2:11
+ drop:  r:77 c2:11

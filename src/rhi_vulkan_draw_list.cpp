@@ -69,6 +69,7 @@ void join(std::vector<DrawRange> *ranges, const DrawRange &g) {
         last->bends == g.bends && last->worn == g.worn && !g.new_picture) {
         last->count += g.count;
         last->area = vk_glass_both(last->area, g.area);
+        last->blurs |= g.blurs;
     } else ranges->push_back(g);
 }
 
@@ -129,6 +130,7 @@ void append_glass(dai_renderer *r, const dai_render_instance *inst, const std::v
         for (DrawRange &g : pane) {
             g.bends = vk_glass_bends(r, inst[order[i]]);
             g.worn = vk_glass_worn(r, inst[order[i]]);
+            g.blurs = vk_glass_blurs(r, inst[order[i]]);
             g.area = vk_glass_area(r, inst[order[i]], viewproj);
         }
         if (!pane.empty()) pane.front().new_picture = fresh[i];

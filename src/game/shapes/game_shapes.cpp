@@ -12,9 +12,10 @@ void place_worn(dai_node node, WornMeshes *worn) {
 uint32_t add_made_shapes(uint32_t count) {
     State &g = state();
     count = add_worn(g.strings_of_light, g.instances, count);
-    count = add_worn(g.dirty_grounds, g.instances, count);
-    return add_worn(g.slimes, g.instances, count);
+    return add_worn(g.dirty_grounds, g.instances, count);
 }
+
+uint32_t add_fresh_shapes(uint32_t count) { return add_worn(state().slimes, state().instances, count); }
 
 void release_made_shapes() {
     State &g = state();
