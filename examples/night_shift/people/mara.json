@@ -20,26 +20,25 @@
    "nose_size": -0.2,
    "mouth_corners": 0.1
   },
-  "skin": "freckles_female",
+  "skin": {
+   "photo": "young_european_female",
+   "contrast": 0.8
+  },
   "hair": "french_braid",
-  "hair_color": [
-   0.11,
-   0.065,
-   0.04
-  ],
-  "eyes": "green",
+  "hair_color": [0.11, 0.065, 0.04],
+  "eyes": "light_brown",
   "clothes": [
    {
     "item": "jacket_jeans",
-    "color": [
-     0.13,
-     0.15,
-     0.14
-    ]
+    "color": [0.13, 0.15, 0.14]
    },
    {
     "item": "boots_rubber",
     "color": "black"
+   },
+   {
+    "item": "beanie",
+    "color": [0.16, 0.045, 0.035]
    }
   ]
  },

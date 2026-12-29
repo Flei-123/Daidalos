@@ -9,7 +9,7 @@ PROJECT = os.path.join(HERE, "project")
 
 class Stage(ProjectBuilder):
     def model(self, name, model, at, turn=0, **more):
-        """A model of ours; `file.glb#part` is one part of it."""
+        """A model of ours; `file.glb#material` is what wears one of its materials."""
         file, _, only = model.partition("#")
         self.show(name, "models/%s.glb%s" % (file, "#" + only if only else ""), at, turn, **more)
 
