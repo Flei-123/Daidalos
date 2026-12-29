@@ -115,6 +115,7 @@ compile script -Iextern/quickjs -ffp-contract=off
 # The modelling core and its two vendored libraries (THIRD_PARTY.md).
 MODEL_INC="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -DXA_MULTITHREADED=0"
 compile modelling $MODEL_INC
+compile human $MODEL_INC
 compile modelling_vendor $MODEL_INC
 # dai_native.cpp calls dai_native_header_text(), which only exists in the
 # generated file. build.sh generates it; the windows build dropped it in a
