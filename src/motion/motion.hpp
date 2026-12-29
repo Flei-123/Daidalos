@@ -20,6 +20,7 @@ struct Motion {
     std::vector<Quat>    rot;
     std::vector<V3>      hips;       /* per frame, hip heights; y = 1 stands */
     std::vector<uint8_t> contacts;   /* per frame, which feet are planted */
+    double glide = 0;                /* import check, not stored (check.hpp) */
 
     size_t frames() const { return hips.size(); }
     double duration() const { return frames() > 1 ? (frames() - 1) / kFps : 0; }

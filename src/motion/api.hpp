@@ -2,6 +2,7 @@
 #ifndef DAI_MOTION_API_HPP
 #define DAI_MOTION_API_HPP
 
+#include "check.hpp"
 #include "retarget.hpp"
 #include "store.hpp"
 
@@ -30,7 +31,12 @@ struct Import {
     std::string folder;     /* library to write to, empty = the user's */
 };
 
-bool import_file(const std::string &path, const Import &how, std::vector<std::string> &names, std::string *err);
+struct Imported {
+    std::string name;
+    Check       check;
+};
+
+bool import_file(const std::string &path, const Import &how, std::vector<Imported> &done, std::string *err);
 
 } // namespace daimotion
 

@@ -1,0 +1,87 @@
+# animation in the pack|library name|english words|german words
+# Universal Animation Library 1
+Crouch_Fwd_Loop|crouch_walk_game|crouch walk sneak low|geduckt gehen schleichen ducken
+Crouch_Idle_Loop|crouch_idle|crouch idle duck wait|hocken ducken kauern warten
+Dance_Loop|dance_simple|dance|tanzen tanz
+Death01|death_fall|die death collapse|sterben tod umfallen
+Driving_Loop|drive_car|drive steering wheel car sit|fahren auto lenkrad sitzen
+Fixing_Kneeling|fix_kneeling|fix repair kneel tinker|reparieren knien basteln werkeln
+Hit_Chest|hit_chest|hit struck chest react|getroffen brust treffer
+Hit_Head|hit_head|hit struck head react|getroffen kopf treffer
+Idle_Loop|idle_neutral|idle stand wait neutral|stehen warten ruhig
+Idle_Talking_Loop|idle_talking|talk stand conversation|reden sprechen stehen unterhalten
+Idle_Torch_Loop|idle_torch|torch light hold stand|fackel licht halten stehen
+Interact|interact|interact use take grab|benutzen greifen bedienen nehmen
+Jog_Fwd_Loop|jog|jog run steady|joggen laufen rennen trab
+Jump_Land|jump_land|jump land|landen sprung
+Jump_Loop|jump_air|jump fall air|fallen luft sprung
+Jump_Start|jump_start|jump take off|abspringen springen
+PickUp_Table|pick_up_table|pick up table take|aufnehmen nehmen tisch
+Pistol_Aim_Down|pistol_aim_down|pistol aim down gun|pistole zielen unten
+Pistol_Aim_Neutral|pistol_aim|pistol aim gun point|pistole zielen waffe
+Pistol_Aim_Up|pistol_aim_up|pistol aim up gun|pistole zielen oben
+Pistol_Idle_Loop|pistol_idle|pistol hold ready gun|pistole halten bereit
+Pistol_Reload|pistol_reload|pistol reload magazine|pistole nachladen magazin
+Pistol_Shoot|pistol_shoot|pistol shoot fire gun|pistole schießen feuern schuss
+Punch_Cross|punch_cross|punch cross fight hit|schlagen faust gerade
+Punch_Jab|punch_jab|punch jab fight hit|schlagen faust jab
+Push_Loop|push|push shove object|schieben drücken stemmen
+Roll|roll_dodge|roll dodge tumble|rollen rolle abrollen ausweichen
+Sitting_Enter|sit_enter|sit down|hinsetzen setzen
+Sitting_Exit|sit_exit|stand up from sitting|aufstehen erheben
+Sitting_Idle_Loop|sit_rest|sit idle relaxed|sitzen ruhen
+Sitting_Talking_Loop|sit_talking|sit talk conversation|sitzend reden unterhalten
+Spell_Simple_Enter|spell_enter|spell magic raise hand|zauber magie hand heben
+Spell_Simple_Exit|spell_exit|spell magic lower hand|zauber magie hand senken
+Spell_Simple_Idle_Loop|spell_hold|spell magic hold|zauber magie halten
+Spell_Simple_Shoot|spell_cast|spell magic cast|zaubern magie wirken
+Sprint_Loop|sprint|sprint run fast|sprinten rennen schnell
+Swim_Fwd_Loop|swim_crawl|swim forward crawl|schwimmen kraulen vorwärts
+Swim_Idle_Loop|swim_float|swim idle float water|schwimmen treiben wasser
+Sword_Attack|sword_attack|sword attack swing|schwert angriff hieb
+Sword_Idle|sword_idle|sword hold ready|schwert halten bereit
+Walk_Formal_Loop|walk_formal|walk formal upright|gehen aufrecht förmlich
+Walk_Loop|walk|walk normal stroll|gehen normal laufen spazieren
+# Universal Animation Library 2
+Chest_Open|open_chest|open chest box lid crate|truhe öffnen deckel kiste
+ClimbUp_1m|climb_up_ledge|climb up ledge onto|klettern hochklettern kante
+Consume|consume|drink eat consume potion|trinken essen schlucken einnehmen
+Farm_Harvest|farm_harvest|harvest pick ground farm|ernten pflücken feld
+Farm_PlantSeed|farm_plant|plant seed ground|pflanzen säen samen
+Farm_Watering|farm_water|water plants can pour|gießen kanne pflanzen
+Hit_Knockback|hit_knockback|knockback hit thrown back|zurückgeschleudert getroffen
+Idle_FoldArms_Loop|idle_arms_folded|arms crossed folded stand|arme verschränkt stehen
+Idle_Lantern_Loop|idle_lantern|lantern hold light stand|laterne lampe halten
+Idle_No_Loop|idle_no|no shake head refuse|nein kopfschütteln ablehnen
+Idle_Rail_Call|rail_call|lean rail call shout|geländer rufen anlehnen
+Idle_Rail_Loop|rail_lean|lean rail rest|geländer anlehnen stützen
+Idle_Shield_Break|shield_break|shield break stagger|schild brechen taumeln
+Idle_Shield_Loop|shield_hold|shield block guard hold|schild halten abwehren deckung
+Idle_TalkingPhone_Loop|phone_talk_stand|phone talk call|telefonieren handy anrufen
+LayToIdle|get_up_from_lying|get up lying stand|aufstehen liegen erheben
+Melee_Hook|punch_hook|punch hook fight|schlagen haken faust
+Melee_Hook_Rec|punch_hook_recover|punch recover|haken erholen zurück
+NinjaJump_Idle_Loop|leap_air|jump leap air ninja|sprung luft
+NinjaJump_Land|leap_land|leap land|landen sprung
+NinjaJump_Start|leap_start|leap jump start|abspringen sprung
+OverhandThrow|throw_overhand|throw overhand toss|werfen wurf schleudern
+Shield_Dash|shield_dash|shield charge dash rush|schild stoß ansturm
+Shield_OneShot|shield_bash|shield bash hit|schild schlag rammen
+Slide_Exit|slide_exit|slide end get up|rutschen ende aufstehen
+Slide_Loop|slide|slide floor|rutschen schlittern
+Slide_Start|slide_start|slide begin|rutschen anfang
+Sword_Block|sword_block|sword block parry|schwert parieren blocken
+Sword_Dash|sword_dash|sword charge dash|schwert ansturm
+Sword_Heavy_Combo|sword_heavy_combo|sword heavy combo attack|schwert schwer kombination
+Sword_Regular_A|sword_slash_a|sword slash|schwert hieb schlag
+Sword_Regular_A_Rec|sword_slash_a_recover|sword recover|schwert zurück
+Sword_Regular_B|sword_slash_b|sword slash backhand|schwert rückhand hieb
+Sword_Regular_B_Rec|sword_slash_b_recover|sword recover|schwert zurück
+Sword_Regular_C|sword_slash_c|sword slash finisher|schwert hieb abschluss
+Sword_Regular_Combo|sword_combo|sword combo|schwert kombination
+TreeChopping_Loop|chop_wood|chop axe tree wood|hacken axt holz fällen baum
+Walk_Carry_Loop|walk_carry_object|walk carry object hands|gehen tragen gegenstand hände
+Yes|nod_agree|yes nod agree|ja nicken zustimmen
+Zombie_Idle_Loop|zombie_idle|zombie stand creepy|zombie stehen gruselig untot
+Zombie_Scratch|zombie_attack|zombie scratch claw attack|zombie kratzen angriff
+Zombie_Walk_Fwd_Loop|zombie_walk_slow|zombie walk creepy|zombie gehen gruselig untot

@@ -60,6 +60,20 @@ void mark(const std::vector<V3> &foot, V3 add_travel, uint8_t bit, std::vector<u
     drop_short(contacts, bit);
 }
 
+/* Share of frames in which the lower foot is on the floor, moving, unplanted. */
+double gliding(const std::vector<V3> &left, const std::vector<V3> &right, V3 add_travel,
+               const std::vector<uint8_t> &contacts) {
+    const double low_l = floor_of(left) + kLow / 2, low_r = floor_of(right) + kLow / 2;
+    size_t count = 0;
+    for (size_t i = 0; i < left.size(); ++i) {
+        const bool use_left = left[i].y <= right[i].y;
+        const std::vector<V3> &foot = use_left ? left : right;
+        if (contacts[i] || foot[i].y > (use_left ? low_l : low_r)) continue;
+        if (length(flat(add(velocity(foot, i), add_travel))) > 2 * kStill) ++count;
+    }
+    return left.empty() ? 0 : static_cast<double>(count) / left.size();
+}
+
 } // namespace
 
 V3 find_contacts(const std::vector<std::pair<V3, V3>> &feet, V3 travel_per_second, Motion &m) {
@@ -76,6 +90,7 @@ V3 find_contacts(const std::vector<std::pair<V3, V3>> &feet, V3 travel_per_secon
     m.contacts.assign(feet.size(), 0);
     mark(left, missing, kLeftDown, m.contacts);
     mark(right, missing, kRightDown, m.contacts);
+    m.glide = gliding(left, right, missing, m.contacts);
     return missing;
 }
 

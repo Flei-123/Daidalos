@@ -18,7 +18,7 @@ std::string tidy(const std::string &name, bool *says_loop) {
 
 } // namespace
 
-bool import_file(const std::string &path, const Import &how, std::vector<std::string> &names, std::string *err) {
+bool import_file(const std::string &path, const Import &how, std::vector<Imported> &done, std::string *err) {
     std::vector<Source> sources;
     if (!read_sources(path, how.clip, sources, err)) return false;
     if (!how.entry.name.empty() && sources.size() > 1) {
@@ -41,7 +41,7 @@ bool import_file(const std::string &path, const Import &how, std::vector<std::st
         if (entry.name.empty()) entry.name = from_file;
         motion.name = entry.name;
         if (!add_to_library(folder, motion, entry, err)) return false;
-        names.push_back(entry.name);
+        done.push_back({ entry.name, check_motion(motion) });
     }
     return true;
 }

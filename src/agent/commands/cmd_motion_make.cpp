@@ -30,11 +30,16 @@ daimotion::Import import_of(const Args &args) {
 }
 
 Result imported(const std::string &file, const daimotion::Import &how) {
-    std::vector<std::string> names;
+    std::vector<daimotion::Imported> done;
     std::string error;
-    if (!daimotion::import_file(file, how, names, &error)) return Result::fail(code::BAD_PARAM, error);
+    if (!daimotion::import_file(file, how, done, &error)) return Result::fail(code::BAD_PARAM, error);
     Json list = Json::array();
-    for (const std::string &n : names) list.push(n);
+    for (const daimotion::Imported &d : done) {
+        Json one = Json::object();
+        one.set("name", d.name).set("jitter_deg", d.check.jitter_deg).set("knee_back_deg", d.check.knee_back_deg)
+           .set("glide", d.check.glide);
+        list.push(one);
+    }
     Json out = Json::object();
     out.set("motions", list).set("library", how.folder.empty() ? daimotion::user_library() : how.folder);
     return Result::success(out);
