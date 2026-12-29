@@ -5,7 +5,8 @@ eyes, teeth, hair and a face that moves. For users: `docs/PEOPLE.md`.
 
 Entry point: `figure.hpp` (`make_figure`, `join`), called by `src/modelling/recipe.cpp`.
 `human.options` (`src/agent/commands/cmd_human.cpp`) reads `sliders` and `catalogue`.
-Tests: `tests/test_human.cpp` (without downloads), `tests/agent_people.py`.
+Tests: `tests/test_human.cpp` (without downloads), `tests/test_clothes.cpp` (the examples in
+motion: no layer comes out of the one over it), `tests/agent_people.py`.
 
 | File | Job |
 |---|---|
@@ -17,7 +18,8 @@ Tests: `tests/test_human.cpp` (without downloads), `tests/agent_people.py`.
 | `catalogue`, `catalogue_*.inc` | hair, clothes, skins, eyes: a new one is one line |
 | `outfit` | what the recipe chose of them |
 | `garment`, `sheet` | a published garment, fitted to the body at hand |
-| `layers` | clothes over clothes over skin: nothing pokes through, nothing hidden is drawn |
+| `wearing` | clothes over clothes: the softer one gives way and moves along |
+| `layers` | skin under clothes; nothing hidden is drawn |
 | `backs` | inner sides of cloth and strands |
 | `painting`, `fringe` | skin tones, palms, shade in the mouth, dyed cloth and hair, frayed beards |
 | `raster` | the pixels of a picture that a mesh wears |

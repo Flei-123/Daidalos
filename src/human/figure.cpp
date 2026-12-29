@@ -6,6 +6,7 @@
 #include "library.hpp"
 #include "painting.hpp"
 #include "sheet.hpp"
+#include "wearing.hpp"
 
 #include <algorithm>
 
@@ -62,6 +63,7 @@ public:
         if (!archive || !read_garment(*archive, choice.item->file, body_.points.size(), &worn->garment, err)) return false;
         if (choice.item->depth) worn->garment.depth = choice.item->depth;
         worn->sheet = sheet_of(body_, worn->garment);
+        worn->sheet.stiff = choice.item->dresses & FEET;
         worn->sheet.opaque = !worn->garment.look.see_through;
         return true;
     }
@@ -77,7 +79,7 @@ public:
         part.shades = !strands && !mouth && nature != Nature::EYE;
         Sheet sheet = worn.sheet;
         if (covered) hide(*covered, &sheet);
-        drop_buried(&sheet, CLOTH_MARGIN);
+        drop_buried(&sheet);
         drop_shreds(worn.sheet, &sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
         sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
@@ -204,7 +206,8 @@ bool add_body(Library &library, const Body &body, const Outfit &outfit, const Dr
     hide(dressed.covered, &sheet);
     for (const Worn &w : dressed.clothes)
         if (w.choice.item->dresses & ~unsigned(HEAD)) press_in(w.sheet, body, dressed.skin, &sheet);      /* glasses do not shape a nose */
-    drop_buried(&sheet, SKIN_MARGIN);
+    sheet.sight = SKIN_MARGIN;
+    drop_buried(&sheet);
     part.mesh = to_mesh(body, sheet);
     out.parts.push_back(std::move(part));
     return true;
@@ -248,18 +251,17 @@ bool add_small_parts(Tailor &tailor, const Outfit &outfit, std::string *err) {
 /* From the outside in: each piece hides what lies under it of the ones further in.
  * Most say nothing about their depth; there the later one in the recipe lies over the
  * earlier one. */
-bool add_clothes(Tailor &tailor, const Outfit &outfit, const std::vector<V3> &body, Dressed *out, std::string *err) {
+bool add_clothes(Tailor &tailor, const Outfit &outfit, const Body &body, Dressed *out, std::string *err) {
     std::vector<Worn> &clothes = out->clothes;
-    const std::vector<V3> &skin = out->skin;
     clothes.resize(outfit.clothes.size());
     for (size_t i = 0; i < clothes.size(); ++i) if (!tailor.read(outfit.clothes[i], &clothes[i], err)) return false;
     std::reverse(clothes.begin(), clothes.end());
     std::stable_sort(clothes.begin(), clothes.end(), [](const Worn &a, const Worn &b) { return a.garment.depth > b.garment.depth; });
     for (size_t outer = 0; outer < clothes.size(); ++outer)
-        for (size_t inner = outer + 1; inner < clothes.size(); ++inner) tuck(clothes[outer].sheet, skin, &clothes[inner].sheet);
+        for (size_t inner = outer + 1; inner < clothes.size(); ++inner) wear_over(body, &clothes[outer].sheet, &clothes[inner].sheet);
     for (const Worn &w : clothes) {
         if (!tailor.add(w, w.choice.item->name, Nature::CLOTH, &out->well_covered, err)) return false;
-        const std::vector<bool> deep = well_covered(w.garment.covers, body, CLOTH_MARGIN);
+        const std::vector<bool> deep = well_covered(w.garment.covers, body.points, CLOTH_MARGIN);
         for (size_t i = 0; i < out->covered.size(); ++i) {
             if (w.garment.covers[i]) out->covered[i] = true;
             if (deep[i]) out->well_covered[i] = true;
@@ -302,7 +304,7 @@ bool make_figure(const Json &human, Figure &out, std::string *err) {
     dressed.covered.assign(body.points.size(), false);
     dressed.well_covered = dressed.covered;
     dressed.skin = outward_of(body);
-    if (!add_clothes(tailor, outfit, body.points, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
+    if (!add_clothes(tailor, outfit, body, &dressed, err) || !add_body(library, body, outfit, dressed, out, err) ||
         !add_eyes(library, tailor, outfit, out, err) || !add_small_parts(tailor, outfit, err))
         return false;
     stand(out);

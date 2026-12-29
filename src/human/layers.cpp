@@ -167,10 +167,6 @@ void press_in(const Sheet &outer, const Body &wearer, const std::vector<V3> &ski
     bury(outer, move_under(Surface(outer, REACH), skin, body, [&](size_t i) { return !open[i] && !neck(i); }), body);
 }
 
-void tuck(const Sheet &outer, const std::vector<V3> &skin, Sheet *inner) {
-    bury(outer, move_under(Surface(outer, REACH), skin, inner, [](size_t) { return true; }), inner);
-}
-
 std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vector<V3> &points, double margin) {
     std::vector<V3> bare;
     for (size_t i = 0; i < points.size(); ++i) if (!covered[i]) bare.push_back(points[i]);
@@ -183,9 +179,9 @@ std::vector<bool> well_covered(const std::vector<bool> &covered, const std::vect
     return std::vector<bool>(deep.begin(), deep.end());
 }
 
-void drop_buried(Sheet *sheet, double margin) {
+void drop_buried(Sheet *sheet) {
     if (sheet->buried.empty()) return;
-    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points, margin);
+    const std::vector<bool> deep = well_covered(sheet->buried, sheet->points, sheet->sight);
     sheet->quads.erase(std::remove_if(sheet->quads.begin(), sheet->quads.end(), [&](const Quad &q) {
         return std::all_of(q.v.begin(), q.v.end(), [&](uint16_t p) { return deep[p]; });
     }), sheet->quads.end());

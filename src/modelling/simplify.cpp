@@ -41,17 +41,29 @@ void drop_fins(TriMesh &m) {
     keep_triangles(m, drop);
 }
 
+using Edge = std::pair<uint32_t, uint32_t>;
+std::map<Edge, std::vector<Edge>> edges_of(const TriMesh &m, const std::vector<uint32_t> &point) {
+    std::map<Edge, std::vector<Edge>> edges;
+    for (size_t t = 0; t < m.idx.size(); t += 3)
+        for (size_t k = 0; k < 3; ++k) {
+            const uint32_t a = m.idx[t + k], b = m.idx[t + (k + 1) % 3];
+            edges[std::minmax(point[a], point[b])].push_back({ a, b });
+        }
+    return edges;
+}
+
+/* A turned-down cuff hangs on the rim of its boot: more than two faces on an edge, as made. */
+bool has_shared_edges(const TriMesh &m) {
+    const auto edges = edges_of(m, point_ids(m));
+    return std::any_of(edges.begin(), edges.end(), [](const auto &e) { return e.second.size() > 2; });
+}
+
 /* Collapse can also pinch two sheets onto one edge (four triangles share it).
  * Closing that edge to a point removes them and leaves the surface closed.
  * Returns false when there was nothing to do. */
 bool close_pinched_edges(TriMesh &m) {
     const std::vector<uint32_t> point = point_ids(m);
-    std::map<std::pair<uint32_t, uint32_t>, std::vector<std::pair<uint32_t, uint32_t>>> edges;
-    for (size_t t = 0; t < m.idx.size(); t += 3)
-        for (int k = 0; k < 3; ++k) {
-            const uint32_t a = m.idx[t + k], b = m.idx[t + (k + 1) % 3];
-            edges[std::minmax(point[a], point[b])].push_back({ a, b });
-        }
+    const auto edges = edges_of(m, point);
     std::map<uint32_t, V3> moved;   /* point id -> where it goes */
     for (const auto &e : edges) {
         if (e.second.size() <= 2 || moved.count(e.first.first) || moved.count(e.first.second)) continue;
@@ -76,8 +88,10 @@ bool close_pinched_edges(TriMesh &m) {
     return true;
 }
 
-void repair(TriMesh &m) {
+/* `closes` pinched edges, unless the mesh came with some of its own. */
+void repair(TriMesh &m, bool closes) {
     drop_fins(m);
+    if (!closes) return;
     for (int round = 0; round < kRepairRounds && close_pinched_edges(m); ++round) drop_fins(m);
 }
 
@@ -126,7 +140,7 @@ TriMesh simplify(const TriMesh &m, size_t target_triangles, bool drop_small) {
         target_triangles * 3, drop_small ? kPruneError : kAnyError, options, nullptr);
     out.resize(count);
     TriMesh reduced = compact(m, out);
-    repair(reduced);
+    repair(reduced, !has_shared_edges(m));
     return reduced;
 }
 

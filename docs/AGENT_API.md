@@ -210,6 +210,93 @@ Photographs a .glb from several sides, or frames of one animation clip, into one
 - `columns` (integer): pictures per row (default 3)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 
+## model.rig
+
+Gives a .glb without a skeleton one: a biped with arms held out, or a quadruped.
+
+- `model*` (string): .glb; an existing skin is replaced
+- `out*` (string): .glb to write (may be the model)
+- `kind` (string): auto, biped or quadruped (default auto)
+- `yaw` (number): degrees the figure looks away from +Z
+
+## motion.apply
+
+Puts library motions on any biped .glb and reports speed, foot slide and loop seam.
+
+- `model*` (string): .glb with a skeleton
+- `clips*` (array): names, or {name, motion, mirror, from, to}
+- `out*` (string): .glb to write (may be the model)
+
+## motion.find
+
+Finds motions of the library by German or English words.
+
+- `query*` (string): what the figure does
+- `limit` (integer): how many (default 8)
+
+## motion.import
+
+Takes a BVH or GLB animation of any common skeleton into a motion library.
+
+- `file*` (string): .bvh or .glb
+- `license*` (string): licence of the data
+- `name` (string): motion name (default: the file's or animation's)
+- `clip` (string): one animation of a .glb (default: all)
+- `words` (string): English keywords, space separated
+- `words_de` (string): German keywords
+- `source` (string): where it comes from
+- `loop` (boolean): repeats endlessly (default: detected)
+- `find_loop` (boolean): cut to the most seamless window
+- `from` (number): start in seconds
+- `to` (number): end in seconds
+- `library` (string): library folder (default: the user's)
+
+## motion.info
+
+Duration, loop, speed, source and licence of one motion.
+
+- `name*` (string): motion name
+
+## motion.lips
+
+The 15 mouth shapes and jawOpen at 30/s from a recording; with its text the timing is aligned.
+
+- `wav*` (string): the recording
+- `text` (string): what is said
+- `lang` (string): de or en (default en)
+- `out` (string): JSON file for the track (default: in the answer)
+- `model` (string): .glb with a jaw joint that gets the words as a clip
+- `model_out` (string): .glb to write (default: the model)
+- `clip` (string): name of that clip (default talk)
+
+## motion.make
+
+Generates a new motion from an English sentence with an external model.
+
+- `text*` (string): what the person does
+- `name*` (string): motion name
+- `seconds` (number): length, at most 10 (default 4)
+- `seed` (integer): another try (default 1)
+- `license` (string): licence note
+- `words` (string): English keywords
+- `words_de` (string): German keywords
+- `loop` (boolean): repeats endlessly
+- `find_loop` (boolean): cut to the most seamless window
+- `library` (string): library folder (default: the user's)
+
+## motion.render
+
+A strip of pictures of one motion on a figure.
+
+- `motion*` (string): motion name
+- `out*` (string): PNG to write
+- `model` (string): .glb figure (default: the mannequin)
+- `frames` (integer): pictures (default 8)
+- `columns` (integer): pictures per row (default 4)
+- `width` (integer): pixels per picture (default 320)
+- `height` (integer): pixels per picture (default 320)
+- `yaw` (number): camera turn in degrees (default 35)
+
 ## music.build
 
 Score text -> finished mix (and stems); with layers also adaptive game music. Format: docs/SOUND.md.

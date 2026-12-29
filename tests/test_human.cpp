@@ -11,6 +11,7 @@
 #include "human/pack_build.hpp"
 #include "human/painting.hpp"
 #include "human/sliders.hpp"
+#include "human/wearing.hpp"
 #include "modelling/levels.hpp"
 
 #include <algorithm>
@@ -74,6 +75,7 @@ Sheet flat(int n, double z) {
     for (int y = 0; y <= n; ++y)
         for (int x = 0; x <= n; ++x) {
             s.points.push_back(v3(x * 0.01, y * 0.01, z));
+            s.grips.push_back({ { { uint16_t(0), 1.0f } } });
             s.anchors.push_back({ { { 0, 0, 0 } }, { { 1, 0, 0 } }, v3(0, 0, 0) });
         }
     const auto at = [n](int x, int y) { return uint16_t(y * (n + 1) + x); };
@@ -90,21 +92,32 @@ Body wearer(size_t points, const char *bone) {
     Body b;
     b.rig.bones = { "published" };
     b.rig.skeleton.joints.resize(1);
+    b.rig.published = { v3(0.1, 0.1, -5) };        /* far behind the sheets */
     b.rig.skeleton.joints[0].name = bone;
-    b.rig.house = { { { uint8_t(0), 1.0f } } };
+    b.rig.house = { { { uint8_t(0), 1.0f } }, { { uint8_t(0), 1.0f } } };
     b.rig.grips.assign(points, Grip{ { { uint16_t(0), 1.0f } } });
     return b;
 }
 
 void test_layers() {
     const std::vector<V3> skin(1, v3(0, 0, 1));
-    const Sheet shirt = flat(20, 0);
-    const size_t middle = 10 * 21 + 10, hem = 10 * 21 + 1;
+    Sheet shirt = flat(20, 0);
+    const Body somebody = wearer(shirt.points.size(), "chest");
+    const size_t middle = 10 * 21 + 10, edge = 10 * 21 + 1;
     Sheet inner = flat(20, 0.008);
-    tuck(shirt, skin, &inner);
+    shirt.grips[middle] = { { { uint16_t(0), 0.5f }, { uint16_t(1), 0.5f } } };
+    wear_over(somebody, &shirt, &inner);
+    CHECK(inner.grips[middle].bones.size() == 2, "and then moves with what lies over it");
+    Sheet flared = flat(20, 0.06), shoe = flat(20, 0.008), hem = flat(20, 0);
+    wear_over(somebody, &shirt, &flared);
+    CHECK(flared.points[middle].z < 0, "however far it stands off: %g", flared.points[middle].z);
+    shoe.stiff = true;
+    wear_over(somebody, &hem, &shoe);
+    CHECK(shoe.points[middle].z == 0.008 && hem.points[middle].z > 0.012, "a hem falls over a shoe: %g over %g", hem.points[middle].z, shoe.points[middle].z);
     CHECK(inner.points[middle].z < 0, "what sticks out goes under: %g", inner.points[middle].z);
     const size_t before = inner.quads.size();
-    drop_buried(&inner, SKIN_MARGIN);
+    inner.sight = SKIN_MARGIN;
+    drop_buried(&inner);
     CHECK(inner.quads.size() < before, "what lies buried is left out");
 
     Sheet cut = flat(20, 0);
@@ -123,7 +136,7 @@ void test_layers() {
     Sheet belly = flat(20, 0.02);
     press_in(shirt, wearer(belly.points.size(), "chest"), skin, &belly);
     CHECK(belly.points[middle].z < 0, "a belly stays under the shirt");
-    CHECK(belly.points[hem].z > 0.019, "what stands well clear of a hem is seen there and stays");
+    CHECK(belly.points[edge].z > 0.019, "what stands well clear of a hem is seen there and stays");
 
     // once pressed in, and the throat was in shreds
     Sheet throat = flat(20, 0.008);
