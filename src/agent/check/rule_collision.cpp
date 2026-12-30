@@ -12,7 +12,10 @@ using daiblock::v3;
 
 namespace {
 
-const double TOUCHING = 0.08;              // this close to a collider counts as covered
+// A surface this close past a collider counts as covered: the player's eye stays a body
+// radius (0.3 m and more) behind what is bumped into, so a block that ends a little inside
+// the model lets the player brush it, never walk through it.
+const double COVERED_WITHIN = 0.25;
 const double AGENT_REACH = 0.45, LOWEST = 0.25, HIGHEST = 1.6;
 const double LEAST_BARE = 0.5;             // share of the reachable surface
 const size_t LEAST_SAMPLES = 20;
@@ -68,9 +71,9 @@ struct Exposure {
 
 bool is_covered(const V3 &p, const std::vector<Collider> &colliders) {
     return std::any_of(colliders.begin(), colliders.end(), [&](const Collider &c) {
-        const double far = std::max({ c.half.x, c.half.y, c.half.z }) * 1.8 + TOUCHING;
+        const double far = std::max({ c.half.x, c.half.y, c.half.z }) * 1.8 + COVERED_WITHIN;
         return std::fabs(p.x - c.centre.x) <= far && std::fabs(p.z - c.centre.z) <= far &&
-               distance_to(c, p) <= TOUCHING;
+               distance_to(c, p) <= COVERED_WITHIN;
     });
 }
 

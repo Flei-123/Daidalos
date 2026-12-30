@@ -18,6 +18,12 @@ const double LEAST_SHARE = 0.05, MOST_SHARE = 0.9, LEAST_DEPTH = 0.004;   // abo
 const double SPACING = 0.025;
 // Broken only along its rim, a plate is let into a post or a corner: a join.
 const double RIM = 0.08, LEAST_AMID = 0.25;
+// What tells a fault from construction (a beam through a plate, a lid on a crate, a door
+// in a wall): a cover lies on what comes through it, that body is on both its sides, and
+// it only just stands out. A post or chimney that rises further is meant to be there.
+const double LEAST_RESTING = 0.15;                  // of the outer face, free but on the body
+const double REST_GAP = 0.05, BEHIND_GAP = 0.005;   // under the layer's far side
+const double MOST_STANDING_OUT = 0.1;               // metres, mean over what is broken
 const int MAX_SAMPLES = 1600;
 
 uint32_t root_of(std::vector<uint32_t> &parent, uint32_t i) {
@@ -169,21 +175,30 @@ Through broken_through(const NamedMesh &layer, const Bvh &other) {
     if (!mine.meets(box_of(other.mesh())) || !is_layer(layer.mesh)) return out;
     const Shape shape = shape_of(layer.mesh);
     const std::vector<Sample> samples = faces_of(layer.mesh, shape.area);
-    size_t broken = 0, inner = 0;
+    size_t broken = 0, inner = 0, resting = 0, behind = 0;
+    double standing = 0;
     Box where;
     for (const Sample &s : samples) {
         Hit hit;
-        if (!inside_mesh(other, s.point) || !other.closest(s.point, 10, &hit) || hit.t < LEAST_DEPTH) continue;
+        if (!inside_mesh(other, s.point)) {
+            // Not at the rim: a band round a box is free only where it overhangs.
+            resting += amid(mine, s.point) && other.ray(s.point, mul(s.normal, -1), shape.thick + REST_GAP, &hit);
+            continue;
+        }
+        if (!other.closest(s.point, 10, &hit) || hit.t < LEAST_DEPTH) continue;
         // Buried although it looks toward the way out: that face should be seen.
         // A face looking the other way only rests on the body.
         if (dot(s.normal, sub(hit.point, s.point)) <= 0) continue;
         ++broken;
         inner += amid(mine, s.point);
+        behind += inside_mesh(other, sub(s.point, mul(s.normal, shape.thick + BEHIND_GAP)));
+        standing += other.way_out(s.point, s.normal, 1e4);
         out.depth = std::max(out.depth, hit.t);
         where.take(s.point);
     }
     const double outer = samples.size() * 0.5;
     if (!broken || inner < LEAST_AMID * broken || broken < LEAST_SHARE * outer || broken > MOST_SHARE * outer) return Through();
+    if (resting < LEAST_RESTING * outer || 2 * behind < broken || standing > MOST_STANDING_OUT * broken) return Through();
     out.share = broken / outer;
     out.layer = layer.name;
     out.lo = where.lo;

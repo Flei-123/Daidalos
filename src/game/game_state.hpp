@@ -296,6 +296,7 @@ struct State {
     std::string render_problem;         // of the last frame, told once
     uint32_t refusals_seen = 0;         // of the renderer, see report_shortage
     bool warm_due = false;              // a scene was loaded: build its pipelines before drawing it
+    bool inspecting = false;            // pictures are lit neutrally, see set_inspection_light
     std::unordered_map<std::string, dai_model *> models;
     ClipGaits gaits;           // per model and clip, see walk/
     std::set<std::string> failed_assets;
@@ -537,6 +538,7 @@ bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
 
 void apply_reflections(bool still);
 void release_reflections();
+void light_for_inspection(const Camera &camera);
 // The document's UI and what the behaviours asked for, on one screen of the scene
 // or, with DAI_INVALID_NODE, over the player's picture.
 UiPicture lay_out_ui(dai_node screen, float width, float height);

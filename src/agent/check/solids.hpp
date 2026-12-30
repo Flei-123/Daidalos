@@ -41,8 +41,6 @@ public:
     bool inside(V3 p) const;
     double distance(V3 p, double limit) const;
     V3 nearest_normal(V3 p) const;
-    // Distance from p along dir to the last surface, 0 when there is none.
-    double way_out(V3 p, V3 dir, double limit) const;
 
 private:
     TriMesh mesh_;

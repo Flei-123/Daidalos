@@ -46,21 +46,59 @@ def words(at_y):
     return [box([0.04, 0.06, 0.001], [-0.2 + 0.07 * i, at_y, 0.0045]) for i in range(6)]
 
 
+def turned(name, *profile):
+    return {"name": name, "material": "m", "shape": {"type": "lathe", "profile": [list(p) for p in profile], "segments": 32}}
+
+
+def cushion_bed():
+    """A soft cover placed by hand at a guessed height: the mattress under it shows through."""
+    mattress = {"type": "cushion", "size": [0.86, 0.14, 1.9], "cell": 0.03, "fill": 0.98, "fullness": 1.01,
+                "seam": 0.995, "taper": 0.01, "seed": 14}
+    cover = {"type": "cushion", "size": [0.9, 0.05, 1.15], "cell": 0.03, "fill": 0.8, "fullness": 1.03, "seam": 0.99,
+             "taper": 0.02, "seed": 16}
+    return [{"name": "mattress", "material": "m", "at": [0, 0.595, 0], "shape": mattress},
+            {"name": "cover", "material": "m", "at": [0, 0.7, 0.35], "shape": cover}]
+
+
+def layer_parts(stage, check):
+    """comes_through: each fault beside the construction that looks like it in numbers."""
+    def through(name, parts):
+        return [t["part"] for t in stage.build(name, parts)["comesThrough"]]
+
+    body = box([0.9, 0.14, 1.9], [0, 0.07, 0])
+    cover = part("cover", box([0.94, 0.03, 1.0], [0, 0.156, 0.2]))
+    cloth = part("cover", box([0.9, 0.03, 0.9], [0, 0.156, 0]))
+
+    def peak(name, top):
+        return [turned("mattress", (0, 0), (0.5, 0), (0.5, 0.14), (0.35, 0.14), (0.35, top), (0, top)), cloth]
+
+    faults = {"a mattress through its cover": through("bed", cushion_bed()),
+              "a bump just breaking through a cloth": through("bump", peak("bump", 0.19))}
+    for what, seen in faults.items():
+        check(seen == ["mattress"], "model.build sees %s: %s" % (what, seen))
+    clean = {"a cover lying on it": through("madebed", [part("mattress", body), cover]),
+             "legs stuck into a top": through("table", [part("top", box([1.2, 0.05, 0.7], [0, 0.75, 0]))] +
+                                              [part("leg%d" % i, box([0.06, 0.74, 0.06], [x, 0.37, z]))
+                                               for i, (x, z) in enumerate([(-0.55, -0.3), (0.55, -0.3),
+                                                                           (-0.55, 0.3), (0.55, 0.3)])]),
+             "a block standing far through a cloth": through("post", peak("post", 0.35)),
+             "a beam through a plate in the air": through("beam", [part("plate", box([1, 0.03, 1], [0, 0.8, 0])),
+                                                               part("beam", box([0.4, 0.6, 0.4], [0, 0.53, 0]))]),
+             "a door set into a wall": through("door", [part("wall", box([1.0, 2.1, 0.05], [0, 1.05, 0])),
+                                                        part("door", box([0.8, 1.9, 0.05], [0, 1.0, 0.02]))])}
+    for what, seen in clean.items():
+        check(seen == [], "and not %s: %s" % (what, seen))
+
+
 def build_parts(stage):
     sign = [part("sheet", box([0.6, 0.3, 0.004], [0, 0, 0.002])), part("words", *words(0))]
     stage.build("sign", sign)
-    body = box([0.9, 0.14, 1.9], [0, 0.07, 0])
-    cover = part("cover", box([0.94, 0.03, 1.0], [0, 0.156, 0.2]))
-    through = stage.build("bed", [part("mattress", body, box([0.4, 0.06, 0.5], [0, 0.16, 0.2])), cover])
-    resting = stage.build("madebed", [part("mattress", body), cover])
-    joined = stage.build("table", [part("top", box([1.2, 0.05, 0.7], [0, 0.75, 0]))] +
-                         [part("leg%d" % i, box([0.06, 0.74, 0.06], [x, 0.37, z]))
-                          for i, (x, z) in enumerate([(-0.55, -0.3), (0.55, -0.3), (-0.55, 0.3), (0.55, 0.3)])])
+    for name in ("chest", "trunk"):      # two models: equal faults of one model are folded
+        stage.build(name, [part(name, box([1.2, 1.0, 1.2], [0, 0.5, 0]))], hitbox=False)
     stage.build("doorframe", [part("frame", box([0.15, 2.1, 0.15], [-0.6, 1.05, 0]), box([0.15, 2.1, 0.15], [0.6, 1.05, 0]),
                                    box([1.35, 0.15, 0.15], [0, 2.17, 0]))])
     stage.build("cabinet", [part("body", box([0.8, 1.2, 0.5], [0, 0.6, 0]))])
     stage.build("rag", [part("rag", box([0.8, 1.2, 0.5], [0, 0.6, 0]))], hitbox=False)
-    return through, resting, joined
 
 
 def build_scene(stage):
@@ -80,6 +118,11 @@ def build_scene(stage):
     stage.model("Door", "doorframe", [1, 0, 1], body=True)
     stage.add("Huge", size=[1, 1, 1], position=[4, 0.5, 1], props={"node.asset": "models/rag.glb"}, motion="static")
     stage.dai.ok("scene.set", project=stage.project, node="Huge", size=[3, 3, 3])
+    # Invisible blocks smaller than what is seen: 15 cm short of it one brushes, 45 cm short one walks in.
+    for name, model, block, x, width in (("Brushed", "trunk", "BrushedBlock", 3, 0.9),
+                                         ("Sunk", "chest", "SunkBlock", -4, 0.3)):
+        stage.model(name, model, [x, 0, 4.5])
+        stage.block(block, [width, 0.9, width], [x, 0.45, 4.5])
     figure(stage)
 
 
@@ -142,13 +185,33 @@ def faults(stage, check):
     findings = answer["findings"]
     seen = [(f["kind"], f["node"], f.get("other")) for f in findings]
     for kind, node in (("covered_text", "Covered"), ("bare_end", "BareRail"), ("no_collision", "Ghost"),
-                       ("hitbox_size", "Huge")):
+                       ("no_collision", "Sunk"), ("hitbox_size", "Huge")):
         check(found(findings, kind, node), "scene.check finds %s at %s: %s" % (kind, node, seen))
-    for node in ("Free", "Rail", "Solid", "Door"):
+    for node in ("Free", "Rail", "Solid", "Door", "Brushed"):
         check(not [f for f in findings if f["node"] == node], "the clean twin %s stays silent: %s" % (node, seen))
     check(found(findings, "figure_through", "Kicker"), "the posed leg goes through the bench: %s" % seen)
     check(findings[0]["kind"] == "covered_text", "a covered sign comes first: %s" % seen)
     check(os.path.getsize(findings[0]["picture"]) > 1000, "a finding has its picture")
+
+
+def dark_pictures(stage, check):
+    """A scene without any light still gives pictures to judge, and stays dark itself."""
+    from test_agent import png_samples        # late: test_agent imports this module
+    stage.dai.ok("scene.add", project=stage.project, name="Night", kind="empty",
+                 props={"environment": "sky=0,0,0 ground=0,0,0 ambient=0 fog=0 exposure=0.001"})
+    findings = stage.dai.ok("scene.check", project=stage.project, ticks=1, pictures=os.path.join(stage.out, "night"),
+                            most=1)["findings"]
+    shot = os.path.join(stage.out, "night.png")
+    stage.dai.ok("render.shot", project=stage.project, out=shot, hud=False)
+
+    def brightness(path):
+        pixels = png_samples(path, step=8)[2]
+        return sum(sum(p[:3]) for p in pixels) / (3.0 * len(pixels))
+
+    lit, dark = brightness(findings[0]["picture"]), brightness(shot)
+    check(lit > 40, "the picture of a finding in the dark is lit: %.1f" % lit)
+    check(dark < 10, "and the scene keeps its own light: %.1f" % dark)
+    stage.dai.ok("scene.remove", project=stage.project, node="Night")
 
 
 def exceptions(stage, check):
@@ -183,12 +246,11 @@ def hitboxes(stage, check):
 
 def scene_check_checks(dai, check, out_dir):
     stage = Stage(dai, out_dir)
-    through, resting, joined = build_parts(stage)
-    check([t["part"] for t in through["comesThrough"]] == ["mattress"], "model.build sees the mattress: %s" % through["comesThrough"])
-    check(resting["comesThrough"] == [], "a cover lying on it is fine: %s" % resting["comesThrough"])
-    check(joined["comesThrough"] == [], "legs stuck into a top are fine: %s" % joined["comesThrough"])
+    layer_parts(stage, check)
+    build_parts(stage)
     build_scene(stage)
     faults(stage, check)
+    dark_pictures(stage, check)
     exceptions(stage, check)
     hitboxes(stage, check)
     shared_planes(stage, check)

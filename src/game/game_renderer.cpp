@@ -139,13 +139,14 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_postfx();
     if (g.warm_due) warm_pipelines();
     g.times.render += since_ms(&mark);
-    apply_reflections(still);   // draws the scene as it is set up by now
+    if (!g.inspecting) apply_reflections(still);   // draws the scene as it is set up by now
     g.times.reflections += since_ms(&mark);
     refresh_screens(from, alpha, n, still);
     draw_particles(from, alpha);
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
     dai_render_hold_light(g.renderer, g.run.paused);
+    if (g.inspecting) light_for_inspection(from);      // last: it overrides what was applied
     const auto draw = still ? dai_render_still : dai_render_frame;
     g.times.render += since_ms(&mark);
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;

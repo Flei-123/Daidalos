@@ -175,6 +175,16 @@ bool Bvh::occluded(V3 origin, V3 dir, double max_t) const {
     return found;
 }
 
+double Bvh::way_out(V3 origin, V3 dir, double max_t) const {
+    const int most_surfaces = 64;
+    const double past = 1e-5;          // so the surface just left is not hit again
+    double gone = 0;
+    Hit hit;
+    for (int i = 0; i < most_surfaces && ray(add(origin, mul(dir, gone + past)), dir, max_t - gone, &hit); ++i)
+        gone += hit.t + past;
+    return gone;
+}
+
 template <class Accept> bool Bvh::closest_of(V3 p, double max_distance, Accept &&accept, Hit *hit) const {
     double best = max_distance;
     bool found = false;

@@ -17,7 +17,6 @@ namespace {
 
 const double SAMPLE_SPACING = 0.04;
 const int MAX_SAMPLES = 1200;
-const int MAX_CROSSINGS = 64;
 
 }  // namespace
 
@@ -84,14 +83,6 @@ double Solid::distance(V3 p, double limit) const {
 V3 Solid::nearest_normal(V3 p) const {
     daimodel::Hit hit;
     return bvh().closest(p, 1e4, &hit) ? triangle_normal(mesh_, hit.triangle) : v3(0, 1, 0);
-}
-
-double Solid::way_out(V3 p, V3 dir, double limit) const {
-    double gone = 0;
-    daimodel::Hit hit;
-    for (int i = 0; i < MAX_CROSSINGS && bvh().ray(add(p, mul(dir, gone + 1e-5)), dir, limit - gone, &hit); ++i)
-        gone += hit.t + 1e-5;
-    return gone;
 }
 
 std::vector<std::unique_ptr<Solid>> solids_of(const std::vector<daimodel::NamedMesh> &parts) {
