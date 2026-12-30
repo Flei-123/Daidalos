@@ -74,10 +74,18 @@ Sources: Quaternius Universal Animation Library 1 and 2 (CC0), and motions
 generated with NVIDIA Kimodo (see each entry's `license`).
 
 ## Rigging a finished model
-`model.rig model=x.glb out=x.glb [kind=biped|quadruped] [yaw=180]` places the
+`model.rig model=x.glb out=x.glb [kind=biped|quadruped] [yaw=90]` places the
 house joints from the shape and binds all meshes together, so clothes move with
-the body; small loose pieces stay rigid. A biped has to stand with its arms held
-away from the trunk (T or A pose). No fingers, jaw or eyes. A quadruped gets the
-same names (front legs are arms); library motions are for bipeds only.
-Measured on five skinned models with their skin replaced: mean joint error
-1.4 to 3.2 % of body height, shoulders being the least exact.
+the body; small loose pieces stay rigid. Facing, unit and biped or quadruped are
+read from the shape; `yaw` and `kind` overrule. A biped has to stand with its
+arms held away from the trunk (T or A pose). No fingers, jaw or eyes.
+
+A quadruped gets the same names (front legs are arms). Library motions are for
+bipeds; `motion.apply clips=["walk"]` on a quadruped computes a four beat walk
+from its own legs, any other motion is refused. `speed_m_s` is in the file's units.
+The body walks with the legs: hips and shoulders rise and sink with their own
+pair, pelvis and chest sway towards the swinging leg, neck and head nod against
+them. The tail gets no track (see Secondary motion).
+
+Measured with `tools/rig_probe/` on five foreign CC0 models (two bipeds, horse,
+dog, cow): no torn edge while walking, longest edge growth 4 % of body height.

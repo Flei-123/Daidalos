@@ -6,6 +6,7 @@ import subprocess
 import glob
 
 from agent_clip_mix import clip_mix_checks
+from agent_rig import rig_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIGURE = os.path.join(ROOT, "examples", "models", "explorer.json")
@@ -29,39 +30,6 @@ def build_figure(dai, check, out_dir):
 def contents(path):
     with open(path, "rb") as handle:
         return handle.read()
-
-
-def dog_recipe():
-    def capsule(a, b, radius):
-        return {"shape": "capsule", "a": a, "b": b, "radius": radius}
-    nodes = [capsule([0, 0.62, -0.4], [0, 0.64, 0.35], 0.16), capsule([0, 0.68, 0.4], [0, 0.95, 0.62], 0.08),
-             capsule([0, 0.95, 0.62], [0, 0.93, 0.82], 0.09)]
-    for x in (0.14, -0.14):
-        nodes += [capsule([x, 0.55, z], [x, 0.04, z], 0.05) for z in (0.32, -0.38)]
-    return {"name": "dog", "materials": {"fur": {"color": [0.4, 0.3, 0.2]}},
-            "parts": [{"name": "body", "material": "fur", "triangles": 1500,
-                       "shape": {"type": "sdf", "cell": 0.02, "blend": 0.04, "nodes": nodes}}]}
-
-
-def rig_checks(dai, check, out_dir, walker):
-    """model.rig: a biped gets its skeleton back, a four legged animal one of its own."""
-    rigged, again = os.path.join(out_dir, "rigged_a.glb"), os.path.join(out_dir, "rigged_b.glb")
-    answer = dai.ok("model.rig", model=walker, out=rigged)
-    dai.ok("model.rig", model=walker, out=again)
-    check(contents(rigged) == contents(again), "rigging twice gives the same bytes")
-    knee = answer["joints"]["knee_l"]
-    check(answer["kind"] == "biped" and abs(knee[0] - 0.115) < 0.06 and abs(knee[1] - 0.52) < 0.08,
-          "the knee of the explorer is found: %s %s" % (answer["kind"], knee))
-    applied = dai.ok("motion.apply", model=rigged, clips=["walk"], out=rigged)
-    check(applied["clips"][0]["quality"]["foot_slide_cm"] < 1, "a freshly rigged figure walks: %s" % applied)
-    recipe, dog = os.path.join(out_dir, "dog.json"), os.path.join(out_dir, "dog.glb")
-    with open(recipe, "w") as handle:
-        json.dump(dog_recipe(), handle)
-    dai.ok("model.build", recipe=recipe, out=dog)
-    beast = dai.ok("model.rig", model=dog, out=dog)
-    paw = beast["joints"]["wrist_l"]
-    check(beast["kind"] == "quadruped" and abs(paw[0] - 0.14) < 0.04 and abs(paw[2] - 0.32) < 0.06,
-          "a dog's front leg is found: %s %s" % (beast["kind"], paw))
 
 
 def scratch_checks(check, out_dir, binary):
