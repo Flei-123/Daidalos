@@ -35,6 +35,15 @@ bool look_from(const Camera &camera) {
            dai_render_lens_shift(r, 0, camera.shift) == DAI_OK;
 }
 
+// A surface or figure that did not fit is missing or white in the picture: that is said.
+void report_shortage() {
+    State &g = state();
+    const char *why = "";
+    const uint32_t refusals = dai_render_refusals(g.renderer, &why);
+    if (refusals != g.refusals_seen) record_script_error("renderer", "asset", why);
+    g.refusals_seen = refusals;
+}
+
 // Logged once per distinct problem, not once per frame.
 void report_render_problem(bool ok) {
     State &g = state();
@@ -59,10 +68,13 @@ bool open_renderer(std::string *error) {
         return false;
     }
     log("gpu: %s", dai_render_device_name(g.renderer));
+    dai_render_loading_hook(g.renderer, [](void *) { loading_step(); }, nullptr);
+    if (g.options.on_renderer) g.options.on_renderer();
     dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     dai_render_clear_color(g.renderer, 0.05f, 0.06f, 0.08f);
     dai_render_sky(g.renderer, 1);
-    release_ui();           // textures of an earlier renderer are gone
+    g.refusals_seen = 0;
+    release_ui();           // one built without a renderer has no atlas
     return true;
 }
 
@@ -85,6 +97,7 @@ void dress_scene(float alpha) {
     if (!g.renderer) return;
     auto mark = std::chrono::high_resolution_clock::now();
     apply_models();
+    report_shortage();
     g.times.materials += since_ms(&mark);
     apply_lights(alpha);
     dress_screens();

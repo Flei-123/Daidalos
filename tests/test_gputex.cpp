@@ -6,14 +6,17 @@
 #include "dai_file.hpp"
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
+#include "gputex/ahead.hpp"
 #include "gputex/blocks.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
 #include "gputex/mips.hpp"
 #include "gputex/picture.hpp"
+#include "gputex/prepare.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -258,6 +261,59 @@ void test_cache() {
     fs::remove_all(dir, ignored);
 }
 
+// Announced pictures come out as prepared on the spot, whichever is asked for first.
+void test_ahead() {
+    const gputex::Purpose purpose = { "colour", Content::COLOUR, Format::BC7, false };
+    std::vector<std::vector<uint8_t>> files;
+    for (int i = 0; i < 6; ++i) {
+        const std::vector<uint8_t> px = picture(96 + 4 * i, 80);
+        files.push_back(daiimg::encode_png_rgb(px.data(), 96 + 4 * i, 80));
+    }
+    gputex::Ahead ahead;
+    for (size_t i = 0; i < files.size(); ++i)
+        ahead.announce(std::to_string(i), [&files, i, purpose] {
+            return gputex::prepare_file(files[i].data(), files[i].size(), purpose);
+        });
+    gputex::Prepared made;
+    CHECK(!ahead.take("never", &made, [] {}), "something never announced was handed out");
+    for (size_t i = files.size(); i-- > 0;) {
+        const bool there = ahead.take(std::to_string(i), &made, [] {});
+        const gputex::Prepared here = gputex::prepare_file(files[i].data(), files[i].size(), purpose);
+        CHECK(there && made.ok && made.texture.bytes == here.texture.bytes, "picture %zu differs from the one made on the spot", i);
+    }
+    CHECK(!ahead.take("0", &made, [] {}), "a picture was handed out twice");
+    uint32_t taken = 0, announced = 0;
+    ahead.progress(&taken, &announced);
+    CHECK(taken == 6 && announced == 6, "%u of %u counted", taken, announced);
+    ahead.announce("left", [&files, purpose] { return gputex::prepare_file(files[0].data(), files[0].size(), purpose); });
+    ahead.clear();
+    CHECK(!ahead.take("left", &made, [] {}), "clear kept something");
+}
+
+// Files of 100 bytes: two the running game read or wrote, two a month old.
+void test_trim_keeps_what_is_in_use() {
+    namespace fs = std::filesystem;
+    const fs::path dir = "build/gputex_trim";
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+    fs::create_directories(dir, ignored);
+    const auto now = fs::file_time_type::clock::now();
+    const struct { const char *name; int days; } files[] = { { "old", 40 }, { "older", 60 }, { "drawn", 0 }, { "yesterday", 1 } };
+    for (const auto &f : files) {
+        const fs::path path = dir / (std::string(f.name) + ".ktx2");
+        CHECK(daifile::replace(path.string(), std::vector<uint8_t>(100).data(), 100), "cannot write %s", f.name);
+        fs::last_write_time(path, now - std::chrono::hours(24 * f.days), ignored);
+    }
+    const auto there = [&](const char *name) { return fs::exists(dir / (std::string(name) + ".ktx2")); };
+    gputex::cache_trim(dir.string(), 1000, 0);
+    CHECK(there("older") && there("old"), "removed something below the limit");
+    gputex::cache_trim(dir.string(), 350, 300);
+    CHECK(!there("older") && there("old"), "past the limit the longest unused goes, down to the target only");
+    gputex::cache_trim(dir.string(), 150, 100);     // the game in use alone is past the limit
+    CHECK(!there("old") && there("drawn") && there("yesterday"), "what the game uses was removed, or an old file stayed");
+    fs::remove_all(dir, ignored);
+}
+
 }  // namespace
 
 int main() {
@@ -270,6 +326,8 @@ int main() {
     test_ktx2();
     test_pictures();
     test_cache();
+    test_trim_keeps_what_is_in_use();
+    test_ahead();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

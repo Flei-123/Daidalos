@@ -1,6 +1,7 @@
 #include "rhi_vulkan_pipeline_cache.hpp"
 
 #include "dai_cache_dir.hpp"
+#include "dai_file.hpp"
 
 #include <cstdio>
 #include <filesystem>
@@ -45,16 +46,8 @@ void vk_pipeline_cache_save(dai_renderer *r) {
     if (vkGetPipelineCacheData(r->dev, r->pipeline_cache, &size, data.data()) != VK_SUCCESS) return;
     std::error_code failed;
     std::filesystem::create_directories(std::filesystem::path(file).parent_path(), failed);
-    const std::string half = file + ".part";       // a game killed while writing leaves the old one
-    {
-        std::ofstream out(half, std::ios::binary | std::ios::trunc);
-        if (!out.write(data.data(), (std::streamsize)size)) {
-            std::fprintf(stderr, "pipeline cache: cannot write %s\n", half.c_str());
-            return;
-        }
-    }
-    std::filesystem::rename(half, file, failed);
-    if (failed) std::fprintf(stderr, "pipeline cache: cannot replace %s: %s\n", file.c_str(), failed.message().c_str());
+    // a game killed while writing leaves the old one
+    if (!daifile::replace(file, data.data(), size)) std::fprintf(stderr, "pipeline cache: cannot replace %s\n", file.c_str());
 }
 
 void vk_pipeline_cache_destroy(dai_renderer *r) {

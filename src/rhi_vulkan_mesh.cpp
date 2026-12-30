@@ -96,7 +96,7 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     if (!grow_geometry(r, e.vertex_offset, e.first_index)) {
         r->vertices.resize(e.vertex_offset);
         r->indices.resize(e.first_index);
-        std::snprintf(r->err, sizeof(r->err), "out of geometry memory");
+        vk_refuse(r, "out of geometry memory");
         return DAI_MESH_BOX;
     }
     write_geometry(r, e, verts, indices);

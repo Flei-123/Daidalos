@@ -230,11 +230,21 @@ void keep_mouse(dai_window *win, bool *was_paused) {
 
 dai_window *loading_window = nullptr;       // the hook below has no room for a pointer
 
+// Drawn without a window too: a headless run then measures the same load (docs/STREAMING.md).
 void show_loading(float share, float seconds) {
-    if (!loading_window) return;
-    dai_window_poll(loading_window);
+    if (loading_window) dai_window_poll(loading_window);
     dai_render_loading_picture(daigame::renderer(), share, seconds);
-    dai_window_present(loading_window);
+    if (loading_window) dai_window_present(loading_window);
+}
+
+// Opened as soon as there is a renderer, so that the load is seen. Null if it cannot be.
+void open_window() {
+    const dai_boot_config &boot = daigame::boot();
+    char err[512] = { 0 };
+    loading_window = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height,
+                                     err, sizeof(err));
+    if (!loading_window) log("window failed: %s", err);
+    else if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
 }
 
 // The still picture behind a menu would come a thousand times a second and heat the card for nothing.
@@ -250,7 +260,6 @@ void run_window(dai_window *win) {
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
     // The first picture builds the pipelines behind the loading picture: its time is not game time.
-    loading_window = win;
     daigame::render_frame(daigame::game_camera(), 1.0f, true);
     dai_window_present(win);
     auto last = std::chrono::high_resolution_clock::now();
@@ -296,6 +305,7 @@ int run(const Arguments &args, const char *self) {
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
     options.on_loading = show_loading;
+    if (!args.headless_frames) options.on_renderer = open_window;
     options.open_audio_device = !args.headless_frames;
     // A player gets a new run every time; a headless check the same one. A save
     // carries its seed, so either can be loaded again.
@@ -303,14 +313,9 @@ int run(const Arguments &args, const char *self) {
 
     std::string error;
     if (!daigame::start(options, &error)) { log("%s", error.c_str()); return 1; }
-    dai_window *win = nullptr;
+    dai_window *win = loading_window;
     if (!args.headless_frames) {
-        const dai_boot_config &boot = daigame::boot();
-        char err[512] = { 0 };
-        win = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width,
-                              (uint32_t)boot.height, err, sizeof(err));
-        if (!win) { log("window failed: %s", err); return 1; }
-        if (boot.fullscreen) dai_window_fullscreen(win, 1);
+        if (!win) return 1;
         // Null in --headless: a game running with nobody at the controls.
         daigame::attach_window(win);
     }

@@ -83,3 +83,14 @@ them are built behind a loading picture before the first one (`dai_render_warm_b
 Variants are built ahead instead of with `VK_EXT_graphics_pipeline_library`: the set a
 scene can ask for is known at load time (the idea of Unreal's PSO precaching), so no
 extension, second code path or slower fast linked pipeline is needed.
+
+## The load of a scene
+
+The window opens before anything of the scene is loaded (`Options::on_renderer`) and a loading
+picture is shown every few milliseconds (`src/game/loading.cpp`). Pictures of models and project
+materials are announced first and prepared several at once on worker threads; the loading thread
+only uploads them, in the same order as ever, so films and tests see the same result. The log
+says `loading: N pictures in S s, longest gap M ms`; `tests/agent_loading.py` holds it under
+100 ms on an idle machine. Leaving a scene releases what only it used
+(`src/game/scene_resources.cpp`).
+

@@ -25,6 +25,7 @@
 #include "game_cutscene.hpp"
 #include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
+#include "loading.hpp"
 #include "decals/decals.hpp"
 #include "swarm/swarm_steer.hpp"
 #include "touch/touch.hpp"
@@ -293,6 +294,7 @@ struct State {
 
     dai_renderer *renderer = nullptr;
     std::string render_problem;         // of the last frame, told once
+    uint32_t refusals_seen = 0;         // of the renderer, see report_shortage
     bool warm_due = false;              // a scene was loaded: build its pipelines before drawing it
     std::unordered_map<std::string, dai_model *> models;
     ClipGaits gaits;           // per model and clip, see walk/
@@ -347,6 +349,7 @@ struct State {
     std::map<dai_node, Secondary> secondary;    // what swings and leans on them, see secondary.hpp
     FaceNodes faces;
     PhaseTimes times;
+    Loading loading;
 
     Run run;
     std::string scene_path;     // the scene that is loaded; boot.scene is where a run begins
@@ -380,7 +383,14 @@ void fix_blockout_extents(dai_doc *doc);
 
 uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *user);
 std::vector<dai_render_part> model_parts(const char *asset);
-void release_assets();
+std::string asset_file(const std::string &asset);        // the VFS path of the model a node names
+void release_assets(const std::set<std::string> &keep = {});    // by VFS path
+void add_worn_materials(std::set<std::string> *names);          // .daimat the loaded models wear
+void release_materials(const std::set<std::string> &keep);      // project materials not in it
+// Gives back what the scene being left held and `next` does not name (scene_resources.cpp).
+void release_left_scene(const dai_doc *next);
+void announce_asset(const std::string &file);           // its pictures, see loading.cpp
+void announce_material(const std::string &name);
 bool prewarm_asset(const char *asset);     // loads its model if it is not there; true if it did
 void prewarm_material(const std::string &list);     // the first .daimat of a node's list
 void warm_pipelines();      // once the scene is set up for drawing: builds what it can ask for

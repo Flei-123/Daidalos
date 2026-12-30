@@ -31,8 +31,10 @@ struct Options {
     std::string save_root;     // an exported game: where every game has a folder of its own, by its title
     bool render = false;       // create a renderer (needs a Vulkan device)
     bool fine_light = false;   // as in dai_render_desc
-    // Called while pipelines build ahead, with no window hook the load just waits.
+    // Called every few ms while a scene loads: show a loading picture. Without it the load just waits.
     void (*on_loading)(float share, float seconds) = nullptr;
+    // The renderer is there and nothing of the scene is loaded yet: the time to open the window.
+    void (*on_renderer)() = nullptr;
     uint32_t width = 0;        // 0 = what boot.cfg names
     uint32_t height = 0;
     bool open_audio_device = false;

@@ -2,12 +2,16 @@
 #ifndef DAI_FILE_HPP
 #define DAI_FILE_HPP
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #ifdef _WIN32
 #  include <windows.h>
+#else
+#  include <unistd.h>
 #endif
 
 namespace daifile {
@@ -43,6 +47,32 @@ inline bool write(const char *path, const void *data, size_t size) {
     if (!f) return false;
     const bool written = std::fwrite(data, 1, size, f) == size;
     return std::fclose(f) == 0 && written;
+}
+
+/* For files several programs share (the caches): written beside its name and moved there, so
+ * that nobody reads half a file. The name in between carries the process and a count: two
+ * writers of one file must not share it. */
+inline bool replace(const std::string &path, const void *data, size_t size) {
+    static std::atomic<unsigned> count{ 0 };
+#ifdef _WIN32
+    const unsigned long process = GetCurrentProcessId();
+#else
+    const unsigned long process = (unsigned long)getpid();
+#endif
+    const std::string draft = path + "." + std::to_string(process) + "-" + std::to_string(++count) + ".part";
+    bool done = write(draft.c_str(), data, size);
+#ifdef _WIN32
+    const auto wide = [](const std::string &text) {
+        std::wstring out((size_t)MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, &out[0], (int)out.size());
+        return out;
+    };
+    done = done && MoveFileExW(wide(draft).c_str(), wide(path).c_str(), MOVEFILE_REPLACE_EXISTING);
+#else
+    done = done && std::rename(draft.c_str(), path.c_str()) == 0;
+#endif
+    if (!done) std::remove(draft.c_str());
+    return done;
 }
 
 } // namespace daifile

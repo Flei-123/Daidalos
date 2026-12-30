@@ -22,6 +22,33 @@ static void write_maps(dai_renderer *r, VkDescriptorSet set, const VkImageView v
     vkUpdateDescriptorSets(r->dev, MATERIAL_MAPS, w, 0, nullptr);
 }
 
+bool vk_take_set(dai_renderer *r, VkDescriptorSet *set) {
+    if (!r->spare_sets.empty()) {
+        *set = r->spare_sets.back();
+        r->spare_sets.pop_back();
+        return true;
+    }
+    VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+    ai.descriptorPool = r->mat_pool;
+    ai.descriptorSetCount = 1;
+    ai.pSetLayouts = &r->mat_dsl;
+    if (vkAllocateDescriptorSets(r->dev, &ai, set) == VK_SUCCESS) return true;
+    *set = VK_NULL_HANDLE;
+    return false;
+}
+
+void vk_refuse(dai_renderer *r, const char *why) {
+    ++r->refusals;
+    std::snprintf(r->shortage, sizeof(r->shortage), "%s", why);
+    std::snprintf(r->err, sizeof(r->err), "%s", why);
+}
+
+static void refuse_material(dai_renderer *r) {
+    char why[96];
+    std::snprintf(why, sizeof(why), "out of material descriptor sets (max %u materials at once)", DAI_MAX_MATERIALS);
+    vk_refuse(r, why);
+}
+
 // A descriptor set that points at ONE texture, for draws that name a texture
 // rather than a material - which is what the UI does.
 //
@@ -40,14 +67,7 @@ VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex) {
     if (t.ui_set != VK_NULL_HANDLE) return t.ui_set;
     if (t.view == VK_NULL_HANDLE) return VK_NULL_HANDLE;
 
-    VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-    ai.descriptorPool = r->mat_pool;
-    ai.descriptorSetCount = 1;
-    ai.pSetLayouts = &r->mat_dsl;
-    if (vkAllocateDescriptorSets(r->dev, &ai, &t.ui_set) != VK_SUCCESS) {
-        t.ui_set = VK_NULL_HANDLE;
-        return VK_NULL_HANDLE;
-    }
+    if (!vk_take_set(r, &t.ui_set)) return VK_NULL_HANDLE;
 
     // The UI samples only the first binding, but all of them must be written or
     // the set is incomplete and validation objects.
@@ -62,9 +82,7 @@ static bool build_material_set(dai_renderer *r, MaterialEntry &m) {
     // texture used to leak a set per call, and the pool is a fixed size - a
     // few hundred material edits in an editor would run it dry.
     if (m.set == VK_NULL_HANDLE) {
-        VkDescriptorSetAllocateInfo ai{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-        ai.descriptorPool = r->mat_pool; ai.descriptorSetCount = 1; ai.pSetLayouts = &r->mat_dsl;
-        if (vkAllocateDescriptorSets(r->dev, &ai, &m.set) != VK_SUCCESS) return false;
+        if (!vk_take_set(r, &m.set)) return false;
     } else vk_frames_wait(r);   // one of them may still read the set
 
     VkImageView views[MATERIAL_MAPS];
@@ -202,6 +220,14 @@ void dai_render_material_destroy(dai_renderer *r, dai_material mat) {
 }
 
 uint32_t dai_render_material_count(dai_renderer *r) { return r ? (uint32_t)r->materials.size() : 0; }
+uint32_t dai_render_material_live(dai_renderer *r) {
+    return r ? (uint32_t)(r->materials.size() - r->free_materials.size()) : 0;
+}
+
+uint32_t dai_render_refusals(dai_renderer *r, const char **why) {
+    if (why) *why = r ? r->shortage : "";
+    return r ? r->refusals : 0;
+}
 
 dai_material_desc dai_material_desc_default(void) {
     dai_material_desc d{};
@@ -237,8 +263,9 @@ dai_material dai_render_material_create(dai_renderer *r, const dai_material_desc
         }
         return (dai_material)slot;
     }
-    if (!build_material_set(r, m)) {
-        std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
+    // The pool also holds the UI's sets, so the limit is counted here and not left to the pool.
+    if (r->materials.size() >= DAI_MAX_MATERIALS || !build_material_set(r, m)) {
+        refuse_material(r);
         return 0;
     }
     r->materials.push_back(m);
@@ -262,7 +289,7 @@ dai_result dai_render_material_update(dai_renderer *r, dai_material mat,
     if (same_maps) return DAI_OK;
 
     if (build_material_set(r, m)) return DAI_OK;
-    std::snprintf(r->err, sizeof(r->err), "out of material descriptor sets (max %u)", DAI_MAX_MATERIALS);
+    refuse_material(r);
     return DAI_ERR_OUT_OF_MEMORY;
 }
 

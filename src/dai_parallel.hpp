@@ -38,6 +38,13 @@ inline unsigned workers() {
 #endif
 }
 
+/* How many threads work started by this thread may use, 0 = all. For threads that run side by
+ * side and would otherwise each take every core. */
+inline unsigned &thread_share() {
+    static thread_local unsigned n = 0;
+    return n;
+}
+
 /* Calls fn(row) once for every row in [0, rows), in no particular order.
  * `block` rows are handed out at a time: enough work to be worth the handover,
  * little enough that no core sits idle at the end. */
@@ -45,6 +52,7 @@ template <class Fn>
 void for_rows(int rows, const Fn &fn, int block = 8) {
     const int blocks = (rows + block - 1) / block;
     unsigned count = workers();
+    if (thread_share() && thread_share() < count) count = thread_share();
     if ((int)count > blocks) count = blocks > 0 ? (unsigned)blocks : 1;
     std::atomic<int> next{ 0 };
     auto work = [&] {

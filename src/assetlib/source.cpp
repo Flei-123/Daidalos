@@ -38,13 +38,10 @@ std::string cache_file(const std::string &url) {
     return dir + "/" + name;
 }
 
-/* Renamed into place, so that a second process never reads half a file. */
 void keep(const std::string &file, const Bytes &body) {
     std::error_code failed;
     std::filesystem::create_directories(std::filesystem::u8path(file).parent_path(), failed);
-    const std::string part = file + ".part";
-    if (daifile::write(part.c_str(), body.data(), body.size()))
-        std::filesystem::rename(std::filesystem::u8path(part), std::filesystem::u8path(file), failed);
+    daifile::replace(file, body.data(), body.size());     // failing only means fetching it again
 }
 
 } // namespace

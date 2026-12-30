@@ -37,6 +37,8 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <set>
+#include <utility>
 
 // When the file on disk was last written. 0 for a file that is not there,
 // which is a value that differs from every real stamp and therefore rebuilds
@@ -119,15 +121,60 @@ static dai_texture dai_material_host_texture(const dai_ext_host *h,
 
 struct dai_material_host_maps { dai_texture base, orm, normal, emissive, detail; };
 
+// The pictures a .daimat names and what each is used for, in the order of dai_material_host_maps.
+struct dai_material_host_map { const char *path; int use; };
+const int DAI_MATERIAL_HOST_MAPS = 5;
+
+static void dai_material_host_list(const dai_matfile &m, dai_material_host_map (&out)[DAI_MATERIAL_HOST_MAPS]) {
+    out[0] = { m.base_color_map, DAI_TEXTURE_COLOR_MAP };
+    out[1] = { m.orm_map, DAI_TEXTURE_DATA_MAP };
+    out[2] = { m.normal_map, DAI_TEXTURE_NORMAL_MAP };
+    out[3] = { m.emissive_map, DAI_TEXTURE_COLOR_MAP };
+    out[4] = { m.detail_map, DAI_TEXTURE_DATA_MAP };
+}
+
 static dai_material_host_maps dai_material_host_load_maps(const dai_ext_host *h, const dai_matfile &m,
                                                           long *stamp) {
-    dai_material_host_maps maps;
-    maps.base = dai_material_host_texture(h, m.base_color_map, DAI_TEXTURE_COLOR_MAP, stamp);
-    maps.orm = dai_material_host_texture(h, m.orm_map, DAI_TEXTURE_DATA_MAP, stamp);
-    maps.normal = dai_material_host_texture(h, m.normal_map, DAI_TEXTURE_NORMAL_MAP, stamp);
-    maps.emissive = dai_material_host_texture(h, m.emissive_map, DAI_TEXTURE_COLOR_MAP, stamp);
-    maps.detail = dai_material_host_texture(h, m.detail_map, DAI_TEXTURE_DATA_MAP, stamp);
-    return maps;
+    dai_material_host_map list[DAI_MATERIAL_HOST_MAPS];
+    dai_material_host_list(m, list);
+    dai_texture loaded[DAI_MATERIAL_HOST_MAPS];
+    for (int i = 0; i < DAI_MATERIAL_HOST_MAPS; ++i)
+        loaded[i] = dai_material_host_texture(h, list[i].path, list[i].use, stamp);
+    return { loaded[0], loaded[1], loaded[2], loaded[3], loaded[4] };
+}
+
+// The .daimat behind a path below the assets, from a folder or an archive.
+static bool dai_material_host_read(const dai_ext_host *h, const char *full, dai_matfile *out) {
+    char merr[256] = { 0 };
+    if (!h->read) return dai_matfile_load(out, full, merr, sizeof(merr)) == DAI_OK;
+    void *bytes = nullptr; size_t len = 0;
+    if (!h->read(full, &bytes, &len, h->read_user) || !bytes) return false;
+    const dai_result result = dai_matfile_from_text(out, (const char *)bytes, len);
+    if (h->release) h->release(bytes, h->read_user);
+    return result == DAI_OK;
+}
+
+// Announces the pictures of a material that is not made yet (dai_render_texture_announce).
+static void dai_material_host_announce(const dai_ext_host *h, const std::string &rel) {
+    for (const dai_material_host_entry &c : g_material_host_cache)
+        if (c.rel == rel) return;
+    char full[700];
+    std::snprintf(full, sizeof(full), "%s/%s", h->assets_dir, rel.c_str());
+    dai_matfile m = dai_matfile_default();
+    if (!dai_material_host_read(h, full, &m)) return;
+    dai_material_host_map list[DAI_MATERIAL_HOST_MAPS];
+    dai_material_host_list(m, list);
+    for (const dai_material_host_map &map : list) {
+        if (!map.path[0]) continue;
+        std::snprintf(full, sizeof(full), "%s/%s", h->assets_dir, map.path);
+        void *bytes = nullptr; size_t len = 0;
+        if (!h->read) {
+            dai_render_texture_announce_file(h->renderer, full, map.use);
+        } else if (h->read(full, &bytes, &len, h->read_user) && bytes) {
+            dai_render_texture_announce(h->renderer, bytes, len, map.use);
+            if (h->release) h->release(bytes, h->read_user);
+        }
+    }
 }
 
 // The .daimat as the renderer wants it. Everything the file does not say keeps
@@ -188,16 +235,7 @@ static dai_material dai_material_host_for(const dai_ext_host *h, const std::stri
     }
 
     dai_matfile m = dai_matfile_default();
-    char merr[256] = { 0 };
-    if (h->read) {
-        void *bytes = nullptr; size_t len = 0;
-        if (!h->read(full, &bytes, &len, h->read_user) || !bytes) return e ? e->mat : 0;
-        dai_result mr = dai_matfile_from_text(&m, (const char *)bytes, len);
-        if (h->release) h->release(bytes, h->read_user);
-        if (mr != DAI_OK) return e ? e->mat : 0;
-    } else if (dai_matfile_load(&m, full, merr, sizeof(merr)) != DAI_OK) {
-        return e ? e->mat : 0;
-    }
+    if (!dai_material_host_read(h, full, &m)) return e ? e->mat : 0;
 
     long map_stamp = 0;
     const dai_material_host_maps maps = dai_material_host_load_maps(h, m, &map_stamp);
@@ -218,6 +256,30 @@ static dai_material dai_material_host_for(const dai_ext_host *h, const std::stri
     if (e->mat) dai_render_material_update(h->renderer, e->mat, &d);
     else        e->mat = dai_render_material_create(h->renderer, &d);
     return e->mat;
+}
+
+// For a host that leaves a scene: the materials `keep` does not name go, then the pictures only
+// they had. A name asked for again is made anew.
+static void dai_material_host_keep(dai_renderer *r, const std::set<std::string> &keep) {
+    std::set<std::pair<std::string, int>> used;         // picture, dai_texture_use
+    std::vector<dai_material_host_entry> materials;
+    for (const dai_material_host_entry &e : g_material_host_cache) {
+        if (!e.mat || !keep.count(e.rel)) {
+            dai_render_material_destroy(r, e.mat);
+            continue;
+        }
+        dai_material_host_map list[DAI_MATERIAL_HOST_MAPS];
+        dai_material_host_list(e.file, list);
+        for (const dai_material_host_map &map : list) used.insert({ map.path, map.use });
+        materials.push_back(e);
+    }
+    std::vector<dai_material_host_tex> textures;
+    for (const dai_material_host_tex &t : g_material_host_textures) {
+        if (used.count({ t.path, t.use })) textures.push_back(t);
+        else dai_render_texture_destroy(r, t.tex);
+    }
+    g_material_host_cache.swap(materials);
+    g_material_host_textures.swap(textures);
 }
 
 static void dai_material_host_apply(const dai_ext_host *h) {

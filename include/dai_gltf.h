@@ -99,6 +99,11 @@ DAI_API dai_model *dai_gltf_load_memory(dai_renderer *r, const void *bytes, size
                                         dai_gltf_read_fn sidecar, void *user,
                                         char *err, size_t err_len);
 
+/* Announces every picture of these bytes (dai_render_texture_announce), so that several models
+ * can be decoded side by side before the first one is loaded. */
+DAI_API void dai_gltf_announce(dai_renderer *r, const void *bytes, size_t size,
+                               dai_gltf_read_fn sidecar, void *user);
+
 /* ---- geometry without a renderer ---------------------------------------- */
 
 /* One primitive's triangles, on the CPU. What a TOOL needs: a fracture baker

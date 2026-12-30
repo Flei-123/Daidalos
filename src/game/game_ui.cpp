@@ -36,8 +36,10 @@ daiui::Image picture(GameUi &ui, const std::string &path) {
     // the size is needed for the layout even when nothing can show the picture
     png_size(bytes, &out.width, &out.height);
     if (!state().renderer) return out;
-    if (!bytes.empty())
+    if (!bytes.empty()) {
         out.texture = dai_render_texture_load_memory(state().renderer, bytes.data(), bytes.size(), DAI_TEXTURE_PICTURE);
+        ui.textures.push_back(out.texture);
+    }
     ui.pictures.emplace(path, out);
     return out;
 }
@@ -74,8 +76,10 @@ daiui::Host host_of(GameUi &ui) {
     daiui::Host host;
     host.text = [](const std::string &text, const daiui::Value *args) { return translate(text, args); };
     host.image = [&ui](const std::string &path) { return picture(ui, path); };
-    host.texture = [](const uint8_t *rgba, uint32_t w, uint32_t h) {
-        return state().renderer ? (uint32_t)dai_render_texture_create(state().renderer, rgba, w, h, 0) : 0u;
+    host.texture = [&ui](const uint8_t *rgba, uint32_t w, uint32_t h) {
+        if (!state().renderer) return 0u;
+        ui.textures.push_back(dai_render_texture_create(state().renderer, rgba, w, h, 0));
+        return (uint32_t)ui.textures.back();
     };
     host.font_file = [](const std::string &family) { return asset_bytes("assets/fonts/" + family); };
     return host;
@@ -123,6 +127,11 @@ void ui_after_scripts(double dt) {
 }
 
 void release_ui() { state().ui.reset(); }
+
+// Pictures and font atlases live in the renderer and go with their UI.
+GameUi::~GameUi() {
+    for (dai_texture texture : textures) dai_render_texture_destroy(state().renderer, texture);
+}
 
 void set_picture_size(int w, int h) {
     state().view_width = (float)w;

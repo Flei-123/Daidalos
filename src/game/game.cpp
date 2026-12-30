@@ -156,11 +156,13 @@ bool load_run(const std::string &scene, std::string *error) {
     State &g = state();
     if (!create_world(error)) return false;
     std::string load_error;
+    const bool another = !g.scene_path.empty() && g.scene_path != scene;
     enter_scene(scene);
     if (!load_scene(g.doc, scene, &load_error)) {
         if (error) *error = "cannot load " + scene + ": " + load_error;
         return false;
     }
+    if (another) release_left_scene(g.doc);
     log("scene '%s': %u nodes", scene.c_str(), dai_doc_count(g.doc));
     return true;
 }
@@ -168,6 +170,7 @@ bool load_run(const std::string &scene, std::string *error) {
 void finish_load() {
     State &g = state();
     g.warm_due = true;
+    begin_loading();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     // Without a renderer too: what one bumps into must not depend on drawing.
     dai_doc_sync_hitboxes(g.sync, resolve_hitbox, nullptr);

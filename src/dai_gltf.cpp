@@ -3,6 +3,7 @@
 #include "dai_gltf_morphs.hpp"
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
+#include "dai_gltf_pictures.hpp"
 #include "dai_gltf_reach.hpp"
 #include <algorithm>
 
@@ -185,9 +186,33 @@ bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable:
     return true;
 }
 
+// Materials first: freeing a texture walks the materials that still name it.
+void give_back(dai_renderer *r, const std::vector<dai_mesh> &meshes, const std::vector<dai_texture> &textures,
+               const std::vector<dai_material> &materials) {
+    for (dai_material mat : materials) dai_render_material_destroy(r, mat);
+    for (dai_texture t : textures) dai_render_texture_destroy(r, t);
+    for (dai_mesh me : meshes) dai_render_mesh_destroy(r, me);
+}
+
 } // namespace
 
 extern "C" {
+
+void dai_gltf_announce(dai_renderer *r, const void *data, size_t size, dai_gltf_read_fn sidecar, void *user) {
+    if (!r || !data || !size) return;
+    Loader ld;
+    ld.r = r;
+    ld.sidecar = sidecar; ld.sidecar_user = user;
+    if (!open_document(ld, data, size)) return;     // the load says what is wrong
+    const Value *materials = ld.root->get("materials");
+    for (size_t i = 0; materials && i < materials->size(); ++i) {
+        for (const MapSlot &slot : ALL_MAPS) {
+            std::vector<uint8_t> bytes;
+            if (picture_bytes(ld, image_of_map(ld, *materials->at(i), slot), &bytes))
+                dai_render_texture_announce(r, bytes.data(), bytes.size(), slot.use);
+        }
+    }
+}
 
 dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                                 dai_gltf_read_fn sidecar, void *user,
@@ -198,12 +223,6 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     };
     if (!r || !data || !size) return bail("no renderer or no bytes");
 
-    // A view, not a copy: the caller owns the bytes for the duration of the
-    // call, which is exactly what an asset cache wants to hear.
-    struct { const uint8_t *p; size_t n;
-             size_t size() const { return n; } const uint8_t *data() const { return p; } }
-        file{ (const uint8_t *)data, size };
-
     // Collected while importing, moved into the model once it exists.
     std::vector<dai_mesh>     owned_meshes;
     std::vector<dai_texture>  owned_textures;
@@ -212,96 +231,26 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     Loader ld;
     ld.r = r; ld.err = err; ld.err_len = err_len;
     ld.sidecar = sidecar; ld.sidecar_user = user;
+    if (!open_document(ld, data, size)) return nullptr;
 
-    const char *json_text = nullptr;
-    size_t json_len = 0;
-
-    if (file.size() > 12 && !std::memcmp(file.data(), "glTF", 4)) {
-        // GLB container: 12 byte header, then chunks (length, type, payload)
-        uint32_t total; std::memcpy(&total, file.data() + 8, 4);
-        size_t pos = 12;
-        while (pos + 8 <= file.size()) {
-            uint32_t clen, ctype;
-            std::memcpy(&clen, file.data() + pos, 4);
-            std::memcpy(&ctype, file.data() + pos + 4, 4);
-            const uint8_t *payload = file.data() + pos + 8;
-            if (pos + 8 + clen > file.size()) return bail("truncated GLB chunk");
-            if (ctype == 0x4E4F534A) { json_text = (const char *)payload; json_len = clen; }
-            else if (ctype == 0x004E4942) { ld.glb_bin = payload; ld.glb_bin_size = clen; }
-            pos += 8 + clen + ((4 - (clen & 3)) & 3);
-        }
-        if (!json_text) return bail("GLB without a JSON chunk");
-    } else {
-        json_text = (const char *)file.data();
-        json_len = file.size();
-    }
-
-    std::string jerr;
-    if (!ld.doc.parse(json_text, json_len, &jerr)) {
-        if (err && err_len) std::snprintf(err, err_len, "%s", jerr.c_str());
-        return nullptr;
-    }
-    ld.root = ld.doc.root();
-    if (!ld.root || ld.root->type != Value::OBJECT) return bail("glTF root is not an object");
-
-    // ---- buffers
-    if (const Value *bufs = ld.root->get("buffers")) {
-        for (size_t i = 0; i < bufs->size(); ++i) {
-            const Value *b = bufs->at(i);
-            std::vector<uint8_t> data;
-            const char *uri = b->str_at("uri", "");
-            if (!uri[0]) {
-                if (!ld.glb_bin) return bail("buffer without uri and no GLB binary chunk");
-                data.assign(ld.glb_bin, ld.glb_bin + ld.glb_bin_size);
-            } else if (!std::strncmp(uri, "data:", 5)) {
-                const char *comma = std::strchr(uri, ',');
-                if (!comma) return bail("malformed data uri");
-                base64_decode(comma + 1, std::strlen(comma + 1), data);
-            } else {
-                if (!ld.read_ref(uri_decode(uri), data))
-                    return bail("cannot read external buffer");
-            }
-            ld.buffers.push_back(std::move(data));
-        }
-    }
+    // A refused texture, material or mesh leaves a stand-in (white, the default, a box): a model
+    // with one of those in it is worse than a said error, so such a load fails as a whole.
+    const uint32_t refused_before = dai_render_refusals(r, nullptr);
 
     // ---- textures, cached per (image, colour space): the same image can be
     //      a base colour map (sRGB) and an ORM map (linear) in one file
     std::unordered_map<uint64_t, dai_texture> tex_cache;
-    auto load_texture = [&](int tex_index, dai_texture_use use) -> dai_texture {
-        if (tex_index < 0) return 0;
-        const Value *texs = ld.root->get("textures");
-        const Value *t = texs ? texs->at((size_t)tex_index) : nullptr;
-        if (!t) return 0;
-        int img_index = t->int_at("source", -1);
-        if (img_index < 0) return 0;
-        uint64_t key = ((uint64_t)img_index << 8) | (uint64_t)use;
+    auto load_texture = [&](const Value &material, const MapSlot &slot) -> dai_texture {
+        const int image = image_of_map(ld, material, slot);
+        if (image < 0) return 0;
+        const uint64_t key = ((uint64_t)image << 8) | (uint64_t)slot.use;
         auto it = tex_cache.find(key);
         if (it != tex_cache.end()) return it->second;
-
-        const Value *imgs = ld.root->get("images");
-        const Value *im = imgs ? imgs->at((size_t)img_index) : nullptr;
-        if (!im) return 0;
-
         std::vector<uint8_t> bytes;
-        const char *uri = im->str_at("uri", "");
-        if (uri[0] && std::strncmp(uri, "data:", 5)) {
-            if (!ld.read_ref(uri_decode(uri), bytes)) return 0;
-        } else if (uri[0]) {
-            const char *comma = std::strchr(uri, ',');
-            if (!comma) return 0;
-            base64_decode(comma + 1, std::strlen(comma + 1), bytes);
-        } else {
-            int view = im->int_at("bufferView", -1);
-            size_t size = 0;
-            const uint8_t *p = ld.view_data(view, &size, nullptr);
-            if (!p) return 0;
-            bytes.assign(p, p + size);
-        }
-
+        if (!picture_bytes(ld, image, &bytes)) return 0;
         // KTX2 is legal in glTF but not decoded here; the white default keeps the
         // material usable instead of failing the load.
-        dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), use);
+        dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), slot.use);
         tex_cache[key] = tex;
         if (tex) owned_textures.push_back(tex);
         return tex;
@@ -323,26 +272,23 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.metallic = (float)pbr->num_at("metallicFactor", 1.0);
                 /* the renderer reads 0 as "not given", which would frost the clearest glass */
                 d.roughness = std::max((float)pbr->num_at("roughnessFactor", 1.0), SMOOTHEST);
-                if (const Value *t = pbr->get("baseColorTexture"))
-                    d.base_color_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
-                if (const Value *t = pbr->get("metallicRoughnessTexture"))
-                    d.orm_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
             }
+            d.base_color_tex = load_texture(*m, BASE_COLOR_MAP);
+            d.orm_tex = load_texture(*m, ROUGHNESS_MAP);
             if (const Value *t = m->get("normalTexture")) {
-                d.normal_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_NORMAL_MAP);
+                d.normal_tex = load_texture(*m, NORMAL_MAP);
                 d.normal_strength = (float)t->num_at("scale", 1.0);
             }
             /* without an occlusionTexture the red of the roughness map means nothing */
             d.occlusion = 0.0f;
             if (const Value *t = m->get("occlusionTexture")) {
-                dai_texture occ = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
+                dai_texture occ = load_texture(*m, OCCLUSION_MAP);
                 if (!d.orm_tex) d.orm_tex = occ;           // glTF packs AO in R of the same map
                 d.occlusion = (float)t->num_at("strength", 1.0);
             }
             if (const Value *e = m->get("emissiveFactor"))
                 d.emissive = { (float)e->at(0)->num(0), (float)e->at(1)->num(0), (float)e->at(2)->num(0) };
-            if (const Value *t = m->get("emissiveTexture"))
-                d.emissive_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
+            d.emissive_tex = load_texture(*m, EMISSIVE_MAP);
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);
@@ -370,8 +316,12 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             for (size_t p = 0; plist && p < plist->size(); ++p) {
                 if (!has_triangles(plist->at(p))) continue;
                 Prim pr{};
-                if (!load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr)) return nullptr;
+                const bool loaded = load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr);
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
+                if (!loaded) {
+                    give_back(r, owned_meshes, owned_textures, owned_materials);
+                    return nullptr;
+                }
                 int mat = plist->at(p)->int_at("material", -1);
                 pr.material = (mat >= 0 && (size_t)mat < materials.size()) ? materials[(size_t)mat] : 0;
                 if (pr.material) pr.surface = ld.root->get("materials")->at((size_t)mat)->str_at("name", "");
@@ -604,6 +554,12 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     model->owned_meshes = std::move(owned_meshes);
     model->owned_textures = std::move(owned_textures);
     model->owned_materials = std::move(owned_materials);
+    const char *why = "";
+    if (dai_render_refusals(r, &why) != refused_before) {
+        const std::string said = why;       // giving back may change what the renderer says
+        dai_model_release(r, model);
+        return bail(said.c_str());
+    }
     return model;
 }
 
@@ -639,14 +595,7 @@ void dai_model_free(dai_model *m) { delete m; }
 
 void dai_model_release(dai_renderer *r, dai_model *m) {
     if (!m) return;
-    if (r) {
-        // Order matters: materials stop referencing textures first, then the
-        // textures go. Freeing the other way round makes unbind_texture walk
-        // materials that are already recycled.
-        for (dai_material mat : m->owned_materials) dai_render_material_destroy(r, mat);
-        for (dai_texture t : m->owned_textures) dai_render_texture_destroy(r, t);
-        for (dai_mesh me : m->owned_meshes) dai_render_mesh_destroy(r, me);
-    }
+    if (r) give_back(r, m->owned_meshes, m->owned_textures, m->owned_materials);
     delete m;
 }
 

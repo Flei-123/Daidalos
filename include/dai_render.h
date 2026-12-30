@@ -167,7 +167,16 @@ DAI_API dai_texture dai_render_texture_load(dai_renderer *r, const char *path, i
  * of the archive and hands them over. */
 DAI_API dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes,
                                                    size_t len, int use);
+/* Long loads. An announced picture is decoded and compressed on worker threads; loading the
+ * same bytes for the same use afterwards only uploads it. announce_end forgets what was never
+ * loaded. The hook runs on the loading thread, after every upload and while it waits. */
+DAI_API void        dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len, int use);
+DAI_API void        dai_render_texture_announce_file(dai_renderer *r, const char *path, int use);
+DAI_API void        dai_render_texture_announced(dai_renderer *r, uint32_t *loaded, uint32_t *announced);
+DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
+DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
+DAI_API uint32_t    dai_render_texture_live(dai_renderer *r);
 /* GPU memory of all textures, mips included. */
 DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
 /* Milliseconds spent so far building pipelines in the middle of drawing: each is
@@ -302,6 +311,11 @@ typedef enum dai_material_flags {
 DAI_API dai_material_desc dai_material_desc_default(void);
 DAI_API dai_material      dai_render_material_create(dai_renderer *r, const dai_material_desc *desc);
 DAI_API uint32_t          dai_render_material_count(dai_renderer *r);
+/* Without the destroyed ones, whose slots wait for reuse. */
+DAI_API uint32_t          dai_render_material_live(dai_renderer *r);
+/* Materials, textures and meshes that could not be made since the renderer exists (no slot
+ * or memory left); `why` (may be null) receives the latest reason, "" if there was none. */
+DAI_API uint32_t          dai_render_refusals(dai_renderer *r, const char **why);
 /* Rewrites an existing material in place - same handle, same descriptor set
  * unless the textures changed. This is what animates a material: bump
  * uv_offset every frame for water or lava instead of leaking a new material

@@ -2,6 +2,8 @@
 // no folders to mount and nothing in it ever changes.
 #include "game_state.hpp"
 
+#include "dai_material.h"
+
 #include <algorithm>
 
 namespace daigame {
@@ -28,6 +30,11 @@ std::string strip_selector(const std::string &path, std::string *node_name) {
     if (h == std::string::npos) { if (node_name) node_name->clear(); return path; }
     if (node_name) *node_name = path.substr(h + 1);
     return path.substr(0, h);
+}
+
+void free_sidecars() {
+    for (void *held : g_sidecar_hold) dai_vfs_free(held);
+    g_sidecar_hold.clear();
 }
 
 dai_material shared_material(const char *name, void *) { return project_material(name); }
@@ -70,8 +77,7 @@ dai_model *asset_model(const std::string &file) {
     std::string base = dir_of(file);
     g_sidecar_hold.clear();
     dai_model *m = dai_gltf_load_memory(state().renderer, bytes, n, sidecar_read, &base, err, sizeof(err));
-    for (size_t i = 0; i < g_sidecar_hold.size(); ++i) dai_vfs_free(g_sidecar_hold[i]);
-    g_sidecar_hold.clear();
+    free_sidecars();
     dai_vfs_free(bytes);
     if (!m) {
         asset_failed(file, err);
@@ -137,16 +143,48 @@ std::vector<dai_render_part> model_parts(const char *asset) {
     return parts;
 }
 
-void release_assets() {
-    State &g = state();
-    for (auto &entry : g.models) {
-        if (!entry.second) continue;
-        if (g.renderer) dai_model_release(g.renderer, entry.second);
-        else dai_model_free(entry.second);
+void announce_asset(const std::string &file) {
+    if (state().models.count(file) || state().failed_assets.count(file)) return;
+    size_t n = 0;
+    void *bytes = dai_vfs_read(file.c_str(), &n);
+    if (!bytes) return;             // the load says so
+    std::string base = dir_of(file);
+    g_sidecar_hold.clear();
+    dai_gltf_announce(state().renderer, bytes, n, sidecar_read, &base);
+    free_sidecars();
+    dai_vfs_free(bytes);
+}
+
+std::string asset_file(const std::string &asset) {
+    return "assets/" + strip_selector(asset, nullptr);     // nodes name it below assets/
+}
+
+void add_worn_materials(std::set<std::string> *names) {
+    for (const auto &entry : state().models) {
+        const uint32_t count = dai_model_node_count(entry.second);
+        for (uint32_t i = 0; i < count; ++i) {
+            const char *name = dai_model_material_name(entry.second, i);
+            if (dai_matfile_is_file(name)) names->insert(name);
+        }
     }
-    g.models.clear();
-    g.gaits.clear();
-    g.failed_assets.clear();
+}
+
+void release_assets(const std::set<std::string> &keep) {
+    State &g = state();
+    for (auto it = g.models.begin(); it != g.models.end();) {
+        dai_model *model = it->second;
+        if (keep.count(it->first)) {
+            ++it;
+            continue;
+        }
+        // Keyed by address, which the next model may get again.
+        for (auto gait = g.gaits.begin(); gait != g.gaits.end();)
+            gait = gait->first.first == model ? g.gaits.erase(gait) : std::next(gait);
+        if (g.renderer) dai_model_release(g.renderer, model);
+        else dai_model_free(model);
+        it = g.models.erase(it);
+    }
+    g.failed_assets.clear();    // what did not fit before may fit now
 }
 
 }  // namespace daigame

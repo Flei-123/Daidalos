@@ -44,6 +44,8 @@ from agent_occlusion import occlusion_checks
 from agent_parts import parts_checks
 from agent_rays import rays_checks
 from agent_scene_check import scene_check_checks
+from agent_scene_memory import scene_memory_checks
+from agent_loading import loading_checks
 from agent_sea import sea_checks
 from agent_diving import diving_checks
 from agent_swim import swim_checks
@@ -476,6 +478,8 @@ def main():
         warm_checks(dai, check, tmp)
         occlusion_checks(dai, check, tmp)
         depth_checks(dai, check, os.path.join(tmp, "depth"), png_samples)
+        scene_memory_checks(dai, check, os.path.join(tmp, "scene_memory"), png_samples)
+        loading_checks(dai, check, os.path.join(tmp, "loading"), RUNTIME)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

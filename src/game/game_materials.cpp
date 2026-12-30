@@ -139,6 +139,15 @@ bool material_as_layer(const std::string &name, dai_terrain_layer *layer) {
     return true;
 }
 
+void announce_material(const std::string &name) {
+    const dai_ext_host h = make_host();
+    dai_material_host_announce(&h, name);
+}
+
+void release_materials(const std::set<std::string> &keep) {
+    if (state().renderer) dai_material_host_keep(state().renderer, keep);
+}
+
 // Blockout meshes belong to nodes of the run that is being thrown away.
 void release_blockouts() {
     State &g = state();

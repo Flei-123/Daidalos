@@ -84,7 +84,8 @@ Result perf(const Args &args) {
         probe.describe(out);
         out.set("pipeline_build_ms", dai_render_pipeline_ms(r) - built_before);
         out.set("screen_pictures", (double)daigame::phase_times().screen_pictures);
-        out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
+        out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_live(r))
+           .set("materials", dai_render_material_live(r))
            .set("device", dai_render_device_name(r))
            .set("width", dai_render_width(r)).set("height", dai_render_height(r));
     }

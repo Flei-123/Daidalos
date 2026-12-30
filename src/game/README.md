@@ -38,6 +38,10 @@ so both behave the same.
   and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
+- `loading.cpp` the load of a scene as it is seen: loading picture, longest gap, pictures
+  announced for worker threads (`scene_names.cpp` says which; gate: tests/agent_loading.py).
+- `scene_resources.cpp` what a scene held in the renderer goes when the run leaves it, what the
+  next one names stays loaded (gate: tests/agent_scene_memory.py).
 - `gamepad.*` one pad's state and dead zones; `gamepad_xinput.cpp`,
   `gamepad_evdev.cpp` read it (tests: `tests/test_gamepad.cpp`,
   `tests/agent_gamepad.py`). It reaches the game through `game_inputs.cpp`;

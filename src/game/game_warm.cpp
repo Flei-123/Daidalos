@@ -9,7 +9,7 @@
 namespace daigame {
 namespace {
 
-const auto WAIT_WITHOUT_PICTURE = std::chrono::milliseconds(2);
+const auto WARM_POLL = std::chrono::milliseconds(2);
 
 }  // namespace
 
@@ -21,12 +21,10 @@ void warm_pipelines() {
     apply_materials(true);      // nodes keep the materials they had
     dai_render_warm_begin(g.renderer);
     uint32_t done = 0, total = 0;
-    float seconds = 0.0f;
     while (!dai_render_warm_poll(g.renderer, &done, &total)) {
-        seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
-        if (g.options.on_loading) g.options.on_loading(total ? (float)done / (float)total : 0.0f, seconds);
-        else std::this_thread::sleep_for(WAIT_WITHOUT_PICTURE);
+        if (!loading_step(total ? (float)done / (float)total : 0.0f)) std::this_thread::sleep_for(WARM_POLL);
     }
+    end_loading();
     log("pipelines: %u built ahead in %.0f ms", total,
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 }

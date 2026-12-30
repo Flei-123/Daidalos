@@ -9,6 +9,7 @@
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_morphs.hpp"
 #include "rhi_vulkan_upload.hpp"
+#include "gputex/ahead.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
 #include "dai_ground.h"
@@ -18,6 +19,7 @@
 #include <vulkan/vulkan.h>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -425,6 +427,12 @@ struct dai_renderer {
     std::vector<uint32_t>  free_meshes;      // slots whose range can be reused
     std::vector<uint32_t>  free_textures;
     std::vector<uint32_t>  free_materials;
+    std::vector<VkDescriptorSet> spare_sets;    // of destroyed textures: the pool cannot free them
+    uint32_t refusals = 0;                      // resources asked for and not made, see vk_refuse
+    char shortage[128] = {};                    // why the last one was not
+    std::unique_ptr<gputex::Ahead> ahead;       // announced pictures, made on worker threads
+    void (*loading_step)(void *) = nullptr;     // see dai_render_loading_hook
+    void *loading_user = nullptr;
     std::vector<TextureEntry> textures;
     std::vector<MaterialEntry> materials;
     DisplayState *displays = nullptr;   // made by the first display texture
@@ -761,6 +769,10 @@ void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
 /* A descriptor set bound to one texture, for draws that name a texture instead
  * of a material - the UI. Built on first use and cached on the entry. */
 VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex);
+// A set of the material layout out of mat_pool, a spare one first.
+bool vk_take_set(dai_renderer *r, VkDescriptorSet *set);
+// Something could not be made: what comes back is a stand-in, so the caller has to say it.
+void vk_refuse(dai_renderer *r, const char *why);
 void vk_material_forget_texture(dai_renderer *r, dai_texture tex);   // back to the default
 // After a material's maps or numbers changed by hand: its descriptor set again.
 bool vk_material_rebind(dai_renderer *r, MaterialEntry &m);
