@@ -21,7 +21,7 @@ Ahead::Ahead() {
     // One core stays with the thread that draws the loading picture.
     const unsigned spare = std::max(1u, daipar::workers() - 1);
     const unsigned count = std::min(MAX_PICTURES_AT_ONCE, spare);
-    for (unsigned i = 0; i < count; ++i) pool_.emplace_back(&Ahead::work, this, std::max(1u, spare / count));
+    for (unsigned i = 0; i < count; ++i) pool_.emplace_back(&Ahead::work, this);
 #endif
 }
 
@@ -57,8 +57,7 @@ std::shared_ptr<Ahead::Job> Ahead::next_job() {
     return job;
 }
 
-void Ahead::work(unsigned share) {
-    daipar::thread_share() = share;
+void Ahead::work() {
     std::unique_lock<std::mutex> hold(lock_);
     while (!stop_) {
         const std::shared_ptr<Job> job = next_job();
@@ -66,9 +65,14 @@ void Ahead::work(unsigned share) {
             work_.wait(hold);
             continue;
         }
+        // Pictures made side by side split the cores and the last ones get them all: a fixed
+        // share leaves cores idle, no share at all makes the loading picture stutter.
+        const size_t side_by_side = std::min(pool_.size(), ++running_ + queue_.size());
+        daipar::thread_share() = (unsigned)((daipar::workers() + side_by_side - 1) / side_by_side);
         hold.unlock();
         Prepared made = job->make();
         hold.lock();
+        --running_;
         job->make = nullptr;            // and with it the copy of the file
         if (job->dropped) continue;
         job->made = std::move(made);

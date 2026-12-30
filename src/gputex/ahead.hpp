@@ -38,7 +38,7 @@ private:
         Prepared made;
         bool started = false, done = false, dropped = false;
     };
-    void work(unsigned share);
+    void work();
     std::shared_ptr<Job> next_job();       // with lock_ held, null = nothing to do now
 
     mutable std::mutex lock_;
@@ -48,6 +48,7 @@ private:
     std::shared_ptr<Job> wanted_;          // somebody waits for it: made next, whatever the budget
     size_t held_ = 0;                      // bytes made and not yet taken
     uint32_t taken_ = 0, announced_ = 0;
+    size_t running_ = 0;                   // being made right now
     bool stop_ = false;
     std::vector<std::thread> pool_;
 };
