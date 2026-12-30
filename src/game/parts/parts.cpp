@@ -193,7 +193,6 @@ void preload_part_looks() {
             if (!r) continue;
             if (r->asset[0]) prewarm_asset(r->asset);
             if (r->materials[0]) prewarm_material(r->materials);
-            expect_emitter(*r);
         }
     }
 }
