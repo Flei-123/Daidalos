@@ -164,7 +164,7 @@ action daidalos.model_rig write "Gives a .glb without a skeleton one: a biped wi
   arg model string required ".glb; an existing skin is replaced"
   arg out string required ".glb to write (may be the model)"
   arg kind string optional "auto, biped or quadruped (default auto)"
-  arg yaw string optional "degrees the figure looks away from +Z (a decimal number)"
+  arg yaw string optional "degrees the figure looks from +Z towards +X (default: read from the shape) (a decimal number)"
   returns text string "The command's JSON answer"
 
 action daidalos.motion_apply write "Puts library motions on any biped .glb and reports speed, foot slide and loop seam."

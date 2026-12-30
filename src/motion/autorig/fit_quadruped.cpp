@@ -10,6 +10,10 @@ using daimodel::Skeleton;
 
 namespace {
 
+/* Shoulder and hip sit below the backbone. Put at its height, the leg swings on
+ * a long lever and tears the skin of chest and belly. */
+const double kLegTop = 0.75;   /* share of the backbone's height over the floor */
+
 struct Animal {
     std::vector<V3> points;
     Box             box;
@@ -40,18 +44,13 @@ void add_leg(Skeleton &sk, const Animal &a, const std::string names[4], const st
         });
         return v3(found.x, guess.y, share > 0.3 ? found.z : guess.z);
     };
-    add_joint(sk, names[0], parent, v3(floor.x, top.y, top.z), 0.09 * a.h);
+    add_joint(sk, names[0], parent, v3(floor.x, floor.y + kLegTop * (top.y - floor.y), top.z), 0.09 * a.h);
     add_joint(sk, names[1], names[0], down(0.5), 0.05 * a.h);
     add_joint(sk, names[2], names[1], down(0.88), 0.035 * a.h);
     add_joint(sk, names[3], names[2], v3(floor.x, floor.y + 0.02 * a.h, floor.z + 0.04 * a.h), 0.03 * a.h);
 }
 
 } // namespace
-
-bool looks_quadruped(const TriMesh &mesh) {
-    const Box b = box_of(mesh.pos);
-    return b.high.z - b.low.z > 0.9 * (b.high.y - b.low.y) && b.high.z - b.low.z > 1.2 * (b.high.x - b.low.x);
-}
 
 bool fit_quadruped(const TriMesh &mesh, Skeleton &out, std::string *err) {
     Animal a;

@@ -217,7 +217,7 @@ Gives a .glb without a skeleton one: a biped with arms held out, or a quadruped.
 - `model*` (string): .glb; an existing skin is replaced
 - `out*` (string): .glb to write (may be the model)
 - `kind` (string): auto, biped or quadruped (default auto)
-- `yaw` (number): degrees the figure looks away from +Z
+- `yaw` (number): degrees the figure looks from +Z towards +X (default: read from the shape)
 
 ## motion.apply
 

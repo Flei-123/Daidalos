@@ -1,0 +1,7 @@
+[
+  {"name": "man", "kind": "biped", "licence": "CC0 1.0", "page": "https://poly.pizza/m/2G9QuLYmfT", "file": "https://static.poly.pizza/d1947e7c-1b9c-49f9-b886-2782084a57ef.glb"},
+  {"name": "warrior", "kind": "biped", "licence": "CC0 1.0", "page": "https://poly.pizza/m/Z6ZUtm6kc1", "file": "https://static.poly.pizza/06763472-0463-4335-8daa-58a2e541303d.glb"},
+  {"name": "horse", "kind": "quadruped", "licence": "CC0 1.0", "page": "https://poly.pizza/m/qvTrSG9pZF", "file": "https://static.poly.pizza/d37dbc87-ca61-4b2c-a2da-d2f0c4240bef.glb"},
+  {"name": "husky", "kind": "quadruped", "licence": "CC0 1.0", "page": "https://poly.pizza/m/wcWiuEqwzq", "file": "https://static.poly.pizza/611d25c7-430f-4bb5-ab2c-d8f5f3cb9712.glb"},
+  {"name": "cow", "kind": "quadruped", "licence": "CC0 1.0", "page": "https://poly.pizza/m/5XSc2Fka3F", "file": "https://static.poly.pizza/48c5f4af-07d6-4493-a261-0919967afe85.glb"}
+]
