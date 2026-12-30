@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
 
     std::vector<dai_render_instance> inst(4096);
     int frames = 0;
-    while (dai_window_poll(win)) {
+    while (dai_window_poll(win) && !dai_window_key_down(win, DAI_KEY_ESCAPE)) {
         if (dai_window_key_down(win, DAI_KEY_A)) cam.yaw -= 0.03f;
         if (dai_window_key_down(win, DAI_KEY_D)) cam.yaw += 0.03f;
         if (dai_window_key_down(win, DAI_KEY_W)) cam.distance = fmaxf(4.0f, cam.distance - 0.3f);

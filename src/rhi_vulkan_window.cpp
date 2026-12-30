@@ -323,7 +323,6 @@ int dai_window_poll(dai_window *w) {
         case KeyPress: case KeyRelease: {
             KeySym ks = XLookupKeysym(&e.xkey, 0);
             w->keys[key_slot((uint32_t)ks)] = (e.type == KeyPress);
-            if (e.type == KeyPress && ks == XK_Escape) w->open = false;
             if (e.type == KeyPress) {
                 // The text half of the same press. Control keys (backspace,
                 // tab, enter) stay out of the stream - the fields read those
