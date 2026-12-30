@@ -7,6 +7,7 @@
 #include "dai_render.h"
 #include "daitex/bake.hpp"
 #include "daitex/library.hpp"
+#include "env.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -102,11 +103,7 @@ void test_exact_pictures_are_left_alone(dai_renderer *r, const daitex::Bake &map
 int main() {
     std::error_code none;
     std::filesystem::remove_all(CACHE, none);
-#ifdef _WIN32
-    _putenv_s("DAI_TEXTURE_CACHE", CACHE);
-#else
-    setenv("DAI_TEXTURE_CACHE", CACHE, 1);
-#endif
+    set_env("DAI_TEXTURE_CACHE", CACHE);
     dai_render_desc desc{};
     desc.width = WIDTH;
     desc.height = HEIGHT;

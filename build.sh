@@ -230,6 +230,7 @@ Jwait
 echo "-- every source file is in tools/sources.txt, and only there"
 python3 tools/check_sources.py
 python3 tools/check_ui_ways.py
+python3 tools/check_test_env.py
 python3 tools/check_kit_names.py
 echo "-- leak test: no talos.h outside src/physics_talos*"
 if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then

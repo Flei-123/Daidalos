@@ -13,6 +13,7 @@
 //       (tools/testrun/lanes/ray_units.sh has a driver with such units)
 
 #include "stage.hpp"
+#include "env.hpp"
 
 #include <cstdlib>
 #include <cstring>
@@ -311,10 +312,10 @@ void crowd(Stage *s) {
 void check_units(Stage *units) {
     std::printf("[6] the card's ray units\n");
     if (!dai_render_ray_units(units->r)) { std::printf("  not compared: this card has none\n"); return; }
-    setenv("DAI_RAY_UNITS", "0", 1);
+    set_env("DAI_RAY_UNITS", "0");
     Stage walk;
     const bool open = walk.open();
-    unsetenv("DAI_RAY_UNITS");
+    unset_env("DAI_RAY_UNITS");
     CHECK(open && !dai_render_ray_units(walk.r), "no renderer that walks the tree itself");
     if (!open) return;
     crowd(units);

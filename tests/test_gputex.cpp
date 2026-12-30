@@ -4,6 +4,7 @@
 //   ./build/test_gputex
 
 #include "dai_file.hpp"
+#include "env.hpp"
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
 #include "gputex/ahead.hpp"
@@ -235,11 +236,7 @@ void test_cache() {
     const std::string dir = "build/gputex_cache";
     std::error_code ignored;
     fs::remove_all(dir, ignored);
-#ifdef _WIN32
-    _putenv_s("DAI_TEXTURE_CACHE", dir.c_str());
-#else
-    setenv("DAI_TEXTURE_CACHE", dir.c_str(), 1);
-#endif
+    set_env("DAI_TEXTURE_CACHE", dir.c_str());
     const uint8_t source[3] = { 1, 2, 3 };
     const std::string key = gputex::cache_key(source, 3, "colour");
     CHECK(key != gputex::cache_key(source, 3, "data") && key != gputex::cache_key(source, 2, "colour"),
