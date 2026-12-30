@@ -381,7 +381,6 @@ std::vector<dai_render_part> model_parts(const char *asset);
 void release_assets();
 bool prewarm_asset(const char *asset);     // loads its model if it is not there; true if it did
 void prewarm_material(const std::string &list);     // the first .daimat of a node's list
-void expect_emitter(const dai_node_desc &r);        // has its pictures made ahead
 void warm_pipelines();      // once the scene is set up for drawing: builds what it can ask for
 void rebuild_reverb_zones();
 

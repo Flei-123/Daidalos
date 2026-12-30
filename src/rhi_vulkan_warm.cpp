@@ -1,6 +1,7 @@
 // Building ahead of play: everything the loaded scene can ask for is queued at once and
 // compiled on worker threads while the host shows a loading picture.
 
+#include "dai_particles.h"
 #include "rhi_vulkan_bounce.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
@@ -32,6 +33,10 @@ const uint32_t MOST_WORKERS = 16;   // drivers stop gaining long before
 
 // Pipelines that are otherwise made by the frame that first needs them.
 void queue_late_passes(dai_renderer *r) {
+    // Always: a switched off emitter cannot be told apart from none (`emitter` is its switch),
+    // and painting on the first puff holds that picture up.
+    dai_render_particles_expect(r, DAI_BLEND_SMOKE);
+    dai_render_particles_expect(r, DAI_BLEND_FLAME);
     if (vk_effects_prepare(r) && vk_effects_ensure(r)) vk_motion_build(r);
     if (vk_bounce_active(r)) vk_bounce_ensure(r);
     vk_water_make(r);
@@ -45,9 +50,9 @@ void queue_variants(dai_renderer *r) {
     const uint32_t state = vk_state_pass_bits(r)
                          | (vk_rays_active(r) ? SCENE_RAYS : 0)
                          | (vk_bounce_active(r) ? SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES : 0);
-    // mirrors, reflection boxes being taken and screens are drawn without rays
-    std::vector<uint32_t> passes{ state };
-    if (state & SCENE_RAYS) passes.push_back(state & ~SCENE_RAYS);
+    // Mirrors and screens are drawn without rays, reflection boxes being taken without rays
+    // and without bounce. A pass listed twice is queued once.
+    const uint32_t passes[] = { state, state & ~SCENE_RAYS, vk_state_pass_bits(r) };
     for (ScenePipeline *pipe : r->scene_pipelines) {
         const std::vector<uint32_t> looks = vk_material_looks(r, pipe->looks);
         for (const uint32_t pass : passes)
