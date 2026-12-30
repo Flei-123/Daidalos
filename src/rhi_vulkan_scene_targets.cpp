@@ -45,7 +45,7 @@ VkRenderingAttachmentInfo depth_attachment(const dai_renderer *r, bool goes_on) 
     da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     da.storeOp = r->lines_count || goes_on || (read && !msaa) ? VK_ATTACHMENT_STORE_OP_STORE
                                                               : VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    da.clearValue.depthStencil = { 1.0f, 0 };
+    da.clearValue.depthStencil = { DAI_DEPTH_CLEAR, 0 };
     if (read && msaa) {
         // an average of two depths is a surface that exists nowhere
         da.resolveMode = VK_RESOLVE_MODE_SAMPLE_ZERO_BIT;

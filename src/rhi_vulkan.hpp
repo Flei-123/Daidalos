@@ -5,6 +5,7 @@
 
 #include "cull/occlusion.hpp"
 #include "rhi_vulkan_caster_trace.hpp"
+#include "rhi_vulkan_depth.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_morphs.hpp"
 #include "rhi_vulkan_upload.hpp"
@@ -45,6 +46,7 @@ bool mat_invert(const Mat4 &in, Mat4 *out);
 
 // The six planes of a view projection, for sphere and box culling.
 struct Frustum {
+    static constexpr int NEAR_PLANE = 4, FAR_PLANE = 5;
     float planes[6][4];
     explicit Frustum(const Mat4 &viewproj);
     bool holds_sphere(const dai_vec3 &at, float radius) const;
@@ -533,7 +535,7 @@ struct dai_renderer {
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };
-    float fov = 55.0f, znear = 0.1f, zfar = 500.0f;
+    float fov = 55.0f, znear = DAI_CAMERA_NEAR, zfar = DAI_CAMERA_FAR;
     float lens_shift[2] = { 0, 0 };     // right and up, in halves of the picture
     // Orthographic when > 0: the value is half the visible height in world
     // units. This is the whole 2D mode - the renderer draws the same world,

@@ -27,7 +27,7 @@ struct PipelineSpec {
     bool depth_test = true;
     bool depth_write = true;
     uint32_t depth_write_with = 0;              // ScenePassBits that make it write its depth after all
-    VkCompareOp depth_op = VK_COMPARE_OP_LESS;
+    VkCompareOp depth_op = DAI_DEPTH_NEARER;
     Blend blend = Blend::Opaque;
     VkFormat color = VK_FORMAT_UNDEFINED;       // UNDEFINED = no colour attachment
     uint32_t color_count = 1;                   // attachments, all of `color` and blended alike

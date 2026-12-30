@@ -54,7 +54,7 @@ struct Camera {
     float fov = 60.0f;              // vertical, degrees
     float roll = 0.0f;              // degrees, clockwise on screen is negative
     float shift = 0.0f;             // moves the picture up behind the lens, in halves of its height
-    float near_plane = 0.1f, far_plane = 500.0f;
+    float near_plane = DAI_CAMERA_NEAR, far_plane = DAI_CAMERA_FAR;
 };
 
 // The up vector a camera's roll asks for.

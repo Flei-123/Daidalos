@@ -604,6 +604,11 @@ DAI_API void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t verte
  * view outside 0..180 or znear >= zfar): they return DAI_ERR_INVALID_ARG, keep what
  * was set before and say why in dai_render_last_error. */
 
+/* The clip planes of a camera nobody set up: from 2 cm to 5 km. Depth is
+ * reversed, so this wide range does not make the distance flicker. */
+#define DAI_CAMERA_NEAR 0.02f
+#define DAI_CAMERA_FAR 5000.0f
+
 DAI_API dai_result dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                float fov_deg, float znear, float zfar);
 /* Moves the picture as a shift lens does, in halves of its width and height: with

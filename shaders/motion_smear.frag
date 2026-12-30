@@ -27,7 +27,7 @@ const float APART = 0.05;       // of its distance something has to be nearer to
 float distance_at(ivec2 pixel) {
     float depth = texelFetch(uDepth, pixel, 0).r;
     float by_depth = F.invviewproj[2][3];
-    return by_depth == 0.0 ? 1.0 + depth : 1.0 / max(by_depth * depth + F.invviewproj[3][3], 1e-9);
+    return by_depth == 0.0 ? 2.0 - depth : 1.0 / max(by_depth * depth + F.invviewproj[3][3], 1e-9);
 }
 
 float lies_before(float a, float b) { return clamp(0.5 + 0.5 * (b - a) / (APART * min(a, b)), 0.0, 1.0); }

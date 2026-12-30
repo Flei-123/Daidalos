@@ -179,8 +179,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     VkSamplerCreateInfo sci{ VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO };
     sci.magFilter = sci.minFilter = VK_FILTER_LINEAR;
     sci.addressModeU = sci.addressModeV = sci.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    sci.compareEnable = VK_TRUE; sci.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
-    sci.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
+    sci.compareEnable = VK_TRUE; sci.compareOp = DAI_DEPTH_NEARER_OR_EQUAL;
     if (vkCreateSampler(r->dev, &sci, nullptr, &r->shadow_sampler) != VK_SUCCESS)
         { dai_render_destroy(r); return fail("shadow sampler failed"); }
     sci.compareEnable = VK_FALSE;

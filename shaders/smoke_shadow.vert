@@ -8,6 +8,7 @@ layout(location = 3) in float iAlpha;
 layout(location = 5) in uint  iBlend;
 layout(location = 8) in vec3  iAge;
 
+#include "include/depth.glsl"
 #include "include/frame.glsl"
 #include "include/particle.glsl"
 
@@ -18,7 +19,7 @@ void main() {
     vec2 corners[6] = vec2[6](vec2(-1,-1), vec2(1,-1), vec2(1,1), vec2(-1,-1), vec2(1,1), vec2(-1,1));
     vPlace = corners[gl_VertexIndex % 6];
     vec4 middle = F.smoke_viewproj * vec4(iPos, 1.0);
-    vThick = vec2(min(iAlpha, 0.95) * (1.0 - iAge.x * iAge.x), middle.z);
+    vThick = vec2(min(iAlpha, 0.95) * (1.0 - iAge.x * iAge.x), NEAR_DEPTH - middle.z);      // 0 = nearest to the sun
     // the picture's axes in the world: its rows are as long as a metre is wide in it
     vec2 metre = vec2(length(vec3(F.smoke_viewproj[0].x, F.smoke_viewproj[1].x, F.smoke_viewproj[2].x)),
                       length(vec3(F.smoke_viewproj[0].y, F.smoke_viewproj[1].y, F.smoke_viewproj[2].y)));

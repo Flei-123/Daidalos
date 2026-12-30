@@ -64,7 +64,7 @@ float hemisphere_occlusion(vec3 at, vec3 N, float radius, float noise) {
         if (clip.w <= 0.0) continue;
         ivec2 pixel = inside_view(pixel_of_ndc(clip.xy / clip.w, P.view));
         float stored = texelFetch(uDepth, pixel, 0).r;
-        if (stored >= clip.z / clip.w) continue;
+        if (stored <= clip.z / clip.w) continue;
         vec3 blocker = position_at(pixel) - at;
         // only what rises over the surface and is close enough to matter
         if (dot(blocker, N) < 0.02 * radius) continue;
@@ -124,7 +124,7 @@ float horizon_visibility(vec2 origin, vec3 at, vec3 N, float radius, float noise
 void main() {
     ivec2 pixel = inside_view(floor(gl_FragCoord.xy) * 2.0);
     float depth = texelFetch(uDepth, pixel, 0).r;
-    if (depth >= SKY_DEPTH) { outColor = vec4(1.0); return; }
+    if (no_surface(depth)) { outColor = vec4(1.0); return; }
     vec3 at = position_at(pixel);
     vec3 N = normal_at(pixel, at);
     vec2 origin = vec2(pixel) + 0.5;

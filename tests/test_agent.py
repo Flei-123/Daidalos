@@ -16,6 +16,7 @@ import zlib
 from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
 from agent_decals import decal_checks
+from agent_depth import depth_checks
 from agent_enemy import enemy_checks
 from agent_figures import figure_checks
 from agent_film import film_checks
@@ -472,6 +473,7 @@ def main():
         parts_checks(dai, check, tmp)
         warm_checks(dai, check, tmp)
         occlusion_checks(dai, check, tmp)
+        depth_checks(dai, check, os.path.join(tmp, "depth"), png_samples)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)

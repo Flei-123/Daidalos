@@ -146,7 +146,7 @@ vec3 underside(vec3 behind, Segment s, vec3 o, vec3 d, Look look) {
     vec2 uv = (gl_FragCoord.xy + n.xz * 40.0 * P.view.w / 1080.0) / vec2(textureSize(uScene, 0));
     vec3 through = textureLod(uScene, uv, 0.0).rgb;
     // behind the window lies what was drawn, unless it is nearer than the surface
-    if (textureLod(uDepth, uv, 0.0).r < SKY_DEPTH && length(world_at(uv * vec2(textureSize(uDepth, 0)),
+    if (!no_surface(textureLod(uDepth, uv, 0.0).r) && length(world_at(uv * vec2(textureSize(uDepth, 0)),
         textureLod(uDepth, uv, 0.0).r, P.view) - o) < s.to) through = behind;
     vec3 mirrored = water_light(look, 1.0) * 0.8;
     return mix(mirrored, through, window);
@@ -195,9 +195,9 @@ vec3 water_line(vec3 color, vec3 o) {
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(uDepth, pixel, 0).r;
-    vec3 o = world_at(gl_FragCoord.xy, 0.0, P.view), end = world_at(gl_FragCoord.xy, depth, P.view);
+    vec3 o = world_at(gl_FragCoord.xy, NEAR_DEPTH, P.view), end = world_at(gl_FragCoord.xy, depth, P.view);
     vec3 d = normalize(end - o);
-    bool hits = depth < SKY_DEPTH;
+    bool hits = !no_surface(depth);
     float far = hits ? length(end - o) : FARTHEST;
     vec3 inv = 1.0 / mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
     vec3 color = texelFetch(uScene, pixel, 0).rgb;

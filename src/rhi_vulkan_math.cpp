@@ -40,9 +40,9 @@ Mat4 mat_perspective(float fov_deg, float aspect, float zn, float zf) {
     Mat4 r{};
     r.m[0]  = 1.0f / (aspect * t);
     r.m[5]  = -1.0f / t;                 // y down in Vulkan clip space
-    r.m[10] = zf / (zn - zf);
+    r.m[10] = zn / (zf - zn);            // reversed depth, rhi_vulkan_depth.hpp
     r.m[11] = -1.0f;
-    r.m[14] = (zn * zf) / (zn - zf);
+    r.m[14] = (zn * zf) / (zf - zn);
     return r;
 }
 
@@ -50,18 +50,22 @@ Mat4 mat_ortho(float l, float rr, float b, float t, float zn, float zf) {
     Mat4 r = mat_identity();
     r.m[0]  = 2.0f / (rr - l);
     r.m[5]  = -2.0f / (t - b);           // same y flip as the perspective matrix
-    r.m[10] = 1.0f / (zn - zf);
+    r.m[10] = 1.0f / (zf - zn);          // reversed depth, rhi_vulkan_depth.hpp
     r.m[12] = -(rr + l) / (rr - l);
     r.m[13] = (t + b) / (t - b);
-    r.m[14] = zn / (zn - zf);
+    r.m[14] = zf / (zf - zn);
     return r;
 }
 
-// Six planes straight out of the view projection (Gribb/Hartmann).
+// Six planes straight out of the view projection (Gribb/Hartmann): the four sides,
+// then near (z <= w) and far (z >= 0), which is what reversed depth makes of them.
 Frustum::Frustum(const Mat4 &vp) {
     for (int p = 0; p < 6; ++p) {
-        float sign = (p & 1) ? -1.0f : 1.0f;
-        for (int c = 0; c < 4; ++c) planes[p][c] = vp.m[c * 4 + 3] + sign * vp.m[c * 4 + p / 2];
+        const int axis = p / 2;
+        const float sign = (p & 1) ? -1.0f : 1.0f;
+        const float of_w = p == FAR_PLANE ? 0.0f : 1.0f;
+        const float of_axis = p == NEAR_PLANE ? -1.0f : (p == FAR_PLANE ? 1.0f : sign);
+        for (int c = 0; c < 4; ++c) planes[p][c] = of_w * vp.m[c * 4 + 3] + of_axis * vp.m[c * 4 + axis];
         float len = sqrtf(planes[p][0] * planes[p][0] + planes[p][1] * planes[p][1] +
                           planes[p][2] * planes[p][2]);
         if (len > 1e-8f) for (int c = 0; c < 4; ++c) planes[p][c] /= len;
@@ -75,10 +79,9 @@ bool Frustum::holds_sphere(const dai_vec3 &at, float radius) const {
 }
 
 bool Frustum::holds_caster(const dai_vec3 &at, float radius) const {
-    const int near_plane = 4;
     for (int i = 0; i < 6; ++i) {
         const float *p = planes[i];
-        if (i != near_plane && p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
+        if (i != NEAR_PLANE && p[0] * at.x + p[1] * at.y + p[2] * at.z + p[3] < -radius) return false;
     }
     return true;
 }

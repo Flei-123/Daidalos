@@ -34,7 +34,7 @@ float sun_at(vec3 at) {
     vec4 seen = F.lightviewproj[map] * vec4(at, 1.0);
     vec3 p = vec3(seen.xy * 0.5 + 0.5, seen.z);
     if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return smoke;
-    return smoke * texture(uShadow, vec4(p.xy, float(map), p.z - 0.0005));
+    return smoke * texture(uShadow, vec4(p.xy, float(map), p.z + 0.0005));
 }
 
 // A cloud `size` wide is never as near to a lamp as its middle: its light is spread over

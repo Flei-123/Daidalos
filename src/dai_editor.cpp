@@ -101,7 +101,7 @@ struct dai_editor {
     dai_doc_sync *sync = nullptr;
 
     dai_vec3 eye{ 0, 5, 10 }, target{ 0, 0, 0 }, up{ 0, 1, 0 };
-    float fov = 55.0f, znear = 0.1f, zfar = 500.0f;
+    float fov = 55.0f, znear = DAI_CAMERA_NEAR, zfar = DAI_CAMERA_FAR;
     float vw = 1280.0f, vh = 720.0f;
     // Where the viewport's pixel (0,0) sits on the surface. The 3D view lives
     // inside the scene WINDOW, so the pixel the user clicked and the pixel

@@ -6,6 +6,7 @@
 
 layout(location = 0) in vec2 vNdc;
 
+#include "include/depth.glsl"
 #include "include/frame.glsl"
 #include "include/sky.glsl"
 #include "include/fog.glsl"
@@ -15,8 +16,8 @@ const float HORIZON = 2000.0;    // metres of ground fog in front of the sky
 layout(location = 0) out vec4 outColor;
 
 void main() {
-    vec4 far  = F.invviewproj * vec4(vNdc, 1.0, 1.0);
-    vec4 near = F.invviewproj * vec4(vNdc, 0.0, 1.0);
+    vec4 far  = F.invviewproj * vec4(vNdc, FAR_DEPTH, 1.0);
+    vec4 near = F.invviewproj * vec4(vNdc, NEAR_DEPTH, 1.0);
     vec3 dir  = normalize(far.xyz / far.w - near.xyz / near.w);
 
     float clear = exp(-ground_fog_depth(view_begins(F.cam_pos.xyz + dir * HORIZON), dir, HORIZON));

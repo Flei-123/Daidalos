@@ -13,7 +13,7 @@ const float EDGE = 0.06;                // of the picture, where bending dies aw
 const float FARTHEST_BLUR = 4.0;        // metres behind the glass
 const float CLEAR_ROUGHNESS = 0.1;       // mirrors src/rhi_vulkan_glass.hpp: up to there the levels are not filled
 const float LAST_LEVEL = 5.0;          // LEVELS - 1 there; textureQueryLevels() is 1 on lavapipe
-const float GOES_IN_FRONT = 1e-5;       // depth
+const float GOES_IN_FRONT = 2e-4;       // share of the distance (reversed depth is near / distance)
 
 vec2 on_screen(vec3 world) {
     vec4 clip = F.viewproj * vec4(world, 1.0);
@@ -73,7 +73,7 @@ vec3 scene_behind(Surface s, vec3 through, float frosted) {
     at = straight + shift / per_pixel / size;
 
     float depth = textureLod(uBehindDepth, at, 0.0).r;
-    if (depth < gl_FragCoord.z - GOES_IN_FRONT) {
+    if (depth > gl_FragCoord.z * (1.0 + GOES_IN_FRONT)) {
         shift = vec2(0.0);
         at = straight;
         depth = textureLod(uBehindDepth, at, 0.0).r;

@@ -25,7 +25,7 @@ struct Seen { float ahead, blur; };     // metres along the view, radius in pixe
 
 Seen seen_at(ivec2 pixel) {
     float depth = texelFetch(uDepth, pixel, 0).r;
-    if (depth >= SKY_DEPTH) return Seen(1e9, P.settings.x);
+    if (no_surface(depth)) return Seen(1e9, P.settings.x);
     vec3 from_eye = world_at(vec2(pixel) + 0.5, depth, P.view) - F.cam_pos.xyz;
     float ahead = max(dot(from_eye, cross(F.cam_up.xyz, F.cam_right.xyz)), 1e-3);
     // a real lens is sharp in one plane, and before it things blur faster than behind it

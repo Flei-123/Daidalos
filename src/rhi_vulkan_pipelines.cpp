@@ -55,7 +55,7 @@ bool build_world(dai_renderer *r) {
     sky.bind_count = sky.attr_count = 0;
     sky.cull = VK_CULL_MODE_NONE;
     sky.depth_write = false;
-    sky.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
+    sky.depth_op = DAI_DEPTH_NEARER_OR_EQUAL;
 
     // shadow: depth only, NOTHING culled, depth clamp so casters behind the
     // light plane survive.
@@ -92,7 +92,7 @@ bool build_world(dai_renderer *r) {
     PipelineSpec holes = mesh;
     holes.blend = Blend::DepthOnly;
     holes.pass = SCENE_ONLY_HOLES;
-    // Equal, not less: a hole keeps the depth of what is seen through it, and what
+    // Equal, not nearer: a hole keeps the depth of what is seen through it, and what
     // is cut out would be lit there after all.
     PipelineSpec known = mesh;
     known.depth_write = false;
@@ -137,7 +137,7 @@ bool build_lines(dai_renderer *r) {
     s.attrs = &attr; s.attr_count = 1;
     s.topology = VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
     s.depth_write = false;
-    s.depth_op = VK_COMPARE_OP_LESS_OR_EQUAL;
+    s.depth_op = DAI_DEPTH_NEARER_OR_EQUAL;
     s.blend = Blend::Premultiplied;
     s.color = DAI_DISPLAY_FORMAT;
     r->pipe_lines = vk_create_scene_pipeline(r, s, 0);

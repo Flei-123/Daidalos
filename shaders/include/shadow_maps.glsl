@@ -109,7 +109,7 @@ float solid_shadow(vec3 world, vec3 N, float ndl) {
     // scale is known.
     float bias = world_per_texel * (0.25 + 1.0 * slope) * depth_per_metre;
 
-    return filtered_shadow(uShadow, p.xy, texel, float(c), p.z - bias, int(F.quality.x));
+    return filtered_shadow(uShadow, p.xy, texel, float(c), p.z + bias, int(F.quality.x));
 }
 
 float shadow_factor(vec3 world, vec3 N, float ndl) {

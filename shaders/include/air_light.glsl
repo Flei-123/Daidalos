@@ -29,7 +29,7 @@ float sun_reaches(vec3 at) {
     vec4 seen = F.lightviewproj[map] * vec4(at, 1.0);
     vec3 p = vec3(seen.xy * 0.5 + 0.5, seen.z);
     if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) return 1.0;
-    return texture(uShadow, vec4(p.xy, float(map), p.z - 0.0005));
+    return texture(uShadow, vec4(p.xy, float(map), p.z + 0.0005));
 }
 
 vec3 sun_shafts(vec3 from, vec3 dir, float metres, float noise) {

@@ -22,7 +22,7 @@ vec2 mirror_place(vec3 at) {
 float mirrored_distance(vec3 at, vec3 towards, vec2 uv) {
     vec2 at_texel = (W.pane.xy + clamp(uv, 0.0, 0.9999) * W.pane.zw) * vec2(textureSize(uMirrorDepth, 0));
     float depth = texelFetch(uMirrorDepth, ivec2(at_texel), 0).r;      // between two depths there is nothing
-    if (depth >= 0.99999) return NOTHING_THERE;
+    if (no_surface(depth)) return NOTHING_THERE;
     vec3 eye = vec3(F.cam_pos.x, 2.0 * W.surface.x - F.cam_pos.y, F.cam_pos.z);
     vec3 ray = normalize(towards - eye);
     vec4 row = mirror_row(2) - depth * mirror_row(3);

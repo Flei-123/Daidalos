@@ -166,7 +166,7 @@ typedef struct dai_node_desc {
                                    world units, 0 -> 5                         */
     float    camera_shift;      /* moves the picture up behind the lens, in halves
                                  * of its height: a high horizon, upright walls */
-    float    camera_near;       /* clip planes in metres, 0 -> 0.1 and 500      */
+    float    camera_near;       /* clip planes in metres, 0 -> 0.02 and 5000    */
     float    camera_far;
     char     camera_effects[192];   /* what dai_effects_parse() reads, e.g.
                                    "quality=high occlusion=gtao"; empty = none */
