@@ -38,6 +38,8 @@ bool fade_from(dai_node node, const std::string &clip, float from_at, float to_a
 bool set_upper(dai_node node, const std::string &clip, float seconds);
 // After set_pose: the time given stands, the clip does not follow the way of the node.
 void keep_clip_time(dai_node node);
+// kit.clip's `speed`: paces a walk only while its node has not travelled.
+void keep_clip_pace(dai_node node);
 // The m/s a clip has to travel with for its feet not to slide, 0 for one made to stand.
 float clip_travel(dai_node node, const std::string &clip);
 // The nodes with a pose at this moment, and where the joints of one of them are.

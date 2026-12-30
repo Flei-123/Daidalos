@@ -77,6 +77,7 @@ Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jo
 - `effects` (string): render effects on top of the film's
 - `every` (integer): look at every n-th picture (1); 0: three of each shot, quickly
 - `size` (integer): width of the pictures looked at (480)
+- `feet` (boolean): also the world place of every foot joint in every picture
 
 ## film.info
 

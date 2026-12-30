@@ -28,8 +28,12 @@ struct Pose {
 struct Placed {
     dai_vec3 position;
     dai_quat rotation;
+    float scale = 1;            // uniform, foreign files scale whole armatures
 };
 Placed placed(const Skeleton &skeleton, const Pose &pose, int node);
+
+// Turns `end` (ankle, wrist) back to a rotation in model space, after its leg has moved.
+void turn_end(const Skeleton &skeleton, Pose *pose, int end, dai_quat wanted);
 
 // Two bones (root-mid-end) so that `end` reaches `target`, the knee or elbow
 // towards `bend`. Out of reach: stretched towards it.

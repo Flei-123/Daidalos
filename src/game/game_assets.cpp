@@ -145,6 +145,7 @@ void release_assets() {
         else dai_model_free(entry.second);
     }
     g.models.clear();
+    g.gaits.clear();
     g.failed_assets.clear();
 }
 

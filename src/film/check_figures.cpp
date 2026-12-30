@@ -21,8 +21,9 @@ const float DRIFT = 0.1f;                       // m/s
 const float STANDING = 0.03f;                   // m/s of the node
 const double TICKS_PER_SECOND = 60;             // for the moment between two ticks only
 
-enum Joint { HEAD, EYE, ANKLE_L, ANKLE_R, TOE_L, TOE_R, JOINTS };
-const char *const NAMES[JOINTS] = { "head", "eye_l", "ankle_l", "ankle_r", "toe_l", "toe_r" };
+enum Joint { HEAD, EYE, ANKLE_L, ANKLE_R, TOE_L, TOE_R, WRIST_L, WRIST_R, HAND_L, HAND_R, JOINTS };
+const char *const NAMES[JOINTS] = { "head", "eye_l", "ankle_l", "ankle_r", "toe_l", "toe_r",
+                                   "wrist_l", "wrist_r", "hand_l", "hand_r" };
 
 struct Sample {
     double time = 0;
@@ -150,9 +151,20 @@ void judge_feet(const std::string &shot, const std::string &who, const std::vect
     }
 }
 
+void keep_feet(const std::string &shot, const std::string &who, const std::vector<Sample> &samples,
+               std::vector<FootTrack> *out) {
+    for (int joint = ANKLE_L; joint < JOINTS; ++joint) {
+        FootTrack track{ shot, who, NAMES[joint], {} };
+        for (const Sample &s : samples)
+            if (s.joints[joint].there) track.samples.push_back({ s.time, s.node, s.joints[joint].world });
+        if (!track.samples.empty()) out->push_back(std::move(track));
+    }
+}
+
 }  // namespace
 
-bool judge_figures(const Film &film, const Shot &shot, Stage &stage, Report &report, std::string *error) {
+bool judge_figures(const Film &film, const Shot &shot, Stage &stage, Report &report, std::vector<FootTrack> *feet,
+                   std::string *error) {
     if (shot.footage) return true;
     Tracks tracks;
     if (!record(film, shot, stage, &tracks, error)) return false;
@@ -161,6 +173,7 @@ bool judge_figures(const Film &film, const Shot &shot, Stage &stage, Report &rep
         if (dai_doc_get(daigame::document(), entry.first, &r) != DAI_OK) continue;
         judge_snaps(shot.name, r.name, entry.second, report);
         judge_feet(shot.name, r.name, entry.second, report);
+        if (feet) keep_feet(shot.name, r.name, entry.second, feet);
     }
     return true;
 }

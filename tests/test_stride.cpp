@@ -2,6 +2,8 @@
 //
 //   ./build/test_stride
 
+#include "figure/foot_lock.hpp"
+#include "figure/gait_measure.hpp"
 #include "figure/stride.hpp"
 #include "game/face/gaze_track.hpp"
 
@@ -91,9 +93,57 @@ void looks_are_remembered_while_they_show() {
     CHECK(track.size() == 1 && track[0].target == "camera", "what no longer shows is forgotten");
 }
 
+// Two legs walking on the spot at 1 m/s: down and going back for 60 % of the cycle.
+std::vector<LegSamples> treadmill(float speed, float lift) {
+    std::vector<LegSamples> legs(2);
+    const int frames = 30;
+    for (int l = 0; l < 2; ++l) {
+        legs[l] = { {}, 0.9f, 0.07f };
+        for (int i = 0; i < frames; ++i) {
+            const float u = std::fmod((float)i / frames + l * 0.5f, 1.0f), span = speed * 0.6f;
+            const bool down = u < 0.6f;
+            const float z = down ? span * (0.5f - u / 0.6f) : span * ((u - 0.6f) / 0.4f - 0.5f);
+            const float y = 0.07f + (down ? 0 : lift * std::sin(3.14159265f * (u - 0.6f) / 0.4f));
+            legs[l].frames.push_back({ { { 0, y, z }, { 0, y - 0.06f, z + 0.13f } } });
+        }
+    }
+    return legs;
+}
+
+void a_walk_is_read_from_its_feet() {
+    const GaitMeasure walk = measure_gait(treadmill(1.0f, 0.15f), 1.0f / 30, nullptr);
+    CHECK(std::fabs(walk.speed[1] - 1.0f) < 0.1f && std::fabs(walk.speed[0]) < 0.01f, "the travel of a walk on the spot");
+    CHECK((walk.contacts[5] & 1) && !(walk.contacts[24] & 1), "a foot is planted while it goes back, not in the air");
+    const GaitMeasure shuffle = measure_gait(treadmill(1.0f, 0.0f), 1.0f / 30, nullptr);
+    CHECK(shuffle.speed[0] == 0 && shuffle.speed[1] == 0, "feet that never lift do not travel");
+    const GaitMeasure still = measure_gait(treadmill(0.0f, 0.0f), 1.0f / 30, nullptr);
+    CHECK(still.speed[1] == 0 && still.contacts[0] == 3, "a stand has both feet down and goes nowhere");
+}
+
+void a_planted_foot_stays_until_it_is_left_behind() {
+    FootLock lock;
+    FootTick tick;
+    tick.sole = { { { 0, 0, 0 }, { 0, 0, 0.1f } } };
+    tick.planted = true;
+    tick.limit = 0.2f;
+    tick.lift = 0.05f;
+    tick.dt = DT;
+    hold_foot(&lock, tick);
+    for (dai_vec3 &p : tick.sole.at) p.z += 0.1f;
+    hold_foot(&lock, tick);
+    CHECK(lock.held && std::fabs(lock.offset.z + 0.1f) < 1e-5f, "the offset takes back what the clip carried it away");
+    for (dai_vec3 &p : tick.sole.at) p.z += 0.2f;
+    hold_foot(&lock, tick);
+    CHECK(!lock.held && foot_stepping(lock), "too far behind: it is let go with a step");
+    for (int i = 0; i < 30; ++i) hold_foot(&lock, tick);
+    CHECK(lock.held && std::fabs(lock.offset.z) < 1e-5f, "and holds again where it came down");
+}
+
 }  // namespace
 
 int main() {
+    a_walk_is_read_from_its_feet();
+    a_planted_foot_stays_until_it_is_left_behind();
     walk_follows_the_way();
     closing_step_keeps_the_planted_foot();
     looks_are_remembered_while_they_show();

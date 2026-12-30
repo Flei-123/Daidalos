@@ -35,12 +35,25 @@ A clip whose library entry is not a loop runs once and holds its last frame.
 
 ## Walking
 
-The clip's extras carry `speed` and `contacts` (planted feet per frame). A node that
-plays such a clip is posed by the way it has really gone, in the game and in a film
-(`src/game/walk/`): planted feet stay put, standing still ends in a closing step
-into `idle`, and each foot that lands is heard (docs/TOUCH.md). A script that
-passes `speed` to `kit.clip`, or a film with `anim_speed`/`anim_time`, keeps its own
-pace. Models built before this have no `contacts`: build them again.
+Every clip of a figure with legs (two or four) is measured when it is first used:
+which feet stand when, and how fast the node has to travel for them to stay put.
+Recipe `tracks`, library clips and foreign files are judged alike, by the skeleton and
+not by the name. Talking, sitting, crouching or dancing on the spot travel at 0.
+
+A node that plays a travelling clip is posed by the way it has really gone, in the game
+and in a film (`src/game/walk/`):
+
+- the clip time follows the way, backwards too; standing still ends in a closing step
+  into `idle`, and each foot that lands is heard (docs/TOUCH.md);
+- a foot that came down is locked where it is and the leg follows by IK. Left more than
+  a third of the leg behind (a sharp curve, turning on the spot) or out of reach, it
+  is let go with a small step instead of stretching the leg.
+
+`kit.clip(..., {speed: s})` paces a clip only while its node has not travelled (a
+treadmill, a clip made to stand). Once the node walks, the ground sets the pace and
+`speed` is ignored. A film's `anim_speed`/`anim_time` is the author's own time: no
+walk, no locks. Stairs and slopes are not read from the ground: a foot stays at the
+height it came down.
 
 ## Skeleton
 `hips > spine > chest > upper_chest > neck > head > jaw, eye_l`;

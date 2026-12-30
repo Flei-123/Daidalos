@@ -108,6 +108,7 @@ struct ScenePose {
     float seconds = 0;
     ClipMix mix;
     bool timed = false;                 // the author said when in the clip it is
+    bool paced = false;                 // kit.clip got a speed
     uint32_t first = 0, count = 0;      // its pieces among State::instances
 };
 
@@ -292,6 +293,7 @@ struct State {
     dai_renderer *renderer = nullptr;
     std::string render_problem;         // of the last frame, told once
     std::unordered_map<std::string, dai_model *> models;
+    ClipGaits gaits;           // per model and clip, see walk/
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
     std::vector<uint32_t> owners;       // whose each of them is, see daibetween::Drawn

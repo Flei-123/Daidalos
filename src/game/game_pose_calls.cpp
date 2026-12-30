@@ -12,7 +12,7 @@ namespace {
 double pose(const CallArgs &a) {
     const dai_node node = (dai_node)(uint32_t)a.at(0);
     if (!set_pose(node, a.text, (float)a.at(1))) return 0;
-    if (a.at(2) != 0) keep_clip_time(node);
+    if (a.at(2) != 0) keep_clip_pace(node);
     return 1;
 }
 

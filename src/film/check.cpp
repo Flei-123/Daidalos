@@ -242,7 +242,7 @@ bool judge_sound(const Film &film, const std::string &project, Report &report, s
 
 }  // namespace
 
-bool check_film(const Film &film, const std::string &project, int every, std::vector<Finding> *findings,
+bool check_film(const Film &film, const std::string &project, int every, std::vector<Finding> *findings, std::vector<FootTrack> *feet,
                 std::string *error) {
     findings->clear();
     Stage stage(film);
@@ -255,7 +255,7 @@ bool check_film(const Film &film, const std::string &project, int every, std::ve
     bool made = true;
     if (judge_recordings(film, projector.screens(), report)) {
         for (size_t i = 0; i < film.shots.size(); ++i)
-            if (!(made = judge_figures(film, film.shots[i], stage, report, error) && judge_shot(film, i, every, projector, stage, report, review, error))) break;
+            if (!(made = judge_figures(film, film.shots[i], stage, report, feet, error) && judge_shot(film, i, every, projector, stage, report, review, error))) break;
         if (made) review.finish();
         if (made) judge_materials(film, projector.screens(), report);
     }

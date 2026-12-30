@@ -37,11 +37,6 @@ void places(const Skeleton &s, const Pose &pose, const Leg legs[2], Placed out[2
     for (int side = 0; side < 2; ++side) out[side] = placed(s, pose, legs[side].ankle);
 }
 
-void turn_ankle(const Skeleton &s, Pose *pose, int ankle, dai_quat wanted) {
-    const dai_quat parent = placed(s, *pose, s.parents[(size_t)ankle]).rotation;
-    pose->set_rotation(ankle, daimath::qmul(daimath::conjugate(parent), wanted));
-}
-
 }  // namespace
 
 void walk_step(Walk *walk, float along, float dt) {
@@ -124,7 +119,7 @@ void closing_step(const Skeleton &s, const Pose &walked, float since, Pose *stan
         dai_vec3 bend = sub(b, scaled(add(a, c), 0.5f));
         if (length(bend) < 0.02f) bend = { 0, 0, 1 };
         reach(s, &body, r.root, r.mid, r.end, r.target, bend);
-        turn_ankle(s, &body, r.end, ankles[i]);
+        turn_end(s, &body, r.end, ankles[i]);
     }
     *stand = std::move(body);
 }
