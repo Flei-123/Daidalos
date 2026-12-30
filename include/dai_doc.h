@@ -888,6 +888,13 @@ DAI_API dai_doc_sync *dai_doc_sync_create(dai_doc *d, dai_scene *scene);
 typedef uint32_t (*dai_asset_resolve_fn)(const char *path, dai_render_part *out,
                                          uint32_t max, void *user);
 DAI_API void dai_doc_sync_resolver(dai_doc_sync *s, dai_asset_resolve_fn fn, void *user);
+
+/* The shapes that make up the body of an asset, in the model's own space. Fills
+ * up to `max` and returns how many there are; 0 keeps the node's own shape.
+ * Only a node with a body and a box shape takes them (docs/SCENE_CHECK.md). */
+typedef uint32_t (*dai_asset_hitbox_fn)(const char *path, dai_compound_part *out,
+                                        uint32_t max, void *user);
+DAI_API void dai_doc_sync_hitboxes(dai_doc_sync *s, dai_asset_hitbox_fn fn, void *user);
 DAI_API void          dai_doc_sync_destroy(dai_doc_sync *s);
 /* Returns how many nodes were created, updated or destroyed. 0 = nothing to do. */
 DAI_API uint32_t      dai_doc_sync_apply(dai_doc_sync *s);

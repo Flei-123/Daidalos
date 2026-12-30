@@ -1,5 +1,6 @@
 // project.* - create and describe projects.
 #include "../scene_file.hpp"
+#include "../hitbox/model_hitbox.hpp"
 
 #include "dai_project.h"
 
@@ -15,6 +16,10 @@ Result project_create(const Args &args) {
     char err[256] = { 0 };
     dai_project *project = dai_project_create(parent.c_str(), name.c_str(), err, sizeof(err));
     if (!project) return Result::fail(code::PROJECT, err);
+    if (!daihitbox::mark_project(dai_project_path(project))) {
+        dai_project_close(project);
+        return Result::fail(code::IO, "cannot write the project's settings");
+    }
     Json out = Json::object();
     out.set("project", dai_project_path(project)).set("scene", "scenes/main.daidalos");
     dai_project_close(project);
