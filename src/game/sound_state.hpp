@@ -4,6 +4,7 @@
 
 #include "daidalos.h"
 #include "dai_doc.h"
+#include "sound_path.hpp"
 
 #include <cstdint>
 #include <string>
@@ -15,6 +16,7 @@ struct LiveSound {
     uint32_t handle = 0;
     dai_node follow = DAI_INVALID_NODE;
     dai_vec3 position{};
+    SoundPath path;
 };
 
 struct ReverbZone {

@@ -46,8 +46,6 @@ void read_boot_config() {
     log("boot: scene='%s' title='%s' %dx%d msaa=%d tick=%dHz physics=%d",
         g.boot.scene, g.boot.title, g.boot.width, g.boot.height, g.boot.msaa,
         g.boot.tick_hz, g.boot.physics_backend);
-    if (g.boot.fullscreen)
-        log("note: fullscreen was requested; the window backend has no full screen mode yet");
 }
 
 bool create_world(std::string *error) {
@@ -219,6 +217,7 @@ void unload_run() {
     release_screens();
     release_dive_sound();
     release_parts();
+    g.still = StillPicture();
     g.run = Run();
 }
 

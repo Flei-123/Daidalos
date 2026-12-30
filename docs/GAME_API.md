@@ -89,7 +89,10 @@ The run is written to `slot` by itself at checkpoints, new items and scene chang
 Runs an agent starts (`sim.start` and everything built on it) skip title and pause, so that
 the world moves; `menu=true` makes such a run stop for them as for a player.
 
-While the game is paused no tick passes and only `paused()` of behaviours runs. The playtest
+While the game is paused no tick passes and only `paused()` of behaviours runs. Sounds
+stand still ([SOUND.md](SOUND.md#pause)), and once the picture has come to rest the world is
+not drawn again, only what the menu puts over it; a change of the scene, the camera or the
+effects draws it anew. The playtest
 bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
 menu writes during a pause is not part of a replay.
 
@@ -170,11 +173,14 @@ the target is.
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
 `kit.walk` and `kit.firstPerson` make footstep noises by themselves. To hear them, pass
-`steps: "step"`: each stride plays the bank's switch event `step` with `surface` set to the touch
+`steps: "step"`: each foot that comes down plays the bank's switch event `step` with `surface` set to the touch
 material of the floor (`metal wood stone earth snow`, docs/TOUCH.md; also `physics.matter(node)`),
 quieter when sneaking. Declare it with `sound.declare` (docs/SOUND.md); a bank without the event
-stays silent. Make your own for
-doors, thrown things or a radio.
+stays silent. The feet follow the way really gone, not a clock: a faster walk steps faster and
+longer, against a wall there are none. `kit.steps(self)`, asked by the behaviour that walks, answers `{foot, way, pace}` (0 or 1, 0..1 of
+the step, m/s) for what moves with them, like a swaying camera: a foot comes down at `way` 0.
+Figures that play a walk clip are heard by the clip's own feet (docs/TOUCH.md). Make your own noise
+for doors, thrown things or a radio.
 
 ### Hiding, sitting, riding
 

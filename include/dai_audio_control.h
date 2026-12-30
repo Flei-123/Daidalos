@@ -28,6 +28,9 @@ DAI_API void dai_audio_pitch(dai_audio_backend *b, uint32_t instance, float pitc
 /* 0 when the event declares no parameter of that name. */
 DAI_API int  dai_audio_param(dai_audio_backend *b, uint32_t instance, const char *name, float value);
 DAI_API void dai_audio_occlusion(dai_audio_backend *b, uint32_t instance, float amount);
+/* Every voice that plays now stands still until paused 0, but for those on
+ * except_bus (may be NULL) and music sets. What starts in between is heard. */
+DAI_API void dai_audio_pause_voices(dai_audio_backend *b, int paused, const char *except_bus);
 DAI_API void dai_audio_switch(dai_audio_backend *b, const char *group, const char *value);
 /* fade_seconds < 0: the bank's own time. 0 = the bank has no such state. */
 DAI_API int  dai_audio_state(dai_audio_backend *b, const char *name, int active, float fade_seconds);

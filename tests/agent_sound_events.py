@@ -17,17 +17,26 @@ function frame() {
     if (input.key("c")) audio.play("bark");
     if (pressed("o")) loop = audio.play3d("hum", 6, 1, 0);
     if (pressed("w")) loop = audio.play3d("hum", -6, 1, 0);
+    if (pressed("p")) loop = audio.play3d("hum", 0, 1, -6);
     if (pressed("x")) audio.stop(loop);
     if (pressed("r")) { audio.listener(0, 1, 20, 0, 0, -1); audio.play("tap"); }
     if (pressed("t")) { audio.listener(0, 1, 40, 0, 0, -1); audio.play("tap"); }
     if (pressed("l")) for (var i = 0; i < 12; ++i) audio.play("loud");
+    if (pressed("g")) loop = audio.play("climb");
+    if (pressed("m")) loop = audio.play("bed");
+    if (pressed("u")) game.pause(true);
+}
+function paused() {
+    if (pressed("k")) audio.play("tap");
+    if (pressed("u")) game.pause(false);
 }
 """ % BEEP_EVERY
 
 
-def tone(path, level, hz, seconds):
-    samples = array.array("h", (int(32767 * level * math.sin(2 * math.pi * hz * i / RATE))
-                                for i in range(int(RATE * seconds))))
+def tone(path, level, hz, seconds, climbing=False):
+    count = int(RATE * seconds)
+    samples = array.array("h", (int(32767 * level * (i / count if climbing else 1) * math.sin(2 * math.pi * hz * i / RATE))
+                                for i in range(count)))
     with wave.open(path, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
@@ -64,6 +73,9 @@ def build_bank(dai, check, project):
     for name, level, hz, length in (("a", 0.1, 500, 0.08), ("b", 0.2, 500, 0.08), ("c", 0.3, 500, 0.08),
                                     ("hum", 0.5, 3000, 1.0), ("tap", 0.5, 800, 0.05), ("loud", 0.9, 200, 1.0)):
         tone(os.path.join(folder, name + ".wav"), level, hz, length)
+    tone(os.path.join(folder, "climb.wav"), 0.8, 500, 4.0, climbing=True)
+    declare(dai, project, {"name": "climb", "bus": "sfx", "sample": "climb.wav"})
+    declare(dai, project, {"name": "bed", "bus": "music", "sample": "hum.wav", "loop": True})
     declare(dai, project, {"name": "beep", "bus": "sfx", "samples": ["a.wav", "b.wav", "c.wav"]})
     declare(dai, project, {"name": "bark", "bus": "sfx", "sample": "a.wav", "cooldown": 1.0})
     declare(dai, project, {"name": "hum", "bus": "sfx", "sample": "hum.wav", "loop": True, "spatial": True,
@@ -80,7 +92,8 @@ def build_scene(dai, project):
         dai.ok("scene.add", project=project, name=name, **more)
 
     add("Camera", kind="camera", position=[0, 1, 0], tag="MainCamera")
-    add("Wall", size=[0.4, 4, 4], position=[-3, 1, 0], motion="static")
+    add("Wall", size=[0.4, 12, 12], position=[-3, 1, 0], motion="static")
+    add("Pole", size=[0.1, 4, 0.1], position=[0, 1, -3], motion="static")
     add("Hall", kind="empty", position=[0, 2, 20],
         props={"reverb.enabled": 1, "reverb.size": [8, 4, 8], "reverb.decay": 2.0, "reverb.level": 0.8})
     add("Driver", kind="empty", position=[0, 0, 0])
@@ -119,7 +132,10 @@ def walls(dai, check, project, out):
 
     open_level, open_voice = hum("o")
     walled_level, walled_voice = hum("w")
+    pole_level, pole_voice = hum("p")
     check(open_voice and open_voice[0]["occlusion"] < 0.05, "nothing in the way: %s" % open_voice)
+    check(pole_voice and pole_voice[0]["occlusion"] < 0.02 and pole_level > open_level * 0.9,
+          "sound goes around a pole: %.4f / %.4f %s" % (pole_level, open_level, pole_voice))
     check(walled_voice and walled_voice[0]["occlusion"] > 0.9 and walled_voice[0]["lowpass_hz"] < 1000,
           "the wall is found: %s" % walled_voice)
     check(walled_level < open_level * 0.15, "behind the wall it is far duller: %.4f / %.4f" % (walled_level, open_level))
@@ -139,6 +155,33 @@ def loud(dai, check, project, out):
     heard = record(dai, project, os.path.join(out, "loud.wav"), [(["l"], 30)])
     top = peak(heard)
     check(0.9 < top <= 0.98, "twelve loud voices stay below full scale: %.3f" % top)
+
+
+def pause(dai, check, project, out):
+    """How loud `climb` is tells where in the sound we are."""
+    def heard(name, *steps):
+        return record(dai, project, os.path.join(out, name + ".wav"), steps)
+
+    before = peak(heard("before", (["g"], 60)))
+    dai.ok("sim.step", project=project, ticks=2, hold=["u"])
+    dai.ok("sim.step", project=project, ticks=10)
+    still = peak(heard("still", ([], 60)))
+    check(before > 0.05 and still == 0, "a paused game is silent: %.4f, then %.4f" % (before, still))
+    check(peak(heard("menu", (["k"], 10))) > 0.2, "a menu is heard during the pause")
+    dai.ok("sim.step", project=project, ticks=2, hold=["u"])
+    after = peak(heard("after", ([], 6)))
+    check(before <= after < before * 1.35, "the sound goes on where it stopped: %.4f -> %.4f" % (before, after))
+
+    dai.ok("sim.step", project=project, ticks=2, hold=["x"])
+    playing = rms(heard("bed", (["m"], 30), ([], 30))[RATE:])
+    dai.ok("sim.step", project=project, ticks=2, hold=["u"])
+    dai.ok("sim.step", project=project, ticks=30)
+    below = rms(heard("bed_paused", ([], 30)))
+    dai.ok("sim.step", project=project, ticks=2, hold=["u"])
+    dai.ok("sim.step", project=project, ticks=30)
+    again = rms(heard("bed_after", ([], 30)))
+    check(abs(below / playing - 0.5) < 0.05 and abs(again / playing - 1) < 0.05,
+          "music goes on, quieter: %.4f, paused %.4f, after %.4f" % (playing, below, again))
 
 
 def film_mix(dai, check, project, out):
@@ -165,6 +208,10 @@ def sound_event_checks(dai, check, tmp):
     reverb(dai, check, project, out)
     loud(dai, check, project, out)
     check(dai.ok("state.errors")["errors"] == [], "no script errors: %s" % dai.ok("state.errors"))
+    dai.ok("sim.stop")
+    dai.ok("sim.start", project=project, menu=True)
+    pause(dai, check, project, out)
+    check(dai.ok("state.errors")["errors"] == [], "no script errors in the pause")
     dai.ok("sim.stop")
     film_mix(dai, check, project, out)
 

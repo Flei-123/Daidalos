@@ -33,6 +33,7 @@
 
 #include "dai_audio.h"
 #include "sound_state.hpp"
+#include "still_picture.hpp"
 #include "dai_doc.h"
 #include "dai_font.h"
 #include "dai_gltf.h"
@@ -300,6 +301,7 @@ struct State {
     std::vector<float> face_weights;    // of those with a face, see daibetween::Drawn
     KeptTicks ticks;
     LastFrame last_frame;
+    StillPicture still;                 // of a paused game
 
     std::shared_ptr<GameUi> ui;                     // game_ui.cpp
     float view_width = 0, view_height = 0;          // of the player's picture, pixels
@@ -309,6 +311,7 @@ struct State {
 
     dai_audio_backend *audio = nullptr;
     VoiceLines voices;                  // synthesised lines, see game_voice.cpp
+    bool audio_paused = false;          // what the mixer was told last, see game_audio.cpp
     bool audio_reported_ok = false;
     std::set<std::string> audio_reported_bad;   // events that did not start
     std::string music_name;             // the set audio.music() started
@@ -392,6 +395,7 @@ void ride_carry();               // after scripts moved floors
 void ride_settle();              // end of the tick
 dai_vec3 ride_momentum(dai_node n);     // floor speed an airborne rider kept
 bool ride_standing(dai_node n);
+bool ride_moved(dai_node n, dai_vec3 *out);     // by itself in the last tick; only what a script steers
 float ride_take_turn(dai_node n);       // yaw the floor turned it since last asked
 
 void bodies_under(dai_node node, std::vector<dai_body> *out);
@@ -457,6 +461,7 @@ void release_blockouts();
 
 void open_audio();
 void close_audio();
+float music_share();                    // what a pause leaves of the music's volume
 void update_audio(double dt);           // once per tick
 void start_scene_audio();               // "play on start" sources
 void silence_audio();                   // the run ends, the bank stays
@@ -545,6 +550,7 @@ std::string current_language();     // "" before load_strings
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);
 void clear_script_effects();
+std::string wanted_effects();       // as text, all layers of them
 void apply_effects();
 
 }  // namespace daigame

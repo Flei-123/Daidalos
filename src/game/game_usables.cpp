@@ -123,13 +123,18 @@ bool clear_line(dai_vec3 from, dai_node target, dai_node self) {
 }
 
 bool clear_line(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring) {
+    return first_hit(from, to, ignoring) < 0;
+}
+
+float first_hit(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring) {
     const dai_vec3 along{ to.x - from.x, to.y - from.y, to.z - from.z };
     const float length = std::sqrt(along.x * along.x + along.y * along.y + along.z * along.z);
     std::vector<dai_body> ignored;
     for (dai_node node : ignoring) bodies_under(node, &ignored);
     const dai_ray_filter filter{ ignored.data(), (uint32_t)ignored.size(), 1 };
     dai_ray_hit hit{};
-    return length <= 0 || !dai_raycast_filtered(state().world, from, along, length, &filter, &hit);
+    if (length <= 0 || !dai_raycast_filtered(state().world, from, along, length, &filter, &hit)) return -1;
+    return hit.distance;
 }
 
 }  // namespace daigame

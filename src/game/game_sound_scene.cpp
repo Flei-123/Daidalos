@@ -11,18 +11,14 @@
 namespace daigame {
 namespace {
 
-// Rays are the expensive part: a fixed number per tick, shared round robin, so
-// a hundred sounds cost no more than four (each is refreshed a little later).
-constexpr int RAYS_PER_TICK = 12;
-constexpr int RAYS_PER_SOUND = 3;           // centre and both sides: soft edges
-constexpr float RAY_SPREAD = 0.4f;          // m to each side of the source
-// Source and ear usually sit inside a body of their own.
-constexpr float RAY_END_MARGIN = 0.5f;
+// Rays are the expensive part: a fixed number per tick, shared round robin, so a hundred
+// sounds cost no more than two (each is refreshed a little later).
+constexpr int RAYS_PER_TICK = 24;
+constexpr int ALL_AT_ONCE = 1000;
 const char *const REVERB_SOURCE_BUS = "sfx";
 
 float length_of(dai_vec3 v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
 dai_vec3 minus(dai_vec3 a, dai_vec3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-dai_vec3 along(dai_vec3 a, dai_vec3 dir, float t) { return { a.x + dir.x * t, a.y + dir.y * t, a.z + dir.z * t }; }
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v) {
     const dai_vec3 u{ q.x, q.y, q.z };
@@ -31,23 +27,11 @@ dai_vec3 rotate(dai_quat q, dai_vec3 v) {
              v.z + q.w * t.z + u.x * t.y - u.y * t.x };
 }
 
-float blocked_share(const LiveSound &sound, dai_vec3 ear) {
-    const dai_vec3 to = minus(sound.position, ear);
-    const float distance = length_of(to);
-    if (distance <= 2 * RAY_END_MARGIN) return 0;
-    const dai_vec3 dir{ to.x / distance, to.y / distance, to.z / distance };
-    const float flat = std::sqrt(dir.x * dir.x + dir.z * dir.z);
-    const dai_vec3 side = flat > 1e-3f ? dai_vec3{ -dir.z / flat, 0, dir.x / flat } : dai_vec3{ 1, 0, 0 };
-    const dai_vec3 from = along(ear, dir, RAY_END_MARGIN);
-    const dai_vec3 target = along(sound.position, dir, -RAY_END_MARGIN);
+int look_for_path(LiveSound *sound, int rays) {
     std::vector<dai_node> ignoring;
-    if (sound.follow != DAI_INVALID_NODE) ignoring.push_back(sound.follow);
-    int blocked = 0;
-    for (int ray = 0; ray < RAYS_PER_SOUND; ++ray) {
-        const dai_vec3 aim = along(target, side, RAY_SPREAD * (float)(ray - 1));
-        blocked += clear_line(from, aim, ignoring) ? 0 : 1;
-    }
-    return (float)blocked / RAYS_PER_SOUND;
+    if (sound->follow != DAI_INVALID_NODE) ignoring.push_back(sound->follow);
+    const auto hit = [&](dai_vec3 from, dai_vec3 to) { return first_hit(from, to, ignoring); };
+    return search_sound_path(&sound->path, state().run.sounds.listener, sound->position, hit, rays);
 }
 
 void camera_listens() {
@@ -82,10 +66,13 @@ void follow_and_retire(double dt) {
 void muffle() {
     State &g = state();
     SoundScene &scene = g.run.sounds;
-    const size_t count = std::min<size_t>(scene.live.size(), RAYS_PER_TICK / RAYS_PER_SOUND);
-    for (size_t i = 0; i < count; ++i) {
-        const LiveSound &sound = scene.live[scene.next_ray++ % scene.live.size()];
-        dai_audio_occlusion(g.audio, sound.handle, blocked_share(sound, scene.listener));
+    int rays = RAYS_PER_TICK;
+    for (size_t i = 0; i < scene.live.size() && rays > 0; ++i) {
+        LiveSound &sound = scene.live[scene.next_ray % scene.live.size()];
+        rays -= look_for_path(&sound, rays);
+        if (sound.path.next) return;        // goes on in the next tick
+        dai_audio_occlusion(g.audio, sound.handle, sound.path.muffled);
+        ++scene.next_ray;
     }
 }
 
@@ -140,7 +127,8 @@ void track_sound(uint32_t handle, dai_vec3 position, dai_node follow) {
     State &g = state();
     LiveSound sound{ handle, follow, position };
     // it starts muffled instead of turning dull a moment later
-    dai_audio_occlusion(g.audio, handle, blocked_share(sound, g.run.sounds.listener));
+    look_for_path(&sound, ALL_AT_ONCE);
+    dai_audio_occlusion(g.audio, handle, sound.path.muffled);
     g.run.sounds.live.push_back(sound);
 }
 

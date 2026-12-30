@@ -17,7 +17,7 @@ so both behave the same.
   `game_audio.cpp` sound: the bank, autoplay sources, offline capture;
   `game_audio_host.cpp` the `audio.*` calls of behaviours;
   `game_voice.cpp` the `voice.*` calls (synthesised lines);
-  `game_sound_scene.cpp` sounds in the world: following nodes, walls, reverb
+  `game_sound_scene.cpp` sounds in the world: following nodes, walls (`sound_path.*`), reverb
   zones (formats: docs/SOUND.md, gate: tests/agent_sound_events.py).
 - `game_ride.cpp` + `ride/` riders on moving floors, `game_float.cpp` + `float/` floating
   nodes (docs/MOVING.md).
@@ -29,7 +29,8 @@ so both behave the same.
   `slime/` thick masses in pipes and on walls (docs/SLIME.md).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
-  calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
+  calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `still_picture.*` the world behind a menu, drawn once,
+  `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
   and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).

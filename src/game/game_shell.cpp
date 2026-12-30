@@ -36,8 +36,11 @@ double pause_asked(const CallArgs &) {
 double quit(const CallArgs &) { state().quit_asked = true; return 0; }
 
 double volume(const CallArgs &a) {
-    for (const auto &entry : BUSES)
-        if (state().audio && std::string(entry.name) == a.text) dai_audio_bus_set(state().audio, entry.bus, (float)a.at(0));
+    for (const auto &entry : BUSES) {
+        if (!state().audio || entry.name != std::string(a.text)) continue;
+        const float share = entry.bus == DAI_AUDIO_BUS_MUSIC ? music_share() : 1.0f;
+        dai_audio_bus_set(state().audio, entry.bus, (float)a.at(0) * share);
+    }
     return 0;
 }
 

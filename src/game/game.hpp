@@ -146,6 +146,8 @@ bool stands_still(const dai_node_desc &node);
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
+// The last frame was the picture of a paused world, only the menu over it is new.
+bool shows_still();
 void set_picture_size(int width, int height);   // what the UI is laid out for until the next picture
 
 // ---- the UI for whoever cannot look (docs/UI.md) --------------------------
@@ -255,6 +257,8 @@ dai_node node_named(const std::string &name);              // DAI_INVALID_NODE w
 // Nothing solid between `from` and the node; `self` does not count.
 bool clear_line(dai_vec3 from, dai_node target, dai_node self);
 bool clear_line(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring);
+// Metres to the first solid thing on that line, negative when there is none.
+float first_hit(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring);
 
 // The walkable ground of the running game, as its behaviours configured it.
 dai_nav *navigation();

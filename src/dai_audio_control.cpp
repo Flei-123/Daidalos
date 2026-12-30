@@ -78,6 +78,14 @@ void dai_audio_occlusion(dai_audio_backend *b, uint32_t instance, float amount) 
 #endif
 }
 
+void dai_audio_pause_voices(dai_audio_backend *b, int paused, const char *except_bus) {
+#ifndef DAI_NO_AUDIO
+    if (LIVE(b)) aul_pause_voices(b->sys, paused, except_bus);
+#else
+    (void)b; (void)paused; (void)except_bus;
+#endif
+}
+
 void dai_audio_switch(dai_audio_backend *b, const char *group, const char *value) {
 #ifndef DAI_NO_AUDIO
     if (LIVE(b)) aul_set_switch(b->sys, group, value);
