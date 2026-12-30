@@ -43,6 +43,7 @@ from agent_power import power_checks
 from agent_occlusion import occlusion_checks
 from agent_parts import parts_checks
 from agent_rays import rays_checks
+from agent_scene_check import scene_check_checks
 from agent_sea import sea_checks
 from agent_diving import diving_checks
 from agent_swim import swim_checks
@@ -455,6 +456,7 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
+        scene_check_checks(dai, check, tmp)
         motion_checks(dai, check, tmp, DAI)
         secondary_checks(dai, tmp, check, png_samples)
         sea_checks(dai, check, tmp)

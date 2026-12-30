@@ -38,6 +38,8 @@ struct dai_doc_sync {
     dai_world *world = nullptr;
     dai_asset_resolve_fn resolve_asset = nullptr;
     void                *resolve_user = nullptr;
+    dai_asset_hitbox_fn  hitbox = nullptr;
+    void                *hitbox_user = nullptr;
     std::unordered_map<dai_node, daisync::Live> live;
     std::unordered_map<dai_entity, dai_node> by_entity;
     std::unordered_map<dai_body, dai_node>   by_body;

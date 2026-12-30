@@ -139,10 +139,18 @@ action daidalos.loc_pseudo write "Writes the pseudo language qps: accented and 3
 action daidalos.model_build write "Builds a model recipe into a textured, rigged .glb and reports the mesh check."
   arg recipe string required "recipe JSON file (docs/MODELLING.md)"
   arg out string required ".glb to write, LODs included"
+  arg hitbox bool optional "fit a hitbox (default: as the project says, docs/SCENE_CHECK.md)"
   returns text string "The command's JSON answer"
 
 action daidalos.model_check read "Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations."
   arg model string required ".glb file"
+  returns text string "The command's JSON answer"
+
+action daidalos.model_hitbox write "Fits the fewest boxes (or one round shape) to a .glb; nodes with a body then bump like it looks."
+  arg model string required ".glb file"
+  arg tolerance string optional "metres the shapes may be off (default 0.06) (a decimal number)"
+  arg out string optional "PNG of the model with its hitbox"
+  arg off bool optional "remove the hitbox again (decoration)"
   returns text string "The command's JSON answer"
 
 action daidalos.model_render write "Photographs a .glb from several sides, or frames of one animation clip, into one PNG."
@@ -403,6 +411,18 @@ action daidalos.scene_add write "Adds a node and saves the scene. Returns its id
   arg script string optional "behaviour(s) under assets/, e.g. player.js{speed=4};b.js"
   arg parent string optional "parent node, name or id"
   arg props string optional "{component.path: value}, e.g. rigidbody.friction (a JSON object)"
+  returns text string "The command's JSON answer"
+
+action daidalos.scene_check write "Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md)."
+  arg project string optional "project directory (default: the running one, DAI_PROJECT)"
+  arg scene string optional "scene relative to the project"
+  arg seed int optional "random seed of a newly started run (default 1)"
+  arg feel string optional "game feel of a new run: off, or e.g. 'shake=off hitstop=off'"
+  arg menu bool optional "a new run stops at the game's title and pause menu, as for a player (default false)"
+  arg ticks int optional "ticks to run first, so figures take their pose (default 90)"
+  arg pictures string optional "folder for one picture per finding"
+  arg most int optional "how many findings get a picture (default 12)"
+  arg limit int optional "how many findings are listed (default 100)"
   returns text string "The command's JSON answer"
 
 action daidalos.scene_create write "Adds an empty scene to a project."

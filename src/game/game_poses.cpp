@@ -294,6 +294,22 @@ bool posed_joints(dai_node node, double late, const std::vector<std::string> &na
     return true;
 }
 
+bool posed_skin_matrices(dai_node node, std::vector<float> *matrices, dai_vec3 *position, dai_quat *rotation) {
+    const auto posed = state().poses.find(node);
+    if (posed == state().poses.end()) return false;
+    dai_model *model = nullptr;
+    Stand stand;
+    std::vector<float> trs;
+    if (!tick_pose(node, posed->second, &model, &stand, &trs)) return false;
+    matrices->resize((size_t)dai_model_get_info(model).joints * 16);
+    if (matrices->empty()) return false;
+    dai_model_pose_local(model, trs.data(), (uint32_t)(trs.size() / 10), matrices->data(),
+                         (uint32_t)(matrices->size() / 16));
+    *position = stand.position;
+    *rotation = stand.rotation;
+    return true;
+}
+
 uint32_t add_posed_models(uint32_t count, float alpha) {
     State &g = state();
     g.joints.clear();

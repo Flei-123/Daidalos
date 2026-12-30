@@ -1,6 +1,8 @@
 // model.* - 3D models made from a recipe, without Blender. See docs/MODELLING.md.
 #include "../contact_sheet.hpp"
 #include "../face_order.hpp"
+#include "../hitbox/box_fit.hpp"
+#include "../hitbox/model_hitbox.hpp"
 #include "../model_stage.hpp"
 #include "../registry.hpp"
 #include "../session.hpp"
@@ -26,6 +28,31 @@ Result report_result(dai_result status, char *report, const char *error) {
     return result;
 }
 
+// The recipe's own word ("hitbox": false for decoration) beats the argument,
+// which beats what the project asks for.
+Result fit_hitbox(const Args &args, const std::string &recipe, Result built) {
+    const std::string out = args.str("out");
+    daijson::Document doc;
+    std::string error;
+    const daijson::Value *wish = doc.parse(recipe.data(), recipe.size(), &error) && doc.root()
+                                     ? doc.root()->get("hitbox") : nullptr;
+    const bool decoration = wish && !wish->boolean;
+    if (decoration || !args.flag("hitbox", daihitbox::project_wants_hitboxes(out))) {
+        daihitbox::remove_hitbox(out);
+        return built;
+    }
+    std::vector<dai_compound_part> parts;
+    if (!daihitbox::write_hitbox(out, daihitbox::DEFAULT_TOLERANCE, &parts, &error)) return Result::fail(code::IO, error);
+    // The report arrives as text; it is read again to add a member.
+    const std::string report = built.data.dump();
+    daijson::Document reread;
+    if (reread.parse(report.data(), report.size(), &error)) {
+        built.data = Json::from(reread.root());
+        built.data.set("hitboxShapes", (int)parts.size());
+    }
+    return built;
+}
+
 Result model_build(const Args &args) {
     std::string recipe;
     if (!read_text(args.str("recipe"), &recipe))
@@ -35,7 +62,9 @@ Result model_build(const Args &args) {
     const dai_result status = dai_modelling_build(recipe.c_str(), recipe.size(),
                                                   parent_dir(args.str("recipe")).c_str(), args.str("out").c_str(),
                                                   &report, error, sizeof(error));
-    return report_result(status, report, error);
+    Result result = report_result(status, report, error);
+    if (!result.ok) return result;
+    return fit_hitbox(args, recipe, std::move(result));
 }
 
 Result model_check(const Args &args) {
@@ -133,7 +162,8 @@ void register_model_commands() {
     add_command({ "model.build",
                   "Builds a model recipe into a textured, rigged .glb and reports the mesh check.",
                   { { "recipe", STRING, true, "recipe JSON file (docs/MODELLING.md)" },
-                    { "out", STRING, true, ".glb to write, LODs included" } },
+                    { "out", STRING, true, ".glb to write, LODs included" },
+                    { "hitbox", BOOLEAN, false, "fit a hitbox (default: as the project says, docs/SCENE_CHECK.md)" } },
                   model_build, true });
     add_command({ "model.check",
                   "Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.",
