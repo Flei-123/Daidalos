@@ -51,7 +51,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.walk`/`kit.firstPerson` in deep water | they swim and dive by themselves; `dive: {air, breath}`, `kit.breath(self)`; `water.depth/room/opening`, `kit.leak` (docs/DIVING.md) |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
 | `kit.drive(self, {marks, engine, skid})`, `kit.tireMarks` | a vehicle from keys or pad ([SCRIPTING.md](SCRIPTING.md#vehicles)) |
-| `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
+| `kit.follow(camera, target, {distance, height, yaw, behind, smooth, clear, lean, turn})`, `kit.lookAt(node, [x,y,z])` | camera; `clear: 0.3` keeps it that many metres in front of walls, `lean: true` turns it over with the target (a car in a loop), `false` back upright, in `turn` seconds |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
 | `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.cruise`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
@@ -296,11 +296,11 @@ written for the keyboard, because its buttons also count as keys:
 
 ## `physics.*`: rays
 
-`physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the
+`physics.raycast(from, direction, maxDistance, {ignore, sensors, fixed})` returns the
 nearest hit `{node, point, normal, distance}` or `null`. `node` is `null` for
 a hit without one. `ignore` takes a node or a list; each counts with its
 children, so pass `self` to look out of your own body. Triggers are passed
-through unless `sensors: true`. Points are `[x, y, z]`. From C:
+through unless `sensors: true`, whatever physics can push with `fixed: true`. Points are `[x, y, z]`. From C:
 `dai_raycast_filtered()` in `include/dai_query.h`.
 
 `physics.matter(node)` names its touch material (`node` null: the ground of the scene).

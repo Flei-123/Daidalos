@@ -13,6 +13,7 @@ typedef struct dai_ray_filter {
     const dai_body *ignore;     /* bodies the ray passes through, e.g. the caster's own */
     uint32_t ignore_count;
     int skip_sensors;           /* 1: triggers do not stop the ray */
+    int skip_dynamic;           /* 1: neither does what physics pushes about */
 } dai_ray_filter;
 
 /* What a body is, as far as standing on it or riding with it is concerned. */

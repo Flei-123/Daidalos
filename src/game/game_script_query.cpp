@@ -10,8 +10,9 @@
 namespace daigame {
 namespace {
 
-// values: from xyz, direction xyz, max distance, skip sensors, then ignored nodes.
+// values: from xyz, direction xyz, max distance, what to skip, then ignored nodes.
 const int FIRST_IGNORED = 8;
+enum { SKIP_SENSORS = 1, SKIP_DYNAMIC = 2 };
 
 dai_vec3 vec3_at(const CallArgs &a, int first) {
     return dai_vec3{ (float)a.at(first), (float)a.at(first + 1), (float)a.at(first + 2) };
@@ -22,7 +23,8 @@ void raycast(const CallArgs &a, std::vector<double> *out) {
     const State &g = state();
     std::vector<dai_body> ignored;
     for (int i = FIRST_IGNORED; i < a.count; ++i) bodies_under((dai_node)(uint32_t)a.at(i), &ignored);
-    const dai_ray_filter filter{ ignored.data(), (uint32_t)ignored.size(), a.at(7) != 0 };
+    const int skip = (int)a.at(7);
+    const dai_ray_filter filter{ ignored.data(), (uint32_t)ignored.size(), skip & SKIP_SENSORS, skip & SKIP_DYNAMIC };
     dai_ray_hit hit{};
     if (!dai_raycast_filtered(g.world, vec3_at(a, 0), vec3_at(a, 3), (float)a.at(6), &filter, &hit)) return;
     // The terrain's collision body belongs to no entity; its node is the land's.

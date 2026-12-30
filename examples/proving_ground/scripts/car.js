@@ -7,6 +7,7 @@ var MENU = { title: "@ground.title", start: "scenes/ground.daidalos", languages:
 var STOPS = ["start", "asphalt", "wet", "gravel", "grass", "sand", "snow", "ice", "table", "gap", "loop", "pipe", "tube", "rollers", "spine", "box", "quarter", "stairs", "bank",
              "slalom", "circle", "washboard", "twist", "logs", "slope", "hills", "crash"];
 var MIDDLE = 0.6, FALLEN = -5;          // metres
+var STEEP = 0.85;                       // upward part of the car's own up: from here the camera turns over with it
 var CAMERAS = ["chase", "hood", "far"];
 var OPTIONS = { drive: ["rear", "front", "all"], abs: ["off", "on"], traction: ["off", "on"], grip: [1.3, 1.0, 0.7, 1.8],
                 springs: ["normal", "soft", "hard"] };
@@ -63,9 +64,9 @@ function keys() {
     });
 }
 
-function moveCamera(speed) {
+function moveCamera(speed, standing) {
     var camera = scene.find("Camera"), ahead = kit.facing(self), upright = measure.up(self)[1];
-    if (upright > 0.35) heading = Math.atan2(-ahead[0], -ahead[2]);      // in the loop it keeps looking the way in
+    if (upright > 0.35) heading = Math.atan2(-ahead[0], -ahead[2]);      // on its roof or its tail a car has none
     camera.camera.fov = 60 + 14 * kit.clamp(speed / 45, 0, 1);
     if (CAMERAS[view] === "hood") {
         var at = measure.toWorld(self, [0, 0.72, -0.35]), turn = node.getRot(self);
@@ -74,7 +75,8 @@ function moveCamera(speed) {
         return;
     }
     var far = CAMERAS[view] === "far";
-    kit.follow(camera, self, { yaw: heading, distance: far ? 15 : 6, height: far ? 7 : 2.1, smooth: far ? 0.3 : 0.09, aim: 0.6 });
+    kit.follow(camera, self, { yaw: heading, distance: far ? 15 : 6, height: far ? 7 : 2.1, smooth: far ? 0.3 : 0.09, aim: 0.6,
+                               lean: !far && standing && upright < STEEP, turn: standing ? 0.15 : 0.5, clear: 0.35 });
 }
 
 function tuningRows() {
@@ -91,7 +93,7 @@ function frame() {
     keys();
     var drive = kit.drive(self, { marks: "signs/tire.daimat", engine: "engine", skid: "skid" });
     if (kit.point(self)[1] < FALLEN) goToStop(stop);
-    moveCamera(Math.abs(drive.speed));
+    moveCamera(Math.abs(drive.speed), drive.wheels.every(function (w) { return w.contact; }));
     var seen = measure.tick(self, drive, choice("grip"));
     gauges.draw({ speed: drive.speed, rpm: self.vehicle.rpm, gear: self.vehicle.gear, wheels: seen.wheels, ground: "@surface." + seen.surface,
                   g: seen.g, limit: choice("grip") * seen.grip, sliding: seen.sliding, note: seen.note, tuning: tuningRows(), help: help });

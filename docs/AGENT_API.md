@@ -429,10 +429,18 @@ Creates a new, empty project directory.
 
 ## project.info
 
-Name, start scene and size of a project.
+Name, title, start scene and size of a project.
 
 - `project` (string): project directory (default: DAI_PROJECT)
 - `scene` (string): scene relative to the project
+
+## project.set
+
+What the finished game is called and which scene it starts with.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `title` (string): name in the window's title and of the folder for saves
+- `scene` (string): scene the game starts with, relative to the project
 
 ## render.sheet
 

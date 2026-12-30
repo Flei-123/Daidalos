@@ -339,9 +339,15 @@ action daidalos.project_create write "Creates a new, empty project directory."
   arg path string required "directory to create; its last part is the name"
   returns text string "The command's JSON answer"
 
-action daidalos.project_info read "Name, start scene and size of a project."
+action daidalos.project_info read "Name, title, start scene and size of a project."
   arg project string optional "project directory (default: DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
+  returns text string "The command's JSON answer"
+
+action daidalos.project_set write "What the finished game is called and which scene it starts with."
+  arg project string optional "project directory (default: DAI_PROJECT)"
+  arg title string optional "name in the window's title and of the folder for saves"
+  arg scene string optional "scene the game starts with, relative to the project"
   returns text string "The command's JSON answer"
 
 action daidalos.render_sheet write "Several moments of one run in a single contact sheet (480x270 per picture)."

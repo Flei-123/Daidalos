@@ -49,6 +49,10 @@ class ProjectBuilder:
             os.remove(before)
         self.order("scene.create", project=project, scene=scene)
 
+    def starts_here(self, title):
+        """The exported game carries this title and begins with this scene."""
+        self.order("project.set", project=self.project, scene=self.scene, title=title)
+
     def order(self, command, **args):
         self.place()
         return self.send(command, args)

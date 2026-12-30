@@ -300,24 +300,31 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
-def project_settings(project):
-    """Without the title."""
-    path = os.path.join(project, "settings", "project.txt")
-    if not os.path.exists(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return "daidalos-project-settings 1\n"
-    with open(path) as f:
-        return "".join(line for line in f if not line.startswith("app-name"))
+def start_scene(dai, out_dir):
+    """A game never leaves with an empty scene to start with, and starts with the one it was told."""
+    path, game = os.path.join(out_dir, "starts"), os.path.join(out_dir, "starts_game")
+    dai.ok("project.create", path=path)
+    dai.ok("scene.create", project=path, scene="scenes/first.daidalos")
+    dai.ok("scene.add", project=path, scene="scenes/first.daidalos", name="Floor", size=[4, 1, 4])
+    refused = dai.raw("export", project=path, out=game).get("error") or {}
+    check(refused.get("code") == "E_SCENE" and "project.set" in refused["message"], "an empty start says what to do: %s" % refused)
+    dai.error("E_SCENE", "project.set", project=path, scene="scenes/nowhere.daidalos")
+    dai.error("E_BAD_PARAM", "project.set", project=path, title="")
+    dai.ok("project.set", project=path, scene="scenes/first.daidalos", title="First Steps")
+    info = dai.ok("project.info", project=path)
+    check((info["title"], info["start_scene"], info["nodes"]) == ("First Steps", "scenes/first.daidalos", 1), "told: %s" % info)
+    check(dai.ok("export", project=path, out=game)["start_scene"] == "scenes/first.daidalos", "export names the start")
+    run = subprocess.run([game, "--headless", "2"], capture_output=True, text=True, timeout=120, cwd=out_dir)
+    check("scene 'scenes/first.daidalos': 1 nodes" in run.stdout and "First Steps" in run.stdout,
+          "the game starts there: %s" % run.stdout[-400:])
 
 
 def saves_of_two_games(dai, project, out_dir):
     """Exports lying side by side each keep their saves in a folder of their own."""
     folder = os.path.join(out_dir, "downloads")
     os.makedirs(folder)
-    settings = project_settings(project)
     for title in ("First Game", "Second"):
-        with open(os.path.join(project, "settings", "project.txt"), "w") as f:
-            f.write(settings.rstrip("\n") + "\napp-name %s\n" % title)
+        dai.ok("project.set", project=project, title=title)
         game = os.path.join(folder, title)
         dai.ok("export", project=project, out=game)
         run = subprocess.run([game, "--headless", "2"], capture_output=True, text=True, timeout=120, cwd=out_dir)
@@ -435,6 +442,7 @@ def main():
         project_checks(dai, project)
         ship(dai, project, tmp)
         saves_of_two_games(dai, project, tmp)
+        start_scene(dai, tmp)
         model_checks(dai, check, tmp, png_samples, mean_colour)
         people_checks(dai, check, tmp, png_samples)
         textures(dai, tmp)

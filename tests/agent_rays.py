@@ -31,6 +31,8 @@ def rays(dai, check):
     past = value(dai, "physics.raycast([0, 0.5, 5.5], [0, 0, -1], 20, "
                       "{ignore: scene.find('Crate')}).node.name")
     check(past == "Door", "an ignored node is passed through: %s" % past)
+    fixed = value(dai, "physics.raycast([0, 0.5, 5.5], [0, 0, -1], 20, {fixed: true}).node.name")
+    check(fixed == "Door", "a ray for fixed things passes the crate: %s" % fixed)
     check(value(dai, "physics.raycast([0, 5, 5], [0, 1, 0], 20)") is None, "a ray into the sky hits nothing")
 
 

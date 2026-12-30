@@ -5,15 +5,10 @@ var measure = (function () {
     var GRIP = { asphalt: 1, wet: 0.65, gravel: 0.65, grass: 0.5, sand: 0.5, snow: 0.25, ice: 0.12 };
     var last = null, g = [0, 0], braking = null, sprint = null, flight = null, note = null;
 
-    function turned(q, v) {
-        var x = q[0], y = q[1], z = q[2], w = q[3];
-        var tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]);
-        return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx];
-    }
     function now() { return Date.now() / 1000; }
-    function up(n) { return turned(node.getRot(+n), [0, 1, 0]); }
+    function up(n) { return kit.rotated(node.getRot(+n), [0, 1, 0]); }
     function toWorld(n, v) {
-        var p = kit.point(n), o = turned(node.getRot(+n), v);
+        var p = kit.point(n), o = kit.rotated(node.getRot(+n), v);
         return [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
     }
     function apart(a, b) { return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[2] - b[2]) * (a[2] - b[2])); }
@@ -34,7 +29,7 @@ var measure = (function () {
 
     // Sideways and lengthways, as the driver is pushed.
     function forces(n) {
-        var v = n.velocity, q = node.getRot(+n), right = turned(q, [1, 0, 0]), ahead = turned(q, [0, 0, -1]);
+        var v = n.velocity, q = node.getRot(+n), right = kit.rotated(q, [1, 0, 0]), ahead = kit.rotated(q, [0, 0, -1]);
         if (last) {
             var a = [0, 1, 2].map(function (i) { return (v[i] - last[i]) / state.dt / G; });
             var along = function (axis) { return kit.clamp(a[0] * axis[0] + a[1] * axis[1] + a[2] * axis[2], -3, 3); };

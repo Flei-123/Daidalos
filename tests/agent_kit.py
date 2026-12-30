@@ -82,6 +82,31 @@ def turning(dai, check, project):
     check(abs(muzzle[2] - wolf[2] - 0.7) < 0.05, "kit.turn without a pitch turns round what hangs below: %s" % muzzle)
 
 
+LEAN_JS = """function frame() {
+    kit.follow(self, scene.find("Rider"), {distance: 6, height: 2, smooth: 0, clear: input.key("c") ? 0.3 : 0,
+                                           lean: input.key("l") > 0, turn: 0.1});
+}"""
+
+
+def camera_in_a_loop(dai, check, out_dir):
+    project = os.path.join(out_dir, "Loop")
+    dai.ok("project.create", path=project)
+    dai.ok("scene.add", project=project, name="Rider", position=[0, 10, 0], size=[1, 1, 2], rotation=[180, 180, 0],
+           props={"rigidbody.enabled": False})
+    dai.ok("scene.add", project=project, name="Wall", position=[0, 10, 3], size=[20, 20, 0.2], motion="static")
+    dai.ok("scene.add", project=project, name="Eye", kind="camera", position=[0, 12, 6])
+    dai.ok("script.write", project=project, path="eye.js", source=LEAN_JS, attach="Eye")
+    dai.ok("sim.start", project=project)
+    upper = "kit.rotated(node.getRot(scene.find('Eye')), [0, 1, 0])[1]"
+    for keys, height, side, up in (([], 12, 6, 1), (["l"], 8, 6, -1), ([], 12, 6, 1)):
+        dai.ok("sim.step", ticks=120, hold=keys)
+        eye, top = where(dai, "Eye"), dai.ok("script.eval", code=upper)["value"]
+        check(abs(eye[1] - height) < 0.05 and abs(abs(eye[2]) - side) < 0.05 and float(top) * up > 0.9,
+              "kit.follow lean %s: %s, up %s" % (keys, eye, top))
+    dai.ok("sim.step", ticks=2, hold=["c"])
+    check(1.5 < where(dai, "Eye")[2] < 2.8, "kit.follow clear stays in front of the wall: %s" % where(dai, "Eye"))
+
+
 def feel_picture(dai, check, project, out_dir):
     pictures = []
     for switch in ("on", "off"):
@@ -107,4 +132,5 @@ def kit_checks(dai, check, out_dir):
     chase_and_hit(dai, check, project)
     turning(dai, check, project)
     feel_picture(dai, check, project, out_dir)
+    camera_in_a_loop(dai, check, out_dir)
     dai.ok("sim.stop")

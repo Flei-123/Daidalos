@@ -143,6 +143,9 @@ project's own settings, so the shipped game simulates what the editor simulated.
 Two people who disagree about the tick rate are not playing the same game, and
 that has to survive the export or the setting was decoration.
 
+`project.set title="My Game" scene=scenes/first.daidalos` sets the first two. `export` refuses a
+game whose start scene is empty and names title and scene in its answer.
+
 ## The virtual file system
 
 `include/dai_vfs.h`. One read path with two backings:

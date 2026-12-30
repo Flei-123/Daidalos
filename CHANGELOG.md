@@ -11,6 +11,9 @@ notes (`tools/release/package.py`).
   `examples/proving_ground` is a track to try it all on.
 - Scenes with a thousand nodes tick four times as fast, stacks fall asleep, and `scene.add_many` adds
   a list of nodes with one save.
+- `kit.follow` keeps the camera in front of walls (`clear`) and turns it over with a car in a loop (`lean`).
+- `project.set` names the finished game and the scene it starts with; `export` refuses a game whose
+  start scene is empty (`docs/EXPORT.md`).
 - A motion library of 232 clips for every two legged figure, found by German or English words,
   new ones from a sentence, `model.rig` for models without a skeleton, mouth shapes from speech
   (`docs/MOTION.md`).

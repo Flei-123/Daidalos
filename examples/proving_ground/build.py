@@ -172,6 +172,7 @@ def build():
     cars.add(g, "Car", [0, 0, 70])
     g.add("Camera", kind="camera", position=[0, 3, 78], look_at=[0, 1, 70], tag="MainCamera", props={"camera.fov": 62})
     g.behave("Car", "car.js", parts=("gauges.js", "measure.js"))
+    g.starts_here("Proving Ground")
     g.stop()
 
 
