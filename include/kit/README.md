@@ -4,6 +4,7 @@ Ready made JavaScript parts (`kit.*`) for behaviours: movement, first person, ca
 usable things and inventory, hiding places and rides, tunes, captions, goals and checkpoints, clips, menus
 (lists in `menu.inl`, a game's title and pause in `game_menu.inl`, choices in `settings.inl`).
 
+- `net.inl`: co-op rooms joined by a lobby code (docs/NETWORK.md).
 - `cutscene.inl`: a film file played in the running game (docs/FILM.md).
 - `swim.inl`: swimming, diving and breath, called by `kit.stride` (docs/DIVING.md).
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).

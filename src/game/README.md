@@ -27,6 +27,8 @@ so both behave the same.
   input, `cutscene_calls.cpp` is `kit.cutscene`. Test: `tests/agent_cutscene.py`.
 - `sea/` waves, storm, lightning and spray (docs/SEA.md).
   `slime/` thick masses in pipes and on walls (docs/SLIME.md).
+- `game_net.cpp` the `net.*` calls of `kit.net`, co-op rooms over `src/net/`
+  (docs/NETWORK.md, test: `tests/agent_coop.py`).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
   calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes

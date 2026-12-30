@@ -343,6 +343,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_m
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
+J $CXX $FLAGS $ARCH -Isrc tests/test_net.cpp src/net/*.cpp -o build/test_net
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_secondary.cpp src/figure/{rig,spring,inertial,lean}.cpp -o build/test_secondary
 

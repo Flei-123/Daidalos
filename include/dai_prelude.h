@@ -401,6 +401,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "script/sea.inl"
 // The kit parts, core first.
 #include "kit/core.inl"
+#include "kit/net.inl"
 #include "kit/held.inl"
 #include "kit/ui.inl"
 #include "kit/motion.inl"
