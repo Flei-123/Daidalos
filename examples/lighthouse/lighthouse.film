@@ -4,7 +4,7 @@ tempo 66 4
 scene scenes/coast.daidalos
 effects quality=high light_shafts=on fstop=11 bloom_strength=0.6
 style default lang=de
-music music/lighthouse.wav fade_in=1.0 fade_out=2.5 duck=0.5
+music music/lighthouse.wav fade_in=1.0 fade_out=2.5 duck=0.35
 sound sea 0 9.5 19 27 volume=0.5
 sound wind 1 12 23 volume=0.35
 
