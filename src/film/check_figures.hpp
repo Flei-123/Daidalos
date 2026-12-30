@@ -10,7 +10,9 @@
 
 namespace daifilm {
 
-bool judge_figures(const Film &film, const Shot &shot, Stage &stage, Report &report, std::string *error);
+// Where the foot joints were in every picture, for a measure of one's own.
+bool judge_figures(const Film &film, const Shot &shot, Stage &stage, Report &report, std::vector<FootTrack> *feet,
+                   std::string *error);
 
 }  // namespace daifilm
 

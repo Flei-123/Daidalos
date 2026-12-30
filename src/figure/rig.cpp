@@ -45,9 +45,15 @@ void Pose::set_rotation(int n, dai_quat q) {
 
 Placed placed(const Skeleton &s, const Pose &pose, int node) {
     const int parent = s.parents[node];
-    if (parent < 0) return { pose.position(node), pose.rotation(node) };
+    if (parent < 0) return { pose.position(node), pose.rotation(node), pose.trs[(size_t)node * 10 + 7] };
     const Placed up = placed(s, pose, parent);
-    return { add(up.position, rotate(up.rotation, pose.position(node))), qmul(up.rotation, pose.rotation(node)) };
+    return { add(up.position, rotate(up.rotation, scaled(pose.position(node), up.scale))),
+             qmul(up.rotation, pose.rotation(node)), up.scale * pose.trs[(size_t)node * 10 + 7] };
+}
+
+void turn_end(const Skeleton &s, Pose *pose, int end, dai_quat wanted) {
+    const dai_quat parent = placed(s, *pose, s.parents[(size_t)end]).rotation;
+    pose->set_rotation(end, daimath::qmul(daimath::conjugate(parent), wanted));
 }
 
 void reach(const Skeleton &s, Pose *pose, int root, int mid, int end, dai_vec3 target, dai_vec3 bend) {

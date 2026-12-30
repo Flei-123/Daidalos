@@ -54,6 +54,7 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     pose.seconds = seconds;
     pose.mix = ClipMix();
     pose.timed = false;
+    pose.paced = false;
     return true;
 }
 
@@ -85,8 +86,13 @@ void keep_clip_time(dai_node node) {
     if (posed != state().poses.end()) posed->second.timed = true;
 }
 
+void keep_clip_pace(dai_node node) {
+    const auto posed = state().poses.find(node);
+    if (posed != state().poses.end()) posed->second.paced = true;
+}
+
 float clip_travel(dai_node node, const std::string &clip) {
-    const dai_model *model = node_model(node);
+    dai_model *model = node_model(node);
     return model ? travel_speed(model, clip_of(model, clip)) : 0;
 }
 
@@ -164,7 +170,7 @@ void moved_pose(Posing *p, std::vector<float> *trs) {
             p->stand = { frame.position, frame.rotation, p->stand.scale };
         }
     }
-    else if (p->node && walk_pose(p->node, p->model, p->clip, &p->seconds, &p->mix, p->moment, trs)) return;
+    else if (p->node && walk_pose(p->node, p->model, p->clip, p->stand, &p->seconds, &p->mix, p->moment, trs)) return;
     if (trs->empty() && p->mix.needed()) mixed_sample(p->model, p->clip, p->seconds, p->mix, trs);
 }
 

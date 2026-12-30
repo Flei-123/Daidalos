@@ -19,6 +19,7 @@ from agent_decals import decal_checks
 from agent_enemy import enemy_checks
 from agent_figures import figure_checks
 from agent_film import film_checks
+from agent_noslide import noslide_checks
 from agent_fire import fire_checks
 from agent_first_person import first_person_checks
 from agent_gamepad import gamepad_checks
@@ -475,6 +476,7 @@ def main():
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)
         film_checks(dai, check, tmp, png_samples)
+        noslide_checks(dai, check, os.path.join(tmp, "noslide"))
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)
         sound_event_checks(dai, check, tmp)

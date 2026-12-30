@@ -5,6 +5,10 @@ the closing step of a stop (`tests/test_stride.cpp`), `gait.*` where feet (or a 
 stand and swing, `rig.*` two-bone reach, look-at and an upper body layer on a
 sampled pose. No engine state.
 
+`stride.*` walks by distance and closes a step, `gait_measure.*` reads contacts and travel
+from sampled feet, `foot_lock.*` keeps a planted foot where it came down. Test:
+`tests/test_stride.cpp`.
+
 Called by `src/game/figure/` (`kit.figure`, docs/FIGURES.md). Test:
 `tests/test_figure.cpp`.
 
