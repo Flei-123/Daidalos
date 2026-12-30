@@ -8,6 +8,8 @@
 //   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
 //   6. optional post chain
 //
+// While the world stands still, 5 and 6 alone make the next one (rhi_vulkan_kept.cpp).
+//
 // The call returns once the GPU has the work, not when it is done
 // (rhi_vulkan_frames.hpp). Reading the picture back waits for it.
 
@@ -16,6 +18,7 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_glass.hpp"
+#include "rhi_vulkan_kept.hpp"
 #include "rhi_vulkan_lamp_grid.hpp"
 #include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
@@ -184,6 +187,7 @@ void record_developing(dai_renderer *r, const Image &scene, bool gathered) {
     vk_effects_finish(r);
     const SourceState state = !smoothed ? SourceState::Linear
                             : r->scene_effects->averaged ? SourceState::Averaged : SourceState::ToneMapped;
+    vk_kept_choose(r, lit, smoothed, state);
     vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, state);
     vk_timing_mark(r, "output");
 }
@@ -199,19 +203,6 @@ bool record_picture(dai_renderer *r, const MovingThings &moving) {
     if (scene) record_developing(r, *scene, gathered);
     else vk_effects_finish(r);
     return scene != nullptr;
-}
-
-// The look, if there is one, comes after the UI. Whatever image the frame ends
-// in waits to be copied or shown: vk_present_image().
-void record_finish(dai_renderer *r) {
-    if (vk_post_record(r) != r->color_rt.image) {
-        vk_timing_mark(r, "post");
-        return;
-    }
-    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
-               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
 uint32_t triangles_of(const dai_renderer *r, const std::vector<DrawRange> &ranges) {
@@ -236,6 +227,19 @@ static void upload_lamps(dai_renderer *r, const GpuBuffer &to) {
     vk_lamp_grid_fill(r->lights.data(), r->light_count, &grid);
     vk_upload(r, to, 0, &grid, sizeof(grid));
     vk_upload(r, to, sizeof(grid), r->lights.data(), r->light_count * sizeof(GpuLight));
+}
+
+// The look, if there is one, comes after the UI. Whatever image the frame ends
+// in waits to be copied or shown: vk_present_image().
+void vk_finish_record(dai_renderer *r) {
+    if (vk_post_record(r) != r->color_rt.image) {
+        vk_timing_mark(r, "post");
+        return;
+    }
+    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
+               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
 bool vk_picture_aside(const dai_renderer *r) { return r->side_view || vk_reflection_probes_capturing(r); }
@@ -352,7 +356,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_timing_mark(r, "scene");
     bool developed = false;
     if (r->side_view) vk_side_view_record(r);
-    else if ((developed = record_picture(r, draws.moving))) record_finish(r);
+    else if ((developed = record_picture(r, draws.moving))) vk_finish_record(r);
     if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(

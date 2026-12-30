@@ -1031,6 +1031,10 @@ DAI_API int         dai_render_lost(dai_renderer *r);
 /* While the world stands still (a pause): light bounced live keeps what it has.
  * New rays could only add their noise, which a still picture shows as flicker. */
 DAI_API void        dai_render_hold_light(dai_renderer *r, int hold);
+/* The world of the last frame again, not drawn a second time, under what
+ * dai_render_ui() was handed since. Only after a frame drawn while the light was
+ * held; else, and after a resize, DAI_ERR_STATE: draw a whole one. */
+DAI_API dai_result  dai_render_kept_frame(dai_renderer *r);
 
 #ifdef __cplusplus
 }

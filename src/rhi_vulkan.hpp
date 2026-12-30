@@ -604,6 +604,10 @@ struct dai_renderer {
     bool lost = false;              // the device, for good: rhi_vulkan_lost.cpp
     PFN_vkCmdSetCheckpointNV set_checkpoint = nullptr;      // only with DAI_GPU_TRACE
     bool light_held = false;    // dai_render_hold_light
+    // The world of a frame drawn while it is held, before the overlays (rhi_vulkan_kept.cpp).
+    Image kept;                                 // own copy, where edge smoothing leaves none
+    VkImageView kept_view = VK_NULL_HANDLE;     // what to show again, null = nothing
+    bool kept_sharpens = false;
     double last_ms = 0.0;
     uint32_t last_draws = 0;
     bool have_frame = false;

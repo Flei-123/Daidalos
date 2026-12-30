@@ -47,6 +47,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_water.cpp`, `_reflection.cpp` | water surface; mirrored pass at high quality |
 | `rhi_vulkan_sea.cpp`, `_storm.cpp`, `sea/` | waves that move that surface; wind in the rain, lightning, places waves have wetted (docs/SEA.md) |
 | `rhi_vulkan_output.cpp` | the one tone mapping pass, lines, UI |
+| `rhi_vulkan_kept.cpp` | the world of a paused game kept as a picture, new overlays on it |
 | `rhi_vulkan_post.cpp` | post effects on the finished picture |
 | `rhi_vulkan_mesh.cpp`, `_texture.cpp`, `_state.cpp` | host facing resources and settings |
 | `rhi_vulkan_targets.cpp`, `_resources.cpp` | render targets, buffers, barriers |

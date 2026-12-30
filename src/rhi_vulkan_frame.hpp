@@ -110,6 +110,9 @@ bool vk_picture_aside(const dai_renderer *r);
 // What the host has set since the last frame, into the slot of this one.
 bool vk_upload_host_state(dai_renderer *r);
 
+// The last commands of a frame: the look, and the picture ready to be shown or read back.
+void vk_finish_record(dai_renderer *r);
+
 // Viewport and scissor of a world view. false = this view draws nothing.
 bool vk_set_view_rect(dai_renderer *r, int view);
 int  vk_view_count(const dai_renderer *r);

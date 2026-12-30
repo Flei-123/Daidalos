@@ -1,5 +1,6 @@
 // Renderer setup and one frame of the game view.
 #include "game_state.hpp"
+#include "still_picture.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -103,6 +104,7 @@ void pass_over(const Camera &camera, float alpha) {
 bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
+    if (with_hud && !still && draw_over_still(camera)) return true;
     alpha = shown_part(alpha);
     dress_scene(alpha);
     auto mark = std::chrono::high_resolution_clock::now();
