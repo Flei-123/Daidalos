@@ -127,13 +127,16 @@ scene scenes/main.daidalos
 title My Game
 width 1280
 height 720
-fullscreen 0
+fullscreen 1
 msaa 4
 tick_hz 60
 max_bodies 4096
 physics 0
 gravity 0 -9.81 0
 ```
+
+`fullscreen 1` fills the screen without a border, `0` opens a window of `width` x
+`height` (`dai_pack --windowed`). What the player chooses in the menu comes after it.
 
 `scene`, `title`, `tick_hz`, `max_bodies`, `physics` and `gravity` come from the
 project's own settings, so the shipped game simulates what the editor simulated.

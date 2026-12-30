@@ -28,6 +28,7 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -236,6 +237,9 @@ void show_loading(float share, float seconds) {
     dai_window_present(loading_window);
 }
 
+// The still picture behind a menu would come a thousand times a second and heat the card for nothing.
+constexpr std::chrono::microseconds MENU_FRAME(1000000 / 120);
+
 void run_window(dai_window *win) {
     dai_renderer *r = daigame::renderer();
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
@@ -267,6 +271,7 @@ void run_window(dai_window *win) {
         daigame::render_frame(daigame::game_camera(), alpha, true);
         if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
+        if (daigame::shows_still()) std::this_thread::sleep_until(now + MENU_FRAME);
         if (profile)
             report_profile(&profiled, std::chrono::duration<double, std::milli>(
                                std::chrono::high_resolution_clock::now() - now).count(), &worst);
@@ -305,6 +310,7 @@ int run(const Arguments &args, const char *self) {
         win = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width,
                               (uint32_t)boot.height, err, sizeof(err));
         if (!win) { log("window failed: %s", err); return 1; }
+        if (boot.fullscreen) dai_window_fullscreen(win, 1);
         // Null in --headless: a game running with nobody at the controls.
         daigame::attach_window(win);
     }

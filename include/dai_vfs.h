@@ -166,7 +166,7 @@ typedef struct dai_boot_config {
     char  scene[DAI_VFS_PATH_MAX];  /* archive path of the startup scene    */
     char  title[128];               /* window title                         */
     int   width, height;
-    int   fullscreen;               /* 1 = borderless full screen by default */
+    int   fullscreen;               /* 1 (the default) = borderless full screen */
     int   msaa;                     /* samples, 1 = off                     */
     int   tick_hz;
     int   max_bodies;
