@@ -1,0 +1,19 @@
+# 66 bpm, 36 beats = 33 s: a slow swell, a high line that opens towards the end.
+title   Lighthouses
+tempo   66
+key     Dm
+seed    11
+humanize 10 0.1
+master  lufs=-24 reverb=3.8 predelay=30
+
+inst cb   = basses vol=-7 send=0.35
+inst vc   = cellos vol=-8 send=0.45
+inst vla  = violas vol=-12 send=0.55
+inst high = violins vol=-15 send=0.6 width=1.4
+
+section sea 9 chords="Dm Dm Bb Bb F F C Dm Dm"
+ dyn p<mf
+ cb:   d2:8 bb1:8 f2:8 c2:4 d2:8
+ vc:   a2:8 f3:8 c3:8 e3:4 a2:8
+ vla:  r:4 [d3 f3]:4 [d3 f3]:8 [a3 c4]:8 [g3 c4]:4 [f3 a3]:8
+ high: r:16 a4:4 c5:4 g4:4 a4:8
