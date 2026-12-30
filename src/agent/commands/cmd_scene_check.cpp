@@ -9,8 +9,8 @@
 #include "game.hpp"
 
 #include <cmath>
+#include <filesystem>
 #include <map>
-#include <sys/stat.h>
 
 namespace daiagent {
 namespace {
@@ -64,7 +64,8 @@ Result scene_check(const Args &args) {
     if (!daicheck::apply_exceptions(session().ref.project, &findings, &allowed, &error))
         return Result::fail(code::BAD_PARAM, error);
     if (args.has("pictures")) {
-        mkdir(args.str("pictures").c_str(), 0755);
+        std::error_code ignored;  // photograph() reports a folder it cannot write to
+        std::filesystem::create_directories(args.str("pictures"), ignored);
         if (!daicheck::photograph(world, &findings, args.str("pictures"), args.integer("most", DEFAULT_PICTURES), &error))
             return Result::fail(code::RENDER, error);
     }
