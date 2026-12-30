@@ -21,6 +21,7 @@ test_float
 test_figure
 test_secondary
 test_power
+test_net
 test_editor
 test_editor_live
 test_doc

@@ -54,6 +54,7 @@ from agent_texts import text_checks
 from agent_ui import ui_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
+from agent_coop import coop_checks
 from agent_vehicle import vehicle_checks
 from agent_voice import voice_checks
 from agent_warm import warm_checks
@@ -461,6 +462,9 @@ def main():
         enemy_checks(dai, check, tmp)
         figure_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
+        guest = Dai()
+        coop_checks(dai, guest, check, tmp)
+        guest.close()
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)

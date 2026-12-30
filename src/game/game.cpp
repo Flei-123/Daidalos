@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "game_net.hpp"
 #include "secondary.hpp"
 #include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
@@ -251,6 +252,7 @@ void begin_play() {
 void stop() {
     State &g = state();
     if (!g.world && !g.renderer) return;
+    close_net();
     unload_run();
     close_renderer();
     reset_seam_caches();
@@ -282,6 +284,7 @@ float advance(double dt) {
 void step() {
     State &g = state();
     apply_due_inputs();
+    const NetTick net;
     auto mark = std::chrono::high_resolution_clock::now();
     update_audio(tick_seconds());       // also during a hit stop: music goes on
     g.times.audio += since_ms(&mark);
