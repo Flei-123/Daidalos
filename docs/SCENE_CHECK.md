@@ -16,7 +16,7 @@ figures, then reports findings worst first: `kind`, `node`, `other`, `at`, `size
 | `shared_plane` | faces of two nodes in one plane (within 1 mm), looking the same way: they flicker |
 | `no_collision` | something a player can walk into has nothing to bump into |
 | `hitbox_size` | the body is far larger or smaller than what is seen |
-| `bare_end` | a tube ends in a wall without a flange, bracket or bend |
+| `bare_end` | a rail or round tube of one node runs into (or stops flat at) a wall of another, without a flange, bracket or bend |
 
 Not judged: things attached on purpose (bolts, legs in a top), a seat that gives,
 a hand on an armrest, terrain and land. A figure's pose is the one after `ticks`,
