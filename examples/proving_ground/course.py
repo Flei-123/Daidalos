@@ -140,8 +140,8 @@ def tube(place, radius=5.0, length=45.0, sides=24):
 
 
 def teardrop(wide, tight, steps):
-    """Once around, as (ahead, height, climb in degrees, way): wide where a car comes in fast, tight at the top,
-    so that it is pressed down with two or three g and not with six."""
+    """Once around, as (ahead, height, climb in degrees, way): wide where a car comes in fast, tight at the top, so
+    that it is pressed down all the way round and not crushed at the foot."""
     points, ahead, height, way, turned = [], 0.0, 0.0, 0.0, 0.0
     fine = 40
     for i in range(steps * fine):
@@ -159,9 +159,10 @@ def teardrop(wide, tight, steps):
 
 
 RAIL, RAIL_FREE = 0.6, 5          # metres high; planks without one at either end
+SLICK = {"rigidbody.friction": 0.05}
 
 
-def loop(builder, name, x, z, wide=17.0, tight=6.5, width=6.0, steps=60):
+def loop(builder, name, x, z, wide=17.0, tight=6.5, width=6.0, steps=96):
     """The way out lies beside the way in. The loop stands a little askew, so that whoever does not steer gets around;
     smooth rails keep a car on it that slides."""
     points, whole = teardrop(wide, tight, steps)
@@ -178,10 +179,11 @@ def loop(builder, name, x, z, wide=17.0, tight=6.5, width=6.0, steps=60):
             place.add(place.at(ahead - math.sin(slope) * above, height + math.cos(slope) * above, side + aside),
                       [*size, length], material, (climb, 0, 0), **more)
 
-        part(-SLAB / 2, 0, (width, SLAB), "loop_a" if i % 2 else "loop_b")
+        # a car that lands on its roof or its belly slides down instead of sticking
+        part(-SLAB / 2, 0, (width, SLAB), "loop_a" if i // 2 % 2 else "loop_b", props=SLICK)
         if RAIL_FREE <= i < steps - RAIL_FREE:
             for aside in (-width / 2 - 0.1, width / 2 + 0.1):
-                part(RAIL / 2 - SLAB / 2, aside, (0.2, RAIL + SLAB), "pipe", props={"rigidbody.friction": 0.05})
+                part(RAIL / 2 - SLAB / 2, aside, (0.2, RAIL + SLAB), "pipe", props=SLICK)
 
 
 def leaning(place, lean, width, turn, spot, piece, climb, material):

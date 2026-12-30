@@ -17,7 +17,7 @@ stop.snow      Snow
 stop.ice       Ice: brake early
 stop.table     Table top: land on the far side
 stop.gap       Gap: 60 to 80 km/h
-stop.loop      Loop: full throttle, at least 80 km/h
+stop.loop      Loop: 70 to 100 km/h
 stop.pipe      Half pipe: enter at an angle
 stop.tube      Full pipe: carry speed up the wall
 stop.rollers   Rollers: keep the rhythm

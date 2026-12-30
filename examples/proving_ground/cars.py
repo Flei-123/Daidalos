@@ -7,7 +7,8 @@ MIDDLE = 0.57                           # metres: height of the body's middle ab
 DENSITY = 300                           # gives about 1300 kg
 MODELS = ("coupe_body", "coupe_wheel")
 HULL = {"name": "coupe_hull", "materials": {"plain": {"color": [0.2, 0.2, 0.2]}}, "parts": [
-    {"name": "floor", "material": "plain", "shape": {"type": "box", "size": [1.6, 0.46, 4.2]}, "copies": [{"at": [0, -0.09, 0]}]},
+    {"name": "floor", "material": "plain", "shape": {"type": "box", "size": [1.6, 0.3, 2.5]}, "copies": [{"at": [0, -0.17, 0]}]},
+    {"name": "ends", "material": "plain", "shape": {"type": "box", "size": [1.6, 0.24, 4.2]}, "copies": [{"at": [0, 0.02, 0]}]},
     {"name": "cabin", "material": "plain", "shape": {"type": "box", "size": [1.16, 0.52, 1.7]}, "copies": [{"at": [0, 0.40, 0.25]}]}]}
 SKID = {"duration": 2.0, "loop": True, "tail": 0, "peak": -4, "layers": [
     {"source": "pink", "filter": "bandpass", "cutoff": 950, "q": 5, "voices": 2, "width": 0.4, "gain": 0},
@@ -17,7 +18,8 @@ SKID = {"duration": 2.0, "loop": True, "tail": 0, "peak": -4, "layers": [
 
 
 def hull(builder):
-    """What bumps: a low box and a narrow cabin, so that it can lie on its roof."""
+    """What bumps: a low floor between the wheels, nose and tail higher up so that they clear the foot of a ramp, and
+    a narrow cabin, so that it can lie on its roof."""
     recipe = os.path.join(builder.folder("models"), "coupe_hull.json")
     with open(recipe, "w") as f:
         json.dump(HULL, f, indent=1)
