@@ -30,7 +30,7 @@ void add_mirrored(Skeleton &out) {
     const size_t count = out.joints.size();
     for (size_t i = 0; i < count; ++i) {
         const Joint left = out.joints[i];
-        if (!has_suffix(left.name, "_l") || out.find(mirrored_name(left.name)) >= 0) continue;
+        if (!is_left(left.name) || out.find(mirrored_name(left.name)) >= 0) continue;
         Joint right = left;
         right.name = mirrored_name(left.name);
         right.pos.x = -left.pos.x;
@@ -50,8 +50,10 @@ int Skeleton::find(const std::string &name) const {
     return -1;
 }
 
+bool is_left(const std::string &name) { return has_suffix(name, "_l"); }
+
 std::string mirrored_name(const std::string &name) {
-    if (has_suffix(name, "_l")) return name.substr(0, name.size() - 1) + "r";
+    if (is_left(name)) return name.substr(0, name.size() - 1) + "r";
     if (has_suffix(name, "_r")) return name.substr(0, name.size() - 1) + "l";
     return name;
 }
