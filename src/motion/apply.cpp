@@ -12,7 +12,7 @@ namespace {
 daigltf::Animation animation_of(const std::string &name, const Retargeted &r, const std::vector<int> &gltf_node) {
     daigltf::Animation a;
     a.name = name;
-    a.extras = clip_extras(r.loop, r.speed_x, r.speed_z);
+    a.extras = clip_extras(r.loop, r.speed_x, r.speed_z, r.contacts);
     for (const NodeTrack &t : r.tracks) {
         daigltf::Channel c;
         c.node = gltf_node[t.node];

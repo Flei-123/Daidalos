@@ -8,7 +8,7 @@ namespace daigame {
 namespace {
 
 const char *const NAMES[] = { "metal", "wood", "stone", "earth", "snow" };
-const char *const KINDS[] = { "hit", "slide", "roll" };
+const char *const KINDS[] = { "hit", "slide", "roll", "step" };
 
 // First match wins, so the more telling words come first.
 const struct { const char *word; Matter matter; } WORDS[] = {

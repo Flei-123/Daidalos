@@ -18,6 +18,7 @@ R"JS(
     kit.push = function (n, x, y, z) { return !!call("pose.push", "", +n, x, y, z); };
 
     kit.clip = function (n, name, opts) {
+        var paced = opts && opts.speed !== undefined ? 1 : 0;
         var o = kit.options(opts, { once: false, speed: 1, fade: FADE, upper: "" });
         var all = playing[+n] || (playing[+n] = { now: null, before: null, upper: null, since: 0 });
         var step = state.dt * o.speed;
@@ -30,7 +31,7 @@ R"JS(
             all.now.at += step;
             all.since += state.dt;
         }
-        call("pose", name, +n, shown(all.now));
+        call("pose", name, +n, shown(all.now), paced);
         if (all.before && all.since < o.fade) call("pose.from", all.before.name, +n, all.before.left, all.since, o.fade);
         else all.before = null;
         if (!o.upper) all.upper = null;

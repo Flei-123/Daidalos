@@ -180,7 +180,7 @@ void add_clips(daigltf::Scene &scene, const std::vector<Clip> &clips, int node) 
     for (const Clip &clip : clips) {
         daigltf::Animation a;
         a.name = clip.name;
-        a.extras = daimotion::clip_extras(clip.loop, clip.speed_x, clip.speed_z);
+        a.extras = daimotion::clip_extras(clip.loop, clip.speed_x, clip.speed_z, clip.contacts);
         for (const Track &t : clip.tracks) {
             daigltf::Channel c;
             c.node = t.joint;

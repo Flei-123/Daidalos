@@ -8,7 +8,6 @@ bank assets/audio/bank.json
 music music/museum_night.wav volume=0.9 duck=0.45 fade_out=1
 
 sound clock 0 volume=0.7
-sound steps 0.3 volume=0.8
 sound scrape 9.6 volume=0.9
 
 shot hall 0 5 fade_in=1 warmup=2 subject=Guard

@@ -11,6 +11,7 @@ namespace daigame {
 namespace {
 
 const float DRAG_LOUDNESS = 0.6f;       // of a hit: sliding and rolling go on and on
+const float STEP_LOUDNESS = 0.7f;       // of its recording, whatever the strength
 
 const size_t MAX_HEARD = 4096;          // the film takes them every tick; a long game keeps the first
 
@@ -37,7 +38,8 @@ void sound_touches(const std::vector<Touch> &touches) {
         Heard h;
         h.tick = run_tick();
         h.event = std::string("touch_") + matter_name(t.matter) + "_" + touch_kind_name(t.kind);
-        h.volume = t.sound * (0.2f + 0.8f * t.strength) * (t.kind == TouchKind::HIT ? 1.0f : DRAG_LOUDNESS);
+        h.volume = t.sound * (t.kind == TouchKind::STEP ? STEP_LOUDNESS
+                              : (0.2f + 0.8f * t.strength) * (t.kind == TouchKind::HIT ? 1.0f : DRAG_LOUDNESS));
         h.pitch = pitch_of(t);
         h.point = t.point;
         sound_at(h);

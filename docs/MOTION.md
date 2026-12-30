@@ -31,6 +31,17 @@ fast the figure has to be moved for its feet to stay put.
 `quality` reports, in centimetres: `foot_slide_cm` (planted foot moving),
 `foot_below_floor_cm`, `loop_jump_cm` (twitch at the seam).
 
+A clip whose library entry is not a loop runs once and holds its last frame.
+
+## Walking
+
+The clip's extras carry `speed` and `contacts` (planted feet per frame). A node that
+plays such a clip is posed by the way it has really gone, in the game and in a film
+(`src/game/walk/`): planted feet stay put, standing still ends in a closing step
+into `idle`, and each foot that lands is heard (docs/TOUCH.md). A script that
+passes `speed` to `kit.clip`, or a film with `anim_speed`/`anim_time`, keeps its own
+pace. Models built before this have no `contacts`: build them again.
+
 ## Skeleton
 `hips > spine > chest > upper_chest > neck > head > jaw, eye_l`;
 `upper_chest > clavicle_l > shoulder_l > elbow_l > wrist_l > fingers`;

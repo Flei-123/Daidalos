@@ -4,6 +4,7 @@
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
 #include "dai_gltf_reach.hpp"
+#include <algorithm>
 
 // ---------------------------------------------------------------- model
 
@@ -39,9 +40,30 @@ struct Animation {
     float duration = 0.0f;
     std::vector<Channel> channels;
     std::vector<FaceTrack> faces;
+    bool  loops = true;                 // extras of a clip, see motion/clip_extras.hpp
+    float speed[2] = { 0, 0 };
+    std::vector<uint8_t> contacts;
 };
 
 static const float SMOOTHEST = 0.02f;   /* roughness, as in a .daimat */
+
+// A clip made to run once holds its last frame instead of starting over.
+static float time_in_clip(const Animation &a, float time) {
+    if (a.duration <= 0.0f) return 0.0f;
+    if (!a.loops) return std::min(std::max(time, 0.0f), a.duration);
+    const float t = fmodf(time, a.duration);
+    return t < 0.0f ? t + a.duration : t;
+}
+
+static void read_gait(const Value &animation, Animation *out) {
+    const Value *extras = animation.get("extras");
+    if (!extras) return;
+    if (const Value *loop = extras->get("loop")) out->loops = loop->boolean;
+    if (const Value *speed = extras->get("speed"))
+        for (size_t i = 0; i < 2 && i < speed->size(); ++i) out->speed[i] = (float)speed->at(i)->num(0);
+    const std::string contacts = extras->str_at("contacts", "");
+    for (char c : contacts) out->contacts.push_back((uint8_t)((c - '0') & 3));
+}
 
 // Glass comes as either of two: blended with an alpha below 1, or as light that
 // is transmitted.
@@ -420,6 +442,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             const Value *a = anims->at(i);
             Animation an;
             an.name = a->str_at("name", "");
+            read_gait(*a, &an);
             const Value *samplers = a->get("samplers");
             const Value *channels = a->get("channels");
             for (size_t c = 0; channels && c < channels->size(); ++c) {
@@ -662,6 +685,17 @@ uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find, void *u
 
 uint32_t dai_model_animation_count(const dai_model *m) { return m ? (uint32_t)m->anims.size() : 0; }
 
+int dai_model_animation_gait(const dai_model *m, uint32_t index, float speed[2], const uint8_t **contacts,
+                             uint32_t *frames) {
+    if (!m || index >= m->anims.size()) return 0;
+    const auto &animation = m->anims[index];
+    speed[0] = animation.speed[0];
+    speed[1] = animation.speed[1];
+    *contacts = animation.contacts.data();
+    *frames = (uint32_t)animation.contacts.size();
+    return 1;
+}
+
 dai_animation_info dai_model_animation_at(const dai_model *m, uint32_t index) {
     dai_animation_info info{};
     if (!m || index >= m->anims.size()) return info;
@@ -891,8 +925,7 @@ uint32_t dai_model_pose(dai_model *m, int animation, float time, float *joints, 
     std::vector<RawNode> posed = m->raw;
     if (animation >= 0 && (size_t)animation < m->anims.size()) {
         const Animation &a = m->anims[(size_t)animation];
-        float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-        if (t < 0.0f) t += a.duration;
+        const float t = time_in_clip(a, time);
         for (const Channel &c : a.channels) {
             if (c.node < 0 || (size_t)c.node >= posed.size()) continue;
             RawNode &n = posed[(size_t)c.node];
@@ -911,8 +944,7 @@ namespace {
 void apply_clip(dai_model *m, std::vector<RawNode> &posed, int animation, float time) {
     if (animation < 0 || (size_t)animation >= m->anims.size()) return;
     const Animation &a = m->anims[(size_t)animation];
-    float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-    if (t < 0.0f) t += a.duration;
+    const float t = time_in_clip(a, time);
     for (const Channel &c : a.channels) {
         if (c.node < 0 || (size_t)c.node >= posed.size()) continue;
         RawNode &n = posed[(size_t)c.node];
@@ -1057,8 +1089,7 @@ uint32_t dai_model_face(const dai_model *m, int animation, float time, float *we
     std::fill_n(weights, count, 0.0f);
     if (animation < 0 || (size_t)animation >= m->anims.size()) return count;
     const Animation &a = m->anims[(size_t)animation];
-    float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-    if (t < 0.0f) t += a.duration;
+    const float t = time_in_clip(a, time);
     for (const FaceTrack &track : a.faces) sample_face(track, t, weights, count);
     return count;
 }

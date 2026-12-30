@@ -3,6 +3,7 @@
 #include "touch.hpp"
 
 #include "../game_state.hpp"
+#include "dai_query.h"
 
 #include <algorithm>
 #include <cmath>
@@ -176,6 +177,29 @@ void remember_motion(const Bodies &bodies) {
 }  // namespace
 
 Matter matter_of_node(dai_node node) { return wishes_of(node).matter; }
+
+Touch step_touch(dai_node walker, dai_vec3 foot) {
+    const float PROBE_UP = 0.4f, DEPTH = 1.5f;
+    std::vector<dai_body> ignored;
+    bodies_under(walker, &ignored);
+    const dai_ray_filter filter{ ignored.data(), (uint32_t)ignored.size(), 1 };
+    dai_ray_hit hit{};
+    Touch t;
+    t.kind = TouchKind::STEP;
+    t.a = walker;
+    t.point = foot;
+    if (dai_raycast_filtered(state().world, { foot.x, foot.y + PROBE_UP, foot.z }, { 0, -1, 0 }, DEPTH, &filter, &hit)) {
+        const Bodies bodies;
+        const auto found = bodies.nodes.find(hit.body);
+        if (found != bodies.nodes.end()) t.b = found->second;
+        t.point = hit.point;
+    }
+    const Wishes ground = wishes_of(t.b), own = wishes_of(walker);
+    t.matter = ground.matter;
+    t.sound = ground.sound * own.sound * environment_of_scene().touch_sound;
+    t.strength = 0.5f;
+    return t;
+}
 
 std::vector<Touch> sense_touches() {
     State &g = state();
