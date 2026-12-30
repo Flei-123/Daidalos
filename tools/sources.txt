@@ -8,6 +8,7 @@
 
 # simulation: also what the web build consists of
 sim         src/dai_engine.cpp src/dai_constraints.cpp src/dai_surface.cpp src/physics_null.cpp
+sim         src/dai_solids.cpp
 sim         src/dai_scene.cpp src/dai_scene_instances.cpp src/dai_input.cpp
 talos       src/physics_talos*.cpp
 audio       src/dai_audio*.cpp

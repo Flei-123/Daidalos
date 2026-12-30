@@ -57,6 +57,39 @@ kit.figure(self, {
 Recipes: `examples/models/explorer.json` (upright),
 `examples/models/figures/crawler.json` (torso on its arms). See docs/MODELLING.md.
 
+## Tentacles: `kit.tentacle(node, options)`
+
+A long chain of joints (12 to 40) that lives on its own, without clips. Call it
+every frame on a skinned node whose joints are named `arm0`, `arm1`, ... from
+root to tip; `skeleton` `chain` and a `loft` along `"arm*"` make such a model
+without Blender (MODELLING.md, `examples/models/tentacle.json`).
+
+```js
+kit.tentacle(self, {});                                  // idles, waves run outwards
+kit.tentacle(self, { target: scene.find("Orb") });       // the tip follows a node or point
+kit.tentacle(self, { wrap: scene.find("Post") });        // round a node, or {at, radius, pitch}
+kit.tentacle(self, { retract: true });                   // curls up
+```
+
+Order of precedence: `retract`, `wrap`, `target`, idle. A change travels from
+root to tip in 0.7 s; a coil opens before it lets go. Other options: `chain`,
+`sway` (idle strength), `speed` (m/s), `radius` `[root, tip]` in m (default: the
+model's), `bend` (degrees per joint, default by joint count), `through` (nodes it
+may pass, e.g. the wall it grows out of). `kit.tentacleJoints(node)` answers the
+joint places, the last is the tip: what it has grabbed is a distance check.
+
+Colliders of the scene (box, sphere, capsule, cylinder, compound) and the
+terrain keep it out, its own body and other tentacles do not. It does not plan:
+if the curve to a target grazes something, the tip stops short. It does not
+collide with itself.
+
+How: each behaviour only says which way every segment would like to point. The
+chain is pulled there, relaxed against lengths, bend limit and shapes (position
+based), then made exact from root to tip. FABRIK and CCD alone solve for the tip
+but give no say over the shape in between and flip between solutions; a spline IK
+alone knows nothing of walls; a pure rope cannot be aimed. Wanted curve plus
+position based pass has all three, and is deterministic.
+
 ## Close combat
 
 ```js

@@ -9,6 +9,7 @@
 #include "face/game_faces.hpp"
 #include "ride/ride.hpp"
 #include "figure/figure.hpp"
+#include "figure/tentacle.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
 #include "glow_plate.hpp"
@@ -245,6 +246,7 @@ struct WornSwarm {
 struct Run {
     dairide::State ride;       // who stands on which moving floor
     Figures figures;           // kit.figure, see figure/
+    Tentacles tentacles;       // kit.tentacle, see figure/tentacle.hpp
     ClipWalks walks;           // walk clips on moving nodes, see walk/
     GazeTracks gazes;          // what faces looked at lately, see face/gaze_track.hpp
     std::map<dai_node, daifloat::Floating> floating;

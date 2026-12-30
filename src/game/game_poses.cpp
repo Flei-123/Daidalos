@@ -48,7 +48,7 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     dai_model *model = model_of(record);
     const int index = model ? clip_of(model, clip) : -1;
     if (!model || !dai_model_get_info(model).joints) return false;
-    if (index < 0 && !g.run.figures.count(node)) return false;
+    if (index < 0 && !g.run.figures.count(node) && !g.run.tentacles.count(node)) return false;
     ScenePose &pose = g.poses[node];
     pose.clip = index;
     pose.seconds = seconds;
@@ -138,6 +138,10 @@ void clear_poses() {
     g.poses.clear();
 }
 
+void clear_pose(dai_node node) {
+    if (state().poses.erase(node)) hide(node, false);
+}
+
 void hide_posed_nodes() {
     pose_faces(model_of);
     for (const auto &pose : state().poses) hide(pose.first, true);
@@ -158,7 +162,7 @@ struct Posing {
     ClipMix mix{};
 };
 
-// The figure's pose if it is one, else the clips mixed; empty when one clip says it all.
+// The figure's or tentacle's pose if it is one, else the clips mixed; empty when one clip says it all.
 void moved_pose(Posing *p, std::vector<float> *trs) {
     const auto figure = state().run.figures.find(p->node);
     if (p->node && figure != state().run.figures.end()) {
@@ -170,6 +174,8 @@ void moved_pose(Posing *p, std::vector<float> *trs) {
             p->stand = { frame.position, frame.rotation, p->stand.scale };
         }
     }
+    else if (p->node && state().run.tentacles.count(p->node))
+        tentacle_pose(p->model, state().run.tentacles.at(p->node), p->stand.rotation, trs);
     else if (p->node && walk_pose(p->node, p->model, p->clip, p->stand, &p->seconds, &p->mix, p->moment, trs)) return;
     if (trs->empty() && p->mix.needed()) mixed_sample(p->model, p->clip, p->seconds, p->mix, trs);
 }

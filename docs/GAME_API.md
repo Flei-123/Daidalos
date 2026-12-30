@@ -54,6 +54,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth, clear, lean, turn})`, `kit.lookAt(node, [x,y,z])` | camera; `clear: 0.3` keeps it that many metres in front of walls, `lean: true` turns it over with the target (a car in a loop), `false` back upright, in `turn` seconds |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
+| `kit.tentacle(node, {target, wrap, retract})` | a long arm that idles, reaches, winds round things and draws back without passing through the scene (FIGURES.md) |
 | `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.cruise`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
 | `kit.clip(node, name, {once, speed, fade, upper})` | plays a clip of its model; another name switches to it and the pose left behind dies out (`fade` 0.25 s, 0 cuts). `upper`: a second clip for the spine and above. True when a `once` clip has ended |
 | `kit.push(node, x, y, z)` | a blow in m/s: hair, hems and tail swing and the body rocks. False when nothing on the node gives way |

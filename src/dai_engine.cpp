@@ -629,14 +629,7 @@ dai_vec3 bounds_of(const dai_body_desc &d) {
 
 bool ray_accepts(uint32_t slot, const void *user) {
     const RayQuery *q = static_cast<const RayQuery *>(user);
-    if (slot >= q->world->slots.size() || !q->world->slots[slot].alive) return false;
-    const BodySlot &body = q->world->slots[slot];
-    if (q->filter->skip_sensors && body.desc.sensor) return false;
-    if (q->filter->skip_dynamic && body.desc.motion == DAI_DYNAMIC) return false;
-    const dai_body id = pack(slot, body.generation);
-    for (uint32_t i = 0; i < q->filter->ignore_count; ++i)
-        if (q->filter->ignore[i] == id) return false;
-    return true;
+    return body_accepted(q->world, slot, *q->filter);
 }
 
 }  // namespace

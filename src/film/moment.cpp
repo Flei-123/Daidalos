@@ -180,7 +180,9 @@ void apply_bindings(const std::vector<Binding> &bindings, const std::string &env
                     double simulated) {
     const double lead = std::min(local, 0.0);
     local = std::max(local, 0.0);
-    daigame::clear_poses();
+    // Only what the film poses itself: a behaviour's figure or tentacle keeps its pose.
+    for (const Binding &b : bindings)
+        if (b.kind == TargetKind::CLIP) daigame::clear_pose(b.node);
     write_properties(bindings, local, lead, false);
     daigame::show_changes();
     write_properties(bindings, local, lead, true);

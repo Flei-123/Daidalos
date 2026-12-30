@@ -21,6 +21,16 @@ inline dai_vec3 unit(dai_vec3 a, dai_vec3 otherwise = { 0, 0, 1 }) {
     return l > 1e-6f ? scaled(a, 1 / l) : otherwise;
 }
 
+inline dai_quat normalised(dai_quat q) {
+    const float l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return { q.x / l, q.y / l, q.z / l, q.w / l };
+}
+
+inline dai_quat axis_angle(dai_vec3 axis, float angle) {
+    const dai_vec3 v = scaled(unit(axis), std::sin(angle / 2));
+    return { v.x, v.y, v.z, std::cos(angle / 2) };
+}
+
 // The shortest rotation that turns direction a into direction b.
 inline dai_quat turn_from_to(dai_vec3 a, dai_vec3 b) {
     a = unit(a);

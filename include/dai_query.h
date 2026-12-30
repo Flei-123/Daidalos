@@ -32,6 +32,23 @@ DAI_API int dai_body_get_info(dai_world *w, dai_body b, dai_body_info *out);
 DAI_API int dai_raycast_filtered(dai_world *w, dai_vec3 from, dai_vec3 dir, float max_distance,
                                  const dai_ray_filter *filter, dai_ray_hit *out);
 
+/* One primitive of a body; a compound gives one per part. */
+typedef struct dai_solid {
+    int      shape;             /* dai_shape, never DAI_SHAPE_COMPOUND */
+    dai_vec3 half_extent;       /* as dai_compound_part has it */
+    dai_vec3 position;
+    dai_quat rotation;
+    dai_body body;
+} dai_solid;
+
+/* The primitives that may come within `reach` of `center`, of the bodies `filter` lets
+ * through, in body order. Answers how many were written, at most `max`. */
+DAI_API uint32_t dai_solids_near(dai_world *w, dai_vec3 center, float reach, const dai_ray_filter *filter,
+                                 dai_solid *out, uint32_t max);
+
+/* Height of the terrain under (x, z). 0: no terrain there. */
+DAI_API int dai_terrain_height(dai_world *w, float x, float z, float *height);
+
 #ifdef __cplusplus
 }
 #endif

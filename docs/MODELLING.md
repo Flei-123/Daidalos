@@ -43,6 +43,10 @@ recipe keeps its own metres. A tall variant of a small figure says only that.
 Every `*_l` joint gets a mirrored `*_r` twin automatically. Joints have no
 rotation in the bind pose, so clip rotations are about model axes.
 
+A long chain (arm, tail, vine) is one entry: `{ "chain": "arm", "parent", "pos",
+"to", "joints": 25, "radius": [0.14, 0.02] }` makes `arm0` ... `arm24` evenly from
+`pos` to `to`. In a `loft` path, `"arm*"` stands for the whole chain.
+
 ## Parts
 | key | meaning |
 |---|---|

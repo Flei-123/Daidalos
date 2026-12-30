@@ -131,16 +131,30 @@ bool read_point(const Json *v, const Skeleton &skeleton, V3 *pos, int *joint, st
     return true;
 }
 
+/* "arm*": every joint of the chain arm0, arm1, ... */
+static bool add_chain(const Json &entry, const Skeleton &skeleton, Path &out) {
+    if (entry.type != Json::STRING || entry.str.size() < 2 || entry.str.back() != '*') return false;
+    const std::string prefix = entry.str.substr(0, entry.str.size() - 1);
+    int found = 0;
+    for (int joint; (joint = skeleton.find(prefix + std::to_string(found))) >= 0; ++found) {
+        out.points.push_back(skeleton.joints[joint].pos);
+        out.joints.push_back(joint);
+    }
+    return found > 0;
+}
+
 bool read_path(const Json *list, const Skeleton &skeleton, Path &out, std::string *err) {
-    if (!list || list->type != Json::ARRAY || list->size() < 2)
+    if (!list || list->type != Json::ARRAY || !list->size())
         return fail(err, "a path needs at least two points or joint names");
     for (size_t i = 0; i < list->size(); ++i) {
+        if (add_chain(*list->at(i), skeleton, out)) continue;
         V3 pos = v3(0, 0, 0);
         int joint;
         if (!read_point(list->at(i), skeleton, &pos, &joint, err)) return false;
         out.points.push_back(pos);
         out.joints.push_back(joint);
     }
+    if (out.points.size() < 2) return fail(err, "a path needs at least two points or joint names");
     return true;
 }
 

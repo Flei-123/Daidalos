@@ -59,6 +59,7 @@ bool can_speak(dai_node node);
 // How long that clip is; 0 without one.
 float clip_seconds(dai_node node, const std::string &clip);
 void clear_poses();
+void clear_pose(dai_node node);
 
 // What lies between two ticks (between/README.md). keep_tick() remembers how the world
 // looks at this one; from the second on, render_frame(alpha) draws what is between the
