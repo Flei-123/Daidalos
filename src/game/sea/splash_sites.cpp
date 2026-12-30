@@ -24,8 +24,8 @@ float half_upright(const NodeBox &box) {
 }
 
 bool can_be_hit(dai_node node, NodeBox *box, dai_vec3 eye, float level, float waves) {
-    dai_node_desc r{};
-    if (dai_doc_get(state().doc, node, &r) != DAI_OK || dai_node_is_land(&r) || r.emitter) return false;
+    const dai_node_desc *record = dai_doc_peek(state().doc, node);
+    if (!record || dai_node_is_land(record) || record->emitter) return false;
     if (!node_box(node, box)) return false;
     const float half = half_upright(*box);
     const float reach = std::hypot(box->half.x, box->half.z);

@@ -130,8 +130,9 @@ void fix_blockout_extents(dai_doc *doc) {
     if (n) dai_doc_nodes(doc, ids.data(), n);
     uint32_t fixed = 0;
     for (dai_node id : ids) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, id, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(doc, id);
+        if (!record) continue;
+        dai_node_desc r = *record;
         if (!r.blockout) continue;
         dai_vec3 half{ r.blockout_size.x * 0.5f, r.blockout_size.y * 0.5f,
                        r.blockout_size.z * 0.5f };

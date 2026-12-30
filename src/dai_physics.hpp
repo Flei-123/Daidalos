@@ -101,7 +101,8 @@ public:
     virtual bool create_vehicle(uint32_t slot, const dai_vehicle_desc &desc, uint32_t chassis_slot) = 0;
     virtual void drive(uint32_t slot, const dai_vehicle_input &input) = 0;
     virtual bool get_vehicle(uint32_t slot, dai_vehicle_state &out) const = 0;
-    virtual bool get_wheel(uint32_t slot, uint32_t wheel, dai_wheel_state &out) const = 0;
+    virtual bool get_wheel(uint32_t slot, const dai_vehicle_desc &desc, uint32_t wheel, dai_wheel_state &out,
+                           uint32_t &ground_slot) const = 0;   // UINT32_MAX: nothing, or the land
     virtual void destroy_joint(uint32_t slot) = 0;
     virtual void set_motor(uint32_t slot, int motor_state, float target) = 0;
     virtual bool get_joint_state(uint32_t slot, float &position, float &speed) const = 0;

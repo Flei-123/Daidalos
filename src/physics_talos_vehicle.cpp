@@ -11,6 +11,7 @@ namespace {
 constexpr float cGravity = 9.81f;
 constexpr float cDegrees = 3.14159265358979f / 180.0f;
 constexpr float cMinSuspension = 0.05f;
+constexpr float cDefaultRadius = 0.35f;
 constexpr float cHandbrakeFactor = 1.5f;     // of the foot brake, so it can lock a wheel
 constexpr float cAxleTolerance = 0.05f;      // wheels this close along the car share an axle
 
@@ -37,7 +38,7 @@ tal_wheel_settings wheel_of(const dai_vehicle_desc &d, const dai_wheel_desc &w) 
     tal_wheel_settings out;
     tal_wheel_settings_init(&out);
     out.position = tal_vec3{ w.position.x, w.position.y + s.rest, w.position.z };
-    out.radius = or_default(w.radius, 0.35f);
+    out.radius = or_default(w.radius, cDefaultRadius);
     out.width = or_default(w.width, 0.25f);
     out.suspension_min_length = cMinSuspension;
     out.suspension_max_length = s.max_length;
@@ -46,8 +47,23 @@ tal_wheel_settings wheel_of(const dai_vehicle_desc &d, const dai_wheel_desc &w) 
     out.max_steer_angle = w.max_steer * cDegrees;
     out.max_brake_torque = brake;
     out.max_handbrake_torque = w.handbrake ? brake * cHandbrakeFactor : 0.0f;
+    out.peak_friction = or_default(d.tire_grip, out.peak_friction);
+    out.slide_friction = std::min(or_default(d.tire_slide, out.slide_friction), out.peak_friction);
     out.driven = w.driven;
     return out;
+}
+
+// How fast the tyre's contact point moves along the axle, positive to the right.
+float side_slip(const tal_world *world, tal_body_id chassis, const tal_wheel_state &wheel, float radius) {
+    const tal_quat turned = tal_body_get_rotation(world, chassis);
+    const tal_quat steered = tal_quat_multiply(turned, tal_quat_from_axis_angle(tal_vec3{ 0, 1, 0 }, wheel.steer_angle));
+    const tal_vec3 right = tal_quat_rotate(steered, tal_vec3{ 1, 0, 0 }), up = tal_quat_rotate(turned, tal_vec3{ 0, 1, 0 });
+    const tal_vec3 at = tal_body_get_position(world, chassis);
+    const tal_vec3 v = tal_body_get_linear_velocity(world, chassis), w = tal_body_get_angular_velocity(world, chassis);
+    const tal_vec3 r{ wheel.center.x - up.x * radius - at.x, wheel.center.y - up.y * radius - at.y,
+                      wheel.center.z - up.z * radius - at.z };
+    return (v.x + w.y * r.z - w.z * r.y) * right.x + (v.y + w.z * r.x - w.x * r.z) * right.y +
+           (v.z + w.x * r.y - w.y * r.x) * right.z;
 }
 
 // One bar per pair of wheels facing each other across the car.
@@ -79,7 +95,9 @@ tal_vehicle *create(tal_world *world, tal_body_id chassis, const dai_vehicle_des
     s.forward = tal_vec3{ 0.0f, 0.0f, -1.0f };
     s.up = tal_vec3{ 0.0f, 1.0f, 0.0f };
     s.max_engine_torque = or_default(desc.engine_torque, 500.0f);
-    return tal_vehicle_create(world, chassis, &s);
+    tal_vehicle *vehicle = tal_vehicle_create(world, chassis, &s);
+    tal_vehicle_set_assists(vehicle, desc.anti_lock, desc.traction);
+    return vehicle;
 }
 
 void drive(tal_world *world, tal_vehicle *vehicle, tal_body_id chassis, const dai_vehicle_input &input) {
@@ -96,7 +114,7 @@ void read_state(const tal_vehicle *vehicle, dai_vehicle_state &out) {
 }
 
 bool read_wheel(const tal_world *world, const tal_vehicle *vehicle, tal_body_id chassis,
-                uint32_t wheel, dai_wheel_state &out) {
+                const dai_vehicle_desc &desc, uint32_t wheel, dai_wheel_state &out, tal_body_id &ground) {
     tal_wheel_state s;
     if (!tal_vehicle_get_wheel(vehicle, wheel, &s)) return false;
     const tal_quat steered = tal_quat_multiply(tal_body_get_rotation(world, chassis),
@@ -110,6 +128,10 @@ bool read_wheel(const tal_world *world, const tal_vehicle *vehicle, tal_body_id 
     out.rotation = dai_quat{ q.x, q.y, q.z, q.w };
     out.load = s.load;
     out.slip = s.slip;
+    out.radius = or_default(desc.wheels[wheel].radius, cDefaultRadius);
+    out.side_slip = s.contact ? side_slip(world, chassis, s, out.radius) : 0.0f;
+    out.travel = std::max(0.0f, suspension_of(desc).max_length - s.suspension_length);
+    ground = s.ground;
     return true;
 }
 

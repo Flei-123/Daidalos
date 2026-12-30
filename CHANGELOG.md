@@ -5,6 +5,12 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- Vehicles: `kit.drive` drives one from keys or pad, with tyre marks, engine and skid sound; antilock
+  brakes and traction control wheel by wheel, tyre grip as a setting, slip and load of every wheel for
+  scripts, smoke and dust from sliding tyres, snow and sand as surfaces (`docs/SCRIPTING.md`, Vehicles).
+  `examples/proving_ground` is a track to try it all on.
+- Scenes with a thousand nodes tick four times as fast, stacks fall asleep, and `scene.add_many` adds
+  a list of nodes with one save.
 - A motion library of 232 clips for every two legged figure, found by German or English words,
   new ones from a sentence, `model.rig` for models without a skeleton, mouth shapes from speech
   (`docs/MOTION.md`).

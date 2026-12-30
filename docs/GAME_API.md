@@ -50,6 +50,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}`. A body for mirrors and shadows: docs/MIRRORS.md |
 | `kit.walk`/`kit.firstPerson` in deep water | they swim and dive by themselves; `dive: {air, breath}`, `kit.breath(self)`; `water.depth/room/opening`, `kit.leak` (docs/DIVING.md) |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
+| `kit.drive(self, {marks, engine, skid})`, `kit.tireMarks` | a vehicle from keys or pad ([SCRIPTING.md](SCRIPTING.md#vehicles)) |
 | `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |

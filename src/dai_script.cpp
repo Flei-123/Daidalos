@@ -381,23 +381,43 @@ JSValue js_input_mouse_button(JSContext *ctx, JSValueConst, int argc, JSValueCon
     return (b & bit) ? JS_TRUE : JS_FALSE;
 }
 
-JSValue js_body_get_vel(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+typedef int  (*GetMotion)(double id, double *xyz, void *user);
+typedef void (*SetMotion)(double id, const double *xyz, void *user);
+
+JSValue get_motion(JSContext *ctx, GetMotion get, void *user, int argc, JSValueConst *argv) {
     double v[3] = { 0, 0, 0 };
-    if (s->has_play && s->play.get_vel && argc >= 1)
-        s->play.get_vel(arg_num(ctx, argv[0]), v, s->play.user);
+    if (get && argc >= 1) get(arg_num(ctx, argv[0]), v, user);
     JSValue arr = JS_NewArray(ctx);
     for (int i = 0; i < 3; ++i) JS_SetPropertyUint32(ctx, arr, (uint32_t)i, JS_NewFloat64(ctx, v[i]));
     return arr;
 }
 
-JSValue js_body_set_vel(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
-    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
-    if (s->has_play && s->play.set_vel && argc >= 4) {
+JSValue set_motion(JSContext *ctx, SetMotion set, void *user, int argc, JSValueConst *argv) {
+    if (set && argc >= 4) {
         double v[3] = { arg_num(ctx, argv[1]), arg_num(ctx, argv[2]), arg_num(ctx, argv[3]) };
-        s->play.set_vel(arg_num(ctx, argv[0]), v, s->play.user);
+        set(arg_num(ctx, argv[0]), v, user);
     }
     return JS_UNDEFINED;
+}
+
+JSValue js_body_get_vel(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    return get_motion(ctx, s->has_play ? s->play.get_vel : nullptr, s->play.user, argc, argv);
+}
+
+JSValue js_body_set_vel(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    return set_motion(ctx, s->has_play ? s->play.set_vel : nullptr, s->play.user, argc, argv);
+}
+
+JSValue js_body_get_spin(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    return get_motion(ctx, s->has_play ? s->play.get_spin : nullptr, s->play.user, argc, argv);
+}
+
+JSValue js_body_set_spin(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    return set_motion(ctx, s->has_play ? s->play.set_spin : nullptr, s->play.user, argc, argv);
 }
 
 JSValue js_body_drive(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
@@ -416,6 +436,17 @@ JSValue js_body_vehicle_state(JSContext *ctx, JSValueConst, int argc, JSValueCon
         return JS_NULL;
     JSValue arr = JS_NewArray(ctx);
     for (int i = 0; i < 3; ++i) JS_SetPropertyUint32(ctx, arr, (uint32_t)i, JS_NewFloat64(ctx, state[i]));
+    return arr;
+}
+
+JSValue js_body_wheel_state(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
+    dai_script *s = (dai_script *)JS_GetContextOpaque(ctx);
+    double values[DAI_WHEEL_VALUES] = {};
+    if (!s->has_play || !s->play.wheel_state || argc < 2 ||
+        !s->play.wheel_state(arg_num(ctx, argv[0]), (int)arg_num(ctx, argv[1]), values, s->play.user))
+        return JS_NULL;
+    JSValue arr = JS_NewArray(ctx);
+    for (uint32_t i = 0; i < DAI_WHEEL_VALUES; ++i) JS_SetPropertyUint32(ctx, arr, i, JS_NewFloat64(ctx, values[i]));
     return arr;
 }
 
@@ -589,6 +620,9 @@ void dai_script_bind_play(dai_script *s, const dai_script_play_host *host) {
     JS_SetPropertyStr(s->ctx, body, "grounded", JS_NewCFunction(s->ctx, js_body_grounded, "grounded", 1));
     JS_SetPropertyStr(s->ctx, body, "drive", JS_NewCFunction(s->ctx, js_body_drive, "drive", 5));
     JS_SetPropertyStr(s->ctx, body, "vehicleState", JS_NewCFunction(s->ctx, js_body_vehicle_state, "vehicleState", 1));
+    JS_SetPropertyStr(s->ctx, body, "getSpin", JS_NewCFunction(s->ctx, js_body_get_spin, "getSpin", 1));
+    JS_SetPropertyStr(s->ctx, body, "setSpin", JS_NewCFunction(s->ctx, js_body_set_spin, "setSpin", 4));
+    JS_SetPropertyStr(s->ctx, body, "wheelState", JS_NewCFunction(s->ctx, js_body_wheel_state, "wheelState", 2));
     JS_SetPropertyStr(s->ctx, global, "body", body);
     JS_FreeValue(s->ctx, global);
 }

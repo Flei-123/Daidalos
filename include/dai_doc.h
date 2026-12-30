@@ -413,6 +413,10 @@ typedef struct dai_node_desc {
     float    suspension_frequency;
     float    suspension_damping;
     float    anti_roll;
+    float    tire_grip;
+    float    tire_slide;
+    int      anti_lock;
+    int      traction;
 
     /* ---- Wheel: placed where it rests. It has no rigidbody of its own; in
      * play it moves, steers and rolls with the vehicle. */

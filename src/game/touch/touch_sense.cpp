@@ -136,36 +136,27 @@ struct Wishes {
 
 Wishes wishes_of(dai_node node) {
     State &g = state();
-    dai_node_desc r{};
+    const dai_node_desc *r = dai_doc_peek(g.doc, node);
     // a terrain node is the ground itself, not a thing with a material of its own
-    if (node && dai_doc_get(g.doc, node, &r) == DAI_OK && !r.terrain)
-        return { matter_of(r.touch_material, r.materials, r.name, Matter::WOOD), r.touch_sound, r.touch_effect };
+    if (r && !r->terrain)
+        return { matter_of(r->touch_material, r->materials, r->name, Matter::WOOD), r->touch_sound, r->touch_effect };
     // the world is the ground: snow where the terrain carries it
     for (dai_node n : all_nodes(g.doc))
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK && r.terrain)
-            return { r.terrain_snow > 0 ? Matter::SNOW : Matter::EARTH, 1, 1 };
+        if ((r = dai_doc_peek(g.doc, n)) && r->terrain)
+            return { r->terrain_snow > 0 ? Matter::SNOW : Matter::EARTH, 1, 1 };
     return { Matter::STONE, 1, 1 };
 }
 
 dai_environment environment_of_scene() {
     State &g = state();
     dai_environment env = dai_environment_default();
-    dai_node_desc r{};
-    for (dai_node n : all_nodes(g.doc))
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK && r.environment[0]) {
-            dai_environment_parse(r.environment, &env, nullptr, 0);
-            break;
-        }
+    for (dai_node n : all_nodes(g.doc)) {
+        const dai_node_desc *r = dai_doc_peek(g.doc, n);
+        if (!r || !r->environment[0]) continue;
+        dai_environment_parse(r->environment, &env, nullptr, 0);
+        break;
+    }
     return env;
-}
-
-// The scene's and both objects' say.
-void allow(Touch *t) {
-    const Wishes a = wishes_of(t->a), b = wishes_of(t->b);
-    const dai_environment env = environment_of_scene();
-    t->matter = matter_of_pair(a.matter, b.matter);
-    t->sound = a.sound * b.sound * env.touch_sound;
-    t->effect = a.effect * b.effect * env.touch_effect;
 }
 
 void remember_motion(const Bodies &bodies) {
@@ -175,6 +166,14 @@ void remember_motion(const Bodies &bodies) {
 }
 
 }  // namespace
+
+void allow_touch(Touch *t) {
+    const Wishes a = wishes_of(t->a), b = wishes_of(t->b);
+    const dai_environment env = environment_of_scene();
+    t->matter = matter_of_pair(a.matter, b.matter);
+    t->sound = a.sound * b.sound * env.touch_sound;
+    t->effect = a.effect * b.effect * env.touch_effect;
+}
 
 Matter matter_of_node(dai_node node) { return wishes_of(node).matter; }
 
@@ -214,7 +213,7 @@ std::vector<Touch> sense_touches() {
         TouchPair &pair = memory.pairs[std::minmax(c.a, c.b)];     // one landing may name them either way round
         Touch t;
         if (!judge(c, bodies, &pair, now, &t)) continue;
-        allow(&t);
+        allow_touch(&t);
         if (t.sound <= 0 && t.effect <= 0) continue;
         pair.sounded = now;
         out.push_back(t);
@@ -232,6 +231,7 @@ void update_touches() {
     const std::vector<Touch> touches = sense_touches();
     sound_touches(touches);
     burst_touches(touches);
+    burst_touches(wheel_touches());
 }
 
 }  // namespace daigame

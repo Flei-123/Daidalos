@@ -85,9 +85,22 @@ def style(dai, check, project):
     check(rules == ["object_size", "palette"], "a stray object is named: %s" % rules)
 
 
+def many_nodes(dai, check, project):
+    """A list of nodes lands in the scene as one, in order, or not at all."""
+    scene = dict(project=project, scene="scenes/list.daidalos")
+    dai.ok("scene.create", **scene)
+    ids = dai.ok("scene.add_many", nodes=[{"name": "Table", "size": [2, 1, 1]}, {"name": "Cup", "kind": "sphere", "parent": "Table"}],
+                 **scene)["ids"]
+    listed = [(n["id"], n["name"]) for n in dai.ok("scene.inspect", **scene)["nodes"]]
+    check(listed == list(zip(ids, ["Table", "Cup"])), "a list of nodes is added: %s" % listed)
+    dai.error("E_BAD_PARAM", "scene.add_many", nodes=[{"name": "Lamp"}, {"kind": "box"}], **scene)
+    check(len(dai.ok("scene.inspect", **scene)["nodes"]) == 2, "a list with a fault adds nothing")
+
+
 def tool_checks(dai, check, out_dir):
     project = os.path.join(out_dir, "Course")
     build_course(dai, project)
     bot(dai, check, project, out_dir)
     budget(dai, check, project)
     style(dai, check, project)
+    many_nodes(dai, check, project)

@@ -59,8 +59,9 @@ void rebuild(const dai_ext_host &h, uint32_t node_count) {
     cache.stale = false;
     std::map<std::string, dai_material> seen;
     for (dai_node n : all_nodes(g.doc)) {
-        dai_node_desc d{};
-        if (dai_doc_get(g.doc, n, &d) != DAI_OK || !d.materials[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, n);
+        if (!record || !record->materials[0]) continue;
+        const dai_node_desc &d = *record;
         std::string first = d.materials;
         const size_t semi = first.find(';');
         if (semi != std::string::npos) first = first.substr(0, semi);

@@ -14,9 +14,9 @@ const SyncedNode *moving_ancestor(const dai_doc_sync *s, dai_node parent) {
         auto it = s->live.find(parent);
         if (it != s->live.end() && it->second.body != DAI_INVALID_BODY &&
             !is_fixed(it->second.built)) return &*it;
-        dai_node_desc r{};
-        if (dai_doc_get(s->doc, parent, &r) != DAI_OK) break;
-        parent = r.parent;
+        const dai_node_desc *r = dai_doc_peek(s->doc, parent);
+        if (!r) break;
+        parent = r->parent;
     }
     return nullptr;
 }
@@ -25,8 +25,9 @@ bool has_fixed_part(const dai_doc_sync *s, dai_node n) {
     std::vector<dai_node> children(dai_doc_children(s->doc, n, nullptr, 0));
     if (!children.empty()) dai_doc_children(s->doc, n, children.data(), (uint32_t)children.size());
     for (dai_node child : children) {
-        dai_node_desc r{};
-        if (dai_doc_get(s->doc, child, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(s->doc, child);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         if ((is_fixed(r) && !r.no_body) || has_fixed_part(s, child)) return true;
     }
     return false;

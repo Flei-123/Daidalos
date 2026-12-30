@@ -413,6 +413,12 @@ action daidalos.scene_add write "Adds a node and saves the scene. Returns its id
   arg props string optional "{component.path: value}, e.g. rigidbody.friction (a JSON object)"
   returns text string "The command's JSON answer"
 
+action daidalos.scene_add_many write "Adds a list of nodes and saves the scene once: for more than a handful. All of them or none."
+  arg project string optional "project directory (default: DAI_PROJECT)"
+  arg scene string optional "scene relative to the project"
+  arg nodes string required "objects with the fields of scene.add; a parent comes before its children (a JSON array)"
+  returns text string "The command's JSON answer"
+
 action daidalos.scene_check write "Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md)."
   arg project string optional "project directory (default: the running one, DAI_PROJECT)"
   arg scene string optional "scene relative to the project"

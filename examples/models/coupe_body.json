@@ -1,0 +1,5 @@
+{
+  "like": "coupe.json",
+  "name": "coupe_body",
+  "without": ["tyres", "rims", "discs", "spokes", "hubs"]
+}

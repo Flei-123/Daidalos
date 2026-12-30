@@ -185,12 +185,26 @@ static const char *const DAI_JS_PRELUDE = R"JS(
             }
         });
     });
+    // One entry per wheel, in the order of the wheel nodes.
+    Object.defineProperty(Vehicle.prototype, "wheels", {
+        get: function () {
+            var all = [], w;
+            while ((w = body.wheelState(this.__n, all.length)) !== null)
+                all.push({ contact: w[0] === 1, sliding: w[1] === 1, load: w[2], slip: w[3], sideSlip: w[4],
+                           travel: w[5], position: [w[6], w[7], w[8]], ground: w[9] ? new Node(w[9]) : null });
+            return all;
+        }
+    });
     defNum(Vehicle, "engineTorque", "vehicle.engineTorque");
     defNum(Vehicle, "brakeTorque", "vehicle.brakeTorque");
     defNum(Vehicle, "suspensionTravel", "vehicle.suspensionTravel");
     defNum(Vehicle, "suspensionFrequency", "vehicle.suspensionFrequency");
     defNum(Vehicle, "suspensionDamping", "vehicle.suspensionDamping");
     defNum(Vehicle, "antiRoll", "vehicle.antiRoll");
+    defNum(Vehicle, "tireGrip", "vehicle.tireGrip");
+    defNum(Vehicle, "tireSlide", "vehicle.tireSlide");
+    defBool(Vehicle, "antiLock", "vehicle.antiLock");
+    defBool(Vehicle, "traction", "vehicle.traction");
     defBool(Vehicle, "enabled", "vehicle.enabled");
     Vehicle.prototype.toString = function () { return "Vehicle(" + this.__n + ")"; };
 
@@ -288,6 +302,11 @@ static const char *const DAI_JS_PRELUDE = R"JS(
     Object.defineProperty(Node.prototype, "velocity", {
         get: function () { return body.getVel(this.__n); },
         set: function (v) { body.setVel(this.__n, v[0], v[1], v[2]); }
+    });
+    // Radians per second about the world's axes.
+    Object.defineProperty(Node.prototype, "spin", {
+        get: function () { return body.getSpin(this.__n); },
+        set: function (v) { body.setSpin(this.__n, v[0], v[1], v[2]); }
     });
     Object.defineProperty(Node.prototype, "grounded", {
         get: function () { return body.grounded(this.__n); }
@@ -426,6 +445,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/cutscene.inl"
 #include "kit/slime.inl"
 #include "kit/decals.inl"
+#include "kit/vehicle.inl"
 #include "kit/ride.inl"
 #include "kit/lift.inl"
 #include "kit/gangway.inl"

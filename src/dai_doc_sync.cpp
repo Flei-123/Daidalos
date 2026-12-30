@@ -340,8 +340,9 @@ uint32_t dai_doc_sync_apply(dai_doc_sync *s) {
     // Parents first, so a child's world transform is computed against a parent
     // that already exists in this pass.
     for (dai_node n : ids) {
-        dai_node_desc r{};
-        if (dai_doc_get(s->doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(s->doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         const Node *doc_node = find(s->doc, n);
         uint64_t rev = doc_node ? doc_node->rev : 0;
         bool parent_moved = r.parent && moved.count(r.parent) != 0;

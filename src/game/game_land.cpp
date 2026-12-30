@@ -30,8 +30,9 @@ void search_nodes(LandRun *land) {
     land->terrain = land->water = land->sky = land->air = land->storm = DAI_INVALID_NODE;
     land->scatters.clear();
     for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK || !dai_node_is_land(&r)) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record || !dai_node_is_land(record)) continue;
+        const dai_node_desc &r = *record;
         if (r.terrain) take_first(&land->terrain, n, "terrain");
         else if (r.water) take_first(&land->water, n, "water");
         else if (r.sky) take_first(&land->sky, n, "sky");

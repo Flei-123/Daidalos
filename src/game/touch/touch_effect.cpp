@@ -28,6 +28,7 @@ const Spray SPRAYS[] = {
     { Matter::EARTH, DAI_BLEND_SMOKE, 0.7f, 16, 1.6f, 1.4f, 0.05f, 2.5f, 0.18f, 0.9f, 0.0f, { 0.25f, 0.18f, 0.11f }, 0.45f },
     { Matter::SNOW,  DAI_BLEND_SMOKE, 0.7f, 20, 2.0f, 1.2f, 0.15f, 2.8f, 0.16f, 0.8f, 0.0f, { 0.85f, 0.9f, 1.0f }, 0.35f },
     { Matter::SNOW,  DAI_BLEND_FLAKE, 0.9f, 70, 3.5f, 1.0f, 1.0f, 0.5f, 0.06f, 0.035f, 0.005f, { 0.75f, 0.78f, 0.85f }, 1.0f },
+    { Matter::RUBBER, DAI_BLEND_SMOKE, 1.0f, 18, 0.9f, 2.2f, -0.02f, 1.8f, 0.30f, 1.9f, 0.0f, { 0.72f, 0.73f, 0.75f }, 0.22f },
 };
 
 const float HEAVIEST = 12.0f;
@@ -79,8 +80,8 @@ void expect_touch_effects() {
     State &g = state();
     if (!g.renderer || !g.feel.particles) return;
     for (dai_node n : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) != DAI_OK || r.motion != DAI_DYNAMIC) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, n);
+        if (!record || record->motion != DAI_DYNAMIC) continue;
         for (const Spray &spray : SPRAYS) dai_render_particles_expect(g.renderer, spray.blend);
         return;
     }

@@ -139,8 +139,8 @@ void update_walks(double dt) {
             g.run.walks.erase(pose.first);
             continue;
         }
-        dai_node_desc record{};
-        if (dai_doc_get(g.doc, pose.first, &record) != DAI_OK || record.hidden) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, pose.first);
+        if (!record || record->hidden) continue;
         Subject s{ pose.first, node_model(pose.first), {} };
         if (!s.model) continue;
         dai_vec3 scale{ 1, 1, 1 };

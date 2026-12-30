@@ -71,17 +71,12 @@ bool create_world(std::string *error) {
 }
 
 std::string node_name_of_body(dai_body body) {
-    State &g = state();
     if (!body) return "world";
-    for (dai_node n : all_nodes(g.doc)) {
-        const dai_entity e = dai_doc_sync_entity(g.sync, n);
-        if (e && dai_scene_body(g.scene, e) == body) return node_name(n);
-    }
-    return "?";
+    const dai_node node = dai_doc_sync_node_of_body(state().sync, body);
+    return node != DAI_INVALID_NODE ? node_name(node) : "?";
 }
 
-// Only collected on request: naming the bodies walks the scene, which a shipped
-// game has no use for.
+// Only collected on request: a shipped game has no use for the names.
 void record_contacts() {
     State &g = state();
     dai_contact contacts[MAX_CONTACTS_PER_TICK];

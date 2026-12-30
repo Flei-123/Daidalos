@@ -57,11 +57,12 @@ void advance(WornSwarm *swarm, const dai_node_desc &r, float dt) {
 void update_swarms(double dt) {
     State &g = state();
     for (dai_node node : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !wanted(r)) {
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !wanted(*record)) {
             g.run.swarms.erase(node);
             continue;
         }
+        const dai_node_desc &r = *record;
         WornSwarm &swarm = g.run.swarms[node];
         if (swarm.walkers.empty()) set_out(node, r, &swarm);
         advance(&swarm, r, (float)dt);

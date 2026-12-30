@@ -150,8 +150,9 @@ void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lam
     if (nodes.empty() && g.glows.empty()) return;
     std::vector<WornGlow> kept;
     for (dai_node node : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.glow || r.hidden || r.disabled) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->glow || record->hidden || record->disabled) continue;
+        dai_node_desc r = *record;
         const std::string key = key_of(r);
         const auto known = std::find_if(g.glows.begin(), g.glows.end(),
                                         [&](const WornGlow &worn) { return worn.key == key && worn.node == node; });

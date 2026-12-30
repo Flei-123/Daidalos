@@ -205,6 +205,7 @@ worse than offering nothing.
 self.transform.position.x += 3 * state.dt;
 self.transform.yaw = 90;                 // degrees
 self.velocity = [0, 0, -6];
+self.spin = [0, 0, 0];                   // rad/s about the world's axes
 self.text = "Score: " + score;           // the Text component
 if (self.grounded) self.impulse(0, 5, 0);
 
@@ -230,7 +231,7 @@ in the scene file and in `scene.set` of the agent CLI.
 | `friction` | `friction` | sticking friction, what a resting body holds with |
 | `kineticFriction` | `kineticfriction` | friction while sliding, 0 = same as `friction` |
 | `rollingFriction` | `rollingfriction` | resistance of a rolling body, 0.01 to 0.1 |
-| `surface` | `surface` | `asphalt`, `gravel`, `grass`, `wet` or `ice`; replaces the three above |
+| `surface` | `surface` | `asphalt`, `gravel`, `grass`, `wet`, `snow`, `sand` or `ice`; replaces the three above |
 | `torque` | `torque` | turning force in Nm, applied every step until changed |
 
 A preset also carries the grip it gives the tyres of a vehicle.
@@ -254,6 +255,10 @@ such child of a moving body they ride along in play.
 | `vehicle.suspensionFrequency` | `springfrequency` | Hz, default 1.6 |
 | `vehicle.suspensionDamping` | `springdamping` | 1 = critical, default 0.6 |
 | `vehicle.antiRoll` | `antiroll` | N/m across each axle, default none |
+| `vehicle.tireGrip` | `tiregrip` | a tyre holds up to this times its load (times the ground's grip), default 1.3 |
+| `vehicle.tireSlide` | `tireslide` | and pushes with this once it slides, default 0.9 |
+| `vehicle.antiLock` | `antilock` | ABS: the foot brake never locks a wheel that has grip, so the car stops sooner and still steers |
+| `vehicle.traction` | `traction` | the engine never spins a wheel that has grip |
 | `wheel.enabled` | `wheel` | this child is a wheel |
 | `wheel.radius`, `wheel.width` | `wheelradius`, `wheelwidth` | default from the node's size |
 | `wheel.steer` | `wheelsteer` | degrees at full steering |
@@ -261,21 +266,41 @@ such child of a moving body they ride along in play.
 | `wheel.handbrake` | `wheelhandbrake` | the handbrake holds it |
 
 ```js
-// drive.js on the chassis: W/S, A/D, space
+// drive.js on the chassis: W/S, A/D, space; on a pad the triggers, the left stick and A
 function frame() {
-    var back = input.key("s"), rolling = self.vehicle.speed > 0.5;
-    self.vehicle.drive((input.key("w") ? 1 : 0) - (back && !rolling ? 1 : 0),
-                       (input.key("d") ? 1 : 0) - (input.key("a") ? 1 : 0),
-                       back && rolling ? 1 : 0,
-                       input.key("space") ? 1 : 0);
+    var d = kit.drive(self, { marks: "marks/tire.daimat", engine: "engine", skid: "skid" });
+    self.text = Math.round(d.speed * 3.6) + " km/h";
 }
 ```
 
-`drive(throttle, steer, brake, handbrake)` holds the pedals until the next
-call; steer 1 is right, throttle -1 reverses once the car stands.
-`self.vehicle.speed` (m/s), `.rpm` and `.gear` read the running car. An agent
+`kit.drive(node, opts)` answers `{speed, throttle, steer, brake, handbrake, wheels}`:
+
+| option | default | meaning |
+|---|---|---|
+| `steady` | 15 | m/s at which half of the steering is left, so that keys can drive fast |
+| `turn` | 3.5 | full steering per second with keys |
+| `marks` | none | a `.daimat`: tyre marks where wheels slide (`kit.tireMarks(node, material, {width, life, fade, opacity})`) |
+| `engine`, `skid` | none | looping events of the bank; `engine` with the parameters `rpm` and `load` (template `engine`) |
+
+Own pedals: `self.vehicle.drive(throttle, steer, brake, handbrake)` holds them until the
+next call; steer 1 is right, throttle -1 reverses once the car stands.
+
+`self.vehicle.speed` (m/s), `.rpm` and `.gear` read the running car. `self.vehicle.wheels`
+has one entry per wheel node:
+
+| value | meaning |
+|---|---|
+| `contact`, `sliding` | stands on something; is past what the tyre can hold |
+| `load` | N on the ground |
+| `slip`, `sideSlip` | m/s between tyre and ground, along and across the wheel |
+| `travel` | m the spring is pressed in from hanging free |
+| `position` | the wheel's middle, `[x, y, z]` |
+| `ground` | the node below, `null` for the bare world; `ground.rigidbody.surface` names its surface |
+
+Sliding tyres smoke and throw up loose ground by themselves (docs/TOUCH.md). An agent
 drives with `script.eval` or with keys held in `sim.step`; `state.query` reports
-speed, gear and every wheel's contact, sliding and load.
+speed, gear and every wheel's contact, sliding and load. All of it in one place to
+drive: `examples/proving_ground/`.
 
 ## Terrain, water and forests
 

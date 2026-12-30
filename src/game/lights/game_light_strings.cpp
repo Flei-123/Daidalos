@@ -139,8 +139,9 @@ void apply_light_strings(const std::vector<dai_node> &nodes, double moment, std:
     State &g = state();
     std::vector<WornMeshes> kept;
     for (dai_node node : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !shown(r)) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !shown(*record)) continue;
+        dai_node_desc r = *record;
         bool made = false;
         kept.push_back(take_worn(g.strings_of_light, node, key_of(r), &made));
         WornMeshes &worn = kept.back();

@@ -217,7 +217,12 @@ dai_result dai_vehicle_get_state(dai_world *w, dai_vehicle v, dai_vehicle_state 
 dai_result dai_vehicle_get_wheel(dai_world *w, dai_vehicle v, uint32_t wheel, dai_wheel_state *out) {
     if (!w || !out) return DAI_ERR_INVALID_ARG;
     if (!resolve_constraint(w, v, true)) return DAI_ERR_NOT_FOUND;
-    return w->phys->get_wheel(slot_of(v), wheel, *out) ? DAI_OK : DAI_ERR_NOT_FOUND;
+    uint32_t ground = UINT32_MAX;
+    const JointSlot &j = w->jslots[slot_of(v)];
+    if (!w->phys->get_wheel(slot_of(v), j.vehicle, wheel, *out, ground)) return DAI_ERR_NOT_FOUND;
+    const bool body = ground < w->slots.size() && w->slots[ground].alive;
+    out->ground = body ? pack(ground, w->slots[ground].generation) : DAI_INVALID_BODY;
+    return DAI_OK;
 }
 
 }  // extern "C"

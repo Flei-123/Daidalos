@@ -53,3 +53,6 @@ examples/pump_room/project/
 
 # built by examples/night_shift/build.py
 examples/night_shift/project/
+
+# built by examples/proving_ground/build.py
+examples/proving_ground/project/

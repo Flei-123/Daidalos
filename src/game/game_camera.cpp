@@ -13,14 +13,15 @@ dai_node find_camera_node() {
     const dai_doc *doc = state().doc;
     std::vector<dai_node> nodes = all_nodes(doc);
     for (dai_node n : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, n, &r) == DAI_OK && is_main_camera(r)) return n;
+        const dai_node_desc *r = dai_doc_peek(doc, n);
+        if (r && is_main_camera(*r)) return n;
     }
     // Scenes written before the format carried `tag` lost it on save; the
     // camera's name survived.
     for (dai_node n : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         if (r.no_body && std::strstr(r.name, "Camera")) {
             log("no '%s' tag; using the node named '%s'", CAMERA_TAG, r.name);
             return n;
@@ -40,8 +41,9 @@ Camera framing_camera() {
     bool any = false;
     for (dai_node n : all_nodes(state().doc)) {
         dai_vec3 p{};
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK || !live_transform(n, &p, nullptr)) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record || !live_transform(n, &p, nullptr)) continue;
+        const dai_node_desc &r = *record;
         // Visible nodes count with their size, or a wide floor would be cut off.
         const dai_vec3 half = r.hidden ? dai_vec3{ 0, 0, 0 } : r.half_extent;
         lo.x = std::fmin(lo.x, p.x - half.x); hi.x = std::fmax(hi.x, p.x + half.x);

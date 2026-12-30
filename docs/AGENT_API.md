@@ -509,6 +509,14 @@ Adds a node and saves the scene. Returns its id.
 - `parent` (any): parent node, name or id
 - `props` (object): {component.path: value}, e.g. rigidbody.friction
 
+## scene.add_many
+
+Adds a list of nodes and saves the scene once: for more than a handful. All of them or none.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `nodes*` (array): objects with the fields of scene.add; a parent comes before its children
+
 ## scene.check
 
 Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md).

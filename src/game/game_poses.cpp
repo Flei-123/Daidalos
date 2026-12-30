@@ -238,8 +238,9 @@ uint32_t add_walkers(uint32_t count) {
 
 bool tick_pose(dai_node node, const ScenePose &pose, dai_model **model, Stand *stand, std::vector<float> *trs) {
     State &g = state();
-    dai_node_desc record{};
-    if (dai_doc_get(g.doc, node, &record) != DAI_OK || record.hidden) return false;
+    const dai_node_desc *found = dai_doc_peek(g.doc, node);
+    if (!found || found->hidden) return false;
+    const dai_node_desc &record = *found;
     *model = model_of(record);
     if (!*model) return false;
     dai_vec3 position{}, scale{ 1, 1, 1 };

@@ -310,8 +310,9 @@ static void dai_material_host_apply(const dai_ext_host *h) {
     std::map<std::string, dai_material> resolved_this_frame;
 
     for (dai_node n : ids) {
-        dai_node_desc r{};
-        if (dai_doc_get(h->doc, n, &r) != DAI_OK || !r.materials[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(h->doc, n);
+        if (!record || !record->materials[0]) continue;
+        const dai_node_desc &r = *record;
         // Slot 0 is the surface of the whole object, exactly as the host's own
         // apply_materials() reads it.
         std::string first = r.materials;

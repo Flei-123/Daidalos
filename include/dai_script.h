@@ -206,7 +206,10 @@ DAI_API void dai_script_anim_event(dai_script *s, const char *event, const char 
  *   body.getVel(id)              -> [x, y, z]
  *   body.drive(id, throttle, steer, brake, handbrake)
  *   body.vehicleState(id)        -> [speed, rpm, gear] or null
+ *   body.wheelState(id, index)   -> DAI_WHEEL_VALUES numbers, see below, or null
  *   body.setVel(id, x, y, z)
+ *   body.getSpin(id)             -> [x, y, z] rad/s about the world's axes
+ *   body.setSpin(id, x, y, z)
  *   body.impulse(id, x, y, z)
  *   body.grounded(id)            -> true when something is under it
  *
@@ -217,6 +220,7 @@ DAI_API void dai_script_anim_event(dai_script *s, const char *event, const char 
  *
  * The frame length arrives as `state.dt`, which the host sets each frame with
  * dai_script_set_number; there is nothing to bind for that. */
+#define DAI_WHEEL_VALUES 10
 typedef struct dai_script_play_host {
     int    (*key)(const char *name, void *user);
     int    (*get_vel)(double id, double *xyz, void *user);
@@ -224,7 +228,7 @@ typedef struct dai_script_play_host {
     void   (*impulse)(double id, const double *xyz, void *user);
     int    (*grounded)(double id, void *user);
     /* How far the pointer moved THIS frame, in pixels, and which buttons are
-     * down as a mask: 1 left, 2 right, 4 middle. A delta rather than a
+     * down as a mask, the one of dai_window_mouse: 2 left, 4 middle, 8 right. A delta rather than a
      * position because that is what a look control wants, and because a
      * position would make every script do the same subtraction. */
     void   (*mouse)(double *dx, double *dy, int *buttons, void *user);
@@ -233,6 +237,11 @@ typedef struct dai_script_play_host {
      * gear. Both answer 0 for a node that has no vehicle. */
     int    (*drive)(double id, const double *pedals, void *user);
     int    (*vehicle_state)(double id, double *out, void *user);
+    /* DAI_WHEEL_VALUES: contact, sliding, load (N), slip and side slip (m/s),
+     * spring travel (m), centre x y z, the node below (0: the bare world). */
+    int    (*wheel_state)(double id, int index, double *out, void *user);
+    int    (*get_spin)(double id, double *xyz, void *user);
+    void   (*set_spin)(double id, const double *xyz, void *user);
 } dai_script_play_host;
 DAI_API void dai_script_bind_play(dai_script *s, const dai_script_play_host *host);
 

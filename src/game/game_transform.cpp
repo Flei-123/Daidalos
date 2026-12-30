@@ -68,8 +68,9 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     if (!b) {
         // Nothing simulates it: the document is where it lives. This is how a
         // script moves a camera.
-        dai_node_desc rec{};
-        if (dai_doc_get(state().doc, n, &rec) != DAI_OK) return;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record) return;
+        dai_node_desc rec = *record;
         dai_doc_begin(state().doc, "script");
         if (pos) rec.position = *pos;
         if (rot) rec.rotation = *rot;
@@ -82,23 +83,20 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     // the next time its parent moves. The document is the only place the
     // hierarchy is resolved from, so such a node goes there as well.
     dai_node kids[1];
-    dai_node_desc placed{};
-    const bool child = dai_doc_get(state().doc, n, &placed) == DAI_OK && placed.parent != DAI_INVALID_NODE;
+    const dai_node_desc *placed = dai_doc_peek(state().doc, n);
+    const bool child = placed && placed->parent != DAI_INVALID_NODE;
     if (child || dai_doc_children(state().doc, n, kids, 1) > 0) write_live_pose(n, pos, rot);
     dai_transform t{};
     if (dai_body_get(state().world, b, &t) != DAI_OK) return;
     if (rot) t.rotation = *rot;
     if (pos) {
-        dai_node_desc rec{};
         dai_vec3 wp{}, ws{ 1, 1, 1 };
         dai_quat wrq{ 0, 0, 0, 1 };
         dai_doc_world_transform(state().doc, n, &wp, &wrq, &ws);
         t.position = *pos;
-        if (dai_doc_get(state().doc, n, &rec) == DAI_OK &&
-            (rec.collider_center.x || rec.collider_center.y || rec.collider_center.z)) {
-            dai_vec3 off = rotate(t.rotation, dai_vec3{ rec.collider_center.x * ws.x,
-                                                      rec.collider_center.y * ws.y,
-                                                      rec.collider_center.z * ws.z });
+        const dai_vec3 middle = placed ? placed->collider_center : dai_vec3{};
+        if (middle.x || middle.y || middle.z) {
+            dai_vec3 off = rotate(t.rotation, dai_vec3{ middle.x * ws.x, middle.y * ws.y, middle.z * ws.z });
             t.position.x += off.x; t.position.y += off.y; t.position.z += off.z;
         }
     }

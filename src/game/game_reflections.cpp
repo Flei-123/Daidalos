@@ -10,8 +10,9 @@ namespace {
 std::vector<dai_reflection_probe> find_probes(const std::vector<dai_node> &nodes) {
     std::vector<dai_reflection_probe> out;
     for (dai_node n : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK || r.reflection_box.x <= 0) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record || record->reflection_box.x <= 0) continue;
+        const dai_node_desc &r = *record;
         dai_reflection_probe p{ r.position, r.rotation, r.reflection_box };
         live_transform(n, &p.center, &p.rotation);
         out.push_back(p);
@@ -21,14 +22,10 @@ std::vector<dai_reflection_probe> find_probes(const std::vector<dai_node> &nodes
 
 // What is carried by something that moves moves as well; a glow comes and goes.
 bool stays_in_place(dai_node node) {
-    dai_node_desc shown{};
-    if (dai_doc_get(state().doc, node, &shown) == DAI_OK && shown.glow) return false;
-    while (node) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, node, &r) != DAI_OK) break;
-        if (!stands_still(r)) return false;
-        node = r.parent;
-    }
+    const dai_node_desc *r = dai_doc_peek(state().doc, node);
+    if (r && r->glow) return false;
+    for (; r; r = dai_doc_peek(state().doc, r->parent))
+        if (!stands_still(*r)) return false;
     return true;
 }
 

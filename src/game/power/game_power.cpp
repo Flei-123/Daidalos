@@ -19,14 +19,16 @@ void rescan(PowerRun *run) {
     run->hangers.clear();
     run->feed_of.clear();
     for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         if (on_grid(r)) { run->parts.push_back(n); continue; }
         const dai_node feed = [&]() -> dai_node {
-            dai_node_desc above = r;
-            for (dai_node at = above.parent; at; at = above.parent) {
-                if (dai_doc_get(state().doc, at, &above) != DAI_OK) break;
-                if (on_grid(above)) return at;
+            const dai_node_desc *above = &r;
+            for (dai_node at = above->parent; at; at = above->parent) {
+                above = dai_doc_peek(state().doc, at);
+                if (!above) break;
+                if (on_grid(*above)) return at;
             }
             return DAI_INVALID_NODE;
         }();
@@ -43,8 +45,9 @@ std::vector<daipower::Part> read_parts(const PowerRun &run) {
     std::vector<daipower::Part> parts;
     parts.reserve(run.parts.size());
     for (dai_node n : run.parts) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         daipower::Part p;
         p.id = n;
         p.name = r.name;

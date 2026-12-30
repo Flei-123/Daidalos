@@ -41,8 +41,9 @@ private:
 };
 
 void add_node(dai_node node, Collector *all) {
-    dai_node_desc r{};
-    if (dai_doc_get(state().doc, node, &r) != DAI_OK || !r.decal || r.disabled) return;
+    const dai_node_desc *record = dai_doc_peek(state().doc, node);
+    if (!record || !record->decal || record->disabled) return;
+    const dai_node_desc &r = *record;
     const std::string stack = r.materials;
     dai_decal d{};
     d.rotation = { 0, 0, 0, 1 };

@@ -41,6 +41,7 @@ class ProjectBuilder:
     def __init__(self, project, scene):
         self.project, self.scene = project, scene
         self.engine = Engine()
+        self.waiting = []               # nodes that go into the scene together, with the next other command
         if not os.path.isdir(project):
             self.order("project.create", path=project)
         before = os.path.join(project, scene)
@@ -49,13 +50,23 @@ class ProjectBuilder:
         self.order("scene.create", project=project, scene=scene)
 
     def order(self, command, **args):
+        self.place()
+        return self.send(command, args)
+
+    def send(self, command, args):
         answer = self.engine.call(command, args)
         if not answer["ok"]:
             sys.exit("%s: %s: %s" % (os.path.basename(self.project), command, answer["error"]))
         return answer["data"]
 
     def add(self, name, **args):
-        self.order("scene.add", project=self.project, scene=self.scene, name=name, **args)
+        self.waiting.append(dict(args, name=name))
+
+    def place(self):
+        """Saving a scene takes longer than adding to it: a thousand nodes one by one were minutes."""
+        nodes, self.waiting = self.waiting, []
+        if nodes:
+            self.send("scene.add_many", dict(project=self.project, scene=self.scene, nodes=nodes))
 
     def folder(self, name):
         path = os.path.join(self.project, "assets", name)
@@ -89,4 +100,5 @@ class ProjectBuilder:
         return ";".join("ground/%s.daimat" % name for name, *_ in materials)
 
     def stop(self):
+        self.place()
         self.engine.stop()

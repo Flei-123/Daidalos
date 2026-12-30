@@ -1,0 +1,106 @@
+{
+  "asphalt": [
+    "Asphalt",
+    "Haftung 1,0"
+  ],
+  "wet": [
+    "Nass",
+    "Haftung 0,65"
+  ],
+  "gravel": [
+    "Schotter",
+    "Haftung 0,65"
+  ],
+  "grass": [
+    "Gras",
+    "Haftung 0,5"
+  ],
+  "sand": [
+    "Sand",
+    "Haftung 0,5\nbremst selbst"
+  ],
+  "snow": [
+    "Schnee",
+    "Haftung 0,25"
+  ],
+  "ice": [
+    "Eis",
+    "Haftung 0,12"
+  ],
+  "table": [
+    "Tisch",
+    "ab 50 km/h"
+  ],
+  "gap": [
+    "Sprung",
+    "60 bis 80 km/h"
+  ],
+  "loop": [
+    "Looping",
+    "ab 80 km/h"
+  ],
+  "pipe": [
+    "Halfpipe",
+    "schräg anfahren"
+  ],
+  "bank": [
+    "Steilkurve",
+    "laufen lassen"
+  ],
+  "stairs": [
+    "Treppe",
+    "12 Stufen"
+  ],
+  "washboard": [
+    "Waschbrett",
+    "Dämpfer"
+  ],
+  "twist": [
+    "Buckel",
+    "Verschränkung"
+  ],
+  "logs": [
+    "Stämme",
+    "langsam"
+  ],
+  "hills": [
+    "Steigung",
+    "20 35 50 70 %"
+  ],
+  "slope": [
+    "Schräge",
+    "30 Grad"
+  ],
+  "circle": [
+    "Kreisbahn",
+    "Eis, nass, trocken"
+  ],
+  "slalom": [
+    "Slalom",
+    "9 Kegel"
+  ],
+  "crash": [
+    "Crash",
+    "alles kippt"
+  ],
+  "tube": [
+    "Röhre",
+    "an die Wand"
+  ],
+  "rollers": [
+    "Wellen",
+    "Rhythmus halten"
+  ],
+  "spine": [
+    "Spine",
+    "zwei Rampen"
+  ],
+  "box": [
+    "Funbox",
+    "vier Seiten"
+  ],
+  "quarter": [
+    "Quarterpipe",
+    "hoch und zurück"
+  ]
+}

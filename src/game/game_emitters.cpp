@@ -68,8 +68,9 @@ void look_for_emitters() {
     State &g = state();
     g.emitters_seen_among = dai_doc_count(g.doc);
     for (dai_node n : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         if (!emits(r)) continue;
         const auto known = [n](const WornEmitter &e) { return e.node == n; };
         if (std::any_of(g.emitters.begin(), g.emitters.end(), known)) continue;

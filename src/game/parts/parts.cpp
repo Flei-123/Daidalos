@@ -74,8 +74,9 @@ bool has_reflections(const Part &part) {
 
 void start_sounds(Part *part) {
     for (const auto &[id, pristine] : part->pristine) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, id, &r) != DAI_OK || !r.audio_autoplay || !r.audio_event[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, id);
+        if (!record || !record->audio_autoplay || !record->audio_event[0]) continue;
+        const dai_node_desc &r = *record;
         dai_vec3 at{};
         live_transform(id, &at, nullptr);
         const double pos[3] = { at.x, at.y, at.z };

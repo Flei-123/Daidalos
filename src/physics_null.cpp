@@ -156,7 +156,9 @@ public:
     bool create_vehicle(uint32_t, const dai_vehicle_desc &, uint32_t) override { return false; }
     void drive(uint32_t, const dai_vehicle_input &) override {}
     bool get_vehicle(uint32_t, dai_vehicle_state &) const override { return false; }
-    bool get_wheel(uint32_t, uint32_t, dai_wheel_state &) const override { return false; }
+    bool get_wheel(uint32_t, const dai_vehicle_desc &, uint32_t, dai_wheel_state &, uint32_t &) const override {
+        return false;
+    }
     void destroy_joint(uint32_t slot) override { if (slot < joints.size()) joints[slot].alive = false; }
     void set_motor(uint32_t slot, int state, float target) override {
         if (slot >= joints.size() || !joints[slot].alive) return;

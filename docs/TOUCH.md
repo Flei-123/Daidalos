@@ -18,6 +18,10 @@ dai state.events kind=touch ...        # what was heard: event, both nodes, stre
 | `stone` | grey dust |
 | `earth` | brown dust |
 | `snow` | snow dust and clods |
+| `rubber` | smoke |
+
+The wheels of a vehicle touch too: tyres that slide on something hard smoke, on earth and snow they
+throw it up. How much follows the force and the slip, so ice gives nothing.
 
 The harder the hit, the more comes off and the faster it flies.
 

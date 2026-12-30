@@ -61,8 +61,9 @@ void declare_scene_hud(GameUi &ui) {
     daiui::Context &context = *ui.context;
     dai_hud_declare(context, state().doc, DAI_INVALID_NODE, "", resolve_words, nullptr);
     for (dai_node node : state().lights.screens) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, node, &r) != DAI_OK || !r.screen) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, node);
+        if (!record || !record->screen) continue;
+        const dai_node_desc &r = *record;
         uint32_t width = 0, height = 0;
         screen_size(r, &width, &height);
         context.set_view(r.name, (float)width, (float)height);
