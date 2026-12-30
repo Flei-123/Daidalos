@@ -7,6 +7,7 @@ namespace daicheck {
 namespace {
 
 const Rule RULES[] = { find_covered_text, find_figures_in_things, find_broken_layers,
+                       find_shared_planes,
                        find_missing_collision, find_wrong_hitboxes, find_bare_ends };
 
 const std::string &asset_of(const World &world, const std::string &node) {

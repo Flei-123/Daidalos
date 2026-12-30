@@ -38,6 +38,7 @@ std::string report_json(const Model &model) {
         return "{\"name\":" + json_string(p.name) + ",\"high_triangles\":" + std::to_string(p.high_triangles) +
                (p.worn ? ",\"worn\":true}" : ",\"check\":" + to_json(p.check) + "}");
     });
+    out += ",\"sharedPlanesSettled\":" + std::to_string(model.shared_planes);
     out += ",\"comesThrough\":" + array_of(model.through, [](const Through &t) {
         const int percent = static_cast<int>(t.share * 100 + 0.5);
         const std::string message = "part " + t.part + " comes through part " + t.layer + ", " +

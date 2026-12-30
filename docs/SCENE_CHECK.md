@@ -13,6 +13,7 @@ figures, then reports findings worst first: `kind`, `node`, `other`, `at`, `size
 | `covered_text` | something crosses or stands within 8 cm in front of writing |
 | `figure_through` | a limb of a posed figure is more than 6.5 cm inside something; the message says which way out |
 | `comes_through` | a thin layer (cloth, plate, sheet) is broken through, between nodes or inside one model |
+| `shared_plane` | faces of two nodes in one plane (within 1 mm), looking the same way: they flicker |
 | `no_collision` | something a player can walk into has nothing to bump into |
 | `hitbox_size` | the body is far larger or smaller than what is seen |
 | `bare_end` | a tube ends in a wall without a flange, bracket or bend |
@@ -29,7 +30,9 @@ is required, `kind` is optional, a `*` at the end matches by prefix:
 ```
 
 `model.build` reports the layer rule between the parts of a recipe as
-`comesThrough` (not for recipes with a skeleton).
+`comesThrough`, and settles faces two parts share: the part listed later keeps the
+plane, the other one's faces sink 0.8 mm (`sharedPlanesSettled`). Neither is done
+for recipes with a skeleton.
 
 ## Hitboxes
 

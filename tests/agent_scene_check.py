@@ -100,6 +100,39 @@ def figure(stage):
     stage.dai.ok("scene.set", project=stage.project, node="Kicker", script="kick.js")
 
 
+def corner(stage, check):
+    """Two bars that meet at a corner: the part listed later owns the shared square, from everywhere."""
+    colours = {"red": {"color": [0.8, 0.02, 0.02], "roughness": 0.8}, "blue": {"color": [0.02, 0.02, 0.8], "roughness": 0.8}}
+    recipe = os.path.join(stage.out, "corner.json")
+    bars = [{"name": "along", "material": "red", "shapes": [box([1.0, 0.1, 0.1], [0.45, 0, 0])]},
+            {"name": "across", "material": "blue", "shapes": [box([0.1, 0.1, 1.0], [0, 0, 0.45])]}]
+    with open(recipe, "w") as f:
+        json.dump({"name": "corner", "materials": colours, "parts": bars}, f)
+    model = os.path.join(stage.models, "corner.glb")
+    report = stage.dai.ok("model.build", recipe=recipe, out=model)
+    check(report["sharedPlanesSettled"] == 1, "one shared plane is settled: %s" % report["sharedPlanesSettled"])
+    for away in (1, 4, 12):
+        picture = os.path.join(stage.out, "corner%d.png" % away)
+        stage.dai.ok("model.render", model=model, out=picture, views=[[0, 89], [30, 55], [70, 30]], focus=[0, 0.05, 0],
+                     radius=0.05, away=away, width=200, height=200, columns=3)
+        from test_agent import png_samples        # late: test_agent imports this module
+        width, _, pixels = png_samples(picture, step=1)
+        # The middle of each view looks at the shared square.
+        reach = max(2, 24 // away)
+        red = sum(1 for view in range(3) for y in range(100 - reach, 100 + reach)
+                  for x in range(200 * view + 100 - reach, 200 * view + 100 + reach) if pixels[y * (width - 1) + x][0] > pixels[y * (width - 1) + x][2])
+        check(red == 0, "%d times away no pixel of the square shows the other bar: %d" % (away, red))
+
+
+def shared_planes(stage, check):
+    stage.block("SlabA", [1, 0.1, 1], [5, 0.05, -2])
+    stage.block("SlabB", [1, 0.1, 1], [5.6, 0.05, -2])
+    stage.block("Crate", [0.5, 0.5, 0.5], [-5, 0.25, -2])
+    findings = stage.dai.ok("scene.check", project=stage.project, ticks=1, limit=300)["findings"]
+    check(found(findings, "shared_plane", "SlabA"), "two slabs in one plane flicker")
+    check(not found(findings, "shared_plane", "Crate"), "a crate on the floor does not")
+
+
 def found(findings, kind, node):
     return [f for f in findings if f["kind"] == kind and node in (f["node"], f.get("other"))]
 
@@ -158,6 +191,8 @@ def scene_check_checks(dai, check, out_dir):
     faults(stage, check)
     exceptions(stage, check)
     hitboxes(stage, check)
+    shared_planes(stage, check)
+    corner(stage, check)
 
 
 if __name__ == "__main__":

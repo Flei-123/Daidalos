@@ -2,6 +2,7 @@
 // with a procedural material, ramp textures for gradient materials, LODs.
 #include "asset.hpp"
 
+#include "coplanar.hpp"
 #include "cutout.hpp"
 #include "levels.hpp"
 #include "morphs.hpp"
@@ -72,6 +73,20 @@ void check_layers(const std::vector<Piece> &pieces, Model &out) {
     for (const Piece &p : pieces)
         if (!p.fur && p.in_level(0)) parts.push_back({ p.part, p.low });
     out.through = parts_through(parts);
+}
+
+/* Of two parts that share a visible plane the one listed later keeps it. */
+int settle_planes(std::vector<Piece> &pieces) {
+    std::vector<TriMesh *> meshes;
+    std::vector<size_t> order;
+    size_t part = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        if (i && pieces[i].part != pieces[i - 1].part) ++part;
+        if (pieces[i].fur || !pieces[i].in_level(0)) continue;
+        meshes.push_back(&pieces[i].low);
+        order.push_back(part);
+    }
+    return settle_shared_planes(meshes, order);
 }
 
 /* What the shape does to the surface, if some material asks. `solid` keeps the bodies it reads. */
@@ -242,6 +257,7 @@ void build_lods(const Recipe &recipe, const Groups &groups, Model &out) {
 
 bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std::string *err) {
     if (!skin_pieces(recipe, pieces, err)) return false;
+    if (recipe.skeleton.empty()) out.shared_planes = settle_planes(pieces);
     check_parts(pieces, out);
     // Bodies with a skeleton grow into each other on purpose (wing into back, neck into collar).
     if (recipe.skeleton.empty()) check_layers(pieces, out);

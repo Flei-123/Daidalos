@@ -98,6 +98,7 @@ struct PartReport {
 
 struct Model {
     std::vector<Through>              through;          /* parts breaking through thin parts */
+    int                               shared_planes = 0; /* flickering part pairs, settled   */
     std::string                       name;
     Skeleton                          skeleton;
     std::vector<Clip>                 clips;
