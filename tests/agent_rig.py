@@ -3,10 +3,15 @@ import json
 import math
 import os
 
+from glb_gait import body_motion
 from glb_skinning import stretch
 from glb_strip_skin import strip
 
 WORST_STRETCH = 0.06   # longest any edge may grow, share of the body height
+LEAST_BOB = 0.015      # rise and fall of hips and chest, share of the leg
+LEAST_BEND = {"spine": 1.0, "neck": 2.0, "head": 2.0}   # degrees against the parent
+LEAST_SWAY = 4.0       # degrees pelvis and chest turn
+MOST_HEAD_TURN = 6.0   # the head stays roughly level
 
 
 def contents(path):
@@ -34,6 +39,17 @@ def walks_whole(dai, check, model, what):
     surface = stretch(model, "walk")
     check(surface["torn_edges"] == 0 and surface["worst_stretch"] < WORST_STRETCH,
           "%s walks without cracks: %s" % (what, surface))
+
+
+def walks_with_its_body(check, model, what):
+    body = body_motion(model, "walk")
+    check(min(body["hips_bob"], body["chest_bob"]) > LEAST_BOB and body["back_tilt"] > LEAST_BOB,
+          "%s rises, sinks and tilts its back: %s" % (what, body))
+    check(all(body["bend"][joint] > least for joint, least in LEAST_BEND.items()),
+          "%s moves spine, neck and head: %s" % (what, body["bend"]))
+    check(min(body["turn"]["hips"], body["turn"]["upper_chest"]) > LEAST_SWAY,
+          "%s sways pelvis and chest: %s" % (what, body["turn"]))
+    check(body["turn"]["head"] < MOST_HEAD_TURN, "%s holds its head level: %s" % (what, body["turn"]))
 
 
 def turned_and_shrunk(dai, check, source, out_dir, kind):
@@ -68,4 +84,5 @@ def rig_checks(dai, check, out_dir, walker):
           "a dog's front leg is found: %s %s" % (beast["kind"], paw))
     turned_and_shrunk(dai, check, dog, out_dir, "quadruped")
     walks_whole(dai, check, dog, "a dog")
+    walks_with_its_body(check, dog, "a dog")
     dai.error("E_BAD_PARAM", "motion.apply", model=dog, clips=["sit_talking"], out=dog)

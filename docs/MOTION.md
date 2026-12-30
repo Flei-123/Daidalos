@@ -72,6 +72,9 @@ arms held away from the trunk (T or A pose). No fingers, jaw or eyes.
 A quadruped gets the same names (front legs are arms). Library motions are for
 bipeds; `motion.apply clips=["walk"]` on a quadruped computes a four beat walk
 from its own legs, any other motion is refused. `speed_m_s` is in the file's units.
+The body walks with the legs: hips and shoulders rise and sink with their own
+pair, pelvis and chest sway towards the swinging leg, neck and head nod against
+them. The tail gets no track (see Secondary motion).
 
 Measured with `tools/rig_probe/` on five foreign CC0 models (two bipeds, horse,
 dog, cow): no torn edge while walking, longest edge growth 4 % of body height.
