@@ -8,6 +8,7 @@ so both behave the same.
 - `game_script*.cpp` behaviours and their hosts, `game_scene_load.cpp` VFS and
   prefabs, `game_renderer/_camera/_materials/_lights/_hud/_fonts/_postfx.cpp` the picture,
   `game_baked_light.cpp` puts the `.light` file of a scene on,
+  `inspection_light.cpp` lights pictures neutrally, whatever the scene does (`scene.check`),
   `game_sky.cpp` loads a photographed sky, `game_reflections.cpp` has the
   reflection probes taken (docs/LIGHTING.md),
   `game_land.cpp` which nodes are terrain, water, scatters, sky and air, and

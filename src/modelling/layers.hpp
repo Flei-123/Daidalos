@@ -32,7 +32,8 @@ struct Through {
 // Thin for its size and wide enough: what broken_through asks about.
 bool is_layer(const TriMesh &body);
 
-// Null share when `layer` is no thin layer or `other` stays behind it.
+// Null share unless `layer` is a thin cover lying on `other` and `other` just breaks
+// through it: not for what only sits on it, stands through it far, or holds no cover.
 Through broken_through(const NamedMesh &layer, const Bvh &other);
 
 // Every pair of bodies of different parts, worst first, one entry per part pair.

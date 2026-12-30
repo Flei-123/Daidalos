@@ -148,6 +148,8 @@ bool stands_still(const dai_node_desc &node);
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
+// Pictures that have to show what is there, not how the scene is lit (scene.check).
+void set_inspection_light(bool on);
 // The last frame was the picture of a paused world, only the menu over it is new.
 bool shows_still();
 void set_picture_size(int width, int height);   // what the UI is laid out for until the next picture

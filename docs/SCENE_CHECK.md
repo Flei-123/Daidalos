@@ -6,17 +6,24 @@
 name). Runs the scene for `ticks` (default 90), so behaviours have posed their
 figures, then reports findings worst first: `kind`, `node`, `other`, `at`, `size`,
 `depth`, `count` (equal faults of the same models are folded), `message`,
-`picture`.
+`picture`. Pictures are taken under a neutral light of their own (white dome, a sun
+from the viewer's side, no lamps, fog or camera effects), so a dark scene can be
+judged as well as a bright one.
 
 | kind | fault |
 |---|---|
 | `covered_text` | something crosses or stands within 8 cm in front of writing |
 | `figure_through` | a limb of a posed figure is more than 6.5 cm inside something; the message says which way out |
-| `comes_through` | a thin layer (cloth, plate, sheet) is broken through, between nodes or inside one model |
+| `comes_through` | a thin cover (cloth, plate, sheet) lying on something is broken through by it, between nodes or inside one model |
 | `shared_plane` | faces of two nodes in one plane (within 1 mm), looking the same way: they flicker |
-| `no_collision` | something a player can walk into has nothing to bump into |
+| `no_collision` | something a player can walk into has nothing to bump into within 25 cm behind its surface |
 | `hitbox_size` | the body is far larger or smaller than what is seen |
 | `bare_end` | a rail or round tube of one node runs into (or stops flat at) a wall of another, without a flange, bracket or bend |
+
+`comes_through` is reported only where the cover also rests on what breaks it, that
+body goes on behind it, and it stands out 10 cm at most. Everything else is
+construction: a beam through a plate, a door in a wall, a chimney in its base.
+So something that pierces a cover it does not itself carry is not reported.
 
 Not judged: things attached on purpose (bolts, legs in a top), a seat that gives,
 a hand on an armrest, terrain and land. A figure's pose is the one after `ticks`,

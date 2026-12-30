@@ -23,6 +23,8 @@ public:
     /* Nearest hit in (0, max_t). */
     bool ray(V3 origin, V3 dir, double max_t, Hit *hit) const;
     bool occluded(V3 origin, V3 dir, double max_t) const;
+    /* Distance along dir to the last surface within max_t, 0 when there is none. */
+    double way_out(V3 origin, V3 dir, double max_t) const;
     /* Nearest point within max_distance. */
     bool closest(V3 p, double max_distance, Hit *hit) const;
     /* The same among the hits that `accept` likes. */

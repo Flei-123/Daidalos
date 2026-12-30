@@ -65,7 +65,7 @@ const Way &way_out(const Sunk &sunk, double *needed) {
     for (const Way &way : WAYS) {
         std::vector<double> distances;
         for (size_t i = 0; i < sunk.points.size(); ++i)
-            distances.push_back(sunk.solids[i]->way_out(sunk.points[i], v3(way.x, way.y, way.z), FARTHEST));
+            distances.push_back(sunk.solids[i]->bvh().way_out(sunk.points[i], v3(way.x, way.y, way.z), FARTHEST));
         const double d = percentile(distances);
         if (d < *needed) { *needed = d; best = &way; }
     }
