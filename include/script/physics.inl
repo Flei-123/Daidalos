@@ -36,12 +36,18 @@ R"JS(
         return found ? found[0] : 0;
     }
 
+    // Metres a walker (body.setVel) came in the last tick, [x, y, z], without what its floor moved. A wall
+    // in the way shows here; body.getVel still says what the script asked for.
+    function moved(n) {
+        return list("moved", "", Number(n)) || [0, 0, 0];
+    }
+
     // What stands on a node right now: how many, and their walking speed summed.
     function load(n) {
         var found = list("load", "", Number(n));
         return found ? { count: found[0], speed: found[1] } : { count: 0, speed: 0 };
     }
 
-    globalThis.physics = { raycast: raycast, matter: matter, groundTurn: groundTurn, load: load };
+    globalThis.physics = { raycast: raycast, matter: matter, groundTurn: groundTurn, moved: moved, load: load };
 })();
 )JS"

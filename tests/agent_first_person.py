@@ -130,6 +130,39 @@ def sounds_its_floor(dai, check):
         check(named == material, "physics.matter says %s for %s" % (named, material))
 
 
+def steps_with_its_feet(dai, check):
+    """As many steps as the way needs, not as the clock says."""
+    look(dai, 0, 0)
+
+    def steps(keys, ticks):
+        start = dai.ok("sim.step", ticks=1, hold=keys)["tick"]
+        dai.ok("sim.step", ticks=ticks, hold=keys)
+        heard = dai.ok("state.events", kind="audio", limit=500)["events"]
+        return sum(1 for e in heard if e["a"] == "step" and e["tick"] > start)
+
+    def metres_a_step(keys, ticks):
+        stand(dai, 3, 8)
+        dai.ok("sim.step", ticks=10, hold=keys)
+        start = where(dai, "Player")[2]
+        count = steps(keys, ticks)
+        return (start - where(dai, "Player")[2]) / max(1, count), count
+
+    sneaking, walking, running = (metres_a_step(*of) for of in ((["w", "c"], 240), (["w"], 150), (["w", "shift"], 100)))
+    check(0.6 < sneaking[0] < walking[0] < running[0] < 2.1, "a faster walk takes longer steps: %s %s %s" % (sneaking, walking, running))
+    check(sneaking[1] / 240 < walking[1] / 150 < running[1] / 100, "and more of them a second")
+    stand(dai, -5.3, 7.05)
+    look(dai, math.pi, 0)
+    dai.ok("sim.step", ticks=20, hold=["w"])
+    count = steps(["w"], 60)
+    check(count == 0, "nobody walks against a wall: %d steps" % count)
+
+
+def falls_along_a_wall(dai, check):
+    value(dai, "node.setPos(scene.find('Player'), -5.3, 1.6, 7.05)")
+    dai.ok("sim.step", ticks=45, hold=["w"])        # looks at the wall
+    check(where(dai, "Player")[1] < 0.5, "pushing against a wall does not hold it up: %s" % where(dai, "Player"))
+
+
 def hides(dai, check):
     stand(dai, -6, 5.6)
     look(dai, math.pi, 0)
@@ -159,5 +192,7 @@ def first_person_checks(dai, check, out_dir):
     uses_what_it_looks_at(dai, check)
     hides(dai, check)
     sounds_its_floor(dai, check)
+    steps_with_its_feet(dai, check)
+    falls_along_a_wall(dai, check)
     check(dai.ok("state.errors")["errors"] == [], "no script errors in first person: %s" % dai.ok("state.errors"))
     dai.ok("sim.stop")

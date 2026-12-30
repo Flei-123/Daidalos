@@ -41,6 +41,12 @@ void ground_turn(const CallArgs &a, std::vector<double> *out) {
     out->assign({ (double)ride_take_turn((dai_node)(uint32_t)a.at(0)) });
 }
 
+// values: a node. Answers the metres it walked in the last tick, nothing for what no script steers.
+void moved(const CallArgs &a, std::vector<double> *out) {
+    dai_vec3 way{};
+    if (ride_moved((dai_node)(uint32_t)a.at(0), &way)) out->assign({ way.x, way.y, way.z });
+}
+
 // values: a node. Answers how many stand on it and how fast they walk on it, summed.
 void load(const CallArgs &a, std::vector<double> *out) {
     const State &g = state();
@@ -59,6 +65,7 @@ void load(const CallArgs &a, std::vector<double> *out) {
 }
 
 const ListCall LISTS[] = { { "raycast", raycast }, { "matter", matter }, { "groundTurn", ground_turn },
+                           { "moved", moved },
                            { "load", load } };
 
 }  // namespace

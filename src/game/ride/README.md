@@ -10,6 +10,7 @@ bodies that stand on one, directly or on top of another rider.
 - `hold.cpp` integrates velocity-driven floors itself, so friction does not move
   riders a second time.
 - `settle.cpp` finds what each rider stands on; jumping off keeps the floor's
-  speed, landing takes it off again.
+  speed, landing takes it off again. A figure in the air has no friction, or being
+  steered against a wall would hold it up.
 
 Scripts see velocities relative to the floor. Tests: `tests/agent_moving.py`.

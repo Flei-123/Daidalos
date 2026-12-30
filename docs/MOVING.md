@@ -12,7 +12,8 @@ earlier in that tick lags by one tick. A step of more than 2 m in a tick is a
 teleport and takes nobody along.
 
 A heading a script keeps itself needs `physics.groundTurn(n)` added to it
-(`kit.firstPerson` does). `physics.load(n)` answers `{count, speed}` of what
+(`kit.firstPerson` does). `physics.moved(n)` answers the metres `[x, y, z]` a walker came by
+itself in the last tick, whatever its floor did; a wall in the way shows there. `physics.load(n)` answers `{count, speed}` of what
 stands on a node.
 
 ## Lift
