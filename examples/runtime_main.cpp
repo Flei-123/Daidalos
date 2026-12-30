@@ -18,7 +18,6 @@
 // EVERY READ GOES THROUGH THE VFS. Not one fopen on a project path: in the
 // export there is no project directory to open.
 
-#include "dai_ui.h"
 #include "game.hpp"
 #include "wav_file.hpp"
 
@@ -207,12 +206,11 @@ bool handle_escape(dai_window *win, bool *was_down) {
 }
 
 // A game with a menu of its own (paused() in a behaviour) keeps the mouse while it is played. In the menu the
-// pointer is free to leave the window; the menu draws its own one over the picture. Whoever leaves the window
+// pointer of the system is shown and free to leave the window: nothing in the game draws one. Whoever leaves the window
 // while playing finds the menu open, and any click into the picture takes the mouse again.
 void keep_mouse(dai_window *win, bool *was_paused) {
     const bool paused = daigame::paused(), resumed = *was_paused && !paused;
     *was_paused = paused;
-    dai_window_cursor(win, paused ? DAI_CURSOR_NONE : DAI_CURSOR_ARROW);
     if (paused) {
         dai_window_mouse_capture(win, 0);
         return;

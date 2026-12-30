@@ -2,6 +2,10 @@
 import json
 import os
 
+from agent_ui import elements
+
+LEFT_BUTTON = 2     # a bit, as the engine's window counts them
+
 HERO = """
 var MENU = { title: "Test", slot: "progress", start: "%s",
              languages: [["en", "English"], ["de", "Deutsch"]] };
@@ -87,6 +91,16 @@ def pause_and_settings(dai, check):
     check(moved(dai, "a") > 0.5, "walking again after the pause")
 
 
+def clicked_with_the_mouse(dai, check):
+    """A test has only movements of the mouse: they begin in the middle of the picture."""
+    press(dai, "escape")
+    x, y, wide, high = elements(dai.ok("ui.dump", width=1920, height=1080))["resume"]["rect"]
+    dai.ok("sim.step", ticks=1, mouse=[x + wide / 2 - 960, y + high / 2 - 540, 0])
+    dai.ok("sim.step", ticks=1, mouse=[0, 0, LEFT_BUTTON])
+    dai.ok("sim.step", ticks=2, mouse=[0, 0, 0])
+    check(dai.ok("script.eval", code="game.paused()")["value"] is False, "a click on Resume goes on playing")
+
+
 def flags_are_kept(dai, check):
     """What the story remembers is written down while playing, not only at a checkpoint."""
     dai.ok("sim.step", ticks=90)
@@ -127,6 +141,7 @@ def menu_checks(dai, check, out_dir):
     dai.ok("sim.start", project=project, menu=True)
     title_then_play(dai, check)
     pause_and_settings(dai, check)
+    clicked_with_the_mouse(dai, check)
     flags_are_kept(dai, check)
     leave_and_continue(dai, check)
     foreign_save(dai, check)
