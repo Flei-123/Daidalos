@@ -1,5 +1,6 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "hitbox_file.hpp"
 #include "secondary.hpp"
 #include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
@@ -167,6 +168,8 @@ bool load_run(const std::string &scene, std::string *error) {
 void finish_load() {
     State &g = state();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
+    // Without a renderer too: what one bumps into must not depend on drawing.
+    dai_doc_sync_hitboxes(g.sync, resolve_hitbox, nullptr);
     fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
     start_parts();

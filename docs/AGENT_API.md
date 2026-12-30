@@ -185,12 +185,22 @@ Builds a model recipe into a textured, rigged .glb and reports the mesh check.
 
 - `recipe*` (string): recipe JSON file (docs/MODELLING.md)
 - `out*` (string): .glb to write, LODs included
+- `hitbox` (boolean): fit a hitbox (default: as the project says, docs/SCENE_CHECK.md)
 
 ## model.check
 
 Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.
 
 - `model*` (string): .glb file
+
+## model.hitbox
+
+Fits the fewest boxes (or one round shape) to a .glb; nodes with a body then bump like it looks.
+
+- `model*` (string): .glb file
+- `tolerance` (number): metres the shapes may be off (default 0.06)
+- `out` (string): PNG of the model with its hitbox
+- `off` (boolean): remove the hitbox again (decoration)
 
 ## model.render
 
@@ -497,6 +507,20 @@ Adds a node and saves the scene. Returns its id.
 - `script` (string): behaviour(s) under assets/, e.g. player.js{speed=4};b.js
 - `parent` (any): parent node, name or id
 - `props` (object): {component.path: value}, e.g. rigidbody.friction
+
+## scene.check
+
+Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md).
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+- `ticks` (integer): ticks to run first, so figures take their pose (default 90)
+- `pictures` (string): folder for one picture per finding
+- `most` (integer): how many findings get a picture (default 12)
+- `limit` (integer): how many findings are listed (default 100)
 
 ## scene.create
 

@@ -260,6 +260,9 @@ dai_nav_result find_path(dai_vec3 from, dai_vec3 to, std::vector<dai_vec3> *poin
 
 // The position and rotation something really has right now.
 int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);
+// The joint matrices a posed model is drawn with right now (column major, model
+// space), and where it stands. False for a node no behaviour has posed.
+bool posed_joints(dai_node node, std::vector<float> *matrices, dai_vec3 *position, dai_quat *rotation);
 // Runs code in a console context with the same API behaviours see; the value
 // of the last expression comes back as JSON.
 bool eval(const std::string &code, std::string *json, std::string *error);

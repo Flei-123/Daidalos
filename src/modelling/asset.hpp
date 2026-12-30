@@ -3,6 +3,7 @@
 #ifndef DAI_MODELLING_ASSET_HPP
 #define DAI_MODELLING_ASSET_HPP
 
+#include "layers.hpp"
 #include "bake.hpp"
 #include "check.hpp"
 #include "clips.hpp"
@@ -96,6 +97,7 @@ struct PartReport {
 };
 
 struct Model {
+    std::vector<Through>              through;          /* parts breaking through thin parts */
     std::string                       name;
     Skeleton                          skeleton;
     std::vector<Clip>                 clips;

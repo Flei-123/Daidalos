@@ -67,6 +67,13 @@ void check_parts(const std::vector<Piece> &pieces, Model &out) {
     }
 }
 
+void check_layers(const std::vector<Piece> &pieces, Model &out) {
+    std::vector<NamedMesh> parts;
+    for (const Piece &p : pieces)
+        if (!p.fur && p.in_level(0)) parts.push_back({ p.part, p.low });
+    out.through = parts_through(parts);
+}
+
 /* What the shape does to the surface, if some material asks. `solid` keeps the bodies it reads. */
 std::unique_ptr<Form> form_of(const std::vector<Piece> &pieces, TriMesh &solid) {
     bool wanted = false;
@@ -236,6 +243,8 @@ void build_lods(const Recipe &recipe, const Groups &groups, Model &out) {
 bool assemble(const Recipe &recipe, std::vector<Piece> &pieces, Model &out, std::string *err) {
     if (!skin_pieces(recipe, pieces, err)) return false;
     check_parts(pieces, out);
+    // Bodies with a skeleton grow into each other on purpose (wing into back, neck into collar).
+    if (recipe.skeleton.empty()) check_layers(pieces, out);
     TriMesh everything;
     for (const Piece &p : pieces)
         /* glass darkens nothing behind it; fur would blacken the skin it lies on */

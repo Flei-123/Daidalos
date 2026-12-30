@@ -151,6 +151,21 @@ bool physicsless(const dai_node_desc &r) {
 // The host draws the land (src/game/game_land.cpp), a scattered model included.
 bool invisible(const dai_node_desc &r) { return r.hidden || r.disabled || dai_node_is_land(&r); }
 
+// The model's fitted shapes, placed and sized like the node.
+std::vector<dai_compound_part> hitbox_of(dai_doc_sync *s, const dai_node_desc &r, const dai_vec3 &scale) {
+    std::vector<dai_compound_part> parts;
+    if (!s->hitbox || !r.asset[0] || r.shape != DAI_SHAPE_BOX || physicsless(r)) return parts;
+    parts.resize(s->hitbox(r.asset, nullptr, 0, s->hitbox_user));
+    if (parts.empty()) return parts;
+    s->hitbox(r.asset, parts.data(), (uint32_t)parts.size(), s->hitbox_user);
+    for (dai_compound_part &p : parts) {
+        p.half_extent = scaled_he(p.shape, p.half_extent, scale);
+        p.offset = { p.offset.x * scale.x + r.collider_center.x, p.offset.y * scale.y + r.collider_center.y,
+                     p.offset.z * scale.z + r.collider_center.z };
+    }
+    return parts;
+}
+
 bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     dai_vec3 wp{}, ws{ 1, 1, 1 };
     dai_quat wr{ 0, 0, 0, 1 };
@@ -189,6 +204,12 @@ bool spawn(dai_doc_sync *s, dai_node n, const dai_node_desc &r) {
     d.body.frozen = r.freeze;
     d.body.user_data = r.user_data;
     d.body.group = collision_group(s, n, r);
+    std::vector<dai_compound_part> hitbox = hitbox_of(s, r, ws);
+    if (!hitbox.empty()) {
+        d.body.shape = DAI_SHAPE_COMPOUND;
+        d.body.parts = hitbox.data();
+        d.body.part_count = (uint32_t)hitbox.size();
+    }
     d.mesh = r.mesh;
     // An asset path wins over the mesh index. Failing to resolve is deliberately
     // NOT fatal: the node keeps its collision shape and draws as that shape, so
@@ -262,6 +283,12 @@ dai_doc_sync *dai_doc_sync_create(dai_doc *d, dai_scene *scene) {
 
 void dai_doc_sync_destroy(dai_doc_sync *s) { delete s; }
 
+
+void dai_doc_sync_hitboxes(dai_doc_sync *s, dai_asset_hitbox_fn fn, void *user) {
+    if (!s) return;
+    s->hitbox = fn;
+    s->hitbox_user = user;
+}
 
 void dai_doc_sync_resolver(dai_doc_sync *s, dai_asset_resolve_fn fn, void *user) {
     if (!s) return;
