@@ -9,8 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CXX=${CXX:-g++}
-FLAGS=${FLAGS:--std=c++17 -O3 -fno-rtti -fno-exceptions -pthread -Wall -Wno-unused-parameter}
-ARCH=${ARCH:-}
+[ -n "${FLAGS:-}" ] || . tools/flags.sh
 # xatlas single threaded: its task scheduler would make chart order, and with it
 # the output bytes, depend on timing.
 THIRD="-Ithirdparty/meshoptimizer -Ithirdparty/xatlas -D XA_MULTITHREADED=0"

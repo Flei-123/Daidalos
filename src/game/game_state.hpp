@@ -131,6 +131,7 @@ struct RunningScript {
     dai_script *script;
     std::string path;
     dai_node node;
+    double spent = 0;       // ms in its hooks, see script_costs()
 };
 
 struct MaterialCache {
@@ -498,10 +499,10 @@ void release_ui();                      // game_ui.cpp: with the renderer, its t
 void close_renderer();
 // All that the things of the scene wear, and the shapes the engine makes beside them:
 // materials, baked light, glow, power, pictures. Before anything lists them.
-void dress_scene(float alpha);
+void dress_scene(const Camera &camera, float alpha);
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
-void apply_lights(float alpha);
+void apply_lights(float alpha, const dai_vec3 &eye);
 // Dresses the glowing nodes among `nodes` and adds the lamps that carry their light.
 void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lamps);
 void release_glows();
@@ -510,7 +511,7 @@ void update_swarms(double dt);              // once per tick
 void apply_dirt(const std::vector<dai_node> &nodes);
 // Sets how bright each lamp group of the baked light burns, game_lamp_groups.cpp.
 void dim_lamp_groups(const std::vector<dai_light> &lamps, const std::vector<dai_node> &owners);
-void apply_slime(const std::vector<dai_node> &nodes, double moment);
+void apply_slime(const std::vector<dai_node> &nodes, double moment, const dai_vec3 &eye);
 void apply_decals(const std::vector<dai_node> &nodes, float alpha);     // after the instances: it needs what they stand on
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
 uint32_t add_fresh_shapes(uint32_t count);      // slime likewise: its mesh lives for one picture, so no tick may keep it

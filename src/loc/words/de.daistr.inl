@@ -12,6 +12,7 @@ ui.back Zurück
 ui.paused Pause
 ui.language Sprache
 ui.quality Grafik
+ui.resolution Auflösung
 ui.bounce Abprallendes Licht
 ui.brightness Helligkeit
 ui.fullscreen Vollbild
@@ -26,6 +27,7 @@ ui.low niedrig
 ui.medium mittel
 ui.high hoch
 ui.ultra ultra
+ui.full voll
 ui.auto automatisch
 ui.off aus
 ui.on an

@@ -116,6 +116,8 @@ struct FrameUBO {
     float cloud_low[4];
     float cloud_high[4];
     float cloud_shape[4];
+    float kept_sky[4];      // rhi_vulkan_kept_sky.cpp
+    float kept_moved[4];
     Mat4  smoke_viewproj;   // the smoke as the sun sees it (rhi_vulkan_smoke_shadow.cpp)
     float rain_wind[4];     // the storm: rhi_vulkan_storm.cpp
     float lightning[4];
@@ -285,6 +287,7 @@ struct ShadowMaps {
     uint32_t size = 0, layers = 0;
     bool filled[DAI_LAMP_MAPS] = {};
     Mat4 last_viewproj[DAI_LAMP_MAPS] = {};
+    uint32_t frame = 0;             // counts, so that maps which may wait do not all come in one frame
     CasterTrace drawn[DAI_LAMP_MAPS];
 };
 static_assert(DAI_LAMP_MAPS >= DAI_SHADOW_CASCADES, "ShadowMaps holds either kind");
@@ -325,6 +328,7 @@ enum ScenePassBits : uint32_t {
     SCENE_DECALS       = 1 << 25,   // there are any (shaders/include/decals.glsl)
     SCENE_FACE         = 1 << 26,   // the mesh has shapes (shaders/include/figure.glsl)
     SCENE_LIVING       = 1 << 27,   // skin, eyes, hair, cloth (shaders/include/living.glsl)
+    SCENE_KEPT_SKY     = 1 << 28,   // the painted sky out of pictures (shaders/include/kept_sky.glsl)
 };
 // What a storm adds to the weather, as the host gave it (src/rhi_vulkan_storm.cpp).
 struct StormLook {
@@ -334,7 +338,7 @@ struct StormLook {
     uint32_t spot_count = 0;
 };
 
-const uint32_t SCENE_PASS_BIT_COUNT = 28;
+const uint32_t SCENE_PASS_BIT_COUNT = 29;
 
 // Always compiled in: their shaders switch off by uniforms and empty lists, and a bit that
 // came on in play (steam, rain, a first decal or reflection box) rebuilt every material.
@@ -348,6 +352,7 @@ struct ReflectionFilterPipeline { VkPipelineLayout layout = VK_NULL_HANDLE; VkPi
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
+struct dai_kept_sky;      // src/rhi_vulkan_kept_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
 struct ReflectionTake;      // src/rhi_vulkan_reflection_take.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
@@ -369,8 +374,19 @@ struct NoRays {
     Image picture;
 };
 
+// Which share of the lines this GPU has the time for (src/rhi_vulkan_resolution.cpp).
+struct Resolution {
+    uint32_t step = 0, spare = 0, settles = 0;
+    std::vector<float> took;        // milliseconds of the last frames
+};
+
 struct dai_renderer {
-    uint32_t width = 1280, height = 720;
+    uint32_t width = 1280, height = 720;    // the scene is drawn with
+    VkExtent2D shown{ 1280, 720 };          // of the picture and its overlays
+    bool realtime = false;                  // dai_render_realtime
+    Resolution resolution;
+    VkPipeline pipe_magnify = VK_NULL_HANDLE;
+    ScenePipeline *pipe_overlays = nullptr;
     VkSampleCountFlagBits msaa = VK_SAMPLE_COUNT_4_BIT;     // what the host asked for
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_4_BIT;  // what the targets have: one where frames are averaged
     uint32_t shadow_size = 2048;
@@ -470,6 +486,7 @@ struct dai_renderer {
     dai_probe_pictures *reflection_probes = nullptr;
     ReflectionTake *probe_take = nullptr;       // pictures still to be drawn
     dai_sky_image *sky_image = nullptr;
+    dai_kept_sky *kept_sky = nullptr;       // made by the first frame with a painted sky
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any
     RayUnits *ray_units = nullptr;  // null where the card has none
@@ -634,7 +651,7 @@ dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, 
 // ---- frame sized targets (src/rhi_vulkan_targets.cpp) ----------------------
 bool vk_targets_create(dai_renderer *r);
 // Everything of the frame's size anew. On failure the old size is back.
-dai_result vk_targets_rebuild(dai_renderer *r, uint32_t width, uint32_t height, VkSampleCountFlagBits samples);
+dai_result vk_targets_rebuild(dai_renderer *r, VkExtent2D shown, VkExtent2D scene, VkSampleCountFlagBits samples);
 void vk_targets_destroy(dai_renderer *r);
 bool vk_init_world_pipelines(dai_renderer *r);
 
@@ -711,6 +728,15 @@ bool vk_painted_sky_active(const dai_renderer *r);
 void vk_painted_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_sky_destroy(dai_renderer *r);
+// The one picture shaders see as the sky: the photograph or a stand-in, else kept pictures.
+void vk_sky_bind(dai_renderer *r, VkSampler sampler, VkImageView view);
+bool vk_kept_sky_active(const dai_renderer *r);
+bool vk_kept_sky_prepare(dai_renderer *r);      // before the uniforms: what this frame paints and shows
+void vk_kept_sky_uniforms(const dai_renderer *r, FrameUBO *u);
+void vk_kept_sky_record(dai_renderer *r);
+void vk_kept_sky_unbound(dai_renderer *r);      // shaders see another picture now
+void vk_kept_sky_again(dai_renderer *r);        // the next frame paints all of it, for a still picture
+void vk_kept_sky_destroy(dai_renderer *r);
 
 // ---- lamps with a surface (src/rhi_vulkan_area_lamps.cpp) -------------------
 // The table their highlights are looked up in.

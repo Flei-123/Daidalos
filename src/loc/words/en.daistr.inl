@@ -12,6 +12,7 @@ ui.back Back
 ui.paused Paused
 ui.language Language
 ui.quality Picture
+ui.resolution Resolution
 ui.bounce Bounced light
 ui.brightness Brightness
 ui.fullscreen Full screen
@@ -26,6 +27,7 @@ ui.low low
 ui.medium medium
 ui.high high
 ui.ultra ultra
+ui.full full
 ui.auto automatic
 ui.off off
 ui.on on

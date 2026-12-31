@@ -226,8 +226,8 @@ void dai_render_world_clip2(dai_renderer *r, float x, float y, float w, float h)
     if (w <= 0.0f || h <= 0.0f) { r->view2_active = 0; return; }
     if (x < 0.0f) { w += x; x = 0.0f; }
     if (y < 0.0f) { h += y; y = 0.0f; }
-    if (x + w > (float)r->width)  w = (float)r->width - x;
-    if (y + h > (float)r->height) h = (float)r->height - y;
+    if (x + w > (float)r->shown.width)  w = (float)r->shown.width - x;
+    if (y + h > (float)r->shown.height) h = (float)r->shown.height - y;
     r->view2_clip[0] = x; r->view2_clip[1] = y;
     r->view2_clip[2] = w; r->view2_clip[3] = h;
     r->view2_active = 1;
@@ -239,8 +239,8 @@ void dai_render_world_clip(dai_renderer *r, float x, float y, float w, float h) 
     // Clamp to the frame: a window half off the right edge clips, not wraps.
     if (x < 0.0f) { w += x; x = 0.0f; }
     if (y < 0.0f) { h += y; y = 0.0f; }
-    if (x + w > (float)r->width)  w = (float)r->width - x;
-    if (y + h > (float)r->height) h = (float)r->height - y;
+    if (x + w > (float)r->shown.width)  w = (float)r->shown.width - x;
+    if (y + h > (float)r->shown.height) h = (float)r->shown.height - y;
     r->world_clip[0] = x; r->world_clip[1] = y;
     r->world_clip[2] = w; r->world_clip[3] = h;
 }

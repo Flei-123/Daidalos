@@ -35,7 +35,8 @@ TALOS=${TALOS:-$PWD/../talos}
 TALOS_WIN_LIB=${TALOS_WIN_LIB:-$TALOS/build-win/libtalos.a}
 OUT=build-win
 
-FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -Wall -Wno-unused-function -DUNICODE -D_UNICODE"
+. tools/flags.sh
+FLAGS=$WINDOWS_FLAGS ARCH=$WINDOWS_ARCH
 # Audio: the windows build used to hardcode -DDAI_NO_AUDIO, so every shipped
 # game logged "built without audio" and ran silent while the linker was
 # already pulling in ole32/winmm/avrt/ksuser for a backend that was never
@@ -52,10 +53,6 @@ else
     FLAGS="$FLAGS -DDAI_NO_AUDIO"
     echo "-- audio backend: SKIPPED (no $AULOS/build-win/libaulos.a) - the game will be silent"
 fi
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
-# This compiler lays 32 byte vectors on a stack that Windows only aligns to 16.
-ARCH="$ARCH -Wa,-muse-unaligned-vector-move"
-
 
 mkdir -p "$OUT"
 . tools/parallel.sh

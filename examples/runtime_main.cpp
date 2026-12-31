@@ -181,8 +181,8 @@ void report_profile(int *frames, double frame_ms, double *worst) {
     const double n = *frames;
     log("PROF max-frame-ms(cpu+render)=%.2f", *worst);
     log("PROF/frame ms: advance=%.3f scripts=%.3f sync=%.3f materials=%.3f "
-        "lights=%.3f audio=%.3f render=%.3f", t.physics / n, t.scripts / n, t.sync / n,
-        t.materials / n, t.lights / n, t.audio / n, t.render / n);
+        "lights=%.3f water=%.3f land=%.3f audio=%.3f render=%.3f", t.physics / n, t.scripts / n, t.sync / n,
+        t.materials / n, t.lights / n, t.water / n, t.land / n, t.audio / n, t.render / n);
     t = daigame::PhaseTimes();
     *frames = 0;
     *worst = 0;
@@ -241,8 +241,9 @@ void open_window() {
     char err[512] = { 0 };
     loading_window = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height,
                                      err, sizeof(err));
-    if (!loading_window) log("window failed: %s", err);
-    else if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
+    if (!loading_window) { log("window failed: %s", err); return; }
+    dai_render_realtime(daigame::renderer(), 1);
+    if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
 }
 
 // The still picture behind a menu would come a thousand times a second and heat the card for nothing.
@@ -271,7 +272,10 @@ void run_window(dai_window *win) {
         if (daigame::quit_asked()) break;
 
         const float alpha = daigame::advance(dt);
-        fit_picture(win);
+        uint32_t width = dai_render_width(r), height = dai_render_height(r);
+        dai_window_size(win, &width, &height);
+        if (width && height && (width != dai_render_width(r) || height != dai_render_height(r)))
+            dai_render_resize(r, width, height);
         daigame::render_frame(daigame::game_camera(), alpha, true);
         if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
@@ -280,21 +284,6 @@ void run_window(dai_window *win) {
             report_profile(&profiled, std::chrono::duration<double, std::milli>(
                                std::chrono::high_resolution_clock::now() - now).count(), &worst);
     }
-}
-
-dai_window *open_window() {
-    const dai_boot_config &boot = daigame::boot();
-    char err[512] = { 0 };
-    dai_window *const win = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height, err, sizeof(err));
-    if (!win) log("window failed: %s", err);
-    return win;
-}
-
-// Closing it meanwhile counts once the game runs.
-void show_loading(dai_window *win, float share) {
-    dai_window_poll(win);
-    fit_picture(win);
-    if (daigame::render_loading(share)) dai_window_present(win);
 }
 
 int run(const Arguments &args, const char *self) {

@@ -44,7 +44,7 @@ bool make_room(dai_renderer *r, Outgoing *o, size_t bytes) {
 void record_copy(dai_renderer *r, const Outgoing &o) {
     VkBufferImageCopy region{};
     region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    region.imageExtent = { r->width, r->height, 1 };
+    region.imageExtent = { r->shown.width, r->shown.height, 1 };
     vkCmdCopyImageToBuffer(o.cmd, vk_present_image(r), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, o.pixels.buf, 1, &region);
     VkMemoryBarrier2 b{ VK_STRUCTURE_TYPE_MEMORY_BARRIER_2 };
     b.srcStageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT; b.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
@@ -91,7 +91,7 @@ dai_result dai_render_readback_begin(dai_renderer *r) {
     if (!r->readbacks) r->readbacks = new dai_readbacks();
     dai_readbacks &all = *r->readbacks;
     Outgoing &o = all.ring[(all.oldest + all.waiting) % DAI_READBACKS];
-    o.bytes = (size_t)r->width * r->height * 4;
+    o.bytes = (size_t)r->shown.width * r->shown.height * 4;
     if (!create(r, &o) || !make_room(r, &o, o.bytes)) return DAI_ERR_OUT_OF_MEMORY;
     if (!send(r, o)) return DAI_ERR_STATE;
     ++all.waiting;
@@ -112,7 +112,7 @@ dai_result dai_render_readback_end(dai_renderer *r, uint8_t *rgba, size_t size) 
 }
 
 dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size) {
-    if (!r || !rgba || size < (size_t)r->width * r->height * 4) return DAI_ERR_INVALID_ARG;
+    if (!r || !rgba || size < (size_t)r->shown.width * r->shown.height * 4) return DAI_ERR_INVALID_ARG;
     if (dai_render_readback_waiting(r)) return DAI_ERR_STATE;       // this one would come out behind them
     vk_frames_wait(r);      // its GPU time is known from here on
     const dai_result begun = dai_render_readback_begin(r);
@@ -121,18 +121,18 @@ dai_result dai_render_readback(dai_renderer *r, uint8_t *rgba, size_t size) {
 
 dai_result dai_render_write_ppm(dai_renderer *r, const char *path) {
     if (!r || !path) return DAI_ERR_INVALID_ARG;
-    std::vector<uint8_t> px((size_t)r->width * r->height * 4);
+    std::vector<uint8_t> px((size_t)r->shown.width * r->shown.height * 4);
     dai_result rr = dai_render_readback(r, px.data(), px.size());
     if (rr != DAI_OK) return rr;
-    return daiimg::write_ppm_rgb(path, px.data(), r->width, r->height) ? DAI_OK : DAI_ERR_FILE;
+    return daiimg::write_ppm_rgb(path, px.data(), r->shown.width, r->shown.height) ? DAI_OK : DAI_ERR_FILE;
 }
 
 dai_result dai_render_write_png(dai_renderer *r, const char *path) {
     if (!r || !path) return DAI_ERR_INVALID_ARG;
-    std::vector<uint8_t> px((size_t)r->width * r->height * 4);
+    std::vector<uint8_t> px((size_t)r->shown.width * r->shown.height * 4);
     dai_result rr = dai_render_readback(r, px.data(), px.size());
     if (rr != DAI_OK) return rr;
-    return daiimg::write_png_rgb(path, px.data(), r->width, r->height) ? DAI_OK : DAI_ERR_FILE;
+    return daiimg::write_png_rgb(path, px.data(), r->shown.width, r->shown.height) ? DAI_OK : DAI_ERR_FILE;
 }
 
 } // extern "C"

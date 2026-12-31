@@ -21,7 +21,7 @@ void fill(dai_renderer *r, float x, float y, float w, float h, float grey) {
 
 // A bar for how far it is, and dots that wave so that it is seen to be alive.
 void draw(dai_renderer *r, float share, float seconds) {
-    const float w = (float)r->width, h = (float)r->height, unit = h / 100.0f;
+    const float w = (float)r->shown.width, h = (float)r->shown.height, unit = h / 100.0f;
     const float bar = w * 0.3f, left = (w - bar) * 0.5f, top = h * 0.55f;
     fill(r, left, top, bar, unit * 0.6f, 0.05f);
     fill(r, left, top, bar * std::clamp(share, 0.0f, 1.0f), unit * 0.6f, 0.6f);
@@ -44,7 +44,7 @@ extern "C" dai_result dai_render_loading_picture(dai_renderer *r, float share, f
     color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     color.clearValue.color = { { 0.0f, 0.0f, 0.0f, 1.0f } };
     VkRenderingInfo info{ VK_STRUCTURE_TYPE_RENDERING_INFO };
-    info.renderArea = { { 0, 0 }, { r->width, r->height } };
+    info.renderArea = { { 0, 0 }, r->shown };
     info.layerCount = 1; info.colorAttachmentCount = 1; info.pColorAttachments = &color;
     vkCmdBeginRendering(r->cmd, &info);
     draw(r, share, seconds);

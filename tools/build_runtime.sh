@@ -26,9 +26,7 @@ WHICH=${1:-both}
 TALOS=${TALOS:-$PWD/../talos}
 AULOS=${AULOS:-$PWD/../aulos}
 
-# The engine's own flags; keep them in step with build.sh.
-FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wall -Wno-unused-parameter"
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
+. tools/flags.sh
 
 built_any=0
 SKIPPED=3          # a target whose prerequisites are missing
@@ -127,7 +125,7 @@ build_linux() {
 # -------------------------------------------------------------- windows
 build_windows() {
     CXX=${CXX:-x86_64-w64-mingw32-g++-posix}
-    if ! command -v "$CXX" >/dev/null 2>&1; then
+    if ! command -v "${CXX##* }" >/dev/null 2>&1; then
         echo "-- windows: skipped (no $CXX)"
         return "$SKIPPED"
     fi
@@ -138,8 +136,6 @@ build_windows() {
     echo "-- windows runtime"
     OUT=build-win
 
-    # Same flags build_win.sh uses, including -DDAI_NO_AUDIO: Aulos is a
-    # separate project and is not part of what the export proves.
     # Audio: in when Aulos has a Windows archive (build_win.sh links the same
     # way). A shipped game with no sound is not a shipped game.
     WAUDIO_LIB=""
@@ -148,8 +144,7 @@ build_windows() {
         WAUDIO_LIB="$AULOS/build-win/libaulos.a"
         WAUDIO_DEF="-I$AULOS/include"
     fi
-    WFLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -Wall -Wno-unused-function \
-            -DUNICODE -D_UNICODE $WAUDIO_DEF"
+    FLAGS="$WINDOWS_FLAGS $WAUDIO_DEF" ARCH=$WINDOWS_ARCH
     VKINC="$OUT/vkinc"     # per tree: a build next door copying over them breaks this one
     mkdir -p "$VKINC" && cp -r /usr/include/vulkan "$VKINC/" 2>/dev/null || true
     mkdir -p "$VKINC/vk_video" && cp -r /usr/include/vk_video/* "$VKINC/vk_video/" 2>/dev/null || true
@@ -189,14 +184,13 @@ build_windows() {
     rm -f "$OUT/libdaidalos_game.a" "$OUT"/game/*.o
     . tools/parallel.sh
     . tools/sources.sh
-    FLAGS=$WFLAGS ARCH=""
     OBJ_DIR=$OUT/game OBJS=""
     compile game $SCRIPT_DEF $INCLUDES
     compile net $SCRIPT_DEF $INCLUDES
     compile json_write $SCRIPT_DEF $INCLUDES
     Jwait
     x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" $OBJS
-    $CXX $WFLAGS $SCRIPT_DEF $INCLUDES \
+    $CXX $FLAGS $ARCH $SCRIPT_DEF $INCLUDES \
         examples/runtime_main.cpp "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -mwindows \
         -o "$OUT/daidalos_runtime.exe"
     echo "   ok: $OUT/daidalos_runtime.exe"

@@ -18,6 +18,8 @@ R"JS(
     var SETTINGS = {
         language: {},       // filled from opts.languages
         quality: choice(["low", "medium", "high", "ultra"], true),
+        resolution: { options: ["auto", "full", "85", "75", "67", "50"],
+                      display: function (v) { return isNaN(v) ? "@ui." + v : v + " %"; } },
         bounce: choice(["auto", "off", "medium", "high"], true),
         brightness: percent(-0.4, 1, 0.1, 0.5),
         fullscreen: onOff(),

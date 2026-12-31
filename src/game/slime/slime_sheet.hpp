@@ -3,6 +3,7 @@
 #define DAI_GAME_SLIME_SHEET_HPP
 
 #include "../shapes/mesh_data.hpp"
+#include "particles/lattice_noise.hpp"
 
 #include <functional>
 #include <vector>
@@ -33,6 +34,17 @@ void add_ball(dai_vec3 middle, dai_vec3 radii, float carried, MeshData *out);
 // 0..1, another one for every `which` and `seed`; and noise of -1..1.
 float slime_random(uint32_t seed, int which, int use);
 float slime_noise(float x, float y, float z, uint32_t seed);
+
+// slime_noise() of one place on the ground after the other upwards.
+class SlimeNoiseUp {
+public:
+    SlimeNoiseUp(float x, float z, uint32_t seed);
+    float at(float y) { return 2 * noise_.at(y + higher_) - 1; }
+
+private:
+    float higher_;
+    daiparticles::NoiseUp noise_;
+};
 
 float between(float from, float to, float x);       // smoothstep
 

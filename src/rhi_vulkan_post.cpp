@@ -86,7 +86,7 @@ bool vk_post_init(dai_renderer *r) {
 bool vk_post_make_targets(dai_renderer *r) {
     // post_rt needs TRANSFER_SRC as well as COLOR_ATTACHMENT, because when the
     // chain is on this is the image the readback copies out of.
-    if (!make_image(r, r->width, r->height, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
+    if (!make_image(r, r->shown.width, r->shown.height, DAI_DISPLAY_FORMAT, VK_SAMPLE_COUNT_1_BIT,
                     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                     VK_IMAGE_USAGE_SAMPLED_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT, &r->post_rt, &r->post_rt_mem, &r->post_rt_view))
@@ -163,8 +163,8 @@ VkImage vk_post_record(dai_renderer *r) {
     c.p2[1] = fx.flash_color[1];
     c.p2[2] = fx.flash_color[2];
     c.p2[3] = fx.flash_amount;
-    c.p3[0] = 1.0f / (float)r->width;
-    c.p3[1] = 1.0f / (float)r->height;
+    c.p3[0] = 1.0f / (float)r->shown.width;
+    c.p3[1] = 1.0f / (float)r->shown.height;
     c.p3[2] = fx.contrast;
     c.p3[3] = fx.saturation;
     white_balance(fx.warmth, fx.tint, c.p4);
@@ -172,7 +172,7 @@ VkImage vk_post_record(dai_renderer *r) {
 
     FullscreenPass pass;
     pass.target = r->post_rt_view;
-    pass.area = { { 0, 0 }, { r->width, r->height } };
+    pass.area = { { 0, 0 }, r->shown };
     pass.pipe = r->pipe_post_comp;
     pass.layout = r->post_layout;
     pass.sets = &r->set_color; pass.set_count = 1;

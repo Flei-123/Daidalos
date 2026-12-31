@@ -23,17 +23,10 @@ void release(dai_renderer *r, dai_sky_image *s) {
     delete s;
 }
 
-void write_descriptor(dai_renderer *r, const dai_sky_image &s) {
-    const VkDescriptorImageInfo image{ s.sampler, s.picture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-    w.dstBinding = BIND_SKY; w.descriptorCount = 1;
-    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; w.pImageInfo = &image;
-    vk_frame_sets_write(r, &w, 1);
-}
-
 bool replace(dai_renderer *r, const uint32_t *texels, uint32_t width, uint32_t height, bool shown) {
     dai_sky_image *s = new dai_sky_image();
     ImageSpec spec;
+    spec.type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
     spec.format = VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;
     spec.width = width; spec.height = height;
     s->shown = shown;
@@ -44,13 +37,22 @@ bool replace(dai_renderer *r, const uint32_t *texels, uint32_t width, uint32_t h
         std::snprintf(r->err, sizeof(r->err), "no memory for the sky picture");
         return false;
     }
-    write_descriptor(r, *s);
+    vk_sky_bind(r, s->sampler, s->picture.view);
+    vk_kept_sky_unbound(r);
     release(r, r->sky_image);
     r->sky_image = s;
     return true;
 }
 
 } // namespace
+
+void vk_sky_bind(dai_renderer *r, VkSampler sampler, VkImageView view) {
+    const VkDescriptorImageInfo image{ sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    VkWriteDescriptorSet w{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+    w.dstBinding = BIND_SKY; w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER; w.pImageInfo = &image;
+    vk_frame_sets_write(r, &w, 1);
+}
 
 bool vk_sky_init(dai_renderer *r) {
     const uint32_t black = 0;

@@ -2,7 +2,10 @@
 // and one after every pass. A pass owns everything since the mark before it, so
 // the passes add up to the frame.
 
-#include "rhi_vulkan.hpp"
+#include "rhi_vulkan_resolution.hpp"
+
+#include <algorithm>
+#include <cstring>
 
 void vk_timing_init(dai_renderer *r, uint32_t valid_bits, float ns_per_tick) {
     r->timestamp_ms = valid_bits ? (double)ns_per_tick * 1e-6 : 0.0;
@@ -53,9 +56,17 @@ void vk_timing_collect(dai_renderer *r, const GpuTimer &t) {
         return;
     }
     r->last_gpu_ms = since(0, t.count) + r->side_gpu_ms;
-    for (uint32_t i = 0; i < t.count; ++i) r->last_passes.push_back({ t.names[i], since(i, i + 1) });
+    // a pass may come up twice: glass in the middle of the scene
+    for (uint32_t i = 0; i < t.count; ++i) {
+        const auto known = std::find_if(r->last_passes.begin(), r->last_passes.end(),
+                                        [&](const auto &p) { return !std::strcmp(p.name, t.names[i]); });
+        if (known != r->last_passes.end()) known->ms += since(i, i + 1);
+        else r->last_passes.push_back({ t.names[i], since(i, i + 1) });
+    }
     if (r->side_gpu_ms > 0.0) r->last_passes.push_back({ "screens", r->side_gpu_ms });
     r->side_gpu_ms = 0.0;
+    if (std::any_of(t.names, t.names + t.count, [](const char *name) { return !std::strcmp(name, "scene"); }))
+        vk_resolution_learn(r, r->last_gpu_ms);
 }
 
 void vk_timing_destroy(dai_renderer *r, GpuTimer *t) {

@@ -106,7 +106,7 @@ bool build_world(dai_renderer *r) {
 
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_RAYS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_REFLECTION_PROBES |
                          SCENE_WET | SCENE_HAZE | SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_AREA_LAMPS |
-                         SCENE_PAINTED_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW | SCENE_CHARRED | SCENE_SLIME |
+                         SCENE_PAINTED_SKY | SCENE_KEPT_SKY | SCENE_AIR | SCENE_PATTERN | SCENE_SMOKE_SHADOW | SCENE_CHARRED | SCENE_SLIME |
                          SCENE_DECALS | SCENE_FACE | SCENE_LIVING;
     const uint32_t cut = SCENE_MAPS | SCENE_TRIPLANAR | SCENE_ANTI_TILING | SCENE_PATTERN | SCENE_FACE | SCENE_LIVING;
     r->pipe_shadow = vk_create_scene_pipeline(r, shadow, SCENE_FACE | SCENE_LIVING);
@@ -116,7 +116,7 @@ bool build_world(dai_renderer *r) {
     r->pipe_known = vk_create_scene_pipeline(r, known, lit);
     r->pipe_mesh = vk_create_scene_pipeline(r, mesh, lit);
     r->pipe_glass = vk_create_scene_pipeline(r, glass, (lit & ~(SCENE_CHARRED | SCENE_SLIME | SCENE_LIVING)) | SCENE_BENDS | SCENE_WORN);
-    r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_AIR);
+    r->pipe_sky = vk_create_scene_pipeline(r, sky, SCENE_PAINTED_SKY | SCENE_KEPT_SKY | SCENE_AIR);
     if (!(r->pipe_shadow && r->pipe_shadow_holes && r->pipe_depth && r->pipe_holes && r->pipe_known &&
           r->pipe_mesh && r->pipe_glass && r->pipe_sky)) return false;
     for (ScenePipeline *solid : { r->pipe_shadow, r->pipe_depth, r->pipe_known, r->pipe_mesh }) solid->looks = Looks::NotGlass;

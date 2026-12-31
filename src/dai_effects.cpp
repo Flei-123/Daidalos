@@ -16,6 +16,7 @@ const char *const kSwitchNames[] = { "auto", "off", "on", nullptr };
 const char *const kOcclusionNames[] = { "auto", "off", "ssao", "gtao", nullptr };
 const char *const kBounceNames[] = { "auto", "off", "medium", "high", nullptr };
 const char *const kAntialiasNames[] = { "auto", "off", "fxaa", "taa", nullptr };
+const char *const kResolutionNames[] = { "auto", "full", "85", "75", "67", "50", nullptr };
 const char *const kToneNames[] = { "auto", "aces", "neutral", "film", nullptr };
 const char *const kBoolNames[] = { "off", "on", nullptr };
 const char *const kQualityNames[] = { "low", "medium", "high", "ultra", nullptr };
@@ -63,6 +64,7 @@ const Field kFields[] = {
     { "warmth", nullptr, nullptr, &dai_effects::warmth, -1.0f },
     { "tint", nullptr, nullptr, &dai_effects::tint, -1.0f },
     { "split_tone", nullptr, nullptr, &dai_effects::split_tone, -1.0f },
+    { "resolution", kResolutionNames, &dai_effects::resolution, nullptr },
     { "lod_bias", nullptr, nullptr, &dai_effects::lod_bias },
 };
 struct Look { const char *name, *text; };

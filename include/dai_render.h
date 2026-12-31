@@ -1036,6 +1036,12 @@ DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* z
 
 DAI_API uint32_t    dai_render_width(dai_renderer *r);
 DAI_API uint32_t    dai_render_height(dai_renderer *r);
+/* A player watches: with DAI_RESOLUTION_AUTO a GPU that is too slow for 60 pictures a
+ * second draws the scene with fewer lines and magnifies it. Off by default, so tools,
+ * tests and films get the same picture on every machine. */
+DAI_API void        dai_render_realtime(dai_renderer *r, int on);
+/* The lines the scene of the last frame was drawn with. */
+DAI_API uint32_t    dai_render_scene_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);
 /* Time the GPU spent on a frame, without the CPU's share and without waiting: of
  * the newest frame it has finished, usually the one before the last. Reading the

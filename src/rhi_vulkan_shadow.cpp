@@ -8,6 +8,7 @@ namespace {
 
 const uint32_t BIND_SUN_MAPS = 1;           // set 0, see shaders/include/lighting.glsl
 const float SUN_REACH = 250.0f;             // metres the cascades cover at most
+const float ROOM_TO_MOVE = 1.12f;           // how much wider a far cascade is than it has to be
 
 void fit_splits(const dai_renderer *r, float *splits) {
     // The far cascade has to reach where the user looks, not twice a default
@@ -27,10 +28,23 @@ void fit_splits(const dai_renderer *r, float *splits) {
     }
 }
 
+// Everything `fresh` has to show is on the map drawn through `kept` too: the same light, and
+// the sphere of radius 1 / `room` boxes around `centre` has not left the box.
+bool still_covers(const Mat4 &kept, const Mat4 &fresh, const float centre[3], float room) {
+    const float per_metre = sqrtf(fresh.m[2] * fresh.m[2] + fresh.m[6] * fresh.m[6] + fresh.m[10] * fresh.m[10]);
+    for (int i = 0; i < 12; ++i)
+        if (i % 4 < 3 && fabsf(kept.m[i] - fresh.m[i]) > 1e-3f * per_metre) return false;
+    for (int axis = 0; axis < 2; ++axis) {
+        const float at = kept.m[axis] * centre[0] + kept.m[4 + axis] * centre[1] + kept.m[8 + axis] * centre[2] + kept.m[12 + axis];
+        if (fabsf(at) > 1.0f - 1.0f / room) return false;
+    }
+    return true;
+}
+
 // Light space box around the bounding sphere of one slice of the view. The
 // sphere (rather than the frustum corners) keeps the box size constant as the
 // camera turns, so the shadow edges do not shimmer.
-Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n, float f, float *half) {
+Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n, float f, float room, float *half, float *ctr) {
     float t = tanf(r->fov * 3.14159265f / 360.0f);
     float rn = n * t * sqrtf(1.0f + aspect * aspect);
     float rf = f * t * sqrtf(1.0f + aspect * aspect);
@@ -47,10 +61,10 @@ Mat4 fit_cascade(const dai_renderer *r, const float *fwd, float aspect, float n,
     for (int i = 0; i < 3; ++i) along[i] = fwd[i] + right[i] * aside[0] + up[i] * aside[1];
     const float slant = sqrtf(aside[0] * aside[0] + aside[1] * aside[1]);
     if (slant > 0.0f) radius = fmaxf(radius, sqrtf(1.0f + slant * slant) * fmaxf(f - centre_d, centre_d - n) + rf);
-    radius = fmaxf(radius, 1.0f);
+    radius = fmaxf(radius, 1.0f) * room;
     *half = radius;
 
-    float ctr[3], lp[3], lup[3] = { 0, 1, 0 };
+    float lp[3], lup[3] = { 0, 1, 0 };
     if (fabsf(r->sun_dir[1]) > 0.98f) { lup[1] = 0; lup[2] = 1; }
     for (int i = 0; i < 3; ++i) {
         ctr[i] = r->eye[i] + along[i] * centre_d;
@@ -88,6 +102,13 @@ void vk_shadow_fit(const dai_renderer *r, float aspect, ShadowSetup *out) {
     float fwd[3] = { r->target[0] - r->eye[0], r->target[1] - r->eye[1], r->target[2] - r->eye[2] };
     float l = sqrtf(fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]);
     if (l > 1e-6f) { fwd[0] /= l; fwd[1] /= l; fwd[2] /= l; }
-    for (uint32_t c = 0; c < r->cascades; ++c)
-        out->viewproj[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1], &out->sun_half[c]);
+    for (uint32_t c = 0; c < r->cascades; ++c) {
+        // a player turns and walks in every frame: a far map that has room is drawn once in many
+        const bool keeps = r->realtime && !r->side_view && c > 0;
+        const float room = keeps ? ROOM_TO_MOVE : 1.0f;
+        float centre[3];
+        out->viewproj[c] = fit_cascade(r, fwd, aspect, out->splits[c], out->splits[c + 1], room, &out->sun_half[c], centre);
+        const Mat4 &last = r->sun->last_viewproj[c];
+        if (keeps && r->sun->filled[c] && still_covers(last, out->viewproj[c], centre, room)) out->viewproj[c] = last;
+    }
 }

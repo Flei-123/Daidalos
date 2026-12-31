@@ -45,6 +45,8 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 cloud_low;           // rgb of clouds at the height w
     vec4 cloud_high;
     vec4 cloud_shape;         // x = cover, yz = where the wind has moved them, w = how far they have changed
+    vec4 kept_sky;            // read with KEPT_SKY only: x, y = pictures shown, z = share of the second
+    vec4 kept_moved;          // how far the wind has moved the clouds since: xy = the first, zw = the second
     mat4 smoke_viewproj;      // read with SMOKE_SHADOW only, see include/smoke_shadow.glsl
     // include/dai_storm.h
     vec4 rain_wind;           // xy = metres per second the rain is blown along x and z, zw = metres it has been

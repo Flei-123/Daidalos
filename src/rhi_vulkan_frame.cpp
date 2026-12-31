@@ -155,8 +155,11 @@ void record_scene(dai_renderer *r, const DrawList &draws, bool mirrored) {
         draw_meshes(r, r->pipe_known, draws.color, Part::Solid);
         draw_meshes(r, r->pipe_known, draws.color, Part::Card);
         draw_meshes(r, r->pipe_mesh, draws.color, Part::CutOut);
+        vk_timing_mark(r, "scene");
         draw_sky(r);
+        vk_timing_mark(r, "sky");
         vk_water_draw(r, view, mirrored);
+        vk_timing_mark(r, "water");
         bind_view(r, dyn);
         if (!bends) draw_meshes(r, r->pipe_glass, draws.glass);
         // before glass that bends: what falls behind a window has to be seen in it
@@ -291,7 +294,7 @@ bool vk_set_view_rect(dai_renderer *r, int view) {
 
 uint32_t vk_state_pass_bits(const dai_renderer *r) {
     return SCENE_STABLE | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
-         | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
+         | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (vk_kept_sky_active(r) ? SCENE_KEPT_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
          | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0);
 }
 
@@ -332,12 +335,14 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     if (!vk_build_draw_list(r, inst, count, shadow, looks_up, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, looks_up ? &looks_up->viewproj : nullptr) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
     const bool glass_ready = vk_glass_prepare(r, &draws);
+    if (!vk_kept_sky_prepare(r)) return no_memory(r, "the pictures of the sky");
     vk_write_uniforms(r, shadow, draws.casters, looks_up);
     const bool water_ready = vk_water_make(r);
 
     vk_frame_begin(r);
     vk_display_record(r);       // first: rays copy the pictures they show
     vk_decals_record(r);
+    vk_kept_sky_record(r);
     if (rays_ready) vk_rays_record(r);
     uint32_t shadow_maps_drawn = record_shadows(r, draws, shadow);
     if (shadow.smoke) vk_smoke_shadow_record(r);
@@ -378,6 +383,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     if (!r) return DAI_ERR_INVALID_ARG;
     vk_antialias_cut(r);
+    vk_kept_sky_again(r);
     vk_bounce_still(r, true);
     dai_result result = dai_render_frame(r, inst, count);
     while (result == DAI_OK && vk_antialias_unfinished(r)) result = dai_render_frame(r, inst, count);

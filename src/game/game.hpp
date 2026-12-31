@@ -16,6 +16,7 @@
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -95,6 +96,7 @@ std::string written_bank(const std::string &project);
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0;
+    double water = 0, land = 0;         // its waves; ground, sky, air and what is scattered on it
     // the parts of drawing a picture: preparing it, reflection pictures, the frame itself
     double render = 0, reflections = 0, draw = 0;
     double ui = 0;                      // layout of the UI per tick
@@ -181,6 +183,8 @@ dai_doc_sync *doc_sync();
 dai_renderer *renderer();           // null without Options::render
 const dai_boot_config &boot();
 PhaseTimes &phase_times();
+// ms since the scene started, by script file: all nodes that run it together.
+std::map<std::string, double> script_costs();
 const std::vector<ScriptError> &script_errors();
 const std::vector<Event> &events();
 

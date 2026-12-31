@@ -63,7 +63,7 @@ bool create_blits(Presenter *p) {
 // Clamped into the frame that exists: a copy that reads past it loses the
 // device instead of returning an error.
 void source_rect(const Presenter &p, VkOffset3D out[2]) {
-    const int w = (int)p.r->width, h = (int)p.r->height;
+    const int w = (int)p.r->shown.width, h = (int)p.r->shown.height;
     const int x0 = std::max(p.src_x, 0), y0 = std::max(p.src_y, 0);
     const int x1 = std::min(x0 + p.src_w, w), y1 = std::min(y0 + p.src_h, h);
     const bool whole = p.src_w <= 0 || p.src_h <= 0 || x1 <= x0 || y1 <= y0;

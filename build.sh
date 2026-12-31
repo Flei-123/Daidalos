@@ -40,8 +40,7 @@ TALOS=${TALOS:-$PWD/../talos}
 AULOS=${AULOS:-$PWD/../aulos}
 MNEMOSYNE=${MNEMOSYNE:-$PWD/../mnemosyne}
 
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
-FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wall -Wno-unused-parameter"
+. tools/flags.sh
 
 # ccache in front of the compiler. Measured 19.09.2026: the same translation
 # unit is 2.38 s cold and 0.00 s on a cache hit, so a branch switch and back -

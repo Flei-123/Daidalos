@@ -73,9 +73,21 @@ void shape(const dai_node_desc &r, const SlimeSpec &spec, WornMeshes *worn) {
     worn->meshes[0] = (on_wall(r) ? slime_on_wall(spec) : slime_in_pipe(spec)).upload(state().renderer);
 }
 
+// The time a shape is made for. Far away it is made anew less often than there are pictures:
+// nobody sees a mass creep by a millimetre, and each shape costs as much as a hundred lamps.
+double shaped_at(dai_node node, const dai_node_desc &r, const WornMeshes &worn, const dai_vec3 &eye, double moment) {
+    const float SIZES_NEAR = 3, SECONDS_PER_SIZE = 0.012f, LONGEST = 0.5f;
+    const dai_vec3 way{ worn.position.x - eye.x, worn.position.y - eye.y, worn.position.z - eye.z };
+    const float away = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z) / std::max({ r.slime_size.x, r.slime_size.y, 0.1f });
+    const double wait = std::min((away - SIZES_NEAR) * SECONDS_PER_SIZE, LONGEST);
+    if (wait <= 0) return moment;
+    const double turn = std::fmod(node * 0.618, 1.0);       // not all of them in the same picture
+    return std::max((std::floor(moment / wait + turn) - turn) * wait, 0.0);
+}
+
 }  // namespace
 
-void apply_slime(const std::vector<dai_node> &nodes, double moment) {
+void apply_slime(const std::vector<dai_node> &nodes, double moment, const dai_vec3 &eye) {
     State &g = state();
     std::vector<WornMeshes> kept;
     for (dai_node node : nodes) {
@@ -87,7 +99,7 @@ void apply_slime(const std::vector<dai_node> &nodes, double moment) {
         WornMeshes &worn = kept.back();
         place_worn(node, &worn);
         if (made) dress(r, &worn);
-        shape(r, spec_of(r, moment), &worn);
+        shape(r, spec_of(r, shaped_at(node, r, worn, eye, moment)), &worn);
     }
     g.slimes.swap(kept);
     for (WornMeshes &gone : kept) gone.release(g.renderer);

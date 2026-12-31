@@ -92,14 +92,14 @@ void close_renderer() {
     g.renderer = nullptr;
 }
 
-void dress_scene(float alpha) {
+void dress_scene(const Camera &camera, float alpha) {
     State &g = state();
     if (!g.renderer) return;
     auto mark = std::chrono::high_resolution_clock::now();
     apply_models();
     report_shortage();
     g.times.materials += since_ms(&mark);
-    apply_lights(alpha);
+    apply_lights(alpha, camera.eye);
     dress_screens();
     g.times.lights += since_ms(&mark);
 }
@@ -108,7 +108,7 @@ void pass_over(const Camera &camera, float alpha) {
     State &g = state();
     if (!g.renderer) return;
     alpha = shown_part(alpha);
-    dress_scene(alpha);
+    dress_scene(camera, alpha);
     look_from(shaken(camera, alpha));
     remember_frame(things_to_draw(alpha), alpha);
     dai_render_motion_begins(g.renderer);
@@ -119,13 +119,15 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     if (!g.renderer) return false;
     if (with_hud && !still && draw_over_still(camera)) return true;
     alpha = shown_part(alpha);
-    dress_scene(alpha);
+    dress_scene(camera, alpha);
     auto mark = std::chrono::high_resolution_clock::now();
     apply_ground();
+    g.times.land += since_ms(&mark);
     apply_water(alpha);
+    g.times.water += since_ms(&mark);
     apply_air(alpha);
     apply_scatters();
-    g.times.lights += since_ms(&mark);
+    g.times.land += since_ms(&mark);
     const Camera from = shaken(camera, alpha);
     // Nothing is drawn: particles and screens would be laid out around the same camera.
     if (!look_from(from)) {
