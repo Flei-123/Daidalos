@@ -15,6 +15,7 @@
 #include "gputex/mips.hpp"
 #include "gputex/picture.hpp"
 #include "gputex/prepare.hpp"
+#include "gputex/reference.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -251,6 +252,13 @@ void test_cache() {
     int files = 0;
     for (const auto &entry : fs::directory_iterator(dir)) files += entry.path().extension() == ".ktx2" ? 1 : 100;
     CHECK(files == 1, "one texture left something else behind (%d)", files);
+    const std::vector<uint8_t> reference = gputex::write_reference(key);
+    gputex::Picture seen;
+    CHECK(gputex::is_prepared(reference.data(), reference.size()) &&
+              gputex::read_prepared(reference.data(), reference.size(), &back, nullptr) && back.bytes == made.bytes &&
+              gputex::read_picture(reference.data(), reference.size(), &seen, nullptr) && seen.w == 64,
+          "a reference does not stand for its texture");
+    CHECK(!gputex::is_prepared(source, 3), "any file passes for a prepared one");
     FILE *f = daifile::open((dir + "/" + key + ".ktx2").c_str(), "wb");
     std::fputs("broken", f);
     std::fclose(f);

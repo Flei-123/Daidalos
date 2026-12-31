@@ -115,6 +115,9 @@ void log(const char *fmt, ...);
 // so a host can open its window first (see begin_play).
 bool start(const Options &options, std::string *error);
 void begin_play();          // runs every behaviour's init()
+// Every material and model of the project into the texture cache, used or not: what an export
+// ships, so that nothing is compressed in the middle of a game.
+void prepare_all_textures();
 void stop();                // releases everything; start() may be called again
 
 // Wall clock driven: as many ticks as dt is worth, each with the window's keys

@@ -47,14 +47,18 @@ async function boot() {
     let bytes = 0;
     const progress = more => show(text.loading + " " + ((bytes += more) / BYTES_PER_MB).toFixed(0) + " MB");
     progress(0);
-    const [game, { default: create }] = await Promise.all([fetchGame(progress), import("./runtime_main.js")]);
-    const font = new Uint8Array(await (await fetch("font.ttf")).arrayBuffer());
     const environment = m => {
         m.ENV.DAI_FONT = "/font.ttf";
         m.ENV.DAI_TEXTURE_CACHE = TEXTURES;
         if (gate) m.ENV.DAI_PROFILE = "1";
     };
-    const module = await create({ canvas, print, printErr: print, preRun: [environment] });
+    // the engine comes up while the game is still on its way
+    const [game, module, font] = await Promise.all([
+        fetchGame(progress),
+        import("./runtime_main.js").then(({ default: create }) =>
+            create({ canvas, print, printErr: print, preRun: [environment] })),
+        fetch("font.ttf").then(async response => new Uint8Array(await response.arrayBuffer())),
+    ]);
     module.FS.writeFile("/font.ttf", font);
     module.FS.writeFile("/game.dpk", game.archive);
     module.FS.mkdir(TEXTURES);

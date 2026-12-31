@@ -10,6 +10,7 @@
 //   daidalos_runtime <game.dpk>      a standalone archive next to the runtime
 //   daidalos_runtime --headless 120  no window: mount, load, simulate, report
 //   ... --shot frame.ppm             render one frame off screen and write it
+//   ... --headless 2 --all-textures  every texture of the project into the cache (web export)
 //
 // Loading, behaviours, HUD and rendering live in src/game/, shared with the
 // agent tool (src/agent/). This file is only the program around them: the
@@ -68,6 +69,7 @@ void write_log(void *user, const char *line) {
 struct Arguments {
     const char *source = nullptr;       // a project dir or a .dpk
     const char *shot = nullptr;
+    bool all_textures = false;      // headless: see daigame::prepare_all_textures
     const char *audio_dump = nullptr;   // how a build server hears a game
     const char *save_dir = nullptr;
     int headless_frames = 0;
@@ -83,6 +85,7 @@ Arguments parse_arguments(int argc, char **argv) {
         const char *next = i + 1 < argc ? argv[i + 1] : nullptr;
         if (a == "--headless") { args.headless_frames = next ? std::atoi(argv[++i]) : 120; }
         else if (a == "--shot") { args.shot = next; ++i; }
+        else if (a == "--all-textures") args.all_textures = true;
         else if (a == "--audio-dump") { args.audio_dump = next; ++i; }
         else if (a == "--save-dir") { args.save_dir = next; ++i; }
         else if (a == "--trace") { args.trace = next; ++i; }
@@ -176,6 +179,7 @@ void run_headless(const Arguments &args) {
     log("camera: eye %.2f %.2f %.2f -> %.2f %.2f %.2f",
         (double)cam.eye.x, (double)cam.eye.y, (double)cam.eye.z,
         (double)cam.look.x, (double)cam.look.y, (double)cam.look.z);
+    if (args.all_textures) daigame::prepare_all_textures();
     if (args.shot && daigame::renderer()) write_shot(args.shot);
     if (args.audio_dump && !mix.empty()) {
         const double peak = daigame::write_wav(args.audio_dump, mix, mix_rate);

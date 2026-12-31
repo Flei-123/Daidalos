@@ -18,6 +18,9 @@ std::string cache_dir();
  * than `limit`. Never what was used in the last week. cache_store does this once per run. */
 void cache_trim(const std::string &dir, uint64_t limit, uint64_t target);
 
+/* The purposes whose result is block compressed and therefore kept (the surface maps). */
+inline constexpr const char *COMPRESSED_PURPOSES[] = { "colour", "data", "normal", "foliage" };
+
 /* Identifies a result: the source bytes, what they are for, how it is made. */
 std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose);
 

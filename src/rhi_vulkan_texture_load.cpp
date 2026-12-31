@@ -4,7 +4,7 @@
 #include "dai_file.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
-#include "gputex/ktx2.hpp"
+#include "gputex/reference.hpp"
 #include "gputex/prepare.hpp"
 #include "rhi_vulkan.hpp"
 
@@ -107,7 +107,8 @@ bool ready_for_gpu(const dai_renderer *r, const gputex::TextureData &t) {
 }
 
 bool goes_up_as_it_is(const dai_renderer *r, const uint8_t *file, size_t len, int use, gputex::TextureData *out) {
-    if (!gputex::is_ktx2(file, len) || !gputex::read_ktx2(file, len, out, nullptr) || !ready_for_gpu(r, *out)) return false;
+    if (!gputex::is_prepared(file, len) || !gputex::read_prepared(file, len, out, nullptr) || !ready_for_gpu(r, *out))
+        return false;
     const Content content = info_of(use).content;          // the slot knows, not the file
     out->srgb = content == Content::COLOUR || content == Content::COVERED;
     return true;
@@ -159,7 +160,7 @@ void dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len,
 void dai_render_texture_keep(const dai_renderer *r, const void *bytes, size_t len, int use) {
     if (!r || !bytes || !len) return;
     const gputex::Purpose purpose = purpose_of(r, use);
-    if (purpose.compress && !gputex::is_ktx2((const uint8_t *)bytes, len)) gputex::keep_file((const uint8_t *)bytes, len, purpose);
+    if (purpose.compress && !gputex::is_prepared((const uint8_t *)bytes, len)) gputex::keep_file((const uint8_t *)bytes, len, purpose);
 }
 
 void dai_render_texture_announce_file(dai_renderer *r, const char *path, int use) {
