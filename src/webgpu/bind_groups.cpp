@@ -66,7 +66,9 @@ void fill_entry(const Declared &d, const DescriptorSet *set, WGPUBindGroupEntry 
     } else if (d.kind == Kind::Texture) {
         const ImageView *view = slot ? object<ImageView>(slot->image.imageView) : nullptr;
         const bool fits = view && view->dimension == d.dimension;
-        if (view && !fits) report("a picture of another shape is bound", "binding " + std::to_string(d.binding));
+        if (view && !fits)
+            report("a picture of another shape is bound", "binding " + std::to_string(d.binding) + " wants "
+                   + std::to_string((int)d.dimension) + ", got " + std::to_string((int)view->dimension));
         entry->textureView = fits ? view->view : dummy_view(d);
     } else {
         const Buffer *buffer = slot ? object<Buffer>(slot->buffer.buffer) : nullptr;

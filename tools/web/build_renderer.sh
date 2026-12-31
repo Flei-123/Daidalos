@@ -15,6 +15,7 @@ fi
 
 OUT=build/web/render
 OBJ_DIR=$OUT/obj
+rm -rf "$OBJ_DIR"      # a stale object would be linked without a word
 mkdir -p "$OBJ_DIR" "$OUT/include"
 # only the Vulkan headers of the system, never the rest of /usr/include
 ln -sfn /usr/include/vulkan "$OUT/include/vulkan"
@@ -64,6 +65,7 @@ else
     echo "   no quickjs at $QJS (set QJS): games with scripts cannot be linked"
     compile game -DDAI_NO_AUDIO
 fi
+J $CXX $FLAGS -Iinclude -c "$OUT/dai_shaders_embed.cpp" -o "$OBJ_DIR/shaders_embed.o"
 for program in "${programs[@]}"; do
     J $CXX $FLAGS -Iinclude -Isrc -c "$program" -o "$OBJ_DIR/program_$(basename "$program" .cpp).o"
 done
