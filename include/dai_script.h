@@ -323,7 +323,13 @@ DAI_API dai_result dai_script_reload(dai_script *s, char *err, size_t err_len);
 /* Calls a global function taking no arguments, e.g. the per frame draw(). */
 DAI_API dai_result dai_script_call(dai_script *s, const char *fn, char *err, size_t err_len);
 /* 1 when the script has a function of that name. */
+/* The engine's JavaScript (object model and kit) into a script whose hosts are bound. */
+DAI_API dai_result dai_script_prelude(dai_script *s, char *err, size_t err_len);
+
 DAI_API int dai_script_defines(dai_script *s, const char *fn);
+
+/* Bytes the script's JavaScript heap holds, its compiled code included. */
+DAI_API size_t dai_script_memory(dai_script *s);
 
 /* How many times a script error has been swallowed - a HUD can show it. */
 DAI_API uint32_t dai_script_error_count(const dai_script *s);

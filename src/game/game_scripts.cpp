@@ -71,7 +71,7 @@ std::vector<std::string> split_entries(const char *field) {
 // `self` as one of the object model's Nodes, then init().
 void initialise(dai_script *s, dai_node node, const std::string &path) {
     char err[512] = { 0 };
-    if (dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) != DAI_OK && err[0])
+    if (dai_script_prelude(s, err, sizeof(err)) != DAI_OK && err[0])
         log("prelude: %s", err);
     char selfjs[96];
     std::snprintf(selfjs, sizeof(selfjs), "var self = __wrapSelf(%u);", (unsigned)(uint32_t)node);
@@ -245,7 +245,7 @@ bool eval(const std::string &code, std::string *json, std::string *error) {
         if (!g.console) { *error = err; return false; }
         bind_hosts(g.console);
         make_deterministic(g.console, g.options.seed);
-        dai_script_eval(g.console, DAI_JS_PRELUDE, "prelude", err, sizeof(err));
+        dai_script_prelude(g.console, err, sizeof(err));
     }
     dai_script_set_string(g.console, "__code", code.c_str());
     // Indirect eval: `var` at top level stays visible to the next call.

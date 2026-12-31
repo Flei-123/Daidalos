@@ -5,6 +5,9 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- Scripts start in under a millisecond and take about a third of the memory: the parts of `kit`
+  are loaded when a script first names one of them.
+
 - Spline rig: `kit.spline` lays a tail, neck or cable on a curve through nodes or points, `kit.tentacle`
   follows one with `path`, and a recipe animates a chain with a `spline` track (`docs/FIGURES.md`).
 - Script calls no longer drop every number after the 32nd.

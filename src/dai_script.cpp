@@ -5,6 +5,8 @@
 // the frame down, so every entry point catches, counts and carries on.
 
 #include "dai_script.h"
+#include "dai_prelude.h"
+#include "dai_script_compiled.hpp"
 #include "dai_script_internal.hpp"
 
 #include <cstdio>
@@ -49,6 +51,7 @@ dai_script *dai_script_create(char *err, size_t err_len) {
     JS_SetPropertyStr(s->ctx, global, "state", JS_NewObject(s->ctx));
     JS_SetPropertyStr(s->ctx, global, "print", JS_NewCFunction(s->ctx, js_print, "print", 1));
     install_creatures(s->ctx, global);
+    install_kit(s->ctx, global);
     JS_FreeValue(s->ctx, global);
     return s;
 }
@@ -59,6 +62,25 @@ void dai_script_destroy(dai_script *s) {
     if (s->ctx) JS_FreeContext(s->ctx);
     if (s->rt) JS_FreeRuntime(s->rt);
     delete s;
+}
+
+dai_result dai_script_prelude(dai_script *s, char *err, size_t err_len) {
+    if (!s) return DAI_ERR_INVALID_ARG;
+    static CompiledSource prelude{ DAI_JS_PRELUDE, "prelude", {}, {} };
+    JSValue v = eval_compiled(s->ctx, prelude);
+    if (JS_IsException(v)) {
+        record_error(s, err, err_len);
+        return DAI_ERR_STATE;
+    }
+    JS_FreeValue(s->ctx, v);
+    return DAI_OK;
+}
+
+size_t dai_script_memory(dai_script *s) {
+    if (!s) return 0;
+    JSMemoryUsage usage;
+    JS_ComputeMemoryUsage(s->rt, &usage);
+    return (size_t)usage.memory_used_size;
 }
 
 void dai_script_set_number(dai_script *s, const char *name, double v) {

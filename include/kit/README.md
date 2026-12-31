@@ -14,8 +14,10 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - `cruise.inl`: large bodies that swim or fly along points (docs/FIGURES.md).
 - Each `kit.<name>` is defined once (`tools/check_kit_names.py`, run by build.sh).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).
-- Included by `include/dai_prelude.h`, so every host of behaviours has them.
-- `core.inl` must load first; each file is one raw string that the prelude appends.
+- Reached through `include/dai_prelude.h`, so every host of behaviours has them.
+- Each file is one raw string. `core.inl` (first), `ui.inl` and `creatures.inl` are part of the prelude; every
+  other part is listed in `include/kit_parts.h` and compiled when a script first touches one of its names
+  (`loader.inl`), so it must only define `kit.<name>`, each at the start of a line. Test: `tests/test_kit_load.cpp`.
 - The playtest bot reads `scene-usables`, `scene-uses`, `scene-held` and `run-inventory`
   (`src/game/game_usables.cpp`): change both together.
 - Everything reads input through `input.key`, so replays and the playtest bot drive it.

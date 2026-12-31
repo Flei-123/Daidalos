@@ -394,6 +394,7 @@ if [ -n "${TALOS_LIB:-}" ]; then
 fi
 if [ -n "$SCRIPT_LIB" ] && [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -Iextern/quickjs tests/test_script.cpp $SCRIPT_LIB $VKLIBS -o build/test_script
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_kit_load.cpp $SCRIPT_LIB $VKLIBS -o build/test_kit_load
     # The object model behaviours are written against - self.transform.position.x
     J $CXX $FLAGS $ARCH -Iinclude -Isrc -Iextern/quickjs tests/test_objmodel.cpp $SCRIPT_LIB $VKLIBS -o build/test_objmodel
     # scene.spawn()/scene.destroy() over a REAL document, through the same
