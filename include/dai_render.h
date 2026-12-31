@@ -172,6 +172,9 @@ DAI_API dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *
  * loaded. The hook runs on the loading thread, after every upload and while it waits. */
 DAI_API void        dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len, int use);
 DAI_API void        dai_render_texture_announce_file(dai_renderer *r, const char *path, int use);
+/* The same work, but only into the cache on disk and on the calling thread, which may be any: for
+ * what a later load will ask for. Does nothing where the cache has it, or nothing is compressed. */
+DAI_API void        dai_render_texture_keep(const dai_renderer *r, const void *bytes, size_t len, int use);
 DAI_API void        dai_render_texture_announced(dai_renderer *r, uint32_t *loaded, uint32_t *announced);
 DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
 DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
@@ -193,6 +196,7 @@ DAI_API dai_result  dai_render_loading_picture(dai_renderer *r, float share, flo
 /* Surface maps loaded from now on are compressed (the default) or not. Returns
  * whether they are: 0 on a GPU without block compression, whatever was asked. */
 DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);
+DAI_API int         dai_render_texture_blocks(const dai_renderer *r);       /* ... whether they are, without changing it */
 /* Destroys the image and hands the slot back. Any material still sampling it
  * is pointed at the default texture first, so no descriptor is left dangling.
  * Texture 0 is the default and is never destroyed. */
@@ -534,7 +538,8 @@ DAI_API void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_
  * pointer is copied, not retained. Pass count 0 to clear. */
 DAI_API void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count);
 
-/* Smoke and flames wear pictures that take a second or two to compute. This starts
+/* Smoke and flames wear pictures that take a second or two to compute, the first time
+ * on a computer; then they lie in the texture cache. This starts
  * it in the background, so call it while loading; the first frame with a particle of
  * that DAI_BLEND_* waits for what is left. */
 DAI_API void dai_render_particles_expect(dai_renderer *r, int blend);
@@ -1031,6 +1036,12 @@ DAI_API dai_result dai_render_write_png(dai_renderer *r, const char *path); /* z
 
 DAI_API uint32_t    dai_render_width(dai_renderer *r);
 DAI_API uint32_t    dai_render_height(dai_renderer *r);
+/* A player watches: with DAI_RESOLUTION_AUTO a GPU that is too slow for 60 pictures a
+ * second draws the scene with fewer lines and magnifies it. Off by default, so tools,
+ * tests and films get the same picture on every machine. */
+DAI_API void        dai_render_realtime(dai_renderer *r, int on);
+/* The lines the scene of the last frame was drawn with. */
+DAI_API uint32_t    dai_render_scene_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);
 /* Time the GPU spent on a frame, without the CPU's share and without waiting: of
  * the newest frame it has finished, usually the one before the last. Reading the

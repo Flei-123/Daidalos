@@ -75,7 +75,8 @@ Order of precedence: `retract`, `wrap`, `target`, idle. A change travels from
 root to tip in 0.7 s; a coil opens before it lets go. Other options: `chain`,
 `sway` (idle strength), `speed` (m/s), `radius` `[root, tip]` in m (default: the
 model's), `bend` (degrees per joint, default by joint count), `through` (nodes it
-may pass, e.g. the wall it grows out of). `kit.tentacleJoints(node)` answers the
+may pass, e.g. the wall it grows out of; `"all"`: nothing stops it, for one far
+away or larger than what it takes, and the cheapest). `kit.tentacleJoints(node)` answers the
 joint places, the last is the tip: what it has grabbed is a distance check.
 
 Colliders of the scene (box, sphere, capsule, cylinder, compound) and the

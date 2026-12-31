@@ -17,13 +17,14 @@ RECIPE = {
     "bake": {"size": 128, "ao_rays": 0},
 }
 
-# Seconds 0-1 idle, 1-5 reach, from 5 on round the post.
+# Seconds 0-1 idle, 1-5 reach, 5-11 round the post, then below the floor: first it is solid, from 15 on nothing is.
 SCRIPT = """
 let clock = 0.0;
 function frame() {
     clock += state.dt;
     var options = {};
-    if (clock > 5) options.wrap = { at: [0.9, 1.1, 0], radius: 0.15 };
+    if (clock > 11) options = { target: [0.8, -0.8, 0.5], through: clock > 15 ? "all" : [] };
+    else if (clock > 5) options.wrap = { at: [0.9, 1.1, 0], radius: 0.15 };
     else if (clock > 1) options.target = [-0.7, 1.4, 0.8];
     kit.tentacle(self, options);
 }
@@ -97,6 +98,11 @@ def behaviour(dai, check, project):
     dai.ok("sim.seek", tick=200)
     dai.ok("sim.seek", tick=600)
     check(max(math.dist(a, b) for a, b in zip(end, joints(dai))) < 1e-4, "a replay repeats")
+    dai.ok("sim.seek", tick=890)
+    above = joints(dai)[-1][1]
+    dai.ok("sim.seek", tick=1200)
+    below = joints(dai)[-1][1]
+    check(above > -0.05 and below < -0.7, "the floor stops it, unless nothing may: %.2f m, %.2f m" % (above, below))
     check(dai.ok("state.errors")["errors"] == [], "no script errors")
 
 

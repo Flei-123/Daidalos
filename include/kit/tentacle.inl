@@ -30,15 +30,15 @@ R"JS(
     }
 
     // options: chain (joint name prefix), target, wrap, retract, sway, speed (m/s),
-    // radius [root, tip] (m), bend (degrees per joint), through [nodes it may pass]
+    // radius [root, tip] (m), bend (degrees per joint), through [nodes it may pass] or "all"
     kit.tentacle = function (n, options) {
         var o = kit.options(options, { chain: "arm", target: null, wrap: null, retract: false, sway: 1,
                                        speed: 2.5, radius: null, bend: 0, through: [] });
         var around = post(o.wrap), radius = o.radius || [0, 0];
         var args = ["tentacle.update", o.chain, +n, state.dt, want(o)].concat(point(o.target), point(around.at));
         args.push(around.radius, around.pitch, around.node, o.sway, o.speed, radius[0], radius[1],
-                  o.bend * Math.PI / 180, o.through.length);
-        o.through.forEach(function (other) { args.push(+other); });
+                  o.bend * Math.PI / 180, o.through === "all" ? -1 : o.through.length);
+        if (o.through !== "all") o.through.forEach(function (other) { args.push(+other); });
         return __game.apply(null, args) === 1;
     };
 

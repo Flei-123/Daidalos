@@ -40,8 +40,7 @@ TALOS=${TALOS:-$PWD/../talos}
 AULOS=${AULOS:-$PWD/../aulos}
 MNEMOSYNE=${MNEMOSYNE:-$PWD/../mnemosyne}
 
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
-FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wall -Wno-unused-parameter"
+. tools/flags.sh
 
 # ccache in front of the compiler. Measured 19.09.2026: the same translation
 # unit is 2.38 s cold and 0.00 s on a cache hit, so a branch switch and back -
@@ -335,8 +334,8 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidal
 J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
 J $CXX $FLAGS $ARCH -Iinclude tests/test_solids.cpp $LIBS -o build/test_solids
 J $CXX $FLAGS $ARCH -Iinclude tests/test_vehicle.cpp $LIBS -o build/test_vehicle
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_image
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_deflate
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
@@ -443,7 +442,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
 # The film file: parser, curves and fades, without a renderer.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scatter_rules,sky_stops}.cpp \
-    src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
+    src/game/glow_plate.cpp src/dai_{image,deflate,inflate,png_read,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
     src/film/title/parse_title.cpp src/film/direction/{parse_direction,vocabulary,light_styles}.cpp -o build/test_film
@@ -476,6 +475,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glass.cpp $VKLIBS -o build/test_glass
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glow.cpp $VKLIBS -o build/test_glow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_smoke.cpp $VKLIBS -o build/test_smoke
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_first_picture.cpp $VKLIBS -o build/test_first_picture
     J $CXX $FLAGS $ARCH -Iinclude tests/test_point_shadow.cpp $VKLIBS -o build/test_point_shadow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_charred.cpp $VKLIBS -o build/test_charred
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_slime.cpp src/game/slime/slime_{pipe,wall,sheet}.cpp src/game/shapes/mesh_data.cpp $VKLIBS -o build/test_slime

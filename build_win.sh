@@ -35,7 +35,8 @@ TALOS=${TALOS:-$PWD/../talos}
 TALOS_WIN_LIB=${TALOS_WIN_LIB:-$TALOS/build-win/libtalos.a}
 OUT=build-win
 
-FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -Wall -Wno-unused-function -DUNICODE -D_UNICODE"
+. tools/flags.sh
+FLAGS=$WINDOWS_FLAGS ARCH=$WINDOWS_ARCH
 # Audio: the windows build used to hardcode -DDAI_NO_AUDIO, so every shipped
 # game logged "built without audio" and ran silent while the linker was
 # already pulling in ole32/winmm/avrt/ksuser for a backend that was never
@@ -52,8 +53,6 @@ else
     FLAGS="$FLAGS -DDAI_NO_AUDIO"
     echo "-- audio backend: SKIPPED (no $AULOS/build-win/libaulos.a) - the game will be silent"
 fi
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
-
 
 mkdir -p "$OUT"
 . tools/parallel.sh
@@ -106,7 +105,9 @@ else
 fi
 compile sim $TALOS_DEFS
 compile audio $AUDIO_FLAGS_WIN
-for group in document material particles media model_view font ui zip hdr gputex; do compile $group; done
+for group in document material particles model_view font ui zip hdr; do compile $group; done
+# A first start is waiting for these: unpacking pictures and compressing textures.
+for group in media gputex; do compile $group -O3; done
 # No fused multiply-add where the same input has to give the same bits everywhere.
 for group in nav daitex light light_bake; do compile $group -ffp-contract=off; done
 # The define of dai_script lets the editor compile its runner only when

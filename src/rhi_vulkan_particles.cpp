@@ -5,7 +5,7 @@
 #include "rhi_vulkan_particles.hpp"
 
 #include "dai_particles.h"
-#include "particles/pictures.hpp"
+#include "particles/kept_pictures.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_image.hpp"
@@ -197,9 +197,9 @@ extern "C" void dai_render_particles_expect(dai_renderer *r, int blend) {
     dai_particle_pass *p = r ? r->particle_pass : nullptr;
     if (!p) return;
     if (blend == DAI_BLEND_SMOKE && !p->near_sides && !p->coming_puffs.valid())
-        p->coming_puffs = std::async(std::launch::async, daiparticles::puff_pictures);
+        p->coming_puffs = std::async(std::launch::async, daiparticles::kept_puff_pictures);
     if (blend == DAI_BLEND_FLAME && !p->flames && !p->coming_flames.valid())
-        p->coming_flames = std::async(std::launch::async, daiparticles::flame_pictures);
+        p->coming_flames = std::async(std::launch::async, daiparticles::kept_flame_pictures);
 }
 
 void vk_particles_draw(dai_renderer *r) {

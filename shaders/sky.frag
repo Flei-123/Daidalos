@@ -22,6 +22,7 @@ void main() {
 
     float clear = exp(-ground_fog_depth(view_begins(F.cam_pos.xyz + dir * HORIZON), dir, HORIZON));
     vec3 sky = sky_radiance(dir);
+    if (KEPT_SKY) sky += kept_starlight(dir);
     if (PAINTED_SKY) sky += lightning_bolt(dir);
     outColor = vec4(mix(F.fog_color.rgb, sky, clear), 1.0);
 }

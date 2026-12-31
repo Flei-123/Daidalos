@@ -53,7 +53,7 @@ void queue_variants(dai_renderer *r) {
     // Mirrors are drawn without rays, reflection boxes being taken without rays and bounce,
     // screens also without painted sky and air (vk side view). A pass listed twice is queued once.
     const uint32_t plain = vk_state_pass_bits(r);
-    const uint32_t passes[] = { state, state & ~SCENE_RAYS, plain, plain & ~(SCENE_PAINTED_SKY | SCENE_AIR) };
+    const uint32_t passes[] = { state, state & ~SCENE_RAYS, plain, plain & ~(SCENE_PAINTED_SKY | SCENE_KEPT_SKY | SCENE_AIR) };
     for (ScenePipeline *pipe : r->scene_pipelines) {
         const std::vector<uint32_t> looks = vk_material_looks(r, pipe->looks);
         for (const uint32_t pass : passes)

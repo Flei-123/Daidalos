@@ -156,6 +156,12 @@ void dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len,
     loading_step(r);        // reading and hashing a scene's pictures takes a while by itself
 }
 
+void dai_render_texture_keep(const dai_renderer *r, const void *bytes, size_t len, int use) {
+    if (!r || !bytes || !len) return;
+    const gputex::Purpose purpose = purpose_of(r, use);
+    if (purpose.compress && !gputex::is_ktx2((const uint8_t *)bytes, len)) gputex::keep_file((const uint8_t *)bytes, len, purpose);
+}
+
 void dai_render_texture_announce_file(dai_renderer *r, const char *path, int use) {
     std::vector<uint8_t> bytes;
     if (r && path && daifile::read(path, &bytes)) dai_render_texture_announce(r, bytes.data(), bytes.size(), use);

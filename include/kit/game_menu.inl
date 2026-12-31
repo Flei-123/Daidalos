@@ -18,6 +18,8 @@ R"JS(
     var SETTINGS = {
         language: {},       // filled from opts.languages
         quality: choice(["low", "medium", "high", "ultra"], true),
+        resolution: { options: ["auto", "full", "85", "75", "67", "50"],
+                      display: function (v) { return isNaN(v) ? "@ui." + v : v + " %"; } },
         bounce: choice(["auto", "off", "medium", "high"], true),
         brightness: percent(-0.4, 1, 0.1, 0.5),
         fullscreen: onOff(),
@@ -30,7 +32,7 @@ R"JS(
         reducedMotion: onOff()
     };
     var BEGUN = "run-begun";          // set once the player is past the title
-    var page = "", ready = false, kept = "", waited = 0;
+    var page = "", ready = false, kept = "", waited = 0, live = null;
 
     function row(name, o) {
         var entry = SETTINGS[name], value = kit.setting(name);
@@ -90,7 +92,7 @@ R"JS(
         if (id === "leave") {
             game.keep(o.slot);
             game.forget();
-            game.changeScene(o.start);
+            game.changeScene(o.titleScene || o.start);
         }
     }
 
@@ -111,14 +113,24 @@ R"JS(
         if (answer) act(answer.id, o);
     }
 
+    // The title over a scene of its own, which goes on moving behind it.
+    function liveTitle(o) {
+        var here = !!o.titleScene && game.scene() === o.titleScene;
+        if (here !== live) game.inMenu(live = here);
+        if (here && page !== "settings") title(o);
+        return here;
+    }
+
     // Call it in frame() and in paused() of one node of every scene. A new run of a game with a `start` scene
     // stands still behind its title; later escape opens the pause. True while a menu is open.
     kit.gameMenu = function (opts) {
-        var o = kit.options(opts, { title: "", note: "", slot: "", start: "", languages: [], defaults: {} });
+        var o = kit.options(opts, { title: "", note: "", slot: "", start: "", titleScene: "", languages: [], defaults: {} });
         // asked every time, or a key still held after the menu closes would read as a new press
         var escape = kit.pressed("escape");
         if (!ready) { ready = true; kit.loadSettings(o.defaults); }
+        var atTitle = liveTitle(o);
         if (page === "settings") { settings(o); return true; }
+        if (atTitle) return true;
         if (o.start && !kit.shared(BEGUN, false)) {
             if (game.pause()) { page = "menu"; title(o); return true; }
             kit.share(BEGUN, true);     // whoever plays by ticks, and a replay, has no title to wait at

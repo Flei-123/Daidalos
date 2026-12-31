@@ -3,248 +3,45 @@
 // Layout: Khronos Data Format Specification, "BPTC".
 #include "blocks.hpp"
 
+#include "bc7_ramp.hpp"
 #include "bc7_tables.hpp"
 #include "block_bits.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 
 namespace gputex {
 
 namespace {
 
-const int PIXELS = 16;
-/* Squared error of a block, all channels: below it mode 6 is as good as it
- * needs to be and the search over the partitions is skipped. */
-const float GOOD_ENOUGH = 16.0f;
-const int REFINEMENTS = 2;
+/* Squared error of a block, all channels: below it (45 dB) mode 6 is as good as
+ * it needs to be and the search over the partitions is skipped. */
+const int GOOD_ENOUGH = 128;
 
-struct Mode {
-    int channels;
-    int end_bits;            /* stored per end and channel, without the p bit */
-    bool shared_p;           /* both ends of a ramp share their p bit         */
-    int index_count;
-    const int *weights;
-};
-const Mode MODE_1 = { 3, 6, true, 8, BC7_WEIGHTS_3 };
-const Mode MODE_6 = { 4, 7, false, 16, BC7_WEIGHTS_4 };
-
-struct Pixels {
-    float v[PIXELS][4];
-};
-
-/* One ramp: both ends as stored, their p bits, and an index per pixel. */
-struct Ramp {
-    int     end[2][4] = {};
-    int     p[2] = { 0, 0 };
-    uint8_t index[PIXELS] = {};
-    float   error = 1e30f;
-};
-
-int expanded(const Mode &m, int stored, int p) {
-    const int bits = m.end_bits + 1, v = stored << 1 | p;
-    return v << (8 - bits) | v >> (2 * bits - 8);
-}
-
-int nearest_stored(const Mode &m, float wanted, int p) {
-    const int top = (1 << m.end_bits) - 1;
-    const int guess = (int)((wanted / 255.0f * (float)(2 * top + 1) - (float)p) * 0.5f + 0.5f);
-    int best = 0;
-    float best_off = 1e30f;
-    for (int s = std::max(0, guess - 1); s <= std::min(top, guess + 1); ++s) {
-        const float off = std::fabs((float)expanded(m, s, p) - wanted);
-        if (off < best_off) { best_off = off; best = s; }
-    }
-    return std::min(std::max(best, 0), top);
-}
-
-/* Main axis of the pixels in `mask`: a few steps of the power iteration. */
-void main_axis(const Pixels &px, uint32_t mask, int channels, float *mean, float *axis) {
-    float count = 0, spread[4][4] = {};
-    for (int c = 0; c < 4; ++c) mean[c] = 0;
-    for (int i = 0; i < PIXELS; ++i) {
-        if (!(mask >> i & 1)) continue;
-        ++count;
-        for (int c = 0; c < channels; ++c) mean[c] += px.v[i][c];
-    }
-    for (int c = 0; c < channels; ++c) mean[c] /= count;
-    for (int i = 0; i < PIXELS; ++i) {
-        if (!(mask >> i & 1)) continue;
-        for (int a = 0; a < channels; ++a)
-            for (int b = 0; b < channels; ++b) spread[a][b] += (px.v[i][a] - mean[a]) * (px.v[i][b] - mean[b]);
-    }
-    int widest = 0;
-    for (int c = 1; c < channels; ++c) if (spread[c][c] > spread[widest][widest]) widest = c;
-    for (int c = 0; c < 4; ++c) axis[c] = c < channels ? spread[widest][c] : 0;
-    for (int step = 0; step < 6; ++step) {
-        float next[4] = {}, largest = 0;
-        for (int a = 0; a < channels; ++a) {
-            for (int b = 0; b < channels; ++b) next[a] += spread[a][b] * axis[b];
-            largest = std::max(largest, std::fabs(next[a]));
-        }
-        if (largest <= 0) return;
-        for (int c = 0; c < channels; ++c) axis[c] = next[c] / largest;
-    }
-}
-
-/* Fills the indices and the error for ends that are already stored. */
-void choose_indices(const Mode &m, const Pixels &px, uint32_t mask, Ramp &ramp) {
-    float colour[16][4], direction[4], length = 0;
-    int ends[2][4];
-    for (int e = 0; e < 2; ++e) for (int c = 0; c < m.channels; ++c) ends[e][c] = expanded(m, ramp.end[e][c], ramp.p[e]);
-    for (int k = 0; k < m.index_count; ++k)
-        for (int c = 0; c < m.channels; ++c)
-            colour[k][c] = (float)(((64 - m.weights[k]) * ends[0][c] + m.weights[k] * ends[1][c] + 32) >> 6);
-    for (int c = 0; c < m.channels; ++c) {
-        direction[c] = (float)(ends[1][c] - ends[0][c]);
-        length += direction[c] * direction[c];
-    }
-    ramp.error = 0;
-    const int top = m.index_count - 1;
-    for (int i = 0; i < PIXELS; ++i) {
-        if (!(mask >> i & 1)) continue;
-        float along = 0;
-        for (int c = 0; c < m.channels; ++c) along += (px.v[i][c] - (float)ends[0][c]) * direction[c];
-        const int guess = length > 0 ? std::min(std::max((int)(along / length * (float)top + 0.5f), 0), top) : 0;
-        float best = 1e30f;
-        for (int k = std::max(0, guess - 1); k <= std::min(top, guess + 1); ++k) {
-            float error = 0;
-            for (int c = 0; c < m.channels; ++c) error += (px.v[i][c] - colour[k][c]) * (px.v[i][c] - colour[k][c]);
-            if (error < best) { best = error; ramp.index[i] = (uint8_t)k; }
-        }
-        ramp.error += best;
-    }
-}
-
-/* The best p bits for two wanted ends. */
-Ramp store_ends(const Mode &m, const Pixels &px, uint32_t mask, const float wanted[2][4]) {
-    Ramp best;
-    for (int p = 0; p < (m.shared_p ? 2 : 4); ++p) {
-        Ramp ramp;
-        ramp.p[0] = p & 1;
-        ramp.p[1] = m.shared_p ? p & 1 : p >> 1;
-        for (int e = 0; e < 2; ++e)
-            for (int c = 0; c < m.channels; ++c) ramp.end[e][c] = nearest_stored(m, wanted[e][c], ramp.p[e]);
-        choose_indices(m, px, mask, ramp);
-        if (ramp.error < best.error) best = ramp;
-    }
-    return best;
-}
-
-/* The ends that fit the chosen indices best, in the least squares sense. */
-bool refit_ends(const Mode &m, const Pixels &px, uint32_t mask, const Ramp &ramp, float wanted[2][4]) {
-    float aa = 0, ab = 0, bb = 0, ay[4] = {}, by[4] = {};
-    for (int i = 0; i < PIXELS; ++i) {
-        if (!(mask >> i & 1)) continue;
-        const float b = (float)m.weights[ramp.index[i]] / 64.0f, a = 1.0f - b;
-        aa += a * a; ab += a * b; bb += b * b;
-        for (int c = 0; c < m.channels; ++c) { ay[c] += a * px.v[i][c]; by[c] += b * px.v[i][c]; }
-    }
-    const float det = aa * bb - ab * ab;
-    if (det < 1e-4f) return false;
-    for (int c = 0; c < m.channels; ++c) {
-        wanted[0][c] = std::min(std::max((bb * ay[c] - ab * by[c]) / det, 0.0f), 255.0f);
-        wanted[1][c] = std::min(std::max((aa * by[c] - ab * ay[c]) / det, 0.0f), 255.0f);
-    }
-    return true;
-}
-
-Ramp fit(const Mode &m, const Pixels &px, uint32_t mask) {
-    float mean[4], axis[4], lo = 0, hi = 0, length = 0, wanted[2][4];
-    main_axis(px, mask, m.channels, mean, axis);
-    for (int c = 0; c < m.channels; ++c) length += axis[c] * axis[c];
-    for (int i = 0; i < PIXELS && length > 0; ++i) {
-        if (!(mask >> i & 1)) continue;
-        float along = 0;
-        for (int c = 0; c < m.channels; ++c) along += (px.v[i][c] - mean[c]) * axis[c];
-        lo = std::min(lo, along / length);
-        hi = std::max(hi, along / length);
-    }
-    for (int c = 0; c < m.channels; ++c) {
-        wanted[0][c] = std::min(std::max(mean[c] + axis[c] * lo, 0.0f), 255.0f);
-        wanted[1][c] = std::min(std::max(mean[c] + axis[c] * hi, 0.0f), 255.0f);
-    }
-    Ramp best = store_ends(m, px, mask, wanted);
-    for (int i = 0; i < REFINEMENTS && best.error > 0 && refit_ends(m, px, mask, best, wanted); ++i) {
-        const Ramp again = store_ends(m, px, mask, wanted);
-        if (again.error >= best.error) break;
-        best = again;
-    }
-    return best;
-}
-
-/* What is left of the pixels' spread once a ramp follows their main axis. */
-struct Moments {
-    float count = 0, sum[3] = {}, square[6] = {};    /* xx yy zz xy xz yz */
-
-    void add(const float *v) {
-        ++count;
-        for (int c = 0; c < 3; ++c) { sum[c] += v[c]; square[c] += v[c] * v[c]; }
-        square[3] += v[0] * v[1]; square[4] += v[0] * v[2]; square[5] += v[1] * v[2];
-    }
-    Moments without(const Moments &o) const {
-        Moments r = *this;
-        r.count -= o.count;
-        for (int c = 0; c < 3; ++c) r.sum[c] -= o.sum[c];
-        for (int i = 0; i < 6; ++i) r.square[i] -= o.square[i];
-        return r;
-    }
-    float off_axis() const {
-        const float xx = square[0] - sum[0] * sum[0] / count, yy = square[1] - sum[1] * sum[1] / count;
-        const float zz = square[2] - sum[2] * sum[2] / count, xy = square[3] - sum[0] * sum[1] / count;
-        const float xz = square[4] - sum[0] * sum[2] / count, yz = square[5] - sum[1] * sum[2] / count;
-        float x = xx + xy + xz, y = xy + yy + yz, z = xz + yz + zz;
-        if (x * x + y * y + z * z < 1e-3f) { x = xx - xy; y = xy - yy; z = xz - yz; }
-        for (int i = 0; i < 3; ++i) {
-            const float nx = xx * x + xy * y + xz * z, ny = xy * x + yy * y + yz * z, nz = xz * x + yz * y + zz * z;
-            const float largest = std::max({ std::fabs(nx), std::fabs(ny), std::fabs(nz) });
-            if (largest <= 0) return xx + yy + zz;
-            x = nx / largest; y = ny / largest; z = nz / largest;
-        }
-        const float along = (xx * x * x + yy * y * y + zz * z * z + 2 * (xy * x * y + xz * x * z + yz * y * z)) /
-                            (x * x + y * y + z * z);
-        return xx + yy + zz - along;
-    }
-};
-
-/* The partition whose two halves are each closest to a straight ramp. */
-int best_partition(const Pixels &px) {
-    Moments all;
-    for (int i = 0; i < PIXELS; ++i) all.add(px.v[i]);
-    int best = 0;
-    float least = 1e30f;
-    for (int k = 0; k < BC7_PARTITIONS; ++k) {
-        Moments second;
-        for (int i = 0; i < PIXELS; ++i) if (BC7_HALVES[k] >> i & 1) second.add(px.v[i]);
-        const float left = second.off_axis() + all.without(second).off_axis();
-        if (left < least) { least = left; best = k; }
-    }
-    return best;
-}
+const PixelMask ALL = { { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } };
 
 /* An anchor's index has no top bit, so it has to lie in the lower half. */
-void anchor_low(const Mode &m, int anchor, Ramp &ramp) {
-    if (ramp.index[anchor] < m.index_count / 2) return;
+void anchor_low(int anchor, int steps, Ramp &ramp) {
+    if (ramp.index[anchor] < steps / 2) return;
     std::swap(ramp.end[0], ramp.end[1]);
     std::swap(ramp.p[0], ramp.p[1]);
-    for (uint8_t &i : ramp.index) i = (uint8_t)(m.index_count - 1 - i);
+    for (int &i : ramp.index) i = steps - 1 - i;
 }
 
 void write_mode_6(Ramp ramp, uint8_t *out) {
-    anchor_low(MODE_6, 0, ramp);
+    anchor_low(0, 16, ramp);
     BlockBits bits(out);
     bits.put(1u << 6, 7);
     for (int c = 0; c < 4; ++c) for (int e = 0; e < 2; ++e) bits.put((uint32_t)ramp.end[e][c], 7);
     bits.put((uint32_t)ramp.p[0], 1);
     bits.put((uint32_t)ramp.p[1], 1);
-    for (int i = 0; i < PIXELS; ++i) bits.put(ramp.index[i], i ? 4 : 3);
+    for (int i = 0; i < BLOCK_PIXELS; ++i) bits.put((uint32_t)ramp.index[i], i ? 4 : 3);
 }
 
 void write_mode_1(int partition, Ramp first, Ramp second, uint8_t *out) {
     const int anchor = BC7_HALVES_ANCHOR[partition];
-    anchor_low(MODE_1, 0, first);
-    anchor_low(MODE_1, anchor, second);
+    anchor_low(0, 8, first);
+    anchor_low(anchor, 8, second);
     const Ramp *const ramps[2] = { &first, &second };
     BlockBits bits(out);
     bits.put(1u << 1, 2);
@@ -252,24 +49,23 @@ void write_mode_1(int partition, Ramp first, Ramp second, uint8_t *out) {
     for (int c = 0; c < 3; ++c)
         for (const Ramp *r : ramps) for (int e = 0; e < 2; ++e) bits.put((uint32_t)r->end[e][c], 6);
     for (const Ramp *r : ramps) bits.put((uint32_t)r->p[0], 1);
-    for (int i = 0; i < PIXELS; ++i)
-        bits.put(ramps[BC7_HALVES[partition] >> i & 1]->index[i], i == 0 || i == anchor ? 2 : 3);
+    for (int i = 0; i < BLOCK_PIXELS; ++i)
+        bits.put((uint32_t)ramps[BC7_HALVES[partition] >> i & 1]->index[i], i == 0 || i == anchor ? 2 : 3);
 }
 
 } // namespace
 
 void encode_bc7(const uint8_t *rgba, uint8_t *out) {
-    Pixels px;
-    bool opaque = true;
-    for (int i = 0; i < PIXELS; ++i) {
-        for (int c = 0; c < 4; ++c) px.v[i][c] = rgba[i * 4 + c];
-        opaque = opaque && rgba[i * 4 + 3] == 255;
-    }
-    const Ramp whole = fit(MODE_6, px, 0xFFFF);
-    if (opaque && whole.error > GOOD_ENOUGH) {
+    BlockPixels px;
+    uint32_t pixel[BLOCK_PIXELS], alpha = 255;
+    std::memcpy(pixel, rgba, sizeof(pixel));
+    for (int c = 0; c < 4; ++c)
+        for (int i = 0; i < BLOCK_PIXELS; ++i) px.v[c][i] = (int)(pixel[i] >> (8 * c) & 255);
+    for (uint32_t v : pixel) alpha &= v >> 24;
+    const Ramp whole = fit_ramp_rgba(px, ALL);
+    if (alpha == 255 && whole.error > GOOD_ENOUGH) {
         const int partition = best_partition(px);
-        const uint32_t mask = BC7_HALVES[partition];
-        const Ramp first = fit(MODE_1, px, ~mask & 0xFFFF), second = fit(MODE_1, px, mask);
+        const Ramp first = fit_ramp_rgb(px, half_mask(partition, 0)), second = fit_ramp_rgb(px, half_mask(partition, 1));
         if (first.error + second.error < whole.error) return write_mode_1(partition, first, second, out);
     }
     write_mode_6(whole, out);

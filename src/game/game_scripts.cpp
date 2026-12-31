@@ -6,6 +6,7 @@
 
 #include "dai_prelude.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 
@@ -201,6 +202,12 @@ void stop_node_scripts(const std::set<dai_node> &nodes) {
     g.scripts.erase(gone, g.scripts.end());
 }
 
+std::map<std::string, double> script_costs() {
+    std::map<std::string, double> costs;
+    for (const RunningScript &r : state().scripts) costs[r.path] += r.spent;
+    return costs;
+}
+
 void run_scripts(double dt, const char *hook) {
     State &g = state();
     const double time_ms = (double)run_tick() * 1000.0 /
@@ -211,11 +218,14 @@ void run_scripts(double dt, const char *hook) {
         char err[512] = { 0 };
         // state.dt, under the name the editor uses, so behaviours stay frame
         // rate independent.
+        const auto start = std::chrono::steady_clock::now();
         dai_script_set_number(g.scripts[i].script, "dt", dt);
         dai_script_set_number(g.scripts[i].script, "__time_ms", time_ms);
         const dai_result called = dai_script_call(g.scripts[i].script, hook, err, sizeof(err));
         if (called != DAI_OK && called != DAI_ERR_NOT_FOUND && err[0])
             record_script_error(g.scripts[i].path, hook, err);
+        // a script may have started others: the place in the list may have moved, its number has not
+        g.scripts[i].spent += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
 }
 

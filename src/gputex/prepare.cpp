@@ -41,4 +41,8 @@ Prepared prepare_file(const uint8_t *file, size_t size, const Purpose &purpose) 
     return made;
 }
 
+void keep_file(const uint8_t *file, size_t size, const Purpose &purpose) {
+    if (!cache_has(cache_key(file, size, purpose.name))) prepare_file(file, size, purpose);
+}
+
 } // namespace gputex

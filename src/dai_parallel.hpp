@@ -56,10 +56,14 @@ void for_rows(int rows, const Fn &fn, int block = 8) {
     if ((int)count > blocks) count = blocks > 0 ? (unsigned)blocks : 1;
     std::atomic<int> next{ 0 };
     auto work = [&] {
+        // the cores are taken: rows within rows stay on their thread
+        const unsigned share_before = thread_share();
+        if (count > 1) thread_share() = 1;
         for (int b = next++; b < blocks; b = next++) {
             const int end = (b + 1) * block < rows ? (b + 1) * block : rows;
             for (int y = b * block; y < end; ++y) fn(y);
         }
+        thread_share() = share_before;
     };
     std::vector<std::thread> pool;
     for (unsigned i = 1; i < count; ++i) pool.emplace_back(work);

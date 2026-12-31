@@ -108,7 +108,7 @@ bool build_pipeline(dai_renderer *r, dai_water *w) {
     s.blend = Blend::Premultiplied;   // the shore fades into what is underneath
     s.color = r->hdr_format;
     const uint32_t reads = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_HAZE | SCENE_AREA_LAMPS |
-                           SCENE_PAINTED_SKY | SCENE_AIR | SCENE_FINE_WATER | SCENE_SMOKE_SHADOW;
+                           SCENE_PAINTED_SKY | SCENE_KEPT_SKY | SCENE_AIR | SCENE_FINE_WATER | SCENE_SMOKE_SHADOW;
     w->level = vk_create_scene_pipeline(r, s, reads);
     const VkVertexInputBindingDescription grid{ 0, 2 * sizeof(float), VK_VERTEX_INPUT_RATE_VERTEX };
     const VkVertexInputAttributeDescription point{ 0, 0, VK_FORMAT_R32G32_SFLOAT, 0 };

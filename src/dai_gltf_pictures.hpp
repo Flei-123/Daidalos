@@ -95,6 +95,22 @@ inline bool picture_bytes(Loader &ld, int image, std::vector<uint8_t> *out) {
     return bytes != nullptr;
 }
 
+// Hands `found` every picture of the file with what it is for, until it answers false. A broken
+// file has none: the load says what is wrong with it.
+template <class Found>
+void each_picture(const void *data, size_t size, dai_gltf_read_fn sidecar, void *user, const Found &found) {
+    Loader ld;
+    ld.sidecar = sidecar; ld.sidecar_user = user;
+    if (!data || !size || !open_document(ld, data, size)) return;
+    const Value *materials = ld.root->get("materials");
+    for (size_t i = 0; materials && i < materials->size(); ++i) {
+        for (const MapSlot &slot : ALL_MAPS) {
+            std::vector<uint8_t> bytes;
+            if (picture_bytes(ld, image_of_map(ld, *materials->at(i), slot), &bytes) && !found(bytes, slot.use)) return;
+        }
+    }
+}
+
 }  // namespace
 
 #endif

@@ -199,19 +199,21 @@ void give_back(dai_renderer *r, const std::vector<dai_mesh> &meshes, const std::
 extern "C" {
 
 void dai_gltf_announce(dai_renderer *r, const void *data, size_t size, dai_gltf_read_fn sidecar, void *user) {
-    if (!r || !data || !size) return;
-    Loader ld;
-    ld.r = r;
-    ld.sidecar = sidecar; ld.sidecar_user = user;
-    if (!open_document(ld, data, size)) return;     // the load says what is wrong
-    const Value *materials = ld.root->get("materials");
-    for (size_t i = 0; materials && i < materials->size(); ++i) {
-        for (const MapSlot &slot : ALL_MAPS) {
-            std::vector<uint8_t> bytes;
-            if (picture_bytes(ld, image_of_map(ld, *materials->at(i), slot), &bytes))
-                dai_render_texture_announce(r, bytes.data(), bytes.size(), slot.use);
-        }
-    }
+    if (!r) return;
+    each_picture(data, size, sidecar, user, [r](const std::vector<uint8_t> &file, dai_texture_use use) {
+        dai_render_texture_announce(r, file.data(), file.size(), use);
+        return true;
+    });
+}
+
+void dai_gltf_keep_pictures(const dai_renderer *r, const void *data, size_t size, dai_gltf_read_fn sidecar,
+                            int (*go_on)(void *user), void *user) {
+    if (!r) return;
+    each_picture(data, size, sidecar, user, [&](const std::vector<uint8_t> &file, dai_texture_use use) {
+        if (go_on && !go_on(user)) return false;
+        dai_render_texture_keep(r, file.data(), file.size(), use);
+        return true;
+    });
 }
 
 dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,

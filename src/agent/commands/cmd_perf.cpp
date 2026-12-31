@@ -7,6 +7,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace daiagent {
@@ -31,8 +34,11 @@ struct Phase {
 
 const Phase PHASES[] = {
     { "physics", &daigame::PhaseTimes::physics },     { "scripts", &daigame::PhaseTimes::scripts },
+    { "surroundings", &daigame::PhaseTimes::surroundings }, { "motion", &daigame::PhaseTimes::motion },
+    { "emitters", &daigame::PhaseTimes::emitters },
     { "sync", &daigame::PhaseTimes::sync },           { "materials", &daigame::PhaseTimes::materials },
-    { "lights", &daigame::PhaseTimes::lights },       { "render", &daigame::PhaseTimes::render },
+    { "lights", &daigame::PhaseTimes::lights },       { "water", &daigame::PhaseTimes::water },
+    { "land", &daigame::PhaseTimes::land },           { "render", &daigame::PhaseTimes::render },
     { "reflections", &daigame::PhaseTimes::reflections }, { "draw", &daigame::PhaseTimes::draw },
     { "ui_layout", &daigame::PhaseTimes::ui },        { "ui_paint", &daigame::PhaseTimes::ui_paint },
 };
@@ -57,6 +63,21 @@ void describe_phases(const std::vector<daigame::PhaseTimes> &readings, Json *out
     out->set("phase_ms", average).set("phase_ms_p50", typical);
 }
 
+// The scripts that cost most, ms per tick. `before`: what they had cost when measuring began.
+Json describe_scripts(const std::map<std::string, double> &before, int ticks) {
+    const size_t SHOWN = 8;
+    std::vector<std::pair<double, std::string>> costs;
+    for (const auto &now : daigame::script_costs()) {
+        const auto had = before.find(now.first);
+        costs.push_back({ (now.second - (had == before.end() ? 0 : had->second)) / ticks, now.first });
+    }
+    std::sort(costs.rbegin(), costs.rend());
+    if (costs.size() > SHOWN) costs.resize(SHOWN);
+    Json out = Json::object();
+    for (const auto &cost : costs) out.set(cost.second, cost.first);
+    return out;
+}
+
 Result perf(const Args &args) {
     const int ticks = args.integer("ticks", 120);
     if (ticks < 1 || ticks > MAX_PERF_TICKS) return Result::fail(code::BAD_PARAM, "ticks must be 1..36000");
@@ -73,11 +94,13 @@ Result perf(const Args &args) {
                               (int)dai_render_height(daigame::renderer()));
         if (!result.ok) return result;
     }
+    if (render) dai_render_realtime(daigame::renderer(), args.flag("realtime", false));
     PerfProbe probe;
     result = probe.load_budget(session().ref);
     if (!result.ok) return result;
     daigame::phase_times() = daigame::PhaseTimes();
     const double built_before = render ? dai_render_pipeline_ms(daigame::renderer()) : 0;
+    const std::map<std::string, double> scripts_before = daigame::script_costs();
     double total = 0, worst = 0;
     std::vector<double> times;
     std::vector<daigame::PhaseTimes> readings(1);
@@ -104,6 +127,7 @@ Result perf(const Args &args) {
        .set("entities", dai_scene_count(daigame::scene()));
     describe_phases(readings, &out);
     describe_spread(times, &out);
+    out.set("script_ms", describe_scripts(scripts_before, ticks));
     if (render) {
         dai_renderer *r = daigame::renderer();
         probe.describe(out);
@@ -112,7 +136,9 @@ Result perf(const Args &args) {
         out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_live(r))
            .set("materials", dai_render_material_live(r))
            .set("device", dai_render_device_name(r))
-           .set("width", dai_render_width(r)).set("height", dai_render_height(r));
+           .set("width", dai_render_width(r)).set("height", dai_render_height(r))
+           .set("scene_height", dai_render_scene_height(r));
+        dai_render_realtime(r, 0);
     }
     return Result::success(out);
 }
@@ -122,6 +148,7 @@ void register_perf_commands() {
                   join_params(join_params(join_params(session_params(), view_params()), {
                       { "ticks", INTEGER, false, "ticks to measure (default 120)" },
                       { "render", BOOLEAN, false, "also draw each tick (default true)" },
+                      { "realtime", BOOLEAN, false, "let a slow GPU draw fewer lines, as for a player (default false)" },
                       effects_param() }),
                       input_params()),
                   perf, true });

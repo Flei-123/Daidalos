@@ -1,5 +1,5 @@
 // The pictures smoke and flames wear, computed when they are first needed: no file
-// to ship, and nothing in them is left to chance.
+// to ship, and nothing in them is left to chance. kept_pictures.hpp does it once only.
 #ifndef DAI_PARTICLES_PICTURES_HPP
 #define DAI_PARTICLES_PICTURES_HPP
 
@@ -7,6 +7,9 @@
 #include <vector>
 
 namespace daiparticles {
+
+/* Raise it when what is computed here changes: kept pictures are made anew. */
+const uint32_t PICTURES_VERSION = 1;
 
 struct Picture {
     uint32_t width = 0, height = 0;

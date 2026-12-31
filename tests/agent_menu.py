@@ -128,6 +128,40 @@ def foreign_save(dai, check):
     check(after == before, "a refused run leaves the one being played alone: %s" % after)
 
 
+TITLE_CAMERA = """
+var turns = 0;
+function frame() { turns++; kit.share("scene-turns", turns); kit.gameMenu(MENU); }
+function paused() { kit.gameMenu(MENU); }
+"""
+
+
+def live_title(dai, check, out_dir):
+    """With `titleScene` the title lies over a scene of its own, which goes on moving."""
+    project = os.path.join(out_dir, "LiveTitle")
+    build(dai, project)
+    dai.ok("sim.start", project=project, menu=True)
+    start = dai.ok("script.eval", code="game.scene()")["value"]
+    dai.ok("sim.stop")
+    title = "scenes/title.daidalos"
+    menu = HERO.split("\n")[1] % start + "\n" + HERO.split("\n")[2]
+    menu = menu.replace('start: "%s",' % start, 'start: "%s", titleScene: "%s",' % (start, title))
+    for name, body in (("hero.js", menu + "\nfunction frame() { if (kit.gameMenu(MENU)) return; kit.walk(self, {speed: 4}); }\nfunction paused() { kit.gameMenu(MENU); }\n"), ("view.js", menu + TITLE_CAMERA)):
+        with open(os.path.join(project, "assets", name), "w") as f:
+            f.write(body)
+    dai.ok("scene.create", project=project, scene=title)
+    dai.ok("scene.add", project=project, scene=title, name="View", kind="empty", position=[0, 2, 0])
+    dai.ok("scene.set", project=project, scene=title, node="View", props={"script": "view.js"})
+    dai.ok("sim.start", project=project, scene=title, menu=True)
+    dai.ok("sim.step", ticks=30)
+    turns = dai.ok("script.eval", code="kit.shared('scene-turns', 0)")["value"]
+    check(turns > 20, "the scene behind the title goes on moving: %s ticks" % turns)
+    press(dai, "enter")
+    dai.ok("sim.step", ticks=5)
+    here = dai.ok("script.eval", code="game.scene()")["value"]
+    check(here == start, "New game leads from the title into the first scene: %s" % here)
+    dai.ok("sim.stop")
+
+
 def spoken_in_the_language(dai, check):
     dai.ok("script.eval", code="game.language('de'); kit.say('@hello')")
     dai.ok("sim.step", ticks=1)
@@ -152,3 +186,4 @@ def menu_checks(dai, check, out_dir):
     dai.ok("sim.step", project=project, ticks=2)
     check(dai.ok("script.eval", code="game.paused()")["value"] is False, "without menu=true a run plays at once")
     dai.ok("sim.stop")
+    live_title(dai, check, out_dir)

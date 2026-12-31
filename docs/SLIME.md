@@ -44,7 +44,8 @@ No liquid is simulated. The large shape is a mesh made anew for each picture out
 numbers above and the time of the game; folds and wrinkles are noise in the shader
 (`slime` of a material) that is carried along with `travel`. A simulator would cost
 milliseconds, would have to be stored for a replay and is hard to direct; this has no memory, so
-the same moment always looks the same, also after a jump.
+the same moment always looks the same, also after a jump. More than three of its own sizes away
+a shape is made anew less often than there are pictures, down to twice a second.
 
 Put the glass around it as a tube of its own with an inner width a few millimetres larger than
 the slime (docs/GLASS.md).

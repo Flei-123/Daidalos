@@ -72,7 +72,7 @@ ReflectionTake *vk_reflection_take_begin(dai_probe_pictures *target, std::vector
 
 dai_result vk_reflection_take_face(dai_renderer *r, ReflectionTake *take, const dai_render_instance *inst,
                                    uint32_t inst_count) {
-    const uint32_t size = take->target->size, width = r->width, height = r->height;
+    const uint32_t size = take->target->size, width = r->shown.width, height = r->shown.height;
     const uint32_t per_round = (uint32_t)take->wanted.size() * kCubeFaces;
     const HeldView held(r);
     leave_out_passing_things(r);

@@ -30,8 +30,7 @@ TALOS=${TALOS:-/root/projects/talos}
 AULOS=${AULOS:-/root/projects/aulos}
 MNEMOSYNE=${MNEMOSYNE:-/root/projects/mnemosyne}
 
-ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
-FLAGS="-std=c++17 -O3 -fno-rtti -fno-exceptions -ffp-contract=fast -pthread -Wall -Wno-unused-parameter"
+. tools/flags.sh
 
 AUDIO_LIB=""
 [ -f "$AULOS/build/libaulos.a" ] && AUDIO_LIB="$AULOS/build/libaulos.a"

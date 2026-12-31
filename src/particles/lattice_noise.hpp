@@ -28,6 +28,37 @@ inline float smooth_noise(float x, float y, float z) {
     return mix(plane(iz), plane(iz + 1), w);
 }
 
+// smooth_noise() up a line: what lies around it is the same between two whole heights, so
+// a walk in small steps reads the lattice only when it passes one.
+class NoiseUp {
+public:
+    NoiseUp(float x, float z) : ix_((int)std::floor(x)), iz_((int)std::floor(z)), u_(eased(x - (float)ix_)), w_(eased(z - (float)iz_)) {}
+
+    float at(float y) {
+        const float floor = std::floor(y);
+        const int iy = (int)floor;
+        if (!known_ || iy != iy_) step_to(iy);
+        return mix(below_, above_, eased(y - floor));
+    }
+
+private:
+    static float eased(float t) { return t * t * (3 - 2 * t); }
+    float level(int iy) const {
+        return mix(mix(lattice(ix_, iy, iz_), lattice(ix_ + 1, iy, iz_), u_),
+                   mix(lattice(ix_, iy, iz_ + 1), lattice(ix_ + 1, iy, iz_ + 1), u_), w_);
+    }
+    void step_to(int iy) {
+        below_ = known_ && iy == iy_ + 1 ? above_ : level(iy);
+        above_ = level(iy + 1);
+        iy_ = iy;
+        known_ = true;
+    }
+
+    int ix_, iz_, iy_ = 0;
+    float u_, w_, below_ = 0, above_ = 0;
+    bool known_ = false;
+};
+
 // Around 0.5, each octave twice as fine and half as strong.
 inline float layered_noise(float x, float y, float z, int octaves) {
     float sum = 0, weight = 0.5f, all = 0;

@@ -103,6 +103,10 @@ DAI_API dai_model *dai_gltf_load_memory(dai_renderer *r, const void *bytes, size
  * can be decoded side by side before the first one is loaded. */
 DAI_API void dai_gltf_announce(dai_renderer *r, const void *bytes, size_t size,
                                dai_gltf_read_fn sidecar, void *user);
+/* The same with dai_render_texture_keep, from any thread, one picture at a time. `go_on` is asked
+ * before each and may be NULL. */
+DAI_API void dai_gltf_keep_pictures(const dai_renderer *r, const void *bytes, size_t size, dai_gltf_read_fn sidecar,
+                                    int (*go_on)(void *user), void *user);
 
 /* ---- geometry without a renderer ---------------------------------------- */
 

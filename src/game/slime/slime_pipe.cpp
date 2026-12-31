@@ -20,6 +20,14 @@ const int MOST_BUBBLES = 26, MOST_STRANDS = 11;
 
 struct Bubble {
     float angle, y, radius;
+    float turn = 0;             // metres along the glass to the line it is asked for
+};
+
+// A line up the glass: what the reliefs are there, and the bubbles that reach it.
+struct Line {
+    float x, z;                 // of the unit circle
+    SlimeNoiseUp ropes, skin, swell;
+    std::vector<Bubble> bubbles;
 };
 
 class Column {
@@ -51,66 +59,82 @@ private:
         }
     }
 
-    float dent(float angle, float y) const {
+    Line line(float angle) const {
+        // around the pipe the noise closes, because it is read on a circle
+        const float x = std::cos(angle), z = std::sin(angle);
+        const auto noise = [&](float finer, uint32_t other) { return SlimeNoiseUp(finer * x * radius_, finer * z * radius_, s_.seed + other); };
+        Line l{ x, z, noise(4.6f, 0), noise(12, 7), noise(1.7f, 13), {} };
+        for (Bubble b : bubbles_) {
+            const float turn = std::fabs(angle - b.angle);
+            b.turn = std::min(turn, TURN - turn) * radius_;
+            if (b.turn < b.radius) l.bubbles.push_back(b);
+        }
+        return l;
+    }
+
+    static float dent(const Line &l, float y) {
         float deepest = 0;
-        for (const Bubble &b : bubbles_) {
-            if (std::fabs(b.y - y) >= b.radius) continue;
-            float turn = std::fabs(angle - b.angle);
-            turn = std::min(turn, TURN - turn) * radius_;
-            const float away = (turn * turn + (b.y - y) * (b.y - y)) / (b.radius * b.radius);
+        for (const Bubble &b : l.bubbles) {
+            const float away = (b.turn * b.turn + (b.y - y) * (b.y - y)) / (b.radius * b.radius);
             if (away < 1) deepest = std::max(deepest, 0.8f * b.radius * std::sqrt(1 - away));
         }
         return deepest;
     }
 
-    // Around the pipe the noise closes, because it is read on a circle.
-    float relief(float angle, float y) const {
-        const float x = std::cos(angle) * radius_, z = std::sin(angle) * radius_, longer = 0.75f - 0.45f * s_.thickness;
-        const float ropes = slime_noise(4.6f * x, 4.6f * longer * (y - s_.travel), 4.6f * z, s_.seed);
-        const float skin = slime_noise(12 * x, 12 * longer * (y - LAGGING * s_.travel), 12 * z, s_.seed + 7);
-        const float swell = slime_noise(1.7f * x, 1.5f * (y - s_.travel), 1.7f * z, s_.seed + 13);
+    float relief(Line &l, float y) const {
+        const float longer = 0.75f - 0.45f * s_.thickness;
+        const float ropes = l.ropes.at(4.6f * longer * (y - s_.travel)), skin = l.skin.at(12 * longer * (y - LAGGING * s_.travel));
+        const float swell = l.swell.at(1.5f * (y - s_.travel));
         return 0.97f + (0.09f + 0.08f * s_.thickness) * ropes + 0.045f * skin + 0.10f * swell;
     }
 
-    float radius_at(float angle, float y) const {
+    float radius_at(Line &l, float y) const {
         // the smooth minimum rounds the edge where the mass lets go of the glass
-        const float free = relief(angle, y), soft = 0.03f, h = std::max(soft - std::fabs(free - 1), 0.0f) / soft;
+        const float free = relief(l, y), soft = 0.03f, h = std::max(soft - std::fabs(free - 1), 0.0f) / soft;
         const float pressed = std::min(free, 1.0f) - 0.25f * h * h * soft;
-        return std::max(radius_ * CLEAR_OF_GLASS * pressed - dent(angle, y), 0.3f * radius_);
+        return std::max(radius_ * CLEAR_OF_GLASS * pressed - dent(l, y), 0.3f * radius_);
     }
 
     // Where the mass ends upwards: tongues that stick to the glass run ahead or fall behind.
-    float front(float angle) const {
+    float front(const Line &l) const {
         if (s_.level >= 1) return top_;
-        const float x = std::cos(angle), z = std::sin(angle);
+        const float x = l.x, z = l.z;
         const float tongues = slime_noise(1.6f * x, 1.1f * s_.travel, 1.6f * z, s_.seed + 21) +
                               0.4f * slime_noise(4.5f * x, 2.0f * s_.travel, 4.5f * z, s_.seed + 22);
         return std::max(top_ + radius_ * (0.10f + 0.16f * s_.thickness) * tongues, 0.0f);
     }
 
-    float dome(float angle, float inwards) const {
+    float dome(const Line &l, float inwards) const {
         if (s_.level >= 1) return 0;        // the pipe goes on
-        const float x = std::cos(angle) * inwards, z = std::sin(angle) * inwards;
+        const float x = l.x * inwards, z = l.z * inwards;
         const float boils = slime_noise(2.2f * x, 2.2f * z, 0.35f * s_.seconds + 1.5f * s_.travel, s_.seed + 31);
         return radius_ * (0.05f + 0.14f * s_.thickness) * (1 - inwards * inwards) + 0.09f * radius_ * boils;
     }
 
+    // `end` and `edge`: how high the mass reaches along the line, and how far out up there.
+    dai_vec3 on_cap(const Line &l, float end, float edge, float t) const {
+        const float inwards = std::cos(0.25f * TURN * t), bulge = s_.level < 1 ? 0.12f * radius_ * std::sin(0.25f * TURN * t) : 0;
+        const float y = top_ + (end - top_) * inwards * inwards + dome(l, inwards) + bulge;
+        return { l.x * edge * inwards, y, l.z * edge * inwards };
+    }
+
     dai_vec3 on_cap(float angle, float t) const {
-        const float edge = radius_at(angle, front(angle)), inwards = std::cos(0.25f * TURN * t);
-        const float y = top_ + (front(angle) - top_) * inwards * inwards + dome(angle, inwards) + (s_.level < 1 ? 0.12f * radius_ * std::sin(0.25f * TURN * t) : 0);
-        return { std::cos(angle) * edge * inwards, y, std::sin(angle) * edge * inwards };
+        Line l = line(angle);
+        const float end = front(l);
+        return on_cap(l, end, radius_at(l, end), t);
     }
 
     void add_side_and_cap(MeshData *out) const {
         const int side_rows = std::min(std::max((int)(top_ / ROW), 2), MOST_ROWS);
         Sheet sheet(SIDES, side_rows + CAP_ROWS, true);
         for (int i = 0; i < SIDES; ++i) {
-            const float angle = TURN * i / SIDES, end = front(angle) + dome(angle, 1);
+            Line l = line(TURN * i / SIDES);
+            const float up = front(l), edge = radius_at(l, up), end = up + dome(l, 1);
             for (int row = 0; row < side_rows; ++row) {
-                const float y = end * row / side_rows, r = radius_at(angle, y);
-                sheet.at(i, row) = { std::cos(angle) * r, y, std::sin(angle) * r };
+                const float y = end * row / side_rows, r = radius_at(l, y);
+                sheet.at(i, row) = { l.x * r, y, l.z * r };
             }
-            for (int row = 0; row < CAP_ROWS; ++row) sheet.at(i, side_rows + row) = on_cap(angle, (float)row / (CAP_ROWS - 1));
+            for (int row = 0; row < CAP_ROWS; ++row) sheet.at(i, side_rows + row) = on_cap(l, up, edge, (float)row / (CAP_ROWS - 1));
         }
         add_sheet(sheet, s_.travel, out);
     }

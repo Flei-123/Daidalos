@@ -20,12 +20,14 @@ public:
     const float *slopes() const { return slopes_.data(); }
 
 private:
+    static const int REMEMBERED = 14;
     struct Squeeze { alignas(32) float of[TILES][CELLS]; };
 
     void remember(Field *field, double seconds);
-    void lay_foam(double seconds);
+    // How much each remembered step still counts at a moment, the latest first.
+    void weigh_foam(double seconds, float weight[REMEMBERED]) const;
+    void foam_of(int tile, const float weight[REMEMBERED], float *foam) const;
 
-    static const int REMEMBERED = 14;
     std::vector<float> moved_, slopes_;
     std::unique_ptr<Squeeze[]> past_;       // [step % REMEMBERED]
     long step_ = -1;                        // the latest one in past_

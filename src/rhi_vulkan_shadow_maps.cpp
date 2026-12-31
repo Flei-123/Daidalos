@@ -17,6 +17,14 @@ namespace {
 // starts at one, so a caster this far from its place in the map does not shade itself.
 const float UNSEEN_MOVE = 0.25f;
 
+// While a player watches, a map whose casters moved, but whose light did not, may be some
+// frames old: a swaying lamp far away would else cost as much as the scene itself.
+uint32_t frames_between(uint32_t view) {
+    const uint32_t CASCADES[DAI_SHADOW_CASCADES] = { 1, 2, 4 }, LAMPS = 2, RAIN = 10;
+    if (view < DAI_SHADOW_CASCADES) return CASCADES[view];
+    return view == DAI_RAIN_VIEW ? RAIN : LAMPS;
+}
+
 // Particles are lit in the vertex stage.
 const VkPipelineStageFlags2 READERS = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
 
@@ -139,14 +147,17 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
     // The light matrix of a distant cascade is texel snapped, so it only changes when
     // the camera has moved far enough, and a wall lamp never moves.
     const uint64_t ground = vk_terrain_signature(r);
+    const bool may_wait = r->realtime && !r->side_view;
+    ++maps->frame;
     uint32_t drawn = 0;
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t view = first_view + i;
         CasterTrace &now = draws.casts[view];
         now.exact ^= ground;
         const float slack = view < DAI_SHADOW_CASCADES ? UNSEEN_MOVE * 2.0f * setup.sun_half[view] / (float)maps->size : 0;
+        const bool waits = may_wait && (maps->frame + i) % frames_between(view);
         if (maps->filled[i] && same_view(setup.viewproj[view], maps->last_viewproj[i]) &&
-            vk_same_casters(maps->drawn[i], now, slack)) continue;
+            (waits || vk_same_casters(maps->drawn[i], now, slack))) continue;
         // only here: many small moves have to add up to one that shows
         maps->last_viewproj[i] = setup.viewproj[view];
         maps->drawn[i] = std::move(now);

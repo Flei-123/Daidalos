@@ -60,8 +60,9 @@ class Engine:
                                    "gone (an endless loop in a script?)" % TIMEOUT)
             chunk = os.read(fd, 65536)
             if not chunk:
+                code = self.process.wait()
                 self.stop()
-                raise RuntimeError("the engine process died; the run is gone")
+                raise RuntimeError("the engine process died with code %d; the run is gone" % code)
             self.buffer += chunk
         line, self.buffer = self.buffer.split(b"\n", 1)
         return line.decode("utf-8", "replace")

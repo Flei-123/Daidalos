@@ -75,6 +75,7 @@ FrameUBO scene_uniforms(const dai_renderer *r, const ShadowSetup &shadow, uint32
     vk_reflection_probes_uniforms(r, &u);
     vk_sky_uniforms(r, &u);
     vk_painted_sky_uniforms(r, &u);
+    vk_kept_sky_uniforms(r, &u);
     vk_air_uniforms(r, &u);
     vk_storm_uniforms(r, &u);
     vk_rays_uniforms(r, &u);

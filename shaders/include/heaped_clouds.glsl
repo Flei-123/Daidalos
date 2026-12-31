@@ -6,7 +6,7 @@
 
 const float HEAPS = 0.8;            // per unit, 1 = height of their base
 const float HEAP_HEIGHT = 0.5, HEAP_CLOSING = 0.24;        // the layer they fill, and how they narrow in it
-const int HEAP_STEPS = 10, HEAP_HALVINGS = 4;
+const int HEAP_HALVINGS = 4;
 const float HEAP_KEEP = 0.5;        // strength of each octave next to the one before
 const float HEAP_EDGE = 0.03;       // of the noise, over which an edge thins out
 const float HEAP_THIN = 0.07;       // the sun shines through what is not denser
@@ -27,18 +27,18 @@ vec4 heaped_clouds(vec3 dir) {
     float seen = smoothstep(HEAPS_BEGIN, HEAPS_FULL, dir.y);
     if (F.sky_stars.w <= 0.0 || seen <= 0.0) return vec4(0.0);
     vec3 way = vec3(dir.x, -dir.z, dir.y) / dir.y;      // per unit of height; the layer's y runs along -z
-    vec3 moved = vec3(F.cloud_shape.yz, F.cloud_shape.w);
-    float octaves = clamp(-log2(max(F.rays.z * HEAPS / (dir.y * dir.y), 1e-6)), 0.0, 6.0);
+    vec3 moved = vec3(cloud_shape.yz, cloud_shape.w);
+    float octaves = clamp(-log2(max(sky_pixel * HEAPS / (dir.y * dir.y), 1e-6)), 0.0, 6.0);
     // finer than two steps would show the steps
-    float stride = HEAP_HEIGHT * HEAPS / (dir.y * float(HEAP_STEPS - 1));
+    float stride = HEAP_HEIGHT * HEAPS / (dir.y * float(heap_steps - 1));
     float followed = clamp(2.0 - log2(stride * 2.0), 2.0, octaves);
 
-    const float STRIDE = 1.0 / float(HEAP_STEPS - 1);
+    float step_up = 1.0 / float(heap_steps - 1);
     // every pixel starts elsewhere, or thin wisps would show the steps as stripes
     float begin = interleaved_noise(gl_FragCoord.xy + NOISE_PER_PICTURE * F.quality.w);
     float densest = -1.0, met = -1.0;
-    for (int i = 0; i < HEAP_STEPS; ++i) {
-        float up = (float(i) + begin) * STRIDE;
+    for (int i = 0; i < heap_steps; ++i) {
+        float up = (float(i) + begin) * step_up;
         vec3 at = way * (1.0 + HEAP_HEIGHT * up) + moved;
         float here = heap_density(at, up, 2.0).w;
         if (here > -HEAP_DETAIL) here = heap_density(at, up, followed).w;
@@ -49,14 +49,14 @@ vec4 heaped_clouds(vec3 dir) {
     float cover = smoothstep(-HEAP_EDGE, HEAP_EDGE, densest) * seen;
     if (cover <= 0.0) return vec4(0.0);
 
-    float up = max(met, 0.0), outside = max(up - STRIDE, 0.0);
+    float up = max(met, 0.0), outside = max(up - step_up, 0.0);
     for (int i = 0; i < HEAP_HALVINGS && met > 0.0; ++i) {
         float middle = 0.5 * (outside + up);
         bool in_it = heap_density(way * (1.0 + HEAP_HEIGHT * middle) + moved, middle, followed).w > 0.0;
         if (in_it) up = middle; else outside = middle;
     }
     vec3 at = way * (1.0 + HEAP_HEIGHT * up) + moved;
-    vec3 sun = normalize(F.sun_dir.xyz * vec3(1.0, 1.0, -1.0)).xzy;
+    vec3 sun = normalize(cloud_sun * vec3(1.0, 1.0, -1.0)).xzy;
     float facing = dot(normalize(-heap_density(at, up, octaves).xyz + vec3(0.0, 0.0, 1e-5)), sun);
     float in_the_way = heap_density(at + sun * SUN_STEP, up + sun.z * SUN_STEP / HEAP_HEIGHT, 3.0).w;
     float thin = 1.0 - smoothstep(0.0, HEAP_THIN, densest);

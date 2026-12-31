@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <mutex>
 
@@ -59,13 +60,25 @@ std::string cache_dir() {
 
 std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose) {
     uint64_t hash = 1469598103934665603ull;
-    auto add = [&](uint8_t b) { hash = (hash ^ b) * 1099511628211ull; };
+    // eight bytes at a time: a scene has hundreds of megabytes of pictures. The shift
+    // brings the high bits back down, which a product alone never does
+    auto add = [&](uint64_t v) { hash = (hash ^ v) * 0x9E3779B97F4A7C15ull; hash ^= hash >> 32; };
     for (char c : purpose) add((uint8_t)c);
-    for (size_t i = 0; i < size; ++i) add(source[i]);
+    size_t i = 0;
+    for (uint64_t word; i + sizeof(word) <= size; i += sizeof(word)) {
+        std::memcpy(&word, source + i, sizeof(word));
+        add(word);
+    }
+    for (; i < size; ++i) add(source[i]);
     char name[64];
     std::snprintf(name, sizeof(name), "%016llx-%llx-v%u", (unsigned long long)hash, (unsigned long long)size,
                   ENCODER_VERSION);
     return name;
+}
+
+bool cache_has(const std::string &key) {
+    std::error_code failed;
+    return !cache_dir().empty() && fs::exists(file_of(key), failed);
 }
 
 bool cache_load(const std::string &key, TextureData *out) {

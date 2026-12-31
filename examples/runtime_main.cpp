@@ -181,8 +181,8 @@ void report_profile(int *frames, double frame_ms, double *worst) {
     const double n = *frames;
     log("PROF max-frame-ms(cpu+render)=%.2f", *worst);
     log("PROF/frame ms: advance=%.3f scripts=%.3f sync=%.3f materials=%.3f "
-        "lights=%.3f audio=%.3f render=%.3f", t.physics / n, t.scripts / n, t.sync / n,
-        t.materials / n, t.lights / n, t.audio / n, t.render / n);
+        "lights=%.3f water=%.3f land=%.3f audio=%.3f render=%.3f", t.physics / n, t.scripts / n, t.sync / n,
+        t.materials / n, t.lights / n, t.water / n, t.land / n, t.audio / n, t.render / n);
     t = daigame::PhaseTimes();
     *frames = 0;
     *worst = 0;
@@ -208,10 +208,10 @@ bool handle_escape(dai_window *win, bool *was_down) {
 // A game with a menu of its own (paused() in a behaviour) keeps the mouse while it is played. In the menu the
 // pointer of the system is shown and free to leave the window: nothing in the game draws one. Whoever leaves the window
 // while playing finds the menu open, and any click into the picture takes the mouse again.
-void keep_mouse(dai_window *win, bool *was_paused) {
-    const bool paused = daigame::paused(), resumed = *was_paused && !paused;
-    *was_paused = paused;
-    if (paused) {
+void keep_mouse(dai_window *win, bool *was_open) {
+    const bool open = daigame::in_menu(), resumed = *was_open && !open;
+    *was_open = open;
+    if (open) {
         dai_window_mouse_capture(win, 0);
         return;
     }
@@ -241,8 +241,9 @@ void open_window() {
     char err[512] = { 0 };
     loading_window = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height,
                                      err, sizeof(err));
-    if (!loading_window) log("window failed: %s", err);
-    else if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
+    if (!loading_window) { log("window failed: %s", err); return; }
+    dai_render_realtime(daigame::renderer(), 1);
+    if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
 }
 
 // The still picture behind a menu would come a thousand times a second and heat the card for nothing.
@@ -253,7 +254,7 @@ void run_window(dai_window *win) {
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
     int profiled = 0;
     double worst = 0;
-    bool escape_was_down = false, was_paused = false;
+    bool escape_was_down = false, menu_was_open = false;
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
@@ -266,7 +267,7 @@ void run_window(dai_window *win) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         if (dt > 0.25) dt = 0.25;          // a dragged window is not a jump
-        if (daigame::has_menu()) keep_mouse(win, &was_paused);
+        if (daigame::has_menu()) keep_mouse(win, &menu_was_open);
         else if (!handle_escape(win, &escape_was_down)) break;
         if (daigame::quit_asked()) break;
 
@@ -302,6 +303,7 @@ int run(const Arguments &args, const char *self) {
     // a GPU and no display can do.
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
+    options.prepare_ahead = !args.headless_frames;
     options.on_loading = show_loading;
     if (!args.headless_frames) options.on_renderer = open_window;
     options.open_audio_device = !args.headless_frames;

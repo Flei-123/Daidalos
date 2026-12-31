@@ -1,13 +1,13 @@
 // Daidalos - Vulkan backend, part 3: textures.
 //
-// Textures are uploaded through a staging buffer, every mip level at once; what
+// Their bytes go up in rhi_vulkan_texture_upload.cpp, every mip level at once; what
 // is in them is decided in rhi_vulkan_texture_load.cpp, what wears them in
 // rhi_vulkan_material.cpp.
 
 #include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_terrain.hpp"
+#include "rhi_vulkan_texture_upload.hpp"
 #include <cstdio>
-#include <cstring>
 
 void vk_mip_barrier(VkCommandBuffer cb, VkImage img, uint32_t mip, uint32_t count,
                  VkImageLayout from, VkImageLayout to,
@@ -53,35 +53,6 @@ static TextureEntry create_texture_image(dai_renderer *r, VkFormat fmt, uint32_t
     return t;
 }
 
-static bool copy_levels(dai_renderer *r, VkImage image, const void *bytes, size_t size,
-                        const std::vector<gputex::Level> &levels) {
-    GpuBuffer staging{};
-    if (!vk_make_buffer(r, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-                        HOST_MEMORY,
-                        &staging, true)) return false;
-    std::memcpy(staging.mapped, bytes, size);
-
-    std::vector<VkBufferImageCopy> regions(levels.size());
-    for (uint32_t i = 0; i < (uint32_t)levels.size(); ++i) {
-        regions[i] = VkBufferImageCopy{};
-        regions[i].bufferOffset = levels[i].offset;
-        regions[i].imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, i, 0, 1 };
-        regions[i].imageExtent = { levels[i].w, levels[i].h, 1 };
-    }
-    const uint32_t mips = (uint32_t)levels.size();
-    VkCommandBuffer cb = vk_one_shot_begin(r);
-    vk_mip_barrier(cb, image, 0, mips, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    vkCmdCopyBufferToImage(cb, staging.buf, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, mips, regions.data());
-    vk_mip_barrier(cb, image, 0, mips, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-                VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
-    vk_one_shot_submit(r, cb);
-    vk_free_buffer(r, &staging);
-    return true;
-}
-
 static void free_texture_image(dai_renderer *r, TextureEntry &t) {
     if (t.view) vkDestroyImageView(r->dev, t.view, nullptr);
     if (t.image) vkDestroyImage(r->dev, t.image, nullptr);
@@ -115,7 +86,7 @@ dai_texture vk_texture_create_empty(dai_renderer *r, VkFormat fmt, uint32_t widt
 dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, size_t size,
                               const std::vector<gputex::Level> &levels) {
     TextureEntry t = create_texture_image(r, fmt, levels[0].w, levels[0].h, (uint32_t)levels.size());
-    if (!t.view || !copy_levels(r, t.image, bytes, size, levels)) {
+    if (!t.view || !vk_texture_fill(r, t.image, bytes, size, levels)) {
         free_texture_image(r, t);
         vk_refuse(r, "texture image failed (out of graphics memory?)");
         return 0;
@@ -131,6 +102,7 @@ void dai_render_texture_destroy(dai_renderer *r, dai_texture tex) {
     if (!t.image) return;
     // A frame in flight may still be sampling it. This is not a hot path -
     // it runs when a model is unloaded, not per frame.
+    vk_texture_uploads_finish(r);
     vkDeviceWaitIdle(r->dev);
     vk_display_forget_texture(r, tex);
     vk_material_forget_texture(r, tex);

@@ -37,6 +37,8 @@ so both behave the same.
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
   and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).
+- `texture_ahead.cpp` compresses the textures of the scenes to come on quiet threads while
+  one runs (`Options::prepare_ahead`); those of the scene itself: `loading.cpp`.
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
 - `loading.cpp` the load of a scene as it is seen: loading picture, longest gap, pictures

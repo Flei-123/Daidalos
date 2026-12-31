@@ -69,14 +69,15 @@ daifigure::Order read_order(Reader &r) {
 }
 
 // text: the joint prefix. values: node, dt, want, target, post centre, post radius, pitch,
-// wrapped node, sway, speed, root radius, tip radius, bend, count, nodes passed through.
+// wrapped node, sway, speed, root radius, tip radius, bend, count (-1: all), nodes passed through.
 double update(const CallArgs &a) {
     Reader r{ a };
     const dai_node node = (dai_node)(uint32_t)r.next();
     const float dt = r.next();
     const daifigure::Order order = read_order(r);
     const float root_radius = r.next(), tip_radius = r.next(), bend = r.next();
-    std::vector<dai_node> through((size_t)std::max(0.0f, r.next()));
+    const float passed = r.next();
+    std::vector<dai_node> through((size_t)std::max(0.0f, passed));
     for (dai_node &other : through) other = (dai_node)(uint32_t)r.next();
 
     dai_model *model = node_model(node);
@@ -92,7 +93,8 @@ double update(const CallArgs &a) {
     }
     t.shape.max_bend = bend > 0 ? bend : daifigure::tentacle_bend(t.shape.length.size());
     const daifigure::Base base = tentacle_base(t, stance.position, stance.rotation, stance.scale);
-    daifigure::tentacle_step(t.shape, base, order, tentacle_obstacles(node, t, base, through), dt, &t.state);
+    const daifigure::Obstacles obstacles = passed < 0 ? daifigure::Obstacles() : tentacle_obstacles(node, t, base, through);
+    daifigure::tentacle_step(t.shape, base, order, obstacles, dt, &t.state);
     return set_pose(node, "", (float)t.state.time) ? 1 : 0;
 }
 

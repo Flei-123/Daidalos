@@ -31,6 +31,8 @@ using Decode = std::function<bool(const uint8_t **rgba, uint32_t *w, uint32_t *h
 bool prepare(const uint8_t *source, size_t size, const Purpose &purpose, const Decode &decode, TextureData *out);
 /* The same for a picture file. */
 Prepared prepare_file(const uint8_t *file, size_t size, const Purpose &purpose);
+/* Sees to it that the cache has the texture of this picture file. */
+void keep_file(const uint8_t *file, size_t size, const Purpose &purpose);
 
 } // namespace gputex
 

@@ -7,12 +7,15 @@
 #include "game_ui.hpp"
 #include "key_names.hpp"
 
+#include "../dai_parallel.hpp"
 #include "dai_project.h"
 
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
+#include <mutex>
 
 namespace daigame {
 namespace {
@@ -101,6 +104,7 @@ void after_physics(double dt) {
     // Lifts and boats move here, so that riders are in place when frame() looks.
     update_flood(dt);
     update_floats(dt);
+    g.times.surroundings += since_ms(&mark);
     run_scripts(dt, "moveFloors");
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
@@ -112,7 +116,7 @@ void after_physics(double dt) {
     update_swarms(dt);
     update_figure_motion(dt);
     update_secondary(dt);   // after the scripts chose clips and places
-    g.times.scripts += since_ms(&mark);
+    g.times.motion += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
     ride_settle();
@@ -121,6 +125,7 @@ void after_physics(double dt) {
     advance_postfx(dt);
     advance_feel();
     update_emitters(dt);
+    g.times.emitters += since_ms(&mark);
     update_dive_sound();
 }
 
@@ -144,6 +149,8 @@ void log(const char *fmt, ...) {
     va_start(ap, fmt);
     std::vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
+    static std::mutex one_at_a_time;        // the sound is loaded beside the scene
+    const std::lock_guard<std::mutex> lock(one_at_a_time);
     if (g_sink) g_sink(g_sink_user, line);
 }
 
@@ -164,6 +171,8 @@ bool load_run(const std::string &scene, std::string *error) {
 
 void finish_load() {
     State &g = state();
+    expect_emitters();
+    expect_touch_effects();
     g.warm_due = true;
     begin_loading();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
@@ -174,7 +183,6 @@ void finish_load() {
     start_parts();
     update_land(0);
     start_emitters();
-    expect_touch_effects();
     log("live: %u entities", dai_scene_count(g.scene));
 }
 
@@ -232,11 +240,13 @@ bool start(const Options &options, std::string *error) {
     log("save dir: %s", g.save_dir.c_str());
     parse_feel(options.feel);
     g.store_origin = read_store(g.save_dir);
-    // Before the world, so a script that plays in init() already has a backend.
-    open_audio();
+    // Beside the rest, for decoding the sounds takes as long as that. A script that
+    // plays in init() has its backend: scripts start in begin_play().
+    std::future<void> audio = std::async(daipar::workers() > 1 ? std::launch::async : std::launch::deferred, open_audio);
     load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
     if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;
+    audio.get();
     finish_load();
     g.view_width = (float)(options.width ? options.width : (uint32_t)g.boot.width);
     g.view_height = (float)(options.height ? options.height : (uint32_t)g.boot.height);
@@ -253,6 +263,7 @@ void begin_play() {
 void stop() {
     State &g = state();
     if (!g.world && !g.renderer) return;
+    stop_preparing();
     close_net();
     unload_run();
     close_renderer();

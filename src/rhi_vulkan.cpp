@@ -8,6 +8,7 @@
 #include "rhi_vulkan_pipeline_cache.hpp"
 #include "rhi_vulkan_reflection_probes.hpp"
 #include "rhi_vulkan_particles.hpp"
+#include "rhi_vulkan_resolution.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_glass.hpp"
 #include "rhi_vulkan_decals.hpp"
@@ -37,8 +38,8 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
     };
     dai_renderer *r = new dai_renderer();
     if (desc) {
-        if (desc->width)  r->width  = desc->width;
-        if (desc->height) r->height = desc->height;
+        if (desc->width)  r->width  = r->shown.width  = desc->width;
+        if (desc->height) r->height = r->shown.height = desc->height;
         if (desc->shadow_size > 0) r->shadow_size = (uint32_t)desc->shadow_size;
         if (desc->shadow_size < 0) r->shadows = false;
         if (desc->msaa == 1) r->msaa = VK_SAMPLE_COUNT_1_BIT;
@@ -328,6 +329,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
 void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
+        vk_texture_uploads_finish(r);
         vk_warm_end(r);
         vkDeviceWaitIdle(r->dev);
         vk_reflection_filter_shared_destroy(r);
@@ -340,11 +342,13 @@ void dai_render_destroy(dai_renderer *r) {
         vk_weather_destroy(r);
         vk_particles_destroy(r);
         vk_side_view_destroy(r);
+        vk_magnify_destroy(r);
         vk_glass_destroy(r);
         vk_decals_destroy(r);
         vk_smoke_shadow_destroy(r);
         vk_baked_light_destroy(r);
         vk_reflection_probes_destroy(r);
+        vk_kept_sky_destroy(r);
         vk_sky_destroy(r);
         vk_area_lamps_destroy(r);
         vk_rays_destroy(r);
@@ -388,8 +392,9 @@ void dai_render_destroy(dai_renderer *r) {
 
 const char *dai_render_device_name(dai_renderer *r) { return r ? r->device_name : "none"; }
 const char *dai_render_last_error(dai_renderer *r) { return r ? r->err : "no renderer"; }
-uint32_t dai_render_width(dai_renderer *r) { return r ? r->width : 0; }
-uint32_t dai_render_height(dai_renderer *r) { return r ? r->height : 0; }
+uint32_t dai_render_width(dai_renderer *r) { return r ? r->shown.width : 0; }
+uint32_t dai_render_height(dai_renderer *r) { return r ? r->shown.height : 0; }
+uint32_t dai_render_scene_height(dai_renderer *r) { return r ? r->height : 0; }
 double dai_render_last_ms(dai_renderer *r) { return r ? r->last_ms : 0.0; }
 uint32_t dai_render_last_draws(dai_renderer *r) { return r ? r->last_draws : 0; }
 

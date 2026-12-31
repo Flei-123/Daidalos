@@ -316,8 +316,8 @@ dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, 
 
     dai_window *w = new dai_window();
     w->r = r;
-    w->width = width ? width : r->width;
-    w->height = height ? height : r->height;
+    w->width = width ? width : r->shown.width;
+    w->height = height ? height : r->shown.height;
     w->inst = GetModuleHandleW(nullptr);
 
     WNDCLASSEXW wc{};
@@ -327,6 +327,7 @@ dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, 
     wc.hInstance = w->inst;
     wc.style |= CS_DBLCLKS;                                 // WM_LBUTTONDBLCLK at all
     wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);   // IDC_* are MAKEINTRESOURCE ordinals
+    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);  // else it flashes white until the first picture
     // Icon 1 in the exe's resources, when the host embedded one (editor_demo
     // links daidalos.res). No resource, no icon - LoadIcon fails soft.
     HICON app_icon = LoadIconW(w->inst, MAKEINTRESOURCEW(1));
@@ -520,8 +521,8 @@ int dai_window_mouse(dai_window *w, int *x, int *y, uint32_t *buttons) {
     // that bug gets written once per program. The mouse is reported in the
     // same space as the frame.
     const dai_renderer *r = w->r;
-    const double sx = (w->width  && r->width)  ? (double)r->width  / (double)w->width  : 1.0;
-    const double sy = (w->height && r->height) ? (double)r->height / (double)w->height : 1.0;
+    const double sx = (w->width  && r->shown.width)  ? (double)r->shown.width  / (double)w->width  : 1.0;
+    const double sy = (w->height && r->shown.height) ? (double)r->shown.height / (double)w->height : 1.0;
     if (x) *x = (int)((double)w->mouse_x * sx);
     if (y) *y = (int)((double)w->mouse_y * sy);
     // The TRUTH about the buttons, asked of the system rather than remembered

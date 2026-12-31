@@ -10,6 +10,7 @@
 #include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
+#include "rhi_vulkan_resolution.hpp"
 #include "rhi_vulkan_underwater.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
@@ -305,9 +306,15 @@ bool vk_effects_prepare(dai_renderer *r) {
     if (r->motion.share >= 0.0f) r->active.motion_blur = std::min(r->motion.share, 1.0f);
     if (r->active.fstop > 0.0f) r->active.blur_size = blur_of_lens(r, r->active.fstop, r->active.focus_distance);
     vk_gather_adapt(r, &r->active);
-    const bool one = vk_antialias_averages(r) || vk_gather_smooths(r);
+    const VkExtent2D scene = vk_scene_extent(r);
+    const bool magnified = scene.width != r->shown.width || scene.height != r->shown.height;
+    // steps along edges would be magnified too; several samples per pixel cost what fewer pixels save
+    if (magnified) r->active.antialias = std::max(r->active.antialias, (int)DAI_ANTIALIAS_FXAA);
+    if (magnified && !vk_magnify_ready(r)) return give_up(r);
+    const bool one = magnified || vk_antialias_averages(r) || vk_gather_smooths(r);
     const VkSampleCountFlagBits samples = one ? VK_SAMPLE_COUNT_1_BIT : r->msaa;
-    if (samples != r->samples && vk_targets_rebuild(r, r->width, r->height, samples) != DAI_OK) return give_up(r);
+    const bool as_they_are = samples == r->samples && scene.width == r->width && scene.height == r->height;
+    if (!as_they_are && vk_targets_rebuild(r, r->shown, scene, samples) != DAI_OK) return give_up(r);
     if (vk_picture_aside(r)) keep_it_plain(&r->active);    // after the samples: another count would rebuild all targets
     const bool any = vk_effects_need_depth(r) || r->active.antialias >= DAI_ANTIALIAS_FXAA ||
                      r->active.bloom == DAI_EFFECT_ON || vk_gathers(r);

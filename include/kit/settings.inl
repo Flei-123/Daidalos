@@ -4,7 +4,7 @@ R"JS(
     var kit = globalThis.kit;
     // On the disk for the next start, in the run for the behaviours: they ask every frame.
     var DISK = "settings", RUN = "run-settings";
-    var DEFAULTS = { language: "", quality: "high", bounce: "auto", brightness: 0, fullscreen: true,
+    var DEFAULTS = { language: "", quality: "high", resolution: "auto", bounce: "auto", brightness: 0, fullscreen: true,
                      volume: 1, music: 1, mouse: 1,
                      textSize: 1, captionSize: 1, captionBackground: true, reducedMotion: false };
 
@@ -18,6 +18,7 @@ R"JS(
         var effects = {};
         if (own.language) game.language(own.language);
         if (own.quality !== undefined) effects.quality = own.quality;
+        if (own.resolution !== undefined) effects.resolution = own.resolution;
         if (own.bounce !== undefined) effects.bounce = own.bounce;
         if (own.brightness !== undefined) effects.gamma = own.brightness;
         if (Object.keys(effects).length) fx.set(effects);

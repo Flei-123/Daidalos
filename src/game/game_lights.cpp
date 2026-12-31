@@ -73,7 +73,7 @@ SceneLight scene_light() {
     return read_light(fresh, nullptr);
 }
 
-void apply_lights(float alpha) {
+void apply_lights(float alpha, const dai_vec3 &eye) {
     State &g = state();
     if (!g.renderer || !g.doc) return;
     // A lamp that is off is not on the list; switched on, it must shine in this very picture.
@@ -90,7 +90,7 @@ void apply_lights(float alpha) {
     power_surfaces();
     dim_lamp_groups(light.lamps, light.owners);
     light_storm(since_tick(alpha), &light);
-    apply_slime(g.lights.slime, moment);
+    apply_slime(g.lights.slime, moment, eye);
     const dai_environment &env = light.environment;
     dai_render_sun(g.renderer, light.sun.to_sun, light.sun.color, light.sun.intensity);
     dai_render_lights(g.renderer, light.lamps.data(), (uint32_t)light.lamps.size());

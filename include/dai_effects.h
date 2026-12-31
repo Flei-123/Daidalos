@@ -71,6 +71,18 @@ typedef enum dai_bounce_level {
     DAI_BOUNCE_HIGH          /* probes 0.75 m apart, more rays                 */
 } dai_bounce_level;
 
+/* With which share of the picture's lines the scene is drawn before it is magnified;
+ * overlays always have all of them. AUTO: all, unless the host said that a player
+ * watches (dai_render_realtime) and the GPU has no time for them. */
+typedef enum dai_resolution {
+    DAI_RESOLUTION_AUTO = 0,
+    DAI_RESOLUTION_FULL,
+    DAI_RESOLUTION_85,
+    DAI_RESOLUTION_75,
+    DAI_RESOLUTION_67,
+    DAI_RESOLUTION_50
+} dai_resolution;
+
 typedef struct dai_effects {
     int   enabled;             /* 0 -> none of this runs                       */
 
@@ -133,6 +145,8 @@ typedef struct dai_effects {
     float split_tone;          /* -1..1, dark parts towards teal and bright ones
                                 * towards orange; below 0 the other way round  */
 
+    int   resolution;          /* dai_resolution                               */
+
     float lod_bias;            /* 0 -> 1, times dai_render_lod_bias(): half of it
                                 * keeps every level of detail twice as far     */
 } dai_effects;
@@ -142,7 +156,8 @@ typedef struct dai_effects {
 DAI_API dai_effects dai_effects_resolve(const dai_effects *fx, int quality);
 
 /* One field by name, for scene files, scripts and the command line: "occlusion"
- * takes auto|off|ssao|gtao, "antialias" auto|off|fxaa|taa, switches
+ * takes auto|off|ssao|gtao, "antialias" auto|off|fxaa|taa, "resolution"
+ * auto|full|85|75|67|50, switches
  * auto|off|on, the rest a number. Setting anything but "enabled" also enables
  * the effects. Returns 0 and changes nothing when name or value is unknown. */
 DAI_API int dai_effects_set(dai_effects *fx, const char *key, const char *value);

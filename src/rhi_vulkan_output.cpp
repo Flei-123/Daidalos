@@ -5,6 +5,7 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_pipeline.hpp"
+#include "rhi_vulkan_resolution.hpp"
 #include "tone_curve.hpp"
 
 #include <cstdlib>
@@ -184,6 +185,10 @@ void vk_ui_draw(dai_renderer *r, ScenePipeline *pipe, VkExtent2D area, VkExtent2
 bool vk_output_init(dai_renderer *r) { return init_descriptors(r) && init_pipeline(r); }
 
 void vk_output_record(dai_renderer *r, const LitPicture &lit, SourceState state) {
+    if (vk_magnifies(r)) {          // always smoothed, so tone mapped (vk_effects_prepare)
+        vk_magnify_record(r, lit.scene);
+        return;
+    }
     write_sources(r, r->output_set[r->slot][0], lit);
     TonemapPush push = tonemap_push(r, lit);
     if (state != SourceState::Linear) push.passthrough = state == SourceState::Averaged ? 2.0f : 1.0f;

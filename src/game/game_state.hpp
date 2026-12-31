@@ -131,6 +131,7 @@ struct RunningScript {
     dai_script *script;
     std::string path;
     dai_node node;
+    double spent = 0;       // ms in its hooks, see script_costs()
 };
 
 struct MaterialCache {
@@ -262,6 +263,7 @@ struct Run {
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
     bool paused = false;        // only paused() of behaviours runs, no tick passes
+    bool in_menu = false;       // a menu is open although ticks pass (the title over a scene of its own)
     bool pause_asked = false;   // by the window, answered by game.pauseAsked()
     LandRun land;
     // Store keys that are not written to disk, see game_store.cpp.
@@ -469,6 +471,9 @@ void game_burst(const char *preset, dai_vec3 position);
 dai_vec3 shake_offset(float alpha);
 void draw_particles(const Camera &camera, float alpha);
 dai_particles *particles();             // of this run, made when first asked for
+void prepare_other_scenes();            // texture_ahead.cpp: while a scene runs, with Options::prepare_ahead
+void stop_preparing();
+void expect_emitters();                 // as early as possible: the pictures of their smoke and flames
 void start_emitters();                  // after loading: those with a warmup have been going for a while
 void release_emitters();                // a new run begins with clear air and the same eddies
 void update_emitters(double dt);        // once per tick, moves all particles
@@ -494,10 +499,10 @@ void release_ui();                      // game_ui.cpp: with the renderer, its t
 void close_renderer();
 // All that the things of the scene wear, and the shapes the engine makes beside them:
 // materials, baked light, glow, power, pictures. Before anything lists them.
-void dress_scene(float alpha);
+void dress_scene(const Camera &camera, float alpha);
 void apply_materials(bool entities_changed);
 void reset_seam_caches();
-void apply_lights(float alpha);
+void apply_lights(float alpha, const dai_vec3 &eye);
 // Dresses the glowing nodes among `nodes` and adds the lamps that carry their light.
 void apply_glows(const std::vector<dai_node> &nodes, std::vector<dai_light> *lamps);
 void release_glows();
@@ -506,7 +511,7 @@ void update_swarms(double dt);              // once per tick
 void apply_dirt(const std::vector<dai_node> &nodes);
 // Sets how bright each lamp group of the baked light burns, game_lamp_groups.cpp.
 void dim_lamp_groups(const std::vector<dai_light> &lamps, const std::vector<dai_node> &owners);
-void apply_slime(const std::vector<dai_node> &nodes, double moment);
+void apply_slime(const std::vector<dai_node> &nodes, double moment, const dai_vec3 &eye);
 void apply_decals(const std::vector<dai_node> &nodes, float alpha);     // after the instances: it needs what they stand on
 uint32_t add_made_shapes(uint32_t count);       // strings and dirt to the instances; returns the new count
 uint32_t add_fresh_shapes(uint32_t count);      // slime likewise: its mesh lives for one picture, so no tick may keep it

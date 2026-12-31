@@ -16,6 +16,7 @@
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,8 @@ struct Options {
     uint32_t seed = 1;
     // Keep a history of contacts and sounds for a test or an agent to read.
     bool record_events = false;
+    // Make the textures of the other scenes ready while this one runs: for whoever plays through all of them.
+    bool prepare_ahead = false;
     // False: game.pause() does nothing, for whoever plays by ticks.
     bool pausable = true;
     // Game feel switches: "" or "on", "off", or e.g. "shake=off hitstop=off".
@@ -93,6 +96,10 @@ std::string written_bank(const std::string &project);
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0;
+    double surroundings = 0;            // power, eyes, parts, floods and boats, before the scripts look
+    double motion = 0;                  // touches, swarms, figures and what dangles, after them
+    double emitters = 0;
+    double water = 0, land = 0;         // its waves; ground, sky, air and what is scattered on it
     // the parts of drawing a picture: preparing it, reflection pictures, the frame itself
     double render = 0, reflections = 0, draw = 0;
     double ui = 0;                      // layout of the UI per tick
@@ -120,6 +127,7 @@ void step();
 // A game that defines paused() has a menu of its own: escape and leaving are its business.
 bool has_menu();
 bool paused();              // the menu is open, no tick passes
+bool in_menu();             // a menu is open, paused or not: the pointer belongs to it
 bool quit_asked();          // game.quit() was called
 void ask_to_pause();        // the window lost the player: kit.gameMenu opens
 
@@ -178,6 +186,8 @@ dai_doc_sync *doc_sync();
 dai_renderer *renderer();           // null without Options::render
 const dai_boot_config &boot();
 PhaseTimes &phase_times();
+// ms since the scene started, by script file: all nodes that run it together.
+std::map<std::string, double> script_costs();
 const std::vector<ScriptError> &script_errors();
 const std::vector<Event> &events();
 

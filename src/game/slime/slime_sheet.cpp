@@ -1,7 +1,6 @@
 #include "slime_sheet.hpp"
 
 #include "dai_vecmath.hpp"
-#include "particles/lattice_noise.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -26,10 +25,19 @@ dai_vec3 normal_at(const Sheet &s, int i, int row) {
     return unit(cross(up, minus(s.at(right, row), s.at(left, row))), { 0, row * 2 < s.rows ? -1.0f : 1.0f, 0 });
 }
 
+// At least twice as much each time: many small sheets follow each other, and room for
+// exactly the next one would copy all of them every time.
+template <class T> void make_room(std::vector<T> *of, size_t more) {
+    if (of->capacity() - of->size() < more) of->reserve(std::max(of->size() + more, 2 * of->capacity()));
+}
+
 }  // namespace
 
 void add_sheet(const Sheet &sheet, float carried, MeshData *out) {
     const uint32_t first = (uint32_t)out->vertices.size();
+    const int steps = sheet.closed ? sheet.across : sheet.across - 1;
+    make_room(&out->vertices, sheet.points.size());
+    make_room(&out->indices, (size_t)steps * (sheet.rows - 1) * 6);
     for (int row = 0; row < sheet.rows; ++row)
         for (int i = 0; i < sheet.across; ++i) {
             dai_vertex v{};
@@ -38,7 +46,6 @@ void add_sheet(const Sheet &sheet, float carried, MeshData *out) {
             v.v = v.position.y - carried;       // read by shaders/include/slime.glsl
             out->vertices.push_back(v);
         }
-    const int steps = sheet.closed ? sheet.across : sheet.across - 1;
     for (int row = 0; row + 1 < sheet.rows; ++row)
         for (int i = 0; i < steps; ++i) {
             const uint32_t a = first + row * sheet.across + i, c = first + row * sheet.across + (i + 1) % sheet.across;
@@ -77,10 +84,15 @@ void add_ball(dai_vec3 middle, dai_vec3 radii, float carried, MeshData *out) {
 
 float slime_random(uint32_t seed, int which, int use) { return daiparticles::lattice((int)seed, which, use); }
 
+static float shift_of(uint32_t seed) { return (float)(seed % 977) * 13.7f; }
+
 float slime_noise(float x, float y, float z, uint32_t seed) {
-    const float apart = (float)(seed % 977) * 13.7f;
+    const float apart = shift_of(seed);
     return 2 * daiparticles::smooth_noise(x + apart, y + 0.5f * apart, z - apart) - 1;
 }
+
+SlimeNoiseUp::SlimeNoiseUp(float x, float z, uint32_t seed)
+    : higher_(0.5f * shift_of(seed)), noise_(x + shift_of(seed), z - shift_of(seed)) {}
 
 float between(float from, float to, float x) {
     const float t = std::min(std::max((x - from) / (to - from), 0.0f), 1.0f);

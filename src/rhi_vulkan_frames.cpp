@@ -130,6 +130,7 @@ void vk_frame_begin(dai_renderer *r) {
 
 bool vk_frame_submit(dai_renderer *r) {
     if (!vk_accepted(r, vkEndCommandBuffer(r->cmd))) return false;
+    vk_texture_uploads_finish(r);
     vkResetFences(r->dev, 1, &r->frame->fence);
     VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
     si.commandBufferCount = 1; si.pCommandBuffers = &r->cmd;

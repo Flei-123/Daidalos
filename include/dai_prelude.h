@@ -398,6 +398,8 @@ static const char *const DAI_JS_PRELUDE = R"JS(
         // While paused only paused() of behaviours runs. Answers whether it stands still now.
         pause: function (on) { return call("pause", "", on === false ? 0 : 1) === 1; },
         paused: function () { return call("paused") === 1; },
+        // A menu is open while the world moves on: the player gets his mouse pointer.
+        inMenu: function (on) { call("inMenu", "", on ? 1 : 0); },
         pauseAsked: function () { return call("pauseAsked") === 1; },
         quit: function () { call("quit"); },
         // The run (inventory, flags, checkpoint) as one value on the disk, and back.

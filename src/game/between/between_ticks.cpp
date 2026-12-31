@@ -38,7 +38,7 @@ void forget_ticks() { state().ticks = KeptTicks(); }
 void keep_tick() {
     State &g = state();
     KeptTicks &ticks = g.ticks;
-    dress_scene(1);         // no picture may have been drawn yet since the last cut
+    dress_scene(node_camera(), 1);         // no picture may have been drawn yet since the last cut
     std::swap(ticks.before, ticks.after);
     std::swap(ticks.places_before, ticks.places_after);
     const uint32_t count = list_things(1);
