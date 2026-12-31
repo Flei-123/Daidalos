@@ -7,7 +7,7 @@ function leaf(name, from, to) {
     var part = kit.cad.part(name, { material: "brass", color: "#c9a14a" });
     part.extrude({ from: from, to: to, rotate: [90, 0, 0], sketch: { shapes: [ kit.cad.circle(0, 0, knuckle) ] } });
     part.extrude({ height: sheet, sketch: { shapes: [ kit.cad.rect(0, -to, 30, to - from) ] }, move: [0, 0, -knuckle / 2] });
-    part.hole({ plane: "XZ", offset: 0, at: [[0, 0]], d: pinD + 0.1 });
+    part.hole({ plane: "XZ", offset: to, at: [[0, 0]], d: pinD + 0.1 });
     part.hole({ offset: -knuckle / 2 + sheet, at: [[18, -(from + to) / 2]], d: 4.2, countersink: { d: 7.5 } });
     return part;
 }

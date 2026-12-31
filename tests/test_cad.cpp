@@ -182,6 +182,23 @@ void bad_recipes_say_what_is_wrong() {
     }
 }
 
+/* A pump: a motor lying on its base, a box across both. A corner of the box ends a hair
+ * beside an edge of the cylinder, which used to leave a face with a spike and an open solid. */
+void a_corner_beside_an_edge() {
+    Part part;
+    std::string error;
+    CHECK(build_part(R"({"features":[
+        {"type":"extrude","height":84,"sketch":{"shapes":[{"type":"rect","at":[-95,0],"size":[190,380],"fillet":8}]}},
+        {"type":"extrude","height":340,"rotate":[90,0,0],"move":[0,360,150],"sketch":{"shapes":[{"type":"circle","d":170}]}},
+        {"type":"extrude","height":90,"move":[0,60,200],"sketch":{"shapes":[{"type":"rect","at":[-60,0],"size":[120,90],"fillet":10}]}}]})",
+                     {}, part, &error), "pump: " + error);
+    const test::Folder folder;
+    const std::string step = folder.file("pump.step");
+    CHECK(save_part(part, step, &error), "pump export: " + error);
+    const std::string why = test::check_step(step, part.brep);
+    CHECK(why.empty(), "pump STEP " + why);
+}
+
 /* A 10 mm cube and a pin; the pin stands in a group that is turned and moved. */
 std::string pin_in_a_group(double x) {
     return R"({"name":"rig","parts":[
@@ -233,6 +250,7 @@ int main() {
     parameters_rebuild_the_part();
     constraints_move_the_drawing();
     bad_recipes_say_what_is_wrong();
+    a_corner_beside_an_edge();
     assemblies_place_and_collide();
     formulas();
     std::printf("test_cad: %d passed, %d failed\n", g_pass, g_fail);

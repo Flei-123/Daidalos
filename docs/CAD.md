@@ -9,6 +9,7 @@ the agent tool only and is not part of games.
 build/dai cad.build  '{"part":"examples/cad/bracket.json","save":["/tmp/b.step","/tmp/b.stl"]}'
 build/dai cad.build  '{"part":"examples/cad/bracket.json","set":{"width":80}}'
 build/dai cad.build  '{"script":"examples/cad/flange.js","dir":"/tmp/flange"}'
+build/dai cad.build  '{"script":"examples/cad/hinge.js","dir":"/tmp/hinge"}'      # three parts, one file
 build/dai cad.render '{"part":"examples/cad/bracket.json","out":"/tmp/bracket.png"}'
 ```
 
@@ -19,8 +20,8 @@ build/dai cad.render '{"part":"examples/cad/bracket.json","out":"/tmp/bracket.pn
 ```
 Every number may be a formula over `params` (`+ - * / ^`, `pi`, `sin cos tan asin
 acos atan atan2 sqrt abs floor ceil round min max`). `set` replaces parameters:
-the part is rebuilt from the recipe. `material` (steel, stainless, aluminium,
-brass, copper, titanium, pla, petg, abs, pa12) or `density` (g/cm³) gives a mass.
+the part is rebuilt from the recipe. `material` (steel, stainless, aluminium, brass, copper,
+titanium, pla, petg, abs, pa12, ptfe, peek, quartz, glass, acrylic, rubber) or `density` (g/cm³) gives a mass. `color` `"#rrggbb"` and `opacity` (0..1) go into STEP and GLB.
 `tolerance` (0.001..1 mm) is how far STL facets may lie from the true surface.
 
 ## Features, applied in order
@@ -77,7 +78,24 @@ Also `p.revolve`, `p.sweep`, `p.hole`, `p.body(other, {mode: "cut"})` and
 `kit.cad.rect/circle/ngon/slot/polygon`. `save` writes below `dir` (default: the
 script's folder). In a running game `kit.cad` has no kernel and says so.
 
+## Assemblies
+Parts put together, each written once however often it stands there:
+```js
+var hinge = kit.cad.assembly("hinge");
+hinge.place(leaf, { name: "left" }).place(leaf, { name: "right", move: [40, 0, 0], rotate: [0, 0, 180] });
+hinge.place(screws);                                                  // an assembly inside an assembly
+var report = hinge.save(["hinge.step", "hinge.glb"], { overlaps_above: 0.5 });
+```
+- `rotate` turns around x, then y, then z, before `move`. A part that
+  stands there twice gets a `name` for each place, the report uses it.
+- STEP keeps the tree: FreeCAD, Fusion or SolidWorks show the parts by name, in their
+  colours. GLB has one node for each, so a film or a game moves them one by one.
+- `overlaps_above` lists pairs that share more than that many mm³ (`first`, `second`,
+  `volume_mm3`). Curves are compared as facets: a pin in a bore of its own size shares a sliver.
+- `measure({ overlaps_above })` gives the same report without files: mass, box, number of parts.
+
 ## What it cannot do
+- Assemblies have places, no joints: a hinge opens because the script says by how much.
 - Chamfer or fillet of **any edge** of a finished solid. Available: corners of a
   sketch (every side edge of an extrusion, every edge of a turned part), the top
   and bottom rim of an extrusion, countersink and counterbore of holes.

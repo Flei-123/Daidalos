@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BRACKET = str(ROOT / "examples" / "cad" / "bracket.json")
 FLANGE = str(ROOT / "examples" / "cad" / "flange.js")
+HINGE = str(ROOT / "examples" / "cad" / "hinge.js")
 
 
 def near(got, want, relative=1e-5):
@@ -108,6 +109,18 @@ p.save("spacer.step", { h: h });
     check(not escaped["ok"] and "output folder" in escaped["error"]["message"], "save stays in its folder")
 
 
+def assembly_commands(dai, check, folder):
+    built = dai.raw("cad.build", script=HINGE, dir=str(folder))
+    check(built["ok"], "cad.build assembly: %s" % built.get("error"))
+    if not built["ok"]:
+        return
+    hinge = built["data"]["parts"][-1]
+    check(hinge["placed_parts"] == 3 and hinge["overlaps"] == [], "the hinge's parts do not run into each other: %s" % hinge)
+    text = (folder / "hinge.step").read_text()
+    check(text.count("MANIFOLD_SOLID_BREP(") == 3 and text.count("NEXT_ASSEMBLY_USAGE_OCCURRENCE(") == 3, "three placed solids in the STEP file")
+    check((folder / "hinge.glb").read_bytes()[:4] == b"glTF", "a GLB beside it")
+
+
 def render(dai, check, folder):
     picture = folder / "bracket.png"
     seen = dai.raw("cad.render", part=BRACKET, out=str(picture), width=320, height=240)
@@ -120,6 +133,7 @@ def cad_checks(dai, check, folder):
     volumes = {}
     part_commands(dai, check, folder, volumes)
     script_commands(dai, check, folder, volumes)
+    assembly_commands(dai, check, folder)
     render(dai, check, folder)
     freecad(check, folder, volumes)
 
