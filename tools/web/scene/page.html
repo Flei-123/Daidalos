@@ -2,27 +2,33 @@
 <meta charset="utf-8">
 <canvas id="canvas"></canvas>
 <script type="module">
-// Runs a program built by tools/web/build_renderer.sh and sends back its picture and log.
-const lines = [];
+// Runs the programs named in programs.json one after the other (tools/web/run_programs.py) and
+// sends back the log of each, the pictures it was asked for, and done.txt at the end.
 const post = (name, body) => fetch("/report/" + name, { method: "POST", body });
-const name = new URLSearchParams(location.search).get("program") ?? "scene";
-try {
-    const { default: create } = await import("./" + name + ".js");
-    let finished;
-    const exit = new Promise(resolve => finished = resolve);
-    const module = await create({
-        print: line => lines.push(line),
-        printErr: line => lines.push(line),
-        onExit: finished,
-        onAbort: reason => { lines.push("abort: " + reason); finished(-1); },
-    });
-    // copied out before the runtime is torn down
-    module.postRun = [];
-    await module.callMain(["/picture.ppm"]);
-    try { await post("picture.ppm", module.FS.readFile("/picture.ppm")); }
-    catch (error) { lines.push("no picture: " + error); }
-} catch (error) {
-    lines.push("page: " + (error?.stack ?? error));
+
+async function run({ name, arguments: args, pictures }) {
+    const lines = [];
+    try {
+        const { default: create } = await import("./" + name + ".js");
+        const module = await create({
+            print: line => lines.push(line),
+            printErr: line => lines.push(line),
+        });
+        try {
+            lines.push("exit " + await module.callMain(args));
+        } catch (error) {
+            // exit() inside main arrives as an exception that carries the status
+            lines.push(error?.name === "ExitStatus" ? "exit " + error.status : "page: " + (error?.stack ?? error));
+        }
+        for (const picture of pictures)
+            try { await post(picture, module.FS.readFile("/" + picture)); }
+            catch (error) { lines.push("no picture " + picture + ": " + error); }
+    } catch (error) {
+        lines.push("page: " + (error?.stack ?? error));
+    }
+    await post(name + ".txt", lines.join("\n"));
 }
-await post("log.txt", lines.join("\n"));
+
+for (const program of await (await fetch("programs.json")).json()) await run(program);
+await post("done.txt", "");
 </script>

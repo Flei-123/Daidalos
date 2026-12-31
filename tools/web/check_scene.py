@@ -3,15 +3,11 @@
 
     tools/web/check_scene.py [--keep <folder>] [--browser <program>] [--here]
 
-Needs ./build.sh (the native renderer), tools/build_shaders.sh and emsdk. The browser needs a
-real graphics card (SwiftShader has neither dual source blending nor 48 textures per stage), so
-bin/heavy sends the page to a machine that has one; --here uses this machine's card instead.
-DAI_WINDOWS_PYTHON and DAI_WINDOWS_BROWSER name the Python and the browser there, where
-`py` or the installed browser does not start under the job's account.
+Needs ./build.sh (the native renderer), tools/build_shaders.sh and emsdk; run_programs.py says
+which machine draws.
 """
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,13 +18,12 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-from browser import visit
+import run_programs
 
 # Two drivers never agree to the last bit; these are far below anything visible.
 MAX_MEAN_DIFFERENCE = 2.0
 MAX_CLEARLY_DIFFERENT = 0.01    # share of pixels off by more than CLEARLY
 CLEARLY = 24
-HEAVY = os.environ.get("DAI_HEAVY", "/root/jarvis/bin/heavy")
 
 
 def native_picture(folder):
@@ -42,37 +37,15 @@ def native_picture(folder):
 
 
 def browser_picture(folder, here, browser):
-    subprocess.run(["bash", os.path.join(HERE, "build_renderer.sh"), "tests/web_scene.cpp", "scene"], check=True, cwd=ROOT)
-    bundle = os.path.join(folder, "bundle")
-    site = os.path.join(bundle, "site")
-    shutil.copytree(os.path.join(ROOT, "build", "web", "render"), site, dirs_exist_ok=True,
-                    ignore=shutil.ignore_patterns("obj", "include", "wgsl", "shaders", "*.cpp"))
-    shutil.copy(os.path.join(HERE, "scene", "page.html"), site)
-    reports = os.path.join(bundle, "reports")
-    if here:
-        visit(site, "page.html", "log.txt", reports, seconds=120, browser=browser)
-    else:
-        send_to_a_card(bundle)
-    log = os.path.join(reports, "log.txt")
-    if not os.path.exists(log):
-        sys.exit("the browser never answered")
-    with open(log, errors="replace") as f:
-        print(f.read()[-4000:])
+    run_programs.build(["tests/web_scene.cpp"])
+    program = {"name": "web_scene", "arguments": ["/picture.ppm"], "pictures": ["picture.ppm"]}
+    reports = run_programs.run(folder, [program], here=here, browser=browser)
+    log = run_programs.log_of(reports, "web_scene")
+    print("\n".join(log[-40:]))
     picture = os.path.join(reports, "picture.ppm")
     if not os.path.exists(picture):
         sys.exit("the browser drew no picture")
     return picture, log
-
-
-def send_to_a_card(bundle):
-    os.makedirs(os.path.join(bundle, "web"), exist_ok=True)
-    for name in ("browser.py", "serve.py"):
-        shutil.copy(os.path.join(HERE, name), os.path.join(bundle, "web"))
-    command = os.environ.get("DAI_WINDOWS_PYTHON", "py") + " web\\browser.py site page.html log.txt --reports reports --seconds 120"
-    if os.environ.get("DAI_WINDOWS_BROWSER"):
-        command += ' --browser "%s"' % os.environ["DAI_WINDOWS_BROWSER"]
-    subprocess.run([HEAVY, "--anywhere", "--gpu", "--send", "site", "--send", "web", "--fetch", "reports",
-                    "--windows", command], cwd=bundle)
 
 
 def differences(a, b):
@@ -94,8 +67,7 @@ def main():
         os.makedirs(folder, exist_ok=True)
         native = native_picture(folder)
         web, log = browser_picture(folder, options.here, options.browser)
-        with open(log) as f:
-            refused = [line for line in f if line.startswith("webgpu:")]
+        refused = [line for line in log if line.startswith("webgpu:")]
         mean, share, off = differences(native, web)
         Image.open(native).save(os.path.join(folder, "native.png"))
         Image.open(web).save(os.path.join(folder, "browser.png"))
