@@ -57,11 +57,16 @@ declare namespace fx {
         reflections?: Switch; reflection_strength?: number;
         spot_shadows?: Switch;
         antialias?: "auto" | "off" | "fxaa" | "taa";
-        bloom?: Switch; bloom_strength?: number;
+        bloom?: Switch; bloom_strength?: number; halation?: number;
         light_shafts?: Switch; shaft_strength?: number;
         depth_of_field?: Switch;
-        focus_distance?: number; focus_range?: number; blur_size?: number;
+        focus_distance?: number; focus_range?: number; blur_size?: number; fstop?: number;
         night_vision?: number;
+        /** The look, docs/POSTFX.md: a whole one by its name, single values win over it. */
+        look?: string;
+        tone_curve?: "auto" | "aces" | "film" | "neutral";
+        gamma?: number; lift?: number; contrast?: number; saturation?: number;
+        warmth?: number; tint?: number; split_tone?: number;
     }
     function set(look: Look): void;
     /** Colour and amount; fades by itself. */

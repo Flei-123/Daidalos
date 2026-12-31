@@ -98,10 +98,15 @@ struct GroupShape {
 };
 
 struct Pipeline {
-    WGPURenderPipeline pipeline = nullptr;
+    WGPURenderPipeline pipeline = nullptr;     // null while compiling, and when refused
+    WGPUFuture future{};
+    bool waiting = false;
     GroupShape groups[GROUPS];
     std::vector<SharedSampler> shared;
 };
+
+// Waits until the browser has answered for this pipeline; yields to the page.
+void finish_pipeline(Pipeline *p);
 
 struct CommandBuffer;
 

@@ -73,7 +73,7 @@ void apply_buffers(CommandBuffer &cb) {
 
 // False: there is nothing to draw with.
 bool ready_to_draw(CommandBuffer &cb) {
-    if (!cb.pipeline || !cb.pass) return false;
+    if (!cb.pipeline || !cb.pipeline->pipeline || !cb.pass) return false;
     if (cb.pipeline_changed) wgpuRenderPassEncoderSetPipeline(cb.pass, cb.pipeline->pipeline);
     if (cb.viewport_set && cb.viewport_changed) {
         const VkViewport &v = cb.viewport;
@@ -164,6 +164,7 @@ VKAPI_ATTR void VKAPI_CALL vkCmdBindPipeline(VkCommandBuffer buffer, VkPipelineB
     CommandBuffer &cb = *commands(buffer);
     Pipeline *p = object<Pipeline>(pipeline);
     if (!p || p == cb.pipeline) return;
+    finish_pipeline(p);
     cb.pipeline = p;
     cb.pipeline_changed = true;
 }

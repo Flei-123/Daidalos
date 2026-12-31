@@ -62,10 +62,12 @@ Runs the project's checks (checks/*.json).
 
 ## export
 
-Writes the game as one executable (runtime plus project archive).
+Writes the game as one executable (runtime plus project archive), or as a web page (target=web).
 
 - `project` (string): project directory
-- `out*` (string): file to write
+- `out*` (string): file to write; with target=web a folder
+- `target` (string): native (default) or web
+- `player` (string): built web player (default: web/player next to this program)
 - `runtime` (string): runtime template (default: next to this program)
 
 ## film.check
@@ -403,6 +405,7 @@ Steps and renders N ticks: time (GPU also per pass), draw calls, triangles, memo
 - `occlusion` (boolean): false draws what is behind walls too (default true)
 - `ticks` (integer): ticks to measure (default 120)
 - `render` (boolean): also draw each tick (default true)
+- `realtime` (boolean): let a slow GPU draw fewer lines, as for a player (default false)
 - `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
 - `input` (array): [{tick, key, down}] with tick counted from this call
 - `hold` (array): keys held down for the whole call, e.g. ["w","space"]

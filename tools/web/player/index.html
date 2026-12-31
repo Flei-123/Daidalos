@@ -3,97 +3,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Daidalos</title>
 <style>
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #ccc; font: 15px sans-serif; }
     canvas { width: 100%; height: 100%; display: block; outline: none; }
-    #status { position: fixed; left: 1em; bottom: 1em; color: #ccc; font: 14px sans-serif; }
+    #status { position: fixed; left: 1em; bottom: 1em; max-width: 40em; white-space: pre-line; }
+    #fullscreen { position: fixed; right: 1em; top: 1em; padding: .4em 1em; opacity: .6; }
 </style>
 <canvas id="canvas" tabindex="0"></canvas>
-<div id="status">Loading...</div>
-<script type="module">
-// The exported game (tools/web/export_game.py): game.dpk next to the runtime, saves kept in
-// the browser. ?report=<seconds> is the gate's mode (tools/web/check_player.py): after that time
-// the page sends its log, the game's frame rate and a picture; &keys=<KeyboardEvent.code,...>
-// taps them and holds the last, &size=1920x1080 gives the canvas that many pixels.
-const SAVES = "/saves";
-const SAVE_EVERY_MS = 5000;
-const KEY_TAP_MS = 150;
-const KEY_GAP_MS = 2000;
-const query = new URLSearchParams(location.search);
-const canvas = document.getElementById("canvas");
-const size = query.get("size")?.split("x").map(Number);
-if (size) {
-    canvas.style.width = size[0] / devicePixelRatio + "px";
-    canvas.style.height = size[1] / devicePixelRatio + "px";
-}
-const status = document.getElementById("status");
-const lines = [];
-const FRAMES_PER_PROFILE = 60;          // the runtime prints a line starting "PROF max" that often
-const profiles = [];
-const print = line => {
-    lines.push(line);
-    console.log(line);
-    if (line.includes("PROF max")) profiles.push(performance.now());
-};
-
-const sync = (module, load) => new Promise((done, failed) =>
-    module.FS.syncfs(load, error => error ? failed(error) : done()));
-
-async function boot() {
-    if (!navigator.gpu) throw new Error("this browser has no WebGPU");
-    const { default: create } = await import("./runtime_main.js");
-    const environment = m => {
-        m.ENV.DAI_FONT = "/font.ttf";
-        if (query.has("report")) m.ENV.DAI_PROFILE = "1";
-    };
-    const preRun = [environment];
-    const module = await create({ canvas, print, printErr: print, preRun });
-    for (const file of ["game.dpk", "font.ttf"]) {
-        const answer = await fetch(file);
-        if (!answer.ok) throw new Error(file + ": " + answer.status);
-        module.FS.writeFile("/" + file, new Uint8Array(await answer.arrayBuffer()));
-    }
-    module.FS.mkdir(SAVES);
-    module.FS.mount(module.FS.filesystems.IDBFS, {}, SAVES);
-    await sync(module, true);
-    const keep = () => sync(module, false).catch(error => print("saves not kept: " + error));
-    setInterval(keep, SAVE_EVERY_MS);
-    addEventListener("pagehide", keep);
-    status.remove();
-    canvas.focus();
-    await module.callMain(["/game.dpk", "--save-dir", SAVES]);
-}
-
-// All keys but the last are tapped, the last one is held; spread over the second half.
-function play(codes, seconds) {
-    const send = (type, code) => dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
-    codes.forEach((code, i) => setTimeout(() => {
-        send("keydown", code);
-        if (i < codes.length - 1) setTimeout(() => send("keyup", code), KEY_TAP_MS);
-    }, seconds * 500 + i * KEY_GAP_MS));
-}
-
-async function report(seconds) {
-    const post = (name, body) => fetch("/report/" + name, { method: "POST", body });
-    play(query.get("keys")?.split(",") ?? [], seconds);
-    await new Promise(resolve => setTimeout(resolve, seconds * 1000));
-    // the second half of the run: loading is over by then
-    const late = profiles.slice(Math.floor(profiles.length / 2));
-    if (late.length > 1) {
-        const rate = (late.length - 1) * FRAMES_PER_PROFILE * 1000 / (late.at(-1) - late[0]);
-        print(`page: ${rate.toFixed(1)} frames per second at ${canvas.width}x${canvas.height}`);
-    }
-    const picture = await new Promise(resolve => canvas.toBlob(resolve));
-    if (picture) await post("player.png", picture);
-    await post("player.txt", lines.join("\n"));
-    await post("done.txt", "");
-}
-
-boot().catch(error => {
-    // exit() inside main arrives as an exception that carries the status
-    if (error?.name === "ExitStatus") return print("exit " + error.status);
-    print("page: " + (error?.stack ?? error));
-    status.textContent = String(error.message ?? error);
-    if (!status.isConnected) document.body.append(status);
-});
-if (query.has("report")) report(Number(query.get("report")));
-</script>
+<div id="status"></div>
+<button id="fullscreen" type="button"></button>
+<script type="module" src="player.js"></script>

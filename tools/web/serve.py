@@ -8,11 +8,16 @@ With --reports, POST /report/<name> writes the body to that file: tests get pict
 """
 import argparse
 import functools
+import gzip
+import io
 import os
 import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 REPORT = re.compile(r"/report/([\w.-]+)")
+# block compressed textures and wasm shrink to a third; a game is downloaded once and played often
+SQUEEZED = (".pack", ".dpk", ".wasm", ".js")
+squeezed = {}       # path -> (modification time, gzip bytes), made at the first request
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -28,6 +33,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
+
+    def send_head(self):
+        path = self.translate_path(self.path.split("?")[0])
+        if not (path.endswith(SQUEEZED) and os.path.isfile(path) and "gzip" in self.headers.get("Accept-Encoding", "")):
+            return super().send_head()
+        changed = self.date_time_string(os.path.getmtime(path))
+        if self.headers.get("If-Modified-Since") == changed:
+            self.send_response(304)
+            self.end_headers()
+            return None
+        if squeezed.get(path, ("", b""))[0] != changed:
+            with open(path, "rb") as f:
+                squeezed[path] = (changed, gzip.compress(f.read(), compresslevel=1))
+        body = squeezed[path][1]
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Last-Modified", changed)
+        self.end_headers()
+        return io.BytesIO(body)
 
     def do_POST(self):
         name = REPORT.fullmatch(self.path)

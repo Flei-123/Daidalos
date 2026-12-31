@@ -242,7 +242,12 @@ bool start(const Options &options, std::string *error) {
     g.store_origin = read_store(g.save_dir);
     // Beside the rest, for decoding the sounds takes as long as that. A script that
     // plays in init() has its backend: scripts start in begin_play().
+#ifdef __EMSCRIPTEN__
+    // Web Audio exists on the page's own thread only: the device opens when it is waited for
+    std::future<void> audio = std::async(std::launch::deferred, open_audio);
+#else
     std::future<void> audio = std::async(daipar::workers() > 1 ? std::launch::async : std::launch::deferred, open_audio);
+#endif
     load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
     if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;

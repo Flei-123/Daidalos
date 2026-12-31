@@ -12,5 +12,7 @@ Everything that brings the engine into a browser.
 - `scene/page.html`: runs such a program and posts its picture and log back.
 - `run_programs.py`: builds such programs, sends them to a card and collects their logs.
 - `check_renderer_tests.py`: gate, the engine's own render tests (`tests/test_*.cpp`) in the browser.
-- `export_game.py`: a `game.dpk` as a web page (`player/`).
-- `check_player.py`: gate, that page starts, keeps running and reports its frame rate.
+- `build_player.sh`: the web player (`player/` plus the runtime) that `dai export target=web` uses.
+- `exported_page.py`: what the two page gates share.
+- `check_drive.py`: gate, the exported game accelerates, steers and brakes like the native one.
+- `check_player.py`: gate, that page starts, keeps running and reports frame times, sound and saves.

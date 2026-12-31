@@ -14,6 +14,21 @@ build/dai_pack export projects/MyGame build/daidalos_runtime /tmp/MyGame
 For Windows, the same three lines with `./build_win.sh`,
 `tools/build_runtime.sh windows` and `build-win/daidalos_runtime.exe`.
 
+## Into a browser
+
+```
+tools/build_runtime.sh linux                 # dai, and the runtime that prepares the textures
+EMSDK=/path/to/emsdk tools/web/build_player.sh   # the web player, once per engine version
+build/dai export project=projects/MyGame out=/tmp/MyGame-web target=web
+tools/web/serve.py /tmp/MyGame-web           # http://localhost:8080/
+```
+
+The folder holds the player, `game.dpk`, and the textures already compressed (`textures.pack`);
+`manifest.json` carries the version under which a browser keeps them. A host has to send
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`, and
+serve over HTTPS (or localhost). The player needs WebGPU with dual-source blending, BC textures
+and JSPI: a current Chrome or Edge on a PC. It says what is missing instead of staying black.
+
 ## Why it works this way
 
 This is **Godot's model, not Unity's**.
