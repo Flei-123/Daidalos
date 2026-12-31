@@ -23,6 +23,8 @@ async function run({ name, arguments: args, pictures }) {
             // exit() inside main arrives as an exception that carries the status
             lines.push(error?.name === "ExitStatus" ? "exit " + error.status : "page: " + (error?.stack ?? error));
         }
+        // every program brings its own pool of threads; kept, the browser runs out of them
+        try { module.PThread.terminateAllThreads(); } catch (error) { lines.push("threads kept: " + error); }
         for (const picture of pictures)
             try { await post(picture, module.FS.readFile("/" + picture)); }
             catch (error) { lines.push("no picture " + picture + ": " + error); }

@@ -98,7 +98,7 @@ LINK="-O2 --use-port=emdawnwebgpu -sJSPI -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8M
 # Twice the cores: texture workers, their row threads and the particle painters are alive at once,
 # and one short of that the load never ends.
 LINK="$LINK -pthread -sDEFAULT_PTHREAD_STACK_SIZE=2MB -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency*2+8"
-LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 -lidbfs.js"
+LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain,PThread -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 -lidbfs.js"
 for program in "${programs[@]}"; do
     n=$(basename "$program" .cpp)
     J em++ $LINK $AUDIO_LINK ${DAI_WEB_LINK_FLAGS:-} "$OBJ_DIR/program_$n.o" "$OBJ_DIR/shaders_embed.o" "$OUT/libengine.a" \

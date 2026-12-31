@@ -1,6 +1,6 @@
 // Everything the renderer and the runtime cannot do without, asked before a byte of the game is
 // fetched: a missing one would otherwise be a black picture.
-import { text } from "./texts.js";
+import { text } from "./i18n/texts.js";
 
 const SAMPLED_TEXTURES_PER_STAGE = 33;     // what the largest shader of the renderer binds
 

@@ -2,7 +2,7 @@
 // keeps its saves in the browser and runs it. ?report=<seconds> is the gate's mode (gate.js).
 import { fetchGame } from "./game_files.js";
 import { missingRequirements } from "./requirements.js";
-import { text } from "./texts.js";
+import { text } from "./i18n/texts.js";
 
 const SAVES = "/saves";
 const TEXTURES = "/textures";

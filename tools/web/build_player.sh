@@ -12,6 +12,6 @@ OUT=build/web/player
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp build/web/render/runtime_main.* "$OUT/"
-cp tools/web/player/*.html tools/web/player/*.js "$OUT/"
+cp -r tools/web/player/*.html tools/web/player/*.js tools/web/player/i18n "$OUT/"
 cp "${DAI_FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf}" "$OUT/font.ttf"
 echo "-- ok: $OUT"
