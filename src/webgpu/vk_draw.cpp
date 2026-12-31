@@ -50,12 +50,46 @@ WGPURenderPassDepthStencilAttachment depth_of(CommandBuffer &cb, const VkRenderi
     return out;
 }
 
-void set_scissor(CommandBuffer &cb, const VkRect2D &r) {
+void apply_scissor(CommandBuffer &cb) {
+    const VkRect2D &r = cb.scissor;
     const int32_t x = std::min<int32_t>(std::max(0, r.offset.x), cb.targets.width);
     const int32_t y = std::min<int32_t>(std::max(0, r.offset.y), cb.targets.height);
     const uint32_t w = std::min<uint32_t>(r.extent.width, cb.targets.width - x);
     const uint32_t h = std::min<uint32_t>(r.extent.height, cb.targets.height - y);
     wgpuRenderPassEncoderSetScissorRect(cb.pass, x, y, w, h);
+}
+
+void apply_buffers(CommandBuffer &cb) {
+    for (uint32_t i = 0; i < VERTEX_BUFFERS; ++i) {
+        const VertexBinding &v = cb.vertices[i];
+        if (!v.buffer) continue;
+        cb.uses(v.buffer);
+        wgpuRenderPassEncoderSetVertexBuffer(cb.pass, i, v.buffer->gpu, v.offset, WGPU_WHOLE_SIZE);
+    }
+    if (!cb.indices.buffer) return;
+    cb.uses(cb.indices.buffer);
+    wgpuRenderPassEncoderSetIndexBuffer(cb.pass, cb.indices.buffer->gpu, cb.index_format, cb.indices.offset, WGPU_WHOLE_SIZE);
+}
+
+// False: there is nothing to draw with.
+bool ready_to_draw(CommandBuffer &cb) {
+    if (!cb.pipeline || !cb.pass) return false;
+    if (cb.pipeline_changed) wgpuRenderPassEncoderSetPipeline(cb.pass, cb.pipeline->pipeline);
+    if (cb.viewport_set && cb.viewport_changed) {
+        const VkViewport &v = cb.viewport;
+        wgpuRenderPassEncoderSetViewport(cb.pass, v.x, v.y, v.width, v.height, v.minDepth, v.maxDepth);
+    }
+    if (cb.scissor_set && cb.scissor_changed) apply_scissor(cb);
+    if (cb.vertices_changed) apply_buffers(cb);
+    cb.viewport_changed = cb.scissor_changed = cb.vertices_changed = false;
+    bind_for_draw(cb);
+    return true;
+}
+
+// After a pass began, or after a draw of our own, everything has to be set again.
+void set_everything_again(CommandBuffer &cb) {
+    cb.pipeline_changed = cb.sets_changed = cb.push_changed = true;
+    cb.viewport_changed = cb.scissor_changed = cb.vertices_changed = true;
 }
 
 } // namespace
@@ -75,8 +109,7 @@ VKAPI_ATTR void VKAPI_CALL vkCmdBeginRendering(VkCommandBuffer buffer, const VkR
         d.depthStencilAttachment = &depth;
     }
     cb.pass = wgpuCommandEncoderBeginRenderPass(cb.encoder, &d);
-    cb.pipeline = nullptr;
-    cb.pipeline_changed = cb.sets_changed = cb.push_changed = true;
+    set_everything_again(cb);
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdEndRendering(VkCommandBuffer buffer) {
@@ -89,14 +122,16 @@ VKAPI_ATTR void VKAPI_CALL vkCmdEndRendering(VkCommandBuffer buffer) {
 
 VKAPI_ATTR void VKAPI_CALL vkCmdSetViewport(VkCommandBuffer buffer, uint32_t, uint32_t count, const VkViewport *v) {
     CommandBuffer &cb = *commands(buffer);
-    if (count && cb.pass) wgpuRenderPassEncoderSetViewport(cb.pass, v->x, v->y, v->width, v->height, v->minDepth, v->maxDepth);
+    if (!count) return;
+    cb.viewport = v[0];
+    cb.viewport_set = cb.viewport_changed = true;
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdSetScissor(VkCommandBuffer buffer, uint32_t, uint32_t count, const VkRect2D *rects) {
     CommandBuffer &cb = *commands(buffer);
-    if (!count || !cb.pass) return;
+    if (!count) return;
     cb.scissor = rects[0];
-    set_scissor(cb, rects[0]);
+    cb.scissor_set = cb.scissor_changed = true;
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdBindPipeline(VkCommandBuffer buffer, VkPipelineBindPoint, VkPipeline pipeline) {
@@ -105,7 +140,6 @@ VKAPI_ATTR void VKAPI_CALL vkCmdBindPipeline(VkCommandBuffer buffer, VkPipelineB
     if (!p || p == cb.pipeline) return;
     cb.pipeline = p;
     cb.pipeline_changed = true;
-    wgpuRenderPassEncoderSetPipeline(cb.pass, p->pipeline);
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdBindDescriptorSets(VkCommandBuffer buffer, VkPipelineBindPoint, VkPipelineLayout,
@@ -136,36 +170,29 @@ VKAPI_ATTR void VKAPI_CALL vkCmdPushConstants(VkCommandBuffer buffer, VkPipeline
 VKAPI_ATTR void VKAPI_CALL vkCmdBindVertexBuffers(VkCommandBuffer buffer, uint32_t first, uint32_t count,
                                                   const VkBuffer *buffers, const VkDeviceSize *offsets) {
     CommandBuffer &cb = *commands(buffer);
-    for (uint32_t i = 0; i < count; ++i) {
-        Buffer *b = object<Buffer>(buffers[i]);
-        if (!b) continue;
-        cb.uses(b);
-        wgpuRenderPassEncoderSetVertexBuffer(cb.pass, first + i, b->gpu, offsets[i], WGPU_WHOLE_SIZE);
-    }
+    for (uint32_t i = 0; i < count && first + i < VERTEX_BUFFERS; ++i)
+        cb.vertices[first + i] = { object<Buffer>(buffers[i]), offsets[i] };
+    cb.vertices_changed = true;
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdBindIndexBuffer(VkCommandBuffer buffer, VkBuffer index, VkDeviceSize offset, VkIndexType type) {
     CommandBuffer &cb = *commands(buffer);
-    Buffer *b = object<Buffer>(index);
-    cb.uses(b);
-    wgpuRenderPassEncoderSetIndexBuffer(cb.pass, b->gpu, type == VK_INDEX_TYPE_UINT16 ? WGPUIndexFormat_Uint16
-                                        : WGPUIndexFormat_Uint32, offset, WGPU_WHOLE_SIZE);
+    cb.indices = { object<Buffer>(index), offset };
+    cb.index_format = type == VK_INDEX_TYPE_UINT16 ? WGPUIndexFormat_Uint16 : WGPUIndexFormat_Uint32;
+    cb.vertices_changed = true;
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdDraw(VkCommandBuffer buffer, uint32_t vertices, uint32_t instances, uint32_t first_vertex,
                                      uint32_t first_instance) {
     CommandBuffer &cb = *commands(buffer);
-    if (!cb.pipeline) return;
-    bind_for_draw(cb);
-    wgpuRenderPassEncoderDraw(cb.pass, vertices, instances, first_vertex, first_instance);
+    if (ready_to_draw(cb)) wgpuRenderPassEncoderDraw(cb.pass, vertices, instances, first_vertex, first_instance);
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdDrawIndexed(VkCommandBuffer buffer, uint32_t indices, uint32_t instances, uint32_t first_index,
                                             int32_t vertex_offset, uint32_t first_instance) {
     CommandBuffer &cb = *commands(buffer);
-    if (!cb.pipeline) return;
-    bind_for_draw(cb);
-    wgpuRenderPassEncoderDrawIndexed(cb.pass, indices, instances, first_index, vertex_offset, first_instance);
+    if (ready_to_draw(cb))
+        wgpuRenderPassEncoderDrawIndexed(cb.pass, indices, instances, first_index, vertex_offset, first_instance);
 }
 
 VKAPI_ATTR void VKAPI_CALL vkCmdClearAttachments(VkCommandBuffer buffer, uint32_t count, const VkClearAttachment *what,
@@ -175,6 +202,7 @@ VKAPI_ATTR void VKAPI_CALL vkCmdClearAttachments(VkCommandBuffer buffer, uint32_
         for (uint32_t r = 0; r < rect_count; ++r)
             clear_in_pass(cb, what[i].clearValue.color.float32, what[i].aspectMask == VK_IMAGE_ASPECT_DEPTH_BIT,
                           what[i].clearValue.depthStencil.depth, rects[r].rect);
-    set_scissor(cb, cb.scissor);
-    cb.pipeline = nullptr;      // the clearing draw bound its own
+    set_everything_again(cb);
+    // the clearing draw left its own scissor behind
+    if (!cb.scissor_set) wgpuRenderPassEncoderSetScissorRect(cb.pass, 0, 0, cb.targets.width, cb.targets.height);
 }

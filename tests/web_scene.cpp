@@ -56,7 +56,8 @@ std::vector<dai_render_instance> things(dai_renderer *r) {
     std::vector<dai_render_instance> out;
     out.push_back(thing(DAI_MESH_BOX, { 0, -0.5f, 0 }, { 9, 0.5f, 9 }, { 1, 1, 1 }));
     out.back().material = checker_material(r);
-    out.back().uv_scale = { 6, 6 };
+    // large fields: the software renderer the native picture comes from has no anisotropic filter
+    out.back().uv_scale = { 1, 1 };
     out.push_back(thing(DAI_MESH_BOX, { -2, 0.75f, -0.5f }, { 0.75f, 0.75f, 0.75f }, { 0.7f, 0.1f, 0.08f }));
     out.push_back(thing(DAI_MESH_SPHERE, { 0.3f, 1.0f, 0.5f }, { 1, 1, 1 }, { 0.1f, 0.35f, 0.7f }, 0.15f));
     out.push_back(thing(DAI_MESH_CYLINDER, { 2.5f, 1.0f, -1.0f }, { 0.6f, 1.0f, 0.6f }, { 0.15f, 0.55f, 0.2f }));

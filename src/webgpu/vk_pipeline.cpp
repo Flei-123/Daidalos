@@ -146,6 +146,18 @@ void color_targets(const VkGraphicsPipelineCreateInfo &info, const VkPipelineRen
     }
 }
 
+// Vulkan lets a pipeline without fragment shader draw into a pass with colour, WebGPU wants
+// the targets named, and only a fragment stage can name them.
+WGPUShaderModule silent_fragment() {
+    static WGPUShaderModule module = nullptr;
+    if (module) return module;
+    WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
+    source.code = text("@fragment fn main() {}");
+    WGPUShaderModuleDescriptor d = WGPU_SHADER_MODULE_DESCRIPTOR_INIT;
+    d.nextInChain = &source.chain;
+    return module = wgpuDeviceCreateShaderModule(context().device, &d);
+}
+
 struct VertexInput {
     std::vector<WGPUVertexBufferLayout> buffers;
     std::vector<std::vector<WGPUVertexAttribute>> attributes;
@@ -270,9 +282,9 @@ Pipeline *build(const VkGraphicsPipelineCreateInfo &info) {
     color_targets(info, *rendering, &targets);
     std::vector<WGPUConstantEntry> fragment_constants;
     WGPUFragmentState fragment = WGPU_FRAGMENT_STATE_INIT;
-    if (fs) {
-        fragment_constants = constants_of(*fs, fc, &fragment_names);
-        fragment.module = fs->module;
+    if (fs || !targets.states.empty()) {
+        if (fs) fragment_constants = constants_of(*fs, fc, &fragment_names);
+        fragment.module = fs ? fs->module : silent_fragment();
         fragment.entryPoint = text("main");
         fragment.constantCount = fragment_constants.size();
         fragment.constants = fragment_constants.data();

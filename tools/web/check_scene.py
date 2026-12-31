@@ -6,7 +6,8 @@
 Needs ./build.sh (the native renderer), tools/build_shaders.sh and emsdk. The browser needs a
 real graphics card (SwiftShader has neither dual source blending nor 48 textures per stage), so
 bin/heavy sends the page to a machine that has one; --here uses this machine's card instead.
-DAI_WINDOWS_PYTHON names the Python there if `py` does not start.
+DAI_WINDOWS_PYTHON and DAI_WINDOWS_BROWSER name the Python and the browser there, where
+`py` or the installed browser does not start under the job's account.
 """
 import argparse
 import os
@@ -68,6 +69,8 @@ def send_to_a_card(bundle):
     for name in ("browser.py", "serve.py"):
         shutil.copy(os.path.join(HERE, name), os.path.join(bundle, "web"))
     command = os.environ.get("DAI_WINDOWS_PYTHON", "py") + " web\\browser.py site page.html log.txt --reports reports --seconds 120"
+    if os.environ.get("DAI_WINDOWS_BROWSER"):
+        command += ' --browser "%s"' % os.environ["DAI_WINDOWS_BROWSER"]
     subprocess.run([HEAVY, "--anywhere", "--gpu", "--send", "site", "--send", "web", "--fetch", "reports",
                     "--windows", command], cwd=bundle)
 

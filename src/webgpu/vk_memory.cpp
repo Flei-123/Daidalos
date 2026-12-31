@@ -6,6 +6,8 @@ using namespace daiweb;
 namespace {
 
 const uint32_t HOST_TYPE = 1;       // as listed by vkGetPhysicalDeviceMemoryProperties
+// A bind group must hold the shader's whole struct, even behind a stand-in nothing reads.
+const VkDeviceSize SMALLEST_BUFFER = 256;
 
 VkDeviceSize whole_words(VkDeviceSize size) { return (size + 3) & ~VkDeviceSize(3); }
 
@@ -47,7 +49,7 @@ VKAPI_ATTR void VKAPI_CALL vkUnmapMemory(VkDevice, VkDeviceMemory) {}
 VKAPI_ATTR VkResult VKAPI_CALL vkCreateBuffer(VkDevice, const VkBufferCreateInfo *info, const VkAllocationCallbacks *,
                                               VkBuffer *out) {
     Buffer *b = new Buffer();
-    b->size = whole_words(info->size);
+    b->size = whole_words(info->size < SMALLEST_BUFFER ? SMALLEST_BUFFER : info->size);
     b->usage = info->usage;
     WGPUBufferDescriptor d = WGPU_BUFFER_DESCRIPTOR_INIT;
     d.size = b->size;

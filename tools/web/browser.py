@@ -18,9 +18,10 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from serve import server
 
-BROWSERS = ("chromium", "google-chrome", "chrome", "msedge",
-            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-            r"C:\Program Files\Google\Chrome\Application\chrome.exe")
+# Chrome before Edge: Edge does not start under a Windows service account
+BROWSERS = ("chromium", "google-chrome", "chrome",
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            "msedge", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 PLAIN = ["--headless=new", "--no-first-run", "--no-default-browser-check", "--enable-unsafe-webgpu",
          "--autoplay-policy=no-user-gesture-required", "--window-size=1280,720", "--hide-scrollbars",
          "--do-not-de-elevate"]         # Windows: else an administrator's browser leaves and starts a second one
