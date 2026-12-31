@@ -10,7 +10,7 @@ namespace daicheck {
 // Higher is worse; a rule adds its depth or share on top.
 namespace score {
 constexpr double COVERED_TEXT = 1000, FIGURE = 800, THROUGH = 600, NO_COLLISION = 400, HITBOX = 300, BARE_END = 200,
-                 SHARED_PLANE = 500;
+                 SHARED_PLANE = 500, STRETCHED = 100;
 }
 
 typedef void (*Rule)(const World &, std::vector<Finding> *);
@@ -22,6 +22,7 @@ void find_broken_layers(const World &world, std::vector<Finding> *out);
 void find_missing_collision(const World &world, std::vector<Finding> *out);
 void find_wrong_hitboxes(const World &world, std::vector<Finding> *out);
 void find_bare_ends(const World &world, std::vector<Finding> *out);
+void find_stretched_pictures(const World &world, std::vector<Finding> *out);
 
 // Every rule, worst findings first, equal ones folded.
 std::vector<Finding> run_rules(const World &world);

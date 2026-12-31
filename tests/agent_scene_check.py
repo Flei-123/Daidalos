@@ -2,6 +2,7 @@
 import json
 import os
 
+from agent_film_video import write_png
 from agent_rays import value
 
 PLASTIC = {"m": {"color": [0.5, 0.5, 0.5], "roughness": 0.6}}
@@ -176,6 +177,18 @@ def shared_planes(stage, check):
     check(not found(findings, "shared_plane", "Crate"), "a crate on the floor does not")
 
 
+def stretched_pictures(stage, check):
+    """Two roads of one picture: worn once per face, and in metres."""
+    write_png(os.path.join(stage.project, "assets", "ground.png"), 8, 8, (90, 80, 70))
+    for road, text, z in (("Smeared", "", 40), ("Paved", "triplanar 1\ntriplanar_scale 2\n", 60)):
+        with open(os.path.join(stage.project, "assets", road + ".daimat"), "w") as f:
+            f.write("daidalos-material 1\nbase_color_map ground.png\n" + text)
+        stage.add(road, size=[60, 0.1, 6], position=[0, 0.05, z], motion="static", props={"material": road + ".daimat"})
+    findings = stage.dai.ok("scene.check", project=stage.project, ticks=1, limit=300)["findings"]
+    seen = [f["node"] for f in findings if f["kind"] == "stretched_picture"]
+    check(seen == ["Smeared"], "only the road without metres is stretched: %s" % seen)
+
+
 def found(findings, kind, node):
     return [f for f in findings if f["kind"] == kind and node in (f["node"], f.get("other"))]
 
@@ -254,6 +267,7 @@ def scene_check_checks(dai, check, out_dir):
     exceptions(stage, check)
     hitboxes(stage, check)
     shared_planes(stage, check)
+    stretched_pictures(stage, check)
     corner(stage, check)
 
 

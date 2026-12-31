@@ -7,15 +7,13 @@
 #include "dai_decals.h"
 #include "dai_vecmath.hpp"
 
-#include <map>
-
 namespace daigame {
 namespace {
 
 class Collector {
 public:
     void add(const std::string &material, dai_node on, dai_decal d) {
-        d.material = material_of(material);
+        d.material = project_material(material);
         if (!d.material || d.opacity <= 0) return;
         dai_vec3 at{};
         dai_quat turned{ 0, 0, 0, 1 };
@@ -31,12 +29,6 @@ public:
     const std::vector<dai_decal> &found() const { return found_; }
 
 private:
-    // Asking for a material looks at its files, so once per picture has to do.
-    dai_material material_of(const std::string &name) {
-        const auto known = materials_.find(name);
-        return known != materials_.end() ? known->second : materials_[name] = project_material(name);
-    }
-    std::map<std::string, dai_material> materials_;
     std::vector<dai_decal> found_;
 };
 

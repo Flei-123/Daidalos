@@ -6,6 +6,7 @@ only, plays it with scripted input, looks at it, replays it and ships it.
 """
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -300,6 +301,26 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
+def foreign_shaders(dai, project, out_dir):
+    """A `shaders` folder of another version beside a game once turned it black: it is not to be read."""
+    game, folder = os.path.join(out_dir, "shaded_game"), os.path.join(out_dir, "beside")
+    dai.ok("export", project=project, out=game)
+    env = {name: value for name, value in os.environ.items() if name != "DAI_SHADER_DIR"}
+
+    def look(shot):
+        path = os.path.join(out_dir, shot)
+        subprocess.run([game, "--headless", "5", "--shot", path, "--save-dir", os.path.join(out_dir, "shaded")],
+                       capture_output=True, timeout=240, cwd=folder, env=env)
+        return mean_colour(path) if os.path.exists(path) else None
+
+    os.makedirs(folder)
+    alone = look("alone.png")
+    os.makedirs(os.path.join(folder, "shaders"))
+    shutil.copy(os.path.join(ROOT, "shaders", "sky.frag.spv"), os.path.join(folder, "shaders", "mesh.frag.spv"))
+    beside = look("beside.png")
+    check(alone and beside == alone, "a game draws with its own shaders: %s, %s" % (alone, beside))
+
+
 def start_scene(dai, out_dir):
     """A game never leaves with an empty scene to start with, and starts with the one it was told."""
     path, game = os.path.join(out_dir, "starts"), os.path.join(out_dir, "starts_game")
@@ -441,6 +462,7 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
+        foreign_shaders(dai, project, tmp)
         saves_of_two_games(dai, project, tmp)
         start_scene(dai, tmp)
         model_checks(dai, check, tmp, png_samples, mean_colour)

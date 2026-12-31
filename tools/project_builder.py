@@ -92,10 +92,11 @@ class ProjectBuilder:
         self.order("asset.restore", project=self.project)
 
     def grounds(self, materials):
-        """Terrain layers: (name, colour, metres per repeat, roughness), and the folder of its pictures in the
-        library if it has any: colour and roughness multiply those. Returns their text."""
+        """Ground in metres, for terrain layers and for boxes: (name, colour, metres per repeat, roughness), and the
+        folder of its pictures in the library if it has any: colour and roughness multiply those. Returns the text of
+        `terrain.layers`. Without `triplanar` a box would stretch one repeat over its whole face."""
         for name, color, tile, roughness, *pictures in materials:
-            text = "daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar_scale %g\n" % (*color, roughness, tile)
+            text = "daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar 1\ntriplanar_scale %g\n" % (*color, roughness, tile)
             for folder in pictures:
                 text += "".join("%s_map library/%s/%s.jpg\n" % (slot, folder, file)
                                 for slot, file in (("base_color", "color"), ("normal", "normal"), ("orm", "orm")))

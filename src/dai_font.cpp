@@ -346,7 +346,12 @@ float dai_font_ascent(const dai_font *f) {
 
 float dai_font_kerning(const dai_font *f, uint32_t left, uint32_t right) {
     if (!f) return 0.0f;
-    return (float)daifont::pair_adjustment(f, daifont::glyph_index(f, left), daifont::glyph_index(f, right)) * f->scale;
+    // The font's tables are searched from the front, and a line of text asks again in every picture.
+    const auto known = f->pairs.emplace((uint64_t)left << 32 | right, 0.0f);
+    if (known.second)
+        known.first->second =
+            (float)daifont::pair_adjustment(f, daifont::glyph_index(f, left), daifont::glyph_index(f, right)) * f->scale;
+    return known.first->second;
 }
 
 float dai_font_measure(const dai_font *f, const char *utf8, uint32_t *count) {

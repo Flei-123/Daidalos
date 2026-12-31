@@ -75,7 +75,7 @@ Result scene_check(const Args &args) {
 void register_scene_check_commands() {
     add_command({ "scene.check",
                   "Faults of a scene, worst first: covered writing, figures and things in each other, things one walks "
-                  "through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md).",
+                  "through, hitboxes of the wrong size, tubes ending in a wall, stretched pictures (docs/SCENE_CHECK.md).",
                   join_params(session_params(), {
                       { "ticks", INTEGER, false, "ticks to run first, so figures take their pose (default 90)" },
                       { "pictures", STRING, false, "folder for one picture per finding" },

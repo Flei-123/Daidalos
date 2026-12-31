@@ -130,12 +130,12 @@ def fun_box(builder, name, x, z, run=8.0, height=1.7, top=8.0):
 
 
 def tube(place, radius=5.0, length=45.0, sides=24):
-    """A full pipe lying on the ground."""
+    """A full pipe lying on the ground, 1 cm above it: two faces in one plane flicker."""
     for i in range(sides):
         angle = 2 * math.pi * i / sides
         middle = radius + SLAB / 2
         width = 2 * math.pi * middle / sides + 0.1
-        place.add(place.at(length / 2, radius - middle * math.cos(angle), middle * math.sin(angle)), [width, SLAB, length],
+        place.add(place.at(length / 2, 0.01 + radius - middle * math.cos(angle), middle * math.sin(angle)), [width, SLAB, length],
                   "loop_a" if i % 2 else "pipe", (0, 0, math.degrees(angle)))
 
 

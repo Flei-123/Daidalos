@@ -19,6 +19,7 @@ judged as well as a bright one.
 | `no_collision` | something a player can walk into has nothing to bump into within 25 cm behind its surface |
 | `hitbox_size` | the body is far larger or smaller than what is seen |
 | `bare_end` | a rail or round tube of one node runs into (or stops flat at) a wall of another, without a flange, bracket or bend |
+| `stretched_picture` | a box longer than 3 m wears its picture once per face, more than 4 times longer than it was made: the material needs `triplanar 1` |
 
 `comes_through` is reported only where the cover also rests on what breaks it, that
 body goes on behind it, and it stands out 10 cm at most. Everything else is

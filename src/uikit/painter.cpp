@@ -36,30 +36,49 @@ void Painter::solid_from(const Face &face) {
     if (face.font) dai_font_white_uv(face.font, &white_u_, &white_v_);
 }
 
+bool Painter::unclipped(const Point *points, size_t count) const {
+    for (size_t i = 0; i < count; ++i)
+        if (!(points[i].x >= clip_.x && points[i].x <= clip_.x + clip_.w &&
+              points[i].y >= clip_.y && points[i].y <= clip_.y + clip_.h)) return false;
+    return true;
+}
+
 // Sutherland-Hodgman against the clip rectangle, colours and texture places carried along.
-void Painter::polygon(uint32_t texture, std::vector<Point> points) {
+const std::vector<Painter::Point> &Painter::clipped(const Point *points, size_t count) {
     const float limit[4] = { clip_.x, -(clip_.x + clip_.w), clip_.y, -(clip_.y + clip_.h) };
-    for (int side = 0; side < 4 && points.size() >= 3; ++side) {
+    cut_.assign(points, points + count);
+    for (int side = 0; side < 4 && cut_.size() >= 3; ++side) {
         auto inside = [&](const Point &p) {
             const float v = side < 2 ? p.x : p.y;
             return (side % 2 ? -v : v) - limit[side];
         };
-        std::vector<Point> kept;
-        for (size_t i = 0; i < points.size(); ++i) {
-            const Point &a = points[i], &b = points[(i + 1) % points.size()];
+        kept_.clear();
+        for (size_t i = 0; i < cut_.size(); ++i) {
+            const Point &a = cut_[i], &b = cut_[(i + 1) % cut_.size()];
             const float da = inside(a), db = inside(b);
-            if (da >= 0) kept.push_back(a);
+            if (da >= 0) kept_.push_back(a);
             if ((da >= 0) == (db >= 0)) continue;
             const float t = da / (da - db);
-            kept.push_back({ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.u + (b.u - a.u) * t,
-                             a.v + (b.v - a.v) * t, mix(a.color, b.color, t) });
+            kept_.push_back({ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.u + (b.u - a.u) * t,
+                              a.v + (b.v - a.v) * t, mix(a.color, b.color, t) });
         }
-        points = std::move(kept);
+        cut_.swap(kept_);
     }
-    if (points.size() < 3) return;
+    return cut_;
+}
+
+// Every letter and every step of a round corner comes through here, thousands in a picture:
+// what lies inside the clip rectangle goes straight to the triangles.
+void Painter::polygon(uint32_t texture, const Point *points, size_t count) {
+    if (!unclipped(points, count)) {
+        const std::vector<Point> &left = clipped(points, count);
+        points = left.data();
+        count = left.size();
+    }
+    if (count < 3) return;
     if (out_.empty() || out_.back().texture != texture) out_.push_back({ texture, {} });
     std::vector<dai_ui_vertex> &v = out_.back().vertices;
-    for (size_t i = 1; i + 1 < points.size(); ++i)
+    for (size_t i = 1; i + 1 < count; ++i)
         for (const Point *p : { &points[0], &points[i], &points[i + 1] })
             v.push_back({ p->x, p->y, p->u, p->v, p->color });
 }
@@ -81,7 +100,8 @@ std::vector<Painter::Point> Painter::outline(const Rect &r, float radius) const 
 void Painter::ring(const std::vector<Point> &inner, const std::vector<Point> &outer) {
     for (size_t i = 0; i < inner.size(); ++i) {
         const size_t j = (i + 1) % inner.size();
-        polygon(white_texture_, { outer[i], outer[j], inner[j], inner[i] });
+        const Point step[4] = { outer[i], outer[j], inner[j], inner[i] };
+        polygon(white_texture_, step, 4);
     }
 }
 
@@ -98,7 +118,8 @@ void Painter::fill(const Rect &r, float radius, const Fill &f, float opacity) {
         return points;
     };
     const float round = radius * scale_;
-    polygon(white_texture_, colored(outline(p, round), opacity));
+    const std::vector<Point> body = colored(outline(p, round), opacity);
+    polygon(white_texture_, body.data(), body.size());
     if (round <= 0) return;
     ring(colored(outline(p, round), opacity),
          colored(outline({ p.x - FEATHER, p.y - FEATHER, p.w + 2 * FEATHER, p.h + 2 * FEATHER }, round + FEATHER), 0));
@@ -125,7 +146,7 @@ void Painter::shadow(const Rect &r, float radius, float drop, float blur, uint32
                        outer = outline({ p.x - b * 0.5f, p.y - b * 0.5f, p.w + b, p.h + b }, round + b);
     for (Point &q : inner) q.color = color;
     for (Point &q : outer) q.color = color & 0x00FFFFFFu;
-    polygon(white_texture_, inner);
+    polygon(white_texture_, inner.data(), inner.size());
     ring(inner, outer);
 }
 
@@ -136,7 +157,8 @@ void Painter::line(float x0, float y0, float x1, float y1, float width, uint32_t
     auto at = [&](float x, float y, float side) {
         return Point{ x * scale_ + nx * side, y * scale_ + ny * side, white_u_, white_v_, color };
     };
-    polygon(white_texture_, { at(x0, y0, 1), at(x1, y1, 1), at(x1, y1, -1), at(x0, y0, -1) });
+    const Point bar[4] = { at(x0, y0, 1), at(x1, y1, 1), at(x1, y1, -1), at(x0, y0, -1) };
+    polygon(white_texture_, bar, 4);
 }
 
 void Painter::image(const Rect &r, float radius, uint32_t texture, uint32_t tint) {
@@ -148,13 +170,14 @@ void Painter::image(const Rect &r, float radius, uint32_t texture, uint32_t tint
         q.v = (q.y - p.y) / p.h;
         q.color = tint;
     }
-    polygon(texture, points);
+    polygon(texture, points.data(), points.size());
 }
 
 void Painter::quad(uint32_t texture, const Rect &p, const Rect &uv, uint32_t color) {
-    polygon(texture, { { p.x, p.y, uv.x, uv.y, color }, { p.x + p.w, p.y, uv.x + uv.w, uv.y, color },
-                       { p.x + p.w, p.y + p.h, uv.x + uv.w, uv.y + uv.h, color },
-                       { p.x, p.y + p.h, uv.x, uv.y + uv.h, color } });
+    const Point corners[4] = { { p.x, p.y, uv.x, uv.y, color }, { p.x + p.w, p.y, uv.x + uv.w, uv.y, color },
+                               { p.x + p.w, p.y + p.h, uv.x + uv.w, uv.y + uv.h, color },
+                               { p.x, p.y + p.h, uv.x, uv.y + uv.h, color } };
+    polygon(texture, corners, 4);
 }
 
 // Returns the advance in units.

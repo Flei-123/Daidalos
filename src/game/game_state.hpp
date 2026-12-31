@@ -134,6 +134,7 @@ struct RunningScript {
 
 struct MaterialCache {
     std::vector<std::pair<dai_node, dai_material>> painted;
+    std::map<std::string, dai_material> resolved;       // by .daimat, until the next rebuild
     std::string assets_dir;
     uint64_t frame = 0, count_frame = 0;
     uint32_t nodes = 0, cached_count = 0;

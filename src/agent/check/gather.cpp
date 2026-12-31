@@ -80,6 +80,10 @@ private:
         if (special || (r.no_body && !r.materials[0])) return;
         TriMesh mesh = shape_mesh(r.shape, r.half_extent);
         thing->solids.emplace_back(new Solid(at.applied(mesh), r.materials));
+        if (r.shape != DAI_SHAPE_BOX) return;
+        thing->materials = r.materials;
+        thing->box = { 2 * r.half_extent.x * std::fabs(at.scale.x), 2 * r.half_extent.y * std::fabs(at.scale.y),
+                       2 * r.half_extent.z * std::fabs(at.scale.z) };
     }
 
     void collide(const dai_node_desc &r, const Placement &at, Thing *thing) {
@@ -131,6 +135,7 @@ void gather_world(const std::string &project, World *out) {
     const dai_doc *doc = daigame::document();
     std::vector<dai_node> ids(dai_doc_count(doc));
     if (!ids.empty()) dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
+    out->project = project;
     Gatherer gatherer(project, out);
     for (dai_node id : ids) gatherer.node(id);
     out->walkable = walkable_points();

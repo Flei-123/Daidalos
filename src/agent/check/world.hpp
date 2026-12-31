@@ -21,7 +21,8 @@ struct Limb {
 };
 
 struct Thing {
-    std::string name, asset;
+    std::string name, asset, materials;
+    dai_vec3 box{};                     // edges in metres of one drawn without a model, 0 = something else
     std::vector<std::unique_ptr<Solid>> solids;
     std::vector<Writing> writing;
     std::vector<Limb> limbs;            // only figures; they have no solids
@@ -37,6 +38,7 @@ struct Collider {
 };
 
 struct World {
+    std::string project;
     std::vector<Thing> things;
     std::vector<Collider> colliders;
     std::vector<V3> walkable;           // feet positions of the walkable ground

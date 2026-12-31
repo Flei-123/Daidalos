@@ -10,11 +10,12 @@ HULL = {"name": "coupe_hull", "materials": {"plain": {"color": [0.2, 0.2, 0.2]}}
     {"name": "floor", "material": "plain", "shape": {"type": "box", "size": [1.6, 0.3, 2.5]}, "copies": [{"at": [0, -0.17, 0]}]},
     {"name": "ends", "material": "plain", "shape": {"type": "box", "size": [1.6, 0.24, 4.2]}, "copies": [{"at": [0, 0.02, 0]}]},
     {"name": "cabin", "material": "plain", "shape": {"type": "box", "size": [1.16, 0.52, 1.7]}, "copies": [{"at": [0, 0.40, 0.25]}]}]}
-SKID = {"duration": 2.0, "loop": True, "tail": 0, "peak": -4, "layers": [
-    {"source": "pink", "filter": "bandpass", "cutoff": 950, "q": 5, "voices": 2, "width": 0.4, "gain": 0},
-    {"source": "saw", "freq": 812, "filter": "bandpass", "cutoff": 1650, "q": 2.5, "drive": 6, "gain": -13},
-    {"source": "saw", "freq": 871, "filter": "bandpass", "cutoff": 1500, "q": 2.5, "drive": 6, "gain": -15},
-    {"source": "brown", "filter": "bandpass", "cutoff": 320, "q": 0.8, "gain": -8}]}
+# Mostly the rush of rubber over stone, the tone low and thin: a clear one near 1 kHz and above hurts after a minute.
+SKID = {"duration": 2.0, "loop": True, "tail": 0, "peak": -8, "layers": [
+    {"source": "pink", "filter": "bandpass", "cutoff": 620, "q": 1.6, "voices": 2, "width": 0.4, "gain": 0},
+    {"source": "triangle", "freq": 548, "filter": "lowpass", "cutoff": 900, "gain": -19},
+    {"source": "triangle", "freq": 587, "filter": "lowpass", "cutoff": 900, "gain": -21},
+    {"source": "brown", "filter": "bandpass", "cutoff": 260, "q": 0.8, "gain": -5}]}
 
 
 def hull(builder):

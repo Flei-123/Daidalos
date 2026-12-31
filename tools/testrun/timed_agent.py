@@ -17,8 +17,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import test_agent  # noqa: E402
 
 FIRST = "build_scene"       # makes the project other steps use, so every part needs it
-STEPS = (FIRST, "play", "render_effects", "failures", "ship", "saves_of_two_games", "textures", "asset_library",
-         "command_line_and_mcp")
+STEPS = (FIRST, "play", "render_effects", "failures", "ship", "foreign_shaders", "saves_of_two_games", "textures",
+         "asset_library", "command_line_and_mcp")
 SHORTEST = 5.0      # seconds; shorter steps would only bury the long ones
 
 

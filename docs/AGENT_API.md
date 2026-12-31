@@ -527,7 +527,7 @@ Adds a list of nodes and saves the scene once: for more than a handful. All of t
 
 ## scene.check
 
-Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall (docs/SCENE_CHECK.md).
+Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall, stretched pictures (docs/SCENE_CHECK.md).
 
 - `project` (string): project directory (default: the running one, DAI_PROJECT)
 - `scene` (string): scene relative to the project
