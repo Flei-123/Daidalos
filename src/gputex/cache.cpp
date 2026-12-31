@@ -19,35 +19,38 @@ namespace {
 
 namespace fs = std::filesystem;
 
-/* Beyond the limit the files unused for longest go, down to the target. One game
- * may need 2 GB: a target below that makes it start over each time it is played. */
-const uint64_t SIZE_LIMIT = 8192ull << 20, SIZE_TARGET = 6144ull << 20;
+/* Beyond the limit the files unused for longest go, down to the target. */
+const uint64_t SIZE_LIMIT = 2048ull << 20, SIZE_TARGET = 1024ull << 20;
+/* A game larger than the limit must not lose what it is drawing with: what was read or written
+ * since this program started stays (cache_load touches what it reads), and so does what was used
+ * in the days before, such as the scenes of that game not yet visited this time. */
+const auto IN_USE = std::chrono::hours(24 * 7);
 
 fs::path file_of(const std::string &key) { return fs::path(cache_dir()) / (key + ".ktx2"); }
 
-/* Last use is the file's time: cache_load touches what it reads. */
-void trim() {
+} // namespace
+
+void cache_trim(const std::string &dir, uint64_t limit, uint64_t target) {
     struct Entry { fs::path path; fs::file_time_type used; uint64_t size; };
     std::vector<Entry> entries;
     std::error_code failed;
     uint64_t total = 0;
-    for (fs::directory_iterator it(cache_dir(), failed), end; !failed && it != end; it.increment(failed)) {
+    for (fs::directory_iterator it(fs::u8path(dir), failed), end; !failed && it != end; it.increment(failed)) {
         std::error_code gone;
         const Entry e = { it->path(), it->last_write_time(gone), it->file_size(gone) };
         if (gone || e.path.extension() != ".ktx2") continue;
         entries.push_back(e);
         total += e.size;
     }
-    if (total <= SIZE_LIMIT) return;
+    if (total <= limit) return;
     std::sort(entries.begin(), entries.end(), [](const Entry &a, const Entry &b) { return a.used < b.used; });
+    const fs::file_time_type in_use = fs::file_time_type::clock::now() - IN_USE;
     for (const Entry &e : entries) {
-        if (total <= SIZE_TARGET) return;
+        if (total <= target || e.used >= in_use) return;    // oldest first: the rest is newer still
         fs::remove(e.path, failed);
         total -= e.size;
     }
 }
-
-} // namespace
 
 std::string cache_dir() {
     const std::string chosen = daicache::env("DAI_TEXTURE_CACHE");
@@ -94,18 +97,9 @@ void cache_store(const std::string &key, const TextureData &texture) {
     std::error_code failed;
     fs::create_directories(dir, failed);
     static std::once_flag trimmed;
-    std::call_once(trimmed, trim);
-    /* Written beside its name and moved there, so that two programs starting at
-     * once never read half a file. */
-    const fs::path path = file_of(key);
-    fs::path draft = path;
-    draft += "." + std::to_string(std::chrono::system_clock::now().time_since_epoch().count()) + ".part";
+    std::call_once(trimmed, cache_trim, dir, SIZE_LIMIT, SIZE_TARGET);
     const std::vector<uint8_t> file = write_ktx2(texture);
-    FILE *f = daifile::open(draft.u8string().c_str(), "wb");
-    if (!f) return;
-    const bool written = std::fwrite(file.data(), 1, file.size(), f) == file.size();
-    if (std::fclose(f) == 0 && written) fs::rename(draft, path, failed);
-    if (!written || failed) fs::remove(draft, failed);
+    daifile::replace(file_of(key).u8string(), file.data(), file.size());
 }
 
 } // namespace gputex

@@ -36,6 +36,11 @@ typedef struct dai_vehicle_desc {
     float          suspension_frequency;   /* Hz, 0 -> 1.6                      */
     float          suspension_damping;     /* 1 = critical, 0 -> 0.6            */
     float          anti_roll;              /* N/m across each axle, 0 = none    */
+    float          tire_grip;              /* a tyre holds up to this times its load on
+                                              grip 1 (dry asphalt), 0 -> 1.3    */
+    float          tire_slide;             /* and pushes with this while it slides, 0 -> 0.9 */
+    int            anti_lock;              /* the brake never locks a wheel that has grip */
+    int            traction;               /* the engine never spins one                  */
 } dai_vehicle_desc;
 
 /* Held until the next call. */
@@ -60,6 +65,10 @@ typedef struct dai_wheel_state {
     dai_quat rotation;     /* chassis, steering and rolling, world              */
     float    load;         /* N                                                 */
     float    slip;         /* m/s between tyre and ground along the wheel       */
+    float    side_slip;    /* m/s the tyre moves sideways, positive to its right */
+    float    radius;       /* m                                                 */
+    float    travel;       /* m the spring is pressed in from hanging free      */
+    dai_body ground;       /* what it stands on; DAI_INVALID_BODY in the air and on the land */
 } dai_wheel_state;
 
 /* The chassis must be a dynamic body. Destroying it destroys the vehicle. */

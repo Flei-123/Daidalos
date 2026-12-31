@@ -21,8 +21,11 @@ std::vector<dairide::Body> solid_bodies() {
 void ride_step() {
     State &g = state();
     dairide::begin_tick(g.run.ride);
-    dairide::hold_floors(g.run.ride, g.world, solid_bodies());
+    const std::vector<dairide::Body> bodies = solid_bodies();
+    dairide::hold_floors(g.run.ride, g.world, bodies);
+    dairide::before_step(g.run.ride, g.world, bodies);
     dai_step(g.world);
+    dairide::after_step(g.run.ride, g.world, bodies);
     dairide::release_floors(g.run.ride, g.world, (float)tick_seconds());
     dai_doc_sync_move_parts(g.sync);
 }
@@ -44,6 +47,13 @@ dai_vec3 ride_momentum(dai_node n) {
 bool ride_standing(dai_node n) {
     const auto it = state().run.ride.riders.find(n);
     return it != state().run.ride.riders.end() && it->second.standing;
+}
+
+bool ride_moved(dai_node n, dai_vec3 *out) {
+    const auto it = state().run.ride.riders.find(n);
+    if (it == state().run.ride.riders.end() || !it->second.figure) return false;
+    *out = it->second.moved;
+    return true;
 }
 
 float ride_take_turn(dai_node n) {

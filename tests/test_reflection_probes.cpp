@@ -11,6 +11,7 @@
 //   [6] a changed list keeps the pictures of the boxes that stayed
 //   [7] taking the probes away gives the first picture again, to the byte
 //   [8] the same pictures when they are drawn into the corner of a larger frame
+//   [10] taking a box keeps the host's sample count
 
 #include "dai_reflection_probes.h"
 
@@ -71,8 +72,9 @@ struct Room {
         return dai_render_material_create(r, &d);
     }
 
-    bool open() {
+    bool open(int msaa = 0) {
         dai_render_desc desc = {};
+        desc.msaa = msaa;
         desc.width = WIDTH;
         desc.height = HEIGHT;
         desc.validation = std::getenv("DAI_VALIDATION") ? 1 : 0;
@@ -177,9 +179,39 @@ void test_boxes(Room &room, const Picture &before) {
     check_look("small box in the large one", both, VIOLET);
 }
 
-dai_result update(Room &room, const std::vector<dai_reflection_probe> &probes) {
+dai_result begin_update(Room &room, const std::vector<dai_reflection_probe> &probes) {
     return dai_render_reflection_probes_update(room.r, probes.data(), (uint32_t)probes.size(), room.walls.data(),
                                                (uint32_t)room.walls.size());
+}
+
+// Draws what is left, and says how many steps that took.
+int finish_update(Room &room) {
+    int steps = 0;
+    for (; dai_render_reflection_probes_pending(room.r) && steps < 100; ++steps)
+        CHECK(dai_render_reflection_probes_step(room.r, room.walls.data(), (uint32_t)room.walls.size()) == DAI_OK,
+              "step: %s", dai_render_last_error(room.r));
+    return steps;
+}
+
+dai_result update(Room &room, const std::vector<dai_reflection_probe> &probes) {
+    const dai_result result = begin_update(room, probes);
+    finish_update(room);
+    return result;
+}
+
+// A new box must not cost one picture: a face per step, the old pictures shown meanwhile.
+void test_spread(Room &room) {
+    std::printf("[9] spread over steps\n");
+    const dai_reflection_probe other{ { 2, 0, 2 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
+    const dai_quat right = turn(0, 1, 0, QUARTER / 2);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    CHECK(begin_update(room, { WHOLE_ROOM, other }) == DAI_OK, "added: %s", dai_render_last_error(room.r));
+    CHECK(dai_render_reflection_probes_pending(room.r), "a new box was taken at once");
+    check_look("while pending", room.middle(MIDDLE, right, room.smooth), RED);
+    const int steps = finish_update(room);
+    CHECK(steps == 6, "a new box took %d steps", steps);
+    CHECK(begin_update(room, { WHOLE_ROOM }) == DAI_OK, "removed: %s", dai_render_last_error(room.r));
+    CHECK(!dai_render_reflection_probes_pending(room.r), "a kept box was taken again");
 }
 
 // Boxes that come and go: what stays put keeps its picture, what is new is taken.
@@ -214,6 +246,27 @@ void test_in_a_corner(Room &room) {
 
 }  // namespace
 
+// Faces drawn with another sample count than the host's would rebuild all targets for
+// each face and build every pipeline a second time.
+void test_same_samples() {
+    std::printf("[10] the host's sample count\n");
+    Room room;
+    if (!room.open(4)) { CHECK(false, "no renderer"); return; }
+    dai_effects fx{};
+    fx.enabled = 1;
+    fx.antialias = DAI_ANTIALIAS_TAA;       // draws one sample per pixel whatever `msaa` says
+    dai_render_effects(room.r, &fx);
+    room.middle(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth);
+    CHECK(room.take({ WHOLE_ROOM }) == DAI_OK, "probe: %s", dai_render_last_error(room.r));
+    // without the averaging the host needs its 4 samples, which nothing may have used yet
+    fx.antialias = DAI_ANTIALIAS_OFF;
+    dai_render_effects(room.r, &fx);
+    const double built = dai_render_pipeline_ms(room.r);
+    room.middle(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth);
+    CHECK(dai_render_pipeline_ms(room.r) > built, "the faces were drawn with 4 samples");
+    dai_render_destroy(room.r);
+}
+
 int main() {
     Room room;
     if (!room.open()) return 1;
@@ -224,11 +277,13 @@ int main() {
     test_roughness(room);
     test_boxes(room, before);
     test_update(room);
+    test_spread(room);
     std::printf("[7] without\n");
     CHECK(dai_render_reflection_probes(room.r, nullptr, 0, nullptr, 0) == DAI_OK, "could not be removed");
     CHECK(room.draw(MIDDLE, turn(0, 1, 0, 0.3f), room.smooth) == before, "the first picture did not come back");
     test_in_a_corner(room);
     dai_render_destroy(room.r);
+    test_same_samples();
     std::printf("reflection probes: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

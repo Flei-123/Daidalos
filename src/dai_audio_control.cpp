@@ -38,14 +38,6 @@ uint32_t dai_audio_play_sound(dai_audio_backend *b, const dai_audio_event *ev,
 #endif
 }
 
-void dai_audio_hold(dai_audio_backend *b, int on) {
-#ifndef DAI_NO_AUDIO
-    if (LIVE(b)) aul_hold_sounds(b->sys, on);
-#else
-    (void)b; (void)on;
-#endif
-}
-
 int dai_audio_playing(dai_audio_backend *b, uint32_t instance) {
 #ifndef DAI_NO_AUDIO
     return LIVE(b) ? aul_is_playing(b->sys, instance) : 0;
@@ -83,6 +75,14 @@ void dai_audio_occlusion(dai_audio_backend *b, uint32_t instance, float amount) 
     if (LIVE(b)) aul_set_occlusion(b->sys, instance, amount);
 #else
     (void)b; (void)instance; (void)amount;
+#endif
+}
+
+void dai_audio_pause_voices(dai_audio_backend *b, int paused, const char *except_bus) {
+#ifndef DAI_NO_AUDIO
+    if (LIVE(b)) aul_pause_voices(b->sys, paused, except_bus);
+#else
+    (void)b; (void)paused; (void)except_bus;
 #endif
 }
 

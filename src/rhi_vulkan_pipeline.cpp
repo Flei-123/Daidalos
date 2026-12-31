@@ -1,9 +1,8 @@
 #include "rhi_vulkan_pipeline.hpp"
 
-#include "dai_parallel.hpp"
-
 #include <algorithm>
-#include <atomic>
+#include <chrono>
+
 #include <string>
 
 namespace {
@@ -84,12 +83,27 @@ VkResult create(dai_renderer *r, const PipelineSpec &s, const VkPipelineShaderSt
     gp.pVertexInputState = &vi; gp.pInputAssemblyState = &ia; gp.pViewportState = &vps;
     gp.pRasterizationState = &rs; gp.pMultisampleState = &ms; gp.pDepthStencilState = &ds;
     gp.pColorBlendState = &cb; gp.pDynamicState = &dys; gp.layout = s.layout;
-    return vkCreateGraphicsPipelines(r->dev, VK_NULL_HANDLE, 1, &gp, nullptr, out);
+    return vkCreateGraphicsPipelines(r->dev, r->pipeline_cache, 1, &gp, nullptr, out);
 }
 
 } // namespace
 
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) {
+    if (r->pipeline_queue) {
+        *out = VK_NULL_HANDLE;
+        PipelineJob job{ s, {}, {}, out };
+        if (s.bind_count) job.binds.assign(s.binds, s.binds + s.bind_count);
+        if (s.attr_count) job.attrs.assign(s.attrs, s.attrs + s.attr_count);
+        r->pipeline_queue->push_back(std::move(job));
+        return true;
+    }
+    const auto start = std::chrono::high_resolution_clock::now();
+    const bool built = vk_build_pipeline_now(r, s, out);
+    r->pipeline_ms += std::chrono::duration<double, std::milli>(std::chrono::high_resolution_clock::now() - start).count();
+    return built;
+}
+
+bool vk_build_pipeline_now(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) {
     bool ok = true;
     VkShaderModule vs = load_module(r, s.vert, &ok);
     VkShaderModule fs = s.frag ? load_module(r, fragment_shader(r, s).c_str(), &ok) : VK_NULL_HANDLE;
@@ -111,54 +125,20 @@ bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &s, VkPipeline *out) 
     return ok;
 }
 
-bool vk_build_pipelines(dai_renderer *r, const std::vector<PipelineSpec> &specs, VkPipeline *out) {
-    std::atomic<bool> ok{ true };
-    daipar::for_rows((int)specs.size(), [&](int i) { if (!vk_build_pipeline(r, specs[(size_t)i], &out[i])) ok = false; }, 1);
-    return ok;
-}
-
-namespace {
-
-bool shaders_there(dai_renderer *r, const PipelineSpec &s) {
-    bool ok = true;
-    for (const std::string &name : { std::string(s.vert), s.frag ? fragment_shader(r, s) : std::string() })
-        if (!name.empty()) vkDestroyShaderModule(r->dev, load_module(r, name.c_str(), &ok), nullptr);
-    return ok;
-}
-
-uint32_t key_of(const dai_renderer *r, uint32_t pass) { return pass | (uint32_t)r->samples << SCENE_PASS_BIT_COUNT; }
-
-PipelineSpec variant_spec(const dai_renderer *r, const ScenePipeline &pipe, uint32_t pass) {
-    PipelineSpec spec = pipe.spec;
+static VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t pass) {
+    const uint32_t key = pass | (uint32_t)r->samples << SCENE_PASS_BIT_COUNT;
+    const auto found = pipe->variants.find(key);
+    // queued ones are null until the workers are done: do not queue them twice
+    if (found != pipe->variants.end() && (found->second || r->pipeline_queue)) return found->second;
+    PipelineSpec spec = pipe->spec;
     spec.pass |= pass;
     spec.depth_write |= (pass & spec.depth_write_with) != 0;
     if (!spec.resolved) spec.samples = r->samples;
-    return spec;
+    VkPipeline &slot = pipe->variants[key];
+    return vk_build_pipeline(r, spec, &slot) ? slot : VK_NULL_HANDLE;
 }
 
-void note(dai_renderer *r, ScenePipeline *pipe, uint32_t key, const PipelineSpec &spec) {
-    std::vector<WantedPipeline> &wanted = r->wanted_pipelines;
-    const auto same = [&](const WantedPipeline &w) { return w.pipe == pipe && w.key == key; };
-    if (std::none_of(wanted.begin(), wanted.end(), same)) wanted.push_back({ pipe, key, spec });
-}
-
-// Null when it could not be built, or was only noted.
-VkPipeline scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t pass) {
-    const uint32_t key = key_of(r, pass);
-    const auto found = pipe->variants.find(key);
-    if (found != pipe->variants.end()) return found->second;
-    const PipelineSpec spec = variant_spec(r, *pipe, pass);
-    if (r->pipelines_noted) {
-        note(r, pipe, key, spec);
-        return VK_NULL_HANDLE;
-    }
-    VkPipeline made = VK_NULL_HANDLE;
-    if (vk_build_pipeline(r, spec, &made)) return pipe->variants[key] = made;
-    r->pipeline_missing = true;
-    return VK_NULL_HANDLE;
-}
-
-} // namespace
+void vk_request_scene_variant(dai_renderer *r, ScenePipeline *pipe, uint32_t pass) { scene_variant(r, pipe, pass); }
 
 ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads) {
     ScenePipeline *pipe = new ScenePipeline();
@@ -168,13 +148,14 @@ ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spe
     if (spec.attr_count) pipe->attrs.assign(spec.attrs, spec.attrs + spec.attr_count);
     pipe->spec.binds = pipe->binds.data();
     pipe->spec.attrs = pipe->attrs.data();
-    if (!shaders_there(r, spec)) vk_destroy_scene_pipeline(r, &pipe);
+    if (!r->pipeline_queue && !scene_variant(r, pipe, 0)) vk_destroy_scene_pipeline(r, &pipe);
+    if (pipe) r->scene_pipelines.push_back(pipe);
     return pipe;
 }
 
 bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe, uint32_t more) {
     const VkPipeline made = scene_variant(r, pipe, (r->scene_pass | more) & pipe->reads);
-    if (!made) return false;
+    if (!made) { r->pipeline_missing = true; return false; }
     vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, made);
     return true;
 }
@@ -182,19 +163,9 @@ bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe, uint32_t more)
 void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe) {
     if (!*pipe) return;
     for (const auto &variant : (*pipe)->variants) vkDestroyPipeline(r->dev, variant.second, nullptr);
+    r->scene_pipelines.erase(std::remove(r->scene_pipelines.begin(), r->scene_pipelines.end(), *pipe), r->scene_pipelines.end());
     delete *pipe;
     *pipe = nullptr;
 }
 
-uint32_t vk_build_noted_pipelines(dai_renderer *r) {
-    std::vector<WantedPipeline> wanted;
-    std::swap(wanted, r->wanted_pipelines);
-    std::vector<PipelineSpec> specs;
-    for (const WantedPipeline &w : wanted) specs.push_back(w.spec);
-    std::vector<VkPipeline> made(wanted.size(), VK_NULL_HANDLE);
-    // one that fails is tried again by the frame that needs it, which says so
-    vk_build_pipelines(r, specs, made.data());
-    for (size_t i = 0; i < wanted.size(); ++i)
-        if (made[i]) wanted[i].pipe->variants[wanted[i].key] = made[i];
-    return (uint32_t)wanted.size();
-}
+double dai_render_pipeline_ms(const dai_renderer *r) { return r ? r->pipeline_ms : 0; }

@@ -8,6 +8,8 @@
 //   5. output: tone map, lines, UI (rhi_vulkan_output.cpp)
 //   6. optional post chain
 //
+// While the world stands still, 5 and 6 alone make the next one (rhi_vulkan_kept.cpp).
+//
 // The call returns once the GPU has the work, not when it is done
 // (rhi_vulkan_frames.hpp). Reading the picture back waits for it.
 
@@ -16,6 +18,7 @@
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_gather.hpp"
 #include "rhi_vulkan_glass.hpp"
+#include "rhi_vulkan_kept.hpp"
 #include "rhi_vulkan_lamp_grid.hpp"
 #include "rhi_vulkan_motion.hpp"
 #include "rhi_vulkan_particles.hpp"
@@ -184,6 +187,7 @@ void record_developing(dai_renderer *r, const Image &scene, bool gathered) {
     vk_effects_finish(r);
     const SourceState state = !smoothed ? SourceState::Linear
                             : r->scene_effects->averaged ? SourceState::Averaged : SourceState::ToneMapped;
+    vk_kept_choose(r, lit, smoothed, state);
     vk_output_record(r, smoothed ? LitPicture{ smoothed->view } : lit, state);
     vk_timing_mark(r, "output");
 }
@@ -199,19 +203,6 @@ bool record_picture(dai_renderer *r, const MovingThings &moving) {
     if (scene) record_developing(r, *scene, gathered);
     else vk_effects_finish(r);
     return scene != nullptr;
-}
-
-// The look, if there is one, comes after the UI. Whatever image the frame ends
-// in waits to be copied or shown: vk_present_image().
-void record_finish(dai_renderer *r) {
-    if (vk_post_record(r) != r->color_rt.image) {
-        vk_timing_mark(r, "post");
-        return;
-    }
-    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
-               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
 uint32_t triangles_of(const dai_renderer *r, const std::vector<DrawRange> &ranges) {
@@ -236,6 +227,19 @@ static void upload_lamps(dai_renderer *r, const GpuBuffer &to) {
     vk_lamp_grid_fill(r->lights.data(), r->light_count, &grid);
     vk_upload(r, to, 0, &grid, sizeof(grid));
     vk_upload(r, to, sizeof(grid), r->lights.data(), r->light_count * sizeof(GpuLight));
+}
+
+// The look, if there is one, comes after the UI. Whatever image the frame ends
+// in waits to be copied or shown: vk_present_image().
+void vk_finish_record(dai_renderer *r) {
+    if (vk_post_record(r) != r->color_rt.image) {
+        vk_timing_mark(r, "post");
+        return;
+    }
+    vk_barrier(r->cmd, r->color_rt.image, VK_IMAGE_ASPECT_COLOR_BIT,
+               VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
 bool vk_picture_aside(const dai_renderer *r) { return r->side_view || vk_reflection_probes_capturing(r); }
@@ -285,6 +289,12 @@ bool vk_set_view_rect(dai_renderer *r, int view) {
     return true;
 }
 
+uint32_t vk_state_pass_bits(const dai_renderer *r) {
+    return SCENE_STABLE | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
+         | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
+         | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0);
+}
+
 static dai_result no_memory(dai_renderer *r, const char *for_what) {
     std::snprintf(r->err, sizeof(r->err), "no memory for %s", for_what);
     return DAI_ERR_OUT_OF_MEMORY;
@@ -312,17 +322,12 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_lamp_shadow_fit(r, camera, &shadow);
     vk_rain_cover_fit(r, &shadow);
     vk_smoke_shadow_fit(r, &shadow);
-    r->scene_pass = (shadow.lamps ? SCENE_SPOT_SHADOWS : 0) | (vk_baked_light_active(r) ? SCENE_BAKED_LIGHT : 0)
-                  | (vk_reflection_probes_active(r) ? SCENE_REFLECTION_PROBES : 0)
-                  | ((r->wetness > 0.0f && shadow.rain) || r->storm.spot_count ? SCENE_WET : 0) | (vk_has_haze(r) ? SCENE_HAZE : 0)
-                  | (vk_area_lamps_active(r) ? SCENE_AREA_LAMPS : 0)
-                  | (vk_painted_sky_active(r) ? SCENE_PAINTED_SKY : 0) | (r->air_on ? SCENE_AIR : 0)
-                  | (vk_ground_detailed(r) ? SCENE_DETAILED_GROUND : 0)
-                  | (shadow.smoke ? SCENE_SMOKE_SHADOW : 0);
+    r->scene_pass = vk_state_pass_bits(r);
     const bool mirrors = !r->side_view && vk_rays_active(r);
     const bool rays_ready = !r->side_view && (mirrors || vk_bounce_active(r)) && vk_rays_prepare(r, inst, count);
     if (mirrors && rays_ready) r->scene_pass |= SCENE_RAYS;
-    r->scene_pass |= vk_bounce_prepare(r, rays_ready) | vk_decals_prepare(r);
+    r->scene_pass |= vk_bounce_prepare(r, rays_ready);
+    vk_decals_prepare(r);
     DrawList draws;
     if (!vk_build_draw_list(r, inst, count, shadow, looks_up, &draws)) return no_memory(r, "the list of what is drawn");
     if (!vk_terrain_prepare(r, camera, looks_up ? &looks_up->viewproj : nullptr) || !vk_upload_host_state(r)) return no_memory(r, "what the frame uploads");
@@ -351,7 +356,7 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     vk_timing_mark(r, "scene");
     bool developed = false;
     if (r->side_view) vk_side_view_record(r);
-    else if ((developed = record_picture(r, draws.moving))) record_finish(r);
+    else if ((developed = record_picture(r, draws.moving))) vk_finish_record(r);
     if (!vk_frame_submit(r)) return DAI_ERR_STATE;
 
     r->last_ms = std::chrono::duration<double, std::milli>(
@@ -368,25 +373,6 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
         return DAI_ERR_STATE;
     }
     return DAI_OK;
-}
-
-extern "C" void dai_render_make_ready(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
-    if (!r) return;
-    const int MOST_ROUNDS = 3;      // what is drawn brings up more now and then: glass once its picture exists
-    const auto second_view = r->view2_active;
-    bool lacked = false;
-    for (int round = 0; round < MOST_ROUNDS; ++round) {
-        r->pipelines_noted = true;
-        const dai_result drawn = dai_render_frame(r, inst, count);
-        r->pipelines_noted = false;
-        r->view2_active = second_view;
-        if (!vk_build_noted_pipelines(r) || drawn != DAI_OK) break;
-        lacked = true;
-    }
-    if (!lacked) return;
-    // or what was left out shows through the next pictures and is missing in their light
-    vk_antialias_cut(r);
-    vk_bounce_again(r);
 }
 
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {

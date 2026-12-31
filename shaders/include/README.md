@@ -16,6 +16,7 @@ their own; `build.sh` compiles every `shaders/*.vert|*.frag`.
 - `ray_query.glsl`, `ray_walk.glsl` - how `rays.glsl` finds what a ray meets: by the ray units of the
   card (`-DRAY_UNITS`, `*.units.spv`), or by walking the tree of boxes on any other
 - `tone_curve.glsl` - scene light to display colours and back, for `tonemap.frag` and `temporal.frag`
+- `depth.glsl` - reversed depth: the near and far value, where nothing was drawn
 - `history.glsl` - what the averaged picture remembers of the depth, for `fxaa.frag` and `temporal.frag`
 - `fog.glsl` - haze, ground fog and banks of mist, for `lighting.glsl`, the sky and the effects
 - `air_light.glsl` - what droplets throw towards the eye of sun and lamps, for `light_shafts.frag` and the water

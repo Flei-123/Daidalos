@@ -187,6 +187,17 @@ moods `calm happy tense dark scary epic lonely mystery`; `tempo` as in a film
 (the genre has one). `film.plan` picks sizes, angles, moves and light and cuts
 on the beat. The result is an ordinary film: change any line.
 
+### People who move
+
+- A clip with a travel speed (every library walk) follows the way the node has
+  gone: ease, curves and stops need nothing else. A stop ends in a closing step
+  into the model's `idle` clip. `anim_speed` or `anim_time` switch that off.
+  A shot that begins mid-walk needs `warmup=`, or he sets off in the first picture.
+- Footsteps are not a recording: each foot that lands is a touch
+  `touch_<ground>_step` (`dai touch.sounds`, the film needs `bank`).
+- `face.look` changes take time: the eyes are there in 0.1 s, the head turns in
+  0.4 to 0.7 s.
+
 ### Checks
 
 | Finding | |
@@ -197,6 +208,9 @@ on the beat. The result is an ordinary film: change any line.
 | `background`, `soft` | subject melts into what is behind, or out of focus |
 | `repeat`, `axis`, `exposure`, `beat` | between shots: same picture twice, line crossed, brightness jump, cut off the beat |
 | `speed`, `flicker`, `jerk` | too fast for the eye |
+| `slide` | a flat foot creeps more than 2 cm at over 10 cm/s: no `anim_speed`/`anim_time` on a walk, node turned the way it goes |
+| `treadmill` | the same while the node stands: walking on the spot |
+| `snap` | a head turns more than 240 degrees a second (10 a picture at 24), or the eyes more than 700 |
 | `title`, `sound`, `video` | unreadable title, wrong length, missing recording |
 
 Meant on purpose: in that shot, `allow <finding>: <why>`.

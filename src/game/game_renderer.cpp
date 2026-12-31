@@ -1,5 +1,6 @@
 // Renderer setup and one frame of the game view.
 #include "game_state.hpp"
+#include "still_picture.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -27,10 +28,28 @@ Camera shaken(const Camera &camera, float alpha) {
     return out;
 }
 
-void look_from(const Camera &camera) {
+bool look_from(const Camera &camera) {
     dai_renderer *r = state().renderer;
-    dai_render_camera(r, camera.eye, camera.look, camera_up(camera), camera.fov, camera.near_plane, camera.far_plane);
-    dai_render_lens_shift(r, 0, camera.shift);
+    return dai_render_camera(r, camera.eye, camera.look, camera_up(camera), camera.fov, camera.near_plane,
+                             camera.far_plane) == DAI_OK &&
+           dai_render_lens_shift(r, 0, camera.shift) == DAI_OK;
+}
+
+// A surface or figure that did not fit is missing or white in the picture: that is said.
+void report_shortage() {
+    State &g = state();
+    const char *why = "";
+    const uint32_t refusals = dai_render_refusals(g.renderer, &why);
+    if (refusals != g.refusals_seen) record_script_error("renderer", "asset", why);
+    g.refusals_seen = refusals;
+}
+
+// Logged once per distinct problem, not once per frame.
+void report_render_problem(bool ok) {
+    State &g = state();
+    const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
+    if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());
+    g.render_problem = problem;
 }
 
 }  // namespace
@@ -49,10 +68,13 @@ bool open_renderer(std::string *error) {
         return false;
     }
     log("gpu: %s", dai_render_device_name(g.renderer));
+    dai_render_loading_hook(g.renderer, [](void *) { loading_step(); }, nullptr);
+    if (g.options.on_renderer) g.options.on_renderer();
     dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     dai_render_clear_color(g.renderer, 0.05f, 0.06f, 0.08f);
     dai_render_sky(g.renderer, 1);
-    release_ui();           // textures of an earlier renderer are gone
+    g.refusals_seen = 0;
+    release_ui();           // one built without a renderer has no atlas
     return true;
 }
 
@@ -75,6 +97,7 @@ void dress_scene(float alpha) {
     if (!g.renderer) return;
     auto mark = std::chrono::high_resolution_clock::now();
     apply_models();
+    report_shortage();
     g.times.materials += since_ms(&mark);
     apply_lights(alpha);
     dress_screens();
@@ -94,6 +117,7 @@ void pass_over(const Camera &camera, float alpha) {
 bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
+    if (with_hud && !still && draw_over_still(camera)) return true;
     alpha = shown_part(alpha);
     dress_scene(alpha);
     auto mark = std::chrono::high_resolution_clock::now();
@@ -103,28 +127,31 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     apply_scatters();
     g.times.lights += since_ms(&mark);
     const Camera from = shaken(camera, alpha);
-    look_from(from);
+    // Nothing is drawn: particles and screens would be laid out around the same camera.
+    if (!look_from(from)) {
+        report_render_problem(false);
+        return false;
+    }
     const uint32_t n = things_to_draw(alpha);
     apply_decals(g.lights.decals, alpha);
     apply_effects();
     show_motion(n, alpha);
     apply_postfx();
-    apply_reflections();        // draws the scene as it is set up by now
+    if (g.warm_due) warm_pipelines();
+    g.times.render += since_ms(&mark);
+    if (!g.inspecting) apply_reflections(still);   // draws the scene as it is set up by now
+    g.times.reflections += since_ms(&mark);
     refresh_screens(from, alpha, n, still);
     draw_particles(from, alpha);
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
     dai_render_hold_light(g.renderer, g.run.paused);
-    const bool first = g.first_picture && g.options.prepare_ahead;
-    g.first_picture = false;
-    if (first) dai_render_make_ready(g.renderer, g.instances.data(), n);
+    if (g.inspecting) light_for_inspection(from);      // last: it overrides what was applied
     const auto draw = still ? dai_render_still : dai_render_frame;
-    const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
-    if (first) prepare_other_scenes();      // not sooner: it would slow down what is waited for
     g.times.render += since_ms(&mark);
-    const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
-    if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());
-    g.render_problem = problem;
+    const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
+    g.times.draw += since_ms(&mark);
+    report_render_problem(ok);
     return ok;
 }
 

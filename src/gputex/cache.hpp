@@ -5,6 +5,7 @@
 
 #include "texture_data.hpp"
 
+#include <cstdint>
 #include <string>
 
 namespace gputex {
@@ -12,6 +13,10 @@ namespace gputex {
 /* DAI_TEXTURE_CACHE names the folder, or is "off". Otherwise the user's cache
  * folder; empty when there is none. */
 std::string cache_dir();
+
+/* Removes what was unused longest until the folder is down to `target` bytes, if it holds more
+ * than `limit`. Never what was used in the last week. cache_store does this once per run. */
+void cache_trim(const std::string &dir, uint64_t limit, uint64_t target);
 
 /* Identifies a result: the source bytes, what they are for, how it is made. */
 std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose);

@@ -1,4 +1,4 @@
-// body.drive() and body.vehicleState() for behaviours, the same in the game and
+// body.drive(), body.vehicleState() and body.wheelState() for behaviours, the same in the game and
 // in the editor. The including file says where its document sync is:
 //
 //     #define DAI_VEHICLE_SYNC daigame::doc_sync()
@@ -36,6 +36,18 @@ int sp_vehicle_state(double node, double *out, void *) {
     out[0] = state.speed;
     out[1] = state.engine_rpm;
     out[2] = state.gear;
+    return 1;
+}
+
+// out: see dai_script_play_host
+int sp_wheel_state(double node, int index, double *out, void *) {
+    dai_wheel_state wheel{};
+    dai_world *world = vehicle_world();
+    if (!world || index < 0 || dai_vehicle_get_wheel(world, vehicle_of(node), (uint32_t)index, &wheel) != DAI_OK) return 0;
+    const dai_node ground = wheel.ground != DAI_INVALID_BODY ? dai_doc_sync_node_of_body(DAI_VEHICLE_SYNC, wheel.ground) : 0;
+    const double values[DAI_WHEEL_VALUES] = { (double)wheel.contact, (double)wheel.sliding, wheel.load, wheel.slip, wheel.side_slip,
+                                             wheel.travel, wheel.position.x, wheel.position.y, wheel.position.z, (double)ground };
+    for (int i = 0; i < DAI_WHEEL_VALUES; ++i) out[i] = values[i];
     return 1;
 }
 

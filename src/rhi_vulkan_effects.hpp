@@ -65,6 +65,8 @@ struct dai_scene_effects {
 // Fills r->active. False when something could not be created; the effects
 // are then switched off and the frame is drawn without them.
 bool vk_effects_prepare(dai_renderer *r);
+// The pipelines even while nothing needs them yet: steam or a dive would build them in play.
+bool vk_effects_ensure(dai_renderer *r);
 void vk_effects_free_targets(dai_renderer *r);   // before every resize
 void vk_effects_destroy(dai_renderer *r);
 

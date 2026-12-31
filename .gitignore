@@ -29,6 +29,9 @@ __pycache__/
 # built by examples/graphics_target/build.py
 examples/graphics_target/project/
 
+# built by examples/museum_night/build.py
+examples/museum_night/project/
+
 # built by examples/{valley,lake,fire_hut,storm_sea}/build.py
 examples/valley/project/
 examples/lake/project/
@@ -36,8 +39,8 @@ examples/fire_hut/project/
 examples/storm_sea/project/
 dist/
 
-# built by examples/night_watch/build.py
-examples/night_watch/project/
+# built by examples/museum_night/build.py
+examples/museum_night/project/
 
 # built by examples/whistle_peak/build.py
 examples/whistle_peak/project/
@@ -50,3 +53,6 @@ examples/pump_room/project/
 
 # built by examples/night_shift/build.py
 examples/night_shift/project/
+
+# built by examples/proving_ground/build.py
+examples/proving_ground/project/

@@ -4,20 +4,46 @@
 #include "rhi_vulkan.hpp"
 
 #include <algorithm>
+#include <cstdio>
+
+namespace {
+
+bool finite(dai_vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+
+// The one gate every view passes: a NaN or infinite camera reaches the shaders
+// as rays that never end and keeps the card busy for minutes. The last good
+// camera stays in place.
+dai_result refuse_view(dai_renderer *r) {
+    std::snprintf(r->err, sizeof(r->err),
+                  "camera rejected: its values must be finite, 0 < fov < 180 and znear < zfar");
+    return DAI_ERR_INVALID_ARG;
+}
+
+bool usable_view(dai_vec3 eye, dai_vec3 target, dai_vec3 up, float fov_deg) {
+    return finite(eye) && finite(target) && finite(up) && fov_deg > 0.0f && fov_deg < 180.0f;
+}
+
+} // namespace
 
 extern "C" {
 
-void dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
-                       float fov_deg, float znear, float zfar) {
-    if (!r) return;
+dai_result dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+                             float fov_deg, float znear, float zfar) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    if (!usable_view(eye, target, up, fov_deg) || !std::isfinite(znear) || !std::isfinite(zfar) || !(znear < zfar))
+        return refuse_view(r);
     r->eye[0]=eye.x; r->eye[1]=eye.y; r->eye[2]=eye.z;
     r->target[0]=target.x; r->target[1]=target.y; r->target[2]=target.z;
     r->up[0]=up.x; r->up[1]=up.y; r->up[2]=up.z;
     r->fov = fov_deg; r->znear = znear; r->zfar = zfar;
+    return DAI_OK;
 }
 
-void dai_render_lens_shift(dai_renderer *r, float right, float up) {
-    if (r) { r->lens_shift[0] = right; r->lens_shift[1] = up; }
+dai_result dai_render_lens_shift(dai_renderer *r, float right, float up) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    if (!std::isfinite(right) || !std::isfinite(up)) return refuse_view(r);
+    r->lens_shift[0] = right; r->lens_shift[1] = up;
+    return DAI_OK;
 }
 
 void dai_render_light(dai_renderer *r, dai_vec3 d) {
@@ -170,21 +196,29 @@ void dai_render_ground_fog(dai_renderer *r, float density, float height) {
 void dai_render_shadow_extent(dai_renderer *r, float radius) { if (r && radius > 0.1f) r->shadow_radius = radius; }
 void dai_render_exposure(dai_renderer *r, float e) { if (r && e > 0.0f) r->exposure = e; }
 
-void dai_render_ortho(dai_renderer *r, float half_height) {
-    if (r) r->ortho_size = half_height > 0.0f ? half_height : 0.0f;
+dai_result dai_render_ortho(dai_renderer *r, float half_height) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    if (!std::isfinite(half_height)) return refuse_view(r);
+    r->ortho_size = half_height > 0.0f ? half_height : 0.0f;
+    return DAI_OK;
 }
 
-void dai_render_ortho2(dai_renderer *r, float half_height) {
-    if (r) r->view2_ortho = half_height > 0.0f ? half_height : 0.0f;
+dai_result dai_render_ortho2(dai_renderer *r, float half_height) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    if (!std::isfinite(half_height)) return refuse_view(r);
+    r->view2_ortho = half_height > 0.0f ? half_height : 0.0f;
+    return DAI_OK;
 }
 
-void dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
-                        float fov_deg) {
-    if (!r) return;
+dai_result dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+                              float fov_deg) {
+    if (!r) return DAI_ERR_INVALID_ARG;
+    if (!usable_view(eye, target, up, fov_deg)) return refuse_view(r);
     r->view2_eye[0]=eye.x; r->view2_eye[1]=eye.y; r->view2_eye[2]=eye.z;
     r->view2_target[0]=target.x; r->view2_target[1]=target.y; r->view2_target[2]=target.z;
     r->view2_up[0]=up.x; r->view2_up[1]=up.y; r->view2_up[2]=up.z;
     r->view2_fov = fov_deg;
+    return DAI_OK;
 }
 
 void dai_render_world_clip2(dai_renderer *r, float x, float y, float w, float h) {

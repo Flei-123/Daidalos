@@ -89,7 +89,7 @@ void record_layer(dai_renderer *r, const ShadowMaps &maps, uint32_t layer, const
     VkRenderingAttachmentInfo da{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     da.imageView = maps.layer[layer]; da.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
     da.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; da.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    da.clearValue.depthStencil = { 1.0f, 0 };
+    da.clearValue.depthStencil = { DAI_DEPTH_CLEAR, 0 };
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { maps.size, maps.size } };
     ri.layerCount = 1; ri.pDepthAttachment = &da;
@@ -150,7 +150,7 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
         // only here: many small moves have to add up to one that shows
         maps->last_viewproj[i] = setup.viewproj[view];
         maps->drawn[i] = std::move(now);
-        maps->filled[i] = !r->pipelines_noted;      // or a caster that was left out then stays without its shadow
+        maps->filled[i] = true;
         ++drawn;
         record_layer(r, *maps, i, draws, view);
     }

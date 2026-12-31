@@ -27,6 +27,7 @@
 #include <cstring>
 #include <ctime>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifdef _WIN32
@@ -225,14 +226,27 @@ void keep_mouse(dai_window *win, bool *was_open) {
     if (buttons) dai_window_mouse_capture(win, 1);
 }
 
-// The picture is as large as the window.
-void fit_picture(dai_window *win) {
-    dai_renderer *r = daigame::renderer();
-    uint32_t width = dai_render_width(r), height = dai_render_height(r);
-    dai_window_size(win, &width, &height);
-    if (width && height && (width != dai_render_width(r) || height != dai_render_height(r)))
-        dai_render_resize(r, width, height);
+dai_window *loading_window = nullptr;       // the hook below has no room for a pointer
+
+// Drawn without a window too: a headless run then measures the same load (docs/STREAMING.md).
+void show_loading(float share, float seconds) {
+    if (loading_window) dai_window_poll(loading_window);
+    dai_render_loading_picture(daigame::renderer(), share, seconds);
+    if (loading_window) dai_window_present(loading_window);
 }
+
+// Opened as soon as there is a renderer, so that the load is seen. Null if it cannot be.
+void open_window() {
+    const dai_boot_config &boot = daigame::boot();
+    char err[512] = { 0 };
+    loading_window = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height,
+                                     err, sizeof(err));
+    if (!loading_window) log("window failed: %s", err);
+    else if (boot.fullscreen) dai_window_fullscreen(loading_window, 1);
+}
+
+// The still picture behind a menu would come a thousand times a second and heat the card for nothing.
+constexpr std::chrono::microseconds MENU_FRAME(1000000 / 120);
 
 void run_window(dai_window *win) {
     dai_renderer *r = daigame::renderer();
@@ -243,6 +257,9 @@ void run_window(dai_window *win) {
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
+    // The first picture builds the pipelines behind the loading picture: its time is not game time.
+    daigame::render_frame(daigame::game_camera(), 1.0f, true);
+    dai_window_present(win);
     auto last = std::chrono::high_resolution_clock::now();
     while (dai_window_poll(win)) {
         const auto now = std::chrono::high_resolution_clock::now();
@@ -258,6 +275,7 @@ void run_window(dai_window *win) {
         daigame::render_frame(daigame::game_camera(), alpha, true);
         if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
+        if (daigame::shows_still()) std::this_thread::sleep_until(now + MENU_FRAME);
         if (profile)
             report_profile(&profiled, std::chrono::duration<double, std::milli>(
                                std::chrono::high_resolution_clock::now() - now).count(), &worst);
@@ -297,25 +315,21 @@ int run(const Arguments &args, const char *self) {
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
     options.prepare_ahead = !args.headless_frames;
+    options.on_loading = show_loading;
+    if (!args.headless_frames) options.on_renderer = open_window;
     options.open_audio_device = !args.headless_frames;
     // A player gets a new run every time; a headless check the same one. A save
     // carries its seed, so either can be loaded again.
     if (!args.headless_frames) options.seed = (uint32_t)std::time(nullptr);
 
-    // Null in --headless: a game running with nobody at the controls.
-    dai_window *win = nullptr;
-    if (!args.headless_frames) {
-        // Before the first scene loads: whoever sees nothing for seconds starts the game again.
-        options.renderer_ready = [&win] {
-            win = open_window();
-            if (win) show_loading(win, 0);
-            return win != nullptr;
-        };
-        options.loading = [&win](float share) { show_loading(win, share); };
-    }
     std::string error;
     if (!daigame::start(options, &error)) { log("%s", error.c_str()); return 1; }
-    if (win) daigame::attach_window(win);
+    dai_window *win = loading_window;
+    if (!args.headless_frames) {
+        if (!win) return 1;
+        // Null in --headless: a game running with nobody at the controls.
+        daigame::attach_window(win);
+    }
     daigame::begin_play();
     if (win) run_window(win);
     else run_headless(args);

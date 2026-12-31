@@ -46,7 +46,8 @@ out below the rim stays. A wrong name fails and suggests the right one.
 
 Everything else a recipe can do works on top (docs/MODELLING.md): `parts` on the bones
 (a belt, a tank, a tool), `fur` and `loft` with `on_surface` on the parts `body` or a
-garment, `materials` with the name of a part to put layers of dirt or rust over it, `clips`,
+garment, `materials` with the name of a material (`skin` for the body, else the part's name: `eyes`, `hair`,
+a garment) to put layers of dirt, rust or stone over it, `clips`,
 `like` another person and `without`. The bones: `hips`, `spine`, `chest`, `upper_chest`,
 `neck`, `head`, `jaw`, `eye_l`, `clavicle_l`, `shoulder_l`, `elbow_l`, `wrist_l`, `hand_l`,
 `index1_l`.., `thigh_l`, `knee_l`, `ankle_l`, `toe_l`, each with its twin `_r`.
@@ -78,7 +79,7 @@ A node that shows a person has these fields, for `scene.set`, scripts and film t
 | `face.jawOpen`, `face.viseme_aa`, ... | one of 67 channels: the 52 of ARKit and 15 mouths of speech. They add to the expression |
 | `face.life` | 1 = blinks every 2 to 6 seconds, breathes, the eyes wander; 0 = a doll |
 | `face.seed` | another rhythm; 0 = one of the node's own |
-| `face.look` | a node's name (of a person: its eyes) or `camera`: the eyes go there first, then the head follows |
+| `face.look` | a node's name (of a person: its eyes) or `camera`: a change takes time, the eyes go first (0.1 s), then the head follows (0.4 to 0.7 s) |
 | `face.attention` | 0..1, how far it turns there |
 
 Speech comes by itself: `say 1 3 by=Anna voice=voices/anna_1.wav Hello there` in a film
@@ -103,8 +104,9 @@ forehead, nose and lips; eyes need something bright to mirror.
 
 ## Limits
 - Adults only, always dressed.
-- Hair is made of flat cards that do not move by themselves.
-- Hems and skirts follow the legs, they do not swing.
+- Hair is made of flat cards. Hair below the ears and the hems of skirts and robes
+  swing on their own joint chains (docs/MOTION.md, "Secondary motion"); short hair
+  does not, and there is no real cloth.
 - A deep bend of the shoulder looks a little too full.
 - Copies in a swarm (docs/SWARM.md) keep the face they were built with.
 

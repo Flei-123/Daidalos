@@ -517,7 +517,7 @@ dai_boot_config dai_boot_config_default(void) {
     std::snprintf(c.scene, sizeof(c.scene), "scenes/main.daidalos");
     std::snprintf(c.title, sizeof(c.title), "Daidalos");
     c.width = 1280; c.height = 720;
-    c.fullscreen = 0;
+    c.fullscreen = 1;
     c.msaa = 4;
     c.tick_hz = 60;
     c.max_bodies = 4096;

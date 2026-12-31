@@ -39,24 +39,30 @@ class Far:
     def url(self, name):
         return self.address + "/" + urllib.parse.quote(name.replace(os.sep, "/"))
 
-    def fetch(self, name):
-        with web.open(self.url(name), timeout=60) as answer, open(name, "wb") as out:
-            shutil.copyfileobj(answer, out, CHUNK)
-
-    def send(self, name, patience):
+    def patiently(self, move, patience):
         """Tries again until `patience` seconds are over."""
         end, pause = time.time() + patience, FIRST_PAUSE_SECONDS
         while True:
             try:
-                with open(name, "rb") as data:
-                    size = {"Content-Length": str(os.path.getsize(name))}
-                    web.open(urllib.request.Request(self.url(name), data, size, method="PUT"), timeout=600).close()
-                return
+                return move()
             except OSError:
                 if time.time() + pause > end:
                     raise
                 time.sleep(pause)
                 pause = min(2 * pause, LONGEST_PAUSE_SECONDS)
+
+    def fetch(self, name):
+        def move():
+            with web.open(self.url(name), timeout=60) as answer, open(name, "wb") as out:
+                shutil.copyfileobj(answer, out, CHUNK)
+        self.patiently(move, PATIENT_SECONDS)
+
+    def send(self, name, patience):
+        def move():
+            with open(name, "rb") as data:
+                size = {"Content-Length": str(os.path.getsize(name))}
+                web.open(urllib.request.Request(self.url(name), data, size, method="PUT"), timeout=600).close()
+        self.patiently(move, patience)
 
     def not_through(self, names, patience):
         """Sends them; returns those that did not get there."""

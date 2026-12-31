@@ -59,10 +59,17 @@ struct BakeScene {
     std::vector<std::string> groups;    /* lamp groups, each baked on its own */
 };
 
+/* An object that was to get a light map and could not: it stays lit live. */
+struct BakeSkip {
+    uint32_t    object = 0;     /* index into BakeScene::objects */
+    std::string reason;
+};
+
 struct BakeReport {
     size_t   triangles = 0, texels = 0, probes = 0;
     uint32_t mapped = 0, unmapped = 0;      /* objects */
     uint32_t groups = 0;
+    std::vector<BakeSkip> skipped;          /* among the unmapped */
     double   seconds = 0;
 };
 

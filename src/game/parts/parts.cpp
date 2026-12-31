@@ -185,6 +185,19 @@ void update_parts() {
 
 void release_parts() { state().run.parts = PartsRun(); }
 
+void preload_part_looks() {
+    for (const Part &part : state().run.parts.list) {
+        const PartSource source = read_part(part.file).get();
+        if (!source.doc) continue;      // the arrival reports it
+        for (dai_node n : all_nodes(source.doc.get())) {
+            const dai_node_desc *r = dai_doc_peek(source.doc.get(), n);
+            if (!r) continue;
+            if (r->asset[0]) prewarm_asset(r->asset);
+            if (r->materials[0]) prewarm_material(r->materials);
+        }
+    }
+}
+
 void prewarm_part_assets() {
     for (Part &part : state().run.parts.list) {
         if (part.stage != PartStage::READING ||

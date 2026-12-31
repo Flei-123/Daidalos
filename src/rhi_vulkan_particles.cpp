@@ -11,6 +11,7 @@
 #include "rhi_vulkan_image.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 
+#include <chrono>
 #include <algorithm>
 #include <cstddef>
 #include <future>
@@ -72,6 +73,13 @@ bool allocate_sets(dai_renderer *r, dai_particle_pass *p) {
 
 dai_texture upload(dai_renderer *r, const daiparticles::Picture &picture) {
     return dai_render_texture_create(r, picture.rgba.data(), picture.width, picture.height, DAI_TEXTURE_VALUES);
+}
+
+// Waits for them if they are still being painted.
+void take_puffs(dai_renderer *r, dai_particle_pass *p) {
+    const daiparticles::PuffPictures puffs = p->coming_puffs.get();
+    p->near_sides = upload(r, puffs.near_sides);
+    p->other_sides = upload(r, puffs.far_sides);
 }
 
 bool any_of_kind(const dai_renderer *r, uint32_t kind) {
@@ -162,13 +170,22 @@ void vk_particles_destroy(dai_renderer *r) {
     r->particle_pass = nullptr;
 }
 
+bool vk_particles_take_expected(dai_renderer *r) {
+    dai_particle_pass *p = r->particle_pass;
+    const auto painting = [](const auto &coming) {
+        return coming.valid() && coming.wait_for(std::chrono::seconds(0)) != std::future_status::ready;
+    };
+    if (painting(p->coming_puffs) || painting(p->coming_flames)) return false;
+    if (p->coming_puffs.valid()) take_puffs(r, p);
+    if (p->coming_flames.valid()) p->flames = upload(r, p->coming_flames.get());
+    return true;
+}
+
 void vk_particles_prepare(dai_renderer *r) {
     dai_particle_pass *p = r->particle_pass;
     if (!p->near_sides && any_of_kind(r, DAI_BLEND_SMOKE)) {
         dai_render_particles_expect(r, DAI_BLEND_SMOKE);
-        const daiparticles::PuffPictures puffs = p->coming_puffs.get();
-        p->near_sides = upload(r, puffs.near_sides);
-        p->other_sides = upload(r, puffs.far_sides);
+        take_puffs(r, p);
     }
     if (!p->flames && any_of_kind(r, DAI_BLEND_FLAME)) {
         dai_render_particles_expect(r, DAI_BLEND_FLAME);

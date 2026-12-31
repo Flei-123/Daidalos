@@ -32,10 +32,26 @@ void paint_materials();
 // Poses a node's skinned model at a time of one of its clips until
 // clear_poses(). false: the node has no model with a clip of that name.
 bool set_pose(dai_node node, const std::string &clip, float seconds);
-// Both after set_pose, which clears them: the clip still fading out under it, and
+// Both after set_pose, which clears them: the clip it was switched from, and
 // another one for the spine and above.
-bool fade_from(dai_node node, const std::string &clip, float seconds, float weight);
+bool fade_from(dai_node node, const std::string &clip, float from_at, float to_at, float since, float length);
 bool set_upper(dai_node node, const std::string &clip, float seconds);
+// After set_pose: the time given stands, the clip does not follow the way of the node.
+void keep_clip_time(dai_node node);
+// kit.clip's `speed`: paces a walk only while its node has not travelled.
+void keep_clip_pace(dai_node node);
+// The m/s a clip has to travel with for its feet not to slide, 0 for one made to stand.
+float clip_travel(dai_node node, const std::string &clip);
+// The nodes with a pose at this moment, and where the joints of one of them are.
+std::vector<dai_node> posed_nodes();
+struct JointNow {
+    bool there = false;
+    dai_vec3 model{};                   // in the space of the figure
+    dai_quat turn{ 0, 0, 0, 1 };
+    dai_vec3 world{};
+};
+// `late`: seconds of the moment after the last tick (negative between two).
+bool posed_joints(dai_node node, double late, const std::vector<std::string> &joints, std::vector<JointNow> *out);
 // Where a joint of the node's model is in the world, in its current pose.
 bool joint_position(dai_node node, const std::string &joint, dai_vec3 *out);
 // Whether its model has the mouth shapes of speech (docs/PEOPLE.md).
@@ -43,6 +59,7 @@ bool can_speak(dai_node node);
 // How long that clip is; 0 without one.
 float clip_seconds(dai_node node, const std::string &clip);
 void clear_poses();
+void clear_pose(dai_node node);
 
 // What lies between two ticks (between/README.md). keep_tick() remembers how the world
 // looks at this one; from the second on, render_frame(alpha) draws what is between the

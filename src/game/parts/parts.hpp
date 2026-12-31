@@ -59,6 +59,7 @@ void update_parts();                    // once per tick
 void release_parts();                   // the run ends
 Part *part_named(const std::string &name);
 void prewarm_part_assets();             // once per picture: one model of a part on its way
+void preload_part_looks();              // behind the loading picture: what any part will draw with
 
 // part_read.cpp: runs on a worker, touches no game state.
 std::future<PartSource> read_part(const std::string &file);

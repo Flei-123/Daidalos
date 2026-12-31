@@ -33,10 +33,20 @@ DAI_API dai_result dai_render_reflection_probes(dai_renderer *r, const dai_refle
                                                 const dai_render_instance *inst, uint32_t inst_count);
 
 /* The same for boxes that came or went in a running game: a box that is where
- * it was keeps its picture, only new ones are taken, each drawn once. */
+ * it was keeps its picture, only new ones are taken, each drawn once. They are
+ * not drawn here but by _step, one cube face per call, and shown when all are
+ * done; until then the pictures from before stay. */
 DAI_API dai_result dai_render_reflection_probes_update(dai_renderer *r, const dai_reflection_probe *probes,
                                                        uint32_t count, const dai_render_instance *inst,
                                                        uint32_t inst_count);
+
+/* 1 while pictures of an update are still to be taken. */
+DAI_API int dai_render_reflection_probes_pending(const dai_renderer *r);
+
+/* Draws one face of them, about one frame of work; call it once per picture
+ * while pending. `inst` as for _update. */
+DAI_API dai_result dai_render_reflection_probes_step(dai_renderer *r, const dai_render_instance *inst,
+                                                     uint32_t inst_count);
 
 #ifdef __cplusplus
 }

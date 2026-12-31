@@ -154,7 +154,9 @@ bool read_reference(Picture *out) {
 void check_off(dai_renderer *r, const Room &room) {
     std::printf("[2] off is the old picture\n");
     Picture reference;
-    CHECK(read_reference(&reference), "tests/data/effects_off.ppm is missing");
+    const bool found = read_reference(&reference);
+    CHECK(found, "tests/data/effects_off.ppm is missing (run from the repository or set DAI_TEST_DATA)");
+    if (!found) return;               // there is nothing to compare with
     dai_render_effects(r, nullptr);
     dai_render_quality(r, DAI_QUALITY_MEDIUM);
     const Picture off = draw(r, room);

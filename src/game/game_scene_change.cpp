@@ -9,13 +9,6 @@ namespace {
 
 const char SCENE_KEY[] = "run-scene";      // game.scene()
 
-// What is per scene in the renderer and not rebuilt from the new document.
-void release_scene_pictures() {
-    release_land();
-    release_reflections();
-    release_baked_light();
-}
-
 }  // namespace
 
 uint64_t run_tick() {
@@ -51,7 +44,6 @@ void change_scene(const std::string &scene) {
     std::vector<Event> events = std::move(g.events);
 
     g.tick_base = run_tick();
-    release_scene_pictures();
     unload_run();
 
     g.errors = std::move(errors);

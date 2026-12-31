@@ -3,11 +3,13 @@
 #define DAI_GAME_STATE_HPP
 
 #include "pose_mix.hpp"
+#include "figure/lean.hpp"
 #include "between/between_ticks.hpp"
 #include "between/last_frame.hpp"
 #include "face/game_faces.hpp"
 #include "ride/ride.hpp"
 #include "figure/figure.hpp"
+#include "figure/tentacle.hpp"
 #include "float/float.hpp"
 #include "game.hpp"
 #include "glow_plate.hpp"
@@ -24,12 +26,16 @@
 #include "game_cutscene.hpp"
 #include "eyes.hpp"
 #include "shapes/worn_meshes.hpp"
+#include "loading.hpp"
 #include "decals/decals.hpp"
 #include "swarm/swarm_steer.hpp"
 #include "touch/touch.hpp"
+#include "face/gaze_track.hpp"
+#include "walk/clip_walk.hpp"
 
 #include "dai_audio.h"
 #include "sound_state.hpp"
+#include "still_picture.hpp"
 #include "dai_doc.h"
 #include "dai_font.h"
 #include "dai_gltf.h"
@@ -87,11 +93,25 @@ struct EffectLayers {
     dai_effects resolved{};     // the text above, parsed: the look for the post chain
 };
 
+// The swing of a posed node's chains and the lean of its spine, from tick to tick.
+struct Secondary {
+    const dai_model *model = nullptr;
+    daifigure::Skeleton skeleton;
+    daifigure::SpringRig springs;
+    int spine = -1;
+    daifigure::SpringState swing;
+    daifigure::LeanState lean;
+    daifigure::Root root;
+    float tick_seconds = 0;
+};
+
 // A skinned model's node and the moment of the clip it is shown in.
 struct ScenePose {
     int clip = 0;
     float seconds = 0;
     ClipMix mix;
+    bool timed = false;                 // the author said when in the clip it is
+    bool paced = false;                 // kit.clip got a speed
     uint32_t first = 0, count = 0;      // its pieces among State::instances
 };
 
@@ -115,6 +135,7 @@ struct RunningScript {
 
 struct MaterialCache {
     std::vector<std::pair<dai_node, dai_material>> painted;
+    std::map<std::string, dai_material> resolved;       // by .daimat, until the next rebuild
     std::string assets_dir;
     uint64_t frame = 0, count_frame = 0;
     uint32_t nodes = 0, cached_count = 0;
@@ -226,6 +247,9 @@ struct WornSwarm {
 struct Run {
     dairide::State ride;       // who stands on which moving floor
     Figures figures;           // kit.figure, see figure/
+    Tentacles tentacles;       // kit.tentacle, see figure/tentacle.hpp
+    ClipWalks walks;           // walk clips on moving nodes, see walk/
+    GazeTracks gazes;          // what faces looked at lately, see face/gaze_track.hpp
     std::map<dai_node, daifloat::Floating> floating;
     Goal goal;
     int freeze = 0;             // hit stop: ticks still to skip
@@ -274,15 +298,19 @@ struct State {
 
     dai_renderer *renderer = nullptr;
     std::string render_problem;         // of the last frame, told once
+    uint32_t refusals_seen = 0;         // of the renderer, see report_shortage
+    bool warm_due = false;              // a scene was loaded: build its pipelines before drawing it
+    bool inspecting = false;            // pictures are lit neutrally, see set_inspection_light
     std::unordered_map<std::string, dai_model *> models;
+    ClipGaits gaits;           // per model and clip, see walk/
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
-    bool first_picture = false;             // of a scene: the next render_frame() draws it
     std::vector<uint32_t> owners;       // whose each of them is, see daibetween::Drawn
     std::vector<float> joints;          // of the skinned ones among them, 4x4 each
     std::vector<float> face_weights;    // of those with a face, see daibetween::Drawn
     KeptTicks ticks;
     LastFrame last_frame;
+    StillPicture still;                 // of a paused game
 
     std::shared_ptr<GameUi> ui;                     // game_ui.cpp
     float view_width = 0, view_height = 0;          // of the player's picture, pixels
@@ -292,6 +320,7 @@ struct State {
 
     dai_audio_backend *audio = nullptr;
     VoiceLines voices;                  // synthesised lines, see game_voice.cpp
+    bool audio_paused = false;          // what the mixer was told last, see game_audio.cpp
     bool audio_reported_ok = false;
     std::set<std::string> audio_reported_bad;   // events that did not start
     std::string music_name;             // the set audio.music() started
@@ -322,8 +351,10 @@ struct State {
     bool screens_held = false;          // hold_screens()
     bool filming = false;               // a film directs the run (restart_take)
     std::map<dai_node, ScenePose> poses;    // see staging.hpp
+    std::map<dai_node, Secondary> secondary;    // what swings and leans on them, see secondary.hpp
     FaceNodes faces;
     PhaseTimes times;
+    Loading loading;
 
     Run run;
     std::string scene_path;     // the scene that is loaded; boot.scene is where a run begins
@@ -357,8 +388,17 @@ void fix_blockout_extents(dai_doc *doc);
 
 uint32_t resolve_asset(const char *path, dai_render_part *out, uint32_t max, void *user);
 std::vector<dai_render_part> model_parts(const char *asset);
-void release_assets();
+std::string asset_file(const std::string &asset);        // the VFS path of the model a node names
+void release_assets(const std::set<std::string> &keep = {});    // by VFS path
+void add_worn_materials(std::set<std::string> *names);          // .daimat the loaded models wear
+void release_materials(const std::set<std::string> &keep);      // project materials not in it
+// Gives back what the scene being left held and `next` does not name (scene_resources.cpp).
+void release_left_scene(const dai_doc *next);
+void announce_asset(const std::string &file);           // its pictures, see loading.cpp
+void announce_material(const std::string &name);
 bool prewarm_asset(const char *asset);     // loads its model if it is not there; true if it did
+void prewarm_material(const std::string &list);     // the first .daimat of a node's list
+void warm_pipelines();      // once the scene is set up for drawing: builds what it can ask for
 void rebuild_reverb_zones();
 
 dai_vec3 rotate(dai_quat q, dai_vec3 v);
@@ -371,6 +411,7 @@ void ride_carry();               // after scripts moved floors
 void ride_settle();              // end of the tick
 dai_vec3 ride_momentum(dai_node n);     // floor speed an airborne rider kept
 bool ride_standing(dai_node n);
+bool ride_moved(dai_node n, dai_vec3 *out);     // by itself in the last tick; only what a script steers
 float ride_take_turn(dai_node n);       // yaw the floor turned it since last asked
 
 void bodies_under(dai_node node, std::vector<dai_body> *out);
@@ -429,9 +470,7 @@ void game_burst(const char *preset, dai_vec3 position);
 dai_vec3 shake_offset(float alpha);
 void draw_particles(const Camera &camera, float alpha);
 dai_particles *particles();             // of this run, made when first asked for
-void prepare_scene_textures();          // texture_ahead.cpp: before the models of a scene are asked for
-void release_scene_textures();          // ... and after: what no model wanted
-void prepare_other_scenes();            // ... while it runs, with Options::prepare_ahead
+void prepare_other_scenes();            // texture_ahead.cpp: while a scene runs, with Options::prepare_ahead
 void stop_preparing();
 void expect_emitters();                 // as early as possible: the pictures of their smoke and flames
 void start_emitters();                  // after loading: those with a warmup have been going for a while
@@ -441,6 +480,7 @@ void release_blockouts();
 
 void open_audio();
 void close_audio();
+float music_share();                    // what a pause leaves of the music's volume
 void update_audio(double dt);           // once per tick
 void start_scene_audio();               // "play on start" sources
 void silence_audio();                   // the run ends, the bank stays
@@ -503,8 +543,9 @@ bool land_box(dai_node node, dai_vec3 *middle, dai_vec3 *half);     // around wh
 dai_material project_material(const std::string &name);            // 0 = the project has no such .daimat
 bool material_as_layer(const std::string &name, dai_terrain_layer *layer);
 
-void apply_reflections();
+void apply_reflections(bool still);
 void release_reflections();
+void light_for_inspection(const Camera &camera);
 // The document's UI and what the behaviours asked for, on one screen of the scene
 // or, with DAI_INVALID_NODE, over the player's picture.
 UiPicture lay_out_ui(dai_node screen, float width, float height);
@@ -520,6 +561,7 @@ void apply_postfx();    // the scripts' fx.* plus the look of the render effects
 void hide_posed_nodes();
 // Appends the posed models behind the scene's `count` instances; the new count.
 uint32_t add_posed_models(uint32_t count, float alpha);
+void update_figure_motion(double dt);    // once per tick: what faces look at, how far walkers got
 dai_vec3 viewer_eye();                  // what a swarm and a face call "camera"
 void load_strings(const std::string &language, const std::string &table = std::string());
 // "@key" to the words of the loaded language; anything else is already the words.
@@ -528,6 +570,7 @@ std::string current_language();     // "" before load_strings
 void advance_postfx(double dt);
 int set_script_effect(const char *key, const char *value, void *user);
 void clear_script_effects();
+std::string wanted_effects();       // as text, all layers of them
 void apply_effects();
 
 }  // namespace daigame

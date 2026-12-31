@@ -122,6 +122,8 @@ bool vk_bounce_active(const dai_renderer *r) {
     return r->active.bounce >= DAI_BOUNCE_MEDIUM && !vk_reflection_probes_capturing(r);
 }
 
+bool vk_bounce_ensure(dai_renderer *r) { return r->bounce || create(r); }
+
 uint32_t vk_bounce_prepare(dai_renderer *r, bool rays_ready) {
     const uint32_t bits = SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES;
     if (r->side_view) return r->bounce && r->bounce->bound ? bits : 0;      // reads what the main view made
@@ -166,10 +168,6 @@ void vk_bounce_still(dai_renderer *r, bool still) {
     r->bounce->still = still;
     // the light of one picture is worked out once, however many frames it has
     if (still && r->gather.index == 0) r->bounce->settle = true;
-}
-
-void vk_bounce_again(dai_renderer *r) {
-    if (r->bounce) r->bounce->settle = true;
 }
 
 void vk_bounce_unbound(dai_renderer *r) {

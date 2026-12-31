@@ -1,0 +1,65 @@
+daidalos-strings 1
+lang en
+name English
+
+ground.title Proving ground
+
+help.drive W A S D drive · Space handbrake · R set upright · C camera
+help.move  T next station · G previous · H hide list
+
+stop.start     Open ground
+stop.asphalt   Asphalt: speed up, brake from the red line
+stop.wet       Wet asphalt
+stop.gravel    Gravel
+stop.grass     Grass
+stop.sand      Sand: rolls heavily
+stop.snow      Snow
+stop.ice       Ice: brake early
+stop.table     Table top: land on the far side
+stop.gap       Gap: 60 to 80 km/h
+stop.loop      Loop: 70 to 100 km/h
+stop.pipe      Half pipe: enter at an angle
+stop.tube      Full pipe: carry speed up the wall
+stop.rollers   Rollers: keep the rhythm
+stop.spine     Spine: up, fly, down
+stop.box       Fun box: ramps on four sides
+stop.quarter   Quarter pipe: up and backwards down
+stop.stairs    Up the stairs, down the ramp
+stop.bank      Banked left turn
+stop.slalom    Slalom
+stop.circle    Skid pad: ice inside, then wet, dry outside
+stop.washboard Washboard and speed bumps
+stop.twist     Humps left and right
+stop.logs      Logs
+stop.slope     Side slope, 30 degrees
+stop.hills     Climbs of 20, 35, 50, 70 %: which drive gets up?
+stop.crash     Crash
+
+surface.asphalt Asphalt
+surface.wet     Wet
+surface.gravel  Gravel
+surface.grass   Grass
+surface.sand    Sand
+surface.snow    Snow
+surface.ice     Ice
+surface.air     Air
+
+tune.drive          Drive
+tune.drive.rear     rear
+tune.drive.front    front
+tune.drive.all      all four
+tune.abs            ABS
+tune.abs.off        off
+tune.abs.on         on
+tune.traction       Traction control
+tune.traction.off   off
+tune.traction.on    on
+tune.grip           Tyres
+tune.springs        Springs
+tune.springs.normal normal
+tune.springs.soft   soft
+tune.springs.hard   hard
+
+note.brake  {metres} m to stop from {speed} km/h ({g} g)
+note.sprint 0 to 100 km/h in {seconds} s
+note.jump   Flew {metres} m, {seconds} s, {height} m high

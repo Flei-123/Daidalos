@@ -24,7 +24,7 @@ std::vector<dai_node> watched_nodes(const Shot &shot, const std::vector<Binding>
 std::string environment_of(const std::vector<Binding> &bindings);
 
 // Writes properties, poses, aims and the environment. `local` is the shot time
-// of the tracks, `simulated` the seconds skinned clips have run.
+// of the tracks (below 0 in the warmup), `simulated` the seconds skinned clips have run.
 void apply_bindings(const std::vector<Binding> &bindings, const std::string &environment, double local,
                     double simulated);
 

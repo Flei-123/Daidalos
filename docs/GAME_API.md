@@ -50,11 +50,14 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 | `kit.firstPerson(self, {camera, speed, run, sneak, jump, eyes, duck, sensitivity, maxPitch, steps})` | the player's own eyes (below); `{yaw, pitch, height}`. A body for mirrors and shadows: docs/MIRRORS.md |
 | `kit.walk`/`kit.firstPerson` in deep water | they swim and dive by themselves; `dive: {air, breath}`, `kit.breath(self)`; `water.depth/room/opening`, `kit.leak` (docs/DIVING.md) |
 | `kit.fly(self, {speed, boost, turn, climb, mouse, yaw})` | A/D turn, W climbs, S dives, shift boosts |
-| `kit.follow(camera, target, {distance, height, yaw, behind, smooth})`, `kit.lookAt(node, [x,y,z])` | camera |
+| `kit.drive(self, {marks, engine, skid})`, `kit.tireMarks` | a vehicle from keys or pad ([SCRIPTING.md](SCRIPTING.md#vehicles)) |
+| `kit.follow(camera, target, {distance, height, yaw, behind, smooth, clear, lean, turn})`, `kit.lookAt(node, [x,y,z])` | camera; `clear: 0.3` keeps it that many metres in front of walls, `lean: true` turns it over with the target (a car in a loop), `false` back upright, in `turn` seconds |
 | `kit.enemy(self, {target, route, ...})` | a creature: patrols, notices, chases, searches, gives up (below) |
 | `kit.goTo(self, node or [x,y,z], {speed, reach})` | walks around walls; `going`, `there` or `blocked` |
+| `kit.tentacle(node, {target, wrap, retract})` | a long arm that idles, reaches, winds round things and draws back without passing through the scene (FIGURES.md) |
 | `kit.way(node)`, `kit.figure`, `kit.melee`, `kit.gun`, `kit.cruise`, `kit.director` | ways, bodies, close combat, pacing: [FIGURES.md](FIGURES.md) |
-| `kit.clip(node, name, {once, speed, fade, upper})` | plays a clip of its model; another name fades that one in (`fade` 0.25 s, 0 cuts). `upper`: a second clip for the spine and above. True when a `once` clip has ended |
+| `kit.clip(node, name, {once, speed, fade, upper})` | plays a clip of its model; another name switches to it and the pose left behind dies out (`fade` 0.25 s, 0 cuts). `upper`: a second clip for the spine and above. True when a `once` clip has ended |
+| `kit.push(node, x, y, z)` | a blow in m/s: hair, hems and tail swing and the body rocks. False when nothing on the node gives way |
 | `kit.hit(node, {freeze, shake, burst, sound})` | the whole answer to a hit |
 | `kit.menu(title, items)` | a list to choose from with keys, pad or mouse, returns the chosen item |
 | `kit.gameMenu(opts)` | title, pause and settings of a whole game (below) |
@@ -78,9 +81,6 @@ function frame() { if (kit.gameMenu(MENU)) return; /* play */ }
 function paused() { kit.gameMenu(MENU); }
 ```
 
-With `titleScene: "scenes/title.daidalos"` the title lies over that scene (make it the first one of the project), and the scene goes on
-moving behind it; "Back to the title" leads there. Its player calls `kit.gameMenu` like every other one.
-
 One node of every scene makes both calls. A new run stands still behind the title (New game,
 Continue when `slot` holds a run, Settings, Quit). Escape, or leaving the window, pauses:
 Resume, last checkpoint, Settings, back to the title, Quit. Settings are language, picture
@@ -91,8 +91,10 @@ The run is written to `slot` by itself at checkpoints, new items and scene chang
 Runs an agent starts (`sim.start` and everything built on it) skip title and pause, so that
 the world moves; `menu=true` makes such a run stop for them as for a player.
 
-While the game is paused no tick passes and only `paused()` of behaviours runs. Sounds and voices stand still
-and go on where they were; music and what the menu itself plays go on. The playtest
+While the game is paused no tick passes and only `paused()` of behaviours runs. Sounds
+stand still ([SOUND.md](SOUND.md#pause)), and once the picture has come to rest the world is
+not drawn again, only what the menu puts over it; a change of the scene, the camera or the
+effects draws it anew. The playtest
 bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
 menu writes during a pause is not part of a replay.
 
@@ -173,11 +175,14 @@ the target is.
 | `kit.sound(node or [x,y,z], {play, radius, kind, caption, seconds})` | one call for a sound that counts: heard by the player, by creatures, and read (below) |
 
 `kit.walk` and `kit.firstPerson` make footstep noises by themselves. To hear them, pass
-`steps: "step"`: each stride plays the bank's switch event `step` with `surface` set to the touch
+`steps: "step"`: each foot that comes down plays the bank's switch event `step` with `surface` set to the touch
 material of the floor (`metal wood stone earth snow`, docs/TOUCH.md; also `physics.matter(node)`),
 quieter when sneaking. Declare it with `sound.declare` (docs/SOUND.md); a bank without the event
-stays silent. Make your own for
-doors, thrown things or a radio.
+stays silent. The feet follow the way really gone, not a clock: a faster walk steps faster and
+longer, against a wall there are none. `kit.steps(self)`, asked by the behaviour that walks, answers `{foot, way, pace}` (0 or 1, 0..1 of
+the step, m/s) for what moves with them, like a swaying camera: a foot comes down at `way` 0.
+Figures that play a walk clip are heard by the clip's own feet (docs/TOUCH.md). Make your own noise
+for doors, thrown things or a radio.
 
 ### Hiding, sitting, riding
 
@@ -292,11 +297,11 @@ written for the keyboard, because its buttons also count as keys:
 
 ## `physics.*`: rays
 
-`physics.raycast(from, direction, maxDistance, {ignore, sensors})` returns the
+`physics.raycast(from, direction, maxDistance, {ignore, sensors, fixed})` returns the
 nearest hit `{node, point, normal, distance}` or `null`. `node` is `null` for
 a hit without one. `ignore` takes a node or a list; each counts with its
 children, so pass `self` to look out of your own body. Triggers are passed
-through unless `sensors: true`. Points are `[x, y, z]`. From C:
+through unless `sensors: true`, whatever physics can push with `fixed: true`. Points are `[x, y, z]`. From C:
 `dai_raycast_filtered()` in `include/dai_query.h`.
 
 `physics.matter(node)` names its touch material (`node` null: the ground of the scene).

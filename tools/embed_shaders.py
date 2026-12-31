@@ -3,9 +3,7 @@
 
     tools/embed_shaders.py <shaders-dir> <out.cpp>
 
-The renderer still prefers the file on disk (DAI_SHADER_DIR / ./shaders) -
-this table is only the fallback when no file exists, so shader overrides
-keep working exactly as before.
+The renderer reads files instead only where DAI_SHADER_DIR names their folder.
 """
 import os
 import sys

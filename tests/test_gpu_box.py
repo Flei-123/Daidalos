@@ -32,12 +32,21 @@ def check(good, what):
 class Shelf(http.server.SimpleHTTPRequestHandler):
     refusals = {}       # start of a path: how many more times the line is down for it
 
-    def do_PUT(self):
+    def refused(self):
         for start in self.refusals:
             if self.path.startswith(start) and self.refusals[start] > 0:
                 self.refusals[start] -= 1
                 self.close_connection = True
-                return
+                return True
+        return False
+
+    def do_GET(self):
+        if not self.refused():
+            super().do_GET()
+
+    def do_PUT(self):
+        if self.refused():
+            return
         target = self.translate_path(self.path)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "wb") as out:
@@ -148,6 +157,12 @@ def line_drops(desk):
     check(not os.path.exists(desk.away), "and nothing is left on the machine")
 
 
+def fetch_drops(desk):
+    """The archive is large: a line that drops while it comes over costs a retry, not the job."""
+    Shelf.refusals = {"/" + send.ARCHIVE: 2}
+    check(desk.work(["one"]).endswith("DONE") and not any(Shelf.refusals.values()), "the archive is fetched again")
+
+
 def breaks_off(desk):
     """A run that breaks off the whole job must not take the files of the runs before it along."""
     Shelf.refusals = {"/out/vanish.txt": 5}
@@ -168,6 +183,7 @@ if __name__ == "__main__":
         bad_jobs(table)
         waits_for_the_lock(table)
         line_drops(table)
+        fetch_drops(table)
         breaks_off(table)
         start_line()
         table.server.shutdown()

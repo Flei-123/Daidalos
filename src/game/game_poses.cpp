@@ -1,6 +1,7 @@
 // Skinned models posed at a time of one of their clips. A posed node is taken
 // out of the scene's own instances and drawn from its model with joints.
 #include "game_state.hpp"
+#include "secondary.hpp"
 #include "staging.hpp"
 
 #include "dai_morph.h"
@@ -47,22 +48,26 @@ bool set_pose(dai_node node, const std::string &clip, float seconds) {
     dai_model *model = model_of(record);
     const int index = model ? clip_of(model, clip) : -1;
     if (!model || !dai_model_get_info(model).joints) return false;
-    if (index < 0 && !g.run.figures.count(node)) return false;
+    if (index < 0 && !g.run.figures.count(node) && !g.run.tentacles.count(node)) return false;
     ScenePose &pose = g.poses[node];
     pose.clip = index;
     pose.seconds = seconds;
     pose.mix = ClipMix();
+    pose.timed = false;
+    pose.paced = false;
     return true;
 }
 
-bool fade_from(dai_node node, const std::string &clip, float seconds, float weight) {
+bool fade_from(dai_node node, const std::string &clip, float from_at, float to_at, float since, float length) {
     const auto posed = state().poses.find(node);
     const dai_model *model = posed == state().poses.end() ? nullptr : node_model(node);
     const int index = model ? clip_of(model, clip) : -1;
     if (index < 0) return false;
     posed->second.mix.from = index;
-    posed->second.mix.from_seconds = seconds;
-    posed->second.mix.weight = weight;
+    posed->second.mix.from_at = std::max(0.0f, from_at);
+    posed->second.mix.to_at = std::max(0.0f, to_at);
+    posed->second.mix.since = since;
+    posed->second.mix.length = length;
     return true;
 }
 
@@ -74,6 +79,21 @@ bool set_upper(dai_node node, const std::string &clip, float seconds) {
     posed->second.mix.upper = index;
     posed->second.mix.upper_seconds = seconds;
     return true;
+}
+
+void keep_clip_time(dai_node node) {
+    const auto posed = state().poses.find(node);
+    if (posed != state().poses.end()) posed->second.timed = true;
+}
+
+void keep_clip_pace(dai_node node) {
+    const auto posed = state().poses.find(node);
+    if (posed != state().poses.end()) posed->second.paced = true;
+}
+
+float clip_travel(dai_node node, const std::string &clip) {
+    dai_model *model = node_model(node);
+    return model ? travel_speed(model, clip_of(model, clip)) : 0;
 }
 
 bool can_speak(dai_node node) {
@@ -118,6 +138,10 @@ void clear_poses() {
     g.poses.clear();
 }
 
+void clear_pose(dai_node node) {
+    if (state().poses.erase(node)) hide(node, false);
+}
+
 void hide_posed_nodes() {
     pose_faces(model_of);
     for (const auto &pose : state().poses) hide(pose.first, true);
@@ -138,11 +162,10 @@ struct Posing {
     ClipMix mix{};
 };
 
-// Answers false if the clip says it all. `weights` stays empty without a face.
-bool pose_by_hand(Posing *p, std::vector<float> *trs, std::vector<float> *weights) {
+// The figure's or tentacle's pose if it is one, else the clips mixed; empty when one clip says it all.
+void moved_pose(Posing *p, std::vector<float> *trs) {
     const auto figure = state().run.figures.find(p->node);
-    const bool figured = p->node && figure != state().run.figures.end(), face = p->node && daiface::has_face(p->model);
-    if (figured) {
+    if (p->node && figure != state().run.figures.end()) {
         const FigureFrame frame = figure_frame(p->node, figure->second);
         daifigure::Skeleton skeleton;
         daifigure::Pose pose;
@@ -151,12 +174,26 @@ bool pose_by_hand(Posing *p, std::vector<float> *trs, std::vector<float> *weight
             p->stand = { frame.position, frame.rotation, p->stand.scale };
         }
     }
+    else if (p->node && state().run.tentacles.count(p->node))
+        tentacle_pose(p->model, state().run.tentacles.at(p->node), p->stand.rotation, trs);
+    else if (p->node && walk_pose(p->node, p->model, p->clip, p->stand, &p->seconds, &p->mix, p->moment, trs)) return;
     if (trs->empty() && p->mix.needed()) mixed_sample(p->model, p->clip, p->seconds, p->mix, trs);
-    if (!face) return !trs->empty();
-    if (trs->empty()) {
-        trs->resize((size_t)dai_model_hierarchy_count(p->model) * 10);
-        dai_model_sample(p->model, p->clip, p->seconds, trs->data(), (uint32_t)(trs->size() / 10));
+}
+
+void sample_clip(const Posing &p, std::vector<float> *trs) {
+    trs->resize((size_t)dai_model_hierarchy_count(p.model) * 10);
+    dai_model_sample(p.model, p.clip, p.seconds, trs->data(), (uint32_t)(trs->size() / 10));
+}
+
+// Answers false if the clip says it all. `weights` stays empty without a face.
+bool pose_by_hand(Posing *p, std::vector<float> *trs, std::vector<float> *weights) {
+    moved_pose(p, trs);
+    if (p->node && has_secondary(p->node)) {
+        if (trs->empty()) sample_clip(*p, trs);
+        lay_secondary(p->node, trs);
     }
+    if (!p->node || !daiface::has_face(p->model)) return !trs->empty();
+    if (trs->empty()) sample_clip(*p, trs);
     *weights = play_face(p->node, p->record, p->model, p->clip, p->seconds, p->stand, p->moment, trs);
     return true;
 }
@@ -204,6 +241,81 @@ uint32_t add_walkers(uint32_t count) {
 }
 
 }  // namespace
+
+bool tick_pose(dai_node node, const ScenePose &pose, dai_model **model, Stand *stand, std::vector<float> *trs) {
+    State &g = state();
+    const dai_node_desc *found = dai_doc_peek(g.doc, node);
+    if (!found || found->hidden) return false;
+    const dai_node_desc &record = *found;
+    *model = model_of(record);
+    if (!*model) return false;
+    dai_vec3 position{}, scale{ 1, 1, 1 };
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
+    live_transform(node, &position, &rotation);
+    Posing p{ *model, record, node, pose.clip, pose.seconds, land_seconds(0), { position, rotation, scale.x }, pose.mix };
+    moved_pose(&p, trs);
+    if (trs->empty()) sample_clip(p, trs);
+    *stand = p.stand;
+    return true;
+}
+
+void update_figure_motion(double dt) {
+    update_gazes(model_of);
+    update_walks(dt);
+}
+
+std::vector<dai_node> posed_nodes() {
+    pose_faces(model_of);
+    std::vector<dai_node> nodes;
+    for (const auto &pose : state().poses) nodes.push_back(pose.first);
+    return nodes;
+}
+
+bool posed_joints(dai_node node, double late, const std::vector<std::string> &names, std::vector<JointNow> *out) {
+    State &g = state();
+    const auto found = g.poses.find(node);
+    dai_node_desc record{};
+    if (found == g.poses.end() || dai_doc_get(g.doc, node, &record) != DAI_OK || record.hidden) return false;
+    dai_model *model = model_of(record);
+    if (!model) return false;
+    dai_vec3 position{}, scale{ 1, 1, 1 };
+    dai_quat rotation{ 0, 0, 0, 1 };
+    dai_doc_world_transform(g.doc, node, &position, &rotation, &scale);
+    shown_transform(node, &position, &rotation);
+    const ScenePose &shown = found->second;
+    Posing p{ model, record, node, shown.clip, shown.seconds, land_seconds(late), { position, rotation, scale.x }, shown.mix };
+    std::vector<float> trs, weights;
+    if (!pose_by_hand(&p, &trs, &weights)) sample_clip(p, &trs);
+    const daifigure::Skeleton skeleton = skeleton_of(model);
+    const daifigure::Pose pose{ std::move(trs) };
+    out->assign(names.size(), JointNow());
+    for (size_t i = 0; i < names.size(); ++i) {
+        const int joint = skeleton.find(names[i]);
+        if (joint < 0) continue;
+        const daifigure::Placed at = daifigure::placed(skeleton, pose, joint);
+        const dai_vec3 turned = rotate(p.stand.rotation, daimath::scaled(at.position, p.stand.scale));
+        (*out)[i] = { true, at.position, at.rotation,
+                      { p.stand.position.x + turned.x, p.stand.position.y + turned.y, p.stand.position.z + turned.z } };
+    }
+    return true;
+}
+
+bool posed_skin_matrices(dai_node node, std::vector<float> *matrices, dai_vec3 *position, dai_quat *rotation) {
+    const auto posed = state().poses.find(node);
+    if (posed == state().poses.end()) return false;
+    dai_model *model = nullptr;
+    Stand stand;
+    std::vector<float> trs;
+    if (!tick_pose(node, posed->second, &model, &stand, &trs)) return false;
+    matrices->resize((size_t)dai_model_get_info(model).joints * 16);
+    if (matrices->empty()) return false;
+    dai_model_pose_local(model, trs.data(), (uint32_t)(trs.size() / 10), matrices->data(),
+                         (uint32_t)(matrices->size() / 16));
+    *position = stand.position;
+    *rotation = stand.rotation;
+    return true;
+}
 
 uint32_t add_posed_models(uint32_t count, float alpha) {
     State &g = state();

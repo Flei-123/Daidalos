@@ -173,7 +173,7 @@ bool make_uniforms(dai_renderer *r, dai_terrain *t) {
 dai_terrain *create_terrain(dai_renderer *r) {
     dai_terrain *t = new dai_terrain();
     r->terrain = t;
-    if (build_grid_mesh(r, t) && build_descriptors(r, t) && build_pipelines(r, t) && make_uniforms(r, t)) return t;
+    if (build_grid_mesh(r, t) && build_descriptors(r, t) && make_uniforms(r, t)) return t;
     vk_terrain_destroy(r);
     return nullptr;
 }
@@ -246,9 +246,16 @@ float finest_range(const dai_renderer *r, const dai_terrain *t) {
 
 } // namespace
 
+// Not with the terrain itself: it is made while the scene is set up, before the loading screen.
+bool vk_terrain_make_pipelines(dai_renderer *r) {
+    dai_terrain *t = r->terrain;
+    return !t || t->layout || build_pipelines(r, t);
+}
+
 bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflection) {
     dai_terrain *t = r->terrain;
     if (!t) return true;
+    if (!vk_terrain_make_pipelines(r) || !t->pipe) return false;
     t->params.range[3] = finest_range(r, t);
     t->params.ground = vk_ground_values(r);
     std::memcpy(t->ubo[r->slot].mapped, &t->params, sizeof(TerrainUBO));
@@ -273,6 +280,7 @@ bool vk_terrain_prepare(dai_renderer *r, const Mat4 &camera, const Mat4 *reflect
 void vk_terrain_draw(dai_renderer *r, TerrainView view, int shadow_view, uint32_t ubo_offset) {
     dai_terrain *t = r->terrain;
     if (!t || !t->count[(int)view]) return;
+    if (shadow_view >= 0 && !t->pipe_shadow) return;      // it could not be built, told by then
     if (shadow_view >= 0) vkCmdBindPipeline(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, t->pipe_shadow);
     else if (!vk_bind_scene_pipeline(r, t->pipe)) return;
     VkDescriptorSet sets[2] = { r->frame->dset, t->set[r->slot] };

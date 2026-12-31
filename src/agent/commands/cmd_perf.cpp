@@ -24,14 +24,37 @@ void describe_spread(std::vector<double> ms, Json *out) {
         .set("frames_over_33ms", (double)slow);
 }
 
-Json phase_averages(int ticks) {
-    const daigame::PhaseTimes &t = daigame::phase_times();
-    Json out = Json::object();
-    out.set("physics", t.physics / ticks).set("scripts", t.scripts / ticks)
-       .set("sync", t.sync / ticks).set("materials", t.materials / ticks)
-       .set("lights", t.lights / ticks).set("render", t.render / ticks)
-       .set("ui_layout", t.ui / ticks).set("ui_paint", t.ui_paint / ticks);
-    return out;
+struct Phase {
+    const char *name;
+    double daigame::PhaseTimes::*spent;
+};
+
+const Phase PHASES[] = {
+    { "physics", &daigame::PhaseTimes::physics },     { "scripts", &daigame::PhaseTimes::scripts },
+    { "sync", &daigame::PhaseTimes::sync },           { "materials", &daigame::PhaseTimes::materials },
+    { "lights", &daigame::PhaseTimes::lights },       { "render", &daigame::PhaseTimes::render },
+    { "reflections", &daigame::PhaseTimes::reflections }, { "draw", &daigame::PhaseTimes::draw },
+    { "ui_layout", &daigame::PhaseTimes::ui },        { "ui_paint", &daigame::PhaseTimes::ui_paint },
+};
+
+double median(std::vector<double> values) {
+    std::nth_element(values.begin(), values.begin() + (long)(values.size() / 2), values.end());
+    return values[values.size() / 2];
+}
+
+// readings: the running totals before the first tick and after each one. The first picture loads
+// for seconds, which an average spreads over every tick; the median is what a running game pays.
+void describe_phases(const std::vector<daigame::PhaseTimes> &readings, Json *out) {
+    const size_t ticks = readings.size() - 1;
+    Json average = Json::object(), typical = Json::object();
+    for (const Phase &phase : PHASES) {
+        std::vector<double> spent;
+        for (size_t i = 0; i < ticks; ++i)
+            spent.push_back(readings[i + 1].*phase.spent - readings[i].*phase.spent);
+        average.set(phase.name, readings.back().*phase.spent / (double)ticks);
+        typical.set(phase.name, median(spent));
+    }
+    out->set("phase_ms", average).set("phase_ms_p50", typical);
 }
 
 Result perf(const Args &args) {
@@ -54,8 +77,10 @@ Result perf(const Args &args) {
     result = probe.load_budget(session().ref);
     if (!result.ok) return result;
     daigame::phase_times() = daigame::PhaseTimes();
+    const double built_before = render ? dai_render_pipeline_ms(daigame::renderer()) : 0;
     double total = 0, worst = 0;
     std::vector<double> times;
+    std::vector<daigame::PhaseTimes> readings(1);
     for (int i = 0; i < ticks; ++i) {
         const auto start = std::chrono::high_resolution_clock::now();
         plan.run(i, i + 1);
@@ -69,19 +94,23 @@ Result perf(const Args &args) {
                               std::chrono::high_resolution_clock::now() - start).count();
         total += ms;
         times.push_back(ms);
+        readings.push_back(daigame::phase_times());
         if (ms > worst) worst = ms;
     }
     plan.finish();
     Json out = Json::object();
     out.set("ticks", ticks).set("frame_ms_avg", total / ticks).set("frame_ms_max", worst)
-       .set("phase_ms", phase_averages(ticks)).set("memory_mb", resident_mb())
+       .set("memory_mb", resident_mb())
        .set("entities", dai_scene_count(daigame::scene()));
+    describe_phases(readings, &out);
     describe_spread(times, &out);
     if (render) {
         dai_renderer *r = daigame::renderer();
         probe.describe(out);
+        out.set("pipeline_build_ms", dai_render_pipeline_ms(r) - built_before);
         out.set("screen_pictures", (double)daigame::phase_times().screen_pictures);
-        out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_count(r))
+        out.set("meshes", dai_render_mesh_live(r)).set("textures", dai_render_texture_live(r))
+           .set("materials", dai_render_material_live(r))
            .set("device", dai_render_device_name(r))
            .set("width", dai_render_width(r)).set("height", dai_render_height(r));
     }

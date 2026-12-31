@@ -1,0 +1,133 @@
+{
+ "name": "statue",
+ "human": {
+  "age": 34,
+  "gender": "female",
+  "height": 1.72,
+  "seed": 27,
+  "hair": "ponytail01",
+  "hair_color": [
+   0.55,
+   0.53,
+   0.48
+  ],
+  "clothes": [
+   {
+    "item": "blouse_skirt",
+    "color": [
+     0.62,
+     0.6,
+     0.55
+    ]
+   }
+  ]
+ },
+ "clips": [
+  {
+   "name": "pose",
+   "motion": "idle_neutral"
+  }
+ ],
+ "bake": {
+  "size": 2048,
+  "ao_rays": 8
+ },
+ "materials": {
+  "blouse_skirt": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "eyes": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "teeth": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "tongue": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "brows": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "lashes": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "hair": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  },
+  "skin": {
+   "layers": [
+    {
+     "color": [
+      0.52,
+      0.5,
+      0.46
+     ],
+     "roughness": 0.55
+    }
+   ]
+  }
+ }
+}

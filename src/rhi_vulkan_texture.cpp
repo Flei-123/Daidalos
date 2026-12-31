@@ -77,7 +77,7 @@ dai_texture vk_texture_create_empty(dai_renderer *r, VkFormat fmt, uint32_t widt
     TextureEntry t = create_texture_image(r, fmt, width, height, mips, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
     if (!t.view) {
         free_texture_image(r, t);
-        std::snprintf(r->err, sizeof(r->err), "texture image failed");
+        vk_refuse(r, "texture image failed (out of graphics memory?)");
         return 0;
     }
     return keep_texture(r, t);
@@ -88,7 +88,7 @@ dai_texture vk_texture_upload(dai_renderer *r, VkFormat fmt, const void *bytes, 
     TextureEntry t = create_texture_image(r, fmt, levels[0].w, levels[0].h, (uint32_t)levels.size());
     if (!t.view || !vk_texture_fill(r, t.image, bytes, size, levels)) {
         free_texture_image(r, t);
-        std::snprintf(r->err, sizeof(r->err), "texture image failed");
+        vk_refuse(r, "texture image failed (out of graphics memory?)");
         return 0;
     }
     return keep_texture(r, t);
@@ -107,11 +107,15 @@ void dai_render_texture_destroy(dai_renderer *r, dai_texture tex) {
     vk_display_forget_texture(r, tex);
     vk_material_forget_texture(r, tex);
     vk_terrain_forget_texture(r, tex);
+    if (t.ui_set) r->spare_sets.push_back(t.ui_set);
     free_texture_image(r, t);
     r->free_textures.push_back(tex);
 }
 
 uint32_t dai_render_texture_count(dai_renderer *r) { return r ? (uint32_t)r->textures.size() : 0; }
+uint32_t dai_render_texture_live(dai_renderer *r) {
+    return r ? (uint32_t)(r->textures.size() - r->free_textures.size()) : 0;
+}
 uint64_t dai_render_texture_bytes(dai_renderer *r) {
     uint64_t sum = 0;
     if (r) for (const TextureEntry &t : r->textures) sum += t.bytes;

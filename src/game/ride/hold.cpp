@@ -45,4 +45,22 @@ void release_floors(State &state, dai_world *world, float dt) {
     state.held.clear();
 }
 
+void before_step(State &state, dai_world *world, const std::vector<Body> &bodies) {
+    for (const Body &b : bodies) {
+        const auto rider = state.riders.find(b.id);
+        Pose at;
+        if (rider != state.riders.end() && rider->second.figure && pose_of(world, b.body, &at))
+            rider->second.before = at.position;
+    }
+}
+
+void after_step(State &state, dai_world *world, const std::vector<Body> &bodies) {
+    for (const Body &b : bodies) {
+        const auto rider = state.riders.find(b.id);
+        Pose at;
+        if (rider != state.riders.end() && rider->second.figure && pose_of(world, b.body, &at))
+            rider->second.moved = sub(at.position, rider->second.before);
+    }
+}
+
 }  // namespace dairide

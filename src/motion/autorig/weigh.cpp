@@ -11,6 +11,9 @@ namespace autorig {
 namespace {
 
 const double kSmallPiece = 0.14;   /* of the body height: buttons, buckles, badges */
+/* Smoothing rounds: fewer leave the crotch of a finely meshed figure with two
+ * thighs side by side, which tear apart at each step. */
+const int kSoften = 16;
 
 size_t root_of(std::vector<size_t> &up, size_t i) {
     while (up[i] != i) i = up[i] = up[up[i]];
@@ -39,7 +42,7 @@ void stiffen_small_pieces(TriMesh &m, double height) {
 } // namespace
 
 void weigh(TriMesh &body, const daimodel::Skeleton &skeleton) {
-    daimodel::bind_skin(body, skeleton, {}, 6);
+    daimodel::bind_skin(body, skeleton, {}, kSoften);
     const Box box = box_of(body.pos);
     stiffen_small_pieces(body, box.high.y - box.low.y);
 }

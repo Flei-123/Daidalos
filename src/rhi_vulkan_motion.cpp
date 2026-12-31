@@ -133,8 +133,12 @@ bool vk_motion_on(const dai_renderer *r) {
 uint32_t vk_motion_tile(const dai_renderer *r) { return std::max(SMALLEST_TILE, r->height / TILES_HIGH); }
 
 bool vk_motion_ensure(dai_renderer *r) {
+    return !vk_motion_on(r) || vk_motion_build(r);
+}
+
+bool vk_motion_build(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
-    if (!vk_motion_on(r) || e->moving_things) return true;
+    if (!e || e->moving_things) return true;
     static const MovingLayout layout;
     PipelineSpec s;
     s.vert = "motion_things.vert.spv";
@@ -147,6 +151,7 @@ bool vk_motion_ensure(dai_renderer *r) {
     s.color = WAYS_FORMAT;
     s.resolved = true;
     e->moving_things = vk_create_scene_pipeline(r, s, SCENE_FACE | SCENE_LIVING);
+    if (e->moving_things) e->moving_things->looks = Looks::NotGlass;
     return e->moving_things != nullptr;
 }
 

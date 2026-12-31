@@ -54,12 +54,43 @@ Physics, behaviours, lamps and the power grid, reverb zones, play-on-start
 sounds, emitters, reflection boxes, walkable ground (`nav` rebakes by itself).
 
 **Cost of a change:** the light of all parts is put together on a worker thread
-and uploaded in the picture after a part comes or goes. A new reflection box is taken one picture
-after that (once, not twice as at scene start); boxes that stayed keep their
-picture. Both are slow pictures: see the numbers before putting a box in every
-part. Behaviours that tell each other things use `scene-` or `run-` keys with
+and uploaded in the picture after a part comes or goes. A new reflection box is taken after that,
+one cube face per picture (once, not twice as at scene start), and shown when all six are
+done; boxes that stayed keep their picture, a film or still picture takes all at once.
+`perf` names the parts of a picture: `render`, `reflections`, `draw`. Behaviours that tell each other things use `scene-` or `run-` keys with
 `kit.share`: any other key is progress and is written to disk on every change.
 
 **Baked light:** `light.bake` on the part's scene. The light maps are appended
 to the scene's and the probe grids are sampled into one grid. The anchor must
 not be turned or scaled.
+
+## Nothing compiles in play
+
+A pipeline built while drawing is a hitch (a second on an empty driver cache), so all of
+them are built behind a loading picture before the first one (`dai_render_warm_begin`,
+`src/game/game_warm.cpp`):
+
+- Pass features that would come on in play (steam shadow, wet, haze, decals, lamp
+  shadows, area lamps, reflection boxes) are always compiled in (`SCENE_STABLE`) and
+  switch off by uniforms and empty lists. Do not add a feature bit that play can flip.
+- Material looks come from the loaded materials and meshes, including those of every part
+  (parts are read once while loading). A new pipeline must be a `ScenePipeline` or be
+  asked for in `queue_late_passes`.
+- The driver's pipeline cache is kept in the user's cache folder for the next start.
+- Gate: `tests/agent_warm.py` (`pipeline_build_ms` stays 0 while steam, rain, a decal and
+  a floor come on).
+
+Variants are built ahead instead of with `VK_EXT_graphics_pipeline_library`: the set a
+scene can ask for is known at load time (the idea of Unreal's PSO precaching), so no
+extension, second code path or slower fast linked pipeline is needed.
+
+## The load of a scene
+
+The window opens before anything of the scene is loaded (`Options::on_renderer`) and a loading
+picture is shown every few milliseconds (`src/game/loading.cpp`). Pictures of models and project
+materials are announced first and prepared several at once on worker threads; the loading thread
+only uploads them, in the same order as ever, so films and tests see the same result. The log
+says `loading: N pictures in S s, longest gap M ms`; `tests/agent_loading.py` holds it under
+100 ms on an idle machine. Leaving a scene releases what only it used
+(`src/game/scene_resources.cpp`).
+

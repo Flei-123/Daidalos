@@ -80,10 +80,10 @@ Node label(dai_node id, const dai_node_desc &r, const std::string &words) {
 
 // The screen a node lies on, itself or the nearest above it; DAI_INVALID_NODE: the player's.
 dai_node screen_of(const dai_doc *doc, dai_node id, const dai_node_desc &record) {
-    dai_node_desc r = record;
-    while (!r.screen) {
-        id = r.parent;
-        if (id == DAI_INVALID_NODE || dai_doc_get(doc, id, &r) != DAI_OK) return DAI_INVALID_NODE;
+    for (const dai_node_desc *r = &record; !r->screen;) {
+        id = r->parent;
+        r = dai_doc_peek(doc, id);
+        if (!r) return DAI_INVALID_NODE;
     }
     return id;
 }
@@ -97,8 +97,9 @@ void dai_hud_declare(daiui::Context &context, const dai_doc *doc, dai_node scree
     const uint32_t count = ids.empty() ? 0 : dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
     std::string error;
     for (uint32_t i = 0; i < count; ++i) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, ids[i], &r) != DAI_OK || r.disabled || !(r.image_on || r.text_on)) continue;
+        const dai_node_desc *record = dai_doc_peek(doc, ids[i]);
+        if (!record || record->disabled || !(record->image_on || record->text_on)) continue;
+        const dai_node_desc &r = *record;
         if (screen_of(doc, ids[i], r) != screen) continue;
         // the picture first, so a label on a panel is on the panel and not behind it
         if (r.image_on && r.image[0] &&

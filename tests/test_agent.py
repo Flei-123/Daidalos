@@ -6,6 +6,7 @@ only, plays it with scripted input, looks at it, replays it and ships it.
 """
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -16,9 +17,11 @@ import zlib
 from agent_area_lamp import area_lamp_checks
 from agent_bot import bot_checks
 from agent_decals import decal_checks
+from agent_depth import depth_checks
 from agent_enemy import enemy_checks
 from agent_figures import figure_checks
 from agent_film import film_checks
+from agent_noslide import noslide_checks
 from agent_fire import fire_checks
 from agent_first_person import first_person_checks
 from agent_gamepad import gamepad_checks
@@ -29,6 +32,8 @@ from agent_land import land_checks
 from agent_light import light_checks
 from agent_models import FLAPPER, model_checks
 from agent_motion import motion_checks
+from agent_secondary import secondary_checks
+from agent_tentacle import tentacle_checks
 from agent_moving import moving_checks
 from agent_scene_kit import scene_kit_checks
 from agent_screens import screen_checks
@@ -40,6 +45,9 @@ from agent_power import power_checks
 from agent_occlusion import occlusion_checks
 from agent_parts import parts_checks
 from agent_rays import rays_checks
+from agent_scene_check import scene_check_checks
+from agent_scene_memory import scene_memory_checks
+from agent_loading import loading_checks
 from agent_sea import sea_checks
 from agent_diving import diving_checks
 from agent_swim import swim_checks
@@ -53,8 +61,10 @@ from agent_texts import text_checks
 from agent_ui import ui_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
+from agent_coop import coop_checks
 from agent_vehicle import vehicle_checks
 from agent_voice import voice_checks
+from agent_warm import warm_checks
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAI = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "build", "dai"))
@@ -292,24 +302,51 @@ def ship(dai, project, out_dir):
           and "headless run finished" in run.stdout, "the exported game runs: %s" % run.stdout[-400:])
 
 
-def project_settings(project):
-    """Without the title."""
-    path = os.path.join(project, "settings", "project.txt")
-    if not os.path.exists(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return "daidalos-project-settings 1\n"
-    with open(path) as f:
-        return "".join(line for line in f if not line.startswith("app-name"))
+def foreign_shaders(dai, project, out_dir):
+    """A `shaders` folder of another version beside a game once turned it black: it is not to be read."""
+    game, folder = os.path.join(out_dir, "shaded_game"), os.path.join(out_dir, "beside")
+    dai.ok("export", project=project, out=game)
+    env = {name: value for name, value in os.environ.items() if name != "DAI_SHADER_DIR"}
+
+    def look(shot):
+        path = os.path.join(out_dir, shot)
+        subprocess.run([game, "--headless", "5", "--shot", path, "--save-dir", os.path.join(out_dir, "shaded")],
+                       capture_output=True, timeout=240, cwd=folder, env=env)
+        return mean_colour(path) if os.path.exists(path) else None
+
+    os.makedirs(folder)
+    alone = look("alone.png")
+    os.makedirs(os.path.join(folder, "shaders"))
+    shutil.copy(os.path.join(ROOT, "shaders", "sky.frag.spv"), os.path.join(folder, "shaders", "mesh.frag.spv"))
+    beside = look("beside.png")
+    check(alone and beside == alone, "a game draws with its own shaders: %s, %s" % (alone, beside))
+
+
+def start_scene(dai, out_dir):
+    """A game never leaves with an empty scene to start with, and starts with the one it was told."""
+    path, game = os.path.join(out_dir, "starts"), os.path.join(out_dir, "starts_game")
+    dai.ok("project.create", path=path)
+    dai.ok("scene.create", project=path, scene="scenes/first.daidalos")
+    dai.ok("scene.add", project=path, scene="scenes/first.daidalos", name="Floor", size=[4, 1, 4])
+    refused = dai.raw("export", project=path, out=game).get("error") or {}
+    check(refused.get("code") == "E_SCENE" and "project.set" in refused["message"], "an empty start says what to do: %s" % refused)
+    dai.error("E_SCENE", "project.set", project=path, scene="scenes/nowhere.daidalos")
+    dai.error("E_BAD_PARAM", "project.set", project=path, title="")
+    dai.ok("project.set", project=path, scene="scenes/first.daidalos", title="First Steps")
+    info = dai.ok("project.info", project=path)
+    check((info["title"], info["start_scene"], info["nodes"]) == ("First Steps", "scenes/first.daidalos", 1), "told: %s" % info)
+    check(dai.ok("export", project=path, out=game)["start_scene"] == "scenes/first.daidalos", "export names the start")
+    run = subprocess.run([game, "--headless", "2"], capture_output=True, text=True, timeout=120, cwd=out_dir)
+    check("scene 'scenes/first.daidalos': 1 nodes" in run.stdout and "First Steps" in run.stdout,
+          "the game starts there: %s" % run.stdout[-400:])
 
 
 def saves_of_two_games(dai, project, out_dir):
     """Exports lying side by side each keep their saves in a folder of their own."""
     folder = os.path.join(out_dir, "downloads")
     os.makedirs(folder)
-    settings = project_settings(project)
     for title in ("First Game", "Second"):
-        with open(os.path.join(project, "settings", "project.txt"), "w") as f:
-            f.write(settings.rstrip("\n") + "\napp-name %s\n" % title)
+        dai.ok("project.set", project=project, title=title)
         game = os.path.join(folder, title)
         dai.ok("export", project=project, out=game)
         run = subprocess.run([game, "--headless", "2"], capture_output=True, text=True, timeout=120, cwd=out_dir)
@@ -426,7 +463,9 @@ def main():
         failures(dai, project)
         project_checks(dai, project)
         ship(dai, project, tmp)
+        foreign_shaders(dai, project, tmp)
         saves_of_two_games(dai, project, tmp)
+        start_scene(dai, tmp)
         model_checks(dai, check, tmp, png_samples, mean_colour)
         people_checks(dai, check, tmp, png_samples)
         textures(dai, tmp)
@@ -450,7 +489,10 @@ def main():
         vehicle_checks(dai, check, tmp)
         rays_checks(dai, check, tmp)
         nav_checks(dai, check, tmp)
+        scene_check_checks(dai, check, tmp)
         motion_checks(dai, check, tmp, DAI)
+        secondary_checks(dai, tmp, check, png_samples)
+        tentacle_checks(dai, tmp, check, png_samples)
         sea_checks(dai, check, tmp)
         diving_checks(dai, check, tmp)
         swim_checks(dai, check, tmp)
@@ -458,15 +500,23 @@ def main():
         enemy_checks(dai, check, tmp)
         figure_checks(dai, check, tmp)
         use_checks(dai, check, tmp)
+        guest = Dai()
+        coop_checks(dai, guest, check, tmp)
+        guest.close()
         moving_checks(dai, check, tmp)
         first_person_checks(dai, check, tmp)
         scene_change_checks(dai, check, tmp)
         parts_checks(dai, check, tmp)
+        warm_checks(dai, check, tmp)
         occlusion_checks(dai, check, tmp)
+        depth_checks(dai, check, os.path.join(tmp, "depth"), png_samples)
+        scene_memory_checks(dai, check, os.path.join(tmp, "scene_memory"), png_samples)
+        loading_checks(dai, check, os.path.join(tmp, "loading"), RUNTIME)
         gamepad_checks(dai, check, tmp)
         bot_checks(dai, check, tmp, DAI)
         story_checks(dai, check, tmp, png_samples)
         film_checks(dai, check, tmp, png_samples)
+        noslide_checks(dai, check, os.path.join(tmp, "noslide"))
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)
         sound_event_checks(dai, check, tmp)

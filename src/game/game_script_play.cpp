@@ -59,6 +59,19 @@ static void sp_set_vel(double id, const double *xyz, void *) {
         state().run.ride.riders[(dai_node)(uint32_t)id].figure = true;
 }
 
+static int sp_get_spin(double id, double *xyz, void *) {
+    dai_vec3 linear{}, spin{};
+    if (!body_of(id) || dai_body_get_velocity(state().world, body_of(id), &linear, &spin) != DAI_OK) return 0;
+    xyz[0] = spin.x; xyz[1] = spin.y; xyz[2] = spin.z;
+    return 1;
+}
+
+static void sp_set_spin(double id, const double *xyz, void *) {
+    dai_vec3 linear{}, spin{};
+    if (!body_of(id) || dai_body_get_velocity(state().world, body_of(id), &linear, &spin) != DAI_OK) return;
+    dai_body_set_velocity(state().world, body_of(id), linear, { (float)xyz[0], (float)xyz[1], (float)xyz[2] });
+}
+
 static void sp_impulse(double id, const double *xyz, void *) {
     dai_body b = body_of(id);
     if (!b || !xyz) return;
@@ -91,7 +104,8 @@ static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
 }
 
 static dai_script_play_host g_play_host = {
-    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state
+    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state,
+    sp_wheel_state, sp_get_spin, sp_set_spin
 };
 
 }  // namespace

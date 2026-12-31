@@ -14,10 +14,12 @@ struct GameUi {
     std::unique_ptr<daiui::Context> context;
     std::vector<daiui::Action> inbox;
     std::map<std::string, daiui::Image> pictures;
+    std::vector<dai_texture> textures;          // made for it, see release_ui
     uint32_t keys_held = 0;                     // of the last tick, to find the presses
     float pointer_x = 0, pointer_y = 0;
     bool pointer_used = false;
     bool committed = false;
+    ~GameUi();
 };
 
 GameUi &game_ui();

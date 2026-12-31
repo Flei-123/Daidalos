@@ -1251,7 +1251,8 @@ static void sp_mouse(double *dx, double *dy, int *buttons, void *) {
 #include "dai_lights_host.inl"
 
 static dai_script_play_host g_play_host = {
-    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state
+    sp_key, sp_get_vel, sp_set_vel, sp_impulse, sp_grounded, sp_mouse, nullptr, sp_drive, sp_vehicle_state,
+    sp_wheel_state
 };
 
 // The node is part of it now: a button click has to reach the script ON

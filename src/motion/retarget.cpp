@@ -1,4 +1,5 @@
 #include "retarget.hpp"
+#include "quadruped_walk.hpp"
 
 #include "body.hpp"
 #include "joints.hpp"
@@ -188,6 +189,11 @@ void emit(const Figure &f, const Motion &m, const std::vector<Pose> &poses, size
 
 bool retarget(const Motion &motion, const Rig &figure, Retargeted &out, std::string *err) {
     if (motion.frames() < 2) { *err = motion.name + ": the motion is empty"; return false; }
+    if (is_four_legged(figure)) {
+        if (motion.name == "walk") return quadruped_walk(figure, out, err);
+        *err = motion.name + ": library motions are for two legs, a four legged figure only walks";
+        return false;
+    }
     Figure f;
     open_figure(figure, f);
     if (f.body.hip <= 0) { *err = "the figure's hips are not above its feet"; return false; }
@@ -199,6 +205,7 @@ bool retarget(const Motion &motion, const Rig &figure, Retargeted &out, std::str
     out = Retargeted();
     out.duration = motion.duration();
     out.loop = motion.loop;
+    out.contacts = motion.contacts;
     const V3 speed = rotate(conj(f.turn), v3(motion.vx * f.body.hip, 0, motion.vz * f.body.hip));
     out.speed_x = speed.x;
     out.speed_z = speed.z;

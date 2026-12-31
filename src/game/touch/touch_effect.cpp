@@ -28,6 +28,7 @@ const Spray SPRAYS[] = {
     { Matter::EARTH, DAI_BLEND_SMOKE, 0.7f, 16, 1.6f, 1.4f, 0.05f, 2.5f, 0.18f, 0.9f, 0.0f, { 0.25f, 0.18f, 0.11f }, 0.45f },
     { Matter::SNOW,  DAI_BLEND_SMOKE, 0.7f, 20, 2.0f, 1.2f, 0.15f, 2.8f, 0.16f, 0.8f, 0.0f, { 0.85f, 0.9f, 1.0f }, 0.35f },
     { Matter::SNOW,  DAI_BLEND_FLAKE, 0.9f, 70, 3.5f, 1.0f, 1.0f, 0.5f, 0.06f, 0.035f, 0.005f, { 0.75f, 0.78f, 0.85f }, 1.0f },
+    { Matter::RUBBER, DAI_BLEND_SMOKE, 1.0f, 18, 0.9f, 2.2f, -0.02f, 1.8f, 0.30f, 1.9f, 0.0f, { 0.72f, 0.73f, 0.75f }, 0.22f },
 };
 
 const float HEAVIEST = 12.0f;

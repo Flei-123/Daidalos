@@ -134,6 +134,15 @@ class Place(ProjectBuilder):
     def thing(self, name, size, position, script, color=USE, **values):
         self.block(name, size, position, color, script=attach(script, **values))
 
+    def spot(self, name, position, script, size=(0.3, 0.2, 0.3), **values):
+        """Something to use on what already stands there: no shape of its own, so nothing more is drawn."""
+        with self.wearing(self.HIDDEN):
+            self.thing(name, list(size), position, script, **values)
+
+    def scare(self, name, position, after, **values):
+        """A fright that happens once; see scare.js."""
+        self.mark(name, position, attach("scare.js", after=after, **values))
+
     def hideout(self, name, position, back):
         """A cupboard with an open front. `back`: which side its rear is on, [x, z]."""
         x, z = position

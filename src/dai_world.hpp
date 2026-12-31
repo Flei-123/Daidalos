@@ -3,6 +3,7 @@
 #pragma once
 
 #include "dai_internal.hpp"
+#include "dai_query.h"
 
 #include <cstdio>
 #include <vector>
@@ -86,6 +87,9 @@ inline void log_cmd(dai_world *w, const dai::Command &c) {
     if (w->in_callback) return;  // the callback re-issues its own commands on replay
     w->cmds.push_back(c);
 }
+
+// dai_solids.cpp: does `filter` let the body in this slot through?
+bool body_accepted(const dai_world *w, uint32_t slot, const dai_ray_filter &filter);
 
 // dai_constraints.cpp: joints and vehicles.
 bool spawn_constraint(dai_world *w, uint32_t slot);

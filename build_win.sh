@@ -185,7 +185,7 @@ fi
 # once, at the position it is written, and the assets layer calls back into the
 # engine after the engine has already gone past.
 LIBS="$OUT/libdaidalos_editor.a $OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/libdaidalos_vk.a $ASSETS $OUT/libdaidalos.a \
-      ${TALOS_LINK:-} ${AUDIO_LIB_WIN:-} -L$OUT -lvulkan-1 -lwinhttp -lgdi32 -luser32 -lshell32 -lcomdlg32 \
+      ${TALOS_LINK:-} ${AUDIO_LIB_WIN:-} -L$OUT -lvulkan-1 -lwinhttp -lws2_32 -lgdi32 -luser32 -lshell32 -lcomdlg32 \
       "$QJS_WIN" -lole32 -lwinmm -lavrt -lksuser -static -static-libgcc -static-libstdc++ -lpthread"
 
 # Version block for every shipped exe (tools/build_runtime.sh links it too).

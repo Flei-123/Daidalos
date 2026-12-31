@@ -3,6 +3,7 @@
 #include "touch.hpp"
 
 #include "../game_state.hpp"
+#include "dai_query.h"
 
 #include <algorithm>
 #include <cmath>
@@ -158,15 +159,6 @@ dai_environment environment_of_scene() {
     return env;
 }
 
-// The scene's and both objects' say.
-void allow(Touch *t) {
-    const Wishes a = wishes_of(t->a), b = wishes_of(t->b);
-    const dai_environment env = environment_of_scene();
-    t->matter = matter_of_pair(a.matter, b.matter);
-    t->sound = a.sound * b.sound * env.touch_sound;
-    t->effect = a.effect * b.effect * env.touch_effect;
-}
-
 void remember_motion(const Bodies &bodies) {
     std::map<dai_body, BodyMotion> &motion = state().run.touch.motion;
     motion.clear();
@@ -175,7 +167,38 @@ void remember_motion(const Bodies &bodies) {
 
 }  // namespace
 
+void allow_touch(Touch *t) {
+    const Wishes a = wishes_of(t->a), b = wishes_of(t->b);
+    const dai_environment env = environment_of_scene();
+    t->matter = matter_of_pair(a.matter, b.matter);
+    t->sound = a.sound * b.sound * env.touch_sound;
+    t->effect = a.effect * b.effect * env.touch_effect;
+}
+
 Matter matter_of_node(dai_node node) { return wishes_of(node).matter; }
+
+Touch step_touch(dai_node walker, dai_vec3 foot) {
+    const float PROBE_UP = 0.4f, DEPTH = 1.5f;
+    std::vector<dai_body> ignored;
+    bodies_under(walker, &ignored);
+    const dai_ray_filter filter{ ignored.data(), (uint32_t)ignored.size(), 1 };
+    dai_ray_hit hit{};
+    Touch t;
+    t.kind = TouchKind::STEP;
+    t.a = walker;
+    t.point = foot;
+    if (dai_raycast_filtered(state().world, { foot.x, foot.y + PROBE_UP, foot.z }, { 0, -1, 0 }, DEPTH, &filter, &hit)) {
+        const Bodies bodies;
+        const auto found = bodies.nodes.find(hit.body);
+        if (found != bodies.nodes.end()) t.b = found->second;
+        t.point = hit.point;
+    }
+    const Wishes ground = wishes_of(t.b), own = wishes_of(walker);
+    t.matter = ground.matter;
+    t.sound = ground.sound * own.sound * environment_of_scene().touch_sound;
+    t.strength = 0.5f;
+    return t;
+}
 
 std::vector<Touch> sense_touches() {
     State &g = state();
@@ -190,7 +213,7 @@ std::vector<Touch> sense_touches() {
         TouchPair &pair = memory.pairs[std::minmax(c.a, c.b)];     // one landing may name them either way round
         Touch t;
         if (!judge(c, bodies, &pair, now, &t)) continue;
-        allow(&t);
+        allow_touch(&t);
         if (t.sound <= 0 && t.effect <= 0) continue;
         pair.sounded = now;
         out.push_back(t);
@@ -208,6 +231,7 @@ void update_touches() {
     const std::vector<Touch> touches = sense_touches();
     sound_touches(touches);
     burst_touches(touches);
+    burst_touches(wheel_touches());
 }
 
 }  // namespace daigame

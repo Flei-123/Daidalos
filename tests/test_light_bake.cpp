@@ -287,6 +287,25 @@ void test_lamp_groups() {
           back.groups[1].probes == apart.groups[1].probes, "groups and the file: %s", error.c_str());
 }
 
+void test_unwrappable_mesh_is_skipped() {
+    BakeScene scene;
+    add_object(&scene, box(v3(1, 1, 1), false), v3(0, 0, 0), 0.5f);
+    BakeShape flat = box(v3(1, 1, 1), false);
+    for (V3 &p : flat.levels[0].pos) p = v3(0, 0, 0);        /* no area: no chart */
+    add_object(&scene, flat, v3(4, 0, 0), 0.5f);
+    BakeObject again = scene.objects.back();                 /* a second object of the same shape */
+    again.identity.node = 3;
+    scene.objects.push_back(again);
+    BakedLight light;
+    BakeReport report;
+    std::string error;
+    CHECK(bake(scene, &light, &report, &error), "did not bake: %s", error.c_str());
+    CHECK(report.mapped == 1 && report.unmapped == 2, "%u mapped, %u not", report.mapped, report.unmapped);
+    CHECK(light.parts.size() == 1, "%zu parts", light.parts.size());
+    CHECK(report.skipped.size() == 2 && report.skipped[0].object == 1 && !report.skipped[0].reason.empty(),
+          "%zu skipped", report.skipped.size());
+}
+
 } // namespace
 
 int main() {
@@ -300,6 +319,7 @@ int main() {
     test_same_bytes_everywhere();
     test_file();
     test_lamp_groups();
+    test_unwrappable_mesh_is_skipped();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

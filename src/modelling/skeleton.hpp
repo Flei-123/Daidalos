@@ -23,6 +23,8 @@ struct Skeleton {
     bool empty() const { return joints.empty(); }
 };
 
+bool is_left(const std::string &name);   /* ends in "_l" */
+
 /* "wing_l" <-> "wing_r"; names without a side come back unchanged. */
 std::string mirrored_name(const std::string &name);
 

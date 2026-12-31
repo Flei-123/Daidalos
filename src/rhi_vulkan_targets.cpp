@@ -72,7 +72,8 @@ bool vk_targets_create(dai_renderer *r) {
 }
 
 void vk_targets_destroy(dai_renderer *r) {
-    for (Image *i : { &r->hdr, &r->hdr_ms, &r->color_rt, &r->color_ms, &r->depth }) {
+    r->kept_view = VK_NULL_HANDLE;
+    for (Image *i : { &r->hdr, &r->hdr_ms, &r->color_rt, &r->color_ms, &r->depth, &r->kept }) {
         if (i->view) vkDestroyImageView(r->dev, i->view, nullptr);
         if (i->image) vkDestroyImage(r->dev, i->image, nullptr);
         if (i->mem) vkFreeMemory(r->dev, i->mem, nullptr);

@@ -8,6 +8,7 @@ so both behave the same.
 - `game_script*.cpp` behaviours and their hosts, `game_scene_load.cpp` VFS and
   prefabs, `game_renderer/_camera/_materials/_lights/_hud/_fonts/_postfx.cpp` the picture,
   `game_baked_light.cpp` puts the `.light` file of a scene on,
+  `inspection_light.cpp` lights pictures neutrally, whatever the scene does (`scene.check`),
   `game_sky.cpp` loads a photographed sky, `game_reflections.cpp` has the
   reflection probes taken (docs/LIGHTING.md),
   `game_land.cpp` which nodes are terrain, water, scatters, sky and air, and
@@ -17,7 +18,7 @@ so both behave the same.
   `game_audio.cpp` sound: the bank, autoplay sources, offline capture;
   `game_audio_host.cpp` the `audio.*` calls of behaviours;
   `game_voice.cpp` the `voice.*` calls (synthesised lines);
-  `game_sound_scene.cpp` sounds in the world: following nodes, walls, reverb
+  `game_sound_scene.cpp` sounds in the world: following nodes, walls (`sound_path.*`), reverb
   zones (formats: docs/SOUND.md, gate: tests/agent_sound_events.py).
 - `game_ride.cpp` + `ride/` riders on moving floors, `game_float.cpp` + `float/` floating
   nodes (docs/MOVING.md).
@@ -27,17 +28,23 @@ so both behave the same.
   input, `cutscene_calls.cpp` is `kit.cutscene`. Test: `tests/agent_cutscene.py`.
 - `sea/` waves, storm, lightning and spray (docs/SEA.md).
   `slime/` thick masses in pipes and on walls (docs/SLIME.md).
+- `game_net.cpp` the `net.*` calls of `kit.net`, co-op rooms over `src/net/`
+  (docs/NETWORK.md, test: `tests/agent_coop.py`).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,
   `game_history.cpp` checksum, state files and seek; `game_api.cpp` the `game.*`
-  calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
+  calls and saves, `game_shell.cpp` pause, quit and what a menu changes, `still_picture.*` the world behind a menu, drawn once,
+  `game_feel.cpp` shake, hit stop and bursts, `game_emitters.cpp` nodes
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
   and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).
-- `texture_ahead.cpp` compresses the textures of a scene on every core before it shows,
-  and those of the other scenes on quiet threads while the game runs;
-  `loading_picture.cpp` is the bar a window shows meanwhile (`Options::loading`).
+- `texture_ahead.cpp` compresses the textures of the scenes to come on quiet threads while
+  one runs (`Options::prepare_ahead`); those of the scene itself: `loading.cpp`.
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
+- `loading.cpp` the load of a scene as it is seen: loading picture, longest gap, pictures
+  announced for worker threads (`scene_names.cpp` says which; gate: tests/agent_loading.py).
+- `scene_resources.cpp` what a scene held in the renderer goes when the run leaves it, what the
+  next one names stays loaded (gate: tests/agent_scene_memory.py).
 - `gamepad.*` one pad's state and dead zones; `gamepad_xinput.cpp`,
   `gamepad_evdev.cpp` read it (tests: `tests/test_gamepad.cpp`,
   `tests/agent_gamepad.py`). It reaches the game through `game_inputs.cpp`;

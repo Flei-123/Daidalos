@@ -50,7 +50,7 @@ void main() {
     float depth = texelFetch(uDepth, pixel, 0).r;
     vec3 at = world_at(gl_FragCoord.xy, depth, P.view);
     float away = length(at - F.cam_pos.xyz);
-    bool sky = depth >= SKY_DEPTH;
+    bool sky = no_surface(depth);
     float arrives = sky ? 0.0 : clear_air(F.cam_pos.xyz, (at - F.cam_pos.xyz) / away, away);
     vec4 half_size = half_size_at(gl_FragCoord.xy, away);
 

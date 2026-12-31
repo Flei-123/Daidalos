@@ -199,11 +199,39 @@ Result film_sheet(const Args &args) {
     return with_renderer(film, width, height, sheet_work, args);
 }
 
+Json point_json(dai_vec3 p) {
+    Json out = Json::array();
+    out.push(p.x);
+    out.push(p.y);
+    out.push(p.z);
+    return out;
+}
+
+Json feet_json(const std::vector<daifilm::FootTrack> &tracks) {
+    Json list = Json::array();
+    for (const daifilm::FootTrack &t : tracks) {
+        Json samples = Json::array();
+        for (const daifilm::FootSample &s : t.samples) {
+            Json one = Json::array();
+            one.push(s.time);
+            one.push(point_json(s.node));
+            one.push(point_json(s.joint));
+            samples.push(one);
+        }
+        Json one = Json::object();
+        one.set("shot", t.shot).set("who", t.who).set("joint", t.joint).set("samples", samples);
+        list.push(one);
+    }
+    return list;
+}
+
 Result check_work(Opened &film, const Args &args) {
     std::vector<daifilm::Finding> findings;
     std::string error;
     const int every = std::max(0, args.integer("every", 1));
-    if (!daifilm::check_film(film.film, film.ref.project, every, &findings, &error))
+    std::vector<daifilm::FootTrack> feet;
+    const bool wants_feet = args.flag("feet", false);
+    if (!daifilm::check_film(film.film, film.ref.project, every, &findings, wants_feet ? &feet : nullptr, &error))
         return Result::fail(code::CHECK_FAILED, error);
     Json list = Json::array();
     for (const daifilm::Finding &f : findings) {
@@ -213,6 +241,7 @@ Result check_work(Opened &film, const Args &args) {
     }
     Json out = Json::object();
     out.set("clean", findings.empty()).set("findings", list).set("errors", new_errors());
+    if (wants_feet) out.set("feet", feet_json(feet));
     return Result::success(out);
 }
 
@@ -254,7 +283,8 @@ void register_film_commands() {
                                 "are missing, too short or on no material, and titles outside the "
                                 "picture, on top of each other or too short to read.",
                   join_params(film_params(), { { "every", INTEGER, false, "look at every n-th picture (1); 0: three of each shot, quickly" },
-                                               { "size", INTEGER, false, "width of the pictures looked at (480)" } }),
+                                               { "size", INTEGER, false, "width of the pictures looked at (480)" },
+                                               { "feet", BOOLEAN, false, "also the world place of every foot joint in every picture" } }),
                   film_check, false });
 }
 

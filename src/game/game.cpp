@@ -1,5 +1,8 @@
 // Session lifecycle: load, run, tear down.
 #include "game_state.hpp"
+#include "game_net.hpp"
+#include "hitbox_file.hpp"
+#include "secondary.hpp"
 #include "flood/dive_sound.hpp"
 #include "game_ui.hpp"
 #include "key_names.hpp"
@@ -48,8 +51,6 @@ void read_boot_config() {
     log("boot: scene='%s' title='%s' %dx%d msaa=%d tick=%dHz physics=%d",
         g.boot.scene, g.boot.title, g.boot.width, g.boot.height, g.boot.msaa,
         g.boot.tick_hz, g.boot.physics_backend);
-    if (g.boot.fullscreen)
-        log("note: fullscreen was requested; the window backend has no full screen mode yet");
 }
 
 bool create_world(std::string *error) {
@@ -73,17 +74,12 @@ bool create_world(std::string *error) {
 }
 
 std::string node_name_of_body(dai_body body) {
-    State &g = state();
     if (!body) return "world";
-    for (dai_node n : all_nodes(g.doc)) {
-        const dai_entity e = dai_doc_sync_entity(g.sync, n);
-        if (e && dai_scene_body(g.scene, e) == body) return node_name(n);
-    }
-    return "?";
+    const dai_node node = dai_doc_sync_node_of_body(state().sync, body);
+    return node != DAI_INVALID_NODE ? node_name(node) : "?";
 }
 
-// Only collected on request: naming the bodies walks the scene, which a shipped
-// game has no use for.
+// Only collected on request: a shipped game has no use for the names.
 void record_contacts() {
     State &g = state();
     dai_contact contacts[MAX_CONTACTS_PER_TICK];
@@ -117,6 +113,8 @@ void after_physics(double dt) {
     g.times.ui += since_ms(&mark);
     update_touches();
     update_swarms(dt);
+    update_figure_motion(dt);
+    update_secondary(dt);   // after the scripts chose clips and places
     g.times.scripts += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
@@ -158,11 +156,13 @@ bool load_run(const std::string &scene, std::string *error) {
     State &g = state();
     if (!create_world(error)) return false;
     std::string load_error;
+    const bool another = !g.scene_path.empty() && g.scene_path != scene;
     enter_scene(scene);
     if (!load_scene(g.doc, scene, &load_error)) {
         if (error) *error = "cannot load " + scene + ": " + load_error;
         return false;
     }
+    if (another) release_left_scene(g.doc);
     log("scene '%s': %u nodes", scene.c_str(), dai_doc_count(g.doc));
     return true;
 }
@@ -171,16 +171,17 @@ void finish_load() {
     State &g = state();
     expect_emitters();
     expect_touch_effects();
-    prepare_scene_textures();
+    g.warm_due = true;
+    begin_loading();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
+    // Without a renderer too: what one bumps into must not depend on drawing.
+    dai_doc_sync_hitboxes(g.sync, resolve_hitbox, nullptr);
     fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
-    release_scene_textures();
     start_parts();
     update_land(0);
     start_emitters();
     log("live: %u entities", dai_scene_count(g.scene));
-    g.first_picture = true;
 }
 
 // The renderer, its models and material textures, the window and audio stay.
@@ -218,11 +219,13 @@ void unload_run() {
     g.effects.applied.clear();
     g.effects.resolved = dai_effects{};
     g.poses.clear();
+    g.secondary.clear();    // a new run swings from rest
     g.sync_changed = true;
     release_emitters();
     release_screens();
     release_dive_sound();
     release_parts();
+    g.still = StillPicture();
     g.run = Run();
 }
 
@@ -241,10 +244,6 @@ bool start(const Options &options, std::string *error) {
     load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
     if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;
-    if (options.renderer_ready && !options.renderer_ready()) {
-        if (error) *error = "no window";
-        return false;
-    }
     audio.get();
     finish_load();
     g.view_width = (float)(options.width ? options.width : (uint32_t)g.boot.width);
@@ -263,6 +262,7 @@ void stop() {
     State &g = state();
     if (!g.world && !g.renderer) return;
     stop_preparing();
+    close_net();
     unload_run();
     close_renderer();
     reset_seam_caches();
@@ -294,6 +294,7 @@ float advance(double dt) {
 void step() {
     State &g = state();
     apply_due_inputs();
+    const NetTick net;
     auto mark = std::chrono::high_resolution_clock::now();
     update_audio(tick_seconds());       // also during a hit stop: music goes on
     g.times.audio += since_ms(&mark);

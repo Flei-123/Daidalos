@@ -22,6 +22,7 @@ def build(out):
     shore(lake)
     jetty(lake, JETTY)
     station(lake)
+    errands(lake)
     for i, point in enumerate(coaster.TRACK):
         lake.mark("Track%d" % i, list(point))
     with lake.wearing({"material": "snow.daimat"}):
@@ -37,6 +38,17 @@ def build(out):
     coaster.build(lake, ground, lights="CoasterLights")
     far_park(lake, LAKE_SCENE)
     return lake
+
+
+def errands(lake):
+    """What the generator and the track still lack."""
+    lake.spot("SparkPlug", [30, 0.86, 11], "search.js", item="spark plug", text="@use.table")
+    lake.spot("FuelCan", [88, 1.17, -7.4], "search.js", item="fuel can", text="@use.boat")
+    lake.thing("Points", [0.2, 0.4, 0.2], [75.5, 1.2, 13.35], "lever.js", flag="points set", text="@use.points")
+    lake.dress("Points", "park_kit/gate_lever")
+    lake.mark("TrackRelay", [0, 0, 0], "relay.js{flags=points set,item=track set,found=@sound.points}")
+    lake.note(8, [28.2, 0.82, 11.2])
+    lake.scare("IceScare", [88, 1, -6], "+fuel can", radius=10, words="@scare.ice")
 
 
 def shore(lake):
@@ -82,7 +94,7 @@ def jetty(lake, x):
             lake.block("JettyRail%d" % side, [0.1, 1, 27], [x + side * 1.6, 0.5, SHORE - 13.5], DARK)
         lake.block("JettyHead", [9, 1, 9], [x, -0.5, SHORE - 31.4], WOOD)
         lake.room("PumpHouse", x - 4.2, x + 4.2, SHORE - 35.6, SHORE - 27.2, 3, WALL, south=[(3.2, 2)])
-        lake.thing("Generator", [2.4, 1.3, 1.2], [x, 0.65, SHORE - 34.2], "crank.js")
+        lake.thing("Generator", [2.4, 1.3, 1.2], [x, 0.65, SHORE - 34.2], "crank.js", needs="spark plug+fuel can")
     lake.hideout("PumpLocker", [x + 3.2, SHORE - 30], [1, 0])
     lake.lamp("PumpLamp", [x, 2.7, SHORE - 31], 3, 8)
     lake.pin(10, [x - 3.4, 0.1, SHORE - 34.8])

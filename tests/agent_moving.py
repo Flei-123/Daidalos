@@ -265,8 +265,22 @@ def creature_rides(dai, check, out_dir):
     check(math.dist(at, [8, HALF, 0]) < 0.1, "a creature rides along: %s" % at)
 
 
+def stack_falls_asleep(dai, check, out_dir):
+    """Crates on crates come to a full stop; awake ones cost physics time in every tick of a game."""
+    project = os.path.join(out_dir, "Stack")
+    dai.ok("project.create", path=project)
+    add(dai, project, "Floor", [40, 1, 40], [3.7, -0.5, -8.3])
+    crates = ["Box%d" % i for i in range(4)]
+    for i, name in enumerate(crates):
+        add(dai, project, name, [1, 1, 1], [0.3, 0.5 + i, 0.2], motion="dynamic")
+    dai.ok("sim.start", project=project)
+    dai.ok("sim.step", ticks=300)
+    speeds = [n["vel"] for n in dai.ok("state.query", nodes=crates, detail=True)["nodes"]]
+    check(all(v == [0, 0, 0] for v in speeds), "a stack of crates sleeps: %s" % speeds)
+
+
 PARTS = (rides, jumping_keeps_momentum, lift, gangway_and_valve, floating, parts_do_not_push,
-         view_turns_with_the_floor, pried_hinge_door, creature_rides)
+         view_turns_with_the_floor, pried_hinge_door, creature_rides, stack_falls_asleep)
 
 
 def moving_checks(dai, check, out_dir, only=()):

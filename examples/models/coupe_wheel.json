@@ -1,0 +1,49 @@
+{
+ "like": "coupe.json",
+ "name": "coupe_wheel",
+ "without": [
+  "shell",
+  "side_trim",
+  "screen_seals",
+  "gaps",
+  "seats",
+  "rear_bench",
+  "dashboard",
+  "steering",
+  "inner_mirror",
+  "wipers",
+  "plates",
+  "plate_marks",
+  "exhausts",
+  "indicators",
+  "windows",
+  "bumpers",
+  "overriders",
+  "valance",
+  "grille",
+  "grille_frame",
+  "lamp_bowls",
+  "bulbs",
+  "lenses",
+  "lamp_rings",
+  "taillights",
+  "mirrors",
+  "door_handles"
+ ],
+ "parts": [
+  {
+   "name": "tyres",
+   "copies": [
+    [
+     0,
+     0,
+     0
+    ]
+   ]
+  }
+ ],
+ "bake": {
+  "size": 512,
+  "ao_rays": 24
+ }
+}

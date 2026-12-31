@@ -34,6 +34,10 @@ struct Rider {
     dai_vec3 anchor{};              // where a figure stands, in the frame of the floor
     bool anchored = false;
     dai_vec3 momentum{};    // speed of the floor it left; scripts do not see it
+    dai_vec3 before{};      // the step: where a figure was ...
+    dai_vec3 moved{};       // ... and how far it came, as its velocity only says what a script wants of it
+    dai_body slick = 0;     // the body whose friction is taken away while it is in the air ...
+    dai_surface surface{};  // ... and what it gets back on the ground
     float turn = 0;         // radians the floor has turned it, until a script takes it
 };
 
@@ -55,6 +59,10 @@ void begin_tick(State &state);
 // the solver, or its friction would drag the rider a second time.
 void hold_floors(State &state, dai_world *world, const std::vector<Body> &bodies);
 void release_floors(State &state, dai_world *world, float dt);
+
+// Right before and after dai_step, while the floors are held: how far each figure walks on its floor.
+void before_step(State &state, dai_world *world, const std::vector<Body> &bodies);
+void after_step(State &state, dai_world *world, const std::vector<Body> &bodies);
 
 // Moves riders by what their floors moved since the last call.
 void carry(State &state, dai_world *world, const std::vector<Body> &bodies);

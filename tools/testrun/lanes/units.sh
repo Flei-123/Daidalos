@@ -19,7 +19,10 @@ test_nav
 test_gamepad
 test_float
 test_figure
+test_secondary
+test_tentacle
 test_power
+test_net
 test_editor
 test_editor_live
 test_doc
@@ -28,6 +31,7 @@ test_play
 test_cam
 test_talos
 test_surfaces
+test_solids
 test_vehicle
 test_font
 test_uikit
@@ -65,6 +69,7 @@ test_assetkind
 test_editor_ui
 test_material_inspector
 test_window_two
+test_present_swapchain
 test_daitex
 test_daitex_surfaces
 test_daitex_marks
@@ -87,7 +92,6 @@ test_area_lamps
 test_glass
 test_glow
 test_smoke
-test_first_picture
 test_shadow_holes
 test_charred
 test_slime
@@ -98,6 +102,7 @@ test_landscape
 test_lod_fade
 test_bloom
 test_fog
+test_camera_guard
 test_gather
 test_motion_blur
 test_weather

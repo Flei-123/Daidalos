@@ -19,7 +19,7 @@ const float ABOVE_HORIZON = 0.05f;              // of half the picture, spared f
 float sign_of(float v) { return v > 0.0f ? 1.0f : (v < 0.0f ? -1.0f : 0.0f); }
 
 // Replaces the near plane by the water surface (Lengyel's oblique frustum, for
-// a 0..1 depth range), so nothing below the water shows up in the mirror.
+// reversed depth), so nothing below the water shows up in the mirror.
 void clip_below(Mat4 *proj, const Mat4 &view, float level) {
     Mat4 inv_view, inv_proj;
     if (!mat_invert(view, &inv_view) || !mat_invert(*proj, &inv_proj)) return;
@@ -27,13 +27,15 @@ void clip_below(Mat4 *proj, const Mat4 &view, float level) {
     float c[4] = { 0, 0, 0, 0 };
     for (int i = 0; i < 4; ++i)
         for (int k = 0; k < 4; ++k) c[i] += inv_view.m[i * 4 + k] * world[k];
-    const float corner[4] = { sign_of(c[0]), sign_of(c[1]), 1.0f, 1.0f };
+    // the far corner of the view that lies farthest above the water; clip space y points down
+    const float corner[4] = { sign_of(c[0] * proj->m[0]), sign_of(c[1] * proj->m[5]), DAI_DEPTH_CLEAR, 1.0f };
     float q[4] = { 0, 0, 0, 0 };
     for (int i = 0; i < 4; ++i)
         for (int k = 0; k < 4; ++k) q[i] += inv_proj.m[k * 4 + i] * corner[k];
     float d = c[0] * q[0] + c[1] * q[1] + c[2] * q[2] + c[3] * q[3];
     if (fabsf(d) < 1e-6f) return;
-    for (int i = 0; i < 4; ++i) proj->m[i * 4 + 2] = c[i] / d;
+    // z = w - (above water) / d: the water is the near plane, the corner stays on the far one
+    for (int i = 0; i < 4; ++i) proj->m[i * 4 + 2] = proj->m[i * 4 + 3] - c[i] / d;
 }
 
 // Up part of the direction seen at x, y of the picture (-1..1, y down).
@@ -220,7 +222,7 @@ bool vk_reflection_begin(dai_renderer *r, const Reflection &camera) {
     // an average of two depths is a surface that exists nowhere
     VkRenderingAttachmentInfo da = attachment(f->depth, f->depth_ms, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
                                               VK_RESOLVE_MODE_SAMPLE_ZERO_BIT);
-    da.clearValue.depthStencil = { 1.0f, 0 };
+    da.clearValue.depthStencil = { DAI_DEPTH_CLEAR, 0 };
     VkRenderingInfo ri{ VK_STRUCTURE_TYPE_RENDERING_INFO };
     ri.renderArea = { { 0, 0 }, { f->width, f->height } };
     ri.layerCount = 1; ri.colorAttachmentCount = 1; ri.pColorAttachments = &ca;

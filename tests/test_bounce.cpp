@@ -8,11 +8,13 @@
 //   [4] a moved lamp takes the light with it
 //   [5] a solid wall lets nothing through
 //   [6] a still picture does not depend on what was drawn before it
+//   [7] a paused world does not flicker, and is shown again without being drawn
 //
 // With a folder as argument the pictures of [2] are written there as PPM.
 
 #include "dai_effects.h"
 #include "dai_render.h"
+#include "dai_ui.h"
 
 #include <cmath>
 #include <cstdio>
@@ -235,6 +237,45 @@ void test_held(dai_renderer *r, const Room &room) {
     dai_render_hold_light(r, 0);
 }
 
+Picture picture_of(dai_renderer *r) {
+    Picture px((size_t)WIDTH * HEIGHT * 4);
+    dai_render_readback(r, px.data(), px.size());
+    return px;
+}
+
+void put_bar(dai_renderer *r) {
+    const uint32_t green = 0xff00ff00u, count = 6, texture = 0;
+    const float right = 40, bottom = 12;
+    const dai_ui_vertex bar[count] = { { 0, 0, 0, 0, green },     { right, 0, 0, 0, green },      { right, bottom, 0, 0, green },
+                                       { 0, 0, 0, 0, green },     { right, bottom, 0, 0, green }, { 0, bottom, 0, 0, green } };
+    dai_render_ui(r, bar, count, &count, &texture, 1);
+}
+
+void test_kept(dai_renderer *r, const Room &room, const char *effects) {
+    std::printf("[7b] shown again: %s\n", effects);
+    set_effects(r, effects);
+    follow(r, room);
+    CHECK(dai_render_kept_frame(r) == DAI_ERR_STATE, "a running world was kept");
+    dai_render_hold_light(r, 1);
+    draw(r, room, false);
+    const Picture whole = draw(r, room, false);
+    for (int i = 0; i < 4; ++i) {
+        CHECK(dai_render_kept_frame(r) == DAI_OK, "kept: %s", dai_render_last_error(r));
+        CHECK(picture_of(r) == whole, "showing it again changes picture %d", i + 1);
+    }
+    put_bar(r);
+    CHECK(dai_render_kept_frame(r) == DAI_OK, "kept with a menu: %s", dai_render_last_error(r));
+    const Picture menu = picture_of(r);
+    const Rect bar = { 4, 2, 30, 8 }, rest = { 0, 20, WIDTH, HEIGHT - 20 };
+    CHECK(mean(menu, bar, 1) > 200 && mean(menu, bar, 0) < 60, "no menu over the picture: %.0f", mean(menu, bar, 1));
+    CHECK(brightness(menu, rest) == brightness(whole, rest), "the menu changes the world below it");
+    dai_render_ui(r, nullptr, 0, nullptr, nullptr, 0);
+    dai_render_resize(r, WIDTH + 32, HEIGHT);
+    CHECK(dai_render_kept_frame(r) == DAI_ERR_STATE, "a picture of another size was shown");
+    dai_render_resize(r, WIDTH, HEIGHT);
+    dai_render_hold_light(r, 0);
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -251,6 +292,8 @@ int main(int argc, char **argv) {
     test_wall(r, room, matt);
     test_still(r, room);
     test_held(r, room);
+    for (const char *smoothing : { "off", "fxaa", "taa" })
+        test_kept(r, room, (std::string("quality=high bounce=high antialias=") + smoothing).c_str());
     dai_render_destroy(r);
     std::printf("%s: %d checks, %d failures\n", g_fail ? "FAIL" : "ok", g_pass + g_fail, g_fail);
     return g_fail ? 1 : 0;

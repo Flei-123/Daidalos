@@ -99,6 +99,15 @@ DAI_API dai_model *dai_gltf_load_memory(dai_renderer *r, const void *bytes, size
                                         dai_gltf_read_fn sidecar, void *user,
                                         char *err, size_t err_len);
 
+/* Announces every picture of these bytes (dai_render_texture_announce), so that several models
+ * can be decoded side by side before the first one is loaded. */
+DAI_API void dai_gltf_announce(dai_renderer *r, const void *bytes, size_t size,
+                               dai_gltf_read_fn sidecar, void *user);
+/* The same with dai_render_texture_keep, from any thread, one picture at a time. `go_on` is asked
+ * before each and may be NULL. */
+DAI_API void dai_gltf_keep_pictures(const dai_renderer *r, const void *bytes, size_t size, dai_gltf_read_fn sidecar,
+                                    int (*go_on)(void *user), void *user);
+
 /* ---- geometry without a renderer ---------------------------------------- */
 
 /* One primitive's triangles, on the CPU. What a TOOL needs: a fracture baker
@@ -174,8 +183,13 @@ DAI_API uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find,
 
 DAI_API uint32_t           dai_model_animation_count(const dai_model *m);
 DAI_API dai_animation_info dai_model_animation_at(const dai_model *m, uint32_t index);
+/* What a clip says about walking: `speed` (x, z) in m/s it has to travel with, and one byte per
+ * evenly spaced frame with the planted feet (1 left, 2 right). 0: no such clip. */
+DAI_API int dai_model_animation_gait(const dai_model *m, uint32_t index, float speed[2], const uint8_t **contacts,
+                                     uint32_t *frames);
 
-/* Poses the model: samples the animation at `time` (looping), recomputes the
+/* Poses the model: samples the animation at `time` (looping unless the clip
+ * says it runs once: then it holds its ends), recomputes the
  * node hierarchy and writes the joint matrices for every skin into `joints`
  * as column major 4x4 floats. Returns how many matrices were written.
  *
@@ -228,7 +242,7 @@ DAI_API uint32_t dai_model_hierarchy_count(const dai_model *m);
 /* Name and parent (-1 = root) of a hierarchy node. 1 = filled. */
 DAI_API int dai_model_hierarchy_node(const dai_model *m, uint32_t index, const char **name, int32_t *parent);
 
-/* The local transforms of a clip at a time (10 floats per node, looping), the
+/* The local transforms of a clip at a time (10 floats per node, looping unless it runs once), the
  * rest pose for animation < 0: what dai_model_pose_local takes, to be changed first. */
 DAI_API uint32_t dai_model_sample(dai_model *m, int animation, float time, float *trs, uint32_t max_nodes);
 
@@ -252,6 +266,10 @@ DAI_API uint32_t dai_model_pose_local(dai_model *m, const float *trs, uint32_t n
 /* Where the node (a joint, mostly) of that name is in model space, posed by
  * `animation` at `time`; -1 is the rest pose. 0: the model has no such node. */
 DAI_API int dai_model_node_position(dai_model *m, const char *name, int animation, float time, float position[3]);
+
+/* How thick the skin is around the node's bone, from what it alone holds in the rest
+ * pose; 0: the node moves no skin. */
+DAI_API float dai_model_node_radius(const dai_model *m, uint32_t node);
 
 /* The box around the skin in that pose, in model space. info.bounds_* are those of the
  * rest pose, arms spread. 0: the model has no skin. */

@@ -41,6 +41,7 @@ class ProjectBuilder:
     def __init__(self, project, scene):
         self.project, self.scene = project, scene
         self.engine = Engine()
+        self.waiting = []               # nodes that go into the scene together, with the next other command
         if not os.path.isdir(project):
             self.order("project.create", path=project)
         before = os.path.join(project, scene)
@@ -48,14 +49,28 @@ class ProjectBuilder:
             os.remove(before)
         self.order("scene.create", project=project, scene=scene)
 
+    def starts_here(self, title):
+        """The exported game carries this title and begins with this scene."""
+        self.order("project.set", project=self.project, scene=self.scene, title=title)
+
     def order(self, command, **args):
+        self.place()
+        return self.send(command, args)
+
+    def send(self, command, args):
         answer = self.engine.call(command, args)
         if not answer["ok"]:
             sys.exit("%s: %s: %s" % (os.path.basename(self.project), command, answer["error"]))
         return answer["data"]
 
     def add(self, name, **args):
-        self.order("scene.add", project=self.project, scene=self.scene, name=name, **args)
+        self.waiting.append(dict(args, name=name))
+
+    def place(self):
+        """Saving a scene takes longer than adding to it: a thousand nodes one by one were minutes."""
+        nodes, self.waiting = self.waiting, []
+        if nodes:
+            self.send("scene.add_many", dict(project=self.project, scene=self.scene, nodes=nodes))
 
     def folder(self, name):
         path = os.path.join(self.project, "assets", name)
@@ -77,10 +92,11 @@ class ProjectBuilder:
         self.order("asset.restore", project=self.project)
 
     def grounds(self, materials):
-        """Terrain layers: (name, colour, metres per repeat, roughness), and the folder of its pictures in the
-        library if it has any: colour and roughness multiply those. Returns their text."""
+        """Ground in metres, for terrain layers and for boxes: (name, colour, metres per repeat, roughness), and the
+        folder of its pictures in the library if it has any: colour and roughness multiply those. Returns the text of
+        `terrain.layers`. Without `triplanar` a box would stretch one repeat over its whole face."""
         for name, color, tile, roughness, *pictures in materials:
-            text = "daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar_scale %g\n" % (*color, roughness, tile)
+            text = "daidalos-material 1\ncolor %g %g %g\nroughness %g\ntriplanar 1\ntriplanar_scale %g\n" % (*color, roughness, tile)
             for folder in pictures:
                 text += "".join("%s_map library/%s/%s.jpg\n" % (slot, folder, file)
                                 for slot, file in (("base_color", "color"), ("normal", "normal"), ("orm", "orm")))
@@ -89,4 +105,5 @@ class ProjectBuilder:
         return ";".join("ground/%s.daimat" % name for name, *_ in materials)
 
     def stop(self):
+        self.place()
         self.engine.stop()

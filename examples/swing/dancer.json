@@ -1,0 +1,5 @@
+{ "name": "dancer",
+  "human": { "age": 27, "gender": "female", "height": 1.7, "seed": 4, "hair": "long01",
+    "clothes": [{ "item": "robe", "color": [0.45, 0.08, 0.1] }, "sneakers_grey"] },
+  "clips": [{ "name": "stand", "motion": "idle_neutral" }, { "name": "walk", "motion": "walk" }, { "name": "wave", "motion": "wave_hello" }],
+  "bake": { "size": 1024, "ao_rays": 4 } }

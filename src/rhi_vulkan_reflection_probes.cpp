@@ -1,34 +1,14 @@
 // Daidalos - Vulkan backend: reflection probes (include/dai_reflection_probes.h).
-// The renderer draws its own surroundings: six square frames per probe, copied
-// into a cube and blurred level by level (rhi_vulkan_reflection_filter.cpp).
+// Holds the pictures the shaders read; taking them is rhi_vulkan_reflection_take.cpp.
 
 #include "rhi_vulkan_reflection_probes.hpp"
-#include "rhi_vulkan_held_view.hpp"
 
 #include "dai_reflection_probes.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
-
-namespace {
-
-struct GpuBox {
-    float center[4];
-    float axis[3][4];       // w = half the size along it
-};
-
-}  // namespace
-
-struct dai_probe_pictures {
-    Image pictures;                 // one cube per probe, a level per roughness
-    GpuBuffer boxes;
-    std::vector<GpuBox> shown;      // what `boxes` holds, to know a probe again
-    uint32_t size = 0;              // of one face
-    VkSampler sampler = VK_NULL_HANDLE;
-    uint32_t count = 0;             // probes the shaders may use
-    bool capturing = false;
-};
 
 namespace {
 
@@ -126,10 +106,11 @@ void fill_room(dai_renderer *r, const dai_probe_pictures &p, const dai_probe_pic
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-// Room for `count` probes in place of what was there; not shown yet. The
-// descriptors always need an image, so at least one tiny cube exists. `kept`
-// says per box which old picture it takes over, empty for none.
-bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size, const std::vector<int> &kept = {}) {
+// Room for a picture per box. The descriptors always need an image, so at least
+// one tiny cube exists. `kept` says per box which shown picture it takes over,
+// empty for none. nullptr when there is no memory.
+dai_probe_pictures *build_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size,
+                               const std::vector<int> &kept = {}) {
     dai_probe_pictures *p = new dai_probe_pictures();
     ImageSpec s;
     s.type = VK_IMAGE_VIEW_TYPE_CUBE_ARRAY;
@@ -145,107 +126,51 @@ bool make_room(dai_renderer *r, const std::vector<GpuBox> &boxes, uint32_t size,
         !vk_make_filled_buffer(r, boxes.data(), bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, &p->boxes)) {
         release(r, p);
         std::snprintf(r->err, sizeof(r->err), "no memory for the reflection probes");
-        return false;
+        return nullptr;
     }
     p->shown = boxes;
     p->size = size;
     fill_room(r, *p, r->reflection_probes, kept, size);
-    write_descriptors(r, *p);
+    return p;
+}
+
+// Shows `room` in place of what was there.
+void install(dai_renderer *r, dai_probe_pictures *room) {
+    write_descriptors(r, *room);
     release(r, r->reflection_probes);
-    r->reflection_probes = p;
-    return true;
+    r->reflection_probes = room;
 }
 
-// A probe sees the scene without overlays, particles, falling rain and effects; the
-// lamps keep their shadows, or they would shine through walls in the mirror only.
-void leave_out_effects(dai_renderer *r, const dai_effects &hosts) {
-    r->particle_count = r->ui_vertex_count = 0;
-    r->rain = 0;
-    r->effects = dai_effects{};
-    r->effects.enabled = hosts.enabled;
-    r->effects.occlusion = DAI_OCCLUSION_OFF;
-    r->effects.antialias = DAI_ANTIALIAS_OFF;
-    r->effects.bloom = DAI_EFFECT_OFF;
-    r->effects.light_shafts = DAI_EFFECT_OFF;
-    r->effects.reflections = DAI_EFFECT_OFF;
-    r->effects.spot_shadows = hosts.spot_shadows;
+void drop_take(dai_renderer *r) {
+    if (!r->probe_take) return;
+    dai_probe_pictures *room = r->probe_take->target;
+    vk_reflection_take_destroy(r, r->probe_take);
+    r->probe_take = nullptr;
+    if (room != r->reflection_probes) release(r, room);
 }
 
-void look_along(dai_renderer *r, const dai_vec3 &from, uint32_t face) {
-    static const dai_vec3 FORWARD[kCubeFaces] = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 },
-                                                  { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
-    static const dai_vec3 UP[kCubeFaces] = { { 0, 1, 0 }, { 0, 1, 0 }, { 0, 0, -1 },
-                                             { 0, 0, 1 }, { 0, 1, 0 }, { 0, 1, 0 } };
-    const dai_vec3 &f = FORWARD[face];
-    const float NEAREST = 0.05f, FARTHEST = 100000.0f;  // a valley is in it, too; windows.h defines NEAR and FAR
-    dai_render_camera(r, from, { from.x + f.x, from.y + f.y, from.z + f.z }, UP[face], 90.0f, NEAREST, FARTHEST);
-}
-
-// Cube faces are seen from outside the cube, so every one of them is the mirror
-// image of what a camera in the middle takes.
-void keep_face(dai_renderer *r, const ReflectionFilter &f, uint32_t face) {
-    const int32_t size = (int32_t)f.size;
-    VkImageBlit b{};
-    b.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    b.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, face, 1 };
-    b.srcOffsets[0] = { size, 0, 0 };
-    b.srcOffsets[1] = { 0, size, 1 };
-    b.dstOffsets[1] = { size, size, 1 };
-    OutsideFrame commands(r);
-    if (face == 0) vk_image_transition(r->cmd, f.raw.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL);
-    vk_image_transition(r->cmd, r->hdr.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
-    vkCmdBlitImage(r->cmd, r->hdr.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, f.raw.image, VK_IMAGE_LAYOUT_GENERAL,
-                   1, &b, VK_FILTER_NEAREST);
-    vk_image_transition(r->cmd, f.raw.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL);
-}
-
-// Draws and blurs the probes listed in `wanted`.
-dai_result capture(dai_renderer *r, const std::vector<dai_reflection_probe> &probes, const std::vector<uint32_t> &wanted,
-                   int rounds, const ReflectionFilter &filter, const dai_render_instance *inst, uint32_t inst_count) {
-    dai_probe_pictures *p = r->reflection_probes;
-    for (int round = 0; round < rounds; ++round) {
-        for (uint32_t i : wanted) {
-            for (uint32_t face = 0; face < kCubeFaces; ++face) {
-                look_along(r, probes[i].center, face);
-                const dai_result drawn = dai_render_frame(r, inst, inst_count);
-                if (drawn != DAI_OK) return drawn;
-                keep_face(r, filter, face);
-            }
-            if (!vk_reflection_filter_run(r, filter, p->pictures, i)) return DAI_ERR_OUT_OF_MEMORY;
-        }
-        p->count = (uint32_t)probes.size();
+// One face of the running take. A room that was built aside is shown when it is complete.
+dai_result step_take(dai_renderer *r, const dai_render_instance *inst, uint32_t inst_count) {
+    ReflectionTake *take = r->probe_take;
+    const dai_result result = vk_reflection_take_face(r, take, inst, inst_count);
+    if (result != DAI_OK) {
+        drop_take(r);
+        vk_reflection_probes_init(r);
+        return result;
     }
+    if (!vk_reflection_take_done(take)) return DAI_OK;
+    if (take->target != r->reflection_probes) install(r, take->target);
+    drop_take(r);
     return DAI_OK;
 }
 
-dai_result take_pictures(dai_renderer *r, const std::vector<dai_reflection_probe> &probes,
-                         const std::vector<uint32_t> &wanted, int rounds, const dai_render_instance *inst,
-                         uint32_t inst_count) {
-    const uint32_t size = picture_size(r), width = r->width, height = r->height;
-    const HeldView held(r);
-    leave_out_effects(r, held.effects());
-    ReflectionFilter filter;
-    // The faces are drawn into a corner of the frame's targets: rebuilding those twice
-    // cost 15 ms in a running game. Only a smaller frame has to grow.
-    dai_result result = dai_render_resize(r, std::max(width, size), std::max(height, size));
-    r->world_clip[2] = r->world_clip[3] = (float)size;         // HeldView puts it back
-    if (result == DAI_OK && !vk_reflection_filter_create(r, size, &filter)) result = DAI_ERR_OUT_OF_MEMORY;
-    r->reflection_probes->capturing = true;
-    if (result == DAI_OK) result = capture(r, probes, wanted, rounds, filter, inst, inst_count);
-    r->reflection_probes->capturing = false;
-    vk_reflection_filter_destroy(r, &filter);
-    dai_render_resize(r, width, height);
-    r->have_frame = false;
-    return result;
-}
-
-// `keep`: a box that was there before keeps its picture, and only the others
-// are taken, once: a second round would not fit into a picture of a running game.
+// `keep`: a box that was there before keeps its picture, and only the others are
+// taken, once, a face per step: all six would not fit into a picture of a running game.
 dai_result set_probes(dai_renderer *r, const dai_reflection_probe *probes, uint32_t count,
                       const dai_render_instance *inst, uint32_t inst_count, bool keep) {
     if (!r || (count && !probes) || (inst_count && !inst) || count > DAI_MAX_REFLECTION_PROBES)
         return DAI_ERR_INVALID_ARG;
+    drop_take(r);
     if (!count) {
         if (!vk_reflection_probes_active(r)) return DAI_OK;
         return vk_reflection_probes_init(r) ? DAI_OK : DAI_ERR_OUT_OF_MEMORY;
@@ -264,19 +189,32 @@ dai_result set_probes(dai_renderer *r, const dai_reflection_probe *probes, uint3
         kept.push_back(carry ? place_of(r->reflection_probes, boxes[i]) : -1);
         if (kept.back() < 0) wanted.push_back(i);
     }
-    if (!make_room(r, boxes, size, kept)) return DAI_ERR_OUT_OF_MEMORY;
-    if (carry) r->reflection_probes->count = count;
-    if (wanted.empty()) return DAI_OK;
-    const dai_result result = take_pictures(r, sorted, wanted, carry ? 1 : ROUNDS, inst, inst_count);
-    if (result != DAI_OK) vk_reflection_probes_init(r);
+    dai_probe_pictures *room = build_room(r, boxes, size, kept);
+    if (!room) return DAI_ERR_OUT_OF_MEMORY;
+    if (carry) room->count = count;
+    if (wanted.empty()) {
+        install(r, room);
+        return DAI_OK;
+    }
+    if (!carry) install(r, room);   // nothing worth showing meanwhile
+    r->probe_take = vk_reflection_take_begin(room, std::move(sorted), std::move(wanted), carry ? 1 : ROUNDS);
+    if (carry) return DAI_OK;
+    dai_result result = DAI_OK;
+    while (result == DAI_OK && r->probe_take) result = step_take(r, inst, inst_count);
     return result;
 }
 
 } // namespace
 
-bool vk_reflection_probes_init(dai_renderer *r) { return make_room(r, { GpuBox{} }, 1); }
+bool vk_reflection_probes_init(dai_renderer *r) {
+    drop_take(r);
+    dai_probe_pictures *room = build_room(r, { GpuBox{} }, 1);
+    if (room) install(r, room);
+    return room != nullptr;
+}
 
 void vk_reflection_probes_destroy(dai_renderer *r) {
+    drop_take(r);
     release(r, r->reflection_probes);
     r->reflection_probes = nullptr;
 }
@@ -299,4 +237,12 @@ extern "C" dai_result dai_render_reflection_probes_update(dai_renderer *r, const
                                                           uint32_t count, const dai_render_instance *inst,
                                                           uint32_t inst_count) {
     return set_probes(r, probes, count, inst, inst_count, true);
+}
+
+extern "C" int dai_render_reflection_probes_pending(const dai_renderer *r) { return r && r->probe_take ? 1 : 0; }
+
+extern "C" dai_result dai_render_reflection_probes_step(dai_renderer *r, const dai_render_instance *inst,
+                                                        uint32_t inst_count) {
+    if (!r || (inst_count && !inst)) return DAI_ERR_INVALID_ARG;
+    return r->probe_take ? step_take(r, inst, inst_count) : DAI_OK;
 }

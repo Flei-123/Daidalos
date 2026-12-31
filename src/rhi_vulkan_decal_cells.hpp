@@ -13,7 +13,7 @@ struct DecalCells {
     static constexpr float CELL = 0.5f;             // metres
     static const uint32_t BUCKETS = 4096;           // a power of two
     static const uint32_t ENTRIES = 1u << 16;
-    static const uint32_t MOST = 255;               // per bucket
+    static constexpr uint32_t MOST = 255;           // per bucket
     uint32_t buckets[BUCKETS];                      // first entry << 8 | how many
     uint32_t entries[ENTRIES];                      // decals, in the order they lie on each other
 };

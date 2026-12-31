@@ -541,9 +541,14 @@ public:
         if (j) talos_vehicle::read_state(j->vehicle, out);
         return j != nullptr;
     }
-    bool get_wheel(uint32_t slot, uint32_t wheel, dai_wheel_state &out) const override {
+    bool get_wheel(uint32_t slot, const dai_vehicle_desc &desc, uint32_t wheel, dai_wheel_state &out,
+                   uint32_t &ground_slot) const override {
         const JointSlot *j = vehicle_at(slot);
-        return j && j->stepped && talos_vehicle::read_wheel(world, j->vehicle, j->chassis, wheel, out);
+        tal_body_id ground = TAL_INVALID_BODY_ID;
+        if (!j || !j->stepped || !talos_vehicle::read_wheel(world, j->vehicle, j->chassis, desc, wheel, out, ground))
+            return false;
+        ground_slot = slot_of(ground);
+        return true;
     }
 
     const JointSlot *vehicle_at(uint32_t slot) const {

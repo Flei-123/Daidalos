@@ -14,6 +14,7 @@ Result model_rig(const Args &args) {
     if (kind == "biped") options.kind = Kind::BIPED;
     else if (kind == "quadruped") options.kind = Kind::QUADRUPED;
     else if (kind != "auto") return Result::fail(code::BAD_PARAM, "kind is auto, biped or quadruped");
+    options.yaw_given = args.has("yaw");
     options.yaw_deg = args.num("yaw", 0);
     daimotion::autorig::Rigged report;
     std::string error;
@@ -27,7 +28,7 @@ Result model_rig(const Args &args) {
     }
     Json out = Json::object();
     out.set("out", args.str("out")).set("kind", report.kind == Kind::QUADRUPED ? "quadruped" : "biped")
-       .set("vertices", static_cast<int>(report.vertices)).set("joints", joints);
+       .set("yaw", report.yaw_deg).set("vertices", static_cast<int>(report.vertices)).set("joints", joints);
     return Result::success(out);
 }
 
@@ -37,7 +38,7 @@ void register_motion_rig_commands() {
                   { { "model", STRING, true, ".glb; an existing skin is replaced" },
                     { "out", STRING, true, ".glb to write (may be the model)" },
                     { "kind", STRING, false, "auto, biped or quadruped (default auto)" },
-                    { "yaw", NUMBER, false, "degrees the figure looks away from +Z" } },
+                    { "yaw", NUMBER, false, "degrees the figure looks from +Z towards +X (default: read from the shape)" } },
                   model_rig, true });
 }
 

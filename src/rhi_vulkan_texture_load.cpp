@@ -5,20 +5,48 @@
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
-#include "gputex/picture.hpp"
-#include "gputex/ready.hpp"
-#include "gputex/surface.hpp"
+#include "gputex/prepare.hpp"
 #include "rhi_vulkan.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <functional>
 
 namespace {
 
 using gputex::Content;
 using gputex::Format;
+
+struct UseInfo {
+    const char *name;           // part of the cache key
+    Content     content;
+    bool        surface_map;
+    Format      compressed;
+};
+
+const UseInfo &info_of(int use) {
+    static const UseInfo uses[] = {
+        { "values", Content::DATA, false, Format::RGBA8 },
+        { "picture", Content::COLOUR, false, Format::RGBA8 },
+        { "colour", Content::COLOUR, true, Format::BC7 },
+        { "data", Content::DATA, true, Format::BC7 },
+        { "normal", Content::NORMAL, true, Format::BC5 },
+        { "foliage", Content::COVERED, true, Format::BC7 },
+    };
+    const int count = (int)(sizeof(uses) / sizeof(uses[0]));
+    return uses[use >= 0 && use < count ? use : 0];
+}
+
+gputex::Purpose purpose_of(const dai_renderer *r, int use) {
+    const UseInfo &info = info_of(use);
+    const bool compress = info.surface_map && r->block_compression && r->compress_textures;
+    return { info.name, info.content, info.compressed, compress };
+}
+
+// What an announced picture is found again by: the same file for the same use.
+std::string announced_key(const uint8_t *file, size_t size, const gputex::Purpose &purpose) {
+    return gputex::cache_key(file, size, purpose.name) + (purpose.compress ? "" : "-raw");
+}
 
 VkFormat vk_format(const gputex::TextureData &t) {
     switch (t.format) {
@@ -54,30 +82,35 @@ dai_texture upload(dai_renderer *r, const gputex::TextureData &t) {
     return made;
 }
 
-struct Pixels {
-    const uint8_t *rgba = nullptr;
-    uint32_t       w = 0, h = 0;
-};
+void loading_step(dai_renderer *r) {
+    if (r->loading_step) r->loading_step(r->loading_user);
+}
 
-// `source` is what the picture is recognised by in the cache, `decode` is only
-// asked for the pixels when they are needed.
-dai_texture make_texture(dai_renderer *r, int use, const void *source, size_t size,
-                         const std::function<bool(Pixels *)> &decode) {
-    const gputex::Purpose &purpose = gputex::purpose_of(use);
-    const bool compress = purpose.surface_map && dai_render_texture_blocks(r);
-    const std::string key = compress ? gputex::cache_key((const uint8_t *)source, size, purpose.name) : "";
+// Uploaded on this thread, which is the only one that touches the GPU.
+dai_texture finished(dai_renderer *r, const gputex::TextureData &t) {
+    const dai_texture made = upload(r, t);
+    loading_step(r);
+    return made;
+}
+
+dai_texture make_texture(dai_renderer *r, int use, const void *source, size_t size, const gputex::Decode &decode) {
     gputex::TextureData texture;
-    if (compress && (gputex::ready_take(key, &texture) || gputex::cache_load(key, &texture))) return upload(r, texture);
-    Pixels px;
-    if (!decode(&px)) return 0;
-    return upload(r, gputex::make_surface(px.rgba, px.w, px.h, purpose, key));
+    if (!gputex::prepare((const uint8_t *)source, size, purpose_of(r, use), decode, &texture)) return 0;
+    return finished(r, texture);
 }
 
 // A file already in blocks goes up as it is - if the GPU reads them, and if all
 // its mips are there: a surface without them flickers in the distance.
 bool ready_for_gpu(const dai_renderer *r, const gputex::TextureData &t) {
     const uint32_t edge = std::max(t.levels[0].w, t.levels[0].h);
-    return t.format != Format::RGBA8 && dai_render_texture_blocks(r) && !(edge >> t.levels.size());
+    return t.format != Format::RGBA8 && r->block_compression && r->compress_textures && !(edge >> t.levels.size());
+}
+
+bool goes_up_as_it_is(const dai_renderer *r, const uint8_t *file, size_t len, int use, gputex::TextureData *out) {
+    if (!gputex::is_ktx2(file, len) || !gputex::read_ktx2(file, len, out, nullptr) || !ready_for_gpu(r, *out)) return false;
+    const Content content = info_of(use).content;          // the slot knows, not the file
+    out->srgb = content == Content::COLOUR || content == Content::COVERED;
+    return true;
 }
 
 } // namespace
@@ -86,8 +119,10 @@ extern "C" {
 
 dai_texture dai_render_texture_create(dai_renderer *r, const uint8_t *rgba, uint32_t w, uint32_t h, int use) {
     if (!r || !rgba || !w || !h) return 0;
-    return make_texture(r, use, rgba, (size_t)w * h * 4, [&](Pixels *px) {
-        *px = { rgba, w, h };
+    return make_texture(r, use, rgba, (size_t)w * h * 4, [&](const uint8_t **pixels, uint32_t *width, uint32_t *height) {
+        *pixels = rgba;
+        *width = w;
+        *height = h;
         return true;
     });
 }
@@ -97,21 +132,54 @@ dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, s
     r->err[0] = 0;
     const uint8_t *const file = (const uint8_t *)bytes;
     gputex::TextureData blocks;
-    if (gputex::is_ktx2(file, len) && gputex::read_ktx2(file, len, &blocks, nullptr) && ready_for_gpu(r, blocks)) {
-        const Content content = gputex::purpose_of(use).content;
-        blocks.srgb = content == Content::COLOUR || content == Content::COVERED;      // the slot knows, not the file
-        return upload(r, blocks);
-    }
-    gputex::Picture picture;
-    return make_texture(r, use, bytes, len, [&](Pixels *px) {
-        std::string why;
-        const bool ok = gputex::read_picture(file, len, &picture, &why);
-        // Also when it succeeds: a damaged file that still gave a picture says
-        // what is wrong with it, and the editor shows that.
-        std::snprintf(r->err, sizeof(r->err), "%s", why.c_str());
-        *px = { picture.rgba.data(), picture.w, picture.h };
-        return ok;
-    });
+    if (goes_up_as_it_is(r, file, len, use, &blocks)) return finished(r, blocks);
+    const gputex::Purpose purpose = purpose_of(r, use);
+    gputex::Prepared made;
+    if (!r->ahead || !r->ahead->take(announced_key(file, len, purpose), &made, [r] { loading_step(r); }))
+        made = gputex::prepare_file(file, len, purpose);
+    // Also when it succeeds: a damaged file that still gave a picture says
+    // what is wrong with it, and the editor shows that.
+    std::snprintf(r->err, sizeof(r->err), "%s", made.why.c_str());
+    return made.ok ? finished(r, made.texture) : 0;
+}
+
+void dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len, int use) {
+    if (!r || !bytes || !len) return;
+    const uint8_t *const file = (const uint8_t *)bytes;
+    gputex::TextureData blocks;
+    if (goes_up_as_it_is(r, file, len, use, &blocks)) return;
+    const gputex::Purpose purpose = purpose_of(r, use);
+    const auto copy = std::make_shared<std::vector<uint8_t>>(file, file + len);
+    if (!r->ahead) r->ahead = std::make_unique<gputex::Ahead>();
+    r->ahead->announce(announced_key(file, len, purpose),
+                       [copy, purpose] { return gputex::prepare_file(copy->data(), copy->size(), purpose); });
+    loading_step(r);        // reading and hashing a scene's pictures takes a while by itself
+}
+
+void dai_render_texture_keep(const dai_renderer *r, const void *bytes, size_t len, int use) {
+    if (!r || !bytes || !len) return;
+    const gputex::Purpose purpose = purpose_of(r, use);
+    if (purpose.compress && !gputex::is_ktx2((const uint8_t *)bytes, len)) gputex::keep_file((const uint8_t *)bytes, len, purpose);
+}
+
+void dai_render_texture_announce_file(dai_renderer *r, const char *path, int use) {
+    std::vector<uint8_t> bytes;
+    if (r && path && daifile::read(path, &bytes)) dai_render_texture_announce(r, bytes.data(), bytes.size(), use);
+}
+
+void dai_render_texture_announced(dai_renderer *r, uint32_t *taken, uint32_t *announced) {
+    *taken = *announced = 0;
+    if (r && r->ahead) r->ahead->progress(taken, announced);
+}
+
+void dai_render_texture_announce_end(dai_renderer *r) {
+    if (r && r->ahead) r->ahead->clear();
+}
+
+void dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user) {
+    if (!r) return;
+    r->loading_step = step;
+    r->loading_user = user;
 }
 
 dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int use) {
@@ -127,9 +195,7 @@ dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int use) 
 int dai_render_texture_compression(dai_renderer *r, int on) {
     if (!r) return 0;
     r->compress_textures = on != 0;
-    return dai_render_texture_blocks(r);
+    return r->compress_textures && r->block_compression;
 }
-
-int dai_render_texture_blocks(const dai_renderer *r) { return r && r->compress_textures && r->block_compression; }
 
 } // extern "C"

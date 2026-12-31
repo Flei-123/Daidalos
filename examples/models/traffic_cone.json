@@ -1,0 +1,17 @@
+{
+  "name": "traffic_cone",
+  "materials": {
+    "orange": {"color": [0.85, 0.13, 0.015], "roughness": 0.5},
+    "band": {"color": [0.86, 0.86, 0.84], "roughness": 0.35},
+    "foot": {"color": [0.03, 0.03, 0.032], "roughness": 0.8}
+  },
+  "parts": [
+    {"name": "foot", "material": "foot", "shape": {"type": "box", "size": [0.44, 0.045, 0.44]}, "modifiers": [{"type": "bevel", "width": 0.01}], "copies": [{"at": [0, -0.3575, 0]}]},
+    {"name": "cone", "material": "orange", "shape": {"type": "lathe", "segments": 32,
+      "profile": [[0.165, -0.336], [0.15, -0.31], [0.034, 0.36], [0.026, 0.38], [0, 0.38]]}},
+    {"name": "bands", "material": "band", "shape": {"type": "lathe", "segments": 32, "closed": true,
+      "profile": [[0.112, -0.09], [0.0866, 0.06], [0.08, 0.06], [0.106, -0.09]]}},
+    {"name": "upper_band", "material": "band", "shape": {"type": "lathe", "segments": 32, "closed": true,
+      "profile": [[0.0705, 0.15], [0.0555, 0.24], [0.049, 0.24], [0.064, 0.15]]}}
+  ]
+}

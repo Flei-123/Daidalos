@@ -7,8 +7,8 @@
 namespace daigame {
 namespace {
 
-const char *const NAMES[] = { "metal", "wood", "stone", "earth", "snow" };
-const char *const KINDS[] = { "hit", "slide", "roll" };
+const char *const NAMES[] = { "metal", "wood", "stone", "earth", "snow", "rubber" };
+const char *const KINDS[] = { "hit", "slide", "roll", "step" };
 
 // First match wins, so the more telling words come first.
 const struct { const char *word; Matter matter; } WORDS[] = {
@@ -19,6 +19,7 @@ const struct { const char *word; Matter matter; } WORDS[] = {
     { "crate", Matter::WOOD },     { "barrel", Matter::WOOD },  { "concrete", Matter::STONE },
     { "stone", Matter::STONE },    { "rock", Matter::STONE },   { "road", Matter::STONE },
     { "paving", Matter::STONE },   { "brick", Matter::STONE },  { "asphalt", Matter::STONE },
+    { "gravel", Matter::EARTH },   { "tyre", Matter::RUBBER },  { "rubber", Matter::RUBBER },
     { "earth", Matter::EARTH },    { "dirt", Matter::EARTH },   { "mud", Matter::EARTH },
     { "soil", Matter::EARTH },     { "grass", Matter::EARTH },  { "sand", Matter::EARTH },
 };
@@ -53,7 +54,7 @@ Matter matter_of(const char *explicit_name, const std::string &material, const s
 Matter matter_of_pair(Matter a, Matter b) {
     for (Matter soft : { Matter::SNOW, Matter::EARTH })
         if (a == soft || b == soft) return soft;
-    for (Matter hard : { Matter::METAL, Matter::WOOD })
+    for (Matter hard : { Matter::METAL, Matter::WOOD, Matter::RUBBER })
         if (a == hard || b == hard) return hard;
     return Matter::STONE;
 }

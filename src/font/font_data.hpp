@@ -29,6 +29,7 @@ struct dai_font {
 
     daifont::CffTable cff;          // OpenType fonts with cubic outlines
     size_t gpos = 0, kern = 0;
+    mutable std::unordered_map<uint64_t, float> pairs;  // kerning by both characters, as it was asked for
 };
 
 namespace daifont {

@@ -18,6 +18,10 @@ dai state.events kind=touch ...        # what was heard: event, both nodes, stre
 | `stone` | grey dust |
 | `earth` | brown dust |
 | `snow` | snow dust and clods |
+| `rubber` | smoke |
+
+The wheels of a vehicle touch too: tyres that slide on something hard smoke, on earth and snow they
+throw it up. How much follows the force and the slip, so ice gives nothing.
 
 The harder the hit, the more comes off and the faster it flies.
 
@@ -31,7 +35,8 @@ soft ground wins (snow, earth), then metal, then wood.
 | `touch.sound`, `touch.effect` | per node, 1 as made, 0 off |
 | `env.touch_sound`, `env.touch_effect` | per scene or film shot, same |
 
-Sounds are the bank events `touch_<material>_<hit|slide|roll>`. A bank without
+Sounds are the bank events `touch_<material>_<hit|slide|roll|step>` (`step`: a foot of a walk clip landing,
+docs/MOTION.md). A bank without
 them stays silent. In a film they are mixed automatically, quieter the farther
 from the camera.
 

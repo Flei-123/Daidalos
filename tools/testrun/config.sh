@@ -4,7 +4,7 @@ LANE_MOST=8
 # A software renderer takes every core it sees; side by side each lane gets a share.
 export LP_NUM_THREADS=${LP_NUM_THREADS:-8}
 # Longest lanes first, so that they start at once. The oddjobs bake is pure simulation.
-LANES="oddjobs_shots agent park units editor ray_units oddjobs_check"
+LANES="oddjobs_shots agent agent_more agent_rest park units editor ray_units oddjobs_check"
 
 lane_count() {
     local n=${DAI_TEST_LANES:-$LANE_DEFAULT}

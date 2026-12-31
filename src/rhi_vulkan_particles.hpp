@@ -13,6 +13,8 @@ const std::vector<VkVertexInputAttributeDescription> &vk_particle_attributes();
 bool vk_particles_init(dai_renderer *r);
 void vk_particles_destroy(dai_renderer *r);
 // Before anything of the frame is recorded.
+// Uploads the pictures asked for ahead; false while a thread still paints them.
+bool vk_particles_take_expected(dai_renderer *r);
 void vk_particles_prepare(dai_renderer *r);
 
 // Into the pass that is open, against its depth: for mirrored views.

@@ -3,12 +3,15 @@
 #include "game_state.hpp"
 #include "wav_file.hpp"
 
+#include "dai_audio_control.h"
+
 #include <fstream>
 
 namespace daigame {
 namespace {
 
 constexpr uint32_t MIX_RATE = 48000;          // what dai_audio_open uses
+constexpr float MUSIC_IN_MENU = 0.5f;         // of its volume while the game is paused
 constexpr size_t MAX_CAPTURE_FRAMES = MIX_RATE * 600;
 const char *const DEFAULT_BANK = "assets/audio/bank.json";
 
@@ -48,7 +51,20 @@ void mix_tick(double dt) {
         g.capture.insert(g.capture.end(), block.begin(), block.end());
 }
 
+// Everything that sounds stands still with the world, but for the music. What the menu starts
+// afterwards is heard. By the edge, so that a scene left in the middle of a pause ends it as well.
+void follow_pause() {
+    State &g = state();
+    if (g.audio_paused == g.run.paused) return;
+    const float music = dai_audio_bus_get(g.audio, DAI_AUDIO_BUS_MUSIC) / music_share();
+    g.audio_paused = g.run.paused;
+    dai_audio_pause_voices(g.audio, g.audio_paused ? 1 : 0, "music");
+    dai_audio_bus_set(g.audio, DAI_AUDIO_BUS_MUSIC, music * music_share());
+}
+
 }  // namespace
+
+float music_share() { return state().audio_paused ? MUSIC_IN_MENU : 1.0f; }
 
 std::string written_bank(const std::string &project) {
     return std::ifstream(project + "/" + DEFAULT_BANK).good() ? DEFAULT_BANK : "";
@@ -78,6 +94,7 @@ void open_audio() {
 void update_audio(double dt) {
     State &g = state();
     if (!g.audio) return;
+    follow_pause();
     if (!g.run.replaying) update_sound_scene(dt);
     dai_audio_update(g.audio);
     if (!g.options.open_audio_device && !g.run.replaying) mix_tick(dt);
@@ -127,6 +144,7 @@ void close_audio() {
     if (!state().audio) return;
     dai_audio_close(state().audio);
     state().audio = nullptr;
+    state().audio_paused = false;
 }
 
 }  // namespace daigame

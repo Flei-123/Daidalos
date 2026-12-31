@@ -4,6 +4,7 @@ Also takes pictures of the drive when run on its own:
 
     python3 tests/agent_vehicle.py <picture dir>
 """
+import json
 import math
 import os
 
@@ -52,6 +53,24 @@ def add_car(dai, project):
                color=[0.04, 0.04, 0.04], props=props)
 
 
+# The ready made pedals, and a line per brake test: metres, wheels that slid, marks and spin.
+KIT_JS = """var from = null;
+function frame() {
+    if (input.key("r")) { self.velocity = [0, 0, 0]; self.spin = [0, 0, 0]; }
+    if (self.vehicle.antiLock !== ABS) self.vehicle.antiLock = ABS;
+    if (input.key("t")) self.spin = [0, 2, 0];
+    var d = kit.drive(self, { marks: "marks/tire.daimat" });
+    if (d.brake > 0 && !from) from = kit.point(self);
+    var slid = d.wheels.filter(function (w) { return w.sliding; }).length;
+    var on = d.wheels[0].ground;
+    store.set("run-drive", JSON.stringify({ aside: from ? kit.point(self)[0] - from[0] : 0,
+        metres: from ? from[2] - kit.point(self)[2] : 0, speed: d.speed, slid: slid,
+        load: d.wheels.reduce(function (sum, w) { return sum + w.load; }, 0), travel: d.wheels[0].travel,
+        surface: on ? on.rigidbody.surface : "", steer: d.steer, spin: self.spin[1] }));
+}
+"""
+
+
 def build(dai, project):
     dai.ok("project.create", path=project)
     add_ground(dai, project)
@@ -97,6 +116,47 @@ def describe(label, node):
         sum(w["contact"] for w in vehicle["wheels"]), sum(w["sliding"] for w in vehicle["wheels"])))
 
 
+def readings(dai):
+    return json.loads(dai.ok("script.eval", code="store.get('run-drive')")["value"])
+
+
+def brake_test(dai, project, abs_on, steer=()):
+    """Full speed for 3 s, then the brake to a standstill, with `steer` held at first: (readings while braking, at rest)."""
+    dai.ok("script.write", project=project, path="drive.js", source=KIT_JS.replace("ABS", "true" if abs_on else "false"))
+    dai.ok("sim.start", project=project)
+    dai.ok("sim.step", ticks=180, hold=["w"])
+    dai.ok("sim.step", ticks=20, hold=["s", *steer])
+    braking = readings(dai)
+    rest = braking
+    while rest["speed"] > 0.5:
+        dai.ok("sim.step", ticks=5, hold=["s"])
+        rest = readings(dai)
+    return braking, rest
+
+
+def kit_checks(dai, check, project):
+    """kit.drive, vehicle.wheels, node.spin."""
+    marks = os.path.join(project, "assets", "marks")
+    os.makedirs(marks, exist_ok=True)
+    with open(os.path.join(marks, "tire.daimat"), "w") as f:
+        f.write("daidalos-material 1\ncolor 0.01 0.01 0.01\nroughness 0.8\n")
+    locked, rest = brake_test(dai, project, abs_on=False)
+    check(locked["slid"] == 4 and locked["surface"] == "asphalt", "the locked wheels slide on asphalt: %s" % locked)
+    weight = rest["load"] / 9.81
+    check(1200 < weight < 1600 and 0 < rest["travel"] < 0.3, "the wheels carry the car, their springs are pressed in: %s" % rest)
+    helped, stopped = brake_test(dai, project, abs_on=True)
+    check(stopped["metres"] < 0.95 * rest["metres"], "ABS stops sooner: %.1f m, locked %.1f m" % (stopped["metres"], rest["metres"]))
+    check(helped["slid"] == 0, "no wheel slides under ABS: %s" % helped)
+    aside = [brake_test(dai, project, abs_on, steer=("d",))[1]["aside"] for abs_on in (False, True)]
+    check(abs(aside[0]) < 0.3 and abs(aside[1]) > 1,
+          "ABS leaves the steering: %.2f m aside, locked wheels %.2f m" % (aside[1], aside[0]))
+    dai.ok("sim.step", ticks=2, hold=["t"])
+    turning = readings(dai)["spin"]
+    dai.ok("sim.step", ticks=2, hold=["r"])
+    check(turning > 1 and abs(readings(dai)["spin"]) < 0.2, "a script sets and ends the spin: %.2f" % turning)
+    check(not dai.ok("state.errors")["errors"], "kit.drive runs without errors")
+
+
 def vehicle_checks(dai, check, tmp, pictures=None):
     project = os.path.join(tmp, "Drive")
     build(dai, project)
@@ -116,6 +176,7 @@ def vehicle_checks(dai, check, tmp, pictures=None):
     check(not errors, "drive script errors: %s" % errors)
     _, second, _ = drive(dai, project)
     check(first == second, "the same keys replay to the same checksum: %s, %s" % (first, second))
+    kit_checks(dai, check, project)
 
 
 if __name__ == "__main__":

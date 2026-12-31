@@ -54,6 +54,7 @@ action daidalos.film_check read "Looks for black or burnt pictures, camera in ob
   arg effects string optional "render effects on top of the film's"
   arg every int optional "look at every n-th picture (1); 0: three of each shot, quickly"
   arg size int optional "width of the pictures looked at (480)"
+  arg feet bool optional "also the world place of every foot joint in every picture"
   returns text string "The command's JSON answer"
 
 action daidalos.film_info read "Shots and length of a film file, without rendering."
@@ -138,10 +139,18 @@ action daidalos.loc_pseudo write "Writes the pseudo language qps: accented and 3
 action daidalos.model_build write "Builds a model recipe into a textured, rigged .glb and reports the mesh check."
   arg recipe string required "recipe JSON file (docs/MODELLING.md)"
   arg out string required ".glb to write, LODs included"
+  arg hitbox bool optional "fit a hitbox (default: as the project says, docs/SCENE_CHECK.md)"
   returns text string "The command's JSON answer"
 
 action daidalos.model_check read "Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations."
   arg model string required ".glb file"
+  returns text string "The command's JSON answer"
+
+action daidalos.model_hitbox write "Fits the fewest boxes (or one round shape) to a .glb; nodes with a body then bump like it looks."
+  arg model string required ".glb file"
+  arg tolerance string optional "metres the shapes may be off (default 0.06) (a decimal number)"
+  arg out string optional "PNG of the model with its hitbox"
+  arg off bool optional "remove the hitbox again (decoration)"
   returns text string "The command's JSON answer"
 
 action daidalos.model_render write "Photographs a .glb from several sides, or frames of one animation clip, into one PNG."
@@ -164,7 +173,7 @@ action daidalos.model_rig write "Gives a .glb without a skeleton one: a biped wi
   arg model string required ".glb; an existing skin is replaced"
   arg out string required ".glb to write (may be the model)"
   arg kind string optional "auto, biped or quadruped (default auto)"
-  arg yaw string optional "degrees the figure looks away from +Z (a decimal number)"
+  arg yaw string optional "degrees the figure looks from +Z towards +X (default: read from the shape) (a decimal number)"
   returns text string "The command's JSON answer"
 
 action daidalos.motion_apply write "Puts library motions on any biped .glb and reports speed, foot slide and loop seam."
@@ -330,9 +339,15 @@ action daidalos.project_create write "Creates a new, empty project directory."
   arg path string required "directory to create; its last part is the name"
   returns text string "The command's JSON answer"
 
-action daidalos.project_info read "Name, start scene and size of a project."
+action daidalos.project_info read "Name, title, start scene and size of a project."
   arg project string optional "project directory (default: DAI_PROJECT)"
   arg scene string optional "scene relative to the project"
+  returns text string "The command's JSON answer"
+
+action daidalos.project_set write "What the finished game is called and which scene it starts with."
+  arg project string optional "project directory (default: DAI_PROJECT)"
+  arg title string optional "name in the window's title and of the folder for saves"
+  arg scene string optional "scene the game starts with, relative to the project"
   returns text string "The command's JSON answer"
 
 action daidalos.render_sheet write "Several moments of one run in a single contact sheet (480x270 per picture)."
@@ -402,6 +417,24 @@ action daidalos.scene_add write "Adds a node and saves the scene. Returns its id
   arg script string optional "behaviour(s) under assets/, e.g. player.js{speed=4};b.js"
   arg parent string optional "parent node, name or id"
   arg props string optional "{component.path: value}, e.g. rigidbody.friction (a JSON object)"
+  returns text string "The command's JSON answer"
+
+action daidalos.scene_add_many write "Adds a list of nodes and saves the scene once: for more than a handful. All of them or none."
+  arg project string optional "project directory (default: DAI_PROJECT)"
+  arg scene string optional "scene relative to the project"
+  arg nodes string required "objects with the fields of scene.add; a parent comes before its children (a JSON array)"
+  returns text string "The command's JSON answer"
+
+action daidalos.scene_check write "Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall, stretched pictures (docs/SCENE_CHECK.md)."
+  arg project string optional "project directory (default: the running one, DAI_PROJECT)"
+  arg scene string optional "scene relative to the project"
+  arg seed int optional "random seed of a newly started run (default 1)"
+  arg feel string optional "game feel of a new run: off, or e.g. 'shake=off hitstop=off'"
+  arg menu bool optional "a new run stops at the game's title and pause menu, as for a player (default false)"
+  arg ticks int optional "ticks to run first, so figures take their pose (default 90)"
+  arg pictures string optional "folder for one picture per finding"
+  arg most int optional "how many findings get a picture (default 12)"
+  arg limit int optional "how many findings are listed (default 100)"
   returns text string "The command's JSON answer"
 
 action daidalos.scene_create write "Adds an empty scene to a project."
@@ -614,7 +647,7 @@ action daidalos.texture_render write "Photographs a texture on a ball and a boar
 action daidalos.texture_templates read "The surfaces that ship with the engine."
   returns text string "The command's JSON answer"
 
-action daidalos.touch_sounds write "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent."
+action daidalos.touch_sounds write "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide, roll and footfall of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent."
   arg project string optional "project directory (default: DAI_PROJECT)"
   returns text string "The command's JSON answer"
 

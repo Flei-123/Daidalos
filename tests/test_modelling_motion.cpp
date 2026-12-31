@@ -174,6 +174,15 @@ void test_a_joint_moves_through_poses() {
     CHECK(std::fabs(twin[0] + there[0]) < 1e-5 && std::fabs(twin[1] - there[1]) < 1e-5, "the twin is no mirror image");
 }
 
+/* What is written for the right hand belongs to the right hand. */
+void test_a_right_track_stays_on_its_side() {
+    Model m;
+    std::string err;
+    CHECK(model(R"({"name":"talk","duration":1,"tracks":[{"joint":"arm_r","wave":{"axis":[0,0,1],"degrees":30}}]})", m, &err), "%s", err.c_str());
+    if (m.clips.empty()) return;
+    CHECK(track_of(m, m.clips[0], "arm_r") && !track_of(m, m.clips[0], "arm_l"), "the left arm moves with the right one");
+}
+
 /* A larger copy of a figure: skin, bones and steps grow together. */
 /* A fall ends where it ends: keys are not joined back to the first pose. */
 void test_a_joint_moves_once() {
@@ -240,6 +249,7 @@ int main() {
     test_a_cycle_of_steps();
     test_a_joint_moves_through_poses();
     test_a_joint_moves_once();
+    test_a_right_track_stays_on_its_side();
     test_a_scaled_model_keeps_its_proportions();
     test_broken_motion_is_refused();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

@@ -57,8 +57,8 @@ Changing the file, its size or its height reads it again: not for a track.
 **A valley with mountains behind it.** One heightmap for all of it: detail falls
 with distance, so 4097 samples over 16 km cost what a garden costs, and the
 ground has no seams. Without a `camera.far` the camera sees as far as the
-terrain reaches. Give it a `camera.near` of 0.5 to 1, otherwise far shores
-flicker, and separate the ridges with a node `air`: `air.haze` 0.0001 is a clear morning.
+terrain reaches. No `camera.near` is needed: depth is reversed, far shores do not
+flicker. Separate the ridges with a node `air`: `air.haze` 0.0001 is a clear morning.
 
 ## Water
 

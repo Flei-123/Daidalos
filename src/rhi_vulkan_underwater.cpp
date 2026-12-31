@@ -142,6 +142,13 @@ bool vk_underwater_active(const dai_renderer *r) {
     return eye_near_sea(r, r->eye) || (vk_view_count(r) > 1 && eye_near_sea(r, r->view2_eye));
 }
 
+bool vk_underwater_ensure(dai_renderer *r) {
+    // only a world with water can be dived into; `on` stays false until the game says so
+    if (!r->underwater && !r->water_on) return true;
+    if (!r->underwater) r->underwater = new dai_underwater();
+    return r->underwater->pipe || build(r, r->underwater);
+}
+
 bool vk_underwater_prepare(dai_renderer *r) {
     dai_underwater *u = r->underwater;
     if (!u->pipe && !build(r, u)) return false;

@@ -129,8 +129,8 @@ void main() {
     outColor = vec4(now, here);
     if (!in_view(from)) return;
     float stood = texelFetch(uHistory, ivec2(from), 0).a;
-    float moved = (1.0 - before.z) / max(1.0 - nearest.z, ALMOST_NOTHING);     // how much nearer it was then
-    if (abs(stood) > (1.0 - nearest.z) * moved * (1.0 + GONE) + 2.0 * ALMOST_NOTHING) return;
+    float moved = before.z / max(nearest.z, ALMOST_NOTHING);     // how much nearer it was then
+    if (abs(stood) > nearest.z * moved * (1.0 + GONE) + 2.0 * ALMOST_NOTHING) return;
 
     vec3 kept = to_ycocg(to_average(sharp_history(from))), old = clamp(kept, n.low, n.high);
     old = mix(old, kept, KEPT_IN_PLACE * same_place(stood, here, max(abs(here) * moved, ALMOST_NOTHING)));

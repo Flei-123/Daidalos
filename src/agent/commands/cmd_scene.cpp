@@ -173,23 +173,53 @@ Result scene_create(const Args &args) {
     return result.ok ? Result::success(Json::object().set("scene", file.ref().scene)) : result;
 }
 
+Result add_node(const Args &args, SceneFile &file, dai_node *node) {
+    dai_node_desc r = dai_node_desc_default();
+    Result result = describe_kind(args, file, &r);
+    if (!result.ok) return result;
+    result = apply_fields(args, file, &r);
+    if (!result.ok) return result;
+    *node = dai_doc_add(file.doc(), &r);
+    if (!*node) return Result::fail(code::SCENE, "the document refused the node");
+    return apply_props(args, file, *node);
+}
+
 Result scene_add(const Args &args) {
     SceneFile file;
     Result result = file.open(args);
     if (!result.ok) return result;
-    dai_node_desc r = dai_node_desc_default();
-    result = describe_kind(args, file, &r);
-    if (!result.ok) return result;
-    result = apply_fields(args, file, &r);
-    if (!result.ok) return result;
-    const dai_node node = dai_doc_add(file.doc(), &r);
-    if (!node) return Result::fail(code::SCENE, "the document refused the node");
-    result = apply_props(args, file, node);
+    dai_node node = DAI_INVALID_NODE;
+    result = add_node(args, file, &node);
     if (!result.ok) return result;
     result = file.save();
     if (!result.ok) return result;
     Json out = Json::object();
     out.set("id", (unsigned)node);
+    return Result::success(out);
+}
+
+// Opening and saving the scene is what costs time, so a list does both once. All of it or nothing.
+Result scene_add_many(const Args &args) {
+    SceneFile file;
+    Result result = file.open(args);
+    if (!result.ok) return result;
+    Json ids = Json::array();
+    const daijson::Value *nodes = args.raw("nodes");
+    for (size_t i = 0; i < nodes->size(); ++i) {
+        const Args entry(nodes->at(i));
+        dai_node node = DAI_INVALID_NODE;
+        result = validate(*find_command("scene.add"), entry.object());
+        if (result.ok) result = add_node(entry, file, &node);
+        if (!result.ok) {
+            result.message = "nodes[" + std::to_string(i) + "] " + entry.str("name") + ": " + result.message;
+            return result;
+        }
+        ids.push((unsigned)node);
+    }
+    result = file.save();
+    if (!result.ok) return result;
+    Json out = Json::object();
+    out.set("ids", ids);
     return Result::success(out);
 }
 
@@ -287,6 +317,9 @@ void register_scene_commands() {
                            { "range", NUMBER, false, "kind=light: reach in metres" } }),
                        field_params()),
                   scene_add, true });
+    add_command({ "scene.add_many", "Adds a list of nodes and saves the scene once: for more than a handful. All of them or none.",
+                  join(target_params(), { { "nodes", ARRAY, true, "objects with the fields of scene.add; a parent comes before its children" } }),
+                  scene_add_many, true });
     add_command({ "scene.set", "Changes a node and saves the scene.",
                   join(join(target_params(), {
                            { "node", ANY, true, "node name or id" },

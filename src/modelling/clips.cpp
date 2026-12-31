@@ -202,7 +202,8 @@ bool read_clip(const Json &j, const Skeleton &sk, double floor, Clip &clip, std:
         const int joint = sk.find(name);
         if (joint < 0) return fail(err, "clip " + clip.name + ": unknown joint " + name);
         add_tracks(spec, sk, joint, Half(), clip);
-        const std::string twin = mirrored_name(name);
+        // a track on the right side is meant for that side alone
+        const std::string twin = is_left(name) ? mirrored_name(name) : name;
         if (!flag(j, "mirror", true) || twin == name || has_track_for(*tracks, twin)) continue;
         const int other = sk.find(twin);
         if (other >= 0) add_tracks(spec, sk, other, twin_half, clip);

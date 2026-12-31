@@ -230,7 +230,9 @@ Jwait
 echo "-- every source file is in tools/sources.txt, and only there"
 python3 tools/check_sources.py
 python3 tools/check_ui_ways.py
+python3 tools/check_test_env.py
 python3 tools/check_kit_names.py
+python3 tools/check_node_walks.py
 echo "-- leak test: no talos.h outside src/physics_talos*"
 if grep -l "talos\.h\|tal_world\|tal_body_id" src/*.cpp src/*.hpp include/*.h 2>/dev/null | grep -v "^src/physics_talos"; then
     echo "   !! a Talos type escaped the backend (files listed above)"; exit 1
@@ -331,6 +333,7 @@ Jwait
 echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
 J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
+J $CXX $FLAGS $ARCH -Iinclude tests/test_solids.cpp $LIBS -o build/test_solids
 J $CXX $FLAGS $ARCH -Iinclude tests/test_vehicle.cpp $LIBS -o build/test_vehicle
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_image
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_deflate
@@ -342,8 +345,13 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_occlusion.cpp src/cull/occlusion.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_merge.cpp -o build/test_light_merge
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sound_path.cpp src/game/sound_path.cpp -o build/test_sound_path
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
+J $CXX $FLAGS $ARCH -Isrc tests/test_net.cpp src/net/*.cpp -o build/test_net
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_tentacle.cpp src/figure/{tentacle,tentacle_shapes,tentacle_solve,solids}.cpp -o build/test_tentacle
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_stride.cpp src/figure/{rig,stride,gait_measure,foot_lock}.cpp src/game/face/gaze_track.cpp -o build/test_stride
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_secondary.cpp src/figure/{rig,spring,inertial,lean}.cpp -o build/test_secondary
 
 # The modelling core is its own archive and its test links nothing else: the
 # moment it needs the renderer or the editor, this link fails.
@@ -477,6 +485,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_screens.cpp $VKLIBS -o build/test_screens
     J $CXX $FLAGS $ARCH -Iinclude tests/test_landscape.cpp $VKLIBS -o build/test_landscape
     J $CXX $FLAGS $ARCH -Iinclude tests/test_bloom.cpp $VKLIBS -o build/test_bloom
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_camera_guard.cpp $VKLIBS -o build/test_camera_guard
     J $CXX $FLAGS $ARCH -Iinclude tests/test_fog.cpp $VKLIBS -o build/test_fog
     J $CXX $FLAGS $ARCH -Iinclude tests/test_gather.cpp $VKLIBS -o build/test_gather
     J $CXX $FLAGS $ARCH -Iinclude tests/test_motion_blur.cpp $VKLIBS -o build/test_motion_blur
@@ -558,6 +567,8 @@ Jwait
     J $CXX $FLAGS $ARCH -Iinclude tests/test_assetkind.cpp $EVKLIBS -o build/test_assetkind
 Jwait
     ./build/test_assetkind
+    # Against stand-ins for the driver, so it needs neither a display nor libvulkan.
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_present_swapchain.cpp src/rhi_vulkan_present.cpp -o build/test_present_swapchain
     [ -n "${X11_LIB:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window.cpp $VKLIBS -o build/test_window
     # Two windows on one renderer: the claim that a torn off panel can be a
     # real OS window without a second render pass. Needs a display, so it is

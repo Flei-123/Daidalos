@@ -19,6 +19,7 @@ vkCmdBindIndexBuffer
 vkCmdBindPipeline
 vkCmdBindVertexBuffers
 vkCmdBlitImage
+vkCmdClearAttachments
 vkCmdClearColorImage
 vkCmdCopyBuffer
 vkCmdCopyBufferToImage
@@ -44,6 +45,7 @@ vkCreateGraphicsPipelines
 vkCreateImage
 vkCreateImageView
 vkCreateInstance
+vkCreatePipelineCache
 vkCreatePipelineLayout
 vkCreateQueryPool
 vkCreateSampler
@@ -60,6 +62,7 @@ vkDestroyImage
 vkDestroyImageView
 vkDestroyInstance
 vkDestroyPipeline
+vkDestroyPipelineCache
 vkDestroyPipelineLayout
 vkDestroyQueryPool
 vkDestroySampler
@@ -89,6 +92,7 @@ vkGetPhysicalDeviceQueueFamilyProperties
 vkGetPhysicalDeviceSurfaceCapabilitiesKHR
 vkGetPhysicalDeviceSurfaceFormatsKHR
 vkGetPhysicalDeviceSurfaceSupportKHR
+vkGetPipelineCacheData
 vkGetQueryPoolResults
 vkGetSwapchainImagesKHR
 vkMapMemory

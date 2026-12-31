@@ -77,7 +77,7 @@ build_linux() {
     . tools/sources.sh
     CXX=g++
     OBJ_DIR=build/game OBJS=""
-    for group in game light hdr json_write; do compile $group $SCRIPT_DEF $INCLUDES; done
+    for group in game net light hdr json_write; do compile $group $SCRIPT_DEF $INCLUDES; done
     compile script $SCRIPT_DEF $INCLUDES -ffp-contract=off
     GAME_OBJS=$OBJS
     OBJ_DIR=build/agent OBJS=""
@@ -177,7 +177,7 @@ build_windows() {
     [ -f "$TALOS/build-win/libtalos.a" ] && TALOS_LINK="$TALOS/build-win/libtalos.a"
 
     LIBS="$OUT/libdaidalos_vk.a $OUT/libdaidalos.a $OUT/libdaidalos_vk.a \
-          ${TALOS_LINK:-} ${WAUDIO_LIB:-} -L$OUT -lvulkan-1 -lwinhttp -lgdi32 \
+          ${TALOS_LINK:-} ${WAUDIO_LIB:-} -L$OUT -lvulkan-1 -lwinhttp -lws2_32 -lgdi32 \
           -luser32 -lshell32 -lcomdlg32 $SCRIPT_OBJ -lole32 -lwinmm -lavrt -lksuser \
           -static -static-libgcc -static-libstdc++ -lpthread"
 
@@ -192,6 +192,7 @@ build_windows() {
     FLAGS=$WFLAGS ARCH=""
     OBJ_DIR=$OUT/game OBJS=""
     compile game $SCRIPT_DEF $INCLUDES
+    compile net $SCRIPT_DEF $INCLUDES
     compile json_write $SCRIPT_DEF $INCLUDES
     Jwait
     x86_64-w64-mingw32-ar rcs "$OUT/libdaidalos_game.a" $OBJS

@@ -1,4 +1,4 @@
-/* kit.stride, kit.walk and kit.fly: keyboard driven movement. Part of DAI_JS_PRELUDE. */
+/* kit.stride, kit.steps, kit.walk and kit.fly: keyboard driven movement. Part of DAI_JS_PRELUDE. */
 R"JS(
 (function () {
     var kit = globalThis.kit;
@@ -11,9 +11,13 @@ R"JS(
     function steerX() { return axis("d", "right", "a", "left") || (input.pad ? input.pad().lx : 0); }
     function steerZ() { return axis("s", "down", "w", "up") || (input.pad ? input.pad().ly : 0); }
 
-    var strides = {};
+    var feet = {};              // of each walker: { foot: 0 or 1, way: 0..1 of its step, pace: m/s, x, z: steadied velocity, air: s }
     var SLOW_TILT = 0.5;        // a stick pushed less than this sneaks
-    var STRIDE_SECONDS = 0.35;
+    // A step grows with the pace: 0.75 m at a stroll, 1.3 m at a run.
+    var SHORTEST_STEP = 0.4, STEP_PER_PACE = 0.25;
+    var STEADIES = 8;           // 1/s: a body pressed against a wall trembles, its mean goes nowhere
+    var STANDS = 0.5;           // m/s, more than that mean
+    var JUMPS = 0.15;           // s off the ground that are more than a bump under a running foot
     var STEP_REACH = 2.5;       // m below the origin of a body that still counts as its floor
     var LOUDEST_STEP = 14;      // noise radius of a running step, played at full volume
     // Shift runs, C sneaks; how loud the steps are follows.
@@ -30,16 +34,29 @@ R"JS(
                                        volume: Math.sqrt(radius / LOUDEST_STEP) });
     }
 
+    // Heard where the way really gone has brought the next foot down, so that pace, slopes, a gentle stick
+    // and a wall in the way need no clock of their own. Whoever starts has half a step before him.
     function footsteps(n, moving, radius, steps) {
-        var left = (strides[+n] || 0) - state.dt;
-        if (!moving || !body.grounded(+n)) { strides[+n] = 0; return; }
-        if (left <= 0) {
-            kit.noise(n, radius, "step");
-            if (steps) stepSound(n, steps, radius);
-            left = STRIDE_SECONDS;
-        }
-        strides[+n] = left;
+        var at = feet[+n] || (feet[+n] = { foot: 0, way: 0.5, pace: 0, x: 0, z: 0, air: 0 });
+        at.air = body.grounded(+n) ? 0 : at.air + state.dt;
+        if (at.air > JUMPS) return;
+        var way = physics.moved(n), share = Math.min(1, STEADIES * state.dt);
+        at.x += (way[0] / state.dt - at.x) * share;
+        at.z += (way[2] / state.dt - at.z) * share;
+        at.pace = Math.sqrt(at.x * at.x + at.z * at.z);
+        if (!moving || at.pace < STANDS) { at.way = 0.5; return; }
+        at.way += at.pace * state.dt / (SHORTEST_STEP + STEP_PER_PACE * at.pace);
+        if (at.way < 1) return;
+        at.way -= 1;
+        at.foot = 1 - at.foot;
+        kit.noise(n, radius, "step");
+        if (steps) stepSound(n, steps, radius);
     }
+
+    // For what moves with the feet, like the camera: a foot comes down at way 0, the other one at 1.
+    kit.steps = function (n) {
+        return feet[+n] || { foot: 0, way: 0.5, pace: 0 };
+    };
 
     // The legs of kit.walk and kit.firstPerson: moves the body, W along o.facing, and is
     // heard. o.low: goes slowly whatever the keys say. Answers the way it goes, [x, z].
@@ -48,7 +65,7 @@ R"JS(
         // Never faster diagonally, but a gently tilted stick stays gentle.
         x /= Math.max(1, tilt); z /= Math.max(1, tilt);
         var swum = kit.swim(n, o, x, z);
-        if (swum) { strides[+n] = 0; return swum; }
+        if (swum) { delete feet[+n]; return swum; }
         var c = Math.cos(o.facing), s = Math.sin(o.facing), v = body.getVel(+n);
         var up = kit.pressed("space") && o.jump && body.grounded(+n) ? o.jump : v[1];
         var dx = x * c + z * s, dz = z * c - x * s;

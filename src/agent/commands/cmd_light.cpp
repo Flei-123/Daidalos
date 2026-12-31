@@ -77,6 +77,15 @@ Json describe(const SceneRef &ref, const dailight::BakedLight &light, size_t byt
     return out;
 }
 
+Json skipped_json(const dailight::BakeScene &scene, const dailight::BakeReport &report) {
+    Json out = Json::array();
+    for (const dailight::BakeSkip &s : report.skipped) {
+        const dailight::LitPart &at = scene.objects[s.object].identity;
+        out.push(Json::object().set("node", daigame::node_name(at.node)).set("part", at.part).set("reason", s.reason));
+    }
+    return out;
+}
+
 Result light_bake(const Args &args) {
     Work work;
     Result opened = work.open(args);
@@ -93,7 +102,8 @@ Result light_bake(const Args &args) {
     stop_session();     // it shows the old light
     Json out = describe(work.ref, light, bytes.size());
     out.set("baked", true).set("triangles", report.triangles).set("texels", report.texels)
-       .set("lamps", work.scene.lamps.size()).set("seconds", report.seconds);
+       .set("lamps", work.scene.lamps.size()).set("seconds", report.seconds)
+       .set("skipped", skipped_json(work.scene, report));
     return Result::success(out);
 }
 

@@ -15,6 +15,8 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | File | Job |
 |---|---|
 | `mesh`, `curve`, `noise`, `bvh`, `path`, `skeleton` | shared building blocks |
+| `coplanar` | faces sharing a plane: settled at model.build, reported by scene.check |
+| `layers` | thin layers that something comes through (model.build and scene.check) |
 | `shapes.cpp` | shape registry: a new shape is a builder plus one line here |
 | `shape_blockout.cpp` | the editor's blockout primitives, CSG and modifiers |
 | `shape_field.cpp`, `sdf`, `hull`, `polygonise.cpp` | blended bodies, bodies from cross sections |

@@ -16,7 +16,6 @@
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -32,6 +31,10 @@ struct Options {
     std::string save_root;     // an exported game: where every game has a folder of its own, by its title
     bool render = false;       // create a renderer (needs a Vulkan device)
     bool fine_light = false;   // as in dai_render_desc
+    // Called every few ms while a scene loads: show a loading picture. Without it the load just waits.
+    void (*on_loading)(float share, float seconds) = nullptr;
+    // The renderer is there and nothing of the scene is loaded yet: the time to open the window.
+    void (*on_renderer)() = nullptr;
     uint32_t width = 0;        // 0 = what boot.cfg names
     uint32_t height = 0;
     bool open_audio_device = false;
@@ -43,10 +46,6 @@ struct Options {
     bool record_events = false;
     // Make the textures of the other scenes ready while this one runs: for whoever plays through all of them.
     bool prepare_ahead = false;
-    // Called once the renderer is there and nothing is loaded yet: the moment to open a window. False: give up.
-    std::function<bool()> renderer_ready;
-    // Called over and over, on the thread of the game, while loading takes long: 0..1 of it is done.
-    std::function<void(float share)> loading;
     // False: game.pause() does nothing, for whoever plays by ticks.
     bool pausable = true;
     // Game feel switches: "" or "on", "off", or e.g. "shake=off hitstop=off".
@@ -59,7 +58,7 @@ struct Camera {
     float fov = 60.0f;              // vertical, degrees
     float roll = 0.0f;              // degrees, clockwise on screen is negative
     float shift = 0.0f;             // moves the picture up behind the lens, in halves of its height
-    float near_plane = 0.1f, far_plane = 500.0f;
+    float near_plane = DAI_CAMERA_NEAR, far_plane = DAI_CAMERA_FAR;
 };
 
 // The up vector a camera's roll asks for.
@@ -95,7 +94,9 @@ std::string written_bank(const std::string &project);
 // Accumulated milliseconds per phase since start().
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
-           audio = 0, render = 0;
+           audio = 0;
+    // the parts of drawing a picture: preparing it, reflection pictures, the frame itself
+    double render = 0, reflections = 0, draw = 0;
     double ui = 0;                      // layout of the UI per tick
     double ui_paint = 0;                // its triangles, part of render
     uint64_t screen_pictures = 0;       // taken for screens in the scene, however many show each
@@ -147,12 +148,13 @@ std::string light_group_of(dai_node node);
 // False for what physics or a behaviour of its own moves.
 bool stands_still(const dai_node_desc &node);
 
-// A bar instead of a scene, for Options::loading.
-bool render_loading(float share);
-
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.
 bool render_frame(const Camera &camera, float alpha, bool draw_hud, bool still = false);
+// Pictures that have to show what is there, not how the scene is lit (scene.check).
+void set_inspection_light(bool on);
+// The last frame was the picture of a paused world, only the menu over it is new.
+bool shows_still();
 void set_picture_size(int width, int height);   // what the UI is laid out for until the next picture
 
 // ---- the UI for whoever cannot look (docs/UI.md) --------------------------
@@ -262,6 +264,8 @@ dai_node node_named(const std::string &name);              // DAI_INVALID_NODE w
 // Nothing solid between `from` and the node; `self` does not count.
 bool clear_line(dai_vec3 from, dai_node target, dai_node self);
 bool clear_line(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring);
+// Metres to the first solid thing on that line, negative when there is none.
+float first_hit(dai_vec3 from, dai_vec3 to, const std::vector<dai_node> &ignoring);
 
 // The walkable ground of the running game, as its behaviours configured it.
 dai_nav *navigation();
@@ -269,6 +273,9 @@ dai_nav_result find_path(dai_vec3 from, dai_vec3 to, std::vector<dai_vec3> *poin
 
 // The position and rotation something really has right now.
 int live_transform(dai_node node, dai_vec3 *pos, dai_quat *rot);
+// The joint matrices a posed model is drawn with right now (column major, model
+// space), and where it stands. False for a node no behaviour has posed.
+bool posed_skin_matrices(dai_node node, std::vector<float> *matrices, dai_vec3 *position, dai_quat *rotation);
 // Runs code in a console context with the same API behaviours see; the value
 // of the last expression comes back as JSON.
 bool eval(const std::string &code, std::string *json, std::string *error);

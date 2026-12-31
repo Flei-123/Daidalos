@@ -3,8 +3,9 @@
 #include "dai_gltf_morphs.hpp"
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
+#include "dai_gltf_pictures.hpp"
 #include "dai_gltf_reach.hpp"
-#include "gltf_pictures.hpp"
+#include <algorithm>
 
 // ---------------------------------------------------------------- model
 
@@ -40,9 +41,30 @@ struct Animation {
     float duration = 0.0f;
     std::vector<Channel> channels;
     std::vector<FaceTrack> faces;
+    bool  loops = true;                 // extras of a clip, see motion/clip_extras.hpp
+    float speed[2] = { 0, 0 };
+    std::vector<uint8_t> contacts;
 };
 
 static const float SMOOTHEST = 0.02f;   /* roughness, as in a .daimat */
+
+// A clip made to run once holds its last frame instead of starting over.
+static float time_in_clip(const Animation &a, float time) {
+    if (a.duration <= 0.0f) return 0.0f;
+    if (!a.loops) return std::min(std::max(time, 0.0f), a.duration);
+    const float t = fmodf(time, a.duration);
+    return t < 0.0f ? t + a.duration : t;
+}
+
+static void read_gait(const Value &animation, Animation *out) {
+    const Value *extras = animation.get("extras");
+    if (!extras) return;
+    if (const Value *loop = extras->get("loop")) out->loops = loop->boolean;
+    if (const Value *speed = extras->get("speed"))
+        for (size_t i = 0; i < 2 && i < speed->size(); ++i) out->speed[i] = (float)speed->at(i)->num(0);
+    const std::string contacts = extras->str_at("contacts", "");
+    for (char c : contacts) out->contacts.push_back((uint8_t)((c - '0') & 3));
+}
 
 // Glass comes as either of two: blended with an alpha below 1, or as light that
 // is transmitted.
@@ -164,9 +186,35 @@ bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable:
     return true;
 }
 
+// Materials first: freeing a texture walks the materials that still name it.
+void give_back(dai_renderer *r, const std::vector<dai_mesh> &meshes, const std::vector<dai_texture> &textures,
+               const std::vector<dai_material> &materials) {
+    for (dai_material mat : materials) dai_render_material_destroy(r, mat);
+    for (dai_texture t : textures) dai_render_texture_destroy(r, t);
+    for (dai_mesh me : meshes) dai_render_mesh_destroy(r, me);
+}
+
 } // namespace
 
 extern "C" {
+
+void dai_gltf_announce(dai_renderer *r, const void *data, size_t size, dai_gltf_read_fn sidecar, void *user) {
+    if (!r) return;
+    each_picture(data, size, sidecar, user, [r](const std::vector<uint8_t> &file, dai_texture_use use) {
+        dai_render_texture_announce(r, file.data(), file.size(), use);
+        return true;
+    });
+}
+
+void dai_gltf_keep_pictures(const dai_renderer *r, const void *data, size_t size, dai_gltf_read_fn sidecar,
+                            int (*go_on)(void *user), void *user) {
+    if (!r) return;
+    each_picture(data, size, sidecar, user, [&](const std::vector<uint8_t> &file, dai_texture_use use) {
+        if (go_on && !go_on(user)) return false;
+        dai_render_texture_keep(r, file.data(), file.size(), use);
+        return true;
+    });
+}
 
 dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                                 dai_gltf_read_fn sidecar, void *user,
@@ -185,23 +233,26 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     Loader ld;
     ld.r = r; ld.err = err; ld.err_len = err_len;
     ld.sidecar = sidecar; ld.sidecar_user = user;
+    if (!open_document(ld, data, size)) return nullptr;
 
-    if (!ld.open((const uint8_t *)data, size)) return nullptr;
+    // A refused texture, material or mesh leaves a stand-in (white, the default, a box): a model
+    // with one of those in it is worse than a said error, so such a load fails as a whole.
+    const uint32_t refused_before = dai_render_refusals(r, nullptr);
 
     // ---- textures, cached per (image, colour space): the same image can be
     //      a base colour map (sRGB) and an ORM map (linear) in one file
     std::unordered_map<uint64_t, dai_texture> tex_cache;
-    auto load_texture = [&](const Value &texture, dai_texture_use use) -> dai_texture {
-        const int image = ld.image_of(texture);
+    auto load_texture = [&](const Value &material, const MapSlot &slot) -> dai_texture {
+        const int image = image_of_map(ld, material, slot);
         if (image < 0) return 0;
-        const uint64_t key = ((uint64_t)image << 8) | (uint64_t)use;
+        const uint64_t key = ((uint64_t)image << 8) | (uint64_t)slot.use;
         auto it = tex_cache.find(key);
         if (it != tex_cache.end()) return it->second;
         std::vector<uint8_t> bytes;
-        if (!ld.image_bytes(image, bytes)) return 0;
-        // A picture that cannot be read leaves the material usable instead of
-        // failing the load.
-        dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), use);
+        if (!picture_bytes(ld, image, &bytes)) return 0;
+        // KTX2 is legal in glTF but not decoded here; the white default keeps the
+        // material usable instead of failing the load.
+        dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), slot.use);
         tex_cache[key] = tex;
         if (tex) owned_textures.push_back(tex);
         return tex;
@@ -224,22 +275,22 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 /* the renderer reads 0 as "not given", which would frost the clearest glass */
                 d.roughness = std::max((float)pbr->num_at("roughnessFactor", 1.0), SMOOTHEST);
             }
-            if (const Value *t = daigltf::BASE_COLOUR.in(*m)) d.base_color_tex = load_texture(*t, daigltf::BASE_COLOUR.use);
-            if (const Value *t = daigltf::ROUGHNESS.in(*m)) d.orm_tex = load_texture(*t, daigltf::ROUGHNESS.use);
-            if (const Value *t = daigltf::NORMAL.in(*m)) {
-                d.normal_tex = load_texture(*t, daigltf::NORMAL.use);
+            d.base_color_tex = load_texture(*m, BASE_COLOR_MAP);
+            d.orm_tex = load_texture(*m, ROUGHNESS_MAP);
+            if (const Value *t = m->get("normalTexture")) {
+                d.normal_tex = load_texture(*m, NORMAL_MAP);
                 d.normal_strength = (float)t->num_at("scale", 1.0);
             }
             /* without an occlusionTexture the red of the roughness map means nothing */
             d.occlusion = 0.0f;
-            if (const Value *t = daigltf::OCCLUSION.in(*m)) {
-                dai_texture occ = load_texture(*t, daigltf::OCCLUSION.use);
+            if (const Value *t = m->get("occlusionTexture")) {
+                dai_texture occ = load_texture(*m, OCCLUSION_MAP);
                 if (!d.orm_tex) d.orm_tex = occ;           // glTF packs AO in R of the same map
                 d.occlusion = (float)t->num_at("strength", 1.0);
             }
             if (const Value *e = m->get("emissiveFactor"))
                 d.emissive = { (float)e->at(0)->num(0), (float)e->at(1)->num(0), (float)e->at(2)->num(0) };
-            if (const Value *t = daigltf::EMISSIVE.in(*m)) d.emissive_tex = load_texture(*t, daigltf::EMISSIVE.use);
+            d.emissive_tex = load_texture(*m, EMISSIVE_MAP);
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);
@@ -267,8 +318,12 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             for (size_t p = 0; plist && p < plist->size(); ++p) {
                 if (!has_triangles(plist->at(p))) continue;
                 Prim pr{};
-                if (!load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr)) return nullptr;
+                const bool loaded = load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr);
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
+                if (!loaded) {
+                    give_back(r, owned_meshes, owned_textures, owned_materials);
+                    return nullptr;
+                }
                 int mat = plist->at(p)->int_at("material", -1);
                 pr.material = (mat >= 0 && (size_t)mat < materials.size()) ? materials[(size_t)mat] : 0;
                 if (pr.material) pr.surface = ld.root->get("materials")->at((size_t)mat)->str_at("name", "");
@@ -339,6 +394,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             const Value *a = anims->at(i);
             Animation an;
             an.name = a->str_at("name", "");
+            read_gait(*a, &an);
             const Value *samplers = a->get("samplers");
             const Value *channels = a->get("channels");
             for (size_t c = 0; channels && c < channels->size(); ++c) {
@@ -500,6 +556,12 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     model->owned_meshes = std::move(owned_meshes);
     model->owned_textures = std::move(owned_textures);
     model->owned_materials = std::move(owned_materials);
+    const char *why = "";
+    if (dai_render_refusals(r, &why) != refused_before) {
+        const std::string said = why;       // giving back may change what the renderer says
+        dai_model_release(r, model);
+        return bail(said.c_str());
+    }
     return model;
 }
 
@@ -535,14 +597,7 @@ void dai_model_free(dai_model *m) { delete m; }
 
 void dai_model_release(dai_renderer *r, dai_model *m) {
     if (!m) return;
-    if (r) {
-        // Order matters: materials stop referencing textures first, then the
-        // textures go. Freeing the other way round makes unbind_texture walk
-        // materials that are already recycled.
-        for (dai_material mat : m->owned_materials) dai_render_material_destroy(r, mat);
-        for (dai_texture t : m->owned_textures) dai_render_texture_destroy(r, t);
-        for (dai_mesh me : m->owned_meshes) dai_render_mesh_destroy(r, me);
-    }
+    if (r) give_back(r, m->owned_meshes, m->owned_textures, m->owned_materials);
     delete m;
 }
 
@@ -580,6 +635,17 @@ uint32_t dai_model_wear_shared(dai_model *m, dai_model_material_fn find, void *u
 // ---------------------------------------------------------------- animation
 
 uint32_t dai_model_animation_count(const dai_model *m) { return m ? (uint32_t)m->anims.size() : 0; }
+
+int dai_model_animation_gait(const dai_model *m, uint32_t index, float speed[2], const uint8_t **contacts,
+                             uint32_t *frames) {
+    if (!m || index >= m->anims.size()) return 0;
+    const auto &animation = m->anims[index];
+    speed[0] = animation.speed[0];
+    speed[1] = animation.speed[1];
+    *contacts = animation.contacts.data();
+    *frames = (uint32_t)animation.contacts.size();
+    return 1;
+}
 
 dai_animation_info dai_model_animation_at(const dai_model *m, uint32_t index) {
     dai_animation_info info{};
@@ -810,8 +876,7 @@ uint32_t dai_model_pose(dai_model *m, int animation, float time, float *joints, 
     std::vector<RawNode> posed = m->raw;
     if (animation >= 0 && (size_t)animation < m->anims.size()) {
         const Animation &a = m->anims[(size_t)animation];
-        float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-        if (t < 0.0f) t += a.duration;
+        const float t = time_in_clip(a, time);
         for (const Channel &c : a.channels) {
             if (c.node < 0 || (size_t)c.node >= posed.size()) continue;
             RawNode &n = posed[(size_t)c.node];
@@ -830,8 +895,7 @@ namespace {
 void apply_clip(dai_model *m, std::vector<RawNode> &posed, int animation, float time) {
     if (animation < 0 || (size_t)animation >= m->anims.size()) return;
     const Animation &a = m->anims[(size_t)animation];
-    float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-    if (t < 0.0f) t += a.duration;
+    const float t = time_in_clip(a, time);
     for (const Channel &c : a.channels) {
         if (c.node < 0 || (size_t)c.node >= posed.size()) continue;
         RawNode &n = posed[(size_t)c.node];
@@ -917,6 +981,20 @@ static std::vector<M4> joint_matrices(dai_model *m, int animation, float time) {
     return joints;
 }
 
+float dai_model_node_radius(const dai_model *m, uint32_t node) {
+    for (size_t s = 0; m && s < m->skins.size(); ++s)
+        for (size_t j = 0; j < m->skins[s].joints.size(); ++j) {
+            const size_t at = m->skins[s].offset + j;
+            if (m->skins[s].joints[j] != (int)node || at >= m->reach.size() || m->reach[at].empty()) continue;
+            const daigltf::Reach &r = m->reach[at];
+            const float size[3] = { r.hi[0] - r.lo[0], r.hi[1] - r.lo[1], r.hi[2] - r.lo[2] };
+            // Half the mean of the two shorter sides: the longest runs along the bone.
+            const float longest = std::max({ size[0], size[1], size[2] });
+            return (size[0] + size[1] + size[2] - longest) / 4;
+        }
+    return 0;
+}
+
 int dai_model_pose_bounds(dai_model *m, int animation, float time, dai_vec3 *lo, dai_vec3 *hi) {
     if (!m) return 0;
     const std::vector<M4> joints = joint_matrices(m, animation, time);
@@ -962,8 +1040,7 @@ uint32_t dai_model_face(const dai_model *m, int animation, float time, float *we
     std::fill_n(weights, count, 0.0f);
     if (animation < 0 || (size_t)animation >= m->anims.size()) return count;
     const Animation &a = m->anims[(size_t)animation];
-    float t = a.duration > 0.0f ? fmodf(time, a.duration) : 0.0f;
-    if (t < 0.0f) t += a.duration;
+    const float t = time_in_clip(a, time);
     for (const FaceTrack &track : a.faces) sample_face(track, t, weights, count);
     return count;
 }

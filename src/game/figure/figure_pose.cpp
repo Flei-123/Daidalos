@@ -13,19 +13,6 @@ const float LOOK_LIMIT = 1.2f;              // rad, further round the neck does 
 const float PELVIS_DROP = 0.3f;            // m the hips come down for a long step
 const float HALF_TURN = 3.14159265f;        // models look along +Z, nodes along -Z
 
-Skeleton skeleton_of(const dai_model *model) {
-    Skeleton s;
-    const uint32_t count = dai_model_hierarchy_count(model);
-    for (uint32_t i = 0; i < count; ++i) {
-        const char *name = "";
-        int32_t parent = -1;
-        dai_model_hierarchy_node(model, i, &name, &parent);
-        s.names.push_back(name);
-        s.parents.push_back(parent);
-    }
-    return s;
-}
-
 int clip_index(const dai_model *model, const std::string &name) {
     for (uint32_t i = 0; i < dai_model_animation_count(model); ++i)
         if (name == dai_model_animation_at(model, i).name) return (int)i;

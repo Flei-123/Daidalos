@@ -166,7 +166,7 @@ typedef struct dai_node_desc {
                                    world units, 0 -> 5                         */
     float    camera_shift;      /* moves the picture up behind the lens, in halves
                                  * of its height: a high horizon, upright walls */
-    float    camera_near;       /* clip planes in metres, 0 -> 0.1 and 500      */
+    float    camera_near;       /* clip planes in metres, 0 -> 0.02 and 5000    */
     float    camera_far;
     char     camera_effects[192];   /* what dai_effects_parse() reads, e.g.
                                    "quality=high occlusion=gtao"; empty = none */
@@ -413,6 +413,10 @@ typedef struct dai_node_desc {
     float    suspension_frequency;
     float    suspension_damping;
     float    anti_roll;
+    float    tire_grip;
+    float    tire_slide;
+    int      anti_lock;
+    int      traction;
 
     /* ---- Wheel: placed where it rests. It has no rigidbody of its own; in
      * play it moves, steers and rolls with the vehicle. */
@@ -891,6 +895,13 @@ DAI_API dai_doc_sync *dai_doc_sync_create(dai_doc *d, dai_scene *scene);
 typedef uint32_t (*dai_asset_resolve_fn)(const char *path, dai_render_part *out,
                                          uint32_t max, void *user);
 DAI_API void dai_doc_sync_resolver(dai_doc_sync *s, dai_asset_resolve_fn fn, void *user);
+
+/* The shapes that make up the body of an asset, in the model's own space. Fills
+ * up to `max` and returns how many there are; 0 keeps the node's own shape.
+ * Only a node with a body and a box shape takes them (docs/SCENE_CHECK.md). */
+typedef uint32_t (*dai_asset_hitbox_fn)(const char *path, dai_compound_part *out,
+                                        uint32_t max, void *user);
+DAI_API void dai_doc_sync_hitboxes(dai_doc_sync *s, dai_asset_hitbox_fn fn, void *user);
 DAI_API void          dai_doc_sync_destroy(dai_doc_sync *s);
 /* Returns how many nodes were created, updated or destroyed. 0 = nothing to do. */
 DAI_API uint32_t      dai_doc_sync_apply(dai_doc_sync *s);

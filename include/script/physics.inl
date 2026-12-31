@@ -8,12 +8,12 @@ R"JS(
 
     // Nearest hit along direction, or null. `node` is null for what has none.
     // options: ignore (a node or a list, each with its children), sensors
-    // (true: triggers stop the ray too).
+    // (true: triggers stop the ray too), fixed (true: only what physics cannot push does).
     function raycast(from, direction, maxDistance, options) {
         var o = options || {}, a = xyz(from), d = xyz(direction);
         var ignored = o.ignore === undefined || o.ignore === null ? [] : [].concat(o.ignore);
         var args = ["raycast", "", a[0], a[1], a[2], d[0], d[1], d[2],
-                    maxDistance === undefined ? 1000 : maxDistance, o.sensors ? 0 : 1];
+                    maxDistance === undefined ? 1000 : maxDistance, (o.sensors ? 0 : 1) + (o.fixed ? 2 : 0)];
         var hit = list.apply(null, args.concat(ignored.map(Number)));
         if (!hit) return null;
         return { node: hit[0] ? __wrapSelf(hit[0]) : null, distance: hit[1],
@@ -36,12 +36,18 @@ R"JS(
         return found ? found[0] : 0;
     }
 
+    // Metres a walker (body.setVel) came in the last tick, [x, y, z], without what its floor moved. A wall
+    // in the way shows here; body.getVel still says what the script asked for.
+    function moved(n) {
+        return list("moved", "", Number(n)) || [0, 0, 0];
+    }
+
     // What stands on a node right now: how many, and their walking speed summed.
     function load(n) {
         var found = list("load", "", Number(n));
         return found ? { count: found[0], speed: found[1] } : { count: 0, speed: 0 };
     }
 
-    globalThis.physics = { raycast: raycast, matter: matter, groundTurn: groundTurn, load: load };
+    globalThis.physics = { raycast: raycast, matter: matter, groundTurn: groundTurn, moved: moved, load: load };
 })();
 )JS"

@@ -284,7 +284,8 @@
       "duration": 1.4,
       "tracks": [
         { "joint": "wing_root_l", "wave": [ { "axis": [0, 0, 1], "degrees": 36, "bias": -6 },
-                                            { "axis": [1, 0, 0], "degrees": 7, "phase": 0.25 } ] },
+                                            { "axis": [1, 0, 0], "degrees": 7, "phase": 0.25 },
+                                            { "axis": [0, 0, 1], "degrees": -6, "harmonic": 2 } ] },
         { "joint": "wing_elbow_l", "wave": { "axis": [0, 0, 1], "degrees": 17, "phase": -0.12 } },
         { "joint": "wing_wrist_l", "wave": [ { "axis": [0, 0, 1], "degrees": 19, "phase": -0.22 },
                                              { "axis": [0, 1, 0], "degrees": 9, "phase": 0.15 } ] },
@@ -294,11 +295,18 @@
         { "joint": "neck1", "wave": { "axis": [1, 0, 0], "degrees": 5, "phase": 0.5 } },
         { "joint": "head", "wave": { "axis": [1, 0, 0], "degrees": 6, "phase": 0.1 } },
         { "joint": "jaw", "wave": { "axis": [1, 0, 0], "degrees": 6, "bias": 4, "phase": 0.3 } },
+        { "joint": "shoulder_l", "wave": { "axis": [1, 0, 0], "degrees": 2, "bias": 50 } },
+        { "joint": "elbow_l", "wave": { "axis": [1, 0, 0], "degrees": 2, "bias": 25, "phase": 0.2 } },
+        { "joint": "wrist_l", "wave": { "axis": [1, 0, 0], "degrees": 3, "bias": 38, "phase": 0.3 } },
+        { "joint": "hip_l", "wave": { "axis": [1, 0, 0], "degrees": 2, "bias": 108, "phase": 0.1 } },
+        { "joint": "knee_l", "wave": { "axis": [1, 0, 0], "degrees": 2, "bias": -60, "phase": 0.2 } },
+        { "joint": "ankle_l", "wave": { "axis": [1, 0, 0], "degrees": 3, "bias": 85, "phase": 0.3 } },
+        { "joint": "root", "wave": { "axis": [1, 0, 0], "degrees": 4, "bias": 6, "phase": 0.25 } },
         { "joint": "tail1", "wave": { "axis": [1, 0, 0], "degrees": 6, "phase": 0.0 } },
         { "joint": "tail2", "wave": { "axis": [1, 0, 0], "degrees": 7, "phase": -0.14 } },
         { "joint": "tail3", "wave": { "axis": [1, 0, 0], "degrees": 8, "phase": -0.28 } },
         { "joint": "tail4", "wave": { "axis": [1, 0, 0], "degrees": 9, "phase": -0.42 } },
-        { "joint": "root", "move": { "axis": [0, 1, 0], "metres": 0.09, "phase": 0.5 } }
+        { "joint": "root", "move": { "axis": [0, 1, 0], "metres": 0.17, "phase": 0.5 } }
       ]
     },
     {

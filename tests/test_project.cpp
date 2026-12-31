@@ -13,6 +13,7 @@
 // treated as an error instead of "nothing changed yet".
 
 #include "dai_project.h"
+#include "env.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -78,7 +79,7 @@ int main() {
 
     // Preferences must never touch the real ~/.config while a test runs.
     const std::string prefs_dir = root + "/prefs_home";
-    setenv("DAI_PREFS_DIR", prefs_dir.c_str(), 1);
+    set_env("DAI_PREFS_DIR", prefs_dir.c_str());
 
     char err[256] = { 0 };
 
@@ -451,15 +452,15 @@ int main() {
     {
         // The documented Linux rule, checked rather than assumed: the editor
         // ships to two platforms and only one of them is the one it is built on.
-        unsetenv("DAI_PREFS_DIR");
+        unset_env("DAI_PREFS_DIR");
         std::string xdg = root + "/xdg";
-        setenv("XDG_CONFIG_HOME", xdg.c_str(), 1);
+        set_env("XDG_CONFIG_HOME", xdg.c_str());
         CHECK(std::string(dai_prefs_path()) == xdg + "/daidalos/prefs.txt",
               "XDG_CONFIG_HOME ignored: '%s'", dai_prefs_path());
 
-        unsetenv("XDG_CONFIG_HOME");
+        unset_env("XDG_CONFIG_HOME");
         std::string home = root + "/home";
-        setenv("HOME", home.c_str(), 1);
+        set_env("HOME", home.c_str());
         CHECK(std::string(dai_prefs_path()) == home + "/.config/daidalos/prefs.txt",
               "~/.config fallback is wrong: '%s'", dai_prefs_path());
 

@@ -22,6 +22,8 @@ using ModelOf = dai_model *(*)(const dai_node_desc &record);
 
 // A person without a clip still stands there blinking: gives every such node a pose.
 void pose_faces(ModelOf model_of);
+// Once per tick: what every face looks at now.
+void update_gazes(ModelOf model_of);
 
 struct Stand {
     dai_vec3 position{};

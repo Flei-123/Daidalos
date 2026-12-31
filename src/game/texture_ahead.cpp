@@ -1,20 +1,14 @@
-// Compressing the textures of a scene takes many seconds the first time
-// (src/gputex/), and reading them back still a good part of one. So every core
-// does it at once before a scene shows, and compresses those of all other scenes
-// on a few quiet threads while the game runs.
+// Compressing the textures of a scene takes many seconds the first time (src/gputex/). Loading does
+// that on every core (loading.cpp); while a scene runs, a few quiet threads do it for all the others.
 #include "game_state.hpp"
 
 #include "../dai_parallel.hpp"
-#include "../gltf_pictures.hpp"
 #include "../gputex/cache.hpp"
-#include "../gputex/ready.hpp"
-#include "../gputex/surface.hpp"
+#include "dai_gltf.h"
 #include "dai_vfs.h"
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
-#include <cstring>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -28,9 +22,7 @@
 namespace daigame {
 namespace {
 
-const unsigned QUIET_SHARE = 4;         // one core in so many
-const int    SOON = 300;                // ms after which loading shows how far it is
-const float  TEXTURES_SHARE = 0.9f;     // of loading for the first time; the rest is putting models on the card
+const unsigned QUIET_SHARE = 4;     // one core in so many
 const char MODEL[] = ".glb", SCENE[] = ".daidalos", ASSETS[] = "assets/";
 
 bool ends_with(const std::string &text, const std::string &end) {
@@ -43,14 +35,6 @@ std::string read_text(const std::string &path) {
     std::string text(bytes ? (const char *)bytes : "", bytes ? size : 0);
     dai_vfs_free(bytes);
     return text;
-}
-
-std::vector<daigltf::Picture> pictures_in(const std::string &model) {
-    size_t size = 0;
-    void *bytes = dai_vfs_read(model.c_str(), &size);
-    std::vector<daigltf::Picture> pictures = daigltf::pictures_of(bytes, size);
-    dai_vfs_free(bytes);
-    return pictures;
 }
 
 // Every "<path>.glb" a scene file names, as it lies in the project.
@@ -95,6 +79,9 @@ std::vector<std::string> models_by_need(const std::string &scene) {
     return out;
 }
 
+// Whatever a model keeps beside itself is found when it is loaded.
+int no_sidecar(const char *, const void **, size_t *, void *) { return 0; }
+
 void step_back() {
 #ifdef _WIN32
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_LOWEST);
@@ -108,8 +95,9 @@ public:
     ~QuietWork() { stop(); }
 
     // The newest order counts; what is done is not done again.
-    void want(const std::vector<std::string> &models) {
+    void want(const dai_renderer *renderer, const std::vector<std::string> &models) {
         std::lock_guard<std::mutex> lock(mutex_);
+        renderer_ = renderer;
         waiting_.clear();
         for (const std::string &m : models) if (!done_.count(m)) waiting_.push_back(m);
         std::reverse(waiting_.begin(), waiting_.end());
@@ -138,15 +126,18 @@ private:
 
     void run() {
         step_back();
-        daipar::alone() = true;
+        daipar::thread_share() = 1;
+        const auto go_on = [](void *work) -> int { return !((const QuietWork *)work)->stopping_; };
         std::string model;
-        while (!stopping_ && take(&model))
-            for (const daigltf::Picture &p : pictures_in(model)) {
-                if (stopping_) return;
-                gputex::make_ready(p.file.data(), p.file.size(), p.use);
-            }
+        while (!stopping_ && take(&model)) {
+            size_t size = 0;
+            void *const bytes = dai_vfs_read(model.c_str(), &size);
+            dai_gltf_keep_pictures(renderer_, bytes, size, no_sidecar, go_on, this);
+            dai_vfs_free(bytes);
+        }
     }
 
+    const dai_renderer      *renderer_ = nullptr;   // the same as long as threads run
     std::mutex               mutex_;
     std::vector<std::string> waiting_;      // the next one last
     std::set<std::string>    done_;
@@ -163,64 +154,14 @@ bool worth_it() {
 #ifdef __EMSCRIPTEN__
     return false;                       // no threads, and nothing kept between two visits
 #else
-    return state().renderer && dai_render_texture_blocks(state().renderer) && !gputex::cache_dir().empty();
+    return state().renderer && !gputex::cache_dir().empty();
 #endif
-}
-
-// The models of the running scene that are not loaded yet.
-std::vector<std::string> models_missing() {
-    std::set<std::string> files;
-    for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc node{};
-        if (dai_doc_get(state().doc, n, &node) != DAI_OK || !node.asset[0]) continue;
-        const std::string file = ASSETS + std::string(node.asset, std::strcspn(node.asset, "#"));
-        if (ends_with(file, MODEL) && !state().models.count(file)) files.insert(file);
-    }
-    return std::vector<std::string>(files.begin(), files.end());
-}
-
-// On every core. A window is told how far it is, or the system calls it hung.
-void make_all(const std::vector<const daigltf::Picture *> &pictures) {
-    std::atomic<int> done{ 0 };
-    std::atomic<bool> finished{ false };
-    const auto make = [&] {
-        daipar::for_rows((int)pictures.size(), [&](int i) {
-            const daigltf::Picture &p = *pictures[(size_t)i];
-            gputex::make_ready_now(p.file.data(), p.file.size(), p.use);
-            ++done;
-        }, 1);
-        finished = true;
-    };
-    const auto &tell = state().options.loading;
-    if (!tell) return make();
-    std::thread work(make);
-    const auto begun = std::chrono::steady_clock::now();
-    while (!finished) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(15));
-        if (std::chrono::steady_clock::now() - begun < std::chrono::milliseconds(SOON)) continue;
-        tell(TEXTURES_SHARE * (float)done / (float)std::max<size_t>(pictures.size(), 1));
-    }
-    work.join();
 }
 
 }  // namespace
 
-void prepare_scene_textures() {
-    if (!worth_it()) return;
-    const std::vector<std::string> models = models_missing();
-    std::vector<std::vector<daigltf::Picture>> per_model(models.size());
-    daipar::for_rows((int)models.size(), [&](int i) { per_model[(size_t)i] = pictures_in(models[(size_t)i]); }, 1);
-    std::vector<const daigltf::Picture *> pictures;
-    for (const auto &list : per_model) for (const daigltf::Picture &p : list) pictures.push_back(&p);
-    // the largest first, or the last core works on one while the others wait
-    std::sort(pictures.begin(), pictures.end(), [](const daigltf::Picture *a, const daigltf::Picture *b) { return a->file.size() > b->file.size(); });
-    make_all(pictures);
-}
-
-void release_scene_textures() { gputex::ready_clear(); }
-
 void prepare_other_scenes() {
-    if (state().options.prepare_ahead && worth_it()) quiet_work().want(models_by_need(state().scene_path));
+    if (state().options.prepare_ahead && worth_it()) quiet_work().want(state().renderer, models_by_need(state().scene_path));
 }
 
 void stop_preparing() { quiet_work().stop(); }

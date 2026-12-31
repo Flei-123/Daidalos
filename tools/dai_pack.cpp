@@ -10,7 +10,7 @@
 //   --scene <path>     startup scene, relative to the project
 //                      (default: settings/default_scene, else scenes/main.daidalos)
 //   --title <text>     window title       --width / --height <n>
-//   --fullscreen       start full screen  --msaa <n>
+//   --windowed         start in a window   --msaa <n>
 //   --tick <hz>        simulation rate    --gravity <x> <y> <z>
 //
 // `export` is exactly what dai_project_export does, from a shell - the same
@@ -41,7 +41,7 @@ int usage(void) {
         "\n"
         "build/export options:\n"
         "  --scene <path>   --title <text>   --width <n>   --height <n>\n"
-        "  --fullscreen     --msaa <n>       --tick <hz>   --max-bodies <n>\n"
+        "  --windowed       --msaa <n>       --tick <hz>   --max-bodies <n>\n"
         "  --physics <0|1|2>  (0 Talos, 1 none, 2 Jolt)\n"
         "  --gravity <x> <y> <z>\n");
     return 2;
@@ -190,7 +190,7 @@ int main(int argc, char **argv) {
         else if (a == "--title")      std::snprintf(cfg.title, sizeof(cfg.title), "%s", next());
         else if (a == "--width")      cfg.width = std::atoi(next());
         else if (a == "--height")     cfg.height = std::atoi(next());
-        else if (a == "--fullscreen") cfg.fullscreen = 1;
+        else if (a == "--windowed") cfg.fullscreen = 0;
         else if (a == "--msaa")       cfg.msaa = std::atoi(next());
         else if (a == "--tick")       cfg.tick_hz = std::atoi(next());
         else if (a == "--max-bodies") cfg.max_bodies = std::atoi(next());
@@ -217,6 +217,6 @@ int main(int argc, char **argv) {
     if (cfg.language[0]) std::printf("  language: %s\n", cfg.language);
     std::printf("  startup scene: %s\n  title: %s\n  %dx%d%s, tick %d Hz\n",
                 cfg.scene, cfg.title, cfg.width, cfg.height,
-                cfg.fullscreen ? ", fullscreen" : "", cfg.tick_hz);
+                cfg.fullscreen ? "" : ", windowed", cfg.tick_hz);
     return 0;
 }

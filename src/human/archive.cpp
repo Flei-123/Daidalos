@@ -92,9 +92,7 @@ std::vector<std::string> Archive::names(const std::string &folder, const std::st
 void keep_file(const std::string &path, const Bytes &file) {
     std::error_code failed;
     std::filesystem::create_directories(std::filesystem::u8path(path).parent_path(), failed);
-    const std::string part = path + ".part";
-    if (daifile::write(part.c_str(), file.data(), file.size()))
-        std::filesystem::rename(std::filesystem::u8path(part), std::filesystem::u8path(path), failed);
+    daifile::replace(path, file.data(), file.size());     // failing only means fetching it again
 }
 
 std::string cache_folder() { return daicache::user_dir("people"); }

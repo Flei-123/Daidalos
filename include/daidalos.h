@@ -151,7 +151,7 @@ typedef struct dai_surface {
     float tire_grip;
 } dai_surface;
 
-/* Named surfaces: "asphalt", "gravel", "grass", "wet", "ice". 1 = known. */
+/* Named surfaces: "asphalt", "gravel", "grass", "wet", "snow", "sand", "ice". 1 = known. */
 DAI_API int         dai_surface_preset(const char *name, dai_surface *out);
 DAI_API uint32_t    dai_surface_count(void);
 DAI_API const char *dai_surface_name(uint32_t index);

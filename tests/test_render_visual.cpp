@@ -689,11 +689,14 @@ int main(int argc, char **argv) {
         // runs through the middle of a texel at 1x4.
         auto stripes = [](const Frame &f) {
             uint32_t y = f.h / 2 + f.h / 18, n = 0;
-            char prev = f.hue(f.w / 4, y);
+            char last = 0;
             for (uint32_t x = f.w / 4; x < f.w * 3 / 4; ++x) {
                 char h = f.hue(x, y);
-                if (h != '.' && prev != '.' && h != prev) ++n;
-                prev = h;
+                // Dead band: a mixed pixel sits on hue()'s threshold, where one
+                // level of GPU filtering difference flips it back and forth.
+                if (h == '.' || h == '?') continue;
+                if (last && h != last) ++n;
+                last = h;
             }
             return n;
         };
@@ -929,10 +932,12 @@ int main(int argc, char **argv) {
         // default white texture standing in for it.
         const uint8_t orm_dark_px[4] = { 0, 51, 0, 255 };
         dai_texture tex_orm_dark = dai_render_texture_create(r, orm_dark_px, 1, 1, 0);
-        // Normal maps, constant: flat (0,0,1) and tilted (0.6, 0, 0.8).
+        // Normal maps, constant: flat (0,0,1) and tilted (0.3, 0, 0.95). The
+        // tilt stays well under twice the light's angle: at that angle the lit
+        // side of a tilt is as bright as flat and the face seems not to react.
         const uint8_t nrm_flat_px[4] = { 128, 128, 255, 255 };
-        const uint8_t nrm_tilt_px[4] = { 204, 128, 229, 255 };
-        const uint8_t nrm_tilt_neg_px[4] = { 51, 128, 229, 255 };   // (-0.6, 0, 0.8)
+        const uint8_t nrm_tilt_px[4] = { 165, 128, 249, 255 };
+        const uint8_t nrm_tilt_neg_px[4] = { 90, 128, 249, 255 };   // (-0.3, 0, 0.95)
         dai_texture tex_nrm_flat = dai_render_texture_create(r, nrm_flat_px, 1, 1, 0);
         dai_texture tex_nrm_tilt = dai_render_texture_create(r, nrm_tilt_px, 1, 1, 0);
         dai_texture tex_nrm_tilt_neg = dai_render_texture_create(r, nrm_tilt_neg_px, 1, 1, 0);

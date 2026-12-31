@@ -77,6 +77,7 @@ Looks for black or burnt pictures, camera in objects, lost subjects, flicker, jo
 - `effects` (string): render effects on top of the film's
 - `every` (integer): look at every n-th picture (1); 0: three of each shot, quickly
 - `size` (integer): width of the pictures looked at (480)
+- `feet` (boolean): also the world place of every foot joint in every picture
 
 ## film.info
 
@@ -185,12 +186,22 @@ Builds a model recipe into a textured, rigged .glb and reports the mesh check.
 
 - `recipe*` (string): recipe JSON file (docs/MODELLING.md)
 - `out*` (string): .glb to write, LODs included
+- `hitbox` (boolean): fit a hitbox (default: as the project says, docs/SCENE_CHECK.md)
 
 ## model.check
 
 Holes, non-manifold edges, triangle count and stretched UVs of a .glb, with locations.
 
 - `model*` (string): .glb file
+
+## model.hitbox
+
+Fits the fewest boxes (or one round shape) to a .glb; nodes with a body then bump like it looks.
+
+- `model*` (string): .glb file
+- `tolerance` (number): metres the shapes may be off (default 0.06)
+- `out` (string): PNG of the model with its hitbox
+- `off` (boolean): remove the hitbox again (decoration)
 
 ## model.render
 
@@ -217,7 +228,7 @@ Gives a .glb without a skeleton one: a biped with arms held out, or a quadruped.
 - `model*` (string): .glb; an existing skin is replaced
 - `out*` (string): .glb to write (may be the model)
 - `kind` (string): auto, biped or quadruped (default auto)
-- `yaw` (number): degrees the figure looks away from +Z
+- `yaw` (number): degrees the figure looks from +Z towards +X (default: read from the shape)
 
 ## motion.apply
 
@@ -418,10 +429,18 @@ Creates a new, empty project directory.
 
 ## project.info
 
-Name, start scene and size of a project.
+Name, title, start scene and size of a project.
 
 - `project` (string): project directory (default: DAI_PROJECT)
 - `scene` (string): scene relative to the project
+
+## project.set
+
+What the finished game is called and which scene it starts with.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `title` (string): name in the window's title and of the folder for saves
+- `scene` (string): scene the game starts with, relative to the project
 
 ## render.sheet
 
@@ -497,6 +516,28 @@ Adds a node and saves the scene. Returns its id.
 - `script` (string): behaviour(s) under assets/, e.g. player.js{speed=4};b.js
 - `parent` (any): parent node, name or id
 - `props` (object): {component.path: value}, e.g. rigidbody.friction
+
+## scene.add_many
+
+Adds a list of nodes and saves the scene once: for more than a handful. All of them or none.
+
+- `project` (string): project directory (default: DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `nodes*` (array): objects with the fields of scene.add; a parent comes before its children
+
+## scene.check
+
+Faults of a scene, worst first: covered writing, figures and things in each other, things one walks through, hitboxes of the wrong size, tubes ending in a wall, stretched pictures (docs/SCENE_CHECK.md).
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+- `ticks` (integer): ticks to run first, so figures take their pose (default 90)
+- `pictures` (string): folder for one picture per finding
+- `most` (integer): how many findings get a picture (default 12)
+- `limit` (integer): how many findings are listed (default 100)
 
 ## scene.create
 
@@ -761,7 +802,7 @@ The surfaces that ship with the engine.
 
 ## touch.sounds
 
-Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
+Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide, roll and footfall of metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.
 
 - `project` (string): project directory (default: DAI_PROJECT)
 

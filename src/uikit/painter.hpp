@@ -30,12 +30,15 @@ private:
     struct Point { float x, y, u, v; uint32_t color; };
     Rect scaled(const Rect &r) const;
     std::vector<Point> outline(const Rect &pixels, float radius) const;
-    void polygon(uint32_t texture, std::vector<Point> points);
+    bool unclipped(const Point *points, size_t count) const;
+    const std::vector<Point> &clipped(const Point *points, size_t count);
+    void polygon(uint32_t texture, const Point *points, size_t count);
     void ring(const std::vector<Point> &inner, const std::vector<Point> &outer);
     void quad(uint32_t texture, const Rect &pixels, const Rect &uv, uint32_t color);
     float glyphs(const Face &face, float x, float y, const char *utf8, size_t length, uint32_t color);
 
     std::vector<Batch> &out_;
+    std::vector<Point> cut_, kept_;         // of clipped(), kept so a letter costs no allocation
     float scale_;
     Rect clip_{ -1e9f, -1e9f, 2e9f, 2e9f };
     uint32_t white_texture_ = 0;

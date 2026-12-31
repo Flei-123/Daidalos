@@ -48,16 +48,14 @@ dai_ext_host make_host() {
     return h;
 }
 
-// Resolving a material stat()s the .daimat and its maps, so it happens once per
-// path and the handle is remembered per node.
-void rebuild(const dai_ext_host &h, uint32_t node_count) {
+void rebuild(uint32_t node_count) {
     State &g = state();
     MaterialCache &cache = g.materials;
     cache.nodes = node_count;
     cache.blockout_dirty = true;
     cache.painted.clear();
     cache.stale = false;
-    std::map<std::string, dai_material> seen;
+    cache.resolved.clear();
     for (dai_node n : all_nodes(g.doc)) {
         const dai_node_desc *record = dai_doc_peek(g.doc, n);
         if (!record || !record->materials[0]) continue;
@@ -66,9 +64,7 @@ void rebuild(const dai_ext_host &h, uint32_t node_count) {
         const size_t semi = first.find(';');
         if (semi != std::string::npos) first = first.substr(0, semi);
         if (!dai_matfile_is_file(first.c_str())) continue;
-        auto found = seen.find(first);
-        dai_material m = found != seen.end() ? found->second : dai_material_host_for(&h, first);
-        seen[first] = m;
+        const dai_material m = project_material(first);
         if (!m) continue;
         cache.painted.push_back(std::make_pair(n, m));
         const dai_entity e = dai_doc_sync_entity(g.sync, n);
@@ -77,7 +73,7 @@ void rebuild(const dai_ext_host &h, uint32_t node_count) {
     if (cache.reported) return;
     cache.reported = true;
     log("materials: %zu objects painted from %zu distinct materials (%s)",
-        cache.painted.size(), seen.size(),
+        cache.painted.size(), cache.resolved.size(),
         g.options.project_dir.empty() ? "archive" : "folder");
 }
 
@@ -101,7 +97,7 @@ void apply_materials(bool entities_changed) {
         cache.cached_count = dai_doc_count(g.doc);
     const bool resized = cache.cached_count != cache.nodes &&
                          (cache.frame % REBUILD_SPACING_FRAMES) == 0;
-    if (cache.stale || resized) rebuild(h, cache.cached_count);
+    if (cache.stale || resized) rebuild(cache.cached_count);
     else if (entities_changed) reapply();
     ++cache.frame;
     // Blockout meshes depend on the shape, which a game does not change while
@@ -112,9 +108,21 @@ void apply_materials(bool entities_changed) {
     }
 }
 
+void prewarm_material(const std::string &list) {
+    const std::string first = list.substr(0, list.find(';'));
+    if (dai_matfile_is_file(first.c_str())) project_material(first);
+}
+
+// Resolving stat()s the .daimat and its maps, which takes up to a millisecond on Windows, and
+// decals ask in every picture. A file that is not there is asked for again: it may still appear.
 dai_material project_material(const std::string &name) {
+    std::map<std::string, dai_material> &resolved = state().materials.resolved;
+    const auto known = resolved.find(name);
+    if (known != resolved.end()) return known->second;
     const dai_ext_host h = make_host();
-    return dai_material_host_for(&h, name);
+    const dai_material found = dai_material_host_for(&h, name);
+    if (found) resolved[name] = found;
+    return found;
 }
 
 // A .daimat as a layer of the terrain, which knows a colour with a picture.
@@ -135,6 +143,16 @@ bool material_as_layer(const std::string &name, dai_terrain_layer *layer) {
     return true;
 }
 
+void announce_material(const std::string &name) {
+    const dai_ext_host h = make_host();
+    dai_material_host_announce(&h, name);
+}
+
+void release_materials(const std::set<std::string> &keep) {
+    state().materials.resolved.clear();
+    if (state().renderer) dai_material_host_keep(state().renderer, keep);
+}
+
 // Blockout meshes belong to nodes of the run that is being thrown away.
 void release_blockouts() {
     State &g = state();
@@ -150,6 +168,7 @@ void reset_seam_caches() {
     g_material_host_cache.clear();
     g_material_host_textures.clear();
     g_material_host_renderer = nullptr;
+    state().materials.resolved.clear();
 }
 
 }  // namespace daigame

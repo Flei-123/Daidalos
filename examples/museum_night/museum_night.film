@@ -1,0 +1,84 @@
+# NIGHT WATCH: a guard says all is quiet, and the statue turns to look at him.
+size 2560x1080
+fps 24
+scene scenes/hall.daidalos
+effects quality=ultra look=cinema fstop=8 grain=0.02 vignette=0.25
+style default lang=de font=assets/fonts/InterDisplay-Medium.ttf size=0.050 y=0.89 shadow=0.8
+bank assets/audio/bank.json
+music music/museum_night.wav volume=0.9 duck=0.45 fade_out=1
+
+sound clock 0 volume=0.7
+sound scrape 9.6 volume=0.9
+
+shot hall 0 5 fade_in=1 warmup=2 subject=Guard
+  Statue.anim pose
+  Statue.anim_time 0
+  Statue.anim_fade 0
+  Guard.anim walk
+  Guard.transform.position 0:-4.6,0,0.9 4.4:-1.5,0,-1.25 ease=linear
+  Statue.face.life 0
+  Statue.face.attention 0
+  Torch.transform.position 0:-4.3,1.3,1.4 4.4:-1.2,1.3,-0.75 ease=linear
+  cam.eye 1.8,1.75,5.2 1.3,1.65,4.2
+  cam.target -0.9,1.35,-2.2 -0.6,1.4,-2.4
+  cam.lens 32
+
+shot guard - +4 warmup=2 subject=Guard
+  allow moved: the statue stands in between, the look from above is wanted
+  Statue.anim pose
+  Statue.anim_time 0
+  Statue.anim_fade 0
+  Torch.light.enabled 0
+  Guard.anim idle
+  Guard.transform.position -1.5,0,-1.25
+  Guard.transform.rotation 0,100,0
+  Statue.face.life 0
+  Statue.face.attention 0
+  frame Guard size=medium angle=left move=push speed=2%
+  light Guard style=soft color=neutral
+  say 0.6 3.6 by=Guard voice=voices/guard_1.wav Alles ruhig. Wie jede Nacht.
+
+shot statue - +4 warmup=2 subject=Statue
+  Statue.anim pose
+  Statue.anim_time 0
+  Statue.anim_fade 0
+  Torch.light.enabled 0
+  Guard.anim idle
+  Guard.transform.position -1.5,0,-1.25
+  Statue.face.life 0
+  Statue.face.look Guard
+  Statue.face.attention 0:0 1:0 2.6:1
+  frame Statue.head size=close angle=right move=push speed=4%
+
+shot face - +3 warmup=2 subject=Guard
+  Statue.anim pose
+  Statue.anim_time 0
+  Statue.anim_fade 0
+  Torch.light.enabled 0
+  Guard.anim startle
+  Guard.transform.position -1.5,0,-1.25
+  Guard.transform.rotation 0,135,0
+  Guard.face.expression afraid
+  Guard.face.amount 0:0.2 0.8:0.9
+  Guard.face.look Statue
+  frame Guard.head size=close angle=right move=track speed=0
+  light Guard style=rembrandt color=neutral
+  say 0.5 2.9 by=Guard voice=voices/guard_2.wav volume=1.6 Du hast eben noch nicht hergesehen.
+
+shot end - +4 warmup=2 subject=Statue fade_out=1
+  Statue.anim pose
+  Statue.anim_time 0
+  Statue.anim_fade 0
+  Torch.light.enabled 0
+  Guard.anim idle
+  Guard.transform.position -1.5,0,-1.25
+  Statue.face.life 0
+  Statue.face.look camera
+  Statue.face.attention 1
+  Fill.light.intensity 3
+  Spot.light.intensity 14 9
+  env.exposure 1.15
+  cam.eye 0.2,1.8,2.6 0.1,2.0,1.6
+  cam.target 0,1.85,-3 0,2.05,-3
+  cam.lens 45
+  say 1.4 3.8 size=0.11 y=0.14 tracking=0.2 enter=blur NACHTWACHE

@@ -44,17 +44,21 @@ dai_vehicle_desc describe(const dai_doc_sync *s, dai_node n, const Live &chassis
     d.suspension_frequency = r.suspension_frequency;
     d.suspension_damping = r.suspension_damping;
     d.anti_roll = r.anti_roll;
+    d.tire_grip = r.tire_grip;
+    d.tire_slide = r.tire_slide;
+    d.anti_lock = r.anti_lock;
+    d.traction = r.traction;
 
     const BodyFrame frame = body_frame(s, n, r);
     std::vector<dai_node> children(dai_doc_children(s->doc, n, nullptr, 0));
     if (!children.empty()) dai_doc_children(s->doc, n, children.data(), (uint32_t)children.size());
     for (dai_node child : children) {
-        dai_node_desc c{};
+        const dai_node_desc *c = dai_doc_peek(s->doc, child);
         auto live = s->live.find(child);
-        if (dai_doc_get(s->doc, child, &c) != DAI_OK || !c.wheel || c.disabled || live == s->live.end()) continue;
+        if (!c || !c->wheel || c->disabled || live == s->live.end()) continue;
         if (d.wheel_count == DAI_MAX_WHEELS) break;
         wheels.entity[d.wheel_count] = live->second.entity;
-        d.wheels[d.wheel_count] = wheel_desc(s, child, c, frame, &wheels.mounted[d.wheel_count]);
+        d.wheels[d.wheel_count] = wheel_desc(s, child, *c, frame, &wheels.mounted[d.wheel_count]);
         ++d.wheel_count;
     }
     return d;

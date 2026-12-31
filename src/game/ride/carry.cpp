@@ -112,7 +112,8 @@ void carry(State &state, dai_world *world, const std::vector<Body> &bodies) {
 
 dai_vec3 floor_velocity(const State &state, uint32_t floor, dai_vec3 at, float dt) {
     auto it = state.floors.find(floor);
-    if (it == state.floors.end() || dt <= 0) return {};
+    // A floor at rest has to say exactly zero: what rounding leaves would wake whatever stands on it, every tick.
+    if (it == state.floors.end() || dt <= 0 || same(it->second.seen, it->second.start)) return {};
     const dai_vec3 step = sub(at, moved(it->second.seen, it->second.start, at));
     if (dot(step, step) > TELEPORT * TELEPORT) return {};
     return { step.x / dt, step.y / dt, step.z / dt };

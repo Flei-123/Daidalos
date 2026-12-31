@@ -548,7 +548,7 @@ static int  eh_shot(const char *path, void *);
 static inline int shot_scene(const char *path) {
     Bridge &b = state();
     if (!b.host || !b.host->renderer || !b.host->scene || !path || !*path) return 0;
-    dai_render_camera(b.host->renderer, b.eye, b.target, dai_vec3{ 0, 1, 0 }, b.fov, 0.05f, 400.0f);
+    dai_render_camera(b.host->renderer, b.eye, b.target, dai_vec3{ 0, 1, 0 }, b.fov, DAI_CAMERA_NEAR, DAI_CAMERA_FAR);
     std::vector<dai_render_instance> inst(4096);
     uint32_t n = dai_scene_instances(b.host->scene, inst.data(), (uint32_t)inst.size(), 1.0f);
     if (n > (uint32_t)inst.size()) n = (uint32_t)inst.size();

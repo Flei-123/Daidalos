@@ -167,9 +167,32 @@ DAI_API dai_texture dai_render_texture_load(dai_renderer *r, const char *path, i
  * of the archive and hands them over. */
 DAI_API dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes,
                                                    size_t len, int use);
+/* Long loads. An announced picture is decoded and compressed on worker threads; loading the
+ * same bytes for the same use afterwards only uploads it. announce_end forgets what was never
+ * loaded. The hook runs on the loading thread, after every upload and while it waits. */
+DAI_API void        dai_render_texture_announce(dai_renderer *r, const void *bytes, size_t len, int use);
+DAI_API void        dai_render_texture_announce_file(dai_renderer *r, const char *path, int use);
+/* The same work, but only into the cache on disk and on the calling thread, which may be any: for
+ * what a later load will ask for. Does nothing where the cache has it, or nothing is compressed. */
+DAI_API void        dai_render_texture_keep(const dai_renderer *r, const void *bytes, size_t len, int use);
+DAI_API void        dai_render_texture_announced(dai_renderer *r, uint32_t *loaded, uint32_t *announced);
+DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
+DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
+DAI_API uint32_t    dai_render_texture_live(dai_renderer *r);
 /* GPU memory of all textures, mips included. */
 DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
+/* Milliseconds spent so far building pipelines in the middle of drawing: each is
+ * a hitch the first time a game shows something new. */
+DAI_API double      dai_render_pipeline_ms(const dai_renderer *r);
+
+/* Builds ahead everything the scene as set up now can ask for, on worker threads: call it
+ * once materials, meshes, effects and sky are in place. Until _poll returns 1 only
+ * _loading_picture may draw, and no material, mesh or setting may change. */
+DAI_API void        dai_render_warm_begin(dai_renderer *r);
+DAI_API int         dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *total);
+/* A moving progress picture of share 0..1, to present like any frame. */
+DAI_API dai_result  dai_render_loading_picture(dai_renderer *r, float share, float seconds);
 /* Surface maps loaded from now on are compressed (the default) or not. Returns
  * whether they are: 0 on a GPU without block compression, whatever was asked. */
 DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);
@@ -292,6 +315,11 @@ typedef enum dai_material_flags {
 DAI_API dai_material_desc dai_material_desc_default(void);
 DAI_API dai_material      dai_render_material_create(dai_renderer *r, const dai_material_desc *desc);
 DAI_API uint32_t          dai_render_material_count(dai_renderer *r);
+/* Without the destroyed ones, whose slots wait for reuse. */
+DAI_API uint32_t          dai_render_material_live(dai_renderer *r);
+/* Materials, textures and meshes that could not be made since the renderer exists (no slot
+ * or memory left); `why` (may be null) receives the latest reason, "" if there was none. */
+DAI_API uint32_t          dai_render_refusals(dai_renderer *r, const char **why);
 /* Rewrites an existing material in place - same handle, same descriptor set
  * unless the textures changed. This is what animates a material: bump
  * uv_offset every frame for water or lava instead of leaking a new material
@@ -510,12 +538,6 @@ DAI_API void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_
  * pointer is copied, not retained. Pass count 0 to clear. */
 DAI_API void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count);
 
-/* The graphics driver takes up to half a second for each shader it has never seen, one after
- * the other on the thread that draws. This has all those of the picture that comes next made
- * at once, on every core: call it instead of the first dai_render_frame of a scene, then draw.
- * It draws the frame unseen to find out which they are, so on a second start it costs a frame. */
-DAI_API void dai_render_make_ready(dai_renderer *r, const dai_render_instance *instances, uint32_t count);
-
 /* Smoke and flames wear pictures that take a second or two to compute, the first time
  * on a computer; then they lie in the texture cache. This starts
  * it in the background, so call it while loading; the first frame with a particle of
@@ -596,14 +618,22 @@ DAI_API void dai_render_ui(dai_renderer *r, const void *vertices, uint32_t verte
                            const uint32_t *batch_counts, const uint32_t *batch_textures,
                            uint32_t batch_count);
 
-/* ---- camera, sun, sky -------------------------------------------------- */
+/* ---- camera, sun, sky --------------------------------------------------
+ * The camera calls refuse values that are not finite (and a camera a field of
+ * view outside 0..180 or znear >= zfar): they return DAI_ERR_INVALID_ARG, keep what
+ * was set before and say why in dai_render_last_error. */
 
-DAI_API void dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+/* The clip planes of a camera nobody set up: from 2 cm to 5 km. Depth is
+ * reversed, so this wide range does not make the distance flicker. */
+#define DAI_CAMERA_NEAR 0.02f
+#define DAI_CAMERA_FAR 5000.0f
+
+DAI_API dai_result dai_render_camera(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                float fov_deg, float znear, float zfar);
 /* Moves the picture as a shift lens does, in halves of its width and height: with
  * up = 0.5 a level camera shows more of what is above it and upright things stay
  * parallel. 0, 0 is an ordinary lens. First view only, not orthographic. */
-DAI_API void dai_render_lens_shift(dai_renderer *r, float right, float up);
+DAI_API dai_result dai_render_lens_shift(dai_renderer *r, float right, float up);
 /* Direction the light travels FROM (i.e. towards the scene from that side). */
 DAI_API void dai_render_light(dai_renderer *r, dai_vec3 dir);
 DAI_API void dai_render_sun(dai_renderer *r, dai_vec3 dir, dai_vec3 color, float intensity);
@@ -906,15 +936,15 @@ DAI_API void dai_render_world_clip(dai_renderer *r, float x, float y, float w, f
  * dai_render_frame; the frame consumes and clears it. With no camera2 set the
  * slot keeps last frame's camera, so set both together. */
 DAI_API void dai_render_world_clip2(dai_renderer *r, float x, float y, float w, float h);
-DAI_API void dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
+DAI_API dai_result dai_render_camera2(dai_renderer *r, dai_vec3 eye, dai_vec3 target, dai_vec3 up,
                                 float fov_deg);
 
 /* Orthographic projection: `half_height` is half the visible height in world
  * units, 0 goes back to perspective. That is the entire 2D mode - the world,
  * the physics and the scene graph stay exactly as they are, only the
  * projection changes. _ortho2 does the same for the second view. */
-DAI_API void dai_render_ortho(dai_renderer *r, float half_height);
-DAI_API void dai_render_ortho2(dai_renderer *r, float half_height);
+DAI_API dai_result dai_render_ortho(dai_renderer *r, float half_height);
+DAI_API dai_result dai_render_ortho2(dai_renderer *r, float half_height);
 
 DAI_API dai_result dai_render_frame(dai_renderer *r, const dai_render_instance *inst, uint32_t count);
 /* A picture gathered from many frames, as film gathers light while the shutter is
@@ -1025,6 +1055,10 @@ DAI_API int         dai_render_lost(dai_renderer *r);
 /* While the world stands still (a pause): light bounced live keeps what it has.
  * New rays could only add their noise, which a still picture shows as flicker. */
 DAI_API void        dai_render_hold_light(dai_renderer *r, int hold);
+/* The world of the last frame again, not drawn a second time, under what
+ * dai_render_ui() was handed since. Only after a frame drawn while the light was
+ * held; else, and after a resize, DAI_ERR_STATE: draw a whole one. */
+DAI_API dai_result  dai_render_kept_frame(dai_renderer *r);
 
 #ifdef __cplusplus
 }

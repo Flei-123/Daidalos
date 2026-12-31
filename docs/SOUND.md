@@ -201,8 +201,12 @@ All functions: `include/dai_script_audio.h`. Without `audio.listener` the camera
 
 ## Walls and halls
 
-Every 3D sound is muffled when solid things stand between it and the ear (three
-rays, 12 rays per tick shared by all sounds, glided by the mixer). A node with
+A 3D sound finds its way around what stands between it and the ear, and the longer
+that way is than the straight line, the duller it gets: a pole changes nothing, a
+pillar a little, an open door beside the line up to a third, a wall without any
+opening within 4 m everything. Ways around one corner are found, not around two in a
+row. 24 rays per tick, shared by all sounds; the mixer glides (`src/game/sound_path.*`,
+`tests/test_sound_path.cpp`). A node with
 `reverb.enabled 1` is a reverb zone: `reverb.size` (the box, m),
 `reverb.decay` (s), `reverb.level` (share of the `sfx` bus), `reverb.fade` (m
 outside the box until it is gone). Only the `sfx` bus and its children reach a
@@ -210,6 +214,12 @@ zone.
 
 `dai sound.voices` lists what is playing (event, bus, volume, muffling) and why
 recent sounds did not start or were cut off.
+
+## Pause
+
+While the game is paused every sound stands still and goes on at the same place
+afterwards. Music (the `music` bus and music sets) goes on at half its volume, and what
+`paused()` of a behaviour starts is heard.
 
 ## Speech and song made by the engine
 

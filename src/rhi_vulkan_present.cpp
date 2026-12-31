@@ -23,12 +23,21 @@ void destroy_semaphores(Presenter *p) {
     p->blitted.clear();
 }
 
+// A swapchain that was handed to a new one as `oldSwapchain` is retired even if
+// that call failed, and must not be passed or acquired from again. The present
+// semaphores go after it: waiting for the device does not cover the display.
+void drop_swapchain(Presenter *p) {
+    if (p->swapchain) vkDestroySwapchainKHR(p->r->dev, p->swapchain, nullptr);
+    p->swapchain = VK_NULL_HANDLE;
+    p->images.clear();
+    destroy_semaphores(p);
+}
+
 bool take_images(Presenter *p) {
     uint32_t n = 0;
     vkGetSwapchainImagesKHR(p->r->dev, p->swapchain, &n, nullptr);
     p->images.resize(n);
     vkGetSwapchainImagesKHR(p->r->dev, p->swapchain, &n, p->images.data());
-    destroy_semaphores(p);
     const VkSemaphoreCreateInfo si{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     for (uint32_t i = 0; i < n; ++i) {
         VkSemaphore s = VK_NULL_HANDLE;
@@ -89,17 +98,22 @@ void record_blit(const Presenter &p, VkCommandBuffer cb, VkImage target) {
 
 // A swapchain that is merely suboptimal still gave an image, and its semaphore
 // is taken: only one that is out of date may be asked again.
-bool acquire(Presenter *p, VkSemaphore acquired, uint32_t *index, bool *stale) {
+Swapchain acquire(Presenter *p, VkSemaphore acquired, uint32_t *index, bool *stale) {
+    if (!p->swapchain) {                // opened or rebuilt while minimised
+        const Swapchain made = vk_presenter_rebuild(p);
+        if (made != Swapchain::READY) return made;
+    }
     const auto next = [&] {
         return vkAcquireNextImageKHR(p->r->dev, p->swapchain, UINT64_MAX, acquired, VK_NULL_HANDLE, index);
     };
     VkResult res = next();
     if (res == VK_ERROR_OUT_OF_DATE_KHR) {
-        if (!vk_presenter_rebuild(p)) return false;
+        const Swapchain made = vk_presenter_rebuild(p);
+        if (made != Swapchain::READY) return made;
         res = next();
     }
     *stale = res == VK_SUBOPTIMAL_KHR;
-    return res == VK_SUCCESS || *stale;
+    return res == VK_SUCCESS || *stale ? Swapchain::READY : Swapchain::FAILED;
 }
 
 bool submit_blit(const Presenter &p, const Presenter::Blit &b, VkSemaphore done) {
@@ -125,17 +139,17 @@ const char *vk_presenter_open(Presenter *p) {
     VkBool32 supported = VK_FALSE;
     vkGetPhysicalDeviceSurfaceSupportKHR(p->r->phys, p->r->qfam, p->vk_surface, &supported);
     if (!supported) return "graphics queue cannot present to this surface";
-    if (!vk_presenter_rebuild(p)) return "swapchain creation failed";
+    if (vk_presenter_rebuild(p) == Swapchain::FAILED) return "swapchain creation failed";
     return create_blits(p) ? nullptr : "no memory for presenting";
 }
 
-bool vk_presenter_rebuild(Presenter *p) {
+Swapchain vk_presenter_rebuild(Presenter *p) {
     dai_renderer *r = p->r;
     VkSurfaceCapabilitiesKHR caps{};
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(r->phys, p->vk_surface, &caps);
     VkExtent2D extent = caps.currentExtent;
     if (extent.width == 0xFFFFFFFFu) extent = { p->width, p->height };      // the window decides (Wayland)
-    if (!extent.width || !extent.height) return false;                      // minimised
+    if (!extent.width || !extent.height) return Swapchain::MINIMISED;
 
     const VkSurfaceFormatKHR format = pick_format(*p);
     VkSwapchainCreateInfoKHR sci{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
@@ -152,12 +166,15 @@ bool vk_presenter_rebuild(Presenter *p) {
     sci.oldSwapchain = p->swapchain;
     vkDeviceWaitIdle(r->dev);
     VkSwapchainKHR made = VK_NULL_HANDLE;
-    if (vkCreateSwapchainKHR(r->dev, &sci, nullptr, &made) != VK_SUCCESS) return false;
-    if (p->swapchain) vkDestroySwapchainKHR(r->dev, p->swapchain, nullptr);
+    const VkResult created = vkCreateSwapchainKHR(r->dev, &sci, nullptr, &made);
+    drop_swapchain(p);
+    if (created != VK_SUCCESS) return Swapchain::FAILED;
     p->swapchain = made;
     p->extent = extent;
     p->width = extent.width; p->height = extent.height;
-    return take_images(p);
+    if (take_images(p)) return Swapchain::READY;
+    drop_swapchain(p);
+    return Swapchain::FAILED;
 }
 
 dai_result vk_present(Presenter *p) {
@@ -165,7 +182,8 @@ dai_result vk_present(Presenter *p) {
     Presenter::Blit &b = p->blits[p->blit];     // free: the last call waited for it
     uint32_t index = 0;
     bool stale = false;
-    if (!acquire(p, b.acquired, &index, &stale)) return DAI_ERR_STATE;
+    const Swapchain got = acquire(p, b.acquired, &index, &stale);
+    if (got != Swapchain::READY) return got == Swapchain::MINIMISED ? DAI_OK : DAI_ERR_STATE;
     record_blit(*p, b.cmd, p->images[index]);
     if (!submit_blit(*p, b, p->blitted[index])) return DAI_ERR_STATE;
     b.pending = true;
@@ -192,7 +210,6 @@ void vk_presenter_close(Presenter *p) {
         if (b.acquired) vkDestroySemaphore(r->dev, b.acquired, nullptr);
         if (b.cmd) vkFreeCommandBuffers(r->dev, r->pool, 1, &b.cmd);
     }
-    destroy_semaphores(p);
-    if (p->swapchain) vkDestroySwapchainKHR(r->dev, p->swapchain, nullptr);
+    drop_swapchain(p);
     if (p->vk_surface) vkDestroySurfaceKHR(r->instance, p->vk_surface, nullptr);
 }

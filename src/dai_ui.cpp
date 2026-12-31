@@ -3121,7 +3121,7 @@ const AcEntry AC_NODE[] = {
     { "rigidbody.friction",   "0..1" },
     { "rigidbody.kineticFriction", "friction while sliding, 0 = same" },
     { "rigidbody.rollingFriction", "slows what rolls" },
-    { "rigidbody.surface",    "asphalt, gravel, grass, wet, ice" },
+    { "rigidbody.surface",    "asphalt, gravel, grass, wet, snow, sand, ice" },
     { "rigidbody.torque",     "[x, y, z] N*m, lasting" },
     { "rigidbody.restitution","bounciness" },
     { "rigidbody.density",    "mass per volume" },

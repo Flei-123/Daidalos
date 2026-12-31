@@ -4,10 +4,13 @@ Ready made JavaScript parts (`kit.*`) for behaviours: movement, first person, ca
 usable things and inventory, hiding places and rides, tunes, captions, goals and checkpoints, clips, menus
 (lists in `menu.inl`, a game's title and pause in `game_menu.inl`, choices in `settings.inl`).
 
+- `net.inl`: co-op rooms joined by a lobby code (docs/NETWORK.md).
 - `cutscene.inl`: a film file played in the running game (docs/FILM.md).
 - `swim.inl`: swimming, diving and breath, called by `kit.stride` (docs/DIVING.md).
+- `vehicle.inl`: driving a vehicle, its marks and sounds (docs/SCRIPTING.md, Vehicles). Test: `tests/agent_vehicle.py`.
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).
 - `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
+- `tentacle.inl`: long joint chains that reach and wrap (docs/FIGURES.md). Test: `tests/agent_tentacle.py`.
 - `cruise.inl`: large bodies that swim or fly along points (docs/FIGURES.md).
 - Each `kit.<name>` is defined once (`tools/check_kit_names.py`, run by build.sh).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).

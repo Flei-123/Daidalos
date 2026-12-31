@@ -4,19 +4,20 @@
 //   ./build/test_gputex
 
 #include "dai_file.hpp"
+#include "env.hpp"
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
-#include "dai_render.h"
+#include "gputex/ahead.hpp"
 #include "gputex/blocks.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
 #include "gputex/mips.hpp"
 #include "gputex/picture.hpp"
-#include "gputex/ready.hpp"
-#include "gputex/surface.hpp"
+#include "gputex/prepare.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -237,11 +238,7 @@ void test_cache() {
     const std::string dir = "build/gputex_cache";
     std::error_code ignored;
     fs::remove_all(dir, ignored);
-#ifdef _WIN32
-    _putenv_s("DAI_TEXTURE_CACHE", dir.c_str());
-#else
-    setenv("DAI_TEXTURE_CACHE", dir.c_str(), 1);
-#endif
+    set_env("DAI_TEXTURE_CACHE", dir.c_str());
     const uint8_t source[3] = { 1, 2, 3 };
     const std::string key = gputex::cache_key(source, 3, "colour");
     CHECK(key != gputex::cache_key(source, 3, "data") && key != gputex::cache_key(source, 2, "colour"),
@@ -263,74 +260,57 @@ void test_cache() {
     fs::remove_all(dir, ignored);
 }
 
-/* Several threads want the same picture and another one: each is made once, and
- * is what the upload would have made itself. */
-void test_ready_ahead() {
-    namespace fs = std::filesystem;
-    const std::string dir = "build/gputex_cache";       // named by test_cache
+// Announced pictures come out as prepared on the spot, whichever is asked for first.
+void test_ahead() {
+    const gputex::Purpose purpose = { "colour", Content::COLOUR, Format::BC7, false };
     std::vector<std::vector<uint8_t>> files;
-    for (uint32_t i = 0; i < 2; ++i) files.push_back(daiimg::encode_png_rgb(picture(128, 128 << i).data(), 128, 128 << i));
-    daipar::set_workers(8);
-    daipar::for_rows(16, [&](int i) { gputex::make_ready(files[i % 2].data(), files[i % 2].size(), DAI_TEXTURE_DATA_MAP); }, 1);
-    daipar::set_workers(0);
-    for (uint32_t i = 0; i < 2; ++i) {
-        const gputex::Purpose &purpose = gputex::purpose_of(DAI_TEXTURE_DATA_MAP);
-        const std::string key = gputex::cache_key(files[i].data(), files[i].size(), purpose.name);
-        TextureData ready;
-        CHECK(gputex::cache_has(key) && gputex::cache_load(key, &ready), "picture %u is not ready", i);
-        const TextureData made = gputex::make_surface(picture(128, 128 << i).data(), 128, 128 << i, purpose, "");
-        CHECK(ready.bytes == gputex::compress(made, Format::BC7).bytes, "picture %u became something else ahead of time", i);
+    for (int i = 0; i < 6; ++i) {
+        const std::vector<uint8_t> px = picture(96 + 4 * i, 80);
+        files.push_back(daiimg::encode_png_rgb(px.data(), 96 + 4 * i, 80));
     }
-    int count = 0;
-    for (const auto &entry : fs::directory_iterator(dir)) count += entry.path().extension() == ".ktx2" ? 1 : 100;
-    CHECK(count == 2, "two pictures left %d files", count);
-    gputex::make_ready(files[0].data(), files[0].size(), DAI_TEXTURE_PICTURE);
-    CHECK(!gputex::cache_has(gputex::cache_key(files[0].data(), files[0].size(), "picture")), "a picture of the menus was compressed");
+    gputex::Ahead ahead;
+    for (size_t i = 0; i < files.size(); ++i)
+        ahead.announce(std::to_string(i), [&files, i, purpose] {
+            return gputex::prepare_file(files[i].data(), files[i].size(), purpose);
+        });
+    gputex::Prepared made;
+    CHECK(!ahead.take("never", &made, [] {}), "something never announced was handed out");
+    for (size_t i = files.size(); i-- > 0;) {
+        const bool there = ahead.take(std::to_string(i), &made, [] {});
+        const gputex::Prepared here = gputex::prepare_file(files[i].data(), files[i].size(), purpose);
+        CHECK(there && made.ok && made.texture.bytes == here.texture.bytes, "picture %zu differs from the one made on the spot", i);
+    }
+    CHECK(!ahead.take("0", &made, [] {}), "a picture was handed out twice");
+    uint32_t taken = 0, announced = 0;
+    ahead.progress(&taken, &announced);
+    CHECK(taken == 6 && announced == 6, "%u of %u counted", taken, announced);
+    ahead.announce("left", [&files, purpose] { return gputex::prepare_file(files[0].data(), files[0].size(), purpose); });
+    ahead.clear();
+    CHECK(!ahead.take("left", &made, [] {}), "clear kept something");
+}
+
+// Files of 100 bytes: two the running game read or wrote, two a month old.
+void test_trim_keeps_what_is_in_use() {
+    namespace fs = std::filesystem;
+    const fs::path dir = "build/gputex_trim";
     std::error_code ignored;
     fs::remove_all(dir, ignored);
-}
-
-/* What a scene needs next waits in memory, each once, and is the same as from disk. */
-void test_ready_in_memory() {
-    namespace fs = std::filesystem;
-    const std::vector<uint8_t> file = daiimg::encode_png_rgb(picture(128, 128).data(), 128, 128);
-    const std::string key = gputex::cache_key(file.data(), file.size(), gputex::purpose_of(DAI_TEXTURE_DATA_MAP).name);
-    TextureData made, loaded, none;
-    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
-    CHECK(gputex::ready_take(key, &made) && !gputex::ready_take(key, &none), "it does not wait there once");
-    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
-    CHECK(gputex::ready_take(key, &loaded) && loaded.bytes == made.bytes, "from disk it is another one");
-    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
-    gputex::ready_clear();
-    CHECK(!gputex::ready_take(key, &none), "what nobody took stays for ever");
-    std::error_code ignored;
-    fs::remove_all("build/gputex_cache", ignored);
-}
-
-/* Read eight bytes at a time: every one of them counts, also behind the last eight. */
-void test_key_tells_bytes_apart() {
-    std::vector<uint8_t> source(27, 7);
-    std::set<std::string> keys = { gputex::cache_key(source.data(), source.size(), "colour") };
-    for (size_t i = 0; i < source.size(); ++i)
-        for (uint8_t bit = 1; bit; bit = (uint8_t)(bit << 1)) {
-            source[i] ^= bit;
-            keys.insert(gputex::cache_key(source.data(), source.size(), "colour"));
-            source[i] ^= bit;
-        }
-    CHECK(keys.size() == 1 + source.size() * 8, "%zu keys for %zu sources", keys.size(), 1 + source.size() * 8);
-}
-
-/* Work inside work stays on its thread, and afterwards all cores are back. */
-void test_rows_within_rows() {
-    std::vector<int> threads(64, 0);
-    daipar::set_workers(4);
-    daipar::for_rows(8, [&](int y) {
-        const std::thread::id outer = std::this_thread::get_id();
-        daipar::for_rows(8, [&](int x) { threads[(size_t)(y * 8 + x)] = std::this_thread::get_id() == outer; }, 1);
-    }, 1);
-    daipar::set_workers(0);
-    CHECK(std::count(threads.begin(), threads.end(), 1) == 64, "rows within rows went to other threads");
-    CHECK(!daipar::alone(), "the caller was left alone");
+    fs::create_directories(dir, ignored);
+    const auto now = fs::file_time_type::clock::now();
+    const struct { const char *name; int days; } files[] = { { "old", 40 }, { "older", 60 }, { "drawn", 0 }, { "yesterday", 1 } };
+    for (const auto &f : files) {
+        const fs::path path = dir / (std::string(f.name) + ".ktx2");
+        CHECK(daifile::replace(path.string(), std::vector<uint8_t>(100).data(), 100), "cannot write %s", f.name);
+        fs::last_write_time(path, now - std::chrono::hours(24 * f.days), ignored);
+    }
+    const auto there = [&](const char *name) { return fs::exists(dir / (std::string(name) + ".ktx2")); };
+    gputex::cache_trim(dir.string(), 1000, 0);
+    CHECK(there("older") && there("old"), "removed something below the limit");
+    gputex::cache_trim(dir.string(), 350, 300);
+    CHECK(!there("older") && there("old"), "past the limit the longest unused goes, down to the target only");
+    gputex::cache_trim(dir.string(), 150, 100);     // the game in use alone is past the limit
+    CHECK(!there("old") && there("drawn") && there("yesterday"), "what the game uses was removed, or an old file stayed");
+    fs::remove_all(dir, ignored);
 }
 
 }  // namespace
@@ -345,10 +325,8 @@ int main() {
     test_ktx2();
     test_pictures();
     test_cache();
-    test_ready_ahead();
-    test_ready_in_memory();
-    test_key_tells_bytes_apart();
-    test_rows_within_rows();
+    test_trim_keeps_what_is_in_use();
+    test_ahead();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

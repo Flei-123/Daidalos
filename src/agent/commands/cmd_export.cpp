@@ -1,6 +1,7 @@
 // export - the finished game as one file.
 #include "../scene_file.hpp"
 
+#include "dai_doc.h"
 #include "dai_project.h"
 #include "dai_vfs.h"
 
@@ -23,6 +24,20 @@ std::string default_runtime() {
     return path.substr(0, path.find_last_of("/\\") + 1) + name;
 }
 
+// An empty start scene is a black window for the player, and nobody sees it before the game is out.
+Result check_start_scene(const SceneRef &start) {
+    dai_doc *doc = dai_doc_create();
+    char err[256] = { 0 };
+    const bool loaded = dai_doc_load(doc, start.path().c_str(), err, sizeof(err)) == DAI_OK;
+    const bool empty = loaded && dai_doc_count(doc) == 0;
+    dai_doc_destroy(doc);
+    if (!loaded) return Result::fail(code::SCENE, "the game cannot start with " + start.path() + ": " + err);
+    if (empty)
+        return Result::fail(code::SCENE, "the game starts with " + start.scene +
+                                         ", which is empty: name another one with project.set scene=");
+    return Result();
+}
+
 Result export_game(const Args &args) {
     SceneRef ref;
     Result result = resolve_scene(args, &ref);
@@ -30,6 +45,10 @@ Result export_game(const Args &args) {
     char err[256] = { 0 };
     dai_project *project = dai_project_open(ref.project.c_str(), err, sizeof(err));
     if (!project) return Result::fail(code::PROJECT, err);
+    const dai_boot_config boot = dai_project_boot_config(project);
+    ref.scene = boot.scene;
+    result = check_start_scene(ref);
+    if (!result.ok) { dai_project_close(project); return result; }
     const std::string out_path = args.str("out");
     const std::string runtime = args.str("runtime", default_runtime());
     const dai_result exported =
@@ -42,7 +61,8 @@ Result export_game(const Args &args) {
     struct stat info {};
     stat(out_path.c_str(), &info);
     Json out = Json::object();
-    out.set("game", out_path).set("bytes", (unsigned long long)info.st_size);
+    out.set("game", out_path).set("bytes", (unsigned long long)info.st_size)
+       .set("title", boot.title).set("start_scene", boot.scene);
     return Result::success(out);
 }
 

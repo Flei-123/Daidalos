@@ -7,16 +7,17 @@
 namespace {
 
 const uint32_t BIND_SUN_MAPS = 1;           // set 0, see shaders/include/lighting.glsl
+const float SUN_REACH = 250.0f;             // metres the cascades cover at most
 
 void fit_splits(const dai_renderer *r, float *splits) {
     // The far cascade has to reach where the user looks, not twice a default
     // radius: at R*2 = 60 m, "a little way away" already has no shadows at all.
-    // The camera's far plane is the honest answer, clamped so a game with zfar
-    // 10 km does not smear one texel over a football field. shadow_radius stays
-    // the quality knob for the NEAR cascades.
+    // The camera's far plane is the honest answer, clamped so a camera that sees
+    // for kilometres does not smear one texel over a football field.
+    // shadow_radius stays the quality knob for the NEAR cascades.
     float near_d = 0.5f, far_d = r->shadow_radius * 2.0f;
     float want = r->zfar * 0.5f;
-    if (want > far_d) far_d = want < 400.0f ? want : 400.0f;
+    if (want > far_d) far_d = want < SUN_REACH ? want : SUN_REACH;
     splits[0] = near_d;
     for (uint32_t i = 1; i <= r->cascades; ++i) {
         float t = (float)i / (float)r->cascades;

@@ -5,10 +5,12 @@
 
 #include "cull/occlusion.hpp"
 #include "rhi_vulkan_caster_trace.hpp"
+#include "rhi_vulkan_depth.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_morphs.hpp"
 #include "rhi_vulkan_texture_upload.hpp"
 #include "rhi_vulkan_upload.hpp"
+#include "gputex/ahead.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
 #include "dai_ground.h"
@@ -18,6 +20,7 @@
 #include <vulkan/vulkan.h>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -46,6 +49,7 @@ bool mat_invert(const Mat4 &in, Mat4 *out);
 
 // The six planes of a view projection, for sphere and box culling.
 struct Frustum {
+    static constexpr int NEAR_PLANE = 4, FAR_PLANE = 5;
     float planes[6][4];
     explicit Frustum(const Mat4 &viewproj);
     bool holds_sphere(const dai_vec3 &at, float radius) const;
@@ -331,12 +335,21 @@ struct StormLook {
 };
 
 const uint32_t SCENE_PASS_BIT_COUNT = 28;
+
+// Always compiled in: their shaders switch off by uniforms and empty lists, and a bit that
+// came on in play (steam, rain, a first decal or reflection box) rebuilt every material.
+const uint32_t SCENE_STABLE = SCENE_SPOT_SHADOWS | SCENE_REFLECTION_PROBES | SCENE_WET | SCENE_HAZE |
+                              SCENE_AREA_LAMPS | SCENE_SMOKE_SHADOW | SCENE_DECALS;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
-struct WantedPipeline;    // the same
+struct PipelineJob;       // rhi_vulkan_pipeline.hpp
+struct dai_warm;          // rhi_vulkan_warm.cpp
+void vk_warm_end(dai_renderer *r);      // waits for the workers
+struct ReflectionFilterPipeline { VkPipelineLayout layout = VK_NULL_HANDLE; VkPipeline pipe = VK_NULL_HANDLE; };
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
 struct dai_probe_pictures;  // src/rhi_vulkan_reflection_probes.cpp
+struct ReflectionTake;      // src/rhi_vulkan_reflection_take.cpp
 struct dai_area_lamps;      // src/rhi_vulkan_area_lamps.cpp
 struct dai_rays;            // src/rhi_vulkan_rays.cpp
 struct RayUnits;            // src/rhi_vulkan_ray_units.cpp
@@ -416,6 +429,12 @@ struct dai_renderer {
     std::vector<uint32_t>  free_meshes;      // slots whose range can be reused
     std::vector<uint32_t>  free_textures;
     std::vector<uint32_t>  free_materials;
+    std::vector<VkDescriptorSet> spare_sets;    // of destroyed textures: the pool cannot free them
+    uint32_t refusals = 0;                      // resources asked for and not made, see vk_refuse
+    char shortage[128] = {};                    // why the last one was not
+    std::unique_ptr<gputex::Ahead> ahead;       // announced pictures, made on worker threads
+    void (*loading_step)(void *) = nullptr;     // see dai_render_loading_hook
+    void *loading_user = nullptr;
     std::vector<TextureEntry> textures;
     std::vector<MaterialEntry> materials;
     DisplayState *displays = nullptr;   // made by the first display texture
@@ -440,11 +459,16 @@ struct dai_renderer {
     // Depth from a lamp: whole casters, and those whose fragments decide where they are.
     ScenePipeline *pipe_shadow = nullptr, *pipe_shadow_holes = nullptr;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
+    double pipeline_ms = 0;             // spent building pipelines on the drawing thread
+    std::vector<ScenePipeline *> scene_pipelines;           // all alive ones
+    std::vector<PipelineJob> *pipeline_queue = nullptr;     // set while collecting for the loading screen
+    dai_warm *warm = nullptr;
+    VkPipelineCache pipeline_cache = VK_NULL_HANDLE;
+    ReflectionFilterPipeline reflection_filter;
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
-    bool pipelines_noted = false;       // what is missing goes to `wanted_pipelines` instead of being built, see dai_render_make_ready
-    std::vector<WantedPipeline> wanted_pipelines;
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;
+    ReflectionTake *probe_take = nullptr;       // pictures still to be drawn
     dai_sky_image *sky_image = nullptr;
     dai_area_lamps *area_lamps = nullptr;
     dai_rays *rays = nullptr;       // made by the first frame that traces any
@@ -521,7 +545,7 @@ struct dai_renderer {
 
     // state the host sets
     float eye[3] = { 8, 6, 12 }, target[3] = { 0, 1, 0 }, up[3] = { 0, 1, 0 };
-    float fov = 55.0f, znear = 0.1f, zfar = 500.0f;
+    float fov = 55.0f, znear = DAI_CAMERA_NEAR, zfar = DAI_CAMERA_FAR;
     float lens_shift[2] = { 0, 0 };     // right and up, in halves of the picture
     // Orthographic when > 0: the value is half the visible height in world
     // units. This is the whole 2D mode - the renderer draws the same world,
@@ -592,6 +616,10 @@ struct dai_renderer {
     bool lost = false;              // the device, for good: rhi_vulkan_lost.cpp
     PFN_vkCmdSetCheckpointNV set_checkpoint = nullptr;      // only with DAI_GPU_TRACE
     bool light_held = false;    // dai_render_hold_light
+    // The world of a frame drawn while it is held, before the overlays (rhi_vulkan_kept.cpp).
+    Image kept;                                 // own copy, where edge smoothing leaves none
+    VkImageView kept_view = VK_NULL_HANDLE;     // what to show again, null = nothing
+    bool kept_sharpens = false;
     double last_ms = 0.0;
     uint32_t last_draws = 0;
     bool have_frame = false;
@@ -743,6 +771,10 @@ void vk_barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect,
 /* A descriptor set bound to one texture, for draws that name a texture instead
  * of a material - the UI. Built on first use and cached on the entry. */
 VkDescriptorSet vk_texture_set(dai_renderer *r, uint32_t tex);
+// A set of the material layout out of mat_pool, a spare one first.
+bool vk_take_set(dai_renderer *r, VkDescriptorSet *set);
+// Something could not be made: what comes back is a stand-in, so the caller has to say it.
+void vk_refuse(dai_renderer *r, const char *why);
 void vk_material_forget_texture(dai_renderer *r, dai_texture tex);   // back to the default
 // After a material's maps or numbers changed by hand: its descriptor set again.
 bool vk_material_rebind(dai_renderer *r, MaterialEntry &m);

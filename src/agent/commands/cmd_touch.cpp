@@ -25,6 +25,10 @@ const Clip CLIPS[] = {
     { "touch_earth_slide", "394858", 2.90, 0.45 }, { "touch_earth_roll", "394856", 3.00, 0.45 },
     { "touch_snow_hit", "420552", 0.04, 0.45 },   { "touch_snow_slide", "187381", 0.20, 0.45 },
     { "touch_snow_roll", "382275", 6.70, 0.45 },
+    // one footfall each, cut right at its onset so that it sounds when the foot lands
+    { "touch_metal_step", "421134", 0.045, 0.30 }, { "touch_wood_step", "405112", 0.135, 0.30 },
+    { "touch_stone_step", "422756", 0.040, 0.30 }, { "touch_earth_step", "422854", 1.167, 0.30 },
+    { "touch_snow_step", "420552", 0.120, 0.35 },
 };
 
 Result call(const char *command, const Json &args) {
@@ -70,7 +74,7 @@ Result touch_sounds(const Args &args) {
 
 void register_touch_commands() {
     add_command({ "touch.sounds",
-                  "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide and roll of "
+                  "Puts the sounds of touches into the project's bank: CC0 recordings for hit, slide, roll and footfall of "
                   "metal, wood, stone, earth and snow (docs/TOUCH.md). Without them touches are silent.",
                   { { "project", STRING, false, "project directory (default: DAI_PROJECT)" } },
                   touch_sounds, true });

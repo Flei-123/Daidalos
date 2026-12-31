@@ -293,8 +293,8 @@ dai_camera dai_camera_default(void) {
     c.yaw = 0.6f;
     c.pitch = 0.35f;
     c.fov = 55.0f;
-    c.znear = 0.1f;
-    c.zfar = 600.0f;
+    c.znear = DAI_CAMERA_NEAR;
+    c.zfar = DAI_CAMERA_FAR;
     return c;
 }
 

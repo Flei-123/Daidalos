@@ -10,13 +10,15 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 |---|---|
 | `rhi_vulkan.cpp` | device creation and teardown |
 | `rhi_vulkan_frame.cpp` | records one frame, pass by pass |
+| `rhi_vulkan_depth.hpp` | the depth convention (reversed: 1 near, 0 far); gate `tests/agent_depth.py` |
 | `rhi_vulkan_frames.cpp` | the two frames CPU and GPU work on at the same time, and what each of them owns |
 | `rhi_vulkan_uniforms.cpp` | cameras, light and weather for the shaders |
 | `rhi_vulkan_present.cpp`, `_window*.cpp` | swapchain, one way for all; X11, Win32, Wayland windows |
 | `rhi_vulkan_draw_list.cpp`, `_lod.*` | culling per view and shadow cascade, levels of detail, batching |
+| `rhi_vulkan_warm.cpp`, `_loading.cpp`, `_pipeline_cache.*` | builds every variant ahead on worker threads, the loading picture, the driver's cache on disk (docs/STREAMING.md) |
 | `rhi_vulkan_underwater.cpp` | the view under water and the water of rooms (docs/DIVING.md) |
 | `rhi_vulkan_baked_light.cpp`, `_image.cpp` | light maps and light probes (docs/LIGHTING.md); images and their upload |
-| `rhi_vulkan_reflection_probes.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
+| `rhi_vulkan_reflection_probes.cpp`, `_reflection_take.cpp`, `_reflection_filter.cpp` | pictures of the surroundings for smooth surfaces, blurred by roughness |
 | `rhi_vulkan_particles.cpp`, `_smoke_shadow.cpp`, `particles/` | smoke, flames and flakes in the light of the scene, their shadow in the sun (docs/EFFECTS.md) |
 | `rhi_vulkan_side_view.cpp`, `_held_view.hpp` | the scene once more, for a screen in it (docs/SCREENS.md); what the host has set, kept meanwhile |
 | `rhi_vulkan_rays.cpp`, `_ray_meshes.cpp`, `_ray_tree.cpp` | the scene as shaders walk it with rays: things, triangles, trees over both |
@@ -46,6 +48,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `rhi_vulkan_water.cpp`, `_reflection.cpp` | water surface; mirrored pass at high quality |
 | `rhi_vulkan_sea.cpp`, `_storm.cpp`, `sea/` | waves that move that surface; wind in the rain, lightning, places waves have wetted (docs/SEA.md) |
 | `rhi_vulkan_output.cpp` | the one tone mapping pass, lines, UI |
+| `rhi_vulkan_kept.cpp` | the world of a paused game kept as a picture, new overlays on it |
 | `rhi_vulkan_post.cpp` | post effects on the finished picture |
 | `rhi_vulkan_mesh.cpp`, `_texture.cpp`, `_state.cpp` | host facing resources and settings |
 | `rhi_vulkan_targets.cpp`, `_resources.cpp` | render targets, buffers, barriers |

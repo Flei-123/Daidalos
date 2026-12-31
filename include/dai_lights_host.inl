@@ -132,8 +132,9 @@ static inline void dai_lights_host_read(dai_doc *doc, dai_lights_live_fn live, v
         if (!ids.empty()) dai_doc_nodes(doc, ids.data(), (uint32_t)ids.size());
     }
     for (dai_node id : ids) {
-        dai_node_desc lr{};
-        if (dai_doc_get(doc, id, &lr) != DAI_OK || !lr.light) continue;
+        const dai_node_desc *record = dai_doc_peek(doc, id);
+        if (!record || !record->light) continue;
+        const dai_node_desc &lr = *record;
         dai_vec3 wp{}, ws{ 1, 1, 1 };
         dai_quat wr{ 0, 0, 0, 1 };
         dai_doc_world_transform(doc, id, &wp, &wr, &ws);
