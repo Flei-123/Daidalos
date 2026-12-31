@@ -60,6 +60,7 @@ test_dock
 test_project
 test_droneshow
 test_script
+test_kit_load
 test_strings
 test_hud
 test_objmodel

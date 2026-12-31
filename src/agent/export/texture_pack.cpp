@@ -1,5 +1,7 @@
 #include "texture_pack.hpp"
 
+#include "picture_swap.hpp"
+
 #include "../../dai_temp_dir.hpp"
 
 #include <cstdio>
@@ -23,12 +25,12 @@ void set_environment(const char *name, const char *value) {
 #endif
 }
 
-// One drawn frame of the start scene without a window: everything it shows lands in `cache`.
+// The game without a window: what the start scene shows and every material and model land in `cache`.
 bool fill_cache(const std::string &runtime, const std::string &archive, const std::string &scratch) {
     const char *before = std::getenv("DAI_TEXTURE_CACHE");
     const std::string kept = before ? before : "";
     set_environment("DAI_TEXTURE_CACHE", (fs::path(scratch) / "cache").string().c_str());
-    std::string command = "\"" + runtime + "\" \"" + archive + "\" --headless 2 --save-dir \"" + scratch +
+    std::string command = "\"" + runtime + "\" \"" + archive + "\" --headless 2 --all-textures --save-dir \"" + scratch +
                           "\" --shot \"" + (fs::path(scratch) / "shot.ppm").string() + "\"";
 #ifdef _WIN32
     command = "\"" + command + " >NUL 2>&1\"";      // cmd.exe strips one pair of quotes
@@ -69,6 +71,9 @@ unsigned pack_textures(const std::string &runtime, const std::string &archive, c
                        std::string *warning) {
     const dai::TempDir scratch("dai-export");
     const bool drawn = scratch.ok() && fill_cache(runtime, archive, scratch.file("."));
+    std::string swap_failed;
+    if (drawn && !swap_in_references(archive, scratch.file("cache"), &swap_failed))
+        *warning = "source pictures stay in the archive: " + swap_failed;
     const unsigned count = write_pack(fs::path(scratch.file("cache")), folder);
     if (!drawn || !count)
         *warning = "textures not prepared (" + runtime + " could not draw here): the browser compresses them itself";

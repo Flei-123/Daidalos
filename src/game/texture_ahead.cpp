@@ -160,6 +160,20 @@ bool worth_it() {
 
 }  // namespace
 
+void prepare_all_textures() {
+    if (!state().renderer) return;
+    const size_t root = sizeof(ASSETS) - 1;
+    for (const std::string &file : files_ending(".daimat"))
+        if (!file.compare(0, root, ASSETS)) project_material(file.substr(root));
+    const auto go_on = [](void *) -> int { return 1; };
+    for (const std::string &model : files_ending(MODEL)) {
+        size_t size = 0;
+        void *const bytes = dai_vfs_read(model.c_str(), &size);
+        dai_gltf_keep_pictures(state().renderer, bytes, size, no_sidecar, go_on, nullptr);
+        dai_vfs_free(bytes);
+    }
+}
+
 void prepare_other_scenes() {
     if (state().options.prepare_ahead && worth_it()) quiet_work().want(state().renderer, models_by_need(state().scene_path));
 }

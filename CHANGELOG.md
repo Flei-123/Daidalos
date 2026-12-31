@@ -8,6 +8,15 @@ notes (`tools/release/package.py`).
 - CAD: exact parts in millimetres from dimensioned sketches (extrude, revolve, sweep, holes, chamfers,
   fillets, booleans), by recipe or `kit.cad` script; STEP, STL, volume and mass (`cad.build`,
   `cad.render`, `docs/CAD.md`).
+- No more crash when a scene with decals is left for one without any.
+
+- Web export: a first visit loads in about two thirds of the time. Source pictures no longer travel
+  along, scenes compile a quarter of the shader variants, and no frame stalls while driving: every
+  texture of the project is made at export and the threads got an allocator that does not queue.
+
+- Scripts start in under a millisecond and take about a third of the memory: the parts of `kit`
+  are loaded when a script first names one of them.
+
 - Spline rig: `kit.spline` lays a tail, neck or cable on a curve through nodes or points, `kit.tentacle`
   follows one with `path`, and a recipe animates a chain with a `spline` track (`docs/FIGURES.md`).
 - Script calls no longer drop every number after the 32nd.

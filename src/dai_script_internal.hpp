@@ -72,4 +72,7 @@ inline std::string str(JSContext *ctx, JSValueConst v) {
 // dai_script_creatures.cpp: kit.sees, kit.goTo, kit.enemy and what belongs to them.
 void install_creatures(JSContext *ctx, JSValue global);
 
+// dai_script_kit.cpp: `__kitParts` and `__kitLoad`, what include/kit/loader.inl calls.
+void install_kit(JSContext *ctx, JSValue global);
+
 #endif

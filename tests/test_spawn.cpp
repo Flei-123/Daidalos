@@ -131,7 +131,7 @@ int main(void) {
     dai_script *s = dai_script_create(err, sizeof(err));
     if (!s) { std::printf("  FAIL script host: %s\n", err); return 1; }
     dai_script_bind_nodes(s, &g_host);
-    if (dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) != DAI_OK) {
+    if (dai_script_prelude(s, err, sizeof(err)) != DAI_OK) {
         std::printf("  FAIL prelude: %s\n", err);
         return 1;
     }

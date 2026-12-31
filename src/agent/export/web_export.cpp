@@ -35,7 +35,7 @@ Result export_web(dai_project *project, const WebExport &job, Json *out) {
         return Result::fail(code::IO, err);
     std::string warning;
     const unsigned textures = pack_textures(job.runtime, archive, folder.string(), &warning);
-    std::error_code failed;
+    std::error_code failed;       // the archive's size is that after textures have replaced pictures
     out->set("game", folder.string()).set("bytes", (unsigned long long)fs::file_size(archive, failed))
         .set("title", boot.title).set("start_scene", boot.scene).set("textures", (unsigned long long)textures);
     if (!warning.empty()) out->set("warning", warning);

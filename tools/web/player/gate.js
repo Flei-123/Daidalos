@@ -21,6 +21,7 @@ const profiles = [];
 const gaps = [];                        // [time, milliseconds] between two animation frames
 const levels = [];
 let game = null, keepSaves = null, firstPicture = 0;
+let ended = Infinity;                   // the report's own work stalls frames: they are not the game's
 
 const size = query.get("size")?.split("x").map(Number);
 if (size) {
@@ -105,7 +106,7 @@ function measured() {
         const canvas = document.getElementById("canvas");
         out.push(`page: ${rate.toFixed(1)} frames per second at ${canvas.width}x${canvas.height}`);
     }
-    const late_gaps = gaps.filter(([at]) => at - opened > seconds * 600);
+    const late_gaps = gaps.filter(([at]) => at - opened > seconds * 600 && at <= ended);
     const driven = late_gaps.map(([, ms]) => ms).sort((a, b) => b - a);
     const long = late_gaps.filter(([, ms]) => ms > LONG_FRAME_MS);
     if (long.length)
@@ -126,6 +127,7 @@ async function report() {
     watchFrames();
     play(query.get("keys")?.split(",") ?? []);
     await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+    ended = performance.now();
     if (game) {
         game.FS.writeFile(PROBE, "kept");
         await keepSaves();

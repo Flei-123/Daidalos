@@ -45,7 +45,7 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         if squeezed.get(path, ("", b""))[0] != changed:
             with open(path, "rb") as f:
-                squeezed[path] = (changed, gzip.compress(f.read(), compresslevel=1))
+                squeezed[path] = (changed, gzip.compress(f.read(), compresslevel=6))
         body = squeezed[path][1]
         self.send_response(200)
         self.send_header("Content-Type", self.guess_type(path))

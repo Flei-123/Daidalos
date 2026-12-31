@@ -166,9 +166,18 @@ bool vk_cut_out(const dai_renderer *r, const DrawRange &g) {
 }
 
 // Without maps the ways to read them mean nothing.
+// A browser takes seconds to compile each variant of the scene shader. These two switches change
+// no pixel where they are not needed (white default maps, an instance that does not fade), so
+// there they are always on and a scene needs a quarter of the variants.
+#ifdef __EMSCRIPTEN__
+constexpr uint32_t ALWAYS_IN_LOOK = SCENE_MAPS | SCENE_PATTERN;
+#else
+constexpr uint32_t ALWAYS_IN_LOOK = 0;
+#endif
+
 static uint32_t look_of(const dai_renderer *r, uint32_t material, bool fading, bool shaped, bool bends, bool worn) {
     const MaterialPush &p = r->materials[material].p;
-    uint32_t looks = (fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (shaped ? SCENE_FACE : 0);
+    uint32_t looks = ALWAYS_IN_LOOK | (fading || p.detail[3] > 0 ? SCENE_PATTERN : 0) | (shaped ? SCENE_FACE : 0);
     if (vk_is_glass(r, material)) looks |= (bends ? SCENE_BENDS : 0) | (worn ? SCENE_WORN : 0);
     else looks |= (p.nature[0] > 0 ? SCENE_CHARRED : 0) | (p.nature[2] > 0 ? SCENE_SLIME : 0) | (p.nature[3] >= 1 ? SCENE_LIVING : 0);
     if (p.extra[1] < 0.5f) return looks;

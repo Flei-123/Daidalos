@@ -140,6 +140,9 @@ void vk_picture_layers_record(dai_renderer *r, PictureLayers *p) {
     const auto stale = [&](const PictureLayers::Layer &l) {
         return l.texture && l.version != r->textures[l.texture].version;
     };
+    // Nobody prepares while nothing wears a picture, and meanwhile a scene that is left takes its textures along.
+    for (PictureLayers::Layer &l : p->layers)
+        if (stale(l) && !vk_can_shrink(r, r->textures[l.texture])) l = {};
     if (!p->blank && std::none_of(p->layers.begin(), p->layers.end(), stale)) return;
     barrier(r->cmd, p->image.image, p->blank ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_GENERAL,
             VK_IMAGE_LAYOUT_GENERAL, true);

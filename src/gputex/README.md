@@ -14,6 +14,7 @@ Textures in the GPU's own formats. No renderer and no Vulkan in here.
 | `prepare` | picture file to the texture the GPU gets: decode, mips, compress, cache; any thread; `keep_file` only sees to it that the cache has it |
 | `ahead` | announced pictures prepared on worker threads, several at once, held within a budget |
 | `picture` | any picture file (PNG, JPEG, KTX2) as RGBA8 |
+| `reference` | a short file that stands for a cached texture; web exports ship it instead of the source picture |
 | `ktx2` | the file format, read and written |
 | `cache` | compressed textures on disk, named by a hash of their source; trimmed past 2 GB, never what was used in the last week |
 

@@ -135,7 +135,7 @@ int main() {
     // The prelude the EDITOR installs, not a copy of it: include/dai_prelude.h
     // is the one and only text, so this test cannot pass while the editor
     // ships something else - which is what the old copy in this file allowed.
-    CHECK(dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) == DAI_OK,
+    CHECK(dai_script_prelude(s, err, sizeof(err)) == DAI_OK,
           "the prelude did not run: %s", err);
     dai_script_eval(s, "globalThis.state = globalThis.state || {};", "state", err, sizeof(err));
     CHECK(dai_script_eval(s, "var self = __wrapSelf(1);", "self", err, sizeof(err)) == DAI_OK,

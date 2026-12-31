@@ -245,7 +245,7 @@ static void test_ui_binding() {
     dai_script_bind_ui(s, host);
     // the kit half of the prelude expects the game bindings; only `ui` is under test
     CHECK(dai_script_eval(s, "var node = {}, game = {}, input = {}, state = {}, scene = {};", "stubs", err, sizeof(err)) == DAI_OK, "%s", err);
-    CHECK(dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) == DAI_OK, "prelude: %s", err);
+    CHECK(dai_script_prelude(s, err, sizeof(err)) == DAI_OK, "prelude: %s", err);
     CHECK(dai_script_eval(s,
           "function draw() { var a = ui.show(ui.column({ id: 'menu' }, ["
           "  ui.button({ id: 'go', text: 'Go' }), false,"

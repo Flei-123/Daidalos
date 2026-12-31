@@ -1500,7 +1500,7 @@ static void scripts_start() {
             // The object model, then `self` as one of its Nodes. In this
             // order: the wrapper has to exist before anything is wrapped.
             {
-                if (dai_script_eval(s, DAI_JS_PRELUDE, "prelude", err, sizeof(err)) != DAI_OK && err[0])
+                if (dai_script_prelude(s, err, sizeof(err)) != DAI_OK && err[0])
                     std::printf("prelude: %s\n", err);
                 char selfjs[96];
                 std::snprintf(selfjs, sizeof(selfjs),
