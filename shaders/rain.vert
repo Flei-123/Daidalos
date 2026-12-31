@@ -14,10 +14,15 @@ layout(location = 1) out vec2 vAcross;      // x = -1..1 over the streak, y = 0.
 
 const vec3 BOX = vec3(16.0, 12.0, 16.0);    // metres
 const float FALL = 8.5;                     // metres per second
-const float EXPOSED = 0.045;                // seconds a drop is seen moving
-const float LONGEST = 0.75;                 // metres of a streak, or a hurricane draws lines across the picture
-const float HALF_WIDTH = 0.0014;
-const vec2 IN_FOCUS = vec2(0.8, 3.0);       // metres: nearer drops blur away in a real lens
+const float EXPOSED = 0.022;                // seconds a drop is seen moving
+const float LONGEST = 0.3;                  // metres of a streak, or a hurricane draws lines across the picture
+const float HALF_WIDTH = 0.0007;
+const float SMALLEST = 0.8;                 // share of the light of the largest drop that the smallest shows
+const float BRIGHTEST = 1.5;                // light after exposure that no drop passes: a lamp in the hand shines on those
+                                            // before the eyes from so near that they would hide everything behind them
+const float FROM_ABOVE = 16.0;              // times the light of sun or moon: tuned so that thin drops still show
+                                            // at night far from any lamp
+const vec2 IN_FOCUS = vec2(1.0, 4.0);       // metres: nearer drops blur away in a real lens
 
 vec3 scattered_place(uint drop) {
     uvec3 h = uvec3(drop * 1597334673u, drop * 3812015801u, drop * 2798796415u);
@@ -28,7 +33,8 @@ vec3 scattered_place(uint drop) {
 }
 
 vec3 light_at(vec3 at) {
-    vec3 light = mix(F.ground_color.rgb, F.sky_color.rgb, 0.6) * F.sky_color.w;
+    // a drop bends the whole sky towards the eye, so moon and lightning show in it too
+    vec3 light = mix(F.ground_color.rgb, F.sky_color.rgb, 0.6) * F.sky_color.w + F.sun_color.rgb * F.sun_dir.w * FROM_ABOVE;
     int cell = lamp_cell(at);
     for (int i = next_lamp(cell, 0); i >= 0; i = next_lamp(cell, i + 1)) {
         Light lamp = gLights.items[i];
@@ -38,6 +44,11 @@ vec3 light_at(vec3 at) {
         light += lamp.color * lamp.intensity * lamp_falloff_in_air(lamp, to_lamp / dist, dist) / max(dist * dist, 0.1);
     }
     return light;
+}
+
+vec3 without_glare(vec3 light) {
+    float shown = max(light.r, max(light.g, light.b)) * F.weather.w;
+    return light * (BRIGHTEST / (BRIGHTEST + shown));
 }
 
 void main() {
@@ -56,11 +67,13 @@ void main() {
     vec3 across = normalize(cross(along, at - F.cam_pos.xyz));
     float away = length(at - F.cam_pos.xyz);
     // thinner than a pixel it would flicker: keep the width, take the light down
-    float half_pixel = away * 0.0011, half_width = max(HALF_WIDTH, half_pixel);
+    float half_pixel = away * F.rays.z * 0.5, half_width = max(HALF_WIDTH, half_pixel);
     vec3 world = at + across * corner.x * half_width + along * min(length(falls) * EXPOSED, LONGEST) * corner.y;
     gl_Position = F.viewproj * vec4(world, 1.0);
     if (away < IN_FOCUS.x || open_to_sky(at) < 0.5) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     float seen = smoothstep(IN_FOCUS.x, IN_FOCUS.y, away) * (1.0 - smoothstep(0.35, 0.5, away / BOX.x));
-    vColor = light_at(at) * (HALF_WIDTH / half_width) * seen * (FALL / length(falls));   // faster, so shorter at each place
+    float size = mix(SMALLEST, 1.0, share.x * share.x);
+    float light_share = (HALF_WIDTH / half_width) * size * seen * (FALL / length(falls));   // faster, so shorter at each place
+    vColor = without_glare(light_at(at)) * light_share;
     vAcross = corner;
 }

@@ -26,7 +26,7 @@ layout(set = 0, binding = 0) uniform Frame {
     vec4 sky_picture;         // x = brightness (0 = painted), y = turn in rounds, z = the sun is brighter, 0 = none
     vec4 ground_fog;          // x = density at y = 0, y = 1 / metres in which it falls to a third
     mat4 rain_viewproj;       // straight down
-    vec4 weather;             // x = wetness, y = rain, z = seconds
+    vec4 weather;             // x = wetness, y = rain, z = seconds, w = exposure
     mat4 reproject;           // clip space of this frame -> clip space of the last one
     vec4 rays;                // x = strength of traced reflections, y = 1 when there is a sky,
                               // z = metres a pixel is wide at one metre, w = rays per pixel and picture

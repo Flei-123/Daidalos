@@ -13,7 +13,7 @@ const uint32_t kCoverSize = 1024;
 const float kCoverRadius = 28.0f;       // metres around the camera
 const float kCoverHeight = 60.0f;       // above and below it
 const float kCoverStep = 4.0f;          // the picture is only taken again after so many metres
-const uint32_t kDropsInDownpour = 9000;
+const uint32_t kDropsInDownpour = 40000;
 
 void write_cover(dai_renderer *r, VkImageView view) {
     const VkDescriptorImageInfo info{ r->shadow_sampler, view, VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL };

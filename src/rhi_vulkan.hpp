@@ -100,7 +100,7 @@ struct FrameUBO {
     float sky_picture[4];   // x = brightness (0 = painted sky), y = turn in rounds, z = the sun is brighter, 0 = none
     float ground_fog[4];    // x = density at y = 0, y = 1 / metres in which it falls to a third
     Mat4  rain_viewproj;    // straight down
-    float weather[4];       // x = wetness, y = rain, z = seconds
+    float weather[4];       // x = wetness, y = rain, z = seconds, w = exposure
     Mat4  reproject;        // clip space of this frame -> clip space of the last one
     float rays[4];          // x = strength of traced reflections, y = 1 when there is a sky,
                             // z = metres a pixel is wide at one metre, w = rays per pixel and picture
