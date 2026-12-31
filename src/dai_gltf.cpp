@@ -1,3 +1,4 @@
+#include "dai_beside.hpp"
 #include "dai_gltf_scene.hpp"
 #include "dai_gltf_mesh.hpp"
 #include "dai_gltf_morphs.hpp"
@@ -180,6 +181,7 @@ bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable:
         if (!add(*source, level.screen_size)) return false;
     }
     measure(geometry[0], out);
+    dai_render_loading_step(ld.r);
     out.mesh = dai_render_mesh_create_lods(ld.r, levels, count);
     for (uint32_t i = 0; i < count; ++i)
         if (!give_shapes(ld, out.mesh, i, *sources[i], geometry[i].vertices.size(), shapes)) return false;
@@ -233,7 +235,10 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     Loader ld;
     ld.r = r; ld.err = err; ld.err_len = err_len;
     ld.sidecar = sidecar; ld.sidecar_user = user;
-    if (!open_document(ld, data, size)) return nullptr;
+    bool opened = false;
+    // Parsing a big file takes a while; it touches no renderer.
+    dai::run_beside([&] { opened = open_document(ld, data, size); }, [r] { dai_render_loading_step(r); });
+    if (!opened) return nullptr;
 
     // A refused texture, material or mesh leaves a stand-in (white, the default, a box): a model
     // with one of those in it is worse than a said error, so such a load fails as a whole.
@@ -318,6 +323,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
             for (size_t p = 0; plist && p < plist->size(); ++p) {
                 if (!has_triangles(plist->at(p))) continue;
                 Prim pr{};
+                dai_render_loading_step(r);     // detail levels of a big model take a while
                 const bool loaded = load_primitive(ld, *meshes, lods.levels(i), p, *plist->at(p), mesh_shapes.back(), pr);
                 if (pr.mesh >= DAI_MESH_BUILTIN_COUNT) owned_meshes.push_back(pr.mesh);
                 if (!loaded) {

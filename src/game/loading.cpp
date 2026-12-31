@@ -2,6 +2,7 @@
 
 #include "game_state.hpp"
 #include "scene_names.hpp"
+#include "../dai_beside.hpp"
 
 #include <algorithm>
 
@@ -10,7 +11,8 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-const double PICTURE_EVERY_MS = 16.0;
+// Windows sleeps some 15 ms whatever is asked: a longer pause between two pictures doubles.
+const double PICTURE_EVERY_MS = 8.0;
 const float CONTENT_SHARE = 0.8f;       // of the bar, when pictures have to be made
 
 double ms_between(Clock::time_point from, Clock::time_point to) {
@@ -52,6 +54,14 @@ void announce_scene() {
 
 }  // namespace
 
+void loading_settles() {
+    Loading &l = state().loading;
+    l.made_ms = l.longest_ms;
+    l.longest_ms = 0;
+}
+
+bool loading_shown() { return state().loading.active; }
+
 bool loading_step(float pipelines) {
     const State &g = state();
     if (!g.loading.active || ms_between(g.loading.last, Clock::now()) < PICTURE_EVERY_MS) return false;
@@ -59,15 +69,24 @@ bool loading_step(float pipelines) {
     return true;
 }
 
+void load_beside(const std::function<void()> &work) {
+    if (state().loading.active) dai::run_beside(work, [] { loading_step(); });
+    else work();
+}
+
+void open_loading() {
+    State &g = state();
+    if (!g.renderer || !g.options.on_loading || g.loading.active) return;
+    g.loading = Loading();
+    g.loading.active = true;
+    g.loading.started = Clock::now();
+    show(0.0f);
+}
+
 void begin_loading() {
     State &g = state();
     if (!g.renderer) return;
-    if (g.options.on_loading) {
-        g.loading = Loading();
-        g.loading.active = true;
-        g.loading.started = Clock::now();
-        show(0.0f);
-    }
+    open_loading();
     // Announced with or without a picture: side by side is faster either way.
     announce_scene();
 }
@@ -80,9 +99,19 @@ void end_loading() {
     dai_render_texture_announce_end(g.renderer);
     if (!g.loading.active) return;
     show(1.0f);
-    log("loading: %u pictures in %.1f s, longest gap %.0f ms, %u textures made beside", g.loading.pictures,
-        ms_between(g.loading.started, Clock::now()) / 1000.0, g.loading.longest_ms, made_beside);
+    const double first = g.loading.made_ms < 0 ? 0 : g.loading.longest_ms;
+    const double made = g.loading.made_ms < 0 ? g.loading.longest_ms : g.loading.made_ms;
+    log("loading: %u pictures in %.1f s, longest gap %.0f ms, %u textures made beside, first game pictures %.0f ms",
+        g.loading.pictures, ms_between(g.loading.started, Clock::now()) / 1000.0, made, made_beside, first);
+    g.loading.longest_ms = std::max(first, made);       // load_since counts both
     g.loading.active = false;
+}
+
+bool load_since(std::chrono::steady_clock::time_point since, double *longest_gap_ms) {
+    const Loading &l = state().loading;
+    if (!l.pictures || l.last < since) return false;    // no picture of a load since then
+    *longest_gap_ms = std::max({ l.longest_ms, ms_between(since, l.started), ms_between(l.last, Clock::now()) });
+    return true;
 }
 
 }  // namespace daigame

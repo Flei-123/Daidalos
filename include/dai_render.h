@@ -178,6 +178,8 @@ DAI_API void        dai_render_texture_keep(const dai_renderer *r, const void *b
 DAI_API void        dai_render_texture_announced(dai_renderer *r, uint32_t *loaded, uint32_t *announced);
 DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
 DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
+/* Calls that hook: for long work on the renderer's thread, between two of its pieces. */
+DAI_API void        dai_render_loading_step(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_live(dai_renderer *r);
 /* GPU memory of all textures, mips included. */

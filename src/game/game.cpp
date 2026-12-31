@@ -160,7 +160,10 @@ bool load_run(const std::string &scene, std::string *error) {
     std::string load_error;
     const bool another = !g.scene_path.empty() && g.scene_path != scene;
     enter_scene(scene);
-    if (!load_scene(g.doc, scene, &load_error)) {
+    open_loading();
+    bool read = false;
+    load_beside([&] { read = load_scene(g.doc, scene, &load_error); });
+    if (!read) {
         if (error) *error = "cannot load " + scene + ": " + load_error;
         return false;
     }
@@ -181,7 +184,7 @@ void finish_load() {
     fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
     start_parts();
-    update_land(0);
+    load_beside([] { update_land(0); });   // heights and what stands on them
     start_emitters();
     log("live: %u entities", dai_scene_count(g.scene));
 }

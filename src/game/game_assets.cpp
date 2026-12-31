@@ -182,6 +182,7 @@ void release_assets(const std::set<std::string> &keep) {
             gait = gait->first.first == model ? g.gaits.erase(gait) : std::next(gait);
         if (g.renderer) dai_model_release(g.renderer, model);
         else dai_model_free(model);
+        dai_render_loading_step(g.renderer);
         it = g.models.erase(it);
     }
     g.failed_assets.clear();    // what did not fit before may fit now

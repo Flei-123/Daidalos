@@ -177,6 +177,10 @@ void dai_render_texture_announce_end(dai_renderer *r) {
     if (r && r->ahead) r->ahead->clear();
 }
 
+void dai_render_loading_step(dai_renderer *r) {
+    if (r) loading_step(r);
+}
+
 void dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user) {
     if (!r) return;
     r->loading_step = step;

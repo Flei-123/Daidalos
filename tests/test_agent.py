@@ -48,6 +48,7 @@ from agent_rays import rays_checks
 from agent_scene_check import scene_check_checks
 from agent_scene_memory import scene_memory_checks
 from agent_loading import loading_checks
+from agent_loading_gaps import gap_checks
 from agent_sea import sea_checks
 from agent_diving import diving_checks
 from agent_swim import swim_checks
@@ -523,6 +524,7 @@ def main():
         sound_event_checks(dai, check, tmp)
         voice_checks(dai, check, tmp)
         cad_checks(dai, check, os.path.join(tmp, "cad"))
+        gap_checks(dai, check, os.path.join(tmp, "gaps"))
         command_line_and_mcp(project, tmp)
         dai.close()
     print("%d passed, %d failed" % (passed, failed))
