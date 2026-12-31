@@ -114,6 +114,7 @@ inline V3 lerp(V3 a, V3 b, double t) { return add(a, mul(sub(b, a), t)); }
 struct Poly {
     std::vector<V3> pts;
     V3              normal;
+    int             tag = -1;   /* which surface it lies on, kept by the boolean; -1 = untracked */
 };
 
 struct Solid {

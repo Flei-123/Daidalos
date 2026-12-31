@@ -128,8 +128,8 @@ inline void split_poly(const Plane &pl, const Poly &poly,
                 b.push_back(v);
             }
         }
-        if (f.size() >= 3) { Poly p = make_poly(f); p.normal = poly.normal; front.push_back(p); }
-        if (b.size() >= 3) { Poly p = make_poly(b); p.normal = poly.normal; back.push_back(p); }
+        if (f.size() >= 3) { Poly p = make_poly(f); p.normal = poly.normal; p.tag = poly.tag; front.push_back(p); }
+        if (b.size() >= 3) { Poly p = make_poly(b); p.normal = poly.normal; p.tag = poly.tag; back.push_back(p); }
         break;
     }
     }
@@ -150,14 +150,31 @@ struct Bsp {
 
     int make() { nodes.push_back(BspNode()); return (int)nodes.size() - 1; }
 
-    void build(int at, const std::vector<Poly> &in) {
+    /* Both walks keep their own work list: a round solid makes a tree as deep
+     * as it has faces, and recursion would hold every level's list at once. */
+    struct Work {
+        int               at;
+        std::vector<Poly> polys;
+    };
+
+    void build(int root, const std::vector<Poly> &all_of_them) {
+        std::vector<Work> work;
+        work.push_back({ root, all_of_them });
+        while (!work.empty()) {
+            const Work item = std::move(work.back());
+            work.pop_back();
+            build_node(item.at, item.polys, work);
+        }
+    }
+
+    void build_node(int at, const std::vector<Poly> &in, std::vector<Work> &work) {
         if (in.empty()) return;
         BspNode &n = nodes[(size_t)at];
         size_t first = 0;
         if (!n.pl.ok) {
             /* The polygon this node takes its plane from goes INTO this node,
-             * unclassified. That is the guarantee that ends the recursion:
-             * every call consumes at least one polygon, so the tree is never
+             * unclassified. That is the guarantee that ends the splitting:
+             * every node consumes at least one polygon, so the tree is never
              * deeper than the list is long - no matter how far a snapped
              * corner sits from the plane its own normal describes. Without
              * it a polygon judged "in front" of itself starts a child with
@@ -176,26 +193,36 @@ struct Bsp {
             for (const Poly &q : cf) me.polys.push_back(q);
             for (const Poly &q : cb) me.polys.push_back(q);
         }
-        if (!f.empty()) {
-            if (nodes[(size_t)at].front < 0) nodes[(size_t)at].front = make();
-            build(nodes[(size_t)at].front, f);
-        }
         if (!b.empty()) {
-            if (nodes[(size_t)at].back < 0) nodes[(size_t)at].back = make();
-            build(nodes[(size_t)at].back, b);
+            if (nodes[(size_t)at].back < 0) { const int child = make(); nodes[(size_t)at].back = child; }
+            work.push_back({ nodes[(size_t)at].back, std::move(b) });
+        }
+        if (!f.empty()) {
+            if (nodes[(size_t)at].front < 0) { const int child = make(); nodes[(size_t)at].front = child; }
+            work.push_back({ nodes[(size_t)at].front, std::move(f) });
         }
     }
 
-    std::vector<Poly> clip(int at, const std::vector<Poly> &in) const {
-        const BspNode &n = nodes[(size_t)at];
-        if (!n.pl.ok) return in;
-        std::vector<Poly> f, b;
-        for (const Poly &p : in) split_poly(n.pl, p, f, b, f, b);
-        if (n.front >= 0) f = clip(n.front, f);
-        if (n.back >= 0)  b = clip(n.back, b);
-        else              b.clear();          /* inside the other solid */
-        f.insert(f.end(), b.begin(), b.end());
-        return f;
+    std::vector<Poly> clip(int root, const std::vector<Poly> &in) const {
+        std::vector<Poly> out;
+        std::vector<Work> work;
+        work.push_back({ root, in });
+        while (!work.empty()) {
+            const Work item = std::move(work.back());
+            work.pop_back();
+            const BspNode &n = nodes[(size_t)item.at];
+            if (!n.pl.ok) {
+                out.insert(out.end(), item.polys.begin(), item.polys.end());
+                continue;
+            }
+            std::vector<Poly> f, b;
+            for (const Poly &p : item.polys) split_poly(n.pl, p, f, b, f, b);
+            /* Behind a plane without a child is inside the other solid: gone. */
+            if (n.back >= 0 && !b.empty()) work.push_back({ n.back, std::move(b) });
+            if (n.front >= 0 && !f.empty()) work.push_back({ n.front, std::move(f) });
+            else out.insert(out.end(), f.begin(), f.end());
+        }
+        return out;
     }
 
     void clip_to(int at, const Bsp &other, int other_root) {

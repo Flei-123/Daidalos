@@ -1,0 +1,15 @@
+{
+  "name": "bearing_bracket",
+  "material": "aluminium",
+  "params": { "width": 60, "depth": 40, "plate": 8, "boss": 12, "bore": 10, "screw": 5.5 },
+  "features": [
+    { "type": "extrude", "height": "plate", "chamfer": { "top": 1 }, "fillet": { "bottom": 1.5 },
+      "sketch": { "shapes": [ { "type": "rect", "size": ["width", "depth"], "fillet": 6 } ] } },
+    { "type": "extrude", "height": "boss",
+      "sketch": { "offset": "plate", "shapes": [ { "type": "circle", "at": ["width/2", "depth/2"], "d": 24 } ] } },
+    { "type": "hole", "offset": "plate + boss", "at": [["width/2", "depth/2"]], "d": "bore",
+      "countersink": { "d": "bore + 4" } },
+    { "type": "hole", "offset": "plate", "d": "screw", "counterbore": { "d": 9, "depth": 4 },
+      "grid": { "origin": [8, 8], "step": ["width - 16", "depth - 16"], "count": [2, 2] } }
+  ]
+}

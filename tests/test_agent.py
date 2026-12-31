@@ -62,6 +62,7 @@ from agent_ui import ui_checks
 from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_coop import coop_checks
+from agent_cad import cad_checks
 from agent_vehicle import vehicle_checks
 from agent_voice import voice_checks
 from agent_warm import warm_checks
@@ -517,6 +518,7 @@ def main():
         story_checks(dai, check, tmp, png_samples)
         film_checks(dai, check, tmp, png_samples)
         noslide_checks(dai, check, os.path.join(tmp, "noslide"))
+        cad_checks(dai, check, os.path.join(tmp, "cad"))
         land_checks(dai, check, tmp, png_samples)
         sound_checks(dai, check, tmp)
         sound_event_checks(dai, check, tmp)

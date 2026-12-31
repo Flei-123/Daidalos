@@ -5,6 +5,9 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- CAD: exact parts in millimetres from dimensioned sketches (extrude, revolve, sweep, holes, chamfers,
+  fillets, booleans), by recipe or `kit.cad` script; STEP, STL, volume and mass (`cad.build`,
+  `cad.render`, `docs/CAD.md`).
 - Spline rig: `kit.spline` lays a tail, neck or cable on a curve through nodes or points, `kit.tentacle`
   follows one with `path`, and a recipe animates a chain with a `spline` track (`docs/FIGURES.md`).
 - Script calls no longer drop every number after the 32nd.

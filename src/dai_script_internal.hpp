@@ -38,6 +38,7 @@ struct dai_script {
     dai_script_store_host store{};
     int has_store = 0;
     dai_script_game_host game{};
+    dai_script_cad_host cad{};
     daicreature::Memory creatures;
     std::unordered_map<const char *, JSAtom> names;   // see atom_of
     std::string last_path;

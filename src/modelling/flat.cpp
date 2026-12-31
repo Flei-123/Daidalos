@@ -83,6 +83,18 @@ std::vector<uint32_t> triangulate(const std::vector<Point> &points, std::vector<
     return out;
 }
 
+} // namespace
+
+Point operator-(Point a, Point b) { return { a.x - b.x, a.y - b.y }; }
+double turn(Point a, Point b) { return a.x * b.y - a.y * b.x; }
+Point unit(Point a) { const double l = std::max(1e-12, std::hypot(a.x, a.y)); return { a.x / l, a.y / l }; }
+
+double area(const std::vector<Point> &loop) {
+    double sum = 0;
+    for (size_t i = 0; i < loop.size(); ++i) sum += turn(loop[i], loop[(i + 1) % loop.size()]);
+    return sum / 2;
+}
+
 std::vector<uint32_t> cap(const std::vector<std::vector<Point>> &rings) {
     std::vector<Point> points;
     std::vector<std::vector<uint32_t>> loops;
@@ -103,18 +115,6 @@ std::vector<uint32_t> cap(const std::vector<std::vector<Point>> &rings) {
               [&](const std::vector<uint32_t> &a, const std::vector<uint32_t> &b) { return right(a) > right(b); });
     for (size_t i = 1; i < loops.size(); ++i) join_hole(points, loops[i], loops[0]);
     return triangulate(points, loops[0]);
-}
-
-} // namespace
-
-Point operator-(Point a, Point b) { return { a.x - b.x, a.y - b.y }; }
-double turn(Point a, Point b) { return a.x * b.y - a.y * b.x; }
-Point unit(Point a) { const double l = std::max(1e-12, std::hypot(a.x, a.y)); return { a.x / l, a.y / l }; }
-
-double area(const std::vector<Point> &loop) {
-    double sum = 0;
-    for (size_t i = 0; i < loop.size(); ++i) sum += turn(loop[i], loop[(i + 1) % loop.size()]);
-    return sum / 2;
 }
 
 bool extrude(const std::vector<std::vector<Point>> &rings, const Json &spec, TriMesh &out, std::string *err) {

@@ -91,7 +91,8 @@ written here. No stb, no zlib, no libpng, no GLM, no tinygltf, no VMA.
 `build/dai` creates a project, edits scenes, runs scripts, steps the game
 deterministically, renders pictures and exports it, as a CLI or through MCP
 (`tools/dai_mcp.py`). See [docs/MCP_SERVER.md](docs/MCP_SERVER.md) and the
-generated [docs/AGENT_API.md](docs/AGENT_API.md).
+generated [docs/AGENT_API.md](docs/AGENT_API.md). Exact parts for making things (CAD,
+STEP and STL from sketches, `cad.build`): [docs/CAD.md](docs/CAD.md).
 
 `libdaidalos.a`, `libdaidalos_vk.a` and `libdaidalos_game.a` contain no editor
 code; the editor is the separate `libdaidalos_editor.a`, and

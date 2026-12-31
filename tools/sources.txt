@@ -43,6 +43,8 @@ daitex      src/daitex/*.cpp
 gputex      src/gputex/*.cpp
 modelling   src/modelling/*.cpp
 human       src/human/*.cpp
+# exact solids from sketches: only the agent tool links it, games do not carry it
+cad         src/cad/*.cpp src/cad/sketch/*.cpp src/cad/solid/*.cpp src/cad/brep/*.cpp src/cad/export/*.cpp
 # motions: one biped skeleton, retargeting, the library
 motion      src/motion/*.cpp src/motion/lips/*.cpp src/motion/autorig/*.cpp
 modelling_vendor  thirdparty/meshoptimizer/*.cpp thirdparty/xatlas/*.cpp

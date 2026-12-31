@@ -19,6 +19,7 @@ test_nav
 test_gamepad
 test_float
 test_figure
+test_cad
 test_secondary
 test_tentacle
 test_power

@@ -345,6 +345,16 @@ typedef struct dai_script_store_host {
 } dai_script_store_host;
 DAI_API void dai_script_bind_store(dai_script *s, const dai_script_store_host *host);
 
+/* The CAD kernel behind kit.cad. Bound only by the agent tool: games do not carry
+ * it. `build` takes a part recipe, parameter overrides and file names, all JSON,
+ * and leaves its answer (a JSON report, or what went wrong) in *answer, valid
+ * until the next call. Returns 0 on success. */
+typedef struct dai_script_cad_host {
+    int (*build)(const char *recipe, const char *overrides, const char *files, const char **answer, void *user);
+    void *user;
+} dai_script_cad_host;
+DAI_API void dai_script_bind_cad(dai_script *s, const dai_script_cad_host *host);
+
 #ifdef __cplusplus
 }
 #endif

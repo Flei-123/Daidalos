@@ -53,6 +53,30 @@ Searches a library on the net: surfaces, skies, models or recorded sounds.
 
 Libraries of free surfaces, skies and models, and the licence each one gives.
 
+## cad.build
+
+Builds an exact CAD part (mm) from a recipe or a kit.cad script: volume, mass, box; writes STEP, STL, GLB.
+
+- `part` (string): part recipe, JSON (docs/CAD.md)
+- `script` (string): JavaScript file using kit.cad, instead of part
+- `set` (object): {"width": 80}: replaces the recipe's params
+- `save` (array): files to write for a part: .step, .stl, .glb
+- `dir` (string): folder a script's save() writes into (default: the script's)
+
+## cad.render
+
+Builds a CAD part and photographs it from several sides into one PNG.
+
+- `part*` (string): part recipe, JSON (docs/CAD.md)
+- `out*` (string): PNG file to write
+- `set` (object): {"width": 80}: replaces the recipe's params
+- `views` (array): [[yaw,pitch],...] in degrees (default: four sides and above)
+- `away` (number): distance, times the one that fills the picture
+- `width` (integer): pixels per picture (default 640)
+- `height` (integer): pixels per picture (default 480)
+- `columns` (integer): pictures per row (default 3)
+- `effects` (string): render effects for this call, e.g. "quality=high occlusion=gtao depth_of_field=on"
+
 ## check
 
 Runs the project's checks (checks/*.json).

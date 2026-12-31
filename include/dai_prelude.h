@@ -460,6 +460,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
 #include "kit/settings.inl"
 #include "kit/menu.inl"
 #include "kit/game_menu.inl"
+#include "kit/cad.inl"
 ;
 
 #endif /* DAI_PRELUDE_H */

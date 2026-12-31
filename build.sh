@@ -365,6 +365,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_soft.cpp build/libdaida
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_weather.cpp build/libdaidalos_model.a -o build/test_modelling_weather
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_motion.cpp build/libdaidalos_model.a -o build/test_modelling_motion
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_modelling_text.cpp build/libdaidalos_model.a -o build/test_modelling_text
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_cad.cpp $(sources cad) build/libdaidalos_model.a -o build/test_cad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_human.cpp build/libdaidalos_model.a -o build/test_human
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_clothes.cpp build/libdaidalos_model.a -o build/test_clothes
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_motion.cpp build/libdaidalos_model.a -o build/test_motion

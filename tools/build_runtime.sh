@@ -80,6 +80,7 @@ build_linux() {
     GAME_OBJS=$OBJS
     OBJ_DIR=build/agent OBJS=""
     compile agent $SCRIPT_DEF $AUDIO_DEF $INCLUDES -Isrc/agent
+    compile cad $INCLUDES
     Jwait
     ar rcs build/libdaidalos_game.a $GAME_OBJS
 
@@ -202,6 +203,7 @@ build_windows() {
     rm -f "$OUT"/agent/*.o
     OBJ_DIR=$OUT/agent OBJS=""
     compile agent $SCRIPT_DEF $INCLUDES -Isrc/agent
+    compile cad $INCLUDES
     compile assetlib $SCRIPT_DEF $INCLUDES
     Jwait
     $CXX $OBJS "$OUT/version.o" "$OUT/libdaidalos_game.a" $LIBS -lpsapi -o "$OUT/dai.exe"
