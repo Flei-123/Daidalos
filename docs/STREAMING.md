@@ -86,6 +86,13 @@ extension, second code path or slower fast linked pipeline is needed.
 
 ## The load of a scene
 
+The same holds for a change of scene (`game.changeScene`). Work that takes longer than a
+picture runs beside it (`load_beside`, `dai::run_beside`) or calls `loading_step` between its
+pieces; it must not touch the renderer from the other thread. The first few game pictures are
+drawn while the loading picture is still up, so their uploads do not reach the player.
+`perf` reports each load as `loads[].longest_gap_ms` and late ticks as `slow_frames`
+(gate: `tests/agent_loading_gaps.py`).
+
 The window opens before anything of the scene is loaded (`Options::on_renderer`) and a loading
 picture is shown every few milliseconds (`src/game/loading.cpp`). Pictures of models and project
 materials are announced first and prepared several at once on worker threads; the loading thread

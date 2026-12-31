@@ -4,6 +4,7 @@
 #ifndef DAI_GAME_HPP
 #define DAI_GAME_HPP
 
+#include <chrono>
 #include "dai_nav.h"
 #include "daidalos.h"
 #include "dai_doc.h"
@@ -118,6 +119,9 @@ void begin_play();          // runs every behaviour's init()
 // Every material and model of the project into the texture cache, used or not: what an export
 // ships, so that nothing is compressed in the middle of a game.
 void prepare_all_textures();
+/* A scene load that drew after `since`: the longest the player saw no new picture during it.
+ * False without such a load (or without Options::on_loading). */
+bool load_since(std::chrono::steady_clock::time_point since, double *longest_gap_ms);
 void stop();                // releases everything; start() may be called again
 
 // Wall clock driven: as many ticks as dt is worth, each with the window's keys

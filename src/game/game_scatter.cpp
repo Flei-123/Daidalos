@@ -1,5 +1,6 @@
 // The scatters of the scene as the renderer wants them: places, model, far card.
 #include "game_state.hpp"
+#include "loading.hpp"
 
 #include "dai_scatter.h"
 #include "land/scatter_rules.hpp"
@@ -97,8 +98,9 @@ void dress(const dai_node_desc &r, dai_vec3 at, WornScatter *worn) {
     d.parts = parts.data();
     d.part_count = (uint32_t)parts.size();
     d.far_distance = r.scatter_far;
-    if (dailand::make_far_card(state().renderer, parts.data(), (uint32_t)parts.size(), &worn->card)) worn->card.describe(&d);
+    if (dailand::make_far_card(state().renderer, parts.data(), (uint32_t)parts.size(), &worn->card, load_beside)) worn->card.describe(&d);
     worn->handle = dai_render_scatter_create(state().renderer, &d);
+    dai_render_loading_step(state().renderer);
     if (!worn->handle) log("scatter '%s': %s", r.name, dai_render_last_error(state().renderer));
 }
 

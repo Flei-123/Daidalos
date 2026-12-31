@@ -131,6 +131,8 @@ void vk_magnify_destroy(dai_renderer *r) {
     vk_destroy_scene_pipeline(r, &r->pipe_overlays);
 }
 
+extern "C" int dai_render_is_realtime(const dai_renderer *r) { return r && r->realtime; }
+
 extern "C" void dai_render_realtime(dai_renderer *r, int on) {
     if (!r) return;
     r->realtime = on != 0;

@@ -63,6 +63,22 @@ void describe_phases(const std::vector<daigame::PhaseTimes> &readings, Json *out
     out->set("phase_ms", average).set("phase_ms_p50", typical);
 }
 
+// Which tick was late and what it spent its time on: an average hides a single hitch.
+Json describe_slow(const std::vector<double> &ms, const std::vector<daigame::PhaseTimes> &readings) {
+    const size_t SHOWN = 20;
+    Json out = Json::array();
+    for (size_t i = 0; i < ms.size() && out.size() < SHOWN; ++i) {
+        if (ms[i] <= SLOW_FRAME_MS) continue;
+        Json spent = Json::object();
+        for (const Phase &phase : PHASES) {
+            const double part = readings[i + 1].*phase.spent - readings[i].*phase.spent;
+            if (part >= 1.0) spent.set(phase.name, part);
+        }
+        out.push(Json::object().set("tick", (double)i).set("ms", ms[i]).set("phase_ms", spent));
+    }
+    return out;
+}
+
 // The scripts that cost most, ms per tick. `before`: what they had cost when measuring began.
 Json describe_scripts(const std::map<std::string, double> &before, int ticks) {
     const size_t SHOWN = 8;
@@ -103,9 +119,10 @@ Result perf(const Args &args) {
     const std::map<std::string, double> scripts_before = daigame::script_costs();
     double total = 0, worst = 0;
     std::vector<double> times;
+    Json loads = Json::array();
     std::vector<daigame::PhaseTimes> readings(1);
     for (int i = 0; i < ticks; ++i) {
-        const auto start = std::chrono::high_resolution_clock::now();
+        const auto start = std::chrono::steady_clock::now();
         plan.run(i, i + 1);
         if (render) {
             daigame::Camera camera;
@@ -114,7 +131,10 @@ Result perf(const Args &args) {
             probe.frame(&camera);
         }
         const double ms = std::chrono::duration<double, std::milli>(
-                              std::chrono::high_resolution_clock::now() - start).count();
+                              std::chrono::steady_clock::now() - start).count();
+        double gap = 0;
+        if (daigame::load_since(start, &gap))
+            loads.push(Json::object().set("tick", (double)i).set("total_ms", ms).set("longest_gap_ms", gap));
         total += ms;
         times.push_back(ms);
         readings.push_back(daigame::phase_times());
@@ -126,6 +146,8 @@ Result perf(const Args &args) {
        .set("memory_mb", resident_mb())
        .set("entities", dai_scene_count(daigame::scene()));
     describe_phases(readings, &out);
+    out.set("slow_frames", describe_slow(times, readings));
+    out.set("loads", loads);
     describe_spread(times, &out);
     out.set("script_ms", describe_scripts(scripts_before, ticks));
     if (render) {

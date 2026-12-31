@@ -4,6 +4,8 @@
 
 #include "dai_scatter.h"
 
+#include <functional>
+
 namespace dailand {
 
 struct FarCard {
@@ -17,7 +19,10 @@ struct FarCard {
 
 // Draws the model from SIDES sides and from above into one picture (card_drawing.hpp).
 // A copy is two of its triangles, or a few more while the eye goes round it. false: nothing of it can be seen.
-bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out);
+/* `run` is handed the drawing, which touches no renderer, so that a caller can keep its own picture
+ * moving meanwhile. Empty: drawn right here. */
+bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out,
+                   const std::function<void(const std::function<void()> &)> &run = {});
 void release_far_card(dai_renderer *r, FarCard *card);
 
 }  // namespace dailand

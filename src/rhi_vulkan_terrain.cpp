@@ -1,6 +1,7 @@
 // Heightmap terrain: GPU resources and drawing. Level selection and the other
 // arithmetic live in dai_terrain_lod.cpp.
 
+#include "dai_beside.hpp"
 #include "rhi_vulkan_terrain.hpp"
 #include "rhi_vulkan_pipeline.hpp"
 #include "rhi_vulkan_rays.hpp"
@@ -220,15 +221,20 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     size_t total = (size_t)d.samples * d.samples;
     t->heights.assign(d.heights, d.heights + total);
     t->grid = { t->heights.data(), d.samples, d.spacing, { d.origin.x, d.origin.y, d.origin.z } };
-    t->tree = daiterrain::build_tree(t->grid);
-    float low = *std::min_element(t->heights.begin(), t->heights.end());
-    float span = fmaxf(*std::max_element(t->heights.begin(), t->heights.end()) - low, 1e-3f);
-    fill_params(t, d, low, span);
-    t->lod_distance = d.lod_distance > 0.0f ? d.lod_distance : 96.0f * d.spacing;
-
-    std::vector<uint8_t> w = d.weights ? std::vector<uint8_t>(d.weights, d.weights + total * 4)
-                                       : daiterrain::auto_weights(t->grid, { d.shore_height, d.rock_from, d.rock_full });
-    std::vector<uint8_t> noise = daiterrain::detail_noise(kNoiseSize);
+    float low = 0, span = 0;
+    std::vector<uint8_t> w, noise;
+    const auto shape = [&] {
+        t->tree = daiterrain::build_tree(t->grid);
+        low = *std::min_element(t->heights.begin(), t->heights.end());
+        span = fmaxf(*std::max_element(t->heights.begin(), t->heights.end()) - low, 1e-3f);
+        fill_params(t, d, low, span);
+        t->lod_distance = d.lod_distance > 0.0f ? d.lod_distance : 96.0f * d.spacing;
+        w = d.weights ? std::vector<uint8_t>(d.weights, d.weights + total * 4)
+                      : daiterrain::auto_weights(t->grid, { d.shore_height, d.rock_from, d.rock_full });
+        noise = daiterrain::detail_noise(kNoiseSize);
+    };
+    if (r->loading_step) dai::run_beside(shape, [r] { dai_render_loading_step(r); });
+    else shape();
     release_textures(r, t);
     t->height_tex = upload_heights(r, t->heights, d.samples, low, span);
     t->weight_tex = upload_grid(r, VK_FORMAT_R8G8B8A8_UNORM, w.data(), d.samples, 4);

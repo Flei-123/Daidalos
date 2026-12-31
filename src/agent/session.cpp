@@ -78,6 +78,8 @@ Result start_session(const SceneRef &ref, uint32_t seed, uint32_t width, uint32_
     options.width = width;
     options.height = height;
     options.render = true;
+    // No screen to show it on, but perf measures the gaps a player would see while loading.
+    options.on_loading = [](float, float) {};
     options.fine_light = fine_light;
     options.load_audio = true;
     options.seed = seed;

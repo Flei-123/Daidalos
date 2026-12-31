@@ -178,6 +178,8 @@ DAI_API void        dai_render_texture_keep(const dai_renderer *r, const void *b
 DAI_API void        dai_render_texture_announced(dai_renderer *r, uint32_t *loaded, uint32_t *announced);
 DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
 DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
+/* Calls that hook: for long work on the renderer's thread, between two of its pieces. */
+DAI_API void        dai_render_loading_step(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_live(dai_renderer *r);
 /* GPU memory of all textures, mips included. */
@@ -1040,6 +1042,7 @@ DAI_API uint32_t    dai_render_height(dai_renderer *r);
  * second draws the scene with fewer lines and magnifies it. Off by default, so tools,
  * tests and films get the same picture on every machine. */
 DAI_API void        dai_render_realtime(dai_renderer *r, int on);
+DAI_API int         dai_render_is_realtime(const dai_renderer *r);
 /* The lines the scene of the last frame was drawn with. */
 DAI_API uint32_t    dai_render_scene_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);

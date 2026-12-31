@@ -24,8 +24,6 @@ void warm_pipelines() {
     while (!dai_render_warm_poll(g.renderer, &done, &total)) {
         if (!loading_step(total ? (float)done / (float)total : 0.0f)) std::this_thread::sleep_for(WARM_POLL);
     }
-    end_loading();
-    prepare_other_scenes();     // not sooner: it would slow down what is waited for
     log("pipelines: %u built ahead in %.0f ms", total,
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 }

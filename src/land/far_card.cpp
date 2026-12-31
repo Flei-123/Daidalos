@@ -166,24 +166,35 @@ void FarCard::describe(dai_scatter_desc *out) const {
     out->far_caster = &shadow;
 }
 
-bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out) {
+bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count, FarCard *out,
+                   const std::function<void(const std::function<void()> &)> &run) {
     std::vector<Piece> pieces;
     for (uint32_t i = 0; i < count; ++i) {
         Piece piece;
         if (read_piece(r, parts[i], &piece)) pieces.push_back(std::move(piece));
+        dai_render_loading_step(r);
     }
     const Reach reach = reach_of(pieces);
     if (pieces.empty() || !(reach.height() > 0) || !(reach.wide > 0)) return false;
     CardDrawing drawing(reach);
     float translucency = 0;             // of the leaves: hardly any wood is seen from afar
     for (const Piece &piece : pieces) translucency = std::max(translucency, piece.skin.translucency);
-    drawing.draw(pieces);
     std::vector<uint8_t> color, normal;
     Slice slices[SLICES];
-    drawing.slices(slices);
+    bool drawn = false;
+    float stray = 0;
+    const auto draw = [&] {
+        drawing.draw(pieces);
+        drawing.slices(slices);
+        stray = drawing.stray();
+        drawn = drawing.finish(&color, &normal);
+    };
+    if (run) run(draw);
+    else draw();
     out->side = out->top = out->shadow = dai_render_part{ 0, 0, { 0, 0, 0 }, { 0, 0, 0, 1 }, { 1, 1, 1 } };
     make_shadow(r, reach, slices, out);
-    return drawing.finish(&color, &normal) && upload(r, reach, color, normal, drawing.stray(), translucency, out);
+    dai_render_loading_step(r);
+    return drawn && upload(r, reach, color, normal, stray, translucency, out);
 }
 
 void release_far_card(dai_renderer *r, FarCard *card) {

@@ -2,6 +2,7 @@
 // game, so a replay and every picture of a film see the same smoke, and share one
 // particle system with game.burst().
 #include "game_state.hpp"
+#include "loading.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -151,7 +152,8 @@ void expect_emitters() {
 void start_emitters() {
     if (!state().feel.particles) return;
     look_for_emitters();
-    warm_up();
+    particles();                // made here: the worker below only simulates
+    load_beside(warm_up);       // half a second and more of simulating
 }
 
 void update_emitters(double dt) {

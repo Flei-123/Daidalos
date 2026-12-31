@@ -1,5 +1,6 @@
 // Renderer setup and one frame of the game view.
 #include "game_state.hpp"
+#include "loading.hpp"
 #include "still_picture.hpp"
 
 #include <algorithm>
@@ -114,6 +115,29 @@ void pass_over(const Camera &camera, float alpha) {
     dai_render_motion_begins(g.renderer);
 }
 
+namespace {
+
+// The first pictures of a scene upload and fill what the later ones reuse, and some take far longer
+// than a tick: drawn while the loading picture is still up, none of that reaches the player.
+const int SETTLE_PICTURES = 4;
+
+// Ends the load right before the scene's first picture, so that the loading one cannot lie over it.
+void settle(dai_result (*draw)(dai_renderer *, const dai_render_instance *, uint32_t), uint32_t n) {
+    State &g = state();
+    loading_step(1.0f);
+    loading_settles();
+    // Only for someone watching: an offline picture depends on how many were drawn before it.
+    const int pictures = dai_render_is_realtime(g.renderer) ? SETTLE_PICTURES : 0;
+    for (int i = 0; i < pictures; ++i) {
+        loading_step(1.0f);
+        draw(g.renderer, g.instances.data(), n);    // a refusal shows again in the real one
+    }
+    end_loading();
+    prepare_other_scenes();     // not sooner: it would slow down what is waited for
+}
+
+}  // namespace
+
 bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) {
     State &g = state();
     if (!g.renderer) return false;
@@ -151,6 +175,7 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     if (g.inspecting) light_for_inspection(from);      // last: it overrides what was applied
     const auto draw = still ? dai_render_still : dai_render_frame;
     g.times.render += since_ms(&mark);
+    if (loading_shown()) settle(draw, n);
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.draw += since_ms(&mark);
     report_render_problem(ok);

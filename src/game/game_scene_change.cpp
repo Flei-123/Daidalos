@@ -1,6 +1,7 @@
 // Leaving one scene for another inside a run: game.changeScene. A scene always
 // gets a fresh world, so nothing of the old one can linger; the run goes on.
 #include "game_state.hpp"
+#include "loading.hpp"
 
 #include <utility>
 
@@ -44,6 +45,7 @@ void change_scene(const std::string &scene) {
     std::vector<Event> events = std::move(g.events);
 
     g.tick_base = run_tick();
+    open_loading();             // leaving a scene and reading the next one take a while
     unload_run();
 
     g.errors = std::move(errors);
