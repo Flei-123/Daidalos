@@ -79,6 +79,6 @@ own_display() {
     XVFB_PID=$!
     trap 'kill $XVFB_PID 2>/dev/null' EXIT
     local i
-    for i in $(seq 1 100); do [ -s "$number" ] && break; sleep 0.1; done
+    for i in $(seq 1 600); do [ -s "$number" ] && break; sleep 0.1; done
     DAI_TEST_DISPLAY=":$(cat "$number")"
 }
