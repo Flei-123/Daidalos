@@ -84,7 +84,8 @@ bool device_open() {
     std::vector<WGPUFeatureName> features;
     for (WGPUFeatureName f : { WGPUFeatureName_DepthClipControl, WGPUFeatureName_TextureCompressionBC,
                                WGPUFeatureName_RG11B10UfloatRenderable, WGPUFeatureName_Float32Filterable,
-                               WGPUFeatureName_Float32Blendable, WGPUFeatureName_DualSourceBlending })
+                               WGPUFeatureName_Float32Blendable, WGPUFeatureName_DualSourceBlending,
+                               WGPUFeatureName_TimestampQuery })
         if (has_feature(f)) features.push_back(f);
     WGPUDeviceDescriptor device = WGPU_DEVICE_DESCRIPTOR_INIT;
     device.requiredFeatureCount = features.size();

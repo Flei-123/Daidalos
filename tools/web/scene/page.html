@@ -14,6 +14,9 @@ async function run({ name, arguments: args, pictures }) {
             print: line => lines.push(line),
             printErr: line => lines.push(line),
         });
+        // folders a test writes into
+        for (const folder of ["/build", "/tmp"])
+            try { module.FS.mkdir(folder); } catch {}
         try {
             lines.push("exit " + await module.callMain(args));
         } catch (error) {

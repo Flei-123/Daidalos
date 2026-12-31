@@ -51,8 +51,16 @@ void write_picture(const Buffer &from, const Image &to, const VkBufferImageCopy 
     layout.rowsPerImage = rows;
     const WGPUTexelCopyTextureInfo target = place(to, region.imageSubresource.mipLevel,
                                                   region.imageSubresource.baseArrayLayer, region.imageOffset);
-    wgpuQueueWriteTexture(context().queue, &target, from.host() + region.bufferOffset,
-                          (size_t)row * rows * size.depthOrArrayLayers, &layout, &size);
+    const size_t bytes = (size_t)row * rows * size.depthOrArrayLayers;
+    const uint8_t *data = from.host() + region.bufferOffset;
+    std::vector<float> wide;
+    if (to.format->widened) {
+        const uint16_t *narrow = reinterpret_cast<const uint16_t *>(data);
+        wide.resize(bytes / sizeof(float));
+        for (size_t i = 0; i < wide.size(); ++i) wide[i] = narrow[i] / 65535.0f;
+        data = reinterpret_cast<const uint8_t *>(wide.data());
+    }
+    wgpuQueueWriteTexture(context().queue, &target, data, bytes, &layout, &size);
 }
 
 } // namespace
@@ -103,6 +111,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkBeginCommandBuffer(VkCommandBuffer buffer, cons
 
 VKAPI_ATTR VkResult VKAPI_CALL vkEndCommandBuffer(VkCommandBuffer buffer) {
     CommandBuffer *cb = commands(buffer);
+    resolve_timestamps(*cb);
     cb->finished = wgpuCommandEncoderFinish(cb->encoder, nullptr);
     return cb->finished ? VK_SUCCESS : VK_ERROR_UNKNOWN;
 }

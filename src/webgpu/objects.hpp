@@ -126,6 +126,10 @@ struct Fence {
 struct QueryPool {
     VkQueryType type = VK_QUERY_TYPE_OCCLUSION;
     uint32_t count = 0;
+    WGPUQuerySet set = nullptr;         // timestamps only
+    WGPUBuffer resolved = nullptr;
+    std::vector<uint64_t> times;        // nanoseconds, as read back
+    std::vector<bool> stamped;          // not every mark can be: none inside a render pass
 };
 
 } // namespace daiweb

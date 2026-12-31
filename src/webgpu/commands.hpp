@@ -53,6 +53,7 @@ struct CommandBuffer {
     std::set<Buffer *> whole_uploads;                                  // host buffers the GPU reads
     std::vector<std::pair<Buffer *, std::pair<uint64_t, uint64_t>>> range_uploads;
     std::vector<Readback> readbacks;
+    std::set<QueryPool *> timed;
     PassTargets targets;
     DepthResolve depth_resolve;
 
@@ -63,6 +64,9 @@ struct CommandBuffer {
 };
 
 inline CommandBuffer *commands(VkCommandBuffer cb) { return object<CommandBuffer>(cb); }
+
+// queries.cpp: has the stamps of this buffer copied out behind its last command.
+void resolve_timestamps(CommandBuffer &cb);
 
 // bind_groups.cpp
 WGPUBuffer push_ring();

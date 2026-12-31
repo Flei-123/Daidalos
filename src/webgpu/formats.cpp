@@ -9,6 +9,7 @@ const WGPUTextureFormat NO_TEXTURE = WGPUTextureFormat_Undefined;
 
 const Format FORMATS[] = {
     { VK_FORMAT_R8_UNORM, WGPUTextureFormat_R8Unorm, NO_VERTEX, 1, 1, true },
+    { VK_FORMAT_R16_UNORM, WGPUTextureFormat_R32Float, NO_VERTEX, 1, 4, false, true },
     { VK_FORMAT_R8G8B8A8_UNORM, WGPUTextureFormat_RGBA8Unorm, WGPUVertexFormat_Unorm8x4, 1, 4, true },
     { VK_FORMAT_R8G8B8A8_SRGB, WGPUTextureFormat_RGBA8UnormSrgb, NO_VERTEX, 1, 4, true },
     { VK_FORMAT_R8G8B8A8_UINT, WGPUTextureFormat_RGBA8Uint, WGPUVertexFormat_Uint8x4, 1, 4, true },
@@ -32,6 +33,7 @@ const Format FORMATS[] = {
 
 bool available(const Format &f) {
     if (f.block > 1) return has_feature(WGPUFeatureName_TextureCompressionBC);
+    if (f.widened) return has_feature(WGPUFeatureName_Float32Filterable);
     return true;
 }
 
@@ -49,7 +51,7 @@ VkFormatFeatureFlags format_features(VkFormat format) {
     VkFormatFeatureFlags flags = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT |
                                  VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
     const bool integer = format == VK_FORMAT_R32_UINT || format == VK_FORMAT_R8G8B8A8_UINT;
-    const bool wide = format == VK_FORMAT_R32_SFLOAT || format == VK_FORMAT_R32G32_SFLOAT ||
+    const bool wide = f->widened || format == VK_FORMAT_R32_SFLOAT || format == VK_FORMAT_R32G32_SFLOAT ||
                       format == VK_FORMAT_R32G32B32A32_SFLOAT;
     if (!integer && (!wide || has_feature(WGPUFeatureName_Float32Filterable)))
         flags |= VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;

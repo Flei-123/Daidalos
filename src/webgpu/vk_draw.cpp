@@ -92,6 +92,23 @@ void set_everything_again(CommandBuffer &cb) {
     cb.viewport_changed = cb.scissor_changed = cb.vertices_changed = true;
 }
 
+// Vulkan loads, clears and discards only inside the render area, WebGPU always the whole target
+// (the second half of a split screen would wipe the first). A part of a target is therefore
+// loaded as it is and cleared by a draw.
+bool covers_target(const VkRect2D &area, const PassTargets &t) {
+    return area.offset.x <= 0 && area.offset.y <= 0 && area.offset.x + area.extent.width >= t.width
+        && area.offset.y + area.extent.height >= t.height;
+}
+
+void clear_the_area(CommandBuffer &cb, const VkRenderingInfo &info) {
+    const VkRenderingAttachmentInfo *color = info.colorAttachmentCount ? info.pColorAttachments : nullptr;
+    const VkRenderingAttachmentInfo *depth = info.pDepthAttachment;
+    if (color && color->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR)
+        clear_in_pass(cb, color->clearValue.color.float32, false, 0, info.renderArea);
+    if (depth && depth->imageView && depth->loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR)
+        clear_in_pass(cb, nullptr, true, depth->clearValue.depthStencil.depth, info.renderArea);
+}
+
 } // namespace
 
 VKAPI_ATTR void VKAPI_CALL vkCmdBeginRendering(VkCommandBuffer buffer, const VkRenderingInfo *info) {
@@ -108,7 +125,16 @@ VKAPI_ATTR void VKAPI_CALL vkCmdBeginRendering(VkCommandBuffer buffer, const VkR
         depth = depth_of(cb, *info->pDepthAttachment);
         d.depthStencilAttachment = &depth;
     }
+    const bool whole = covers_target(info->renderArea, cb.targets);
+    if (!whole) {
+        for (WGPURenderPassColorAttachment &c : colors) c.loadOp = WGPULoadOp_Load;
+        if (d.depthStencilAttachment) depth.depthLoadOp = WGPULoadOp_Load;
+    }
     cb.pass = wgpuCommandEncoderBeginRenderPass(cb.encoder, &d);
+    if (!whole) {
+        clear_the_area(cb, *info);
+        wgpuRenderPassEncoderSetScissorRect(cb.pass, 0, 0, cb.targets.width, cb.targets.height);
+    }
     set_everything_again(cb);
 }
 

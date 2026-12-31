@@ -20,6 +20,11 @@ import run_programs
 NOT_IN_THE_BROWSER = ("test_window", "test_window_two", "test_anim", "test_assets")
 
 
+# The files the tests open, put where they look for them.
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+PRELOADED = ("tests/data@/tests/data", "assets/test@/assets/test", FONT + "@" + FONT)
+
+
 def renderer_tests():
     found = []
     for path in sorted(glob.glob(os.path.join(ROOT, "tests", "test_*.cpp"))):
@@ -43,6 +48,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=600)
     options = parser.parse_args()
     names = options.tests or renderer_tests()
+    os.environ["DAI_WEB_LINK_FLAGS"] = " ".join("--preload-file " + p for p in PRELOADED)
     run_programs.build(["tests/%s.cpp" % n for n in names])
     with tempfile.TemporaryDirectory() as temporary:
         folder = os.path.abspath(options.keep or temporary)

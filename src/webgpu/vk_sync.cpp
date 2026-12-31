@@ -1,4 +1,4 @@
-// Submitting, waiting, fences and queries.
+// Submitting, waiting and fences.
 #include "commands.hpp"
 
 using namespace daiweb;
@@ -108,30 +108,3 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateSemaphore(VkDevice, const VkSemaphoreCrea
 }
 
 VKAPI_ATTR void VKAPI_CALL vkDestroySemaphore(VkDevice, VkSemaphore, const VkAllocationCallbacks *) {}
-
-VKAPI_ATTR VkResult VKAPI_CALL vkCreateQueryPool(VkDevice, const VkQueryPoolCreateInfo *info, const VkAllocationCallbacks *,
-                                                 VkQueryPool *out) {
-    QueryPool *q = new QueryPool();
-    q->type = info->queryType;
-    q->count = info->queryCount;
-    *out = handle<VkQueryPool>(q);
-    return VK_SUCCESS;
-}
-
-VKAPI_ATTR void VKAPI_CALL vkDestroyQueryPool(VkDevice, VkQueryPool pool, const VkAllocationCallbacks *) {
-    delete object<QueryPool>(pool);
-}
-
-// Not measured yet: whatever is asked about counts as seen, so nothing is skipped by mistake.
-VKAPI_ATTR VkResult VKAPI_CALL vkGetQueryPoolResults(VkDevice, VkQueryPool pool, uint32_t, uint32_t count, size_t size,
-                                                     void *data, VkDeviceSize stride, VkQueryResultFlags) {
-    if (object<QueryPool>(pool)->type != VK_QUERY_TYPE_OCCLUSION) return VK_NOT_READY;
-    for (uint32_t i = 0; i < count && i * stride + sizeof(uint32_t) <= size; ++i)
-        *reinterpret_cast<uint32_t *>(static_cast<char *>(data) + i * stride) = 1;
-    return VK_SUCCESS;
-}
-
-VKAPI_ATTR void VKAPI_CALL vkCmdResetQueryPool(VkCommandBuffer, VkQueryPool, uint32_t, uint32_t) {}
-VKAPI_ATTR void VKAPI_CALL vkCmdBeginQuery(VkCommandBuffer, VkQueryPool, uint32_t, VkQueryControlFlags) {}
-VKAPI_ATTR void VKAPI_CALL vkCmdEndQuery(VkCommandBuffer, VkQueryPool, uint32_t) {}
-VKAPI_ATTR void VKAPI_CALL vkCmdWriteTimestamp2(VkCommandBuffer, VkPipelineStageFlags2, VkQueryPool, uint32_t) {}

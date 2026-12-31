@@ -14,6 +14,7 @@ struct Format {
     uint32_t block;                 // texels along the edge of one block
     uint32_t bytes;                 // of one block
     bool renderable;
+    bool widened = false;            // 16 bit unorm kept as 32 bit floats, converted on upload
 };
 
 // nullptr: the browser has no such format on this device.

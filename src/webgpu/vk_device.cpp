@@ -23,6 +23,7 @@ void fill_properties(VkPhysicalDeviceProperties *p) {
     p->limits.framebufferDepthSampleCounts = VK_SAMPLE_COUNT_1_BIT | VK_SAMPLE_COUNT_4_BIT;
     p->limits.minUniformBufferOffsetAlignment = at_least(c.limits.minUniformBufferOffsetAlignment, 256);
     p->limits.maxSamplerAnisotropy = 16.0f;
+    p->limits.timestampPeriod = 1.0f;       // WebGPU counts in nanoseconds
     p->limits.maxImageDimension2D = c.limits.maxTextureDimension2D;
     p->limits.maxImageDimension3D = c.limits.maxTextureDimension3D;
     p->limits.maxImageArrayLayers = c.limits.maxTextureArrayLayers;
@@ -95,7 +96,7 @@ VKAPI_ATTR void VKAPI_CALL vkGetPhysicalDeviceQueueFamilyProperties(VkPhysicalDe
         p[0] = VkQueueFamilyProperties{};
         p[0].queueFlags = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_TRANSFER_BIT;
         p[0].queueCount = 1;
-        p[0].timestampValidBits = 0;    // browsers coarsen timestamps: the renderer does not time passes
+        p[0].timestampValidBits = has_feature(WGPUFeatureName_TimestampQuery) ? 64 : 0;
     }
     *count = 1;
 }

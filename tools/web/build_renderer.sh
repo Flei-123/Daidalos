@@ -29,7 +29,7 @@ python3 tools/web/shaders/to_wgsl.py "${binaries[@]}" "$OUT/wgsl"
 for f in "$OUT"/wgsl/*.wgsl; do cp "$f" "$OUT/shaders/$(basename "$f" .wgsl).spv"; done
 python3 tools/embed_shaders.py "$OUT/shaders" "$OUT/dai_shaders_embed.cpp"
 
-FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -isystem $OUT/include --use-port=emdawnwebgpu"
+FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -pthread -isystem $OUT/include --use-port=emdawnwebgpu"
 # src before src/game, as in the native build: both have a figure/ folder
 FLAGS="$FLAGS -Iinclude -Isrc -Isrc/game -Isrc/film -Ithirdparty/meshoptimizer -Ithirdparty/xatlas"
 # hundreds of files that rarely change between two runs
@@ -39,14 +39,30 @@ ARCH=""
 OBJS=""
 . tools/parallel.sh
 . tools/sources.sh
-# Everything the engine's own render tests reach for goes into one archive; a program links
-# only what it uses. No physics library and no sound yet.
-for group in sim audio; do compile $group -DDAI_NO_TALOS -DDAI_NO_AUDIO; done
-for group in document particles material render webgpu gputex media model_view hdr font ui daitex modelling \
-             modelling_vendor human motion light light_bake zip nav json_write net game editor; do
+# Everything a game or a render test reaches for goes into one archive; a program links only
+# what it uses. No sound yet. Scripts only where quickjs is there (QJS).
+TALOS=${TALOS:-$PWD/../talos}
+# threads share memory, so every object needs -pthread, TALOS included
+CXX=em++ TAL_LIB_ONLY=1 TAL_OUT_SUFFIX=-wasm-mt TAL_EXTRA=-pthread bash "$TALOS/build.sh" release
+compile audio -DDAI_NO_AUDIO
+compile sim -DDAI_NO_AUDIO
+compile talos -I"$TALOS/TalC"
+for group in document particles material render window_web webgpu gputex media model_view hdr font ui daitex modelling \
+             modelling_vendor human motion light light_bake zip nav json_write net editor; do
     compile $group
 done
-J $CXX $FLAGS -Iinclude -Isrc -c "$OUT/dai_shaders_embed.cpp" -o "$OBJ_DIR/shaders_embed.o"
+QJS=${QJS:-$PWD/extern/quickjs}
+if [ -f "$QJS/quickjs.c" ]; then
+    compile game -DDAI_WITH_SCRIPT -DDAI_NO_AUDIO -I"$QJS"
+    compile script -DDAI_WITH_SCRIPT -DDAI_NO_AUDIO -I"$QJS" -ffp-contract=off
+    for c in quickjs libregexp libunicode dtoa; do
+        J emcc -O2 -pthread -D_GNU_SOURCE -I"$QJS" -c "$QJS/$c.c" -o "$OBJ_DIR/qjs_$c.o"
+        OBJS="$OBJS $OBJ_DIR/qjs_$c.o"
+    done
+else
+    echo "   no quickjs at $QJS (set QJS): games with scripts cannot be linked"
+    compile game -DDAI_NO_AUDIO
+fi
 for program in "${programs[@]}"; do
     J $CXX $FLAGS -Iinclude -Isrc -c "$program" -o "$OBJ_DIR/program_$(basename "$program" .cpp).o"
 done
@@ -54,11 +70,14 @@ Jwait
 rm -f "$OUT/libengine.a"
 emar rcs "$OUT/libengine.a" $OBJS
 
-LINK="-O2 --use-port=emdawnwebgpu -sJSPI -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1MB -sENVIRONMENT=web"
-LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,callMain -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1"
+LINK="-O2 --use-port=emdawnwebgpu -sJSPI -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB -sENVIRONMENT=web,worker"
+# a join blocks the main thread, which then cannot start a worker: they have to exist already
+LINK="$LINK -pthread -sDEFAULT_PTHREAD_STACK_SIZE=2MB -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency+4"
+LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 -lidbfs.js"
 for program in "${programs[@]}"; do
     n=$(basename "$program" .cpp)
-    J em++ $LINK "$OBJ_DIR/program_$n.o" "$OBJ_DIR/shaders_embed.o" "$OUT/libengine.a" -o "$OUT/$n.js"
+    J em++ $LINK ${DAI_WEB_LINK_FLAGS:-} "$OBJ_DIR/program_$n.o" "$OBJ_DIR/shaders_embed.o" "$OUT/libengine.a" \
+        "$TALOS/build-wasm-mt/libtalos.a" -o "$OUT/$n.js"
 done
 Jwait
 echo "-- ok: ${#programs[@]} programs in $OUT"

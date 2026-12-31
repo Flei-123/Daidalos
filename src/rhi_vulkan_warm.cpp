@@ -64,18 +64,33 @@ void queue_variants(dai_renderer *r) {
     }
 }
 
-void work(dai_renderer *r, dai_warm *warm) {
-    for (uint32_t i = warm->next++; i < warm->jobs.size(); i = warm->next++) {
-        PipelineJob &job = warm->jobs[i];
-        job.spec.binds = job.binds.data();
-        job.spec.attrs = job.attrs.data();
-        if (!vk_build_pipeline_now(r, job.spec, job.out)) {
-            std::fprintf(stderr, "pipeline warm up: cannot build %s\n", job.spec.frag ? job.spec.frag : job.spec.vert);
-            *job.out = VK_NULL_HANDLE;
-            warm->failed = true;
-        }
-        ++warm->done;
+// False: nothing was left to build.
+bool build_next(dai_renderer *r, dai_warm *warm) {
+    const uint32_t i = warm->next++;
+    if (i >= warm->jobs.size()) return false;
+    PipelineJob &job = warm->jobs[i];
+    job.spec.binds = job.binds.data();
+    job.spec.attrs = job.attrs.data();
+    if (!vk_build_pipeline_now(r, job.spec, job.out)) {
+        std::fprintf(stderr, "pipeline warm up: cannot build %s\n", job.spec.frag ? job.spec.frag : job.spec.vert);
+        *job.out = VK_NULL_HANDLE;
+        warm->failed = true;
     }
+    ++warm->done;
+    return true;
+}
+
+void work(dai_renderer *r, dai_warm *warm) {
+    while (build_next(r, warm)) {}
+}
+
+uint32_t worker_count(size_t jobs) {
+#ifdef __EMSCRIPTEN__
+    return 0;       // a browser gives its GPU device to the main thread only: the poll builds
+#else
+    const uint32_t cores = std::max(2u, std::thread::hardware_concurrency());
+    return std::min({ cores - 1, MOST_WORKERS, (uint32_t)jobs });
+#endif
 }
 
 } // namespace
@@ -87,13 +102,14 @@ extern "C" void dai_render_warm_begin(dai_renderer *r) {
     queue_late_passes(r);
     queue_variants(r);
     r->pipeline_queue = nullptr;
-    const uint32_t cores = std::max(2u, std::thread::hardware_concurrency());
-    const uint32_t workers = std::min({ cores - 1, MOST_WORKERS, (uint32_t)r->warm->jobs.size() });
+    const uint32_t workers = worker_count(r->warm->jobs.size());
     for (uint32_t i = 0; i < workers; ++i) r->warm->workers.emplace_back(work, r, r->warm);
 }
 
 extern "C" int dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *total) {
-    const dai_warm *warm = r ? r->warm : nullptr;
+    dai_warm *warm = r ? r->warm : nullptr;
+    // one a call, so the loading picture keeps moving
+    if (warm && warm->workers.empty()) build_next(r, warm);
     const uint32_t all = warm ? (uint32_t)warm->jobs.size() : 0, built = warm ? warm->done.load() : 0;
     if (done) *done = built;
     if (total) *total = all;
@@ -104,6 +120,7 @@ extern "C" int dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *t
 
 void vk_warm_end(dai_renderer *r) {
     if (!r || !r->warm) return;
+    if (r->warm->workers.empty()) work(r, r->warm);
     for (std::thread &worker : r->warm->workers) worker.join();
     const bool built_any = !r->warm->jobs.empty();
     // Effects bind their pipelines unchecked: drop them all, the next frame builds or gives up.

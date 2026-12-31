@@ -29,20 +29,28 @@ def bundle_of(folder, programs):
     site = os.path.join(bundle, "site")
     os.makedirs(site, exist_ok=True)
     for program in programs:
-        for suffix in (".js", ".wasm"):
-            shutil.copy(os.path.join(SITE, program["name"] + suffix), site)
+        for suffix in (".js", ".wasm", ".data"):
+            file = os.path.join(SITE, program["name"] + suffix)
+            if suffix != ".data" or os.path.exists(file):     # .data: only with preloaded files
+                shutil.copy(file, site)
     shutil.copy(os.path.join(HERE, "scene", "page.html"), site)
     with open(os.path.join(site, "programs.json"), "w") as f:
         json.dump(programs, f)
-    os.makedirs(os.path.join(bundle, "web"), exist_ok=True)
-    for name in ("browser.py", "serve.py"):
-        shutil.copy(os.path.join(HERE, name), os.path.join(bundle, "web"))
+    add_server(bundle)
     return bundle
 
 
-def send_to_a_card(bundle, seconds):
-    command = "%s web\\browser.py site page.html done.txt --reports reports --seconds %d" % (
-        os.environ.get("DAI_WINDOWS_PYTHON", "py"), seconds)
+def add_server(bundle):
+    """What the other machine needs to serve the site and open a browser on it."""
+    os.makedirs(os.path.join(bundle, "web"), exist_ok=True)
+    for name in ("browser.py", "serve.py"):
+        shutil.copy(os.path.join(HERE, name), os.path.join(bundle, "web"))
+
+
+def send_to_a_card(bundle, seconds, page="page.html"):
+    # quoted: & would end the command in cmd.exe
+    command = '%s web\\browser.py site "%s" done.txt --reports reports --seconds %d' % (
+        os.environ.get("DAI_WINDOWS_PYTHON", "py"), page, seconds)
     if os.environ.get("DAI_WINDOWS_BROWSER"):
         command += ' --browser "%s"' % os.environ["DAI_WINDOWS_BROWSER"]
     subprocess.run([HEAVY, "--anywhere", "--gpu", "--send", "site", "--send", "web", "--fetch", "reports",

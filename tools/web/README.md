@@ -10,3 +10,7 @@ Everything that brings the engine into a browser.
 - `check_scene.py`: gate, the picture of `tests/web_scene.cpp` in the browser against the native one
   (needs a real graphics card, taken through `bin/heavy --anywhere --gpu`).
 - `scene/page.html`: runs such a program and posts its picture and log back.
+- `run_programs.py`: builds such programs, sends them to a card and collects their logs.
+- `check_renderer_tests.py`: gate, the engine's own render tests (`tests/test_*.cpp`) in the browser.
+- `export_game.py`: a `game.dpk` as a web page (`player/`).
+- `check_player.py`: gate, that page starts, keeps running and reports its frame rate.
