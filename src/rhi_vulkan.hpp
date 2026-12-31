@@ -731,6 +731,7 @@ void vk_sky_destroy(dai_renderer *r);
 // The one picture shaders see as the sky: the photograph or a stand-in, else kept pictures.
 void vk_sky_bind(dai_renderer *r, VkSampler sampler, VkImageView view);
 bool vk_kept_sky_active(const dai_renderer *r);
+void vk_kept_sky_ensure(dai_renderer *r);                  // its pipeline and pictures, ahead of a first frame
 bool vk_kept_sky_prepare(dai_renderer *r);      // before the uniforms: what this frame paints and shows
 void vk_kept_sky_uniforms(const dai_renderer *r, FrameUBO *u);
 void vk_kept_sky_record(dai_renderer *r);

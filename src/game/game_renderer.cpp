@@ -100,6 +100,7 @@ void dress_scene(const Camera &camera, float alpha) {
     apply_models();
     report_shortage();
     g.times.materials += since_ms(&mark);
+    loading_step();
     apply_lights(alpha, camera.eye);
     dress_screens();
     g.times.lights += since_ms(&mark);
@@ -131,7 +132,10 @@ void settle(dai_result (*draw)(dai_renderer *, const dai_render_instance *, uint
     for (int i = 0; i < pictures; ++i) {
         loading_step(1.0f);
         draw(g.renderer, g.instances.data(), n);    // a refusal shows again in the real one
+        // One at a time: the first real picture must not queue behind several of them.
+        dai_render_wait(g.renderer);
     }
+    dai_render_wait(g.renderer);
     end_loading();
     prepare_other_scenes();     // not sooner: it would slow down what is waited for
 }
@@ -145,8 +149,10 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     alpha = shown_part(alpha);
     dress_scene(camera, alpha);
     auto mark = std::chrono::high_resolution_clock::now();
+    loading_step();
     apply_ground();
     g.times.land += since_ms(&mark);
+    loading_step();
     apply_water(alpha);
     g.times.water += since_ms(&mark);
     apply_air(alpha);

@@ -180,6 +180,13 @@ DAI_API void        dai_render_texture_announce_end(dai_renderer *r);
 DAI_API void        dai_render_loading_hook(dai_renderer *r, void (*step)(void *user), void *user);
 /* Calls that hook: for long work on the renderer's thread, between two of its pieces. */
 DAI_API void        dai_render_loading_step(dai_renderer *r);
+/* Geometry on its way to the card. A frame takes all of it along, a loading picture only a
+ * portion. uploads_step() sends one portion with an otherwise empty frame and returns 1 while
+ * more waits: call it until 0 before a first frame, so that none has to carry a whole scene. */
+DAI_API size_t      dai_render_uploads_pending(const dai_renderer *r);
+DAI_API int         dai_render_uploads_step(dai_renderer *r);
+/* Waits until the card has drawn everything sent to it. */
+DAI_API void        dai_render_wait(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_count(dai_renderer *r);
 DAI_API uint32_t    dai_render_texture_live(dai_renderer *r);
 /* GPU memory of all textures, mips included. */

@@ -2,8 +2,9 @@
 #ifndef DAI_BESIDE_HPP
 #define DAI_BESIDE_HPP
 
-#include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <thread>
 
 namespace dai {
@@ -15,12 +16,22 @@ void run_beside(const Work &work, const Step &step) {
 #ifdef __EMSCRIPTEN__
     work();
 #else
-    std::atomic<bool> done{ false };
-    std::thread worker([&] { work(); done = true; });
-    while (!done) {
+    std::mutex mutex;
+    std::condition_variable ended;
+    bool done = false;
+    std::thread worker([&] {
+        work();
+        const std::lock_guard<std::mutex> lock(mutex);
+        done = true;
+        ended.notify_one();
+    });
+    std::unique_lock<std::mutex> lock(mutex);
+    while (!ended.wait_for(lock, std::chrono::milliseconds(2), [&] { return done; })) {
+        lock.unlock();
         step();
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        lock.lock();
     }
+    lock.unlock();
     worker.join();
 #endif
 }

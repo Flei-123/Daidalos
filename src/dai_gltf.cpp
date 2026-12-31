@@ -173,14 +173,20 @@ bool load_primitive(Loader &ld, const Value &meshes, const std::vector<LodTable:
                             (uint32_t)g.indices.size(), screen_size };
         return true;
     };
-    if (!add(prim, 0.0f)) return false;
-    for (const LodTable::Level &level : coarser) {
-        const Value *list = meshes.at((size_t)level.mesh)->get("primitives");
-        const Value *source = list ? list->at(slot) : nullptr;
-        if (!has_triangles(source)) break;
-        if (!add(*source, level.screen_size)) return false;
-    }
-    measure(geometry[0], out);
+    bool read = false;
+    // Unpacking a big piece and measuring it needs no renderer.
+    dai::run_beside([&] {
+        if (!add(prim, 0.0f)) return;
+        for (const LodTable::Level &level : coarser) {
+            const Value *list = meshes.at((size_t)level.mesh)->get("primitives");
+            const Value *source = list ? list->at(slot) : nullptr;
+            if (!has_triangles(source)) break;
+            if (!add(*source, level.screen_size)) return;
+        }
+        measure(geometry[0], out);
+        read = true;
+    }, [&ld] { dai_render_loading_step(ld.r); });
+    if (!read) return false;
     dai_render_loading_step(ld.r);
     out.mesh = dai_render_mesh_create_lods(ld.r, levels, count);
     for (uint32_t i = 0; i < count; ++i)
@@ -204,6 +210,7 @@ void dai_gltf_announce(dai_renderer *r, const void *data, size_t size, dai_gltf_
     if (!r) return;
     each_picture(data, size, sidecar, user, [r](const std::vector<uint8_t> &file, dai_texture_use use) {
         dai_render_texture_announce(r, file.data(), file.size(), use);
+        dai_render_loading_step(r);
         return true;
     });
 }

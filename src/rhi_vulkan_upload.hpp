@@ -10,6 +10,11 @@
 
 #include <vector>
 
+// Larger writes are queued in pieces, so that a portion can stop between two of them.
+inline constexpr size_t UPLOAD_PIECE = 4u << 20;
+// What a loading picture carries along: the GPU copies this in a few milliseconds.
+inline constexpr size_t LOADING_UPLOAD_PORTION = 16u << 20;
+
 struct PendingUpload {
     VkBuffer to = VK_NULL_HANDLE;
     VkDeviceSize at = 0;
@@ -26,7 +31,8 @@ bool vk_reserve_card_buffer(dai_renderer *r, GpuBuffer *b, VkDeviceSize bytes, V
 void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes);
 bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBufferUsageFlags usage, GpuBuffer *out);
 
-void vk_uploads_record(dai_renderer *r);                    // by vk_frame_begin()
+// By vk_frame_begin(): the oldest writes up to `limit` bytes, the rest stays pending in order.
+void vk_uploads_record(dai_renderer *r, size_t limit);
 void vk_uploads_forget(dai_renderer *r, VkBuffer buffer);   // by vk_free_buffer()
 
 #endif

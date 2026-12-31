@@ -153,7 +153,8 @@ void start_emitters() {
     if (!state().feel.particles) return;
     look_for_emitters();
     particles();                // made here: the worker below only simulates
-    load_beside(warm_up);       // half a second and more of simulating
+    load_beside(warm_up);
+    loading_step();       // half a second and more of simulating
 }
 
 void update_emitters(double dt) {

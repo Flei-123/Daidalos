@@ -11,15 +11,13 @@ namespace {
 const VkDeviceSize KEPT_STAGING = 16u << 20;
 const VkDeviceSize SMALLEST_RESERVED = 64u << 10;
 
-bool fill_staging(dai_renderer *r, GpuBuffer *staging) {
-    size_t total = 0;
-    for (const PendingUpload &u : r->uploads) total += u.bytes.size();
+bool fill_staging(dai_renderer *r, GpuBuffer *staging, size_t count, size_t total) {
     if (staging->size > KEPT_STAGING) vk_free_buffer(r, staging);
     if (!vk_frame_reserve(r, staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, total)) return false;
     uint8_t *to = static_cast<uint8_t *>(staging->mapped);
-    for (const PendingUpload &u : r->uploads) {
-        std::memcpy(to, u.bytes.data(), u.bytes.size());
-        to += u.bytes.size();
+    for (size_t i = 0; i < count; ++i) {
+        std::memcpy(to, r->uploads[i].bytes.data(), r->uploads[i].bytes.size());
+        to += r->uploads[i].bytes.size();
     }
     return true;
 }
@@ -64,7 +62,10 @@ bool vk_reserve_card_buffer(dai_renderer *r, GpuBuffer *b, VkDeviceSize bytes, V
 void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes) {
     if (!bytes) return;
     const uint8_t *from = static_cast<const uint8_t *>(data);
-    r->uploads.push_back({ to.buf, at, std::vector<uint8_t>(from, from + bytes) });
+    for (size_t done = 0; done < bytes; done += UPLOAD_PIECE) {
+        const size_t piece = std::min(bytes - done, UPLOAD_PIECE);
+        r->uploads.push_back({ to.buf, at + done, std::vector<uint8_t>(from + done, from + done + piece) });
+    }
 }
 
 bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBufferUsageFlags usage, GpuBuffer *out) {
@@ -73,22 +74,44 @@ bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBu
     return true;
 }
 
-void vk_uploads_record(dai_renderer *r) {
+void vk_uploads_record(dai_renderer *r, size_t limit) {
     if (r->uploads.empty()) return;
+    size_t count = 0, total = 0;
+    while (count < r->uploads.size() && (!count || total + r->uploads[count].bytes.size() <= limit))
+        total += r->uploads[count++].bytes.size();
     GpuBuffer *staging = &r->frame->staging;
-    if (!fill_staging(r, staging)) {
+    if (!fill_staging(r, staging, count, total)) {
         std::snprintf(r->err, sizeof(r->err), "no memory to upload buffers");
         return;     // they stay pending for the next frame
     }
     wait_for_readers(r->cmd);
     VkDeviceSize from = 0;
-    for (const PendingUpload &u : r->uploads) {
+    for (size_t i = 0; i < count; ++i) {
+        const PendingUpload &u = r->uploads[i];
         const VkBufferCopy region{ from, u.at, u.bytes.size() };
         vkCmdCopyBuffer(r->cmd, staging->buf, u.to, 1, &region);
         wait_for_copy(r->cmd);
         from += u.bytes.size();
     }
-    r->uploads.clear();
+    r->uploads.erase(r->uploads.begin(), r->uploads.begin() + (long)count);
+}
+
+extern "C" size_t dai_render_uploads_pending(const dai_renderer *r) {
+    size_t total = 0;
+    if (r) for (const PendingUpload &u : r->uploads) total += u.bytes.size();
+    return total;
+}
+
+extern "C" void dai_render_wait(dai_renderer *r) {
+    if (r) vk_frames_wait(r);
+}
+
+extern "C" int dai_render_uploads_step(dai_renderer *r) {
+    if (!r || r->uploads.empty()) return 0;
+    vk_frame_next(r);
+    vk_frame_begin(r, LOADING_UPLOAD_PORTION);
+    if (!vk_frame_submit(r)) return 0;      // a lost card: the next frame says so
+    return r->uploads.empty() ? 0 : 1;
 }
 
 void vk_uploads_forget(dai_renderer *r, VkBuffer buffer) {

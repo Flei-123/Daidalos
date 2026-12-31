@@ -73,7 +73,7 @@ void vk_frames_wait(dai_renderer *r);
 
 // Moves r->frame to the slot of the new frame and waits until it is free.
 void vk_frame_next(dai_renderer *r);
-void vk_frame_begin(dai_renderer *r);       // opens r->cmd
+void vk_frame_begin(dai_renderer *r, size_t upload_limit = SIZE_MAX);       // opens r->cmd
 bool vk_frame_submit(dai_renderer *r);      // starts the GPU, does not wait
 // Room for `bytes` in a buffer of the current slot; old contents may be lost.
 bool vk_frame_reserve(dai_renderer *r, GpuBuffer *buffer, VkBufferUsageFlags usage, size_t bytes);

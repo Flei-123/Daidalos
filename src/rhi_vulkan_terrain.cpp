@@ -237,9 +237,12 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     else shape();
     release_textures(r, t);
     t->height_tex = upload_heights(r, t->heights, d.samples, low, span);
+    dai_render_loading_step(r);
     t->weight_tex = upload_grid(r, VK_FORMAT_R8G8B8A8_UNORM, w.data(), d.samples, 4);
+    dai_render_loading_step(r);
     t->noise_tex = dai_render_texture_create(r, noise.data(), kNoiseSize, kNoiseSize, 0);
     if (!t->height_tex || !t->weight_tex || !t->noise_tex) return false;
+    dai_render_loading_step(r);
     write_sets(r, t);
     t->version++;
     return true;

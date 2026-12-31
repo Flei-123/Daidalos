@@ -76,7 +76,7 @@ bool make_pipe(dai_renderer *r, dai_kept_sky *k) {
     p.depth = VK_FORMAT_UNDEFINED;
     p.color = FORMAT;
     p.pass = SCENE_PAINTED_SKY;
-    return vk_build_pipeline_now(r, p, &k->pipe);
+    return vk_build_pipeline(r, p, &k->pipe);        // a warm up builds it off the main thread
 }
 
 bool make(dai_renderer *r) {
@@ -171,6 +171,10 @@ void begin(const dai_renderer *r, dai_kept_sky *k, uint32_t picture, const Look 
 } // namespace
 
 bool vk_kept_sky_active(const dai_renderer *r) { return vk_painted_sky_active(r) && !vk_gathers(r); }
+
+void vk_kept_sky_ensure(dai_renderer *r) {
+    if (vk_kept_sky_active(r) && !r->kept_sky) make(r);     // a failure shows again in the frame
+}
 
 bool vk_kept_sky_prepare(dai_renderer *r) {
     if (!vk_kept_sky_active(r)) return true;

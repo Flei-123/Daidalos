@@ -1,6 +1,7 @@
 // The picture shown while pipelines build. Only clears: it needs no pipeline itself and
 // touches nothing the workers or the scene use.
 
+#include "rhi_vulkan_upload.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
@@ -37,7 +38,7 @@ void draw(dai_renderer *r, float share, float seconds) {
 extern "C" dai_result dai_render_loading_picture(dai_renderer *r, float share, float seconds) {
     if (!r) return DAI_ERR_INVALID_ARG;
     vk_frame_next(r);
-    vk_frame_begin(r);
+    vk_frame_begin(r, LOADING_UPLOAD_PORTION);
     vk_color_to_target(r, r->color_rt.image);
     VkRenderingAttachmentInfo color{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
     color.imageView = r->color_rt.view; color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;

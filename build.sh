@@ -505,6 +505,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sea_picture.cpp src/sea/*.cpp $VKLIBS -o build/test_sea_picture
     J $CXX $FLAGS $ARCH -Iinclude tests/test_lod_fade.cpp $VKLIBS -o build/test_lod_fade
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_scatter.cpp src/land/{far_card,card_drawing}.cpp $VKLIBS -o build/test_scatter
+    J $CXX $FLAGS $ARCH -Iinclude tests/test_upload_portions.cpp $VKLIBS -o build/test_upload_portions
     # Cheap and load bearing: dai_key must stay bit identical to the X11
     # keysyms it is defined as, or the X11 backend silently stops matching.
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys

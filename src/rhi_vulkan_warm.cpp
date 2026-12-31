@@ -45,6 +45,7 @@ void queue_late_passes(dai_renderer *r) {
     if (vk_effects_prepare(r) && vk_effects_ensure(r)) vk_motion_build(r);
     if (vk_bounce_active(r)) vk_bounce_ensure(r);
     vk_water_make(r);
+    vk_kept_sky_ensure(r);
     vk_terrain_make_pipelines(r);
     vk_underwater_ensure(r);
     vk_side_view_ensure(r);
@@ -94,7 +95,8 @@ uint32_t worker_count(size_t jobs) {
     return 0;       // a browser gives its GPU device to the main thread only: the poll builds
 #else
     const uint32_t cores = std::max(2u, std::thread::hardware_concurrency());
-    return std::min({ cores - 1, MOST_WORKERS, (uint32_t)jobs });
+    // two left free: the thread that keeps the loading picture moving must not wait for a core
+    return std::min({ std::max(cores, 3u) - 2, MOST_WORKERS, (uint32_t)jobs });
 #endif
 }
 

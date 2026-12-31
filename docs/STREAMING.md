@@ -90,6 +90,8 @@ The same holds for a change of scene (`game.changeScene`). Work that takes longe
 picture runs beside it (`load_beside`, `dai::run_beside`) or calls `loading_step` between its
 pieces; it must not touch the renderer from the other thread. The first few game pictures are
 drawn while the loading picture is still up, so their uploads do not reach the player.
+Geometry goes to the card in portions while loading (`dai_render_uploads_step`, a loading
+picture carries one too), so no frame has to take a whole scene (`tests/test_upload_portions.cpp`).
 `perf` reports each load as `loads[].longest_gap_ms` and late ticks as `slow_frames`
 (gate: `tests/agent_loading_gaps.py`).
 

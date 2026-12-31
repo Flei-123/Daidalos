@@ -108,7 +108,7 @@ void vk_frame_next(dai_renderer *r) {
     wait_for(r, r->frame);
 }
 
-void vk_frame_begin(dai_renderer *r) {
+void vk_frame_begin(dai_renderer *r, size_t upload_limit) {
     r->cmd = r->frame->cmd;
     vkResetCommandBuffer(r->cmd, 0);
     VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
@@ -123,7 +123,7 @@ void vk_frame_begin(dai_renderer *r) {
     VkDependencyInfo d{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
     d.memoryBarrierCount = 1; d.pMemoryBarriers = &all;
     vkCmdPipelineBarrier2(r->cmd, &d);
-    vk_uploads_record(r);
+    vk_uploads_record(r, upload_limit);
     vk_sight_begin(r);
     vk_timing_begin(r);     // behind the barrier, or the frame before would count as well
 }

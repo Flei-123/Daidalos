@@ -8,7 +8,7 @@
 namespace {
 
 const size_t BLOCK = 16u << 20;             // one allocation for many textures
-const size_t MOST_PENDING = 128u << 20;     // staging memory in use at once
+const size_t MOST_PENDING = 32u << 20;      // staging memory in use at once; the caller waits for its copy
 
 // Where `size` bytes go. The first of a batch gets exactly its size: while a game runs, it is the only one.
 StagingBlock *room_for(dai_renderer *r, size_t size) {
