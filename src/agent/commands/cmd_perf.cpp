@@ -34,6 +34,8 @@ struct Phase {
 
 const Phase PHASES[] = {
     { "physics", &daigame::PhaseTimes::physics },     { "scripts", &daigame::PhaseTimes::scripts },
+    { "surroundings", &daigame::PhaseTimes::surroundings }, { "motion", &daigame::PhaseTimes::motion },
+    { "emitters", &daigame::PhaseTimes::emitters },
     { "sync", &daigame::PhaseTimes::sync },           { "materials", &daigame::PhaseTimes::materials },
     { "lights", &daigame::PhaseTimes::lights },       { "water", &daigame::PhaseTimes::water },
     { "land", &daigame::PhaseTimes::land },           { "render", &daigame::PhaseTimes::render },

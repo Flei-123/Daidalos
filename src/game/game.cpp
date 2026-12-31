@@ -104,6 +104,7 @@ void after_physics(double dt) {
     // Lifts and boats move here, so that riders are in place when frame() looks.
     update_flood(dt);
     update_floats(dt);
+    g.times.surroundings += since_ms(&mark);
     run_scripts(dt, "moveFloors");
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
@@ -115,7 +116,7 @@ void after_physics(double dt) {
     update_swarms(dt);
     update_figure_motion(dt);
     update_secondary(dt);   // after the scripts chose clips and places
-    g.times.scripts += since_ms(&mark);
+    g.times.motion += since_ms(&mark);
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
     ride_settle();
@@ -124,6 +125,7 @@ void after_physics(double dt) {
     advance_postfx(dt);
     advance_feel();
     update_emitters(dt);
+    g.times.emitters += since_ms(&mark);
     update_dive_sound();
 }
 

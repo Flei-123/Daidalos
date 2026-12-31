@@ -96,6 +96,9 @@ std::string written_bank(const std::string &project);
 struct PhaseTimes {
     double physics = 0, scripts = 0, sync = 0, materials = 0, lights = 0,
            audio = 0;
+    double surroundings = 0;            // power, eyes, parts, floods and boats, before the scripts look
+    double motion = 0;                  // touches, swarms, figures and what dangles, after them
+    double emitters = 0;
     double water = 0, land = 0;         // its waves; ground, sky, air and what is scattered on it
     // the parts of drawing a picture: preparing it, reflection pictures, the frame itself
     double render = 0, reflections = 0, draw = 0;
