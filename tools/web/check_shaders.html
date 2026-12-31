@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+// Lets the browser itself judge every translated shader (tools/web/check_shaders.py).
+async function judge() {
+    const adapter = await navigator.gpu?.requestAdapter();
+    if (!adapter) return { problems: ["no WebGPU adapter in this browser"], unchecked: [] };
+    const device = await adapter.requestDevice({ requiredFeatures: [...adapter.features] });
+    const problems = [], unchecked = [];
+    for (const name of await (await fetch("shaders.json")).json()) {
+        let code = await (await fetch(name)).text();
+        // SwiftShader has no dual source blending: judge such a shader with a second target instead
+        if (!device.features.has("dual-source-blending") && code.includes("enable dual_source_blending;")) {
+            code = code.replace("enable dual_source_blending;", "")
+                .replace(/@location\(0\)\s+@blend_src\(1\)/g, "@location(1)").replace(/@blend_src\(0\)/g, "");
+            unchecked.push(`${name}: its dual source blending (the rest was judged)`);
+        }
+        device.pushErrorScope("validation");
+        const info = await device.createShaderModule({ code }).getCompilationInfo();
+        const failed = await device.popErrorScope();
+        const errors = info.messages.filter(m => m.type === "error").map(m => `${m.lineNum}: ${m.message}`);
+        if (failed || errors.length) problems.push(`${name}: ${errors[0] ?? failed.message}`);
+    }
+    return { problems, unchecked };
+}
+judge().catch(error => ({ problems: [String(error)], unchecked: [] }))
+    .then(verdict => fetch("/report/shaders", { method: "POST", body: JSON.stringify(verdict) }));
+</script>

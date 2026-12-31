@@ -15,7 +15,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import directives
+import push_constants
 import sample_mask
+import shared_samplers
 import spec_expressions
 from spirv_text import result
 from texture_copies import own_copies
@@ -71,7 +74,8 @@ def to_wgsl(binary):
             f.write(assemble(lines))
         run("naga", "--compact", "--capabilities", "all", spv, wgsl)
         with open(wgsl) as f:
-            return spec_expressions.put_back(f.read(), forms)
+            text = spec_expressions.put_back(f.read(), forms)
+    return directives.complete(shared_samplers.share(push_constants.as_uniform(text)))
 
 
 def convert(source, folder):

@@ -14,10 +14,15 @@ FORMS = { "LogicalNot": "!{0}", "LogicalOr": "({0} || {1})", "LogicalAnd": "({0}
 OVERRIDE = re.compile(r"@id\((\d+)\) override (\w+): (\w+)[^;]*;")
 
 
-def _plain(op, words):
+def _plain(op, words, kinds):
     if op in ("OpConstantTrue", "OpConstantFalse"):
         return op[len("OpConstant"):].lower()
-    return words[1] if op == "OpConstant" else None
+    if op != "OpConstant":
+        return None
+    # WGSL does not turn an integer literal into a float by itself inside select()
+    if kinds.get(words[0]) == "Float" and words[1].lstrip("-").isdigit():
+        return words[1] + ".0"
+    return words[1]
 
 
 def take_out(lines):
@@ -29,8 +34,8 @@ def take_out(lines):
             known[words[0]] = "#%s#" % words[2]
         if op.startswith("OpType"):
             kinds[made] = op[len("OpType"):]
-        if made and _plain(op, words) is not None:
-            known[made] = _plain(op, words)
+        if made and _plain(op, words, kinds) is not None:
+            known[made] = _plain(op, words, kinds)
         if op == "OpSpecConstantOp":
             if words[1] not in FORMS:
                 raise ShaderError("specialization constants with %s are not known to %s" % (words[1], __file__))
