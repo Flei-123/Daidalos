@@ -442,7 +442,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_thumb.cpp src/dai_thumb.cpp \
     -o build/test_thumb
 # The film file: parser, curves and fades, without a renderer.
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_land.cpp src/land/{heightmap,scatter_rules,sky_stops}.cpp \
-    src/game/glow_plate.cpp src/dai_{image,deflate,inflate,jpeg}.cpp $LIBS -o build/test_land
+    src/game/glow_plate.cpp src/dai_{image,deflate,inflate,png_read,jpeg}.cpp $LIBS -o build/test_land
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/film tests/test_film.cpp \
     src/film/{words,time_value,parse,parse_tracks,parse_media,parse_video,curve,pixels,video_time,display_size,blink}.cpp \
     src/film/title/parse_title.cpp src/film/direction/{parse_direction,vocabulary,light_styles}.cpp -o build/test_film

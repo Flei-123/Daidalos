@@ -91,7 +91,7 @@ test_rays
 test_area_lamps
 test_glass
 test_glow
-test_smoke
+test_smoke test_first_picture
 test_shadow_holes
 test_charred
 test_slime

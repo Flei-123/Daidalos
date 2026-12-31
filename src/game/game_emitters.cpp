@@ -143,8 +143,8 @@ bool switch_particles(bool on) {
 void expect_emitters() {
     if (!state().renderer || !state().feel.particles) return;
     for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) == DAI_OK && r.emitter) dai_render_particles_expect(state().renderer, blend_of(r.emitter_look));
+        const dai_node_desc *r = dai_doc_peek(state().doc, n);
+        if (r && r->emitter) dai_render_particles_expect(state().renderer, blend_of(r->emitter_look));
     }
 }
 
