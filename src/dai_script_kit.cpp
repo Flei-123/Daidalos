@@ -15,9 +15,21 @@ const size_t PART_COUNT = sizeof(DAI_KIT_PARTS) / sizeof(DAI_KIT_PARTS[0]);
 
 bool is_name_char(char c) { return std::isalnum((unsigned char)c) || c == '_'; }
 
+// `var short = kit.name = {}` defines kit.name as much as `kit.name = ...` does.
+const char *past_alias(const char *line) {
+    if (std::strncmp(line, "var ", 4) != 0) return line;
+    const char *at = line + 4;
+    while (is_name_char(*at) || *at == ' ') ++at;
+    if (*at != '=') return line;
+    ++at;
+    while (*at == ' ') ++at;
+    return at;
+}
+
 // `  kit.name = ...` at the start of a line; `==` is a comparison, not a definition.
 std::string defined_name(const char *line) {
     while (*line == ' ') ++line;
+    line = past_alias(line);
     if (std::strncmp(line, "kit.", 4) != 0) return {};
     const char *from = line + 4, *to = from;
     while (is_name_char(*to)) ++to;

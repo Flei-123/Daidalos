@@ -124,6 +124,19 @@ void test_picture(dai_renderer *r) {
     CHECK(std::abs(empty[0] - empty[2]) < 4, "the empty half colours the wall: %d %d", empty[0], empty[2]);
 }
 
+// A scene is left: its pictures go, and the next one has no decals that would ask for others.
+void test_picture_gone(dai_renderer *r) {
+    std::printf("[3] picture gone\n");
+    const std::vector<uint8_t> px(16 * 16 * 4, 200);
+    dai_material_desc desc = dai_material_desc_default();
+    desc.base_color_tex = dai_render_texture_create(r, px.data(), 16, 16, DAI_TEXTURE_COLOR_MAP);
+    dai_decal d = decal(0, 0, WHITE, 1);
+    d.material = dai_render_material_create(r, &desc);
+    draw(r, { board(0) }, { d });
+    dai_render_texture_destroy(r, desc.base_color_tex);
+    draw(r, { board(0) }, {});
+}
+
 dai_material leaning(dai_renderer *r, uint8_t x) {
     const std::vector<uint8_t> px = { x, 128, 255, 255, x, 128, 255, 255, x, 128, 255, 255, x, 128, 255, 255 };
     dai_material_desc d = dai_material_desc_default();
@@ -132,7 +145,7 @@ dai_material leaning(dai_renderer *r, uint8_t x) {
 }
 
 void test_light(dai_renderer *r) {
-    std::printf("[3] light\n");
+    std::printf("[4] light\n");
     const dai_vec3 grey{ 0.5f, 0.5f, 0.5f };
     dai_render_sun(r, { 1, 0, 1 }, { 1, 1, 1 }, 1);
     dai_decal towards = decal(0, 0, grey), away = towards;
@@ -151,7 +164,7 @@ void test_light(dai_renderer *r) {
 }
 
 void test_layers(dai_renderer *r) {
-    std::printf("[4] layers\n");
+    std::printf("[5] layers\n");
     dai_decal faint = decal(0, 0, RED);
     faint.opacity = 0.3f;
     const int bare = at(draw(r, { board(0) }, {}), 0, 0)[1], some = at(draw(r, { board(0) }, { faint }), 0, 0)[1];
@@ -162,7 +175,7 @@ void test_layers(dai_renderer *r) {
 }
 
 void test_groups(dai_renderer *r) {
-    std::printf("[5] groups\n");
+    std::printf("[6] groups\n");
     dai_decal d = decal(0, 0, RED);
     CHECK(!red(at(draw(r, { board(0, 0, 7) }, { d }), 0, 0)), "a decal of the world is on what moves through it");
     d.group = 7;
@@ -171,7 +184,7 @@ void test_groups(dai_renderer *r) {
 }
 
 void test_many(dai_renderer *r) {
-    std::printf("[6] many\n");
+    std::printf("[7] many\n");
     Decals all(DAI_MAX_DECALS, decal(-1, -1, BLUE, 0.2f));
     all.push_back(decal(1, 1, RED, 0.2f));
     const Picture p = draw(r, { board(0) }, all);
@@ -185,7 +198,7 @@ void test_many(dai_renderer *r) {
 }
 
 void test_glass(dai_renderer *r) {
-    std::printf("[7] glass\n");
+    std::printf("[8] glass\n");
     dai_material_desc clear = dai_material_desc_default();
     clear.transparency = 0.95f;
     clear.roughness = 0.05f;
@@ -204,6 +217,7 @@ int main() {
     if (!r) return 1;
     test_box(r);
     test_picture(r);
+    test_picture_gone(r);
     test_light(r);
     test_layers(r);
     test_groups(r);

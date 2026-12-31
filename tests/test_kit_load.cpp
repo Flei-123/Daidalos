@@ -68,6 +68,13 @@ void test_a_part_comes_with_its_first_name() {
     dai_script_destroy(s);
 }
 
+void test_every_part_has_a_way_in() {
+    dai_script *s = start();
+    CHECK(truth(s, "__kitParts().every(function (names) { return names.length > 0; })"), "a part no name leads to");
+    CHECK(truth(s, "typeof kit.net.host === 'function'"), "kit.net did not arrive");
+    dai_script_destroy(s);
+}
+
 void test_what_a_script_replaced_stays() {
     dai_script *s = start();
     CHECK(truth(s, "(kit.lookAt = 7, typeof kit.follow === 'function' && kit.lookAt === 7)"), "the part overwrote it");
@@ -96,6 +103,7 @@ void test_the_prelude_carries_no_lazy_part() {
 int main() {
     test_the_cost_of_a_script();
     test_a_part_comes_with_its_first_name();
+    test_every_part_has_a_way_in();
     test_what_a_script_replaced_stays();
     test_every_part_arrives_whole();
     test_the_prelude_carries_no_lazy_part();

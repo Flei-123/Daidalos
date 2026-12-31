@@ -5,6 +5,8 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- No more crash when a scene with decals is left for one without any.
+
 - Web export: a first visit loads in about two thirds of the time. Source pictures no longer travel
   along, scenes compile a quarter of the shader variants, and no frame stalls while driving: every
   texture of the project is made at export and the threads got an allocator that does not queue.
