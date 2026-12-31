@@ -12,7 +12,8 @@ SAME_SAMPLER = (
 )
 
 DECLARATION = re.compile(r"@group\(\d+\) @binding\(\d+\)\s+var (\w+): sampler(?:_comparison)?;\n")
-ARRAY_ELEMENT = re.compile(r"(\w+?)_u005b_(\d+)_u005d_sampler$")
+PLACED = re.compile(r"@group\((\d+)\) @binding\((\d+)\)\s+var (\w+): sampler(?:_comparison)?;")
+ARRAY_ELEMENT =re.compile(r"(\w+?)_u005b_(\d+)_u005d_sampler$")
 
 
 def replacements(declared):
@@ -35,5 +36,9 @@ def share(wgsl):
     swapped = replacements(DECLARATION.findall(wgsl))
     if not swapped:
         return wgsl
+    where = {name: (int(group), int(binding)) for group, binding, name in PLACED.findall(wgsl)}
+    # read by the web layer, which checks that the renderer writes the same sampler into both
+    notes = "".join("// shared_sampler %d %d %d\n" % (where[other][0], where[other][1], where[first][1])
+                    for other, first in sorted(swapped.items()))
     wgsl = DECLARATION.sub(lambda m: "" if m.group(1) in swapped else m.group(0), wgsl)
-    return re.sub(r"\b(%s)\b" % "|".join(swapped), lambda m: swapped[m.group(1)], wgsl)
+    return notes + re.sub(r"\b(%s)\b" % "|".join(swapped), lambda m: swapped[m.group(1)], wgsl)

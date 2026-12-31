@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="canvas"></canvas>
+<script type="module">
+// Runs a program built by tools/web/build_renderer.sh and sends back its picture and log.
+const lines = [];
+const post = (name, body) => fetch("/report/" + name, { method: "POST", body });
+const name = new URLSearchParams(location.search).get("program") ?? "scene";
+try {
+    const { default: create } = await import("./" + name + ".js");
+    let finished;
+    const exit = new Promise(resolve => finished = resolve);
+    const module = await create({
+        print: line => lines.push(line),
+        printErr: line => lines.push(line),
+        onExit: finished,
+        onAbort: reason => { lines.push("abort: " + reason); finished(-1); },
+    });
+    // copied out before the runtime is torn down
+    module.postRun = [];
+    await module.callMain(["/picture.ppm"]);
+    try { await post("picture.ppm", module.FS.readFile("/picture.ppm")); }
+    catch (error) { lines.push("no picture: " + error); }
+} catch (error) {
+    lines.push("page: " + (error?.stack ?? error));
+}
+await post("log.txt", lines.join("\n"));
+</script>
