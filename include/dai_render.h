@@ -1042,6 +1042,7 @@ DAI_API uint32_t    dai_render_height(dai_renderer *r);
  * second draws the scene with fewer lines and magnifies it. Off by default, so tools,
  * tests and films get the same picture on every machine. */
 DAI_API void        dai_render_realtime(dai_renderer *r, int on);
+DAI_API int         dai_render_is_realtime(const dai_renderer *r);
 /* The lines the scene of the last frame was drawn with. */
 DAI_API uint32_t    dai_render_scene_height(dai_renderer *r);
 DAI_API double      dai_render_last_ms(dai_renderer *r);

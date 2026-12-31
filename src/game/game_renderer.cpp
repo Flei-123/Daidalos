@@ -121,19 +121,19 @@ namespace {
 // than a tick: drawn while the loading picture is still up, none of that reaches the player.
 const int SETTLE_PICTURES = 4;
 
-bool settle(dai_result (*draw)(dai_renderer *, const dai_render_instance *, uint32_t), uint32_t n) {
+// Ends the load right before the scene's first picture, so that the loading one cannot lie over it.
+void settle(dai_result (*draw)(dai_renderer *, const dai_render_instance *, uint32_t), uint32_t n) {
     State &g = state();
-    bool ok = true;
     loading_step(1.0f);
     loading_settles();
-    for (int i = 0; i < SETTLE_PICTURES; ++i) {
+    // Only for someone watching: an offline picture depends on how many were drawn before it.
+    const int pictures = dai_render_is_realtime(g.renderer) ? SETTLE_PICTURES : 0;
+    for (int i = 0; i < pictures; ++i) {
         loading_step(1.0f);
-        ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
+        draw(g.renderer, g.instances.data(), n);    // a refusal shows again in the real one
     }
     end_loading();
     prepare_other_scenes();     // not sooner: it would slow down what is waited for
-    // the last picture drawn has to be the game's, not the loading one
-    return draw(g.renderer, g.instances.data(), n) == DAI_OK && ok;
 }
 
 }  // namespace
@@ -175,8 +175,8 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     if (g.inspecting) light_for_inspection(from);      // last: it overrides what was applied
     const auto draw = still ? dai_render_still : dai_render_frame;
     g.times.render += since_ms(&mark);
-    bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
-    if (loading_shown()) ok = settle(draw, n);
+    if (loading_shown()) settle(draw, n);
+    const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
     g.times.draw += since_ms(&mark);
     report_render_problem(ok);
     return ok;
