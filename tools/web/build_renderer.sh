@@ -32,6 +32,7 @@ python3 tools/embed_shaders.py "$OUT/shaders" "$OUT/dai_shaders_embed.cpp"
 FLAGS="-std=c++17 -O2 -fno-rtti -fno-exceptions -pthread -isystem $OUT/include --use-port=emdawnwebgpu"
 # src before src/game, as in the native build: both have a figure/ folder
 FLAGS="$FLAGS -Iinclude -Isrc -Isrc/game -Isrc/film -Ithirdparty/meshoptimizer -Ithirdparty/xatlas"
+FLAGS="$FLAGS ${DAI_WEB_CFLAGS:-}"       # for a sanitizer run
 # hundreds of files that rarely change between two runs
 if command -v ccache >/dev/null 2>&1; then export EM_COMPILER_WRAPPER=ccache; fi
 CXX=em++

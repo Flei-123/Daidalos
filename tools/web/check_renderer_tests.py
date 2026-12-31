@@ -48,7 +48,8 @@ def main():
     parser.add_argument("--seconds", type=int, default=600)
     options = parser.parse_args()
     names = options.tests or renderer_tests()
-    os.environ["DAI_WEB_LINK_FLAGS"] = " ".join("--preload-file " + p for p in PRELOADED)
+    preload = " ".join("--preload-file " + p for p in PRELOADED)
+    os.environ["DAI_WEB_LINK_FLAGS"] = os.environ.get("DAI_WEB_LINK_FLAGS", "") + " " + preload
     run_programs.build(["tests/%s.cpp" % n for n in names])
     with tempfile.TemporaryDirectory() as temporary:
         folder = os.path.abspath(options.keep or temporary)

@@ -1,12 +1,15 @@
 // Submitting, waiting and fences.
 #include "commands.hpp"
 
+#include <set>
+
 using namespace daiweb;
 
 namespace {
 
 // Readbacks of submissions that had no fence; a wait for the queue collects them.
 std::vector<Readback> unfenced;
+std::set<Fence *> fences;      // an idle queue has to deliver theirs too
 
 void hand_over(const CommandBuffer &cb) {
     const WGPUQueue queue = context().queue;
@@ -71,7 +74,9 @@ VKAPI_ATTR VkResult VKAPI_CALL vkQueueWaitIdle(VkQueue) {
     answer.mode = WGPUCallbackMode_WaitAnyOnly;
     answer.callback = work_done;
     wait(wgpuQueueOnSubmittedWorkDone(context().queue, answer));
+    // whoever waits for idle may destroy what is read into right after
     collect(&unfenced);
+    for (Fence *f : fences) collect(&f->readbacks);
     return VK_SUCCESS;
 }
 
@@ -80,6 +85,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkDeviceWaitIdle(VkDevice) { return vkQueueWaitId
 VKAPI_ATTR VkResult VKAPI_CALL vkCreateFence(VkDevice, const VkFenceCreateInfo *info, const VkAllocationCallbacks *, VkFence *out) {
     Fence *f = new Fence();
     f->signaled = (info->flags & VK_FENCE_CREATE_SIGNALED_BIT) != 0;
+    fences.insert(f);
     *out = handle<VkFence>(f);
     return VK_SUCCESS;
 }
@@ -87,6 +93,7 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateFence(VkDevice, const VkFenceCreateInfo *
 VKAPI_ATTR void VKAPI_CALL vkDestroyFence(VkDevice, VkFence fence, const VkAllocationCallbacks *) {
     Fence *f = object<Fence>(fence);
     if (f) collect(&f->readbacks);
+    fences.erase(f);
     delete f;
 }
 
