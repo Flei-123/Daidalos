@@ -1,12 +1,15 @@
 // Shader modules and graphics pipelines. The "SPIR-V" the web build embeds is the WGSL
 // text translated from it, so the renderer loads it the way it always does.
 #include "objects.hpp"
+#include "pipelines_web.hpp"
 
 #include <algorithm>
 
 using namespace daiweb;
 
 namespace {
+
+uint32_t pending = 0;       // pipelines the browser is still compiling
 
 // Pipelines that declare the same share one layout, so a descriptor set needs one bind group for them.
 WGPUBindGroupLayout layout_for(const std::vector<Declared> &entries, const std::vector<WGPUShaderStage> &seen_by,
@@ -202,30 +205,24 @@ WGPUPrimitiveState primitive_of(const VkGraphicsPipelineCreateInfo &info) {
     return p;
 }
 
-struct Refusal {
-    bool refused = false;
-    std::string why;
-};
-
-void scope_closed(WGPUPopErrorScopeStatus, WGPUErrorType type, WGPUStringView message, void *into, void *) {
-    Refusal *r = static_cast<Refusal *>(into);
-    r->refused = type != WGPUErrorType_NoError;
-    r->why = text_of(message);
+// Compiled beside the program: the browser builds many at once, and none of them holds up the page.
+void pipeline_arrived(WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline made, WGPUStringView message, void *into,
+                      void *) {
+    Pipeline *p = static_cast<Pipeline *>(into);
+    p->waiting = false;
+    --pending;
+    if (status == WGPUCreatePipelineAsyncStatus_Success) p->pipeline = made;
+    else report("a pipeline was refused", text_of(message));
 }
 
-WGPURenderPipeline create_checked(const WGPURenderPipelineDescriptor &d, std::string *why) {
-    wgpuDevicePushErrorScope(context().device, WGPUErrorFilter_Validation);
-    WGPURenderPipeline made = wgpuDeviceCreateRenderPipeline(context().device, &d);
-    Refusal refusal;
-    WGPUPopErrorScopeCallbackInfo answer = WGPU_POP_ERROR_SCOPE_CALLBACK_INFO_INIT;
-    answer.mode = WGPUCallbackMode_WaitAnyOnly;
-    answer.callback = scope_closed;
-    answer.userdata1 = &refusal;
-    wait(wgpuDevicePopErrorScope(context().device, answer));
-    if (!refusal.refused) return made;
-    *why = refusal.why;
-    wgpuRenderPipelineRelease(made);
-    return nullptr;
+void create_beside(const WGPURenderPipelineDescriptor &d, Pipeline *p) {
+    WGPUCreateRenderPipelineAsyncCallbackInfo answer = WGPU_CREATE_RENDER_PIPELINE_ASYNC_CALLBACK_INFO_INIT;
+    answer.mode = WGPUCallbackMode_AllowSpontaneous;
+    answer.callback = pipeline_arrived;
+    answer.userdata1 = p;
+    p->waiting = true;
+    ++pending;
+    p->future = wgpuDeviceCreateRenderPipelineAsync(context().device, &d, answer);
 }
 
 const VkPipelineRenderingCreateInfo *rendering_of(const VkGraphicsPipelineCreateInfo &info) {
@@ -292,16 +289,22 @@ Pipeline *build(const VkGraphicsPipelineCreateInfo &info) {
         fragment.targets = targets.states.data();
         d.fragment = &fragment;
     }
-    std::string why;
-    p->pipeline = create_checked(d, &why);
+    create_beside(d, p);
     wgpuPipelineLayoutRelease(d.layout);
-    if (p->pipeline) return p;
-    report("a pipeline was refused", why);
-    delete p;
-    return nullptr;
+    return p;
 }
 
 } // namespace
+
+namespace daiweb {
+
+void finish_pipeline(Pipeline *p) {
+    if (p->waiting) wait(p->future);
+}
+
+uint32_t pipelines_pending() { return pending; }
+
+} // namespace daiweb
 
 VKAPI_ATTR VkResult VKAPI_CALL vkCreateShaderModule(VkDevice, const VkShaderModuleCreateInfo *info,
                                                     const VkAllocationCallbacks *, VkShaderModule *out) {
@@ -355,7 +358,8 @@ VKAPI_ATTR VkResult VKAPI_CALL vkCreateGraphicsPipelines(VkDevice, VkPipelineCac
 VKAPI_ATTR void VKAPI_CALL vkDestroyPipeline(VkDevice, VkPipeline pipeline, const VkAllocationCallbacks *) {
     Pipeline *p = object<Pipeline>(pipeline);
     if (!p) return;
-    wgpuRenderPipelineRelease(p->pipeline);
+    daiweb::finish_pipeline(p);        // its callback still writes into it
+    if (p->pipeline) wgpuRenderPipelineRelease(p->pipeline);
     delete p;
 }
 

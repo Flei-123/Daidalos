@@ -42,12 +42,31 @@ OBJS=""
 . tools/parallel.sh
 . tools/sources.sh
 # Everything a game or a render test reaches for goes into one archive; a program links only
-# what it uses. No sound yet. Scripts only where quickjs is there (QJS).
+# what it uses. Sound only where Aulos is (AULOS). Scripts only where quickjs is there (QJS).
 TALOS=${TALOS:-$PWD/../talos}
 # threads share memory, so every object needs -pthread, TALOS included
 CXX=em++ TAL_LIB_ONLY=1 TAL_OUT_SUFFIX=-wasm-mt TAL_EXTRA=-pthread bash "$TALOS/build.sh" release
-compile audio -DDAI_NO_AUDIO
-compile sim -DDAI_NO_AUDIO
+AULOS=${AULOS:-$PWD/../aulos}
+AUDIO_DEF=-DDAI_NO_AUDIO
+AUDIO_LINK=""
+if [ -f "$AULOS/include/aulos.h" ]; then
+    # Aulos plays through miniaudio, which on the web runs in an AudioWorklet
+    AUDIO_DEF="-I$AULOS/include"
+    AUDIO_LINK="-sAUDIO_WORKLET=1 -sWASM_WORKERS=1"
+    AUDIO_FLAGS="-O2 -pthread -msimd128 -DMA_ENABLE_AUDIO_WORKLETS -I$AULOS/include -I$AULOS/src -I$AULOS/extern"
+    J emcc $AUDIO_FLAGS -c "$AULOS/src/core/miniaudio_impl.c" -o "$OBJ_DIR/aulos_miniaudio.o"
+    OBJS="$OBJS $OBJ_DIR/aulos_miniaudio.o"
+    for f in $(find "$AULOS/src" -name '*.cpp' | sort); do
+        o="$OBJ_DIR/aulos_$(echo "${f#"$AULOS/src/"}" | tr / _ | sed 's/\.cpp$/.o/')"
+        # speech must come out the same to the last bit on every machine, as in Aulos' own build
+        J em++ -std=c++17 $AUDIO_FLAGS -ffp-contract=off -c "$f" -o "$o"
+        OBJS="$OBJS $o"
+    done
+else
+    echo "   no Aulos at $AULOS (set AULOS): the game stays silent"
+fi
+compile audio $AUDIO_DEF
+compile sim $AUDIO_DEF
 compile talos -I"$TALOS/TalC"
 for group in document particles material render window_web webgpu gputex media model_view hdr font ui daitex modelling \
              modelling_vendor human motion light light_bake zip nav json_write net editor; do
@@ -55,15 +74,15 @@ for group in document particles material render window_web webgpu gputex media m
 done
 QJS=${QJS:-$PWD/extern/quickjs}
 if [ -f "$QJS/quickjs.c" ]; then
-    compile game -DDAI_WITH_SCRIPT -DDAI_NO_AUDIO -I"$QJS"
-    compile script -DDAI_WITH_SCRIPT -DDAI_NO_AUDIO -I"$QJS" -ffp-contract=off
+    compile game -DDAI_WITH_SCRIPT $AUDIO_DEF -I"$QJS"
+    compile script -DDAI_WITH_SCRIPT $AUDIO_DEF -I"$QJS" -ffp-contract=off
     for c in quickjs libregexp libunicode dtoa; do
         J emcc -O2 -pthread -D_GNU_SOURCE -I"$QJS" -c "$QJS/$c.c" -o "$OBJ_DIR/qjs_$c.o"
         OBJS="$OBJS $OBJ_DIR/qjs_$c.o"
     done
 else
     echo "   no quickjs at $QJS (set QJS): games with scripts cannot be linked"
-    compile game -DDAI_NO_AUDIO
+    compile game $AUDIO_DEF
 fi
 J $CXX $FLAGS -Iinclude -c "$OUT/dai_shaders_embed.cpp" -o "$OBJ_DIR/shaders_embed.o"
 for program in "${programs[@]}"; do
@@ -79,7 +98,7 @@ LINK="$LINK -pthread -sDEFAULT_PTHREAD_STACK_SIZE=2MB -sPTHREAD_POOL_SIZE=naviga
 LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 -lidbfs.js"
 for program in "${programs[@]}"; do
     n=$(basename "$program" .cpp)
-    J em++ $LINK ${DAI_WEB_LINK_FLAGS:-} "$OBJ_DIR/program_$n.o" "$OBJ_DIR/shaders_embed.o" "$OUT/libengine.a" \
+    J em++ $LINK $AUDIO_LINK ${DAI_WEB_LINK_FLAGS:-} "$OBJ_DIR/program_$n.o" "$OBJ_DIR/shaders_embed.o" "$OUT/libengine.a" \
         "$TALOS/build-wasm-mt/libtalos.a" -o "$OUT/$n.js"
 done
 Jwait

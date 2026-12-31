@@ -19,6 +19,7 @@
 // export there is no project directory to open.
 
 #include "game.hpp"
+#include "runtime_script.hpp"
 #include "wav_file.hpp"
 
 #include <chrono>
@@ -70,6 +71,8 @@ struct Arguments {
     const char *audio_dump = nullptr;   // how a build server hears a game
     const char *save_dir = nullptr;
     int headless_frames = 0;
+    std::vector<KeyHold> holds;         // headless only
+    const char *trace = nullptr;        // the node whose path is logged
     bool help = false;
 };
 
@@ -82,6 +85,11 @@ Arguments parse_arguments(int argc, char **argv) {
         else if (a == "--shot") { args.shot = next; ++i; }
         else if (a == "--audio-dump") { args.audio_dump = next; ++i; }
         else if (a == "--save-dir") { args.save_dir = next; ++i; }
+        else if (a == "--trace") { args.trace = next; ++i; }
+        else if (a == "--press") {
+            if (!parse_hold(next, &args.holds)) log("--press wants <key>:<from>-<to>, got '%s'", next ? next : "");
+            ++i;
+        }
         else if (a == "--help" || a == "-h") args.help = true;
         else if (!args.source) args.source = argv[i];
     }
@@ -121,6 +129,8 @@ bool mount(const char *self, const char *source, std::string *project_dir) {
     return mounted_archive((dir + "/game.dpk").c_str());
 }
 
+constexpr int TRACE_EVERY = 30;     // frames
+
 void log_instances(int frame, float alpha, std::vector<dai_render_instance> *inst) {
     const uint32_t n = dai_scene_instances(daigame::scene(), inst->data(),
                                            (uint32_t)inst->size(), alpha);
@@ -151,7 +161,10 @@ void run_headless(const Arguments &args) {
     std::vector<float> mix;             // interleaved stereo
     std::vector<dai_render_instance> inst(4096);
     for (int f = 0; f < args.headless_frames; ++f) {
+        apply_holds(args.holds, f);
         const float alpha = daigame::advance(dt);
+        char line[128];
+        if (args.trace && f % TRACE_EVERY == 0 && trace_line(args.trace, f, line, sizeof(line))) log("%s", line);
         if (args.audio_dump) {
             const size_t at = mix.size();
             mix.resize(at + (size_t)mix_per_frame * 2, 0.0f);
@@ -249,12 +262,13 @@ void open_window() {
 // The still picture behind a menu would come a thousand times a second and heat the card for nothing.
 constexpr std::chrono::microseconds MENU_FRAME(1000000 / 120);
 
-void run_window(dai_window *win) {
+void run_window(dai_window *win, const char *trace) {
     dai_renderer *r = daigame::renderer();
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
     int profiled = 0;
     double worst = 0;
     bool escape_was_down = false, menu_was_open = false;
+    int frame = 0;
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
@@ -279,6 +293,8 @@ void run_window(dai_window *win) {
         daigame::render_frame(daigame::game_camera(), alpha, true);
         if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
+        char line[128];
+        if (trace && ++frame % TRACE_EVERY == 0 && trace_line(trace, frame, line, sizeof(line))) log("%s", line);
         if (daigame::shows_still()) std::this_thread::sleep_until(now + MENU_FRAME);
         if (profile)
             report_profile(&profiled, std::chrono::duration<double, std::milli>(
@@ -320,7 +336,7 @@ int run(const Arguments &args, const char *self) {
         daigame::attach_window(win);
     }
     daigame::begin_play();
-    if (win) run_window(win);
+    if (win) run_window(win, args.trace);
     else run_headless(args);
     // The window goes first: stop() destroys the renderer it presents from.
     if (win) { daigame::attach_window(nullptr); dai_window_close(win); }
@@ -343,7 +359,7 @@ int main(int argc, char **argv) {
     int code = 0;
     if (args.help)
         log("usage: %s [project-dir | archive.dpk] [--headless <frames>] [--shot <file.ppm>] "
-            "[--audio-dump <file.wav>] [--save-dir <dir>]", argv[0]);
+            "[--audio-dump <file.wav>] [--save-dir <dir>] [--press <key>:<from>-<to>] [--trace <node>]", argv[0]);
     else
         code = run(args, self);
     dai_vfs_unmount_all();

@@ -27,6 +27,11 @@ struct dai_warm {
     std::vector<std::thread> workers;
 };
 
+#ifdef __EMSCRIPTEN__
+#include "webgpu/pipelines_web.hpp"
+#include <emscripten.h>
+#endif
+
 namespace {
 
 const uint32_t MOST_WORKERS = 16;   // drivers stop gaining long before
@@ -108,9 +113,19 @@ extern "C" void dai_render_warm_begin(dai_renderer *r) {
 
 extern "C" int dai_render_warm_poll(dai_renderer *r, uint32_t *done, uint32_t *total) {
     dai_warm *warm = r ? r->warm : nullptr;
+#ifdef __EMSCRIPTEN__
+    // all at once: the browser compiles them side by side and answers later
+    if (warm) work(r, warm);
+    const uint32_t pending = daiweb::pipelines_pending();
+    if (pending) emscripten_sleep(4);       // answers only arrive while the page has the thread
+#else
     // one a call, so the loading picture keeps moving
     if (warm && warm->workers.empty()) build_next(r, warm);
-    const uint32_t all = warm ? (uint32_t)warm->jobs.size() : 0, built = warm ? warm->done.load() : 0;
+    const uint32_t pending = 0;
+#endif
+    const uint32_t all = warm ? (uint32_t)warm->jobs.size() : 0;
+    uint32_t built = warm ? warm->done.load() : 0;
+    built -= std::min(built, pending);
     if (done) *done = built;
     if (total) *total = all;
     if (built < all || (r && !vk_particles_take_expected(r))) return 0;
