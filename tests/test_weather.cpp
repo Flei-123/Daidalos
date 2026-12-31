@@ -5,7 +5,8 @@
 //   [1] wet stone is darker and shows a glint of the lamp; dry weather is no change
 //   [2] below a roof it stays dry, and it follows the roof when that moves
 //   [3] rain falls: streaks that move with the clock and are the same at the same
-//       second; none below a roof; a lamp lights them
+//       second; none below a roof; a lamp lights them, but neither one in the hand
+//       nor lightning makes them glare
 //   [4] puddles lie on level ground, not on a wall
 //   [5] rain adds light and takes none, in the light of a film too
 
@@ -157,6 +158,38 @@ void test_rain(dai_renderer *r, dai_material stone) {
     CHECK(different(covered, draw(r, roof)) == 0, "it rains through the roof");
 }
 
+// Share of the picture to which the rain adds so much light that it hides what is behind it.
+float glare(const Picture &clear, const Picture &rain) {
+    const int GLARING = 64;     // of 255
+    int n = 0;
+    for (size_t i = 0; i < rain.size(); i += 4) n += rain[i] - clear[i] > GLARING;
+    return (float)n / (float)(WIDTH * HEIGHT);
+}
+
+void test_glare(dai_renderer *r) {
+    std::printf("[3] rain does not blind\n");
+    const float MOST = 0.004f;
+    dai_render_camera(r, { 0, 1.7f, 0 }, { 0, 1.7f, -5 }, { 0, 1, 0 }, 60, 0.1f, 50);
+    dai_render_ambient(r, { 1, 1, 1 }, { 1, 1, 1 }, 0.02f);
+    dai_render_exposure(r, 1.75f);
+    const dai_light in_hand = dai_light_spot({ 0.2f, 1.5f, -0.6f }, { 0, -0.05f, -1 }, { 1, 1, 1 }, 20, 22, 20, 40);
+    for (const bool lightning : { false, true }) {
+        dai_render_lights(r, &in_hand, lightning ? 0 : 1);
+        dai_render_sun(r, { 0.5f, 0.6f, 0.5f }, { 1, 1, 1 }, lightning ? 1.6f : 0.0f);
+        weather(r, 0, 0);
+        const Picture clear = draw(r, {});
+        weather(r, 0, 1, 2.0f);
+        const Picture rain = draw(r, {});
+        CHECK(glare(clear, rain) <= MOST, "%s: %.4f of the picture glares", lightning ? "lightning" : "lamp", glare(clear, rain));
+        CHECK(different(clear, rain) > 60, "%s: it hardly rains", lightning ? "lightning" : "lamp");
+    }
+    dai_render_lights(r, nullptr, 0);
+    dai_render_sun(r, { 0, 1, 0 }, { 1, 1, 1 }, 0);
+    dai_render_ambient(r, { 1, 1, 1 }, { 1, 1, 1 }, 0.5f);
+    dai_render_exposure(r, 1);
+    weather(r, 0);
+}
+
 void test_puddles(dai_renderer *r, dai_material stone) {
     std::printf("[4] puddles\n");
     weather(r, 1);
@@ -194,6 +227,7 @@ int main() {
     test_ground(r, stone);
     test_roof(r, stone);
     test_rain(r, stone);
+    test_glare(r);
     test_puddles(r, stone);
     dai_render_destroy(r);
     test_streaks_are_light();

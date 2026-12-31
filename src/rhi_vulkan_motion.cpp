@@ -14,7 +14,7 @@ const float LONGEST_WAY = 1.5f;         // in tiles: half of it, and the quarter
                                         // farther than the next one
 const float CUT = 1.0f;                 // metres of the smear: the camera has jumped, not moved
 const float LONGEST_FRAME = 0.1f;       // seconds: a game that has halted does not draw its sparks across the picture
-const float STREAK = 0.045f;            // seconds: EXPOSED in shaders/rain.vert
+const float STREAK = 0.022f;            // seconds: EXPOSED in shaders/rain.vert
 
 // The vertex, where the thing is, and where it was.
 struct MovingLayout {

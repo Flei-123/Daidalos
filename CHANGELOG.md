@@ -8,6 +8,8 @@ notes (`tools/release/package.py`).
 - CAD: exact parts in millimetres from dimensioned sketches (extrude, revolve, sweep, holes, chamfers,
   fillets, booleans), by recipe or `kit.cad` script; STEP, STL, volume and mass (`cad.build`,
   `cad.render`, `docs/CAD.md`).
+- Rain: many fine drops instead of few long lines, just as heavy; a torch in the hand or lightning no
+  longer makes them glare, and they show by moonlight too.
 - No more crash when a scene with decals is left for one without any.
 
 - Web export: a first visit loads in about two thirds of the time. Source pictures no longer travel
