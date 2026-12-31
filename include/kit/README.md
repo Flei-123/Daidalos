@@ -10,7 +10,7 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - `vehicle.inl`: driving a vehicle, its marks and sounds (docs/SCRIPTING.md, Vehicles). Test: `tests/agent_vehicle.py`.
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).
 - `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
-- `tentacle.inl`: long joint chains that reach and wrap (docs/FIGURES.md). Test: `tests/agent_tentacle.py`.
+- `tentacle.inl`: long joint chains that reach and wrap, chains on a spline (docs/FIGURES.md). Test: `tests/agent_tentacle.py`.
 - `cruise.inl`: large bodies that swim or fly along points (docs/FIGURES.md).
 - Each `kit.<name>` is defined once (`tools/check_kit_names.py`, run by build.sh).
 - `power.inl`, `flashlight.inl`, `eyes.inl`: power grid, hand torch, adapting eyes (docs/POWER.md).

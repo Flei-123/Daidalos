@@ -1,4 +1,5 @@
 // What each behaviour would like the chain to look like. One row in SHAPES per Want.
+#include "spline.hpp"
 #include "tentacle.hpp"
 
 namespace daifigure {
@@ -17,18 +18,6 @@ struct Input {
 
 dai_vec3 turned(dai_vec3 v, dai_vec3 axis, float angle) {
     return daimath::rotate(axis_angle(axis, angle), v);
-}
-
-// Walks a dense curve in steps of the segment lengths; past its end it goes straight on.
-void follow(const std::vector<dai_vec3> &curve, const ChainShape &shape, Directions *out) {
-    size_t next = 1;
-    dai_vec3 at = curve.front(), last = unit(sub(curve[1], curve[0]));
-    for (size_t i = 0; i < shape.length.size(); ++i) {
-        while (next < curve.size() && length(sub(curve[next], at)) < shape.length[i]) ++next;
-        if (next < curve.size()) last = unit(sub(curve[next], at), last);
-        at = add(at, scaled(last, shape.length[i]));
-        (*out)[i] = last;
-    }
 }
 
 void idle(const Input &in, Directions *out) {
@@ -92,7 +81,7 @@ void reach(const Input &in, Directions *out) {
             curve[k] = add(curve[k], scaled(in.state.bulge, middle * std::sin(PI * k / SAMPLES)));
         (length_of(curve) > in.total ? high : low) = middle;
     }
-    follow(curve, in.shape, out);
+    lie_along(curve, in.shape.length, out);
 }
 
 // Out of the root, onto a tangent of the post, then round it in a helix.
@@ -118,11 +107,15 @@ void wrap(const Input &in, Directions *out) {
            entry, &curve);
     const float step = 0.6f * in.total / (SAMPLES * std::sqrt(ring * ring + pitch * pitch / (4 * PI * PI)));
     for (int k = 1; k <= 2 * SAMPLES; ++k) curve.push_back(on_helix(step * k));
-    follow(curve, in.shape, out);
+    lie_along(curve, in.shape.length, out);
+}
+
+void path(const Input &in, Directions *out) {
+    lie_along(spline_through(in.base.position, in.base.along, in.state.path), in.shape.length, out);
 }
 
 using Shape = void (*)(const Input &, Directions *);
-const Shape SHAPES[WANT_COUNT] = { idle, reach, wrap, retract };
+const Shape SHAPES[WANT_COUNT] = { idle, reach, wrap, retract, path };
 
 }  // namespace
 

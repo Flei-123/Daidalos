@@ -2,6 +2,7 @@
 // skin they touch, and clips made of poses that repeat. Links only
 // libdaidalos_model.a.
 
+#include "figure/spline.hpp"
 #include "modelling/asset.hpp"
 #include "modelling/shapes.hpp"
 #include "modelling/skin.hpp"
@@ -219,6 +220,68 @@ void test_a_scaled_model_keeps_its_proportions() {
     CHECK(a && b && std::fabs(2 * (a->values[1] + 0.5) - b->values[1]) < 1e-5, "the first joint falls back in motion");
 }
 
+const char *kTail = R"({"skeleton":[{"name":"hip","pos":[0,1,0]},
+    {"chain":"tail","parent":"hip","pos":[0,1,-0.2],"to":[0,1,-1.2],"joints":11}],
+    "materials":{"m":{"gradient":[[1,1,1]]}},"parts":[{"name":"a","material":"m","shape":{"type":"loft","path":["tail*"],"radius":0.05}}],
+    "clips":[{"name":"swing","duration":2,"tracks":[)";
+
+/* Where the chain's joints are at a key, by the rotations of the tracks alone. */
+std::vector<dai_vec3> tail_at(const Model &m, size_t key) {
+    dai_quat q{ 0, 0, 0, 1 };
+    std::vector<dai_vec3> out{ { 0, 1, -0.2f } };
+    for (int i = 0; i < 10; ++i) {
+        const Track *t = track_of(m, m.clips[0], ("tail" + std::to_string(i)).c_str());
+        if (!t) return {};
+        const float *v = &t->values[key * 4];
+        q = daimath::qmul(q, { v[0], v[1], v[2], v[3] });
+        out.push_back(daifigure::add(out.back(), daimath::rotate(q, { 0, 0, -0.1f })));
+    }
+    return out;
+}
+
+void test_a_chain_moves_along_a_curve() {
+    daijson::Document doc;
+    Model m;
+    std::string err;
+    if (!parse(doc, std::string(kTail) + R"({"spline":"tail","cycle":[
+        [0,[0,1,-0.7],[0.5,1.2,-0.9]],[0.5,[0,1,-0.7],[-0.5,1.2,-0.9]]]}]}]})")) return;
+    CHECK(build_model(*doc.root(), "", m, &err), "%s", err.c_str());
+    if (m.clips.empty()) return;
+    const Track *first = track_of(m, m.clips[0], "tail0");
+    CHECK(first && first->times.size() == 49 && !track_of(m, m.clips[0], "tail10"), "wrong tracks");
+    if (!first) return;
+    const std::vector<dai_vec3> start = tail_at(m, 0), half = tail_at(m, 24), end = tail_at(m, 48);
+    const auto curve = daifigure::spline_through({ 0, 1, -0.2f }, { 0, 0, -1 }, { { 0, 1, -0.7f }, { 0.5f, 1.2f, -0.9f } });
+    double off = 0;
+    for (const dai_vec3 &p : start) {
+        double nearest = 1e9;
+        for (const dai_vec3 &c : curve) nearest = std::min(nearest, double(daifigure::length(daifigure::sub(p, c))));
+        off = std::max(off, nearest);
+    }
+    CHECK(off < 0.02, "a joint is %.3f m off the curve", off);
+    CHECK(half.back().x < -0.3f && std::fabs(half.back().x + start.back().x) < 1e-3f, "it does not swing over: %.3f", half.back().x);
+    CHECK(daifigure::length(daifigure::sub(start.back(), end.back())) < 1e-4f, "the cycle does not close");
+}
+
+void test_a_broken_spline_is_refused() {
+    const char *tracks[] = {
+        R"({"spline":"tail"})",
+        R"({"spline":"nobody","keys":[[0,[0,1,-1]]]})",
+        R"({"spline":"tail","keys":[[0,[0,1,-1]],[1,[0,1,-1],[0,1,-2]]]})",
+        R"({"spline":"tail","keys":[[1,[0,1,-1]],[0.5,[0,1,-1]]]})",
+        R"({"spline":"tail","keys":[[3,[0,1,-1]]]})",
+        R"({"spline":"tail","cycle":[[1,[0,1,-1]]]})",
+        R"({"spline":"tail","keys":[[0,"tail3"]]})",
+    };
+    for (const char *track : tracks) {
+        daijson::Document doc;
+        Model m;
+        std::string err;
+        if (!parse(doc, std::string(kTail) + track + "]}]}")) return;
+        CHECK(!build_model(*doc.root(), "", m, &err) && !err.empty(), "accepted %s", track);
+    }
+}
+
 void test_broken_motion_is_refused() {
     const char *clips[] = {
         R"({"name":"c","tracks":[{"joint":"arm_l","cycle":[[0,1,0,0]]}]})",
@@ -251,6 +314,8 @@ int main() {
     test_a_joint_moves_once();
     test_a_right_track_stays_on_its_side();
     test_a_scaled_model_keeps_its_proportions();
+    test_a_chain_moves_along_a_curve();
+    test_a_broken_spline_is_refused();
     test_broken_motion_is_refused();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

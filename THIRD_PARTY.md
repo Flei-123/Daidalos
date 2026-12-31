@@ -38,6 +38,8 @@ licences:
 | Library | Used for | Licence |
 |---|---|---|
 | Vulkan headers / loader | renderer (`thirdparty/win/vulkan-1.def`) | Apache-2.0 (headers), MIT-style loader |
+| QuickJS-ng (`extern/quickjs`) | runs the scripts of a game | MIT, (c) Fabrice Bellard, Charlie Gordon and others |
+| Aulos | sound (`src/dai_audio*.cpp`); brings miniaudio for the sound device (public domain or MIT-0) and part of the CMU Pronouncing Dictionary (BSD 2-clause) | MPL-2.0, same author |
 | Talos | the physics engine (`src/physics_talos.cpp`) | MPL-2.0, same author |
 
 The Daidalos source itself is GPL-3.0-or-later with the attribution term of

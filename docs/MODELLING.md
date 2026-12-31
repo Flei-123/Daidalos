@@ -245,6 +245,12 @@ waves repeat. Tracks on `*_l` joints are mirrored to `*_r`; with
 `"twin_phase": 0.5` the twin runs half a clip ahead, which makes steps of a
 swing.
 
+A whole chain moves by a curve: `{ "spline": "tail", "cycle": [[u, [x,y,z], [x,y,z], ...], ...] }`,
+or `keys` with seconds. Each pose lists the same number of control points, in the metres of the
+recipe with the figure at rest; the curve starts at the chain's first joint, the joints
+`tail0`, `tail1`, ... lie on it, and the chain's parent carries it along. No mirrored twin.
+In a running game: `kit.spline` (FIGURES.md).
+
 ## Output
 Parts with layered materials share one atlas (one draw call), each gradient
 material is one more. LODs are in the

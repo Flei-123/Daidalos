@@ -68,10 +68,11 @@ without Blender (MODELLING.md, `examples/models/tentacle.json`).
 kit.tentacle(self, {});                                  // idles, waves run outwards
 kit.tentacle(self, { target: scene.find("Orb") });       // the tip follows a node or point
 kit.tentacle(self, { wrap: scene.find("Post") });        // round a node, or {at, radius, pitch}
+kit.tentacle(self, { path: [a, b, [1, 2, 0]] });         // along a curve through nodes or points
 kit.tentacle(self, { retract: true });                   // curls up
 ```
 
-Order of precedence: `retract`, `wrap`, `target`, idle. A change travels from
+Order of precedence: `retract`, `wrap`, `path`, `target`, idle. A change travels from
 root to tip in 0.7 s; a coil opens before it lets go. Other options: `chain`,
 `sway` (idle strength), `speed` (m/s), `radius` `[root, tip]` in m (default: the
 model's), `bend` (degrees per joint, default by joint count), `through` (nodes it
@@ -90,6 +91,20 @@ based), then made exact from root to tip. FABRIK and CCD alone solve for the tip
 but give no say over the shape in between and flip between solutions; a spline IK
 alone knows nothing of walls; a pure rope cannot be aimed. Wanted curve plus
 position based pass has all three, and is deterministic.
+
+## Spline rig: `kit.spline(node, points, {chain})`
+
+Lays a chain of joints (`chain`: the prefix of their names, default `arm`) on a smooth curve
+that starts at its first joint and runs through `points`, nodes or `[x, y, z]`:
+
+```js
+kit.spline(self, [scene.find("Handle1"), scene.find("Handle2"), [2, 1, 0]], { chain: "tail" });
+```
+
+Call it every frame and move the handles. The chain is on the curve in the same tick, without
+easing, bend limit or collision; `kit.tentacle` with `path` is the living version with all three.
+Joints keep their lengths: a chain longer than the curve goes straight on past the last point, a
+shorter one ends on the way. The same curve as a clip in a recipe: a `spline` track (MODELLING.md, Clips).
 
 ## Close combat
 

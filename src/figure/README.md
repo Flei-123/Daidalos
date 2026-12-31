@@ -14,7 +14,8 @@ Called by `src/game/figure/` (`kit.figure`, docs/FIGURES.md). Test:
 
 Long chains: `tentacle.*` (the step and its wave), `tentacle_shapes.cpp` (what
 each behaviour wants, one row per `Want`), `tentacle_solve.cpp` (lengths, bends,
-shapes), `solids.*` (ball against primitive). Called by
+shapes), `solids.*` (ball against primitive), `spline.hpp` (a curve through
+control points and a chain lying on it; `src/modelling/spline_clip.cpp` uses it too). Called by
 `src/game/figure/tentacle_calls.cpp`. Test: `tests/test_tentacle.cpp`.
 
 Secondary motion: `spring` (chains and body capsules), `inertial` (clip switches),

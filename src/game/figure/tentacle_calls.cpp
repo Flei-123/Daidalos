@@ -69,13 +69,17 @@ daifigure::Order read_order(Reader &r) {
 }
 
 // text: the joint prefix. values: node, dt, want, target, post centre, post radius, pitch,
-// wrapped node, sway, speed, root radius, tip radius, bend, count (-1: all), nodes passed through.
+// wrapped node, sway, speed, root radius, tip radius, bend, exact, number of path points,
+// x y z of each, count (-1: all), nodes passed through.
 double update(const CallArgs &a) {
     Reader r{ a };
     const dai_node node = (dai_node)(uint32_t)r.next();
     const float dt = r.next();
-    const daifigure::Order order = read_order(r);
+    daifigure::Order order = read_order(r);
     const float root_radius = r.next(), tip_radius = r.next(), bend = r.next();
+    order.exact = r.next() != 0;
+    order.path.resize((size_t)std::max(0.0f, r.next()));
+    for (dai_vec3 &p : order.path) p = r.vec3();
     const float passed = r.next();
     std::vector<dai_node> through((size_t)std::max(0.0f, passed));
     for (dai_node &other : through) other = (dai_node)(uint32_t)r.next();

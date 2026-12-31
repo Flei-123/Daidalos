@@ -11,8 +11,8 @@
 
 namespace daifigure {
 
-enum class Want { idle = 0, reach, wrap, retract };
-const int WANT_COUNT = 4;
+enum class Want { idle = 0, reach, wrap, retract, path };
+const int WANT_COUNT = 5;
 
 struct ChainShape {
     std::vector<float> length;      // m, one per segment
@@ -33,6 +33,8 @@ struct Order {
     Want want = Want::idle;
     dai_vec3 target{ 0, 0, 0 };     // Want::reach
     Post post;                      // Want::wrap
+    std::vector<dai_vec3> path;     // Want::path: control points of a curve that starts at the root
+    bool exact = false;             // Want::path: on the curve at once, a rig instead of something alive
     float sway = 1;                 // strength of the idle wave
     float speed = 2.5f;             // m/s no point outruns
 };
@@ -50,6 +52,7 @@ struct TentacleState {
     dai_vec3 target{ 0, 0, 0 };     // eased towards the order's
     dai_vec3 bulge{ 1, 0, 0 };      // where a slack reach bows; kept so it never flips
     Post post;                      // of the last wrap, still needed while letting go
+    std::vector<dai_vec3> path;     // of the last path order, likewise
     float turning = 1;              // which way round the post, fixed when the wrap starts
     float loose = 0;                // 0 gripping .. 1 opened before letting go
     Want want = Want::idle;

@@ -52,6 +52,7 @@ void heed(const Base &base, const Order &order, float dt, TentacleState *s) {
     }
     if (next != s->want) start(next, base, order, s);
     s->want = next;
+    if (next == Want::path) s->path = order.path;
     if (next == Want::wrap && order.want == Want::wrap) {
         s->loose = std::max(0.f, s->loose - dt / CLOSE_SECONDS);
         s->post = order.post;
@@ -106,6 +107,17 @@ void advance(const ChainShape &shape, const Base &base, const Order &order, cons
     tentacle_solve(shape, base, obstacles, old, TURN_RATE * order.speed * dt / total, 2 * most, &s->point);
 }
 
+// No wave, no easing, no obstacles: every joint on the curve now.
+void place(const ChainShape &shape, const Base &base, const Order &order, float dt, TentacleState *s) {
+    s->time += dt;
+    s->want = Want::path;
+    s->path = order.path;
+    for (size_t i = 0; i < s->weight.size(); ++i) s->weight[i] = i % WANT_COUNT == (size_t)Want::path ? 1.f : 0.f;
+    Directions dirs;
+    wanted_directions(Want::path, shape, base, order, *s, &dirs);
+    for (size_t i = 0; i < dirs.size(); ++i) s->point[i + 1] = add(s->point[i], scaled(dirs[i], shape.length[i]));
+}
+
 }  // namespace
 
 void tentacle_step(const ChainShape &shape, const Base &base, const Order &order, const Obstacles &obstacles,
@@ -117,6 +129,7 @@ void tentacle_step(const ChainShape &shape, const Base &base, const Order &order
     for (dai_vec3 &p : state->point) p = add(p, carried);
     state->target = add(state->target, carried);
     state->base = base.position;
+    if (order.want == Want::path && order.exact) return place(shape, base, order, dt, state);
     advance(shape, base, order, obstacles, dt, state);
 }
 

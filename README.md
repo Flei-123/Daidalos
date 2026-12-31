@@ -77,7 +77,9 @@ or a bridge into someone else's engine means writing one `rhi_*.cpp`.
 
 ### Dependencies, in full
 
-Talos (physics) and Aulos (audio) are used. Vulkan is an API, not a library
+Talos (physics) and Aulos (audio, with miniaudio for the sound device) are by the same author.
+From others: QuickJS-ng runs the scripts, meshoptimizer thins out meshes, xatlas unwraps UVs,
+Clay lays out the UI ([THIRD_PARTY.md](THIRD_PARTY.md)). Vulkan is an API, not a library
 that does work for us. Everything else - matrix maths, mesh generation, OBJ,
 PNG **encode and decode**, DEFLATE, JSON, glTF, base64, the whole renderer - is
 written here. No stb, no zlib, no libpng, no GLM, no tinygltf, no VMA.

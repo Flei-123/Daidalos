@@ -36,7 +36,7 @@ Pipeline: `recipe.cpp` -> `part.cpp` (shapes, placement, budgets) ->
 | `weathering`, `weathering/*.inc` | ready made layers of rust, wet and oil |
 | `ramp`, `cutout` | the two unbaked materials: colour ramps, pictures with holes |
 | `bake`, `unwrap` | normal/AO baking, UV atlas |
-| `skin`, `clips` | weights and animation |
+| `skin`, `clips`, `spline_clip` | weights and animation; a chain moved by a curve |
 | `simplify`, `check` | triangle budgets, mesh report |
 | `levels` | the coarser version of any surface; imported models use it too |
 | `thin_out` | coarser levels of foliage: fewer, larger pieces |

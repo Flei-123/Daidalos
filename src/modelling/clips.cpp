@@ -1,6 +1,7 @@
 #include "clips.hpp"
 
 #include "curve.hpp"
+#include "spline_clip.hpp"
 #include "../motion/model_clip.hpp"
 
 #include <algorithm>
@@ -194,6 +195,10 @@ bool read_clip(const Json &j, const Skeleton &sk, double floor, Clip &clip, std:
         const Json &spec = *tracks->at(i);
         if (spec.get("face")) {
             if (!read_face_track(spec, clip, err)) return false;
+            continue;
+        }
+        if (spec.get("spline")) {
+            if (!add_spline_tracks(spec, sk, clip, err)) return false;
             continue;
         }
         for (const Json *poses : { spec.get("cycle"), poses_of(spec.get("move"), "cycle") })

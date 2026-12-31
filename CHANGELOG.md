@@ -5,6 +5,9 @@ notes (`tools/release/package.py`).
 
 ## Unreleased
 
+- Spline rig: `kit.spline` lays a tail, neck or cable on a curve through nodes or points, `kit.tentacle`
+  follows one with `path`, and a recipe animates a chain with a `spline` track (`docs/FIGURES.md`).
+- Script calls no longer drop every number after the 32nd.
 - Vehicles: `kit.drive` drives one from keys or pad, with tyre marks, engine and skid sound; antilock
   brakes and traction control wheel by wheel, tyre grip as a setting, slip and load of every wheel for
   scripts, smoke and dust from sliding tyres, snow and sand as surfaces (`docs/SCRIPTING.md`, Vehicles).

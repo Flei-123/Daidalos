@@ -1,8 +1,9 @@
 // A long chain without an engine: lengths, bends, jumps and obstacles through idle,
-// reach, wrap, letting go and retract, and the cost of a tick.
+// reach, wrap, letting go, retract and a given curve, and the cost of a tick.
 //
 //   ./build/test_tentacle
 
+#include "figure/spline.hpp"
 #include "figure/tentacle.hpp"
 
 #include "daidalos.h"
@@ -148,6 +149,58 @@ void long_and_short() {
     }
 }
 
+float off_curve(const std::vector<dai_vec3> &curve, dai_vec3 p) {
+    float nearest = 1e9f;
+    for (size_t i = 1; i < curve.size(); ++i) {
+        const dai_vec3 way = sub(curve[i], curve[i - 1]);
+        const float t = std::max(0.f, std::min(1.f, dot(sub(p, curve[i - 1]), way) / dot(way, way)));
+        nearest = std::min(nearest, length(sub(p, add(curve[i - 1], scaled(way, t)))));
+    }
+    return nearest;
+}
+
+// An S through three uneven points, longer than the arm.
+const std::vector<dai_vec3> HANDLES = { { 0.1f, 1.0f, 0.1f }, { -0.5f, 1.5f, 0.4f }, { 0.3f, 2.3f, 0.9f }, { 0.9f, 2.4f, 1.6f } };
+
+void along_a_curve() {
+    const ChainShape s = arm();
+    const Base base{ { 0, 0.5f, 0 }, { 0, 1, 0 }, { 1, 0, 0 } };
+    const std::vector<dai_vec3> curve = spline_through(base.position, base.along, HANDLES);
+    for (const dai_vec3 &handle : HANDLES) CHECK(off_curve(curve, handle) < 1e-4f, "the curve meets its handles");
+    Order order;
+    order.want = Want::path;
+    order.path = HANDLES;
+
+    order.exact = true;
+    TentacleState rig;
+    tentacle_step(s, base, order, Obstacles(), DT, &rig);
+    float off = 0, stretch = 0;
+    for (size_t i = 1; i < rig.point.size(); ++i) {
+        off = std::max(off, off_curve(curve, rig.point[i]));
+        stretch = std::max(stretch, std::fabs(length(sub(rig.point[i], rig.point[i - 1])) - s.length[i - 1]));
+    }
+    std::printf("  rig: %.2f mm off its curve after one tick\n", off * 1000);
+    CHECK(off < 1e-3f, "a rig lies on its curve at once");
+    CHECK(stretch < 1e-5f, "a rig keeps its lengths");
+
+    order.exact = false;
+    TentacleState alive;
+    const Obstacles open;
+    check("path", run(s, open, order, &alive, 4));
+    off = 0;
+    for (const dai_vec3 &p : alive.point) off = std::max(off, off_curve(curve, p));
+    std::printf("  alive: %.1f cm off its curve\n", off * 100);
+    CHECK(off < 0.06f, "a living chain settles on the curve");
+    order = Order();
+    check("path left", run(s, open, order, &alive, 2));
+
+    order.want = Want::path;                    // no handles, or all in one place: straight on, no NaN
+    order.exact = true;
+    order.path = { base.position, base.position };
+    tentacle_step(s, base, order, open, DT, &rig);
+    CHECK(length(sub(rig.point.back(), { 0, 2.9f, 0 })) < 1e-3f, "handles without a direction leave it straight");
+}
+
 void same_run_same_shape() {
     TentacleState a, b;
     Order order;
@@ -184,6 +237,7 @@ void cost() {
 int main() {
     behaviours();
     long_and_short();
+    along_a_curve();
     same_run_same_shape();
     cost();
     std::printf("test_tentacle: %d passed, %d failed\n", g_pass, g_fail);

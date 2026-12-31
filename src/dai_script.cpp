@@ -473,23 +473,21 @@ namespace {
 
 // The arguments of __game and __game_list: name, text, numbers.
 struct GameArgs {
-    static const int MAX_VALUES = 32;
     std::string name, text;
-    double values[MAX_VALUES] = {};
-    int count = 0;
+    std::vector<double> values;
     GameArgs(JSContext *ctx, int argc, JSValueConst *argv) {
         name = str(ctx, argv[0]);
         if (argc > 1 && !JS_IsUndefined(argv[1])) text = str(ctx, argv[1]);
-        count = argc > 2 ? (argc - 2 < MAX_VALUES ? argc - 2 : MAX_VALUES) : 0;
-        for (int i = 0; i < count; ++i) values[i] = num(ctx, argv[i + 2]);
+        for (int i = 2; i < argc; ++i) values.push_back(num(ctx, argv[i]));
     }
+    int count() const { return (int)values.size(); }
 };
 
 JSValue js_game(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
     const dai_script *s = self_of(ctx);
     if (!s->game.call || argc < 1) return JS_NewFloat64(ctx, 0);
     const GameArgs a(ctx, argc, argv);
-    return JS_NewFloat64(ctx, s->game.call(a.name.c_str(), a.text.c_str(), a.values, a.count, s->game.user));
+    return JS_NewFloat64(ctx, s->game.call(a.name.c_str(), a.text.c_str(), a.values.data(), a.count(), s->game.user));
 }
 
 JSValue js_game_list(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv) {
@@ -497,7 +495,7 @@ JSValue js_game_list(JSContext *ctx, JSValueConst, int argc, JSValueConst *argv)
     if (!s->game.list || argc < 1) return JS_NULL;
     const GameArgs a(ctx, argc, argv);
     int size = 0;
-    const double *answer = s->game.list(a.name.c_str(), a.text.c_str(), a.values, a.count, &size, s->game.user);
+    const double *answer = s->game.list(a.name.c_str(), a.text.c_str(), a.values.data(), a.count(), &size, s->game.user);
     if (size <= 0) return JS_NULL;
     JSValue array = JS_NewArray(ctx);
     for (int i = 0; i < size; ++i) JS_SetPropertyUint32(ctx, array, (uint32_t)i, JS_NewFloat64(ctx, answer[i]));
