@@ -12,6 +12,11 @@ from sampled feet, `foot_lock.*` keeps a planted foot where it came down. Test:
 Called by `src/game/figure/` (`kit.figure`, docs/FIGURES.md). Test:
 `tests/test_figure.cpp`.
 
+Long chains: `tentacle.*` (the step and its wave), `tentacle_shapes.cpp` (what
+each behaviour wants, one row per `Want`), `tentacle_solve.cpp` (lengths, bends,
+shapes), `solids.*` (ball against primitive). Called by
+`src/game/figure/tentacle_calls.cpp`. Test: `tests/test_tentacle.cpp`.
+
 Secondary motion: `spring` (chains and body capsules), `inertial` (clip switches),
 `lean` (weight and blows). Called by `src/game/game_secondary.cpp` and
 `src/game/pose_mix.cpp`. Test: `tests/test_secondary.cpp`, `tests/agent_secondary.py`.

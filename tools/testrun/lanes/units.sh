@@ -20,6 +20,7 @@ test_gamepad
 test_float
 test_figure
 test_secondary
+test_tentacle
 test_power
 test_net
 test_editor
@@ -30,6 +31,7 @@ test_play
 test_cam
 test_talos
 test_surfaces
+test_solids
 test_vehicle
 test_font
 test_uikit

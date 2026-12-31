@@ -32,6 +32,7 @@ CallTable shell_calls();        // game.pause and what a menu needs, game_shell.
 CallTable query_calls();        // physics.*, game_script_query.cpp
 CallTable nav_calls();          // nav.*, game_nav.cpp
 CallTable figure_calls();       // kit.figure, figure/figure_calls.cpp
+CallTable tentacle_calls();     // kit.tentacle, figure/tentacle_calls.cpp
 CallTable way_calls();          // ways of figures, figure/way_calls.cpp
 CallTable pad_calls();          // input.pad(), game_pad_calls.cpp
 CallTable decal_calls();        // kit.decal, decals/decal_calls.cpp

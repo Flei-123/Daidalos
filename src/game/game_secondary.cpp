@@ -32,7 +32,7 @@ void step_node(dai_node node, const ScenePose &shown, float dt) {
 
 }  // namespace
 
-// The state outlives clear_poses(): a film clears and sets the poses before every tick.
+// The state outlives clear_pose(): a film clears and sets its poses before every tick.
 void update_secondary(double dt) {
     State &g = state();
     for (auto it = g.secondary.begin(); it != g.secondary.end();)

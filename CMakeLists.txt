@@ -115,6 +115,10 @@ dai_test(test_figure   tests/test_figure.cpp src/figure/rig.cpp src/figure/gait.
 target_include_directories(test_figure PRIVATE src)
 dai_test(test_secondary tests/test_secondary.cpp src/figure/rig.cpp src/figure/spring.cpp src/figure/inertial.cpp src/figure/lean.cpp)
 target_include_directories(test_secondary PRIVATE src)
+dai_test(test_tentacle tests/test_tentacle.cpp src/figure/tentacle.cpp src/figure/tentacle_shapes.cpp
+                       src/figure/tentacle_solve.cpp src/figure/solids.cpp)
+target_include_directories(test_tentacle PRIVATE src)
+dai_test(test_solids   tests/test_solids.cpp)
 dai_test(test_editor   tests/test_editor.cpp)
 dai_test(test_editor_live tests/test_editor_live.cpp)
 dai_test(test_doc      tests/test_doc.cpp)

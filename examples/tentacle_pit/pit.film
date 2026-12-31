@@ -1,0 +1,19 @@
+# The show of the middle arm (scripts/show.js) with its neighbours.
+size 1280x720
+fps 30
+scene scenes/pit.daidalos
+
+shot reach 0 7
+  cam.eye 0.4,2.3,4.8 -0.6,2.0,4.3
+  cam.target 0.0,1.1,0
+  cam.lens 32
+
+shot wrap - +9 warmup=7
+  cam.eye 2.6,2.6,3.6 3.4,2.2,2.4
+  cam.target 0.7,1.0,0
+  cam.lens 35
+
+shot away - +4 warmup=16
+  cam.eye 0.2,2.4,5.2
+  cam.target 0.0,0.9,0
+  cam.lens 30

@@ -333,6 +333,7 @@ Jwait
 echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
 J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
+J $CXX $FLAGS $ARCH -Iinclude tests/test_solids.cpp $LIBS -o build/test_solids
 J $CXX $FLAGS $ARCH -Iinclude tests/test_vehicle.cpp $LIBS -o build/test_vehicle
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
@@ -348,6 +349,7 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sound_path.cpp src/game/sound_pat
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
 J $CXX $FLAGS $ARCH -Isrc tests/test_net.cpp src/net/*.cpp -o build/test_net
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_tentacle.cpp src/figure/{tentacle,tentacle_shapes,tentacle_solve,solids}.cpp -o build/test_tentacle
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_stride.cpp src/figure/{rig,stride,gait_measure,foot_lock}.cpp src/game/face/gaze_track.cpp -o build/test_stride
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_secondary.cpp src/figure/{rig,spring,inertial,lean}.cpp -o build/test_secondary
 
