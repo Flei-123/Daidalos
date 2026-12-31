@@ -231,6 +231,8 @@ std::string node_list(const daigltf::Scene &s, std::string *roots, bool *has_lod
         if (n.skin >= 0) node += ",\"skin\":" + std::to_string(n.skin);
         if (n.translation[0] != 0 || n.translation[1] != 0 || n.translation[2] != 0)
             node += ",\"translation\":" + floats(n.translation, 3);
+        if (n.rotation[0] != 0 || n.rotation[1] != 0 || n.rotation[2] != 0)
+            node += ",\"rotation\":" + floats(n.rotation, 4);
         std::string children;
         for (size_t c = 0; c < s.nodes.size(); ++c)
             if (s.nodes[c].parent == (int)i) add_item(children, std::to_string(c));

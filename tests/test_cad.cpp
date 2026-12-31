@@ -4,6 +4,7 @@
 
 #include "cad_files.hpp"
 
+#include "cad/assembly.hpp"
 #include "cad/expression.hpp"
 
 #include <cstdio>
@@ -170,6 +171,7 @@ void bad_recipes_say_what_is_wrong() {
         { R"({"features":[{"type":"extrude","sketch":{"shapes":[{"type":"path","start":[0,0],"to":[[10,10],[10,0],[0,10]]}]},"height":1}]})", "" },
         { R"({"features":[{"type":"hole","at":[[0,0]],"d":3,"depth":2}]})", "first feature" },
         { R"({"features":[{"type":"extrude","sketch":{"shapes":[{"type":"rect","size":[10,10],"fillet":9}]},"height":1}]})", "longer than an edge" },
+        { R"({"color":"red","features":[]})", "#rrggbb" },
         { R"({"params":{"a":"b","b":"a"},"features":[{}]})", "itself" },
     };
     for (const Bad &b : bad) {
@@ -178,6 +180,40 @@ void bad_recipes_say_what_is_wrong() {
         const bool built = build_part(b.recipe, {}, part, &error);
         CHECK(!built && error.find(b.word) != std::string::npos, std::string("refused with '") + b.word + "': " + error);
     }
+}
+
+/* A 10 mm cube and a pin; the pin stands in a group that is turned and moved. */
+std::string pin_in_a_group(double x) {
+    return R"({"name":"rig","parts":[
+        {"name":"cube","material":"steel","color":"#336699","features":[{"type":"extrude","sketch":{"shapes":[{"type":"rect","size":[10,10]}]},"height":10}]},
+        {"name":"pin","opacity":0.5,"features":[{"type":"extrude","sketch":{"shapes":[{"type":"rect","size":[2,2]}]},"height":20}]}],
+      "children":[{"name":"left","part":0},{"name":"right","part":0,"move":[30,0,0]},
+        {"name":"arm","rotate":[0,90,0],"move":[)" + std::to_string(x) + R"(,4,6],"children":[{"name":"pin","part":1,"rotate":[0,0,90],"move":[2,0,0]}]}]})";
+}
+
+void assemblies_place_and_collide() {
+    const test::Folder folder;
+    Assembly assembly;
+    std::string error;
+    CHECK(build_assembly(pin_in_a_group(5), assembly, &error), "assembly: " + error);
+    const AssemblyMeasures m = measure(assembly);
+    CHECK(m.placed == 3 && near(m.grams, 2 * 7.85, 1e-9), "two cubes of steel and a pin of nothing known");
+    /* The pin lies along x from 5 to 25, inside the left cube for 5 mm. */
+    CHECK(near(m.high.x, 40, 1e-9) && near(m.low.x, 0, 1e-9), "box of the whole");
+    const std::vector<Overlap> found = overlaps(assembly, 0.1);
+    CHECK(found.size() == 1 && found[0].first == "left" && found[0].second == "arm/pin", "one overlap, named by its path");
+    CHECK(!found.empty() && near(found[0].volume, 5 * 2 * 2, 1e-6), "shares 20 mm^3");
+    CHECK(build_assembly(pin_in_a_group(10), assembly, &error) && overlaps(assembly, 0.1).empty(), "touching is no overlap");
+    const std::string step = folder.file("rig.step"), glb = folder.file("rig.glb");
+    CHECK(save_assembly(assembly, step, &error) && save_assembly(assembly, glb, &error), "assembly export: " + error);
+    const std::string text = test::slurp(step);
+    CHECK(test::count_of(text, "MANIFOLD_SOLID_BREP(") == 2, "a part used twice is written once");
+    CHECK(test::count_of(text, "NEXT_ASSEMBLY_USAGE_OCCURRENCE(") == 4, "three on top, one in the group");
+    CHECK(test::count_of(text, "COLOUR_RGB(") == 2 && test::count_of(text, "SURFACE_STYLE_TRANSPARENT(") == 1, "looks");
+    CHECK(!save_assembly(assembly, folder.file("rig.stl"), &error), "an assembly is no STL");
+    std::string bad = pin_in_a_group(0);
+    bad.replace(bad.find("\"part\":1"), 8, "\"part\":7");
+    CHECK(!build_assembly(bad, assembly, &error) && error.find("no such part") != std::string::npos, "wrong index: " + error);
 }
 
 void formulas() {
@@ -197,6 +233,7 @@ int main() {
     parameters_rebuild_the_part();
     constraints_move_the_drawing();
     bad_recipes_say_what_is_wrong();
+    assemblies_place_and_collide();
     formulas();
     std::printf("test_cad: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

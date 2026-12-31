@@ -1,8 +1,16 @@
 #include "export.hpp"
 
+#include <cctype>
 #include <cstdio>
 
 namespace daicad {
+
+std::string file_kind(const std::string &path) {
+    const size_t dot = path.rfind('.');
+    std::string kind = dot == std::string::npos ? "" : path.substr(dot + 1);
+    for (char &c : kind) c = (char)std::tolower((unsigned char)c);
+    return kind;
+}
 
 bool write_file(const std::string &path, const std::string &bytes, std::string *error) {
     const std::string partial = path + ".part";

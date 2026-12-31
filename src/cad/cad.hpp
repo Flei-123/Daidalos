@@ -5,6 +5,7 @@
 
 #include "brep/brep.hpp"
 #include "brep/measure.hpp"
+#include "solid/body.hpp"
 
 #include <map>
 #include <string>
@@ -12,11 +13,22 @@
 
 namespace daicad {
 
+/* What a part looks like in STEP and GLB files. */
+struct Look {
+    bool   given = false;       /* false: the viewer's own grey */
+    double rgb[3] = { 1, 1, 1 };
+    double opacity = 1;
+};
+
 struct Part {
     std::string name;
+    std::string material;       /* as the recipe calls it, may be empty */
+    bool        is_metal = false;
+    Look        look;
     Brep        brep;
     FaceMesh    mesh;
     Measures    measures;
+    Body        facets;         /* what the booleans worked on: few, clean polygons to collide with */
     double      density = 0;                        /* g/cm^3, 0 = unknown */
     std::map<std::string, double> parameters;       /* as they resolved */
     std::vector<std::pair<std::string, int>> sketches;  /* constrained ones and how far they can still move */

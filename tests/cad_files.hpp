@@ -26,6 +26,12 @@ inline std::string slurp(const std::string &path) {
     return out.str();
 }
 
+inline size_t count_of(const std::string &text, const std::string &word) {
+    size_t n = 0;
+    for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) ++n;
+    return n;
+}
+
 /* Every reference resolves, every edge is used once each way, nothing of the
  * solid is missing. "" when all holds. */
 inline std::string check_step(const std::string &path, const Brep &brep) {

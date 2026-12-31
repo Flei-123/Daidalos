@@ -6,6 +6,7 @@
 #include "dai_script.h"
 
 #include <filesystem>
+#include <functional>
 
 namespace daiagent {
 namespace {
@@ -45,15 +46,12 @@ bool overrides_for(const Host &host, const std::string &recipe, const std::strin
     return true;
 }
 
-bool build_and_save(Host &host, const std::string &recipe, const std::string &own, const std::string &files,
-                    std::string *error) {
-    std::map<std::string, double> set;
-    daicad::Part part;
+using Save = std::function<bool(const std::string &path, std::string *error)>;
+
+/* Writes every file of the JSON list `files` with `save`, inside the output folder. */
+bool save_all(const Host &host, const std::string &files, const Save &save, std::vector<std::string> &written, std::string *error) {
     daijson::Document list;
-    if (!overrides_for(host, recipe, own, set, error) || !daicad::build_part(recipe, set, part, error) ||
-        !list.parse(files.data(), files.size(), error))
-        return false;
-    std::vector<std::string> written;
+    if (!list.parse(files.data(), files.size(), error)) return false;
     for (size_t i = 0; list.root() && i < list.root()->size(); ++i) {
         std::string path;
         if (!inside_folder(host.folder, list.root()->at(i)->string(), &path)) {
@@ -61,19 +59,57 @@ bool build_and_save(Host &host, const std::string &recipe, const std::string &ow
             return false;
         }
         if (!make_parent_dirs(path)) { *error = "cannot create the folder of " + path; return false; }
-        if (!daicad::save_part(part, path, error)) return false;
+        if (!save(path, error)) return false;
         written.push_back(path);
     }
-    daijson::Json report = part_report(part, written);
-    host.answer = report.dump();
-    host.parts.push(std::move(report));
     return true;
+}
+
+void report(Host &host, daijson::Json said) {
+    host.answer = said.dump();
+    host.parts.push(std::move(said));
+}
+
+bool build_and_save(Host &host, const std::string &recipe, const std::string &own, const std::string &files,
+                    std::string *error) {
+    std::map<std::string, double> set;
+    daicad::Part part;
+    std::vector<std::string> written;
+    const Save save = [&part](const std::string &path, std::string *e) { return daicad::save_part(part, path, e); };
+    if (!overrides_for(host, recipe, own, set, error) || !daicad::build_part(recipe, set, part, error) ||
+        !save_all(host, files, save, written, error))
+        return false;
+    report(host, part_report(part, written));
+    return true;
+}
+
+bool assemble_and_save(Host &host, const std::string &recipe, const std::string &options, const std::string &files,
+                       std::string *error) {
+    daijson::Document asked;
+    std::map<std::string, double> numbers;
+    daicad::Assembly assembly;
+    std::vector<std::string> written;
+    const Save save = [&assembly](const std::string &path, std::string *e) { return daicad::save_assembly(assembly, path, e); };
+    if (!asked.parse(options.data(), options.size(), error)) return false;
+    if (!number_members(asked.root(), numbers)) { *error = "assembly options must be numbers"; return false; }
+    if (!daicad::build_assembly(recipe, assembly, error) || !save_all(host, files, save, written, error)) return false;
+    const auto above = numbers.find("overlaps_above");
+    report(host, assembly_report(assembly, above == numbers.end() ? nullptr : &above->second, written));
+    return true;
+}
+
+/* A part has features, an assembly has parts. */
+bool is_assembly(const std::string &recipe) {
+    daijson::Document document;
+    std::string ignored;
+    return document.parse(recipe.data(), recipe.size(), &ignored) && document.root() && document.root()->get("parts");
 }
 
 int build(const char *recipe, const char *own, const char *files, const char **answer, void *user) {
     Host &host = *static_cast<Host *>(user);
     std::string error;
-    const bool good = build_and_save(host, recipe, own, files, &error);
+    const bool good = is_assembly(recipe) ? assemble_and_save(host, recipe, own, files, &error)
+                                          : build_and_save(host, recipe, own, files, &error);
     if (!good) host.answer = error;
     *answer = host.answer.c_str();
     return good ? 0 : 1;

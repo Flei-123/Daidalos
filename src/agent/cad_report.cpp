@@ -66,4 +66,31 @@ Json part_report(const daicad::Part &part, const std::vector<std::string> &files
     return out;
 }
 
+Json assembly_report(const daicad::Assembly &assembly, const double *overlaps_above, const std::vector<std::string> &files) {
+    const daicad::AssemblyMeasures m = daicad::measure(assembly);
+    Json out = Json::object();
+    out.set("name", assembly.root.name);
+    out.set("different_parts", (int)assembly.parts.size());
+    out.set("placed_parts", m.placed);
+    out.set("mass_g", rounded(m.grams));
+    out.set("min_mm", point(m.low));
+    out.set("max_mm", point(m.high));
+    out.set("size_mm", point(daicad::sub(m.high, m.low)));
+    if (overlaps_above) {
+        Json found = Json::array();
+        for (const daicad::Overlap &o : daicad::overlaps(assembly, *overlaps_above)) {
+            Json one = Json::object();
+            one.set("first", o.first);
+            one.set("second", o.second);
+            one.set("volume_mm3", rounded(o.volume));
+            found.push(one);
+        }
+        out.set("overlaps", found);
+    }
+    Json written = Json::array();
+    for (const std::string &f : files) written.push(f);
+    out.set("files", written);
+    return out;
+}
+
 }  // namespace daiagent

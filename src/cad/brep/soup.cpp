@@ -1,5 +1,6 @@
 #include "soup.hpp"
 
+#include <algorithm>
 #include <map>
 #include <tuple>
 
@@ -33,6 +34,20 @@ private:
     std::map<std::tuple<long long, long long, long long>, std::vector<int>> cells_;
 };
 
+/* A corner that lies a hair beside an edge can be sewn into it as a spike: out to
+ * the corner and straight back. Both ways cancel, so the spike goes. */
+void drop_spikes(std::vector<int> &v) {
+    for (size_t k = 0; k < v.size() && v.size() >= 3;) {
+        const size_t n = v.size();
+        if (v[(k + n - 1) % n] != v[(k + 1) % n]) { ++k; continue; }
+        /* The tip and one of the two equal corners beside it. */
+        const size_t twin = (k + 1) % n;
+        v.erase(v.begin() + (long)std::max(k, twin));
+        v.erase(v.begin() + (long)std::min(k, twin));
+        k = 0;
+    }
+}
+
 }  // namespace
 
 bool Soup::build(const Body &body, std::string *error) {
@@ -46,6 +61,7 @@ bool Soup::build(const Body &body, std::string *error) {
             if (v.empty() || v.back() != i) v.push_back(i);
         }
         while (v.size() > 1 && v.front() == v.back()) v.pop_back();
+        drop_spikes(v);
         if (v.size() >= 3) polygons.push_back({ v, p.tag, p.normal });
     }
     for (size_t i = 0; i < polygons.size(); ++i) {
