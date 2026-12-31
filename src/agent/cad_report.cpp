@@ -42,7 +42,10 @@ Json part_report(const daicad::Part &part, const std::vector<std::string> &files
     out.set("min_mm", point(m.low));
     out.set("max_mm", point(m.high));
     out.set("size_mm", point(daicad::sub(m.high, m.low)));
-    out.set("solids", (int)part.brep.shells.size());
+    int cavities = 0;
+    for (const daicad::Shell &shell : part.brep.shells) cavities += shell.cavity ? 1 : 0;
+    out.set("solids", (int)part.brep.shells.size() - cavities);
+    out.set("cavities", cavities);
     out.set("faces", (int)part.brep.faces.size());
     out.set("edges", (int)part.brep.edges.size());
     out.set("triangles", (int)part.mesh.triangles.size());

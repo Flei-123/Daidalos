@@ -46,7 +46,7 @@ bool cap_faces(const Rings &rings, const std::vector<std::vector<P2>> &flat, boo
         shapes.push_back(ring);
     }
     const std::vector<uint32_t> idx = daimodel::cap(shapes);
-    if (idx.empty()) { *error = "an outline of the sketch crosses itself"; return false; }
+    if (idx.empty()) { *error = "an outline of the sketch crosses itself, or a chamfer, fillet or draft leaves no face between two loops"; return false; }
     for (size_t t = 0; t + 2 < idx.size(); t += 3) {
         const V3 a = points[idx[t]], b = points[idx[t + 1]], c = points[idx[t + 2]];
         if (reversed) push(out, { a, c, b }, tag);

@@ -109,6 +109,25 @@ void shapes_against_formulas() {
     }
 }
 
+void awkward_shapes() {
+    const std::string box = R"({"type":"extrude","sketch":{"shapes":[{"type":"rect","size":[30,20]}]},"height":10})";
+    const auto with = [&box](const std::string &feature) { return R"({"features":[)" + box + "," + feature + "]}"; };
+    Part part;
+    std::string error;
+    /* A bore lying wholly inside, turned on its side: a cavity, not a second part. */
+    CHECK(build_part(with(R"({"type":"extrude","mode":"cut","sketch":{"shapes":[{"type":"circle","d":8}]},
+                             "height":20,"rotate":[0,90,0],"move":[5,10,5]})"), {}, part, &error), "inner bore: " + error);
+    CHECK(part.brep.shells.size() == 2 && part.brep.shells[0].cavity != part.brep.shells[1].cavity, "one solid, one cavity");
+    CHECK(near(part.measures.volume, 6000 - PI * 16 * 20, 1e-5), "cavity volume");
+    CHECK(build_part(with(R"({"type":"extrude","sketch":{"offset":10,"shapes":[{"type":"rect","size":[30,20]}]},"height":5})"),
+                     {}, part, &error) && part.brep.faces.size() == 6, "flush boxes merge into one: " + error);
+    CHECK(!build_part(with(R"({"type":"extrude","sketch":{"shapes":[{"type":"rect","at":[30,20],"size":[10,10]}]},"height":10})"),
+                      {}, part, &error) && error.find("edge or a point") != std::string::npos,
+          "parts meeting in an edge are refused: " + error);
+    CHECK(!build_part(with(R"({"type":"hole","offset":10,"at":[[3,10]],"d":6})"), {}, part, &error),
+          "a bore touching the wall is refused");
+}
+
 void parameters_rebuild_the_part() {
     Part part;
     std::string error;
@@ -174,6 +193,7 @@ void formulas() {
 
 int main() {
     shapes_against_formulas();
+    awkward_shapes();
     parameters_rebuild_the_part();
     constraints_move_the_drawing();
     bad_recipes_say_what_is_wrong();
