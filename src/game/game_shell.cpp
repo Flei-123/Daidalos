@@ -5,7 +5,7 @@
 #include "game_ui.hpp"
 #include "script_calls.hpp"
 
-#include "dai_audio.h"
+#include "dai_audio_control.h"
 #include "dai_json.hpp"
 #include "dai_json_write.hpp"
 
@@ -22,9 +22,11 @@ double pause(const CallArgs &a) {
     State &g = state();
     if (g.run.replaying || !g.options.pausable) return 0;
     g.run.paused = a.at(0) != 0;
+    dai_audio_hold(g.audio, g.run.paused);
     return g.run.paused ? 1 : 0;
 }
 
+double set_in_menu(const CallArgs &a) { state().run.in_menu = a.at(0) != 0; return 0; }
 double is_paused(const CallArgs &) { return state().run.paused ? 1 : 0; }
 // Once per question: the window lost the player since the last one.
 double pause_asked(const CallArgs &) {
@@ -91,7 +93,7 @@ double text_size(const CallArgs &a) {
 double reduced_motion(const CallArgs &a) { game_ui().context->settings().reduced_motion = a.at(0) != 0; return 0; }
 
 const NumberCall CALLS[] = {
-    { "pause", pause },   { "paused", is_paused }, { "pauseAsked", pause_asked },
+    { "pause", pause },   { "paused", is_paused }, { "inMenu", set_in_menu }, { "pauseAsked", pause_asked },
     { "quit", quit },     { "volume", volume },    { "language", language },
     { "fullscreen", fullscreen }, { "textSize", text_size }, { "reducedMotion", reduced_motion },
     { "keep", keep },     { "kept", kept },        { "recall", recall },
@@ -111,6 +113,7 @@ bool quit_asked() { return state().quit_asked; }
 void ask_to_pause() { if (has_menu()) state().run.pause_asked = true; }
 
 bool paused() { return state().run.paused; }
+bool in_menu() { return state().run.paused || state().run.in_menu; }
 
 bool has_menu() {
     for (const RunningScript &r : state().scripts)

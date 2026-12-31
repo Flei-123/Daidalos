@@ -18,8 +18,8 @@ const float LEAST_GAIN = 0.6f, MOST_GAIN = 3.0f;
 void rescan(EyesRun *eyes) {
     eyes->lamps.clear();
     for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) == DAI_OK && r.light) eyes->lamps.push_back(n);
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (record && record->light) eyes->lamps.push_back(n);
     }
 }
 

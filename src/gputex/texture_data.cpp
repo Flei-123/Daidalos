@@ -13,6 +13,7 @@ void TextureData::add_level(uint32_t w, uint32_t h) {
     level.h = h;
     level.offset = bytes.size();
     level.size = level_bytes(format, w, h);
+    if (bytes.empty()) bytes.reserve(level.size / 3 * 4 + 1024);    /* room for the whole chain, or every level moves it */
     levels.push_back(level);
     bytes.resize(bytes.size() + level.size);
 }

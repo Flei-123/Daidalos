@@ -141,6 +141,14 @@ bool switch_particles(bool on) {
     return before;
 }
 
+void expect_emitters() {
+    if (!state().renderer || !state().feel.particles) return;
+    for (dai_node n : all_nodes(state().doc)) {
+        dai_node_desc r{};
+        if (dai_doc_get(state().doc, n, &r) == DAI_OK && r.emitter) dai_render_particles_expect(state().renderer, blend_of(r.emitter_look));
+    }
+}
+
 void start_emitters() {
     if (!state().feel.particles) return;
     look_for_emitters();

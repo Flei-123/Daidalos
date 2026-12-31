@@ -200,8 +200,9 @@ void dress_screens() {
     if (g.lights.screens.empty() && g.screens.empty()) return;
     std::vector<WornScreen> kept;
     for (dai_node node : g.lights.screens) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.screen || r.hidden || r.disabled) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->screen || record->hidden || record->disabled) continue;
+        const dai_node_desc &r = *record;
         const std::string key = key_of(r);
         const auto known = std::find_if(g.screens.begin(), g.screens.end(),
                                         [&](const WornScreen &w) { return w.node == node && w.key == key; });

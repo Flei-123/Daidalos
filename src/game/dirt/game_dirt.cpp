@@ -75,8 +75,9 @@ void apply_dirt(const std::vector<dai_node> &nodes) {
     State &g = state();
     std::vector<WornMeshes> kept;
     for (dai_node node : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.dirt || r.disabled) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->dirt || record->disabled) continue;
+        const dai_node_desc &r = *record;
         WornMeshes placed;
         place_worn(node, &placed);
         bool made = false;

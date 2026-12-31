@@ -115,8 +115,12 @@ bool render_frame(const Camera &camera, float alpha, bool with_hud, bool still) 
     if (with_hud)
         draw_ui(lay_out_ui(DAI_INVALID_NODE, (float)dai_render_width(g.renderer), (float)dai_render_height(g.renderer)));
     dai_render_hold_light(g.renderer, g.run.paused);
+    const bool first = g.first_picture && g.options.prepare_ahead;
+    g.first_picture = false;
+    if (first) dai_render_make_ready(g.renderer, g.instances.data(), n);
     const auto draw = still ? dai_render_still : dai_render_frame;
     const bool ok = draw(g.renderer, g.instances.data(), n) == DAI_OK;
+    if (first) prepare_other_scenes();      // not sooner: it would slow down what is waited for
     g.times.render += since_ms(&mark);
     const std::string problem = ok ? "" : dai_render_last_error(g.renderer);
     if (!problem.empty() && problem != g.render_problem) log("render failed: %s", problem.c_str());

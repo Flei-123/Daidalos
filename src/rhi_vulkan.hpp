@@ -7,6 +7,7 @@
 #include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_frames.hpp"
 #include "rhi_vulkan_morphs.hpp"
+#include "rhi_vulkan_texture_upload.hpp"
 #include "rhi_vulkan_upload.hpp"
 #include "gputex/texture_data.hpp"
 #include "dai_air.h"
@@ -331,6 +332,7 @@ struct StormLook {
 
 const uint32_t SCENE_PASS_BIT_COUNT = 28;
 struct ScenePipeline;     // rhi_vulkan_pipeline.hpp
+struct WantedPipeline;    // the same
 struct DisplayState;      // rhi_vulkan_display.cpp
 struct dai_baked_images;  // src/rhi_vulkan_baked_light.cpp
 struct dai_sky_image;     // src/rhi_vulkan_sky.cpp
@@ -404,6 +406,7 @@ struct dai_renderer {
     GpuBuffer vbo, ibo;
     dai_readbacks *readbacks = nullptr;         // made by the first picture that is read back
     std::vector<PendingUpload> uploads;
+    TextureUploads texture_uploads;
     // What vbo and ibo hold: nothing can read graphics memory.
     std::vector<dai_vertex> vertices;
     std::vector<uint32_t> indices;
@@ -438,6 +441,8 @@ struct dai_renderer {
     ScenePipeline *pipe_shadow = nullptr, *pipe_shadow_holes = nullptr;
     uint32_t scene_pass = 0;    // ScenePassBits of the pass being recorded
     bool pipeline_missing = false;      // a variant could not be built, this frame lacks something
+    bool pipelines_noted = false;       // what is missing goes to `wanted_pipelines` instead of being built, see dai_render_make_ready
+    std::vector<WantedPipeline> wanted_pipelines;
     dai_baked_images *baked_light = nullptr;
     dai_probe_pictures *reflection_probes = nullptr;
     dai_sky_image *sky_image = nullptr;

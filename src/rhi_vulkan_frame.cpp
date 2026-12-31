@@ -370,6 +370,25 @@ extern "C" dai_result dai_render_frame(dai_renderer *r, const dai_render_instanc
     return DAI_OK;
 }
 
+extern "C" void dai_render_make_ready(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
+    if (!r) return;
+    const int MOST_ROUNDS = 3;      // what is drawn brings up more now and then: glass once its picture exists
+    const auto second_view = r->view2_active;
+    bool lacked = false;
+    for (int round = 0; round < MOST_ROUNDS; ++round) {
+        r->pipelines_noted = true;
+        const dai_result drawn = dai_render_frame(r, inst, count);
+        r->pipelines_noted = false;
+        r->view2_active = second_view;
+        if (!vk_build_noted_pipelines(r) || drawn != DAI_OK) break;
+        lacked = true;
+    }
+    if (!lacked) return;
+    // or what was left out shows through the next pictures and is missing in their light
+    vk_antialias_cut(r);
+    vk_bounce_again(r);
+}
+
 extern "C" dai_result dai_render_still(dai_renderer *r, const dai_render_instance *inst, uint32_t count) {
     if (!r) return DAI_ERR_INVALID_ARG;
     vk_antialias_cut(r);

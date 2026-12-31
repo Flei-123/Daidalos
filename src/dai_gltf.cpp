@@ -4,6 +4,7 @@
 #include "dai_material.h"
 #include "dai_gltf_shape.hpp"
 #include "dai_gltf_reach.hpp"
+#include "gltf_pictures.hpp"
 
 // ---------------------------------------------------------------- model
 
@@ -176,12 +177,6 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     };
     if (!r || !data || !size) return bail("no renderer or no bytes");
 
-    // A view, not a copy: the caller owns the bytes for the duration of the
-    // call, which is exactly what an asset cache wants to hear.
-    struct { const uint8_t *p; size_t n;
-             size_t size() const { return n; } const uint8_t *data() const { return p; } }
-        file{ (const uint8_t *)data, size };
-
     // Collected while importing, moved into the model once it exists.
     std::vector<dai_mesh>     owned_meshes;
     std::vector<dai_texture>  owned_textures;
@@ -191,94 +186,21 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     ld.r = r; ld.err = err; ld.err_len = err_len;
     ld.sidecar = sidecar; ld.sidecar_user = user;
 
-    const char *json_text = nullptr;
-    size_t json_len = 0;
-
-    if (file.size() > 12 && !std::memcmp(file.data(), "glTF", 4)) {
-        // GLB container: 12 byte header, then chunks (length, type, payload)
-        uint32_t total; std::memcpy(&total, file.data() + 8, 4);
-        size_t pos = 12;
-        while (pos + 8 <= file.size()) {
-            uint32_t clen, ctype;
-            std::memcpy(&clen, file.data() + pos, 4);
-            std::memcpy(&ctype, file.data() + pos + 4, 4);
-            const uint8_t *payload = file.data() + pos + 8;
-            if (pos + 8 + clen > file.size()) return bail("truncated GLB chunk");
-            if (ctype == 0x4E4F534A) { json_text = (const char *)payload; json_len = clen; }
-            else if (ctype == 0x004E4942) { ld.glb_bin = payload; ld.glb_bin_size = clen; }
-            pos += 8 + clen + ((4 - (clen & 3)) & 3);
-        }
-        if (!json_text) return bail("GLB without a JSON chunk");
-    } else {
-        json_text = (const char *)file.data();
-        json_len = file.size();
-    }
-
-    std::string jerr;
-    if (!ld.doc.parse(json_text, json_len, &jerr)) {
-        if (err && err_len) std::snprintf(err, err_len, "%s", jerr.c_str());
-        return nullptr;
-    }
-    ld.root = ld.doc.root();
-    if (!ld.root || ld.root->type != Value::OBJECT) return bail("glTF root is not an object");
-
-    // ---- buffers
-    if (const Value *bufs = ld.root->get("buffers")) {
-        for (size_t i = 0; i < bufs->size(); ++i) {
-            const Value *b = bufs->at(i);
-            std::vector<uint8_t> data;
-            const char *uri = b->str_at("uri", "");
-            if (!uri[0]) {
-                if (!ld.glb_bin) return bail("buffer without uri and no GLB binary chunk");
-                data.assign(ld.glb_bin, ld.glb_bin + ld.glb_bin_size);
-            } else if (!std::strncmp(uri, "data:", 5)) {
-                const char *comma = std::strchr(uri, ',');
-                if (!comma) return bail("malformed data uri");
-                base64_decode(comma + 1, std::strlen(comma + 1), data);
-            } else {
-                if (!ld.read_ref(uri_decode(uri), data))
-                    return bail("cannot read external buffer");
-            }
-            ld.buffers.push_back(std::move(data));
-        }
-    }
+    if (!ld.open((const uint8_t *)data, size)) return nullptr;
 
     // ---- textures, cached per (image, colour space): the same image can be
     //      a base colour map (sRGB) and an ORM map (linear) in one file
     std::unordered_map<uint64_t, dai_texture> tex_cache;
-    auto load_texture = [&](int tex_index, dai_texture_use use) -> dai_texture {
-        if (tex_index < 0) return 0;
-        const Value *texs = ld.root->get("textures");
-        const Value *t = texs ? texs->at((size_t)tex_index) : nullptr;
-        if (!t) return 0;
-        int img_index = t->int_at("source", -1);
-        if (img_index < 0) return 0;
-        uint64_t key = ((uint64_t)img_index << 8) | (uint64_t)use;
+    auto load_texture = [&](const Value &texture, dai_texture_use use) -> dai_texture {
+        const int image = ld.image_of(texture);
+        if (image < 0) return 0;
+        const uint64_t key = ((uint64_t)image << 8) | (uint64_t)use;
         auto it = tex_cache.find(key);
         if (it != tex_cache.end()) return it->second;
-
-        const Value *imgs = ld.root->get("images");
-        const Value *im = imgs ? imgs->at((size_t)img_index) : nullptr;
-        if (!im) return 0;
-
         std::vector<uint8_t> bytes;
-        const char *uri = im->str_at("uri", "");
-        if (uri[0] && std::strncmp(uri, "data:", 5)) {
-            if (!ld.read_ref(uri_decode(uri), bytes)) return 0;
-        } else if (uri[0]) {
-            const char *comma = std::strchr(uri, ',');
-            if (!comma) return 0;
-            base64_decode(comma + 1, std::strlen(comma + 1), bytes);
-        } else {
-            int view = im->int_at("bufferView", -1);
-            size_t size = 0;
-            const uint8_t *p = ld.view_data(view, &size, nullptr);
-            if (!p) return 0;
-            bytes.assign(p, p + size);
-        }
-
-        // KTX2 is legal in glTF but not decoded here; the white default keeps the
-        // material usable instead of failing the load.
+        if (!ld.image_bytes(image, bytes)) return 0;
+        // A picture that cannot be read leaves the material usable instead of
+        // failing the load.
         dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), use);
         tex_cache[key] = tex;
         if (tex) owned_textures.push_back(tex);
@@ -301,26 +223,23 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
                 d.metallic = (float)pbr->num_at("metallicFactor", 1.0);
                 /* the renderer reads 0 as "not given", which would frost the clearest glass */
                 d.roughness = std::max((float)pbr->num_at("roughnessFactor", 1.0), SMOOTHEST);
-                if (const Value *t = pbr->get("baseColorTexture"))
-                    d.base_color_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
-                if (const Value *t = pbr->get("metallicRoughnessTexture"))
-                    d.orm_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
             }
-            if (const Value *t = m->get("normalTexture")) {
-                d.normal_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_NORMAL_MAP);
+            if (const Value *t = daigltf::BASE_COLOUR.in(*m)) d.base_color_tex = load_texture(*t, daigltf::BASE_COLOUR.use);
+            if (const Value *t = daigltf::ROUGHNESS.in(*m)) d.orm_tex = load_texture(*t, daigltf::ROUGHNESS.use);
+            if (const Value *t = daigltf::NORMAL.in(*m)) {
+                d.normal_tex = load_texture(*t, daigltf::NORMAL.use);
                 d.normal_strength = (float)t->num_at("scale", 1.0);
             }
             /* without an occlusionTexture the red of the roughness map means nothing */
             d.occlusion = 0.0f;
-            if (const Value *t = m->get("occlusionTexture")) {
-                dai_texture occ = load_texture(t->int_at("index", -1), DAI_TEXTURE_DATA_MAP);
+            if (const Value *t = daigltf::OCCLUSION.in(*m)) {
+                dai_texture occ = load_texture(*t, daigltf::OCCLUSION.use);
                 if (!d.orm_tex) d.orm_tex = occ;           // glTF packs AO in R of the same map
                 d.occlusion = (float)t->num_at("strength", 1.0);
             }
             if (const Value *e = m->get("emissiveFactor"))
                 d.emissive = { (float)e->at(0)->num(0), (float)e->at(1)->num(0), (float)e->at(2)->num(0) };
-            if (const Value *t = m->get("emissiveTexture"))
-                d.emissive_tex = load_texture(t->int_at("index", -1), DAI_TEXTURE_COLOR_MAP);
+            if (const Value *t = daigltf::EMISSIVE.in(*m)) d.emissive_tex = load_texture(*t, daigltf::EMISSIVE.use);
             if (!std::strcmp(m->str_at("alphaMode", "OPAQUE"), "MASK"))
                 d.alpha_cutoff = (float)m->num_at("alphaCutoff", 0.5);
             d.transparency = transparency_of(*m);

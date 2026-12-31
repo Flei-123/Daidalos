@@ -135,26 +135,26 @@ struct Wishes {
 
 Wishes wishes_of(dai_node node) {
     State &g = state();
-    dai_node_desc r{};
+    const dai_node_desc *r = dai_doc_peek(g.doc, node);
     // a terrain node is the ground itself, not a thing with a material of its own
-    if (node && dai_doc_get(g.doc, node, &r) == DAI_OK && !r.terrain)
-        return { matter_of(r.touch_material, r.materials, r.name, Matter::WOOD), r.touch_sound, r.touch_effect };
+    if (r && !r->terrain)
+        return { matter_of(r->touch_material, r->materials, r->name, Matter::WOOD), r->touch_sound, r->touch_effect };
     // the world is the ground: snow where the terrain carries it
     for (dai_node n : all_nodes(g.doc))
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK && r.terrain)
-            return { r.terrain_snow > 0 ? Matter::SNOW : Matter::EARTH, 1, 1 };
+        if ((r = dai_doc_peek(g.doc, n)) && r->terrain)
+            return { r->terrain_snow > 0 ? Matter::SNOW : Matter::EARTH, 1, 1 };
     return { Matter::STONE, 1, 1 };
 }
 
 dai_environment environment_of_scene() {
     State &g = state();
     dai_environment env = dai_environment_default();
-    dai_node_desc r{};
-    for (dai_node n : all_nodes(g.doc))
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK && r.environment[0]) {
-            dai_environment_parse(r.environment, &env, nullptr, 0);
-            break;
-        }
+    for (dai_node n : all_nodes(g.doc)) {
+        const dai_node_desc *r = dai_doc_peek(g.doc, n);
+        if (!r || !r->environment[0]) continue;
+        dai_environment_parse(r->environment, &env, nullptr, 0);
+        break;
+    }
     return env;
 }
 

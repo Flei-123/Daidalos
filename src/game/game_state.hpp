@@ -238,6 +238,7 @@ struct Run {
     bool replaying = false;     // fast forwarding: no sound, no save or load
     bool playing = false;       // behaviours have started
     bool paused = false;        // only paused() of behaviours runs, no tick passes
+    bool in_menu = false;       // a menu is open although ticks pass (the title over a scene of its own)
     bool pause_asked = false;   // by the window, answered by game.pauseAsked()
     LandRun land;
     // Store keys that are not written to disk, see game_store.cpp.
@@ -276,6 +277,7 @@ struct State {
     std::unordered_map<std::string, dai_model *> models;
     std::set<std::string> failed_assets;
     std::vector<dai_render_instance> instances;
+    bool first_picture = false;             // of a scene: the next render_frame() draws it
     std::vector<uint32_t> owners;       // whose each of them is, see daibetween::Drawn
     std::vector<float> joints;          // of the skinned ones among them, 4x4 each
     std::vector<float> face_weights;    // of those with a face, see daibetween::Drawn
@@ -427,6 +429,11 @@ void game_burst(const char *preset, dai_vec3 position);
 dai_vec3 shake_offset(float alpha);
 void draw_particles(const Camera &camera, float alpha);
 dai_particles *particles();             // of this run, made when first asked for
+void prepare_scene_textures();          // texture_ahead.cpp: before the models of a scene are asked for
+void release_scene_textures();          // ... and after: what no model wanted
+void prepare_other_scenes();            // ... while it runs, with Options::prepare_ahead
+void stop_preparing();
+void expect_emitters();                 // as early as possible: the pictures of their smoke and flames
 void start_emitters();                  // after loading: those with a warmup have been going for a while
 void release_emitters();                // a new run begins with clear air and the same eddies
 void update_emitters(double dt);        // once per tick, moves all particles

@@ -38,20 +38,30 @@ inline unsigned workers() {
 #endif
 }
 
+/* Set on a thread that is one of several already: what it calls stays on it. */
+inline bool &alone() {
+    static thread_local bool set = false;
+    return set;
+}
+
 /* Calls fn(row) once for every row in [0, rows), in no particular order.
  * `block` rows are handed out at a time: enough work to be worth the handover,
- * little enough that no core sits idle at the end. */
+ * little enough that no core sits idle at the end. Rows that themselves ask for
+ * rows get them done on their own thread. */
 template <class Fn>
 void for_rows(int rows, const Fn &fn, int block = 8) {
     const int blocks = (rows + block - 1) / block;
-    unsigned count = workers();
+    unsigned count = alone() ? 1 : workers();
     if ((int)count > blocks) count = blocks > 0 ? (unsigned)blocks : 1;
     std::atomic<int> next{ 0 };
     auto work = [&] {
+        const bool was_alone = alone();
+        alone() = was_alone || count > 1;
         for (int b = next++; b < blocks; b = next++) {
             const int end = (b + 1) * block < rows ? (b + 1) * block : rows;
             for (int y = b * block; y < end; ++y) fn(y);
         }
+        alone() = was_alone;
     };
     std::vector<std::thread> pool;
     for (unsigned i = 1; i < count; ++i) pool.emplace_back(work);

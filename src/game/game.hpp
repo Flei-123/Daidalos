@@ -16,6 +16,7 @@
 #include "light/photo_sky.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,12 @@ struct Options {
     uint32_t seed = 1;
     // Keep a history of contacts and sounds for a test or an agent to read.
     bool record_events = false;
+    // Make the textures of the other scenes ready while this one runs: for whoever plays through all of them.
+    bool prepare_ahead = false;
+    // Called once the renderer is there and nothing is loaded yet: the moment to open a window. False: give up.
+    std::function<bool()> renderer_ready;
+    // Called over and over, on the thread of the game, while loading takes long: 0..1 of it is done.
+    std::function<void(float share)> loading;
     // False: game.pause() does nothing, for whoever plays by ticks.
     bool pausable = true;
     // Game feel switches: "" or "on", "off", or e.g. "shake=off hitstop=off".
@@ -114,6 +121,7 @@ void step();
 // A game that defines paused() has a menu of its own: escape and leaving are its business.
 bool has_menu();
 bool paused();              // the menu is open, no tick passes
+bool in_menu();             // a menu is open, paused or not: the pointer belongs to it
 bool quit_asked();          // game.quit() was called
 void ask_to_pause();        // the window lost the player: kit.gameMenu opens
 
@@ -138,6 +146,9 @@ SceneLight scene_light();
 std::string light_group_of(dai_node node);
 // False for what physics or a behaviour of its own moves.
 bool stands_still(const dai_node_desc &node);
+
+// A bar instead of a scene, for Options::loading.
+bool render_loading(float share);
 
 // Draws the world, the HUD and the post chain into the renderer's target.
 // `still`: a finished photo instead of the next frame of a film.

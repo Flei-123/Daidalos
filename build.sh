@@ -332,8 +332,8 @@ echo "-- tests"
 J $CXX $FLAGS $ARCH -Iinclude tests/test_daidalos.cpp $LIBS -o build/test_daidalos
 J $CXX $FLAGS $ARCH -Iinclude tests/test_surfaces.cpp $LIBS -o build/test_surfaces
 J $CXX $FLAGS $ARCH -Iinclude tests/test_vehicle.cpp $LIBS -o build/test_vehicle
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_image
-J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_jpeg.cpp -o build/test_deflate
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_image.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_image
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_deflate.cpp src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp -o build/test_deflate
 J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
@@ -468,6 +468,7 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glass.cpp $VKLIBS -o build/test_glass
     J $CXX $FLAGS $ARCH -Iinclude tests/test_glow.cpp $VKLIBS -o build/test_glow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_smoke.cpp $VKLIBS -o build/test_smoke
+    J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_first_picture.cpp $VKLIBS -o build/test_first_picture
     J $CXX $FLAGS $ARCH -Iinclude tests/test_point_shadow.cpp $VKLIBS -o build/test_point_shadow
     J $CXX $FLAGS $ARCH -Iinclude tests/test_charred.cpp $VKLIBS -o build/test_charred
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_slime.cpp src/game/slime/slime_{pipe,wall,sheet}.cpp src/game/shapes/mesh_data.cpp $VKLIBS -o build/test_slime

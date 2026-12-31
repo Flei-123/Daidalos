@@ -5,8 +5,9 @@
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
-#include "gputex/mips.hpp"
 #include "gputex/picture.hpp"
+#include "gputex/ready.hpp"
+#include "gputex/surface.hpp"
 #include "rhi_vulkan.hpp"
 
 #include <algorithm>
@@ -18,30 +19,6 @@ namespace {
 
 using gputex::Content;
 using gputex::Format;
-
-struct UseInfo {
-    const char *name;           // part of the cache key
-    Content     content;
-    bool        surface_map;
-    Format      compressed;
-};
-
-const UseInfo &info_of(int use) {
-    static const UseInfo uses[] = {
-        { "values", Content::DATA, false, Format::RGBA8 },
-        { "picture", Content::COLOUR, false, Format::RGBA8 },
-        { "colour", Content::COLOUR, true, Format::BC7 },
-        { "data", Content::DATA, true, Format::BC7 },
-        { "normal", Content::NORMAL, true, Format::BC5 },
-        { "foliage", Content::COVERED, true, Format::BC7 },
-    };
-    const int count = (int)(sizeof(uses) / sizeof(uses[0]));
-    return uses[use >= 0 && use < count ? use : 0];
-}
-
-// Below this a picture costs next to nothing, and a ramp of a few pixels is
-// worth more than its bytes.
-const uint32_t SMALLEST_COMPRESSED = 64 * 64;
 
 VkFormat vk_format(const gputex::TextureData &t) {
     switch (t.format) {
@@ -86,26 +63,21 @@ struct Pixels {
 // asked for the pixels when they are needed.
 dai_texture make_texture(dai_renderer *r, int use, const void *source, size_t size,
                          const std::function<bool(Pixels *)> &decode) {
-    const UseInfo &info = info_of(use);
-    const bool compress = info.surface_map && r->block_compression && r->compress_textures;
-    const std::string key = compress ? gputex::cache_key((const uint8_t *)source, size, info.name) : "";
+    const gputex::Purpose &purpose = gputex::purpose_of(use);
+    const bool compress = purpose.surface_map && dai_render_texture_blocks(r);
+    const std::string key = compress ? gputex::cache_key((const uint8_t *)source, size, purpose.name) : "";
     gputex::TextureData texture;
-    if (compress && gputex::cache_load(key, &texture)) return upload(r, texture);
+    if (compress && (gputex::ready_take(key, &texture) || gputex::cache_load(key, &texture))) return upload(r, texture);
     Pixels px;
     if (!decode(&px)) return 0;
-    texture = gputex::build_mips(px.rgba, px.w, px.h, info.content);
-    if (compress && px.w * px.h >= SMALLEST_COMPRESSED) {
-        texture = gputex::compress(texture, info.compressed);
-        gputex::cache_store(key, texture);
-    }
-    return upload(r, texture);
+    return upload(r, gputex::make_surface(px.rgba, px.w, px.h, purpose, key));
 }
 
 // A file already in blocks goes up as it is - if the GPU reads them, and if all
 // its mips are there: a surface without them flickers in the distance.
 bool ready_for_gpu(const dai_renderer *r, const gputex::TextureData &t) {
     const uint32_t edge = std::max(t.levels[0].w, t.levels[0].h);
-    return t.format != Format::RGBA8 && r->block_compression && r->compress_textures && !(edge >> t.levels.size());
+    return t.format != Format::RGBA8 && dai_render_texture_blocks(r) && !(edge >> t.levels.size());
 }
 
 } // namespace
@@ -126,7 +98,8 @@ dai_texture dai_render_texture_load_memory(dai_renderer *r, const void *bytes, s
     const uint8_t *const file = (const uint8_t *)bytes;
     gputex::TextureData blocks;
     if (gputex::is_ktx2(file, len) && gputex::read_ktx2(file, len, &blocks, nullptr) && ready_for_gpu(r, blocks)) {
-        blocks.srgb = info_of(use).content == Content::COLOUR || info_of(use).content == Content::COVERED;      // the slot knows, not the file
+        const Content content = gputex::purpose_of(use).content;
+        blocks.srgb = content == Content::COLOUR || content == Content::COVERED;      // the slot knows, not the file
         return upload(r, blocks);
     }
     gputex::Picture picture;
@@ -154,7 +127,9 @@ dai_texture dai_render_texture_load(dai_renderer *r, const char *path, int use) 
 int dai_render_texture_compression(dai_renderer *r, int on) {
     if (!r) return 0;
     r->compress_textures = on != 0;
-    return r->compress_textures && r->block_compression;
+    return dai_render_texture_blocks(r);
 }
+
+int dai_render_texture_blocks(const dai_renderer *r) { return r && r->compress_textures && r->block_compression; }
 
 } // extern "C"

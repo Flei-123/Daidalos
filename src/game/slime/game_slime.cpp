@@ -79,8 +79,9 @@ void apply_slime(const std::vector<dai_node> &nodes, double moment) {
     State &g = state();
     std::vector<WornMeshes> kept;
     for (dai_node node : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.slime || r.disabled) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->slime || record->disabled) continue;
+        const dai_node_desc &r = *record;
         bool made = false;
         kept.push_back(take_worn(g.slimes, node, look_of(r), &made));
         WornMeshes &worn = kept.back();

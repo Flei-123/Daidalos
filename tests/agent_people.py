@@ -1,12 +1,29 @@
 """People: what a recipe may say, and one whole person if the kit's downloads are here."""
 import json
 import os
+import struct
 
 PERSON = {"name": "extra",
           "human": {"age": 44, "gender": "male", "seed": 3, "hair": "short02", "beard": "full",
                     "clothes": ["overall_orange", "boots"]},
           "clips": [{"name": "stand", "motion": "idle_neutral"}],
           "bake": {"size": 256, "ao_rays": 0}}
+
+
+def hands_the_right_way(check, glb):
+    """In the rest pose, for which every clip is written, the thumbs of hanging hands point ahead."""
+    with open(glb, "rb") as f:
+        data = f.read()
+    nodes = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])["nodes"]
+    parent = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
+
+    def ahead(name):
+        i, z = next(i for i, node in enumerate(nodes) if node.get("name") == name), 0
+        while i is not None:
+            z, i = z + nodes[i].get("translation", (0, 0, 0))[2], parent.get(i)
+        return z
+    for side in "lr":
+        check(ahead("index1_" + side) > ahead("little1_" + side) + 0.03, "the index finger of hand %s is before the little one" % side)
 
 
 def built_twice(dai, check, out_dir, recipe):
@@ -93,6 +110,7 @@ def people_checks(dai, check, out_dir, png_samples):
         json.dump(PERSON, f)
     glb = built_twice(dai, check, out_dir, recipe)
     if glb:
+        hands_the_right_way(check, glb)
         dai.ok("human.sheet", model=glb, out=os.path.join(out_dir, "sheet.png"), width=64, height=80)
         project = face_in_a_scene(dai, check, out_dir, recipe, png_samples)
         hand_set_shots(dai, check, project)

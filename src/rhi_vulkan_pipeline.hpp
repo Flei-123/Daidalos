@@ -37,6 +37,8 @@ struct PipelineSpec {
 };
 
 bool vk_build_pipeline(dai_renderer *r, const PipelineSpec &spec, VkPipeline *out);
+// Several at once, on every core: the driver takes up to half a second for one it has never seen.
+bool vk_build_pipelines(dai_renderer *r, const std::vector<PipelineSpec> &specs, VkPipeline *out);
 
 // A pipeline that draws into the frame's own targets, with its variants: one per
 // sample count and set of ScenePassBits, each built when a pass first asks for
@@ -48,12 +50,19 @@ struct ScenePipeline {
     uint32_t reads = 0;     // the ScenePassBits its shaders know
     std::map<uint32_t, VkPipeline> variants;
 };
-// Builds the plain variant at once, so a missing shader is noticed. nullptr on
-// failure.
+// One of them a frame asked for while they were only noted.
+struct WantedPipeline {
+    ScenePipeline *pipe;
+    uint32_t       key;         // into its variants
+    PipelineSpec   spec;
+};
+// Builds nothing yet. nullptr when a shader is missing.
 ScenePipeline *vk_create_scene_pipeline(dai_renderer *r, const PipelineSpec &spec, uint32_t reads);
 // Binds the variant for r->scene_pass with `more` bits, and r->samples.
-// false = it could not be built.
+// false = it could not be built, or only noted, while r->pipelines_noted.
 bool vk_bind_scene_pipeline(dai_renderer *r, ScenePipeline *pipe, uint32_t more = 0);
+// What was noted, on every core; returns how many there were.
+uint32_t vk_build_noted_pipelines(dai_renderer *r);
 void vk_destroy_scene_pipeline(dai_renderer *r, ScenePipeline **pipe);
 
 #endif

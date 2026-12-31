@@ -168,6 +168,10 @@ void vk_bounce_still(dai_renderer *r, bool still) {
     if (still && r->gather.index == 0) r->bounce->settle = true;
 }
 
+void vk_bounce_again(dai_renderer *r) {
+    if (r->bounce) r->bounce->settle = true;
+}
+
 void vk_bounce_unbound(dai_renderer *r) {
     if (r->bounce) r->bounce->bound = false;
 }

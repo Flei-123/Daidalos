@@ -75,6 +75,7 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "motion_longest.frag.spv", WAYS_FORMAT },
         { "motion_smear.frag.spv", r->hdr_format },
     };
+    std::vector<PipelineSpec> specs;
     for (int i = 0; i < PASS_COUNT; ++i) {
         PipelineSpec s;
         s.vert = "post.vert.spv"; s.frag = passes[i].frag;
@@ -84,9 +85,9 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         s.color = passes[i].target;
         s.pass = passes[i].bits;
         s.blend = passes[i].blend;
-        if (!vk_build_pipeline(r, s, &e->pipes[i])) return false;
+        specs.push_back(s);
     }
-    return true;
+    return vk_build_pipelines(r, specs, e->pipes);
 }
 
 struct Wanted {

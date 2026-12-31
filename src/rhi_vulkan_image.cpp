@@ -1,5 +1,7 @@
 #include "rhi_vulkan_image.hpp"
 
+#include "rhi_vulkan_texture_upload.hpp"
+
 bool vk_image_create(dai_renderer *r, const ImageSpec &s, Image *out) {
     *out = Image();
     const bool volume = s.type == VK_IMAGE_VIEW_TYPE_3D;
@@ -61,6 +63,7 @@ VkCommandBuffer vk_one_shot_begin(dai_renderer *r) {
 }
 
 void vk_one_shot_submit(dai_renderer *r, VkCommandBuffer cb) {
+    vk_texture_uploads_finish(r);
     vkEndCommandBuffer(cb);
     VkSubmitInfo si{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
     si.commandBufferCount = 1; si.pCommandBuffers = &cb;

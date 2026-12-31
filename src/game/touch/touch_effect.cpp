@@ -79,8 +79,8 @@ void expect_touch_effects() {
     State &g = state();
     if (!g.renderer || !g.feel.particles) return;
     for (dai_node n : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) != DAI_OK || r.motion != DAI_DYNAMIC) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, n);
+        if (!record || record->motion != DAI_DYNAMIC) continue;
         for (const Spray &spray : SPRAYS) dai_render_particles_expect(g.renderer, spray.blend);
         return;
     }

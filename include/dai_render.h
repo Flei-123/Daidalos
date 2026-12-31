@@ -173,6 +173,7 @@ DAI_API uint64_t    dai_render_texture_bytes(dai_renderer *r);
 /* Surface maps loaded from now on are compressed (the default) or not. Returns
  * whether they are: 0 on a GPU without block compression, whatever was asked. */
 DAI_API int         dai_render_texture_compression(dai_renderer *r, int on);
+DAI_API int         dai_render_texture_blocks(const dai_renderer *r);       /* ... whether they are, without changing it */
 /* Destroys the image and hands the slot back. Any material still sampling it
  * is pointed at the default texture first, so no descriptor is left dangling.
  * Texture 0 is the default and is never destroyed. */
@@ -509,7 +510,14 @@ DAI_API void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_
  * pointer is copied, not retained. Pass count 0 to clear. */
 DAI_API void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count);
 
-/* Smoke and flames wear pictures that take a second or two to compute. This starts
+/* The graphics driver takes up to half a second for each shader it has never seen, one after
+ * the other on the thread that draws. This has all those of the picture that comes next made
+ * at once, on every core: call it instead of the first dai_render_frame of a scene, then draw.
+ * It draws the frame unseen to find out which they are, so on a second start it costs a frame. */
+DAI_API void dai_render_make_ready(dai_renderer *r, const dai_render_instance *instances, uint32_t count);
+
+/* Smoke and flames wear pictures that take a second or two to compute, the first time
+ * on a computer; then they lie in the texture cache. This starts
  * it in the background, so call it while loading; the first frame with a particle of
  * that DAI_BLEND_* waits for what is left. */
 DAI_API void dai_render_particles_expect(dai_renderer *r, int blend);

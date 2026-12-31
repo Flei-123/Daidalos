@@ -6,12 +6,15 @@
 #include "dai_file.hpp"
 #include "dai_parallel.hpp"
 #include "dai_png.hpp"
+#include "dai_render.h"
 #include "gputex/blocks.hpp"
 #include "gputex/cache.hpp"
 #include "gputex/compress.hpp"
 #include "gputex/ktx2.hpp"
 #include "gputex/mips.hpp"
 #include "gputex/picture.hpp"
+#include "gputex/ready.hpp"
+#include "gputex/surface.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,7 +22,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -258,6 +263,76 @@ void test_cache() {
     fs::remove_all(dir, ignored);
 }
 
+/* Several threads want the same picture and another one: each is made once, and
+ * is what the upload would have made itself. */
+void test_ready_ahead() {
+    namespace fs = std::filesystem;
+    const std::string dir = "build/gputex_cache";       // named by test_cache
+    std::vector<std::vector<uint8_t>> files;
+    for (uint32_t i = 0; i < 2; ++i) files.push_back(daiimg::encode_png_rgb(picture(128, 128 << i).data(), 128, 128 << i));
+    daipar::set_workers(8);
+    daipar::for_rows(16, [&](int i) { gputex::make_ready(files[i % 2].data(), files[i % 2].size(), DAI_TEXTURE_DATA_MAP); }, 1);
+    daipar::set_workers(0);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const gputex::Purpose &purpose = gputex::purpose_of(DAI_TEXTURE_DATA_MAP);
+        const std::string key = gputex::cache_key(files[i].data(), files[i].size(), purpose.name);
+        TextureData ready;
+        CHECK(gputex::cache_has(key) && gputex::cache_load(key, &ready), "picture %u is not ready", i);
+        const TextureData made = gputex::make_surface(picture(128, 128 << i).data(), 128, 128 << i, purpose, "");
+        CHECK(ready.bytes == gputex::compress(made, Format::BC7).bytes, "picture %u became something else ahead of time", i);
+    }
+    int count = 0;
+    for (const auto &entry : fs::directory_iterator(dir)) count += entry.path().extension() == ".ktx2" ? 1 : 100;
+    CHECK(count == 2, "two pictures left %d files", count);
+    gputex::make_ready(files[0].data(), files[0].size(), DAI_TEXTURE_PICTURE);
+    CHECK(!gputex::cache_has(gputex::cache_key(files[0].data(), files[0].size(), "picture")), "a picture of the menus was compressed");
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+}
+
+/* What a scene needs next waits in memory, each once, and is the same as from disk. */
+void test_ready_in_memory() {
+    namespace fs = std::filesystem;
+    const std::vector<uint8_t> file = daiimg::encode_png_rgb(picture(128, 128).data(), 128, 128);
+    const std::string key = gputex::cache_key(file.data(), file.size(), gputex::purpose_of(DAI_TEXTURE_DATA_MAP).name);
+    TextureData made, loaded, none;
+    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
+    CHECK(gputex::ready_take(key, &made) && !gputex::ready_take(key, &none), "it does not wait there once");
+    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
+    CHECK(gputex::ready_take(key, &loaded) && loaded.bytes == made.bytes, "from disk it is another one");
+    gputex::make_ready_now(file.data(), file.size(), DAI_TEXTURE_DATA_MAP);
+    gputex::ready_clear();
+    CHECK(!gputex::ready_take(key, &none), "what nobody took stays for ever");
+    std::error_code ignored;
+    fs::remove_all("build/gputex_cache", ignored);
+}
+
+/* Read eight bytes at a time: every one of them counts, also behind the last eight. */
+void test_key_tells_bytes_apart() {
+    std::vector<uint8_t> source(27, 7);
+    std::set<std::string> keys = { gputex::cache_key(source.data(), source.size(), "colour") };
+    for (size_t i = 0; i < source.size(); ++i)
+        for (uint8_t bit = 1; bit; bit = (uint8_t)(bit << 1)) {
+            source[i] ^= bit;
+            keys.insert(gputex::cache_key(source.data(), source.size(), "colour"));
+            source[i] ^= bit;
+        }
+    CHECK(keys.size() == 1 + source.size() * 8, "%zu keys for %zu sources", keys.size(), 1 + source.size() * 8);
+}
+
+/* Work inside work stays on its thread, and afterwards all cores are back. */
+void test_rows_within_rows() {
+    std::vector<int> threads(64, 0);
+    daipar::set_workers(4);
+    daipar::for_rows(8, [&](int y) {
+        const std::thread::id outer = std::this_thread::get_id();
+        daipar::for_rows(8, [&](int x) { threads[(size_t)(y * 8 + x)] = std::this_thread::get_id() == outer; }, 1);
+    }, 1);
+    daipar::set_workers(0);
+    CHECK(std::count(threads.begin(), threads.end(), 1) == 64, "rows within rows went to other threads");
+    CHECK(!daipar::alone(), "the caller was left alone");
+}
+
 }  // namespace
 
 int main() {
@@ -270,6 +345,10 @@ int main() {
     test_ktx2();
     test_pictures();
     test_cache();
+    test_ready_ahead();
+    test_ready_in_memory();
+    test_key_tells_bytes_apart();
+    test_rows_within_rows();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

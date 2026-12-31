@@ -25,12 +25,28 @@ const std::array<float, 256> &light_table() {
     return table;
 }
 
+/* A stored value at most two below the nearest one, by how bright it is. */
+const int NEARLY = 4096;
+
+const std::array<uint8_t, NEARLY + 1> &nearly_stored() {
+    static const std::array<uint8_t, NEARLY + 1> made = [] {
+        std::array<uint8_t, NEARLY + 1> t;
+        const std::array<float, 256> &table = light_table();
+        size_t v = 0;
+        for (size_t i = 0; i <= NEARLY; ++i) {
+            while (v < 255 && table[v + 1] <= (float)i / (float)NEARLY) ++v;
+            t[i] = (uint8_t)v;
+        }
+        return t;
+    }();
+    return made;
+}
+
 uint8_t stored_light(float light) {
     const std::array<float, 256> &table = light_table();
-    const size_t above = (size_t)(std::lower_bound(table.begin(), table.end(), light) - table.begin());
-    if (above == 0) return 0;
-    if (above == 256) return 255;
-    return (uint8_t)(light - table[above - 1] < table[above] - light ? above - 1 : above);
+    size_t v = nearly_stored()[(size_t)(std::min(std::max(light, 0.0f), 1.0f) * (float)NEARLY)];
+    while (v < 255 && table[v + 1] - light <= light - table[v]) ++v;
+    return (uint8_t)v;
 }
 
 uint8_t to_byte(float v) { return (uint8_t)(std::min(std::max(v, 0.0f), 255.0f) + 0.5f); }
@@ -126,12 +142,26 @@ void keep_coverage(TextureData &t) {
     }
 }
 
+/* The four pixels under each one of the next level, averaged by `average`. */
+template <void (*average)(const uint8_t *const from[4], uint8_t *to)>
+void halve(const uint8_t *source, const Level &from, uint8_t *target, const Level &to) {
+    daipar::for_rows((int)to.h, [&](int y) {
+        const uint32_t y0 = std::min((uint32_t)y * 2, from.h - 1), y1 = std::min(y0 + 1, from.h - 1);
+        const uint8_t *const upper = source + (size_t)y0 * from.w * 4, *const lower = source + (size_t)y1 * from.w * 4;
+        for (uint32_t x = 0; x < to.w; ++x) {
+            const size_t x0 = std::min(x * 2, from.w - 1), x1 = std::min((uint32_t)x0 + 1, from.w - 1);
+            const uint8_t *const four[4] = { upper + x0 * 4, upper + x1 * 4, lower + x0 * 4, lower + x1 * 4 };
+            average(four, target + ((size_t)y * to.w + x) * 4);
+        }
+    }, 32);
+}
+
 } // namespace
 
 TextureData build_mips(const uint8_t *rgba, uint32_t w, uint32_t h, Content content) {
-    auto *const average = content == Content::COLOUR ? average_colour
-                        : content == Content::COVERED ? average_covered
-                        : content == Content::NORMAL ? average_normal : average_data;
+    auto *const next = content == Content::COLOUR ? halve<average_colour>
+                     : content == Content::COVERED ? halve<average_covered>
+                     : content == Content::NORMAL ? halve<average_normal> : halve<average_data>;
     TextureData out;
     out.srgb = content == Content::COLOUR || content == Content::COVERED;
     for (uint32_t lw = w, lh = h; ; lw = std::max(1u, lw / 2), lh = std::max(1u, lh / 2)) {
@@ -139,21 +169,7 @@ TextureData build_mips(const uint8_t *rgba, uint32_t w, uint32_t h, Content cont
         if (lw == 1 && lh == 1) break;
     }
     std::memcpy(out.level(0), rgba, out.levels[0].size);
-    for (size_t i = 1; i < out.levels.size(); ++i) {
-        const Level &from = out.levels[i - 1], &to = out.levels[i];
-        const uint8_t *source = out.level(i - 1);
-        uint8_t *target = out.level(i);
-        daipar::for_rows((int)to.h, [&](int y) {
-            const uint32_t y0 = std::min((uint32_t)y * 2, from.h - 1), y1 = std::min(y0 + 1, from.h - 1);
-            for (uint32_t x = 0; x < to.w; ++x) {
-                const uint32_t x0 = std::min(x * 2, from.w - 1), x1 = std::min(x0 + 1, from.w - 1);
-                const uint8_t *const four[4] = {
-                    source + ((size_t)y0 * from.w + x0) * 4, source + ((size_t)y0 * from.w + x1) * 4,
-                    source + ((size_t)y1 * from.w + x0) * 4, source + ((size_t)y1 * from.w + x1) * 4 };
-                average(four, target + ((size_t)y * to.w + x) * 4);
-            }
-        }, 32);
-    }
+    for (size_t i = 1; i < out.levels.size(); ++i) next(out.level(i - 1), out.levels[i - 1], out.level(i), out.levels[i]);
     if (content == Content::COLOUR) keep_coverage(out);
     return out;
 }

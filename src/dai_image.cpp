@@ -1,5 +1,5 @@
 // Image output: PNG and PPM. No zlib and no third party header; the compressor
-// is src/dai_deflate.cpp, the reader src/dai_inflate.cpp.
+// is src/dai_deflate.cpp, the reader src/dai_png_read.cpp.
 //
 // Compressed because this repository keeps its evidence pictures in git, and
 // because every baked texture map is one of these files. The row filters do most

@@ -18,7 +18,6 @@
 // EVERY READ GOES THROUGH THE VFS. Not one fopen on a project path: in the
 // export there is no project directory to open.
 
-#include "dai_ui.h"
 #include "game.hpp"
 #include "wav_file.hpp"
 
@@ -206,13 +205,12 @@ bool handle_escape(dai_window *win, bool *was_down) {
 }
 
 // A game with a menu of its own (paused() in a behaviour) keeps the mouse while it is played. In the menu the
-// pointer is free to leave the window; the menu draws its own one over the picture. Whoever leaves the window
+// pointer of the system is shown and free to leave the window: nothing in the game draws one. Whoever leaves the window
 // while playing finds the menu open, and any click into the picture takes the mouse again.
-void keep_mouse(dai_window *win, bool *was_paused) {
-    const bool paused = daigame::paused(), resumed = *was_paused && !paused;
-    *was_paused = paused;
-    dai_window_cursor(win, paused ? DAI_CURSOR_NONE : DAI_CURSOR_ARROW);
-    if (paused) {
+void keep_mouse(dai_window *win, bool *was_open) {
+    const bool open = daigame::in_menu(), resumed = *was_open && !open;
+    *was_open = open;
+    if (open) {
         dai_window_mouse_capture(win, 0);
         return;
     }
@@ -227,12 +225,21 @@ void keep_mouse(dai_window *win, bool *was_paused) {
     if (buttons) dai_window_mouse_capture(win, 1);
 }
 
+// The picture is as large as the window.
+void fit_picture(dai_window *win) {
+    dai_renderer *r = daigame::renderer();
+    uint32_t width = dai_render_width(r), height = dai_render_height(r);
+    dai_window_size(win, &width, &height);
+    if (width && height && (width != dai_render_width(r) || height != dai_render_height(r)))
+        dai_render_resize(r, width, height);
+}
+
 void run_window(dai_window *win) {
     dai_renderer *r = daigame::renderer();
     const bool profile = std::getenv("DAI_PROFILE") != nullptr;
     int profiled = 0;
     double worst = 0;
-    bool escape_was_down = false, was_paused = false;
+    bool escape_was_down = false, menu_was_open = false;
     // A first person game owns the mouse: hidden, held in the middle and
     // reported as movement, or turning stops at the edge of the screen.
     dai_window_mouse_capture(win, 1);
@@ -242,15 +249,12 @@ void run_window(dai_window *win) {
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
         if (dt > 0.25) dt = 0.25;          // a dragged window is not a jump
-        if (daigame::has_menu()) keep_mouse(win, &was_paused);
+        if (daigame::has_menu()) keep_mouse(win, &menu_was_open);
         else if (!handle_escape(win, &escape_was_down)) break;
         if (daigame::quit_asked()) break;
 
         const float alpha = daigame::advance(dt);
-        uint32_t width = dai_render_width(r), height = dai_render_height(r);
-        dai_window_size(win, &width, &height);
-        if (width && height && (width != dai_render_width(r) || height != dai_render_height(r)))
-            dai_render_resize(r, width, height);
+        fit_picture(win);
         daigame::render_frame(daigame::game_camera(), alpha, true);
         if (dai_render_lost(r)) break;      // a frozen window with sound helps nobody; the log says why
         dai_window_present(win);
@@ -258,6 +262,21 @@ void run_window(dai_window *win) {
             report_profile(&profiled, std::chrono::duration<double, std::milli>(
                                std::chrono::high_resolution_clock::now() - now).count(), &worst);
     }
+}
+
+dai_window *open_window() {
+    const dai_boot_config &boot = daigame::boot();
+    char err[512] = { 0 };
+    dai_window *const win = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width, (uint32_t)boot.height, err, sizeof(err));
+    if (!win) log("window failed: %s", err);
+    return win;
+}
+
+// Closing it meanwhile counts once the game runs.
+void show_loading(dai_window *win, float share) {
+    dai_window_poll(win);
+    fit_picture(win);
+    if (daigame::render_loading(share)) dai_window_present(win);
 }
 
 int run(const Arguments &args, const char *self) {
@@ -277,23 +296,26 @@ int run(const Arguments &args, const char *self) {
     // a GPU and no display can do.
     options.render = !args.headless_frames || args.shot;
     options.load_audio = true;
+    options.prepare_ahead = !args.headless_frames;
     options.open_audio_device = !args.headless_frames;
     // A player gets a new run every time; a headless check the same one. A save
     // carries its seed, so either can be loaded again.
     if (!args.headless_frames) options.seed = (uint32_t)std::time(nullptr);
 
-    std::string error;
-    if (!daigame::start(options, &error)) { log("%s", error.c_str()); return 1; }
+    // Null in --headless: a game running with nobody at the controls.
     dai_window *win = nullptr;
     if (!args.headless_frames) {
-        const dai_boot_config &boot = daigame::boot();
-        char err[512] = { 0 };
-        win = dai_window_open(daigame::renderer(), boot.title, (uint32_t)boot.width,
-                              (uint32_t)boot.height, err, sizeof(err));
-        if (!win) { log("window failed: %s", err); return 1; }
-        // Null in --headless: a game running with nobody at the controls.
-        daigame::attach_window(win);
+        // Before the first scene loads: whoever sees nothing for seconds starts the game again.
+        options.renderer_ready = [&win] {
+            win = open_window();
+            if (win) show_loading(win, 0);
+            return win != nullptr;
+        };
+        options.loading = [&win](float share) { show_loading(win, share); };
     }
+    std::string error;
+    if (!daigame::start(options, &error)) { log("%s", error.c_str()); return 1; }
+    if (win) daigame::attach_window(win);
     daigame::begin_play();
     if (win) run_window(win);
     else run_headless(args);

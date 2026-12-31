@@ -53,6 +53,8 @@ else
     echo "-- audio backend: SKIPPED (no $AULOS/build-win/libaulos.a) - the game will be silent"
 fi
 ARCH="-mavx2 -mbmi -mpopcnt -mlzcnt -mf16c -mfma -mfpmath=sse"
+# This compiler lays 32 byte vectors on a stack that Windows only aligns to 16.
+ARCH="$ARCH -Wa,-muse-unaligned-vector-move"
 
 
 mkdir -p "$OUT"
@@ -106,7 +108,9 @@ else
 fi
 compile sim $TALOS_DEFS
 compile audio $AUDIO_FLAGS_WIN
-for group in document material particles media model_view font ui zip hdr gputex; do compile $group; done
+for group in document material particles model_view font ui zip hdr; do compile $group; done
+# A first start is waiting for these: unpacking pictures and compressing textures.
+for group in media gputex; do compile $group -O3; done
 # No fused multiply-add where the same input has to give the same bits everywhere.
 for group in nav daitex light light_bake; do compile $group -ffp-contract=off; done
 # The define of dai_script lets the editor compile its runner only when

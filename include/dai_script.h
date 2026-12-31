@@ -224,7 +224,7 @@ typedef struct dai_script_play_host {
     void   (*impulse)(double id, const double *xyz, void *user);
     int    (*grounded)(double id, void *user);
     /* How far the pointer moved THIS frame, in pixels, and which buttons are
-     * down as a mask: 1 left, 2 right, 4 middle. A delta rather than a
+     * down as a mask, the one of dai_window_mouse: 2 left, 4 middle, 8 right. A delta rather than a
      * position because that is what a look control wants, and because a
      * position would make every script do the same subtraction. */
     void   (*mouse)(double *dx, double *dy, int *buttons, void *user);

@@ -150,7 +150,7 @@ uint32_t vk_shadow_maps_record(dai_renderer *r, ShadowMaps *maps, uint32_t first
         // only here: many small moves have to add up to one that shows
         maps->last_viewproj[i] = setup.viewproj[view];
         maps->drawn[i] = std::move(now);
-        maps->filled[i] = true;
+        maps->filled[i] = !r->pipelines_noted;      // or a caster that was left out then stays without its shadow
         ++drawn;
         record_layer(r, *maps, i, draws, view);
     }

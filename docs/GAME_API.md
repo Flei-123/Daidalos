@@ -78,6 +78,9 @@ function frame() { if (kit.gameMenu(MENU)) return; /* play */ }
 function paused() { kit.gameMenu(MENU); }
 ```
 
+With `titleScene: "scenes/title.daidalos"` the title lies over that scene (make it the first one of the project), and the scene goes on
+moving behind it; "Back to the title" leads there. Its player calls `kit.gameMenu` like every other one.
+
 One node of every scene makes both calls. A new run stands still behind the title (New game,
 Continue when `slot` holds a run, Settings, Quit). Escape, or leaving the window, pauses:
 Resume, last checkpoint, Settings, back to the title, Quit. Settings are language, picture
@@ -88,7 +91,8 @@ The run is written to `slot` by itself at checkpoints, new items and scene chang
 Runs an agent starts (`sim.start` and everything built on it) skip title and pause, so that
 the world moves; `menu=true` makes such a run stop for them as for a player.
 
-While the game is paused no tick passes and only `paused()` of behaviours runs. The playtest
+While the game is paused no tick passes and only `paused()` of behaviours runs. Sounds and voices stand still
+and go on where they were; music and what the menu itself plays go on. The playtest
 bot, films and replays have no menu to wait at: `game.pause()` answers false there, and what a
 menu writes during a pause is not part of a replay.
 

@@ -2,6 +2,7 @@
 
 #include "dai_font.h"
 
+#include "dai_parallel.hpp"
 #include "font/font_data.hpp"
 
 #include <algorithm>
@@ -32,6 +33,37 @@ bool load_outlines(dai_font *f) {
     if (f->glyf && f->loca) return true;
     const size_t cff = find_table(f->r, "CFF ");
     return cff && daifont::cff_open(f->r, cff, &f->cff);
+}
+
+struct Raster {
+    uint32_t cp = 0;
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+    float bx = 0, by = 0, adv = 0;
+};
+
+Raster raster_of(const dai_font *f, uint32_t cp) {
+    const uint32_t gid = daifont::glyph_index(f, cp);
+    std::vector<Contour> contours;
+    daifont::contours_of(f, gid, contours);
+    float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
+    for (Contour &c : contours)
+        for (Point &p : c.pts) {
+            p.x *= f->scale; p.y *= f->scale;
+            minx = std::min(minx, p.x); maxx = std::max(maxx, p.x);
+            miny = std::min(miny, p.y); maxy = std::max(maxy, p.y);
+        }
+    const uint16_t adv_units = f->num_hmetrics
+        ? f->r.u16(f->hmtx + (size_t)std::min<uint32_t>(gid, (uint32_t)f->num_hmetrics - 1) * 4) : 0;
+    Raster ras;
+    ras.cp = cp;
+    ras.adv = adv_units * f->scale;
+    if (contours.empty() || maxx <= minx || maxy <= miny) return ras;
+    ras.bx = std::floor(minx); ras.by = std::floor(miny);
+    ras.w = (int)std::ceil(maxx - ras.bx) + 1;
+    ras.h = (int)std::ceil(maxy - ras.by) + 1;
+    daifont::rasterise(contours, ras.w, ras.h, ras.bx, ras.by, ras.px);
+    return ras;
 }
 
 } // namespace
@@ -121,37 +153,11 @@ static dai_font *font_from_data(dai_font *f, float pixel_height, const uint32_t 
     if (!ranges || !range_pairs) { ranges = kDefault; range_pairs = sizeof(kDefault) / sizeof(kDefault[0]) / 2; }
 
     // rasterise everything first, then pack: shelf packing needs the sizes
-    struct Raster { uint32_t cp; std::vector<uint8_t> px; int w, h; float bx, by, adv; };
-    std::vector<Raster> rasters;
-    for (uint32_t rp = 0; rp < range_pairs; ++rp) {
-        for (uint32_t cp = ranges[rp * 2]; cp <= ranges[rp * 2 + 1]; ++cp) {
-            uint32_t gid = daifont::glyph_index(f, cp);
-            std::vector<Contour> contours;
-            daifont::contours_of(f, gid, contours);
-            float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
-            for (Contour &c : contours)
-                for (Point &p : c.pts) {
-                    p.x *= f->scale; p.y *= f->scale;
-                    minx = std::min(minx, p.x); maxx = std::max(maxx, p.x);
-                    miny = std::min(miny, p.y); maxy = std::max(maxy, p.y);
-                }
-            uint16_t adv_units = f->num_hmetrics
-                ? f->r.u16(f->hmtx + (size_t)std::min<uint32_t>(gid, (uint32_t)f->num_hmetrics - 1) * 4) : 0;
-            Raster ras{};
-            ras.cp = cp;
-            ras.adv = adv_units * f->scale;
-            if (contours.empty() || maxx <= minx || maxy <= miny) {
-                ras.w = ras.h = 0; ras.bx = ras.by = 0;
-            } else {
-                float ox = std::floor(minx), oy = std::floor(miny);
-                ras.w = (int)std::ceil(maxx - ox) + 1;
-                ras.h = (int)std::ceil(maxy - oy) + 1;
-                ras.bx = ox; ras.by = oy;
-                daifont::rasterise(contours, ras.w, ras.h, ox, oy, ras.px);
-            }
-            rasters.push_back(std::move(ras));
-        }
-    }
+    std::vector<uint32_t> codepoints;
+    for (uint32_t rp = 0; rp < range_pairs; ++rp)
+        for (uint32_t cp = ranges[rp * 2]; cp <= ranges[rp * 2 + 1]; ++cp) codepoints.push_back(cp);
+    std::vector<Raster> rasters(codepoints.size());
+    daipar::for_rows((int)codepoints.size(), [&](int i) { rasters[(size_t)i] = raster_of(f, codepoints[(size_t)i]); });
 
     uint32_t atlas_w = 512;
     while (atlas_w < (uint32_t)pixel_height * 4) atlas_w *= 2;

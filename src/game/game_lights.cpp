@@ -37,8 +37,9 @@ void rescan(LightCache *cache) {
     cache->screens.clear();
     cache->surroundings = DAI_INVALID_NODE;
     for (dai_node n : all_nodes(state().doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(state().doc, n, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(state().doc, n);
+        if (!record) continue;
+        const dai_node_desc &r = *record;
         if (r.light) cache->nodes.push_back(n);
         if (r.glow) cache->glows.push_back(n);
         if (r.lights) cache->strings.push_back(n);

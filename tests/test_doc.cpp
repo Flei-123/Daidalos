@@ -302,6 +302,32 @@ static void test_text_component() {
     dai_doc_destroy(d); dai_doc_destroy(e); dai_doc_destroy(f);
 }
 
+// What a running game moves in every tick leaves nothing to undo, but whoever watches the node still hears of it.
+static void test_move() {
+    dai_doc *d = dai_doc_create();
+    dai_node_desc box = dai_node_desc_default();
+    box.position = dai_vec3{ 1, 0, 0 };
+    const dai_node parent = dai_doc_add(d, &box);
+    box.position = dai_vec3{ 0, 2, 0 };
+    const dai_node child = dai_doc_add(d, &box);
+    dai_doc_set_parent(d, child, parent);
+    const uint32_t steps = dai_doc_undo_depth(d);
+    const uint64_t revision = dai_doc_revision(d);
+    const dai_vec3 to{ 5, 6, 7 };
+    const dai_quat turn{ 0, 1, 0, 0 };
+    CHECK(dai_doc_move(d, parent, &to, &turn) == DAI_OK, "a node did not move");
+    dai_vec3 pos{}, scale{};
+    dai_quat rot{};
+    dai_doc_world_transform(d, child, &pos, &rot, &scale);
+    CHECK(std::fabs(pos.x - 5) < 1e-4f && std::fabs(pos.y - 8) < 1e-4f && std::fabs(pos.z - 7) < 1e-4f, "the child is at %g %g %g", pos.x, pos.y, pos.z);
+    CHECK(dai_doc_undo_depth(d) == steps, "moving pushed %u undo steps", dai_doc_undo_depth(d) - steps);
+    const uint64_t moved = dai_doc_revision(d);
+    CHECK(moved != revision, "nobody hears of the move");
+    CHECK(dai_doc_move(d, parent, &to, nullptr) == DAI_OK && dai_doc_revision(d) == moved, "standing still counts as a move");
+    CHECK(dai_doc_move(d, 9999, &to, nullptr) == DAI_ERR_NOT_FOUND, "a node that is not there moved");
+    dai_doc_destroy(d);
+}
+
 int main() {
     std::printf("scene document\n");
     dai_doc *d = dai_doc_create();
@@ -1026,6 +1052,7 @@ int main() {
     dai_scene_destroy(sc);
     dai_destroy(w);
 
+    test_move();
     test_text_component();
     test_node_order();
     test_children_ride_moving_bodies();

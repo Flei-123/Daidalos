@@ -58,8 +58,9 @@ void update_way_links(dai_nav *nav) {
     if (count) dai_doc_nodes(state().doc, nodes.data(), count);
     std::vector<dai_nav_link> links;
     for (dai_node node : nodes) {
-        dai_node_desc record{};
-        if (dai_doc_get(state().doc, node, &record) != DAI_OK || !record.way_kind[0]) continue;
+        const dai_node_desc *found = dai_doc_peek(state().doc, node);
+        if (!found || !found->way_kind[0]) continue;
+        const dai_node_desc &record = *found;
         const int kind = dainav::way_kind(record.way_kind);
         const std::vector<dai_vec3> points = way_points(node, record);
         if (kind < 0 || points.size() < 2 || !powered_lift(record)) continue;

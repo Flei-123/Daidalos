@@ -33,6 +33,9 @@ so both behave the same.
   that burn, smoke and snow (docs/EFFECTS.md).
 - `game_screens.cpp` screens that show a live picture, `screen_views.cpp` what they show
   and who sees them (docs/SCREENS.md), `mirrors.cpp` the ones that mirror (docs/MIRRORS.md).
+- `texture_ahead.cpp` compresses the textures of a scene on every core before it shows,
+  and those of the other scenes on quiet threads while the game runs;
+  `loading_picture.cpp` is the bar a window shows meanwhile (`Options::loading`).
 - `game_scene_change.cpp` `game.changeScene`: a fresh world per scene, one
   clock (`run_tick()`) and the `run-` keys across them.
 - `gamepad.*` one pad's state and dead zones; `gamepad_xinput.cpp`,

@@ -32,8 +32,9 @@ void route(const CallArgs &a, std::vector<double> *out) {
 // values: a way node. Answers kind, lift node, then its points.
 void way(const CallArgs &a, std::vector<double> *out) {
     const dai_node node = (dai_node)(uint32_t)a.at(0);
-    dai_node_desc record{};
-    if (dai_doc_get(state().doc, node, &record) != DAI_OK) return;
+    const dai_node_desc *found = dai_doc_peek(state().doc, node);
+    if (!found) return;
+    const dai_node_desc &record = *found;
     const int kind = dainav::way_kind(record.way_kind);
     if (kind < 0) return;
     const dai_node lift = record.way_lift[0] ? dai_doc_find(state().doc, record.way_lift) : 0;

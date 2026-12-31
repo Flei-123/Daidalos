@@ -4,12 +4,15 @@
 #include "game_ui.hpp"
 #include "key_names.hpp"
 
+#include "../dai_parallel.hpp"
 #include "dai_project.h"
 
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <future>
+#include <mutex>
 
 namespace daigame {
 namespace {
@@ -146,6 +149,8 @@ void log(const char *fmt, ...) {
     va_start(ap, fmt);
     std::vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
+    static std::mutex one_at_a_time;        // the sound is loaded beside the scene
+    const std::lock_guard<std::mutex> lock(one_at_a_time);
     if (g_sink) g_sink(g_sink_user, line);
 }
 
@@ -164,14 +169,18 @@ bool load_run(const std::string &scene, std::string *error) {
 
 void finish_load() {
     State &g = state();
+    expect_emitters();
+    expect_touch_effects();
+    prepare_scene_textures();
     if (g.renderer) dai_doc_sync_resolver(g.sync, resolve_asset, nullptr);
     fix_blockout_extents(g.doc);
     dai_doc_sync_apply(g.sync);
+    release_scene_textures();
     start_parts();
     update_land(0);
     start_emitters();
-    expect_touch_effects();
     log("live: %u entities", dai_scene_count(g.scene));
+    g.first_picture = true;
 }
 
 // The renderer, its models and material textures, the window and audio stay.
@@ -226,11 +235,17 @@ bool start(const Options &options, std::string *error) {
     log("save dir: %s", g.save_dir.c_str());
     parse_feel(options.feel);
     g.store_origin = read_store(g.save_dir);
-    // Before the world, so a script that plays in init() already has a backend.
-    open_audio();
+    // Beside the rest, for decoding the sounds takes as long as that. A script that
+    // plays in init() has its backend: scripts start in begin_play().
+    std::future<void> audio = std::async(daipar::workers() > 1 ? std::launch::async : std::launch::deferred, open_audio);
     load_strings(g.boot.language);   // headless runs need the words too (ui.dump)
     if (!load_run(g.boot.scene, error)) return false;
     if (options.render && !open_renderer(error)) return false;
+    if (options.renderer_ready && !options.renderer_ready()) {
+        if (error) *error = "no window";
+        return false;
+    }
+    audio.get();
     finish_load();
     g.view_width = (float)(options.width ? options.width : (uint32_t)g.boot.width);
     g.view_height = (float)(options.height ? options.height : (uint32_t)g.boot.height);
@@ -247,6 +262,7 @@ void begin_play() {
 void stop() {
     State &g = state();
     if (!g.world && !g.renderer) return;
+    stop_preparing();
     unload_run();
     close_renderer();
     reset_seam_caches();

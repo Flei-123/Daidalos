@@ -17,6 +17,9 @@ const char *const WAY_KEYS[WAYS][3] = {
     { "enter", "space", "e" }, { "escape", "pad-b", nullptr },
 };
 
+// dai_window_mouse counts buttons as X11 does, from 1.
+constexpr int LEFT_BUTTON = 1 << 1;
+
 uint32_t ways_held() {
     const dai_script_play_host *play = play_host();
     uint32_t held = 0;
@@ -94,7 +97,7 @@ void ui_before_scripts() {
     in.has_pointer = ui.pointer_used;
     in.x = ui.pointer_x;
     in.y = ui.pointer_y;
-    in.down = (state().input.mouse_buttons & 1) != 0;
+    in.down = (state().input.mouse_buttons & LEFT_BUTTON) != 0;
     in.up = pressed & (1u << UP);
     in.down_key = pressed & (1u << DOWN);
     in.left = pressed & (1u << LEFT);

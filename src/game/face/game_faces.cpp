@@ -30,8 +30,9 @@ std::vector<dai_node> nodes_with_faces(ModelOf model_of) {
     std::vector<dai_node> all(dai_doc_count(doc)), out;
     if (!all.empty()) dai_doc_nodes(doc, all.data(), (uint32_t)all.size());
     for (dai_node node : all) {
-        dai_node_desc r{};
-        if (dai_doc_get(doc, node, &r) != DAI_OK || !r.asset[0] || r.swarm) continue;
+        const dai_node_desc *record = dai_doc_peek(doc, node);
+        if (!record || !record->asset[0] || record->swarm) continue;
+        const dai_node_desc &r = *record;
         const dai_model *model = model_of(r);
         if (model && daiface::has_face(model)) out.push_back(node);
     }

@@ -16,6 +16,7 @@ std::string cache_dir();
 /* Identifies a result: the source bytes, what they are for, how it is made. */
 std::string cache_key(const uint8_t *source, size_t size, const std::string &purpose);
 
+bool cache_has(const std::string &key);
 bool cache_load(const std::string &key, TextureData *out);
 /* Failing to store is no error: the texture is made again next time. */
 void cache_store(const std::string &key, const TextureData &texture);

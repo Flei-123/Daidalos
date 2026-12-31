@@ -141,6 +141,9 @@ const double STANCE = 0.02;
 /* A hand at rest: how much of the spread goes, and degrees per part of a finger. */
 const double RADIANS = 0.017453292519943295, CLOSER = 0.8, THUMB_CLOSER = 0.35, BENT[] = { 15, 22, 13 };
 
+/* Which way the back of a hand looks: `ahead` along the fingers, `to_index` from the little finger to the index one. */
+V3 back_of_hand(char side, V3 ahead, V3 to_index) { return mul(cross(to_index, ahead), side == 'l' ? 1 : -1); }
+
 class RestPose {
 public:
     RestPose(Rig &rig, const Skeleton &from) : rig_(rig), from_(from) { rig.rest.assign(rig.bones.size(), Motion{}); }
@@ -168,9 +171,9 @@ public:
         static const char *const FINGERS[] = { "thumb", "index", "middle", "ring", "little" };
         const auto joint = [&](const std::string &name) { return at((name + "_*").c_str(), side); };
         const std::string name = FINGERS[finger];
-        const V3 across = sub(joint("little1"), joint("index1")), ahead = sub(joint("middle2"), joint("middle1"));
+        const V3 ahead = sub(joint("middle2"), joint("middle1"));
         const V3 own = sub(joint(name + "2"), joint(name + "1"));
-        const V3 palm = mul(cross(ahead, across), side == 'l' ? 1 : -1);
+        const V3 palm = mul(back_of_hand(side, ahead, sub(joint("index1"), joint("little1"))), -1);
         Quat q = part_of(between(own, ahead), finger ? CLOSER : THUMB_CLOSER);
         Motion before = hand;
         for (int part = 0; part < 3; ++part) {
@@ -209,8 +212,7 @@ private:
         const double out = side == 'l' ? 1 : -1;
         const V3 wrist = at("wrist_*", side), index = at("index1_*", side), little = at("little1_*", side);
         const V3 fingers = normalise(turn(fore, sub(at("middle1_*", side), wrist)));
-        const V3 across = turn(fore, sub(index, little));
-        const V3 back = mul(cross(fingers, across), out), axis = normalise(along);
+        const V3 back = back_of_hand(side, fingers, turn(fore, sub(index, little))), axis = normalise(along);
         const V3 wanted = v3(-along.y * out, along.x * out, 0);      /* arms out along x: straight up */
         const auto flat = [&](V3 v) { return normalise(sub(v, mul(axis, dot(v, axis)))); };
         const V3 a = flat(back), b = flat(wanted);

@@ -237,6 +237,79 @@ struct Loader {
         return false;
     }
 
+    // Splits a .glb into its chunks, or takes the bytes as a .gltf. The caller
+    // owns them for as long as this lives.
+    bool open(const uint8_t *data, size_t size) {
+        const char *text = (const char *)data;
+        size_t length = size;
+        if (size > 12 && !std::memcmp(data, "glTF", 4)) {
+            text = nullptr;
+            // 12 byte header, then chunks (length, type, payload)
+            for (size_t pos = 12; pos + 8 <= size; ) {
+                uint32_t bytes, type;
+                std::memcpy(&bytes, data + pos, 4);
+                std::memcpy(&type, data + pos + 4, 4);
+                const uint8_t *payload = data + pos + 8;
+                if (pos + 8 + bytes > size) return fail("truncated GLB chunk");
+                if (type == 0x4E4F534A) { text = (const char *)payload; length = bytes; }
+                else if (type == 0x004E4942) { glb_bin = payload; glb_bin_size = bytes; }
+                pos += 8 + (size_t)bytes + ((4 - (bytes & 3)) & 3);
+            }
+            if (!text) return fail("GLB without a JSON chunk");
+        }
+        std::string why;
+        if (!doc.parse(text, length, &why)) return fail("%s", why.c_str());
+        root = doc.root();
+        if (!root || root->type != Value::OBJECT) return fail("glTF root is not an object");
+        return read_buffers();
+    }
+
+    bool read_buffers() {
+        const Value *list = root->get("buffers");
+        for (size_t i = 0; list && i < list->size(); ++i) {
+            std::vector<uint8_t> data;
+            const char *uri = list->at(i)->str_at("uri", "");
+            if (!uri[0]) {
+                if (!glb_bin) return fail("buffer without uri and no GLB binary chunk");
+                data.assign(glb_bin, glb_bin + glb_bin_size);
+            } else if (!std::strncmp(uri, "data:", 5)) {
+                const char *comma = std::strchr(uri, ',');
+                if (!comma) return fail("malformed data uri");
+                base64_decode(comma + 1, std::strlen(comma + 1), data);
+            } else if (!read_ref(uri_decode(uri), data)) {
+                return fail("cannot read external buffer");
+            }
+            buffers.push_back(std::move(data));
+        }
+        return true;
+    }
+
+    // The picture a texture slot of a material shows, -1 for none.
+    int image_of(const Value &slot) const {
+        const int index = slot.int_at("index", -1);
+        const Value *textures = root->get("textures");
+        const Value *texture = textures && index >= 0 ? textures->at((size_t)index) : nullptr;
+        return texture ? texture->int_at("source", -1) : -1;
+    }
+
+    // The file of that picture, embedded or beside the model.
+    bool image_bytes(int image, std::vector<uint8_t> &out) {
+        const Value *images = root->get("images");
+        const Value *im = images && image >= 0 ? images->at((size_t)image) : nullptr;
+        if (!im) return false;
+        const char *uri = im->str_at("uri", "");
+        if (uri[0] && std::strncmp(uri, "data:", 5)) return read_ref(uri_decode(uri), out);
+        if (uri[0]) {
+            const char *comma = std::strchr(uri, ',');
+            if (comma) base64_decode(comma + 1, std::strlen(comma + 1), out);
+            return comma != nullptr;
+        }
+        size_t size = 0;
+        const uint8_t *p = view_data(im->int_at("bufferView", -1), &size, nullptr);
+        if (p) out.assign(p, p + size);
+        return p != nullptr;
+    }
+
     const uint8_t *view_data(int view_index, size_t *out_size, size_t *out_stride) {
         const Value *views = root->get("bufferViews");
         const Value *v = views ? views->at((size_t)view_index) : nullptr;

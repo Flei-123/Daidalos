@@ -22,6 +22,9 @@ typedef struct dai_audio_play_options {
 DAI_API uint32_t dai_audio_play_sound(dai_audio_backend *b, const dai_audio_event *ev,
                                       const dai_audio_play_options *options);
 
+/* 1: every sound that plays now stands still where it is, 0: goes on from there. Music and what starts meanwhile play. */
+DAI_API void dai_audio_hold(dai_audio_backend *b, int on);
+
 DAI_API int  dai_audio_playing(dai_audio_backend *b, uint32_t instance);
 DAI_API void dai_audio_volume(dai_audio_backend *b, uint32_t instance, float volume);
 DAI_API void dai_audio_pitch(dai_audio_backend *b, uint32_t instance, float pitch);

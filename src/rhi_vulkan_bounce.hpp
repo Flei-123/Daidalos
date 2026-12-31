@@ -16,6 +16,7 @@ void vk_bounce_uniforms(const dai_renderer *r, FrameUBO *u);
 // While a still picture is drawn the probes are computed once, from nothing: the
 // picture must not depend on what was drawn before it.
 void vk_bounce_still(dai_renderer *r, bool still);
+void vk_bounce_again(dai_renderer *r);      // the next frame works out all light anew
 void vk_bounce_unbound(dai_renderer *r);    // set 0 points at the baked probes again
 void vk_bounce_destroy(dai_renderer *r);
 

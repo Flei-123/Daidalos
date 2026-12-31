@@ -75,8 +75,7 @@ std::string state_checksum() {
         live_transform(n, &pos, &rot);
         mix(&hash, &pos, sizeof(pos));
         mix(&hash, &rot, sizeof(rot));
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK) mix_text(&hash, r.text);
+        if (const dai_node_desc *r = dai_doc_peek(g.doc, n)) mix_text(&hash, r->text);
     }
     for (const auto &entry : read_store(g.save_dir)) {
         mix_text(&hash, entry.first);

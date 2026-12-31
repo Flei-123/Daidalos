@@ -45,8 +45,9 @@ void attach_batch(Part *part, size_t most) {
     const dai_doc *source = part->source.doc.get();
     for (size_t n = 0; n < most && part->next < part->order.size(); ++n, ++part->next) {
         const dai_node from = part->order[part->next], id = world_id(*part, from);
-        dai_node_desc r{};
-        if (dai_doc_get(source, from, &r) != DAI_OK) continue;
+        const dai_node_desc *record = dai_doc_peek(source, from);
+        if (!record) continue;
+        dai_node_desc r = *record;
         r.prefab[0] = 0;
         r.part[0] = 0;          // a part does not bring parts of its own
         r.parent = r.parent ? world_id(*part, r.parent) : part->anchor;
@@ -74,8 +75,8 @@ void capture_memory(const Part &part) {
 void remove_part_nodes(const Part &part) {
     State &g = state();
     for (dai_node n : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, n, &r) == DAI_OK && r.parent == part.anchor) dai_doc_remove(g.doc, n);
+        const dai_node_desc *record = dai_doc_peek(g.doc, n);
+        if (record && record->parent == part.anchor) dai_doc_remove(g.doc, n);
     }
 }
 

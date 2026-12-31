@@ -96,8 +96,9 @@ void build_zones() {
     scene.zones_built = true;
     if (!g.doc) return;
     for (dai_node node : all_nodes(g.doc)) {
-        dai_node_desc desc;
-        if (dai_doc_get(g.doc, node, &desc) != DAI_OK || !desc.reverb) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->reverb) continue;
+        const dai_node_desc &desc = *record;
         ReverbZone zone{ node, "reverb:" + std::to_string((uint32_t)node), desc.reverb_level,
                          desc.reverb_fade,
                          { desc.reverb_size.x / 2, desc.reverb_size.y / 2, desc.reverb_size.z / 2 } };

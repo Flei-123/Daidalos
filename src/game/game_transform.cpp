@@ -68,13 +68,7 @@ void live_set_transform(dai_node n, const dai_vec3 *pos, const dai_quat *rot) {
     if (!b) {
         // Nothing simulates it: the document is where it lives. This is how a
         // script moves a camera.
-        dai_node_desc rec{};
-        if (dai_doc_get(state().doc, n, &rec) != DAI_OK) return;
-        dai_doc_begin(state().doc, "script");
-        if (pos) rec.position = *pos;
-        if (rot) rec.rotation = *rot;
-        dai_doc_set(state().doc, n, &rec);
-        dai_doc_commit(state().doc);
+        dai_doc_move(state().doc, n, pos, rot);
         return;
     }
     // In a hierarchy the body alone is not enough: the children of a pivot would

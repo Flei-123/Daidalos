@@ -793,6 +793,9 @@ DAI_API dai_result dai_doc_set_parent(dai_doc *d, dai_node n, dai_node parent);
  * same approximation every engine of this shape makes. */
 DAI_API dai_result dai_doc_world_transform(const dai_doc *d, dai_node n,
                                            dai_vec3 *pos, dai_quat *rot, dai_vec3 *scale);
+/* Only the local place and turn (either may be NULL), and no step to undo: for what a running game moves
+ * in every tick. An undo step keeps two whole records of the node, thousands of bytes each. */
+DAI_API dai_result dai_doc_move(dai_doc *d, dai_node n, const dai_vec3 *position, const dai_quat *rotation);
 /* Sets the local transform so the node ends up at this world transform. */
 DAI_API dai_result dai_doc_set_world_position(dai_doc *d, dai_node n, dai_vec3 world_pos);
 DAI_API dai_result dai_doc_set_world_rotation(dai_doc *d, dai_node n, dai_quat world_rot);

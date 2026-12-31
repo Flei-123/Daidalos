@@ -591,6 +591,21 @@ dai_result dai_doc_world_transform(const dai_doc *d, dai_node n,
     return DAI_OK;
 }
 
+dai_result dai_doc_move(dai_doc *d, dai_node n, const dai_vec3 *position, const dai_quat *rotation) {
+    Node *node = find(d, n);
+    if (!node) return DAI_ERR_NOT_FOUND;
+    dai_node_desc &rec = node->d;
+    const bool moves = position && std::memcmp(position, &rec.position, sizeof(rec.position)) != 0;
+    const bool turns = rotation && std::memcmp(rotation, &rec.rotation, sizeof(rec.rotation)) != 0;
+    if (!moves && !turns) return DAI_OK;
+    if (d->tx_depth > 0) touch(d, n);           // somebody else's step has to take this back as well
+    if (moves) rec.position = *position;
+    if (turns) rec.rotation = *rotation;
+    bump_subtree(d, n);
+    d->revision++;
+    return DAI_OK;
+}
+
 dai_result dai_doc_set_world_position(dai_doc *d, dai_node n, dai_vec3 world_pos) {
     Node *node = find(d, n);
     if (!node) return DAI_ERR_NOT_FOUND;

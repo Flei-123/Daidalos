@@ -327,6 +327,7 @@ dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, 
     wc.hInstance = w->inst;
     wc.style |= CS_DBLCLKS;                                 // WM_LBUTTONDBLCLK at all
     wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);   // IDC_* are MAKEINTRESOURCE ordinals
+    wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);  // else it flashes white until the first picture
     // Icon 1 in the exe's resources, when the host embedded one (editor_demo
     // links daidalos.res). No resource, no icon - LoadIcon fails soft.
     HICON app_icon = LoadIconW(w->inst, MAKEINTRESOURCEW(1));

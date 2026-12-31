@@ -92,8 +92,9 @@ void start_scene_audio() {
     std::vector<dai_node> nodes(dai_doc_count(g.doc));
     if (!nodes.empty()) dai_doc_nodes(g.doc, nodes.data(), (uint32_t)nodes.size());
     for (dai_node node : nodes) {
-        dai_node_desc desc;
-        if (dai_doc_get(g.doc, node, &desc) != DAI_OK || !desc.audio_autoplay || !desc.audio_event[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->audio_autoplay || !record->audio_event[0]) continue;
+        const dai_node_desc &desc = *record;
         if (dai_audio_music_exists(g.audio, desc.audio_event)) start_music(desc.audio_event, 0.0);
         else play_at(desc.audio_event, nullptr, desc.audio_volume, 1.0);
     }

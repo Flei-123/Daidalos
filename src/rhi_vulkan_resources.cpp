@@ -1,13 +1,15 @@
 // Low level GPU objects every pass needs: buffers, images, barriers and shader
-// modules. One copy, so the memory type search and the embedded shader
-// fallback cannot drift between passes.
+// modules. One copy, so the memory type search and where shaders
+// come from cannot drift between passes.
 
 #include "rhi_vulkan.hpp"
+#include "dai_file.hpp"
 #include "dai_shaders_embed.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 uint32_t vk_find_mem(VkPhysicalDevice p, uint32_t bits, VkMemoryPropertyFlags want) {
     VkPhysicalDeviceMemoryProperties mp;
@@ -94,40 +96,33 @@ bool make_image(dai_renderer *r, uint32_t w, uint32_t h, VkFormat fmt, VkSampleC
     return vkCreateImageView(r->dev, &vi, nullptr, view) == VK_SUCCESS;
 }
 
-const char *spv_dir() {
-    const char *e = std::getenv("DAI_SHADER_DIR");
-    return e ? e : "shaders";
+static bool read_spv(const std::string &path, std::vector<uint32_t> *code) {
+    std::vector<uint8_t> file;
+    if (!daifile::read(path.c_str(), &file) || file.empty()) return false;
+    code->assign((file.size() + 3) / 4, 0);
+    std::memcpy(code->data(), file.data(), file.size());
+    return true;
 }
 
-std::vector<uint32_t> load_spv(const char *path, bool *ok) {
-    std::vector<uint32_t> out;
-    FILE *f = std::fopen(path, "rb");
-    if (!f) { *ok = false; return out; }
-    std::fseek(f, 0, SEEK_END); long n = std::ftell(f); std::fseek(f, 0, SEEK_SET);
-    out.resize((size_t)((n + 3) / 4));
-    *ok = (std::fread(out.data(), 1, (size_t)n, f) == (size_t)n);
-    std::fclose(f);
-    return out;
+// The shaders are part of the program: it has to run anywhere, whatever lies in the folder it
+// is started from. A `shaders` folder of another version there once turned a game black.
+// Files are used only where DAI_SHADER_DIR names their folder.
+static bool find_spv(const char *name, std::vector<uint32_t> *code) {
+    const char *chosen = std::getenv("DAI_SHADER_DIR");
+    if (chosen && read_spv(std::string(chosen) + "/" + name, code)) return true;
+    for (int i = 0; i < dai_embedded_shaders_count; ++i) {
+        const dai_embedded_shader &e = dai_embedded_shaders[i];
+        if (std::strcmp(e.name, name) != 0) continue;
+        code->assign(((size_t)e.size + 3) / 4, 0);
+        std::memcpy(code->data(), e.data, e.size);
+        return true;
+    }
+    return false;
 }
 
 VkShaderModule load_module(dai_renderer *r, const char *name, bool *ok) {
-    char p[512];
-    std::snprintf(p, sizeof(p), "%s/%s", spv_dir(), name);
-    bool got = false;
-    std::vector<uint32_t> code = load_spv(p, &got);
-    if (!got) {
-        // One-file fallback: the shaders are linked into the binary, so the
-        // editor runs anywhere with nothing beside it. A file on disk (or
-        // DAI_SHADER_DIR) still wins - overrides and hot edits keep working.
-        for (int i = 0; i < dai_embedded_shaders_count; ++i) {
-            const dai_embedded_shader &e = dai_embedded_shaders[i];
-            if (std::strcmp(e.name, name) != 0) continue;
-            code.resize(((size_t)e.size + 3) / 4);
-            std::memcpy(code.data(), e.data, e.size);
-            got = true;
-            break;
-        }
-    }
+    std::vector<uint32_t> code;
+    const bool got = find_spv(name, &code);
     if (!got) { *ok = false; return VK_NULL_HANDLE; }
     VkShaderModuleCreateInfo si{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     si.codeSize = code.size() * 4; si.pCode = code.data();

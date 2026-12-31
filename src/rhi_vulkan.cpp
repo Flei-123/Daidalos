@@ -326,6 +326,7 @@ dai_renderer *dai_render_create(const dai_render_desc *desc, char *err, size_t e
 void dai_render_destroy(dai_renderer *r) {
     if (!r) return;
     if (r->dev) {
+        vk_texture_uploads_finish(r);
         vkDeviceWaitIdle(r->dev);
         for (ScenePipeline **p : { &r->pipe_shadow, &r->pipe_shadow_holes, &r->pipe_depth, &r->pipe_holes, &r->pipe_known,
                                   &r->pipe_mesh, &r->pipe_glass, &r->pipe_sky, &r->pipe_ui, &r->pipe_lines }) vk_destroy_scene_pipeline(r, p);

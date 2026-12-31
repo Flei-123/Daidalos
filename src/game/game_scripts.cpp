@@ -175,8 +175,9 @@ void record_script_error(const std::string &script, const char *phase,
 void start_scripts() {
     State &g = state();
     for (dai_node node : all_nodes(g.doc)) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.script[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->script[0]) continue;
+        const dai_node_desc &r = *record;
         for (const std::string &entry : split_entries(r.script)) start_one(node, entry);
     }
     log("scripts: %u running", (unsigned)g.scripts.size());
@@ -185,8 +186,9 @@ void start_scripts() {
 void start_node_scripts(const std::vector<dai_node> &nodes) {
     State &g = state();
     for (dai_node node : nodes) {
-        dai_node_desc r{};
-        if (dai_doc_get(g.doc, node, &r) != DAI_OK || !r.script[0]) continue;
+        const dai_node_desc *record = dai_doc_peek(g.doc, node);
+        if (!record || !record->script[0]) continue;
+        const dai_node_desc &r = *record;
         for (const std::string &entry : split_entries(r.script)) start_one(node, entry);
     }
 }
