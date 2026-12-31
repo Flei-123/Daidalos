@@ -32,6 +32,7 @@ struct dai_window : Presenter {
     float wheel = 0;
     uint32_t buttons = 0;
     bool captured = false, double_clicked = false, open = true;
+    bool wants_fullscreen = false;
 };
 
 namespace {
@@ -250,8 +251,12 @@ void dai_window_source_rect(dai_window *w, int x, int y, int width, int height) 
 
 void dai_window_fullscreen(dai_window *w, int on) {
     if (!w) return;
-    if (on) emscripten_request_fullscreen(CANVAS, 1);
-    else emscripten_exit_fullscreen();
+    const bool asked = w->wants_fullscreen;
+    w->wants_fullscreen = on != 0;
+    // Asked once: every queued request uses up a click of its own, and a second one would take
+    // the click that was to hold the pointer.
+    if (on && !asked) emscripten_request_fullscreen(CANVAS, 1);
+    else if (!on) emscripten_exit_fullscreen();
 }
 
 float dai_window_dpi_scale(dai_window *) { return (float)emscripten_get_device_pixel_ratio(); }

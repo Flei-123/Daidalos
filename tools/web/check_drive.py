@@ -3,17 +3,19 @@
 
     tools/web/check_drive.py [<project>] [--keep <folder>] [--here]
 
-Both run the same keys for the same ticks without a window and log where the car is. Passes if
-it accelerates, turns and brakes, and both paths agree. Needs tools/build_runtime.sh and
+Both run the same keys for the same ticks without a window, log where the car is and record the
+mixer. Passes if it accelerates, turns and brakes, and both paths and both recordings agree. Needs tools/build_runtime.sh and
 tools/web/build_player.sh.
 """
 import argparse
+import array
 import math
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import wave
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,6 +30,8 @@ PLAN = ["--headless", str(FRAMES), "--trace", "Car", "--press", "enter:10-12", "
         "--press", "a:240-300", "--press", "s:600-660"]
 AGREE_METRES = 0.5
 PAGE_SECONDS = 30
+LOUD_ENOUGH = 0.01              # rms of full scale
+AGREE_SOUND = 0.1               # rms of the difference, as a share of the native signal's
 
 
 def path_of(lines):
@@ -40,6 +44,24 @@ def speeds(path):
     """{frame: metres per second} over the stretch before each entry."""
     frames = sorted(path)
     return {b: math.dist(path[a], path[b]) / ((b - a) * TICK) for a, b in zip(frames, frames[1:])}
+
+
+def samples(path):
+    with wave.open(path) as f:
+        return array.array("h", f.readframes(f.getnframes()))
+
+
+def rms(values):
+    return math.sqrt(sum(v * v for v in values) / max(1, len(values))) / 32768
+
+
+def judge_sound(native, web):
+    loud = rms(native)
+    apart = rms([a - b for a, b in zip(native, web)])
+    print("sound: native rms %.3f, web rms %.3f, difference %.4f over %d samples" % (loud, rms(web), apart, len(web)))
+    if len(native) != len(web) or loud < LOUD_ENOUGH:
+        return "no comparable sound"
+    return "browser and native sound differently" if apart > AGREE_SOUND * loud else ""
 
 
 def judge(native, web):
@@ -62,11 +84,17 @@ def judge(native, web):
 def check(project, folder, here):
     site = os.path.join(folder, "bundle", "site")
     exported_page.export(project, site)
+    heard = os.path.join(folder, "native.wav")
     native = subprocess.run([RUNTIME, os.path.join(site, "game.dpk"), "--save-dir", os.path.join(folder, "saves"),
-                             *PLAN], capture_output=True, text=True, timeout=120).stdout.splitlines()
-    parameters = {"report": PAGE_SECONDS, "args": ",".join(PLAN)}
+                             "--audio-dump", heard, *PLAN], capture_output=True, text=True,
+                            timeout=120).stdout.splitlines()
+    parameters = {"report": PAGE_SECONDS, "args": ",".join(["--audio-dump", "/dump.wav", *PLAN]), "post": "/dump.wav"}
     reports = exported_page.open_page(folder, parameters, PAGE_SECONDS + 90, here)
-    return judge(path_of(native), path_of(run_programs.log_of(reports, "player")))
+    failure = judge(path_of(native), path_of(run_programs.log_of(reports, "player")))
+    dumped = os.path.join(reports, "game_file")
+    if failure or not os.path.exists(dumped):
+        return failure or "the page sent no recording"
+    return judge_sound(samples(heard), samples(dumped))
 
 
 def main():

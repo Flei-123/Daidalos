@@ -50,10 +50,11 @@ AULOS=${AULOS:-$PWD/../aulos}
 AUDIO_DEF=-DDAI_NO_AUDIO
 AUDIO_LINK=""
 if [ -f "$AULOS/include/aulos.h" ]; then
-    # Aulos plays through miniaudio, which on the web runs in an AudioWorklet
+    # Aulos plays through miniaudio, which on the web runs in an AudioWorklet. Its mixer needs far
+    # more than the 128 KB that thread gets by default.
     AUDIO_DEF="-I$AULOS/include"
     AUDIO_LINK="-sAUDIO_WORKLET=1 -sWASM_WORKERS=1"
-    AUDIO_FLAGS="-O2 -pthread -msimd128 -DMA_ENABLE_AUDIO_WORKLETS -I$AULOS/include -I$AULOS/src -I$AULOS/extern"
+    AUDIO_FLAGS="-O2 -pthread -msimd128 -DMA_ENABLE_AUDIO_WORKLETS -DMA_AUDIO_WORKLETS_THREAD_STACK_SIZE=1048576 -I$AULOS/include -I$AULOS/src -I$AULOS/extern"
     J emcc $AUDIO_FLAGS -c "$AULOS/src/core/miniaudio_impl.c" -o "$OBJ_DIR/aulos_miniaudio.o"
     OBJS="$OBJS $OBJ_DIR/aulos_miniaudio.o"
     for f in $(find "$AULOS/src" -name '*.cpp' | sort); do
@@ -93,8 +94,10 @@ rm -f "$OUT/libengine.a"
 emar rcs "$OUT/libengine.a" $OBJS
 
 LINK="-O2 --use-port=emdawnwebgpu -sJSPI -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8MB -sENVIRONMENT=web,worker"
-# a join blocks the main thread, which then cannot start a worker: they have to exist already
-LINK="$LINK -pthread -sDEFAULT_PTHREAD_STACK_SIZE=2MB -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency+4"
+# a join blocks the main thread, which then cannot start a worker: they have to exist already.
+# Twice the cores: texture workers, their row threads and the particle painters are alive at once,
+# and one short of that the load never ends.
+LINK="$LINK -pthread -sDEFAULT_PTHREAD_STACK_SIZE=2MB -sPTHREAD_POOL_SIZE=navigator.hardwareConcurrency*2+8"
 LINK="$LINK -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORTED_RUNTIME_METHODS=FS,ENV,callMain -sINVOKE_RUN=0 -sFORCE_FILESYSTEM=1 -lidbfs.js"
 for program in "${programs[@]}"; do
     n=$(basename "$program" .cpp)

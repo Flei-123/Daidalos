@@ -12,6 +12,7 @@ const FRAMES_PER_PROFILE = 60;          // the runtime prints a line starting "P
 const LONG_FRAME_MS = 33;
 const LEVEL_EVERY_MS = 100;
 const RELOADED = "dai-gate-reloaded";
+const PROBE = "/saves/gate-probe";      // a file of the gate's own, to see it come back
 
 const seconds = Number(query.get("report"));
 const opened = performance.now();
@@ -44,15 +45,31 @@ AudioNode.prototype.connect = function (target, ...rest) {
     return connect.call(this, target, ...rest);
 };
 
+// what only a real hand can do: fullscreen, a held pointer, keys the browser itself trusts
+document.addEventListener("fullscreenchange", () => note("page: fullscreen " + !!document.fullscreenElement));
+document.addEventListener("pointerlockchange", () => note("page: pointer held " + !!document.pointerLockElement));
+const trusted = new Set();
+addEventListener("keydown", event => {
+    if (event.isTrusted && !trusted.has(event.code)) note("page: real key " + event.code);
+    if (event.isTrusted) trusted.add(event.code);
+}, true);
+
+document.addEventListener("pointerlockerror", () => note("page: pointer refused"));
+addEventListener("mousedown", event => {
+    if (event.isTrusted) note("page: real click on " + event.target.id);
+}, true);
+
 export function note(line) {
     lines.push(line);
     if (line.includes("PROF max")) profiles.push(performance.now());
-    if (line.startsWith("pipelines:")) firstPicture = performance.now() - opened;
+    if (line.startsWith("pipelines:") && !firstPicture) firstPicture = performance.now() - opened;
 }
 
 export const extraArguments = () => query.get("args")?.split(",") ?? [];
 
 export function started(module, keep) {
+    note(`page: files after ${((performance.now() - opened) / 1000).toFixed(1)} s, ` +
+         `${(performance.getEntriesByType("resource").reduce((sum, r) => sum + r.transferSize, 0) / 1048576).toFixed(0)} MB downloaded`);
     game = module;
     keepSaves = keep;
     note("page: saved before: " + saves().join(" "));
@@ -88,7 +105,11 @@ function measured() {
         const canvas = document.getElementById("canvas");
         out.push(`page: ${rate.toFixed(1)} frames per second at ${canvas.width}x${canvas.height}`);
     }
-    const driven = gaps.filter(([at]) => at - opened > seconds * 600).map(([, ms]) => ms).sort((a, b) => b - a);
+    const late_gaps = gaps.filter(([at]) => at - opened > seconds * 600);
+    const driven = late_gaps.map(([, ms]) => ms).sort((a, b) => b - a);
+    const long = late_gaps.filter(([, ms]) => ms > LONG_FRAME_MS);
+    if (long.length)
+        out.push("page: long frames at " + long.slice(0, 5).map(([at, ms]) => `${((at - opened) / 1000).toFixed(1)} s (${ms.toFixed(0)} ms)`));
     if (driven.length)
         out.push(`page: ${driven.length} frames, longest ${driven.slice(0, 5).map(ms => ms.toFixed(1))} ms, ` +
                  `${driven.filter(ms => ms > LONG_FRAME_MS).length} over ${LONG_FRAME_MS} ms`);
@@ -106,6 +127,7 @@ async function report() {
     play(query.get("keys")?.split(",") ?? []);
     await new Promise(resolve => setTimeout(resolve, seconds * 1000));
     if (game) {
+        game.FS.writeFile(PROBE, "kept");
         await keepSaves();
         note("page: saved after: " + saves().join(" "));
         if (query.has("post")) await post("game_file", game.FS.readFile(query.get("post")));
