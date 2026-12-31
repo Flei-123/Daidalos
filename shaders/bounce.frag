@@ -100,10 +100,12 @@ void main() {
         float before = texelFetch(uProbes[0], slot, 0).w + texelFetch(uProbes[1], slot, 0).w + texelFetch(uProbes[2], slot, 0).w;
         keep *= 1.0 - smoothstep(CHANGE_NOISE, CHANGE_REAL, abs(now - before) / max(max(now, before), 1e-3));
     }
-    for (int c = 0; c < 3; ++c) {
-        sum[c] /= float(P.rays);
-        // not mix() with keep 0: what a slot held before may be anything, also not a number
-        if (keep > 0.0) sum[c] = mix(sum[c], texelFetch(uProbes[c], slot, 0), keep);
+    for (int c = 0; c < 3; ++c) sum[c] /= float(P.rays);
+    // not mix() with keep 0: what a slot held before may be anything, also not a number
+    if (keep > 0.0) {
+        sum[0] = mix(sum[0], texelFetch(uProbes[0], slot, 0), keep);
+        sum[1] = mix(sum[1], texelFetch(uProbes[1], slot, 0), keep);
+        sum[2] = mix(sum[2], texelFetch(uProbes[2], slot, 0), keep);
     }
     oRed = sum[0];
     oGreen = sum[1];

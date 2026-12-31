@@ -5,13 +5,14 @@
 // alone would make a small moving light pulse.
 
 #include "include/pyramid.glsl"
+#include "include/broken_number.glsl"
 
 layout(location = 0) out vec4 outColor;
 
 // Weighed by its brightness, one glittering pixel cannot flash as a large blob.
 // One that holds no number would eat the whole picture level by level.
 vec4 calm(vec3 c) {
-    if (any(isnan(c)) || any(isinf(c))) return vec4(0.0);
+    if (broken_number(c)) return vec4(0.0);
     float weight = P.settings.y > 0.0 ? 1.0 / (1.0 + P.settings.y * max(c.r, max(c.g, c.b))) : 1.0;
     return vec4(c * weight, weight);
 }

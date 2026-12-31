@@ -33,7 +33,7 @@ int next_lamp(int cell, int from) {
     uint unseen = ~0u << (from & 31);
     for (int word = from >> 5; word * 32 < count; ++word) {
         uint left = gLights.reached_by[cell * GRID_WORDS + word] & unseen;
-        if (left != 0u) return word * 32 + findLSB(left);
+        if (left != 0u) return word * 32 + findLSB(int(left));
         unseen = ~0u;
     }
     return -1;

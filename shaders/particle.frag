@@ -13,7 +13,12 @@ layout(location = 2) flat in uvec2 vKind;
 layout(location = 3) flat in vec4 vAge;
 layout(location = 4) in vec4 vAir;
 layout(location = 5) in vec3 vWorld;
-layout(location = 6) in vec3 vLight[6];
+layout(location = 6) in vec3 vLight0;
+layout(location = 7) in vec3 vLight1;
+layout(location = 8) in vec3 vLight2;
+layout(location = 9) in vec3 vLight3;
+layout(location = 10) in vec3 vLight4;
+layout(location = 11) in vec3 vLight5;
 layout(location = 12) flat in float vWay;
 
 layout(set = 1, binding = 0) uniform sampler2D uAtlas;
@@ -67,15 +72,15 @@ vec4 sprite() {
 
 vec4 flake() {
     vec3 light = vec3(0.0);
-    for (int i = 0; i < 6; ++i) light += vLight[i];
+    light += vLight0 + vLight1 + vLight2 + vLight3 + vLight4 + vLight5;
     return vec4(vColor.rgb * light, min(dot_shape() * 2.0, 1.0));
 }
 
 vec4 smoke() {
     vec2 uv = cell_of(PUFFS, vAge.z * PUFFS.x * PUFFS.y, vPlace * 0.5 + 0.5);
     vec4 near = texture(uNearSides, uv), far = texture(uFarSides, uv);
-    vec3 light = vLight[0] * near.r + vLight[1] * near.g + vLight[2] * near.b
-               + vLight[3] * far.r + vLight[4] * far.g + vLight[5] * far.b;
+    vec3 light = vLight0 * near.r + vLight1 * near.g + vLight2 * near.b
+               + vLight3 * far.r + vLight4 * far.g + vLight5 * far.b;
     // it comes apart where the noise is lowest, not everywhere at once
     float frayed = smoothstep(vAge.x * 0.75 - 0.10, vAge.x * 0.75 + 0.10, far.a);
     return vec4(vColor.rgb * light, near.a * frayed);

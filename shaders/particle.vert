@@ -32,7 +32,13 @@ layout(location = 2) flat out uvec2 vKind;          // blend, atlas cell
 layout(location = 3) flat out vec4 vAge;            // as iAge, w = softness
 layout(location = 4) out vec4 vAir;                 // light the air adds, share it leaves
 layout(location = 5) out vec3 vWorld;
-layout(location = 6) out vec3 vLight[6];
+// six names instead of an array: browsers pass only numbers and vectors on
+layout(location = 6) out vec3 vLight0;
+layout(location = 7) out vec3 vLight1;
+layout(location = 8) out vec3 vLight2;
+layout(location = 9) out vec3 vLight3;
+layout(location = 10) out vec3 vLight4;
+layout(location = 11) out vec3 vLight5;
 layout(location = 12) flat out float vWay;          // half of what a dot comes while the shutter is open, in its radii
 
 const float SMOKE_ONWARDS = 0.3, FLAKE_ONWARDS = 0.55;
@@ -74,6 +80,11 @@ void on_its_way(vec3 to_eye, inout vec2 place, inout vec3 offset) {
     offset = (cross(way / far, to_eye) * place.x + way / far * place.y) * (iSize * 0.5);
 }
 
+void pass_light(vec3 light[6]) {
+    vLight0 = light[0]; vLight1 = light[1]; vLight2 = light[2];
+    vLight3 = light[3]; vLight4 = light[4]; vLight5 = light[5];
+}
+
 void main() {
     vec2 corners[6] = vec2[6](vec2(-1,-1), vec2(1,-1), vec2(1,1), vec2(-1,-1), vec2(1,1), vec2(-1,1));
     vec2 q = corners[gl_VertexIndex % 6];
@@ -102,10 +113,10 @@ void main() {
     // a cloud the eye is in would be one flat sheet right before it
     if (iBlend >= SMOKE) vColor.a *= smoothstep(0.1, 0.1 + iSize * 0.6, dot(iPos - F.cam_pos.xyz, cross(F.cam_up.xyz, F.cam_right.xyz)));
 
-    for (int i = 0; i < 6; ++i) vLight[i] = vec3(0.0);
+    pass_light(vec3[6](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0)));
     if (iBlend != FLAKE && iBlend != SMOKE) return;
     // half way to the corner: the edge of a puff is nearly clear, its light would count too much
     vec3 at = iBlend == SMOKE ? middle + offset * 0.6 : iPos;
-    vLight = light_on(at, iSize, mat3(right, up, to_eye), to_eye,
-                      iBlend == SMOKE ? SMOKE_ONWARDS : FLAKE_ONWARDS).light;
+    pass_light(light_on(at, iSize, mat3(right, up, to_eye), to_eye,
+                        iBlend == SMOKE ? SMOKE_ONWARDS : FLAKE_ONWARDS).light);
 }

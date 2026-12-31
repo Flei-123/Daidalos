@@ -29,7 +29,7 @@ vec3 group_light(vec2 uv, int page, int piece) {
     int groups = int(gLightRects.layout_of.x), pages = int(gLightRects.layout_of.y);
     vec3 sum = vec3(0.0);
     for (uint left = floatBitsToUint(gLightRects.rect[piece].page.y); left != 0u; left &= left - 1u) {
-        int g = findLSB(left);
+        int g = findLSB(int(left));
         float factor = group_factor(g);
         if (factor > 0.0) sum += factor * textureLod(uLightMap, vec3(uv, page + pages * (g + 1)), 0.0).rgb;
     }
