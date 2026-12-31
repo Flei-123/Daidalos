@@ -67,6 +67,8 @@ def first_load(runtime, project, out_dir, name, threads=None):
         return None, ran.stdout[-600:] + ran.stderr[-600:], {}
     files = {}
     for entry in sorted(os.listdir(cache)):
+        if entry.startswith("particles-"):      # the engine's own smoke and flames, kept there too
+            continue
         with open(os.path.join(cache, entry), "rb") as f:
             files[entry] = f.read()
     with open(shot, "rb") as f:
