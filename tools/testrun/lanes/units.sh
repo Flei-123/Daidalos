@@ -117,6 +117,7 @@ test_sky
 test_normal_map
 test_texture_memory
 test_mesh_upload
+test_upload_portions
 test_lamp_grid
 test_shadow_kept
 test_surface_detail
