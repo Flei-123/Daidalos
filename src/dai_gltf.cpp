@@ -264,6 +264,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
         if (!picture_bytes(ld, image, &bytes)) return 0;
         // KTX2 is legal in glTF but not decoded here; the white default keeps the
         // material usable instead of failing the load.
+        dai_render_loading_step(r);     // decoding and sending one picture takes tens of ms
         dai_texture tex = dai_render_texture_load_memory(r, bytes.data(), bytes.size(), slot.use);
         tex_cache[key] = tex;
         if (tex) owned_textures.push_back(tex);
@@ -275,6 +276,7 @@ dai_model *dai_gltf_load_memory(dai_renderer *r, const void *data, size_t size,
     if (const Value *mats = ld.root->get("materials")) {
         for (size_t i = 0; i < mats->size(); ++i) {
             const Value *m = mats->at(i);
+            dai_render_loading_step(r);
             dai_material_desc d = dai_material_desc_default();
             std::string name = m->str_at("name", "");
             if (!name.empty()) d.name = name.c_str();

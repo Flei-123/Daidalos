@@ -62,10 +62,16 @@ bool create_slot(dai_renderer *r, FrameSlot *s) {
     return vk_faces_create(r, s);
 }
 
+void free_retired(dai_renderer *r, FrameSlot *s) {
+    for (GpuBuffer &b : s->retired) vk_free_buffer(r, &b);
+    s->retired.clear();
+}
+
 void wait_for(dai_renderer *r, FrameSlot *s) {
     if (!s->in_flight) return;
     vk_accepted(r, vkWaitForFences(r->dev, 1, &s->fence, VK_TRUE, UINT64_MAX));
     s->in_flight = false;
+    free_retired(r, s);
     vk_timing_collect(r, s->timer);
     vk_sight_collect(r, s->sight);
 }
@@ -88,6 +94,7 @@ bool vk_frames_create(dai_renderer *r) {
 void vk_frames_destroy(dai_renderer *r) {
     vk_morphs_destroy(r);
     for (FrameSlot &s : r->slots) {
+        free_retired(r, &s);
         for (GpuBuffer *b : { &s.ubo, &s.joints, &s.faces, &s.lights, &s.instances, &s.terrain, &s.particles, &s.ui_verts, &s.lines, &s.staging })
             vk_free_buffer(r, b);
         vk_timing_destroy(r, &s.timer);

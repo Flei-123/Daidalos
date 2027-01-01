@@ -130,8 +130,13 @@ void settle(dai_result (*draw)(dai_renderer *, const dai_render_instance *, uint
     // Only for someone watching: an offline picture depends on how many were drawn before it.
     const int pictures = dai_render_is_realtime(g.renderer) ? SETTLE_PICTURES : 0;
     for (int i = 0; i < pictures; ++i) {
+        while (dai_render_uploads_step(g.renderer)) loading_step(1.0f);
         loading_step(1.0f);
-        draw(g.renderer, g.instances.data(), n);    // a refusal shows again in the real one
+        // A growing part of the scene each time: what the card meets for the first time costs it
+        // far more than any later picture, and one picture must not pay for all of it.
+        draw(g.renderer, g.instances.data(), n * (uint32_t)(i + 1) / SETTLE_PICTURES);
+        // Queued behind that picture: the gap on screen is then its time, not its time plus ours.
+        loading_step(1.0f);
         // One at a time: the first real picture must not queue behind several of them.
         dai_render_wait(g.renderer);
     }

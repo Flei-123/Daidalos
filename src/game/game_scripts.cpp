@@ -179,7 +179,10 @@ void start_scripts() {
         const dai_node_desc *record = dai_doc_peek(g.doc, node);
         if (!record || !record->script[0]) continue;
         const dai_node_desc &r = *record;
-        for (const std::string &entry : split_entries(r.script)) start_one(node, entry);
+        for (const std::string &entry : split_entries(r.script)) {
+            start_one(node, entry);
+            loading_step();
+        }
     }
     log("scripts: %u running", (unsigned)g.scripts.size());
 }

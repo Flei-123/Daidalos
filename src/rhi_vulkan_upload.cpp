@@ -44,10 +44,21 @@ void wait_for_readers(VkCommandBuffer cmd) {
     vkCmdPipelineBarrier2(cmd, &d);
 }
 
+// The old buffer stays with this frame: it is read until the frame is done.
+void record_move(dai_renderer *r, const PendingUpload &u) {
+    if (u.kept) {
+        const VkBufferCopy region{ 0, 0, u.kept };
+        vkCmdCopyBuffer(r->cmd, u.from.buf, u.to, 1, &region);
+        wait_for_copy(r->cmd);
+    }
+    r->frame->retired.push_back(u.from);
+}
+
 } // namespace
 
 bool vk_make_card_buffer(dai_renderer *r, VkDeviceSize size, VkBufferUsageFlags usage, GpuBuffer *out) {
-    return vk_make_buffer(r, size, usage | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, out,
+    // SRC: vk_replace_card_buffer() copies out of it
+    return vk_make_buffer(r, size, usage | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, out,
                           false);
 }
 
@@ -66,6 +77,13 @@ void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void
         const size_t piece = std::min(bytes - done, UPLOAD_PIECE);
         r->uploads.push_back({ to.buf, at + done, std::vector<uint8_t>(from + done, from + done + piece) });
     }
+}
+
+void vk_replace_card_buffer(dai_renderer *r, GpuBuffer *old, const GpuBuffer &to, VkDeviceSize kept) {
+    if (!old->buf) return;
+    PendingUpload move{ to.buf, 0, {}, *old, kept };
+    r->uploads.push_back(std::move(move));
+    *old = GpuBuffer{};
 }
 
 bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBufferUsageFlags usage, GpuBuffer *out) {
@@ -88,6 +106,10 @@ void vk_uploads_record(dai_renderer *r, size_t limit) {
     VkDeviceSize from = 0;
     for (size_t i = 0; i < count; ++i) {
         const PendingUpload &u = r->uploads[i];
+        if (u.from.buf) {
+            record_move(r, u);
+            continue;
+        }
         const VkBufferCopy region{ from, u.at, u.bytes.size() };
         vkCmdCopyBuffer(r->cmd, staging->buf, u.to, 1, &region);
         wait_for_copy(r->cmd);
@@ -115,7 +137,12 @@ extern "C" int dai_render_uploads_step(dai_renderer *r) {
 }
 
 void vk_uploads_forget(dai_renderer *r, VkBuffer buffer) {
-    r->uploads.erase(std::remove_if(r->uploads.begin(), r->uploads.end(),
-                                    [buffer](const PendingUpload &u) { return u.to == buffer; }),
-                     r->uploads.end());
+    std::vector<GpuBuffer> orphans;     // sources of moves that will not happen any more
+    const auto dead = [&](const PendingUpload &u) {
+        if (u.to != buffer) return false;
+        if (u.from.buf) orphans.push_back(u.from);
+        return true;
+    };
+    r->uploads.erase(std::remove_if(r->uploads.begin(), r->uploads.end(), dead), r->uploads.end());
+    for (GpuBuffer &b : orphans) vk_free_buffer(r, &b);
 }

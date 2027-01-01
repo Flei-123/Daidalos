@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 #include <vulkan/vulkan.h>
 
 struct dai_renderer;
@@ -61,6 +62,7 @@ struct FrameSlot {
     GpuBuffer ubo, joints, faces, lights;                       // fixed size: `dset` points at them
     GpuBuffer instances, terrain, particles, ui_verts, lines;   // grow on demand
     GpuBuffer staging;                                          // what vk_upload() was given
+    std::vector<GpuBuffer> retired;                             // replaced buffers, freed with the frame
     GpuTimer timer;
     SightQueries sight;
 };

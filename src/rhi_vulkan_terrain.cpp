@@ -188,9 +188,13 @@ dai_texture upload_grid(dai_renderer *r, VkFormat format, const void *samples, u
 
 // Heights go to the GPU as 16 bit of their own range: linear filtering of that
 // format is guaranteed everywhere, unlike 32 bit float.
-dai_texture upload_heights(dai_renderer *r, const std::vector<float> &h, uint32_t n, float low, float span) {
+std::vector<uint16_t> quantize_heights(const std::vector<float> &h, float low, float span) {
     std::vector<uint16_t> q(h.size());
     for (size_t i = 0; i < h.size(); ++i) q[i] = (uint16_t)std::lround((h[i] - low) / span * 65535.0f);
+    return q;
+}
+
+dai_texture upload_heights(dai_renderer *r, const std::vector<uint16_t> &q, uint32_t n) {
     return upload_grid(r, VK_FORMAT_R16_UNORM, q.data(), n, sizeof(q[0]));
 }
 
@@ -223,11 +227,13 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     t->grid = { t->heights.data(), d.samples, d.spacing, { d.origin.x, d.origin.y, d.origin.z } };
     float low = 0, span = 0;
     std::vector<uint8_t> w, noise;
+    std::vector<uint16_t> heights;
     const auto shape = [&] {
         t->tree = daiterrain::build_tree(t->grid);
         low = *std::min_element(t->heights.begin(), t->heights.end());
         span = fmaxf(*std::max_element(t->heights.begin(), t->heights.end()) - low, 1e-3f);
         fill_params(t, d, low, span);
+        heights = quantize_heights(t->heights, low, span);   // millions of texels: not on the drawing thread
         t->lod_distance = d.lod_distance > 0.0f ? d.lod_distance : 96.0f * d.spacing;
         w = d.weights ? std::vector<uint8_t>(d.weights, d.weights + total * 4)
                       : daiterrain::auto_weights(t->grid, { d.shore_height, d.rock_from, d.rock_full });
@@ -236,7 +242,8 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     if (r->loading_step) dai::run_beside(shape, [r] { dai_render_loading_step(r); });
     else shape();
     release_textures(r, t);
-    t->height_tex = upload_heights(r, t->heights, d.samples, low, span);
+    dai_render_loading_step(r);
+    t->height_tex = upload_heights(r, heights, d.samples);
     dai_render_loading_step(r);
     t->weight_tex = upload_grid(r, VK_FORMAT_R8G8B8A8_UNORM, w.data(), d.samples, 4);
     dai_render_loading_step(r);

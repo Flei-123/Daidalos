@@ -19,6 +19,9 @@ struct PendingUpload {
     VkBuffer to = VK_NULL_HANDLE;
     VkDeviceSize at = 0;
     std::vector<uint8_t> bytes;
+    // Set instead of `bytes`: the card copies the first `kept` bytes of a buffer that `to` replaces.
+    GpuBuffer from;
+    VkDeviceSize kept = 0;
 };
 
 // Graphics memory for vk_upload(); not mapped.
@@ -29,6 +32,9 @@ bool vk_reserve_card_buffer(dai_renderer *r, GpuBuffer *b, VkDeviceSize bytes, V
 // Takes a copy of `data`. It is in the buffer before anything of the next frame
 // reads it, and after the frames before that are done with the old contents.
 void vk_upload(dai_renderer *r, const GpuBuffer &to, VkDeviceSize at, const void *data, size_t bytes);
+// `to` takes over from `old`: its first `kept` bytes move on the card, in order with the writes
+// around it, and `old` (empty afterwards) is freed once no frame can read it. Nobody waits.
+void vk_replace_card_buffer(dai_renderer *r, GpuBuffer *old, const GpuBuffer &to, VkDeviceSize kept);
 bool vk_make_filled_buffer(dai_renderer *r, const void *data, size_t bytes, VkBufferUsageFlags usage, GpuBuffer *out);
 
 // By vk_frame_begin(): the oldest writes up to `limit` bytes, the rest stays pending in order.

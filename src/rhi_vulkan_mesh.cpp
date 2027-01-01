@@ -16,7 +16,7 @@ VkDeviceSize doubled_until(VkDeviceSize size, VkDeviceSize need) {
 }
 
 // Room for everything in r->vertices and r->indices. Growing hands the contents
-// so far to the new buffers.
+// so far to the new buffers on the card: nothing is sent again.
 bool grow_geometry(dai_renderer *r, size_t vertices_so_far, size_t indices_so_far) {
     const VkDeviceSize need_v = r->vertices.size() * sizeof(dai_vertex), need_i = r->indices.size() * sizeof(uint32_t);
     if (r->vbo.size >= need_v && r->ibo.size >= need_i) return true;
@@ -29,11 +29,9 @@ bool grow_geometry(dai_renderer *r, size_t vertices_so_far, size_t indices_so_fa
         vk_free_buffer(r, &nvbo); vk_free_buffer(r, &nibo);
         return false;
     }
-    vk_frames_wait(r);
-    vk_free_buffer(r, &r->vbo); vk_free_buffer(r, &r->ibo);
+    vk_replace_card_buffer(r, &r->vbo, nvbo, vertices_so_far * sizeof(dai_vertex));
+    vk_replace_card_buffer(r, &r->ibo, nibo, indices_so_far * sizeof(uint32_t));
     r->vbo = nvbo; r->ibo = nibo;
-    vk_upload(r, r->vbo, 0, r->vertices.data(), vertices_so_far * sizeof(dai_vertex));
-    vk_upload(r, r->ibo, 0, r->indices.data(), indices_so_far * sizeof(uint32_t));
     return true;
 }
 

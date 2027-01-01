@@ -92,6 +92,10 @@ pieces; it must not touch the renderer from the other thread. The first few game
 drawn while the loading picture is still up, so their uploads do not reach the player.
 Geometry goes to the card in portions while loading (`dai_render_uploads_step`, a loading
 picture carries one too), so no frame has to take a whole scene (`tests/test_upload_portions.cpp`).
+A geometry buffer that has to grow moves on the card (`vk_replace_card_buffer`): what is in it is
+never sent again and nobody waits; the old buffer is freed with the frame that copied it.
+The warm-up pictures at the end of a load draw a growing part of the scene each, so that no single
+one pays for everything the card meets for the first time.
 `perf` reports each load as `loads[].longest_gap_ms` and late ticks as `slow_frames`
 (gate: `tests/agent_loading_gaps.py`).
 
