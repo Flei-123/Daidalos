@@ -24,6 +24,8 @@ motion: no layer comes out of the one over it), `tests/agent_people.py`.
 | `wearing` | clothes over clothes: the softer one gives way and moves along |
 | `layers` | skin under clothes; nothing hidden is drawn |
 | `backs` | inner sides of cloth and strands |
+| `complexion` | blood and shade in the colour of a face |
+| `posture` | the clip "stand" of a recipe without one: weight on one leg, by seed |
 | `painting`, `fringe` | skin tones, palms, shade in the mouth, dyed cloth and hair, frayed beards |
 | `raster` | the pixels of a picture that a mesh wears |
 | `swing` | joint chains for long hair and hems, so that they swing |

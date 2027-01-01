@@ -61,7 +61,7 @@ vec3 F_Schlick(vec3 f0, float u) { return mix(f0, vec3(1.0), fresnel_edge(u)); }
 // How bright the highlight of a lamp towards L is, without Fresnel.
 float gloss_towards(Surface s, vec3 H, float ndv, float ndl, float a) {
     float ndh = max(dot(s.normal, H), 0.0);
-    if (LIVING && s.living.kind == HAIR) return strand_gloss(s.living.strand, s.normal, H, a);
+    if (LIVING && s.living.kind == HAIR) return s.living.sheen * strand_gloss(s.living.strand, s.normal, H, a);
     float gloss = D_GGX(ndh, a) * V_Smith(ndv, ndl, a);
     if (!LIVING || s.living.kind != SKIN) return gloss;
     float film = a * SECOND_LOBE * SECOND_LOBE;
@@ -214,6 +214,16 @@ vec2 area_lamp_visible(Light lg, AreaLamp area, Surface s, vec3 V, bool shines, 
 
 const float FAINT_SHINE = 1e-4;     // no ray is worth it
 
+// The highlight of light that arrives as `arriving` from towards L.
+void add_shine(Surface s, vec3 V, vec3 L, vec3 arriving, float ndv, float ndl, float a, inout LampLight sum) {
+    vec3 H = normalize(L + V);
+    float gloss = gloss_towards(s, H, ndv, ndl, a);
+    float edge = fresnel_edge(max(dot(V, H), 0.0));
+    if (LIVING) edge = edge_left(s.living, edge);
+    sum.straight += arriving * (gloss * (1.0 - edge));
+    sum.grazing += arriving * (gloss * edge);
+}
+
 void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use, inout LampLight sum) {
     if (dot(s.world - lg.position, lg.direction) <= 0.0) return;        // behind it
     AreaLamp area = area_lamp(lg);
@@ -224,8 +234,15 @@ void add_area_lamp(Light lg, float dist2, Surface s, vec3 V, float ndv, int use,
     vec2 visible = area_lamp_visible(lg, area, s, V, shines, use);
     vec3 radiance = lamp_radiance(lg, area) * lamp_window(lg, dist2);
     if (!(lg.baked > 0.5 && has_light_map(s.light_map))) sum.diffuse += radiance * (share.diffuse * visible.x);
-    sum.straight += radiance * (share.straight * visible.y / PI);       // light_surface() multiplies by it again
-    sum.grazing += radiance * (share.grazing * visible.y / PI);
+    if (LIVING && s.living.kind == HAIR) {
+        // an area mirrors in a surface, not in a bundle of strands: those gleam from its middle
+        vec3 L = normalize(lg.position - s.world);
+        add_shine(s, V, L, radiance * (share.diffuse * visible.x), ndv, max(dot(s.normal, L), 0.0), s.roughness * s.roughness, sum);
+        return;
+    }
+    float seen = LIVING ? glint_seen(s.living, visible.y) : visible.y;
+    sum.straight += radiance * (share.straight * seen / PI);       // light_surface() multiplies by it again
+    sum.grazing += radiance * (share.grazing * seen / PI);
 }
 
 #include "lamp_glass.glsl"
@@ -261,15 +278,11 @@ LampLight lamp_light(Surface s, vec3 V, float ndv, float a, int use) {
         if (SPOT_SHADOWS && lg.shadow_map > 0.5) {
             vec3 from = LIVING ? entry_point(s.living, s.world, s.normal, to_light, cosine) : s.world;
             visible = lamp_shadow_factor(from, s.normal, ndl, to_light, dist, lamp_map(lg, to_light), shadow_blur(lg));
-            radiance *= visible;
+            radiance *= LIVING ? glint_seen(s.living, visible) : visible;
         }
-        vec3 H = normalize(to_light + V);
-        float gloss = gloss_towards(s, H, ndv, ndl, a);
-        float edge = fresnel_edge(max(dot(V, H), 0.0));
         if (!(lg.baked > 0.5 && has_light_map(s.light_map)))
             sum.diffuse += LIVING ? lg.color * (lg.intensity * atten) * soft_cosine(s.living, cosine) * shadow_tint(s.living, visible) : radiance;
-        sum.straight += radiance * (gloss * (1.0 - edge));
-        sum.grazing += radiance * (gloss * edge);
+        add_shine(s, V, to_light, radiance, ndv, ndl, a, sum);
     }
     return sum;
 }
@@ -295,7 +308,7 @@ float sun_shadow(Surface s, vec3 L, float ndl, bool seen) {
 const float GLOSS_OF_LEAVES = 0.15;
 const float GLOSS_OF_HAIR = 0.22;       // strands throw what is around them all ways
 float gloss_left(Surface s) {
-    if (LIVING && s.living.kind == HAIR) return GLOSS_OF_HAIR;
+    if (LIVING && s.living.kind == HAIR) return GLOSS_OF_HAIR * s.living.sheen;
     return s.translucency > 0.0 ? GLOSS_OF_LEAVES : 1.0;
 }
 
@@ -329,7 +342,8 @@ vec3 lit_directly(Surface s, vec3 V, float ndv, vec3 f0, vec3 ambient, int bounc
         Surface entry = s;
         if (LIVING) entry.world = entry_point(s.living, s.world, N, L, cosine);
         sun_visibility = sun_shadow(entry, L, ndl, bounce == 0);
-        vec3 spec = F_Schlick(f0, max(dot(V, H), 0.0)) * (gloss_towards(s, H, ndv, ndl, a) * PI);
+        float edge = fresnel_edge(max(dot(V, H), 0.0));
+        vec3 spec = mix(f0, vec3(1.0), LIVING ? edge_left(s.living, edge) : edge) * (gloss_towards(s, H, ndv, ndl, a) * PI);
         spec *= gloss_left(s) * (LIVING ? gleam_left(s.living, ndv) : 1.0);
         if (LIVING) color = (diffuse_color * soft_cosine(s.living, cosine) * shadow_tint(s.living, sun_visibility) +
                              spec * (ndl * sun_visibility)) * F.sun_color.rgb * F.sun_dir.w;

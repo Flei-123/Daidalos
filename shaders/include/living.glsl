@@ -14,9 +14,10 @@ struct Living {
     int   kind;         // 0 = nothing of all this
     float moisture;     // 0..1
     vec3  strand;       // hair: along it
+    float sheen;        // hair: how much of a highlight its colour leaves
 };
 
-const Living LIFELESS = Living(0, 0.0, vec3(0.0));
+const Living LIFELESS = Living(0, 0.0, vec3(0.0), 0.0);
 
 vec3 wrap_of(Living l) {
     if (l.kind == SKIN) return SKIN_WRAP;
@@ -40,9 +41,16 @@ const vec3 PAST_LIPS = vec3(1.1, 0.98, 0.84);
 const float LEAST_IN_MOUTH = 0.42;
 vec3 light_around(Living l, vec3 ambient) { return l.kind == MOUTH ? PAST_LIPS * dot(ambient, vec3(0.3, 0.59, 0.11)) : ambient; }
 
+// An eyeball passes light on inside: under its lid it is dim, never grey as stone.
+const float LEAST_IN_EYE = 0.6;
+
+// The wet ball in front catches a lamp even where the hollow behind it is shaded.
+float glint_seen(Living l, float visible) { return l.kind == EYE ? mix(LEAST_IN_EYE, 1.0, visible) : visible; }
+
 // The edge of a shadow on skin is red: that light came through the skin.
 vec3 shadow_tint(Living l, float visible) {
     if (l.kind == MOUTH) return mix(PAST_LIPS * LEAST_IN_MOUTH, vec3(1.0), visible);
+    if (l.kind == EYE) return vec3(mix(LEAST_IN_EYE, 1.0, visible));
     return l.kind == SKIN ? vec3(pow(visible, 0.62), visible, pow(visible, 1.1)) : vec3(visible);
 }
 
@@ -58,9 +66,20 @@ float strand_gloss(vec3 strand, vec3 N, vec3 H, float a) {
     return 0.17 * sqrt(power) * (s1 + 0.3 * s2);
 }
 
+// A lamp behind the head meets Fresnel head on, which would draw a white seam along hair:
+// between strands most of that light is lost.
+const float HAIR_EDGE = 0.15;
+float edge_left(Living l, float edge) { return l.kind == HAIR ? HAIR_EDGE * edge : edge; }
+
 // A card of hair is flat, the strands on it are round: seen from its edge it would mirror
 // like glass, they do not.
-float gleam_left(Living l, float ndv) { return l.kind == HAIR ? 0.1 + 0.9 * smoothstep(0.1, 0.75, ndv) : l.kind == MOUTH ? 0.35 : 1.0; }
+// An eye's catchlight is a few pixels under a lid: at the strength of Fresnel alone it
+// is lost, and an eye without it looks dead.
+const float CATCHLIGHT = 2.2;
+float gleam_left(Living l, float ndv) {
+    if (l.kind == EYE) return CATCHLIGHT;
+    return l.kind == HAIR ? 0.1 + 0.9 * smoothstep(0.1, 0.75, ndv) : l.kind == MOUTH ? 0.35 : 1.0;
+}
 
 // More light of the nap the flatter one looks at it.
 float nap(Living l, float ndv) {

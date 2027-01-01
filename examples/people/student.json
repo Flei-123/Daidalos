@@ -1,4 +1,4 @@
-{ "name": "student", "like": "standing.json",
+{ "name": "student", 
   "human": {
     "age": 21, "gender": "male", "height": 1.74, "weight": 0.3, "muscle": 0.4, "ancestry": "asian", "seed": 8, "hair": "undercut",
     "clothes": ["tshirt_red", "jeans_shorts", "sneakers_blue"] },

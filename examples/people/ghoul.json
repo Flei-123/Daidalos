@@ -1,4 +1,4 @@
-{ "name": "ghoul", "like": "standing.json",
+{ "name": "ghoul", 
   "human": {
     "age": 70, "gender": "male", "height": 1.95, "weight": 0, "muscle": 0.3, "seed": 66, "sweat": 0.7,
     "face": {"eye_size": 0.9, "face_length": 1, "cheekbones": 1.4, "mouth_width": 1.4, "face_fat": -1.4, "temples": -1.4, "eye_bags": 1.4},

@@ -4,6 +4,7 @@
 #include "human/backs.hpp"
 #include "human/body.hpp"
 #include "human/catalogue.hpp"
+#include "human/complexion.hpp"
 #include "human/describe.hpp"
 #include "human/fringe.hpp"
 #include "human/garment.hpp"
@@ -11,6 +12,7 @@
 #include "human/outfit.hpp"
 #include "human/pack_build.hpp"
 #include "human/painting.hpp"
+#include "human/posture.hpp"
 #include "human/sliders.hpp"
 #include "human/wearing.hpp"
 #include "modelling/levels.hpp"
@@ -278,6 +280,51 @@ void test_mouth() {
     CHECK(red(teeth, 62) < 0.5 * 230 && red(teeth, 62) > 0.2 * 230, "back teeth lie in shade: %d", red(teeth, 62));
 }
 
+void test_complexion() {
+    daimodel::Skeleton eyes;
+    eyes.joints = { { "eye_l", -1, v3(-0.5, 0.5, 0), 0.01 }, { "eye_r", -1, v3(1.5, 0.5, 0), 0.01 } };
+    Bitmap skin = strip(180, 180);
+    flush_face(square(), eyes, &skin);
+    bool redder = false, changed = false;
+    for (size_t i = 0; i + 3 < skin.rgba.size(); i += 4) {
+        changed = changed || skin.rgba[i] != 180 || skin.rgba[i + 1] != 180;
+        redder = redder || skin.rgba[i] > skin.rgba[i + 1] + 2;
+    }
+    CHECK(changed && redder, "a face is not one colour");
+}
+
+const daimodel::Clip *standing_of(unsigned seed, daimodel::Recipe &out) {
+    Figure figure;
+    figure.seed = seed;
+    for (const char *name : { "hips", "spine", "chest", "head" })
+        out.skeleton.joints.push_back({ name, out.skeleton.joints.empty() ? -1 : 0, v3(0, 1, 0), 0.1 });
+    for (const char *name : { "thigh", "knee", "ankle", "clavicle", "shoulder", "elbow", "wrist" }) {
+        out.skeleton.joints.push_back({ std::string(name) + "_l", 0, v3(-0.2, 1, 0), 0.1 });
+        out.skeleton.joints.push_back({ std::string(name) + "_r", 0, v3(0.2, 1, 0), 0.1 });
+    }
+    std::string why;
+    CHECK(add_standing(figure, 0, out, &why), "%s", why.c_str());
+    return out.clips.empty() ? nullptr : &out.clips.front();
+}
+
+std::vector<float> turns_of(const daimodel::Recipe &r, const daimodel::Clip &c, const char *joint) {
+    for (const daimodel::Track &t : c.tracks)
+        if (t.joint == r.skeleton.find(joint)) return t.values;
+    return {};
+}
+
+void test_posture() {
+    daimodel::Recipe a, again, other;
+    const daimodel::Clip *first = standing_of(7, a), *second = standing_of(7, again), *third = standing_of(8, other);
+    if (!first || !second || !third) { CHECK(false, "a person without a pose of their own gets one"); return; }
+    CHECK(first->name == "stand", "under the name films ask for");
+    CHECK(turns_of(a, *first, "elbow_l") != turns_of(a, *first, "elbow_r"), "the arms are not mirror images");
+    CHECK(turns_of(a, *first, "elbow_l") == turns_of(again, *second, "elbow_l"), "the same person stands the same way");
+    CHECK(turns_of(a, *first, "elbow_l") != turns_of(other, *third, "elbow_l"), "another person stands another way");
+    std::string why;
+    CHECK(add_standing(Figure(), 0, a, &why) && a.clips.size() == 1, "a recipe's own stand stays");
+}
+
 void test_catalogue() {
     std::set<std::string> names;
     for (const Item &item : catalogue()) {
@@ -319,6 +366,8 @@ int main() {
     test_recipe();
     test_palms();
     test_mouth();
+    test_complexion();
+    test_posture();
     test_catalogue();
     test_describe();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);

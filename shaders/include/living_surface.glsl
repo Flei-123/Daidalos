@@ -22,6 +22,22 @@ void skin_relief(vec3 body, float moisture, inout vec3 normal, inout float rough
     roughness = mix(roughness * (1.0 - 0.45 * moisture), 0.09, bead);
 }
 
+// A face is never one colour: patches of more and less blood, uneven pigment, a few
+// freckles. A published skin photo has all of it smoothed away.
+const float PATCH = 0.014, SPECKLE = 0.0035, FRECKLE = 0.0022;   // metres
+void skin_mottle(vec3 body, inout vec3 albedo, inout float roughness) {
+    float pixel = length(fwidth(body)), broad = fades_out(pixel, PATCH);
+    if (broad <= 0.0) return;
+    float patches = gradient_noise(body / PATCH + 3.0).w * broad;
+    albedo *= 1.0 + vec3(0.04, -0.07, -0.06) * patches;
+    roughness = clamp(roughness * (1.0 + 0.18 * patches), 0.05, 1.0);
+    float seen = fades_out(pixel, SPECKLE);
+    if (seen <= 0.0) return;                // the finer two cost a face far off nothing
+    albedo *= 1.0 + 0.11 * seen * gradient_noise(body / SPECKLE + 11.0).w;
+    float freckle = smoothstep(0.5, 0.75, gradient_noise(body / FRECKLE + 29.0).w) * smoothstep(0.0, 0.5, patches);
+    albedo *= mix(vec3(1.0), vec3(0.82, 0.72, 0.66), freckle * fades_out(pixel, FRECKLE));
+}
+
 // Published hair has its strands along v, but that way is one per triangle, and one could
 // count them in the gloss. Hair falls: half of that hides the edges.
 const float FALLS = 1.2;
@@ -41,12 +57,15 @@ vec3 strand_along(vec3 world, vec2 uv, vec3 N) {
 // The pictures of hair are too coarse for single strands: each gets a shade and a side
 // of its own, or all of it shines like one piece of plastic.
 const float STRANDS = 640.0, WAVES = 5.0;       // across and along a picture
+const float STRAY = 0.35;
 void part_strands(inout Surface s, vec2 uv) {
     float near = fades_out(length(fwidth(uv)) * STRANDS, 1.0);
     float fine = gradient_noise(vec3(uv * vec2(STRANDS, WAVES), 0.0)).w, lock = gradient_noise(vec3(uv * vec2(STRANDS / 9.0, WAVES * 0.5), 5.0)).w;
     float shade = 0.55 * fine * near + 0.6 * lock;
     s.albedo *= clamp(1.0 + shade, 0.45, 1.7);
-    s.normal = normalize(s.normal + cross(s.living.strand, s.normal) * (0.5 * shade));
+    vec3 sideways = cross(s.living.strand, s.normal);
+    s.normal = normalize(s.normal + sideways * (0.5 * shade));
+    s.living.strand = normalize(s.living.strand + s.normal * (STRAY * shade));      // no two mirror at the same height
 }
 
 // Published clothes are smooth as paint: small folds, and threads where one is near.
@@ -59,15 +78,26 @@ void cloth_relief(vec3 body, inout Surface s) {
     s.occlusion *= clamp(1.0 + 0.3 * folds.w, 0.6, 1.0) * (1.0 + 0.12 * near * threads.w);
 }
 
+const float EYE_OPEN = 0.9, EYE_GLINT = 0.1;
+const float DARK_SHEEN = 0.5;                   // black hair: a white streak on it reads as plastic
+
 // `nature` = the kind and, behind the comma, the moisture (vk_describe_material).
 void make_living(inout Surface s, vec3 body, vec2 uv, float nature) {
     s.living = LIFELESS;
     if (!LIVING) return;
     s.living.kind = int(nature);
     s.living.moisture = fract(nature) * 2.0;
-    if (s.living.kind == SKIN) skin_relief(body, s.living.moisture, s.normal, s.roughness, s.occlusion);
+    if (s.living.kind == SKIN) {
+        skin_mottle(body, s.albedo, s.roughness);
+        skin_relief(body, s.living.moisture, s.normal, s.roughness, s.occlusion);
+    }
+    if (s.living.kind == EYE) {
+        s.occlusion = mix(s.occlusion, 1.0, EYE_OPEN);         // the lids shade an eye far less than a hole of that shape would be
+        s.roughness = max(s.roughness, EYE_GLINT);             // a narrower highlight falls between the pixels
+    }
     if (s.living.kind == CLOTH) cloth_relief(body, s);
     if (s.living.kind != HAIR) return;
     s.living.strand = strand_along(s.world, uv, s.normal);
+    s.living.sheen = mix(DARK_SHEEN, 1.0, sqrt(clamp(dot(s.albedo, vec3(0.3, 0.59, 0.11)), 0.0, 1.0)));
     part_strands(s, uv);
 }

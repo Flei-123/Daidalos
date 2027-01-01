@@ -1,4 +1,4 @@
-{ "name": "soldier", "like": "standing.json",
+{ "name": "soldier", 
   "human": {
     "age": 34, "gender": "female", "height": 1.75, "weight": 0.45, "muscle": 0.8, "seed": 21,
     "ancestry": {"european": 0.5, "african": 0.5},

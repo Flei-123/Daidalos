@@ -18,6 +18,7 @@ struct Figure {
     daimodel::Skeleton      skeleton;
     std::vector<FigurePart> parts;
     daimodel::Origin        origin;
+    unsigned                seed = 0;    /* of this person: their way to stand */
 };
 
 /* Downloads what the cache lacks. */

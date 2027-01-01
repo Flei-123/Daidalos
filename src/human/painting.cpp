@@ -14,7 +14,6 @@ namespace {
 
 const double COLOURED = 0.22;              /* saturation from which a pixel counts as dyed */
 
-uint8_t to_byte(double v) { return uint8_t(std::max(0.0, std::min(255.0, v + 0.5))); }
 double brightness(const uint8_t *p) { return (p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11) / 255; }
 double saturation(const uint8_t *p) {
     const int hi = std::max({ p[0], p[1], p[2] }), lo = std::min({ p[0], p[1], p[2] });
@@ -169,7 +168,8 @@ void shade_mouth(const ObjMesh &mesh, Bitmap *picture) {
 }
 
 void calm_iris(Bitmap *eye) {
-    const double GREYER = 0.4, DARKER = 0.85, RED = 2.2, WHITE = 0.8;
+    const double GREYER = 0.4, DARKER = 0.85, RED = 2.2;
+    const double WHITE = 1.14;      // the published white of an eye is a mid grey: stone next to skin
     for (size_t i = 0; i + 3 < eye->rgba.size(); i += 4) {
         uint8_t *p = &eye->rgba[i];
         const double share = smooth(saturation(p), 0.12, 0.35), red = smooth(p[0] / (p[1] + 1.0), 1.3, RED);

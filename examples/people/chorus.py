@@ -7,7 +7,6 @@ studio of studio.py.
 """
 import json
 import os
-import shutil
 import sys
 import tempfile
 
@@ -35,13 +34,12 @@ def cast(people):
 
 
 def recipes(folder, people):
-    """A recipe per person; "like" (the pose) only names a file beside it."""
-    shutil.copy(os.path.join(studio.HERE, "standing.json"), folder)
+    """A recipe file per person."""
     out = {}
     for who in people:
         out[who["name"]] = os.path.join(folder, who["name"] + ".json")
         with open(out[who["name"]], "w", encoding="utf-8") as f:
-            json.dump({"name": who["name"], "like": "standing.json", "human": {"describe": who["sentence"]}}, f, ensure_ascii=False)
+            json.dump({"name": who["name"], "human": {"describe": who["sentence"]}}, f, ensure_ascii=False)
     return out
 
 

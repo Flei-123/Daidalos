@@ -1,3 +1,4 @@
+#include "complexion.hpp"
 #include "figure.hpp"
 
 #include "describe.hpp"
@@ -31,6 +32,7 @@ const double CLOTH = 0.85;
 const double BEARD_FRINGE = 0.014;     /* metres */
 /* Triangles per side. Some published boots bring 15,000, more than the body. */
 const size_t CLOTH_BUDGET = 6000, HAIR_BUDGET = 9000, MOUTH_BUDGET = 1500;
+const size_t SMALL_BUDGET = 3000;      /* shoes, glasses: a few hundred pixels when a person is seen whole */
 
 struct Worn {
     Choice  choice;
@@ -88,7 +90,8 @@ public:
         drop_shreds(worn.sheet, &sheet);
         if (worn.choice.item->kind == Kind::HAIR && sheet.opaque) drop_threads(&sheet);
         if (sheet.quads.empty()) { out_.origin.notes.push_back(name + " is left out: something else covers all of it"); return true; }
-        sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : CLOTH_BUDGET;
+        const bool small = (worn.choice.item->dresses & ~unsigned(FEET)) == 0;
+        sheet.budget = strands ? HAIR_BUDGET : mouth ? MOUTH_BUDGET : small ? SMALL_BUDGET : CLOTH_BUDGET;
         if (!paint(worn, strands, &part.material, err)) return false;
         part.mesh = to_mesh(body_, sheet);
         const bool closed = mouth || nature == Nature::EYE;
@@ -211,6 +214,7 @@ bool paint_skin(Library &library, const Body &body, const Outfit &outfit, Materi
     Bitmap color = from_sum(sum, width, height);
     calm_palms(worn_body(body), hands_and_feet(body), &color);
     tone(outfit.tone, &color);
+    flush_face(worn_body(body), body.rig.skeleton, &color);
     out->name = "skin";
     out->nature = Nature::SKIN;
     out->roughness = outfit.tone.roughness;
@@ -340,6 +344,8 @@ bool make_figure(const Json &given, Figure &out, std::string *err) {
     Body body;
     if (!pack || !make_body(*pack, person, &body, err)) return false;
     out.skeleton = body.rig.skeleton;
+    const Json *seed = human.get("seed");
+    out.seed = unsigned((seed ? seed->num() : 0) * 977 + body.height * 1000);
     out.origin.notes = outfit.notes;
     Tailor tailor(library, body, out);
     Dressed dressed;

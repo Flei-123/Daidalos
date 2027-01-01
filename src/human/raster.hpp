@@ -9,6 +9,8 @@
 
 namespace daihuman {
 
+inline uint8_t to_byte(double v) { return uint8_t(std::max(0.0, std::min(255.0, v + 0.5))); }
+
 struct Corner { double x, y, value; };
 
 /* fn(x, value, rgba) */

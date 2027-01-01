@@ -2,6 +2,7 @@
 #include "levels.hpp"
 
 #include "../human/figure.hpp"
+#include "../human/posture.hpp"
 
 #include <algorithm>
 
@@ -41,6 +42,7 @@ bool read_recipe(const Json &recipe, const std::string &base_dir, Recipe &out, s
     if (!read_materials(root.get("materials"), base_dir, out.skeleton, out.materials, err)) return false;
     if (human) daihuman::join(figure, root.get("materials"), out);
     if (!read_clips(root.get("clips"), out.skeleton, -number(root, "raise", 0), out.clips, err)) return false;
+    if (human && !daihuman::add_standing(figure, -number(root, "raise", 0), out, err)) return false;
     if (!read_growths(root.get("growths"), out.growths, err)) return false;
     out.parts = root.get("parts");
     if (!human && (!out.parts || !out.parts->size())) return fail(err, "the recipe has no parts");

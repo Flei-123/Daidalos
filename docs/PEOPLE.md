@@ -107,6 +107,19 @@ A clip may hold a face as well: `{ "face": "jawOpen", "keys": [[0, 0], [0.2, 1]]
 track of `clips`. `model.render` takes `"face": "happy"` or `"face": "jawOpen=0.6 browInnerUp=1"`.
 All of it depends on the seed and the time alone: the same film twice is the same film.
 
+## What makes them look alive
+
+Nothing here needs a key in the recipe:
+
+- **Standing:** a person without a clip `stand` of their own gets one: weight on one leg,
+  one arm a little forward, the head not quite straight; `seed` changes how. A `stand` in
+  `clips` wins.
+- **Skin:** blood at nose, cheeks, ears and chin, shade around the eyes, patches and a few
+  freckles close up.
+- **Eyes:** a white that is white beside skin, and a catchlight from every lamp.
+- **Hair:** dark hair gleams less than fair hair, every strand at a height of its own.
+  An area lamp highlights it from the lamp's middle, not as a mirror would.
+
 ## Light
 
 Portraits live from light. A bright sky all around makes a face flat; one large soft
