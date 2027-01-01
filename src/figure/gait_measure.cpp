@@ -92,6 +92,14 @@ bool drift_of(const std::vector<Sample> &low, float unit, float *x, float *z) {
 
 }  // namespace
 
+float share_until_planted(const std::vector<uint8_t> &contacts, size_t leg, float share, float pace) {
+    const int n = (int)contacts.size();
+    const int now = (int)std::lround(share * (n - 1)), way = pace < 0 ? -1 : 1;
+    for (int ahead = 0; ahead < n; ++ahead)
+        if ((contacts[(size_t)(((now + way * ahead) % n + n) % n)] >> leg) & 1) return (float)ahead / n;
+    return 1;
+}
+
 SoleFloor sole_floor(const LegSamples &leg) {
     SoleFloor out{ { 1e9f, 1e9f } };
     for (const SolePoints &p : leg.frames)

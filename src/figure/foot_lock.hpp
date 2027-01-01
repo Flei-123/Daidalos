@@ -31,6 +31,7 @@ struct FootTick {
     bool beyond = false;            // the leg cannot reach the anchor
     bool may_step = true;           // no other foot is in the air to make room
     float lift = 0, dt = 0;
+    float air = 1e9f;               // s until the clip plants this foot again; only read while it is lifted
 };
 
 void hold_foot(FootLock *lock, const FootTick &tick);

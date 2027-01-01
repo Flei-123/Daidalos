@@ -10,6 +10,8 @@ Walking figures do not slide, one way for the running game and for films.
 - `walk_pose.cpp` (every picture): the start blend, the closing step into `idle`, the locks.
 
 Entry points: `update_walks` (`game.cpp`), `walk_pose` (`game_poses.cpp`).
-The math is `src/figure/{stride,gait_measure,foot_lock}.*`.
+The math is `src/figure/{stride,gait_measure,foot_lock}.*`. A released foot is back on its
+clip by the time the clip plants it again (`share_until_planted`), so the times follow the
+cadence of the walk and not the clock.
 Tests: `tests/test_stride.cpp`, `tests/agent_noslide.py` (table: `tests/noslide_measure.py`),
 `tests/agent_film_figures.py`.

@@ -83,7 +83,10 @@ void lock_node(const Subject &s, const ScenePose &pose, ClipWalk *w, dai_vec3 mo
     if (!stride_pose(*w, s.model, pose.clip, &at, &mix, w->at, &trs)) mixed_sample(s.model, pose.clip, at, mix, &trs);
     const float length = dai_model_animation_at(s.model, (uint32_t)pose.clip).duration;
     const float share = length > 0 ? at / length - std::floor(at / length) : 0;
-    feed_locks(w, { gait, s.stand, share }, trs, s.model, moved, !walking, dt);
+    // a walk runs at the pace of the way gone, everything else at its own
+    const float seconds_per_second = walking ? w->walk.rate / travel_speed(s.model, pose.clip) : 1.0f;
+    const float pace = length > 0 ? seconds_per_second / length : 0;
+    feed_locks(w, { gait, s.stand, share, pace }, trs, s.model, moved, !walking, dt);
     if (!walking) return;
     const daifigure::Pose unlocked{ std::move(trs) };
     lock_offsets(*w, gait, s.stand, skeleton_of(s.model), unlocked, &w->stopped);

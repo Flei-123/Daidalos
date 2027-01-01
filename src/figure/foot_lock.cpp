@@ -69,6 +69,9 @@ FootShift foot_shift(const FootLock &lock, const SolePoints &sole, float node_he
 void hold_foot(FootLock *lock, const FootTick &in) {
     if (!in.planted) {
         if (lock->held) let_go(lock, SETTLE_SECONDS, 0);
+        // Gone when the foot is down again, however short this swing is: what is left over would
+        // add up step by step until a planted foot has to shuffle.
+        lock->span = std::min(lock->span, lock->since + std::max(in.air, in.dt));
         die_out(lock, in.dt);
         return;
     }

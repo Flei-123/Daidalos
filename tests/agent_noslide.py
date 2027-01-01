@@ -10,7 +10,8 @@ import noslide_measure as measure
 
 MOST_CM = 1.0
 # (model, m/s): one speed each keeps the gate short, noslide_measure.py has the whole table.
-WALKS = (("recipe", 0.6), ("recipe", 3.0), ("library", 1.4), ("dog", 1.4))
+# The dog at 3 m/s lifts its paws for a few ticks only: the case the curve tells apart.
+WALKS = (("recipe", 0.6), ("recipe", 3.0), ("library", 1.4), ("dog", 1.4), ("dog", 3.0))
 
 
 def stopping(t):

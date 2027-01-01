@@ -10,6 +10,7 @@ struct LockFrame {
     const ClipGait &gait;
     const Stand &stand;
     float clip_share;                   // 0..1 into the clip, for its contacts
+    float pace;                         // clip lengths per second, negative when walking backwards
 };
 
 // Reads the slope under the figure from how its node climbs.

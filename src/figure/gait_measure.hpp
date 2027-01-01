@@ -26,6 +26,9 @@ struct GaitMeasure {
 // `known` is the travel the clip itself declares, null = find it.
 GaitMeasure measure_gait(const std::vector<LegSamples> &legs, float frame_seconds, const float *known);
 
+// Clip lengths from `share` (0..1) until leg `leg` stands again, going the way `pace` runs.
+float share_until_planted(const std::vector<uint8_t> &contacts, size_t leg, float share, float pace);
+
 // The point of a leg that carries it: the one closest to its own lowest in the clip.
 struct SoleFloor { float y[2]; };
 SoleFloor sole_floor(const LegSamples &leg);

@@ -139,9 +139,38 @@ void a_planted_foot_stays_until_it_is_left_behind() {
     CHECK(lock.held && std::fabs(lock.offset.z) < 1e-5f, "and holds again where it came down");
 }
 
+// A fast walk has its foot in the air for a few ticks only: what it was off its clip has to be
+// gone by then, or it adds up until a planted foot shuffles.
+void a_short_swing_leaves_nothing_over() {
+    FootLock lock;
+    FootTick tick;
+    tick.sole = { { { 0, 0, 0 }, { 0, 0, 0.1f } } };
+    tick.planted = true;
+    tick.limit = 0.2f;
+    tick.dt = DT;
+    for (int step = 0; step < 8; ++step) {
+        tick.planted = true;
+        hold_foot(&lock, tick);
+        for (dai_vec3 &p : tick.sole.at) p.x += 0.08f;      // a curve carries the clip's foot aside
+        hold_foot(&lock, tick);
+        CHECK(lock.held && std::fabs(lock.offset.x + 0.08f) < 1e-5f, "held from where it came down this time");
+        tick.planted = false;
+        for (int ahead = 3; ahead > 0; --ahead) {
+            tick.air = (float)ahead * DT;
+            hold_foot(&lock, tick);
+        }
+        CHECK(std::fabs(lock.offset.x) < 1e-5f, "the foot comes down on its clip");
+        for (dai_vec3 &p : tick.sole.at) p.x -= 0.08f;
+    }
+    const std::vector<uint8_t> contacts = { 1, 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(std::fabs(share_until_planted(contacts, 0, 7.0f / 9, 1) - 0.3f) < 1e-5f, "three samples until it is down");
+    CHECK(std::fabs(share_until_planted(contacts, 0, 3.0f / 9, -1) - 0.2f) < 1e-5f, "backwards it counts the other way");
+}
+
 }  // namespace
 
 int main() {
+    a_short_swing_leaves_nothing_over();
     a_walk_is_read_from_its_feet();
     a_planted_foot_stays_until_it_is_left_behind();
     walk_follows_the_way();

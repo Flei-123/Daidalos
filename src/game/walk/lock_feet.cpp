@@ -86,6 +86,7 @@ void feed_locks(ClipWalk *w, const LockFrame &f, const std::vector<float> &trs, 
         tick.may_step = !other_stepping(*w, i);
         tick.lift = STEP_LIFT * size;
         tick.dt = dt;
+        if (!tick.planted && f.pace != 0) tick.air = daifigure::share_until_planted(mask, i, f.clip_share, f.pace) / std::fabs(f.pace);
         daifigure::hold_foot(&w->locks[i], tick);
     }
 }
