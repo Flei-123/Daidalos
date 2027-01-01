@@ -148,6 +148,12 @@ First, middle and last picture of every shot in one image.
 - `guides` (boolean): draw thirds and the subject's box
 - `tile` (integer): width of one picture (384)
 
+## human.describe
+
+One sentence (English or German) as the key "human" of a recipe, and the words it did not understand.
+
+- `text*` (string): e.g. an old woman with a white bun, glasses and a green sweater
+
 ## human.options
 
 Everything the key "human" of a model recipe takes: sliders with their range, skins, hair, clothes, expressions.
@@ -446,7 +452,9 @@ A bot plays the scene (goal, random, idle): unreachable, stuck, too hard, too ea
 - `seed` (integer): seed of game and bot (default 1)
 - `styles` (array): of goal, random, idle (default all)
 - `goals` (array): node names to deal with in order (default: game.objective)
-- `out` (string): directory for a picture and a state file per finding
+- `out` (string): directory for a picture and a state file per finding, and a picture per new objective
+- `width` (integer): pixels of the pictures (default 640)
+- `height` (integer): pixels of the pictures (default 360)
 
 ## project.create
 
