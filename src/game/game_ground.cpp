@@ -87,7 +87,13 @@ void apply_ground() {
     }
     show_look(r);
     const std::string look = look_of(r, land);
-    if (g.ground.drawn && g.ground.shown == look) return;
+    if (g.ground.drawn && g.ground.shown == look) {
+        if (g.ground.repaint && dai_render_terrain_heights(g.renderer, g.ground.heights.values.data()) != DAI_OK)
+            log("terrain: %s", dai_render_last_error(g.renderer));
+        g.ground.repaint = false;
+        return;
+    }
+    g.ground.repaint = false;
     g.ground.drawn = true;
     g.ground.shown = look;
     show_ground(r, land);

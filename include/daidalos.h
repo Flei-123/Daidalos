@@ -479,6 +479,8 @@ typedef struct dai_contact {
     float    impulse;
 } dai_contact;
 
+/* Writes up to `max` of the last tick's contacts and returns how many there were,
+ * which can be more than `max`. */
 DAI_API uint32_t dai_poll_contacts(dai_world *w, dai_contact *out, uint32_t max);
 
 DAI_API const char *dai_backend_name(dai_world *w);

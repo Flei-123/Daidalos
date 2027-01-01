@@ -43,6 +43,8 @@ CallTable cutscene_calls();     // kit.cutscene, cutscene_calls.cpp
 CallTable part_calls();         // kit.parts, parts/part_calls.cpp
 CallTable sea_calls();          // water.*, storm.*, sea/sea_calls.cpp
 CallTable flood_calls();        // water.depth and rooms, flood/flood_calls.cpp
+CallTable destruction_calls(); // kit.breakable, destruction/destruction_calls.cpp
+CallTable wildfire_calls();    // kit.wildfire and kit.crater, wildfire/wildfire_calls.cpp
 CallTable net_calls();          // kit.net, game_net.cpp
 
 }  // namespace daigame

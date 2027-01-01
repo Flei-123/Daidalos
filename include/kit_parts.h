@@ -117,6 +117,9 @@ static const struct dai_kit_part DAI_KIT_PARTS[] = {
     { "kit/cad.inl",
 #include "kit/cad.inl"
     },
+    { "kit/destruction.inl",
+#include "kit/destruction.inl"
+    },
 };
 
 #endif /* DAI_KIT_PARTS_H */

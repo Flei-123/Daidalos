@@ -424,6 +424,9 @@ typedef struct dai_terrain_desc {
 
 /* Replaces the terrain (NULL removes it). The data is copied. */
 DAI_API dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *desc);
+/* New heights for the same terrain, samples * samples of them: layers, weights and
+ * noise stay, which makes this cheap enough for a crater during play. */
+DAI_API dai_result dai_render_terrain_heights(dai_renderer *r, const float *heights);
 
 /* ---- water -------------------------------------------------------------- */
 

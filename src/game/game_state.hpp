@@ -22,6 +22,8 @@
 #include <future>
 #include "power/game_power.hpp"
 #include "flood/game_flood.hpp"
+#include "destruction/breakable.hpp"
+#include "wildfire/wildfire.hpp"
 #include "parts/parts.hpp"
 #include "game_cutscene.hpp"
 #include "eyes.hpp"
@@ -246,6 +248,8 @@ struct WornSwarm {
 
 // Everything that starts over with a run. Reset as a whole by unload_run().
 struct Run {
+    DestructionRun destruction; // kit.breakable, see destruction/
+    WildfireRun wildfire;       // kit.wildfire
     dairide::State ride;       // who stands on which moving floor
     Figures figures;           // kit.figure, see figure/
     Tentacles tentacles;       // kit.tentacle, see figure/tentacle.hpp

@@ -23,6 +23,9 @@ struct GroundCache {
     bool usable = false;
     std::string shown;              // what the renderer was last given
     bool drawn = false;
+    std::vector<float> pristine;    // as read, while a run has dug into it
+    uint32_t version = 0;           // of the heights
+    bool repaint = false;           // the renderer still has the old ones
 };
 
 // A scatter as the renderer has it.
@@ -62,6 +65,7 @@ struct LandRun {
     Drift waves, clouds, cloud_shapes, mist;
     StormRun weather;
     SplashRun splashes;
+    bool dug = false;               // this run changed the heights
     std::string sky_error;          // already in the log
 };
 

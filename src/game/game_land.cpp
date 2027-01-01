@@ -2,6 +2,7 @@
 // sky and air, and the ground everything stands on - for the physics here, for the
 // eye in game_ground.cpp, game_water.cpp, game_scatter.cpp and game_air.cpp.
 #include "game_state.hpp"
+#include "land_edit.hpp"
 #include "staging.hpp"
 #include "sea/sea.hpp"
 
@@ -63,7 +64,7 @@ void make_solid(const dai_node_desc &r, LandRun *land) {
     const dai_surface surface = dai_node_surface(&r);
     const dai_vec3 at = land->ground.node;
     char key[512];
-    std::snprintf(key, sizeof(key), "%s|%g %g %g|%g %g %g %g|%g", state().ground.file.c_str(), at.x, at.y, at.z,
+    std::snprintf(key, sizeof(key), "%s#%u|%g %g %g|%g %g %g %g|%g", state().ground.file.c_str(), state().ground.version, at.x, at.y, at.z,
                   surface.friction_static, surface.friction_kinetic, surface.friction_rolling, surface.tire_grip,
                   r.restitution);
     if (land->solid == key) return;
@@ -106,6 +107,7 @@ void follow_ground() {
     dai_node_desc r{};
     const bool wanted = land_record(land.terrain, &r) && r.terrain;
     if (wanted) read_ground(r, &g.ground);
+    restore_dug_ground();
     if (!wanted || !g.ground.usable) {
         land.ground.map = nullptr;
         return;

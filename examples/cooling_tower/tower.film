@@ -1,0 +1,10 @@
+# The strike: the hit at second 2, the collapse, the fire running off downwind.
+size 1280x720
+fps 30
+scene scenes/tower.daidalos
+effects quality=high
+
+shot fall 0 14
+  cam.eye 34,18,92 44,24,90
+  cam.target 4,14,0 10,8,0
+  cam.fov 52

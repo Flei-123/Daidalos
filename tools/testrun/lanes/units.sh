@@ -22,6 +22,8 @@ test_figure
 test_cad
 test_secondary
 test_tentacle
+test_destruction
+test_wildfire
 test_power
 test_net
 test_editor

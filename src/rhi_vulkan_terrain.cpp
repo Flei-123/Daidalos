@@ -15,6 +15,7 @@ using daiterrain::Node;
 namespace {
 
 const uint32_t kNoiseSize = 256;
+const float kRoomBelow = 12, kRoomAbove = 6;   // metres a crater and its rim may add
 const int kViews = 3;
 const uint32_t LAYER_MAPS = 3 * DAI_TERRAIN_LAYERS;
 const uint32_t TERRAIN_BINDINGS = 5, LAYER_BINDING = 3, PARAMS_BINDING = 4;
@@ -194,6 +195,13 @@ std::vector<uint16_t> quantize_heights(const std::vector<float> &h, float low, f
     return q;
 }
 
+// With room below and above: craters dug later usually fit without moving the range.
+void range_of(const std::vector<float> &h, float *low, float *span) {
+    const auto ends = std::minmax_element(h.begin(), h.end());
+    *low = *ends.first - kRoomBelow;
+    *span = *ends.second + kRoomAbove - *low;
+}
+
 dai_texture upload_heights(dai_renderer *r, const std::vector<uint16_t> &q, uint32_t n) {
     return upload_grid(r, VK_FORMAT_R16_UNORM, q.data(), n, sizeof(q[0]));
 }
@@ -230,8 +238,7 @@ bool load_terrain(dai_renderer *r, dai_terrain *t, const dai_terrain_desc &d) {
     std::vector<uint16_t> heights;
     const auto shape = [&] {
         t->tree = daiterrain::build_tree(t->grid);
-        low = *std::min_element(t->heights.begin(), t->heights.end());
-        span = fmaxf(*std::max_element(t->heights.begin(), t->heights.end()) - low, 1e-3f);
+        range_of(t->heights, &low, &span);
         fill_params(t, d, low, span);
         heights = quantize_heights(t->heights, low, span);   // millions of texels: not on the drawing thread
         t->lod_distance = d.lod_distance > 0.0f ? d.lod_distance : 96.0f * d.spacing;
@@ -395,6 +402,31 @@ void vk_terrain_occluders(const dai_renderer *r, daicull::Occlusion *into) {
             into->add_under_surface(at[n], at[n + 1], at[n + side + 1]);
             into->add_under_surface(at[n], at[n + side + 1], at[n + side]);
         }
+}
+
+extern "C" dai_result dai_render_terrain_heights(dai_renderer *r, const float *heights) {
+    if (!r || !heights) return DAI_ERR_INVALID_ARG;
+    dai_terrain *t = r->terrain;
+    if (!t) return DAI_ERR_STATE;
+    t->heights.assign(heights, heights + t->heights.size());
+    t->grid.heights = t->heights.data();
+    t->tree = daiterrain::build_tree(t->grid);
+    float low = 0, span = 0;
+    range_of(t->heights, &low, &span);
+    // Keep the old range while it still holds everything.
+    const float was_low = t->params.range[0], was_high = was_low + t->params.range[1];
+    if (low + kRoomBelow < was_low || low + span - kRoomAbove > was_high) {
+        t->params.range[0] = low;
+        t->params.range[1] = span;
+    }
+    const std::vector<uint16_t> quantized = quantize_heights(t->heights, t->params.range[0], t->params.range[1]);
+    vkDeviceWaitIdle(r->dev);
+    dai_render_texture_destroy(r, t->height_tex);
+    t->height_tex = upload_heights(r, quantized, t->grid.samples);
+    if (!t->height_tex) return DAI_ERR_OUT_OF_MEMORY;
+    write_sets(r, t);
+    t->version++;
+    return DAI_OK;
 }
 
 extern "C" dai_result dai_render_terrain(dai_renderer *r, const dai_terrain_desc *desc) {

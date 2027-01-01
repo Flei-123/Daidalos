@@ -409,3 +409,5 @@ that turns red (`checks/budget.json`, run with `check`):
 
 `kit.powered(n)`, `powerChanged()`, `kit.power.*`, `kit.flashlight` and
 `kit.eyes`: docs/POWER.md.
+
+Structures that collapse, craters and fire over the ground (`kit.breakable`, `kit.crater`, `kit.wildfire`): docs/DESTRUCTION.md.

@@ -10,6 +10,7 @@
 #include "../dai_parallel.hpp"
 #include "dai_project.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
@@ -83,7 +84,9 @@ std::string node_name_of_body(dai_body body) {
 void record_contacts() {
     State &g = state();
     dai_contact contacts[MAX_CONTACTS_PER_TICK];
-    const uint32_t n = dai_poll_contacts(g.world, contacts, MAX_CONTACTS_PER_TICK);
+    // The answer is how many there are, which can be more than fit.
+    const uint32_t n = std::min<uint32_t>(dai_poll_contacts(g.world, contacts, MAX_CONTACTS_PER_TICK),
+                                          MAX_CONTACTS_PER_TICK);
     for (uint32_t i = 0; i < n; ++i) {
         // Resting contacts report no impulse and would fill the log every tick.
         if (contacts[i].impulse <= 0.0f) continue;
@@ -120,6 +123,8 @@ void after_physics(double dt) {
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
     ride_settle();
+    update_destruction();
+    update_wildfires();
     update_land(dt);
     g.times.sync += since_ms(&mark);
     advance_postfx(dt);

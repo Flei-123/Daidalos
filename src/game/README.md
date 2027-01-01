@@ -28,6 +28,8 @@ so both behave the same.
   input, `cutscene_calls.cpp` is `kit.cutscene`. Test: `tests/agent_cutscene.py`.
 - `sea/` waves, storm, lightning and spray (docs/SEA.md).
   `slime/` thick masses in pipes and on walls (docs/SLIME.md).
+- `destruction/` structures that break and fall, `wildfire/` fire over the ground,
+  `land_edit.*` craters (docs/DESTRUCTION.md).
 - `game_net.cpp` the `net.*` calls of `kit.net`, co-op rooms over `src/net/`
   (docs/NETWORK.md, test: `tests/agent_coop.py`).
 - `timeline.*` the recorded inputs, `game_inputs.cpp` the only way in,

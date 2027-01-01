@@ -345,6 +345,8 @@ J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_m
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad
 J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game tests/test_float.cpp src/game/float/float.cpp -o build/test_float
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_sound_path.cpp src/game/sound_path.cpp -o build/test_sound_path
+J $CXX $FLAGS $ARCH -Iinclude -Isrc -Isrc/game/destruction tests/test_destruction.cpp src/game/destruction/{support,contact,coarse,tipping}.cpp -o build/test_destruction
+J $CXX $FLAGS $ARCH -Isrc/game/wildfire tests/test_wildfire.cpp src/game/wildfire/spread.cpp -o build/test_wildfire
 J $CXX $FLAGS $ARCH -Isrc/game/power tests/test_power.cpp src/game/power/power_grid.cpp -o build/test_power
 J $CXX $FLAGS $ARCH -Isrc tests/test_net.cpp src/net/*.cpp -o build/test_net
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_figure.cpp src/figure/{rig,gait}.cpp -o build/test_figure

@@ -10,6 +10,7 @@ usable things and inventory, hiding places and rides, tunes, captions, goals and
 - `vehicle.inl`: driving a vehicle, its marks and sounds (docs/SCRIPTING.md, Vehicles). Test: `tests/agent_vehicle.py`.
 - `leak.inl`: jet and cracked glass of a hole under water (docs/DIVING.md).
 - `parts.inl`: parts of the world that load while the game runs (docs/STREAMING.md).
+- `destruction.inl`: breakable structures, wildfire and craters (docs/DESTRUCTION.md). Test: `tests/agent_destruction.py`.
 - `tentacle.inl`: long joint chains that reach and wrap, chains on a spline (docs/FIGURES.md). Test: `tests/agent_tentacle.py`.
 - `cad.inl`: exact parts from sketches; the kernel is only in the agent tool (docs/CAD.md). Test: `tests/agent_cad.py`.
 - `cruise.inl`: large bodies that swim or fly along points (docs/FIGURES.md).
