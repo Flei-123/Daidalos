@@ -298,7 +298,7 @@ void test_describe() {
         CHECK(says(granny.human, part), "%s lacks %s", granny.human.c_str(), part);
     CHECK(granny.ignored.empty(), "all words understood");
 
-    const Description german = describe("Eine junge Asiatin mit rotem T-Shirt");
+    const Description german = describe("Eine junge Asiatin mit rotem T-Shirt");  // english: ok
     CHECK(says(german.human, "\"gender\":\"female\"") && says(german.human, "\"ancestry\":\"asian\""), "%s", german.human.c_str());
     CHECK(says(german.human, "tshirt_female_red"), "the cut for women: %s", german.human.c_str());
 

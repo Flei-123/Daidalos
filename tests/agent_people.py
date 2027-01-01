@@ -102,7 +102,10 @@ def people_checks(dai, check, out_dir, png_samples):
     said = dai.ok("human.describe", text="an old man with a grey beard and a blue sweater, pirate")
     check(said["human"]["beard_color"] == "grey" and said["ignored"] == ["pirate"], "human.describe reads a sentence")
     spoken = os.path.join(out_dir, "spoken.glb")
-    dai.ok("model.build", recipe={"name": "spoken", "human": {"describe": "a young woman with a black ponytail", "age": 40}}, out=spoken)
+    recipe_file = os.path.join(out_dir, "spoken.json")
+    with open(recipe_file, "w") as f:
+        json.dump({"name": "spoken", "human": {"describe": "a young woman with a black ponytail", "age": 40}}, f)
+    dai.ok("model.build", recipe=recipe_file, out=spoken)
     check(os.path.getsize(spoken) > 0, "a recipe may describe its person in one sentence")
     wrong = dai.raw("human.options", kind="cloths")
     check(not wrong["ok"] and "clothes" in wrong["error"]["message"], "a wrong name gets the right one back")

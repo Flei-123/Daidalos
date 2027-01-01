@@ -85,3 +85,6 @@
 { "student|studentin|schüler", Means::ROLE, "", "white_tshirt_jeans,sneakers_blue" },
 { "soldier|soldat|soldatin", Means::ROLE, "", "uniform,boots_high" },
 { "monk|mönch", Means::ROLE, "", "robe,boots_ankle" },
+
+// carry no trait: not worth reporting as ignored
+{ "a|an|the|and|with|in|of|who|is|has|wearing|wears|very|years|year|tall|ein|eine|einen|einem|einer|der|die|das|und|mit|im|trägt|sehr|jahre|jahren|jährige|jähriger|person|er|sie|hat|m|cm|in|seinen|ihren|seinem|ihrem", Means::FILLER, "", "" },

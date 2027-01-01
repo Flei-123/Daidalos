@@ -11,17 +11,13 @@
 namespace daihuman {
 namespace {
 
-enum class Means { FIELD, OLD_MAN, OLD_WOMAN, SIZE, COLOUR, HAIR_WORD, THING, WEAR, ROLE };
+enum class Means { FIELD, OLD_MAN, OLD_WOMAN, SIZE, COLOUR, HAIR_WORD, THING, WEAR, ROLE, FILLER };
 
 struct Word { const char *aliases; Means means; const char *key; const char *value; };
 
 const Word WORDS[] = {
 #include "describe_words.inc"
 };
-
-/* Carry no trait: not worth reporting as ignored. */
-const char FILLERS[] = "a|an|the|and|with|in|of|who|is|has|wearing|wears|very|years|year|tall|ein|eine|einen|einem|einer|"
-                       "der|die|das|und|mit|im|trägt|sehr|jahre|jahren|jährige|jähriger|person|er|sie|hat|m|cm|in|seinen|ihren|seinem|ihrem";
 
 const double AVERAGE_MALE = 1.76, AVERAGE_FEMALE = 1.64;    /* metres, what "tall" and "short" scale */
 const double CENTIMETRES = 100;
@@ -117,6 +113,7 @@ void take(const Word &w, Reading &r) {
         break;
     case Means::WEAR:      r.wear.emplace_back(w.value, r.colour); r.colour.clear(); break;
     case Means::ROLE:      split_into(w.value, r.role); break;
+    case Means::FILLER:    break;
     }
 }
 
@@ -172,7 +169,7 @@ Description describe(const std::string &sentence) {
         bool known = false;
         for (const Word &w : WORDS)        /* "Asiatin" says both origin and gender */
             if (listed(w.aliases, word)) { take(w, r); known = true; }
-        if (!known && !listed(FILLERS, word)) out.ignored.push_back(word);
+        if (!known) out.ignored.push_back(word);
     }
     // "a woman with blond hair" is read above; "eine Blonde" leaves the colour over
     if (!r.colour.empty() && !r.fields.count("hair_color")) r.fields["hair_color"] = quoted(r.colour);
