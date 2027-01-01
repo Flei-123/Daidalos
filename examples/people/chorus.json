@@ -1,0 +1,20 @@
+[
+  { "name": "oma", "sentence": "Eine alte Frau mit weißem Dutt, Brille und rotem Pulli",
+    "voice": "An old woman, warm, slightly shaky, slow, speaking German without accent",
+    "line": "Setz dich doch, der Kuchen ist noch warm." },
+  { "name": "mechaniker", "sentence": "Ein stämmiger Mechaniker in seinen Fünfzigern mit braunem Vollbart",
+    "voice": "A man in his fifties, deep rough voice, calm, speaking German without accent",
+    "line": "Bis morgen Mittag läuft die Bahn wieder." },
+  { "name": "mia", "sentence": "Eine junge Asiatin mit schwarzem Pferdeschwanz und blauem T-Shirt",
+    "voice": "A young woman, bright and fast, cheerful, speaking German without accent",
+    "line": "Hast du das Riesenrad schon gesehen?" },
+  { "name": "opa", "sentence": "Ein großer alter Mann mit kurzen grauen Haaren und Anzug",
+    "voice": "An old man, dry, formal, deliberate, speaking German without accent",
+    "line": "Der Park bleibt seit elf Jahren geschlossen." },
+  { "name": "amara", "sentence": "Eine junge Afrikanerin mit Afro und grünem Pullover",
+    "voice": "A young woman, soft low voice, curious, speaking German without accent",
+    "line": "Pst, hörst du die Musik vom Karussell?" },
+  { "name": "soldat", "sentence": "Ein muskulöser Mann, 30 Jahre, Glatze, Uniform und Stiefel",
+    "voice": "A man of thirty, firm, clipped, military, speaking German without accent",
+    "line": "Alle zurück zum Eingang, sofort!" }
+]

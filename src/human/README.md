@@ -16,6 +16,7 @@ motion: no layer comes out of the one over it), `tests/agent_people.py`.
 | `slider_table.cpp`, `sliders` | names, ranges and shapes of every slider; `seed` |
 | `body`, `rig` | the shaped body; its bones under the engine's joint names, relaxed fingers |
 | `catalogue`, `catalogue_*.inc` | hair, clothes, skins, eyes: a new one is one line |
+| `describe`, `describe_words.inc` | one sentence as keys of `human`: a new word is one line |
 | `outfit` | what the recipe chose of them |
 | `garment`, `sheet` | a published garment, fitted to the body at hand |
 | `headwear`, `skull`, `knit` | caps and helmets made to the head at hand, and their wool |

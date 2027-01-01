@@ -16,6 +16,18 @@ The first person ever built downloads the parts it needs into the user's cache (
 shapes, skins and base clothes, about 330 MB, then a zip per kind of clothing); from then on it
 works offline.
 
+## One sentence
+
+`"human": {"describe": "eine alte Frau mit weißem Dutt, Brille und grünem Pulli"}` is a whole
+person. Keys written beside `describe` win over it. The words are in
+`src/human/describe_words.inc` (English and German); what a sentence leaves open follows from
+the sentence itself, so it always gives the same person. To see what was understood:
+
+```sh
+build/dai human.describe '{"text":"a stocky worker in his fifties with a brown beard"}'
+# human: the keys, ignored: words that changed nothing
+```
+
 ## The recipe
 
 ```json

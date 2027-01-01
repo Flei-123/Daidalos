@@ -6,6 +6,7 @@
 #include "../session.hpp"
 
 #include "human/catalogue.hpp"
+#include "human/describe.hpp"
 #include "human/names.hpp"
 #include "human/outfit.hpp"
 #include "human/sliders.hpp"
@@ -113,6 +114,13 @@ Result human_options(const Args &args) {
     return Result::fail(code::NOT_FOUND, daihuman::unknown_name("kind", kind, known));
 }
 
+Result human_describe(const Args &args) {
+    const daihuman::Description said = daihuman::describe(args.str("text"));
+    Json ignored = Json::array();
+    for (const std::string &word : said.ignored) ignored.push(word);
+    return Result::success(Json::object().set("human", Json::raw(said.human)).set("ignored", ignored));
+}
+
 struct Tile { const char *joint; float radius; StageShot shot; };
 
 std::vector<Tile> tiles() {
@@ -166,6 +174,10 @@ void register_human_commands() {
                   "Everything the key \"human\" of a model recipe takes: sliders with their range, skins, hair, clothes, expressions.",
                   { { "kind", STRING, false, "only one list: person, face, body, creature, skin, eyes, hair, beard, brows, clothes, colours, expressions, channels" } },
                   human_options });
+    add_command({ "human.describe",
+                  "One sentence (English or German) as the key \"human\" of a recipe, and the words it did not understand.",
+                  { { "text", STRING, true, "e.g. an old woman with a white bun, glasses and a green sweater" } },
+                  human_describe });
     add_command({ "human.sheet",
                   "Photographs a person from model.build: front, three-quarter, side, face, hand and six expressions in one PNG.",
                   { { "model", STRING, true, ".glb file" },

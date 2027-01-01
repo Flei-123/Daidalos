@@ -4,6 +4,7 @@
 #include "human/backs.hpp"
 #include "human/body.hpp"
 #include "human/catalogue.hpp"
+#include "human/describe.hpp"
 #include "human/fringe.hpp"
 #include "human/garment.hpp"
 #include "human/layers.hpp"
@@ -288,6 +289,27 @@ void test_catalogue() {
 
 }  // namespace
 
+bool says(const std::string &human, const char *part) { return human.find(part) != std::string::npos; }
+
+void test_describe() {
+    const Description granny = describe("An old woman with a white bun, glasses and a green sweater");
+    for (const char *part : { "\"age\":72", "\"gender\":\"female\"", "\"hair\":\"bun\"", "\"hair_color\":\"white\"",
+                              "\"clothes\":[\"glasses\",\"sweater_green\"]" })
+        CHECK(says(granny.human, part), "%s lacks %s", granny.human.c_str(), part);
+    CHECK(granny.ignored.empty(), "all words understood");
+
+    const Description german = describe("Eine junge Asiatin mit rotem T-Shirt");
+    CHECK(says(german.human, "\"gender\":\"female\"") && says(german.human, "\"ancestry\":\"asian\""), "%s", german.human.c_str());
+    CHECK(says(german.human, "tshirt_female_red"), "the cut for women: %s", german.human.c_str());
+
+    CHECK(says(describe("a bald soldier, 30 years old").human, "\"age\":30"), "a number beats the word old");
+    CHECK(says(describe("a man with short grey hair").human, "short04"), "short before hair is its length");
+    CHECK(!says(describe("a man with short grey hair").human, "height"), "... not the man's height");
+    CHECK(describe("a pirate").ignored.size() == 1, "an unknown word is reported");
+    CHECK(describe("a tall man").human == describe("A tall man.").human, "the same sentence, the same person");
+    CHECK(describe("a tall man").human != describe("a tall woman").human, "another sentence, another person");
+}
+
 int main() {
     test_pack();
     test_garment();
@@ -298,6 +320,7 @@ int main() {
     test_palms();
     test_mouth();
     test_catalogue();
+    test_describe();
     std::printf("\n%d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

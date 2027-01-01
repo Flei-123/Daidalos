@@ -1,4 +1,6 @@
 #include "figure.hpp"
+
+#include "describe.hpp"
 #include "swing.hpp"
 
 #include "backs.hpp"
@@ -309,10 +311,27 @@ void stand(Figure &figure) {
     for (daimodel::Joint &j : figure.skeleton.joints) j.pos.y -= floor;
 }
 
+/* "describe" is filled out to keys; a key the recipe writes itself wins. */
+bool expanded(const Json &given, daijson::Document &said, Json &out, std::string *err) {
+    out = given;
+    const Json *sentence = given.get("describe");
+    if (!sentence) return true;
+    if (sentence->type != Json::STRING) return daimodel::fail(err, "human.describe is one sentence");
+    const std::string text = describe(sentence->str).human;
+    if (!said.parse(text.data(), text.size(), err)) return false;
+    for (const daijson::Member &m : said.root()->members)
+        if (!given.get(m.key.c_str())) out.members.push_back(m);
+    return true;
+}
+
 } // namespace
 
-bool make_figure(const Json &human, Figure &out, std::string *err) {
-    if (human.type != Json::OBJECT) return daimodel::fail(err, "human is an object (docs/PEOPLE.md)");
+bool make_figure(const Json &given, Figure &out, std::string *err) {
+    if (given.type != Json::OBJECT) return daimodel::fail(err, "human is an object (docs/PEOPLE.md)");
+    daijson::Document said;
+    Json merged;
+    if (!expanded(given, said, merged, err)) return false;
+    const Json &human = merged;
     Person person;
     Outfit outfit;
     if (!read_person(human, &person, err) || !read_outfit(human, person.build, &outfit, err)) return false;

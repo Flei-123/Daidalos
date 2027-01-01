@@ -20,10 +20,20 @@ def lamp(dai, project, name, size, position, target, strength, color):
            look_at=target, intensity=strength, props={"light.color": color, "light.shadow": 1})
 
 
-def build(dai, project, names):
+def connect():
+    """The engine's CLI as one session (DAI = the binary)."""
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "tests"))
+    import test_agent
+    test_agent.DAI = os.path.abspath(os.environ.get("DAI", test_agent.DAI))
+    return test_agent.Dai()
+
+
+def build(dai, project, recipes):
+    """recipes: name -> recipe file or recipe."""
     dai.ok("project.create", path=project)
-    for name in names:
-        dai.ok("model.build", recipe=os.path.join(HERE, name + ".json"), out=os.path.join(project, "assets", name + ".glb"))
+    for name, recipe in recipes.items():
+        dai.ok("model.build", recipe=recipe, out=os.path.join(project, "assets", name + ".glb"))
+    names = list(recipes)
     for name, size, position in (("Floor", [14, 0.2, 14], [0, -0.1, 0]), ("Wall", [14, 7, 0.2], [0, 3.5, -4])):
         dai.ok("scene.add", project=project, name=name, size=size, position=position, color=WALL, motion="static")
     dai.ok("scene.add", project=project, name="Person", position=[0, 0, 0], motion="static",
@@ -35,8 +45,6 @@ def build(dai, project, names):
     os.makedirs(os.path.join(project, "film"), exist_ok=True)
     with open(os.path.join(HERE, "talk.film")) as source, open(os.path.join(project, "film", "talk.film"), "w") as target:
         target.write(source.read())
-    with open(os.path.join(project, "film", "portraits.film"), "w") as film:
-        film.write(portraits(names))
 
 
 def portraits(names):
@@ -50,9 +58,10 @@ def portraits(names):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.join(HERE, "..", "..", "tests"))
-    import test_agent
-    test_agent.DAI = os.path.abspath(os.environ.get("DAI", test_agent.DAI))
-    session = test_agent.Dai()
-    build(session, os.path.abspath(sys.argv[1]), sys.argv[2:] or list(EYES))
+    session = connect()
+    names = sys.argv[2:] or list(EYES)
+    project = os.path.abspath(sys.argv[1])
+    build(session, project, {n: os.path.join(HERE, n + ".json") for n in names})
     session.close()
+    with open(os.path.join(project, "film", "portraits.film"), "w") as film:
+        film.write(portraits(names))
