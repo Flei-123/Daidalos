@@ -67,9 +67,9 @@ void arms(std::string &out, Dice &dice) {
         const std::string t = twin;
         joint(out, "clavicle" + t, { 0, 0, sign * dice.between(0.3, 1.6) }, { 0, 0, -sign * 0.6 });
         const bool bends = (twin[1] == 'l') == left_bends;
-        joint(out, "shoulder" + t, { bends ? -dice.between(5, 11) : dice.between(-2, 2), 0, sign * (ARM_DOWN + dice.between(-2.5, 1.5)) },
+        joint(out, "shoulder" + t, { bends ? -dice.between(3, 8) : dice.between(-2, 2), 0, sign * (ARM_DOWN + dice.between(-2.5, 1.5)) },
               { dice.between(-1, 1), 0, -sign * 0.5 });
-        joint(out, "elbow" + t, { -(bends ? dice.between(26, 42) : dice.between(5, 13)), 0, 0 }, { -1.2, 0, 0 });
+        joint(out, "elbow" + t, { -(bends ? dice.between(17, 28) : dice.between(5, 13)), 0, 0 }, { -1.2, 0, 0 });
         joint(out, "wrist" + t, { dice.between(-6, 8), -sign * dice.between(10, 26), -sign * dice.between(2, 11) },
               { 0, 0, 0 });
     }
