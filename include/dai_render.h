@@ -546,6 +546,15 @@ typedef struct dai_particle {
  * switch per effect would cost more than it buys. */
 DAI_API void dai_render_particle_atlas(dai_renderer *r, dai_texture tex, uint32_t cols, uint32_t rows);
 
+/* A particle shader of the game (docs/EFFECTS.md). `dai_render_effect_source` wraps the
+ * game's GLSL, which defines `vec4 effect(Effect e)`, into a whole fragment shader;
+ * returns its length, writes it when `size` is large enough. Compiled to SPIR-V,
+ * `dai_render_particle_effect` takes it under `name` (again: replaces it) and returns the
+ * `blend` of particles it draws, -1 when the card refuses it. */
+#define DAI_BLEND_FIRST_EFFECT 5
+DAI_API size_t dai_render_effect_source(const char *game_glsl, char *out, size_t size);
+DAI_API int dai_render_particle_effect(dai_renderer *r, const char *name, const void *spirv, size_t bytes);
+
 /* Hands the renderer the particles for the NEXT dai_render_frame call. The
  * pointer is copied, not retained. Pass count 0 to clear. */
 DAI_API void dai_render_particles(dai_renderer *r, const dai_particle *particles, uint32_t count);

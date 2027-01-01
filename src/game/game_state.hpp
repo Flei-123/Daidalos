@@ -370,7 +370,7 @@ struct State {
     bool has_viewer = false;
     dai_particles *particles = nullptr;
     std::vector<WornEmitter> emitters;
-    uint32_t emitters_seen_among = 0;       // nodes there were when they were last looked for
+    uint64_t emitters_seen_at = 0;          // document revision when they were last looked for
     Timeline timeline;
     std::map<std::string, std::string> store_origin;    // script store when the run began
 

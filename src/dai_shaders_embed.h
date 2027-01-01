@@ -5,3 +5,5 @@
 struct dai_embedded_shader { const char *name; const unsigned char *data; unsigned int size; };
 extern const dai_embedded_shader dai_embedded_shaders[];
 extern const int dai_embedded_shaders_count;
+// GLSL text around a game's particle shader (shaders/include/effect_*.glsl).
+extern const unsigned char dai_effect_prelude[], dai_effect_main[];

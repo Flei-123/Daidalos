@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <future>
+#include <memory>
 
 namespace {
 
@@ -30,10 +31,16 @@ static_assert((int)PARTICLE_MAPS == (int)MATERIAL_MAPS, "both use mat_dsl");
 
 enum { INTO_PASS, OVER_PICTURE, WAYS };
 
+struct GameEffect {
+    std::string key;                        // its code in dai_renderer::game_shaders
+    ScenePipeline *pipes[WAYS] = {};
+};
+
 } // namespace
 
 struct dai_particle_pass {
     ScenePipeline *pipes[WAYS] = {};
+    std::vector<std::unique_ptr<GameEffect>> effects;     // stable: pipelines point into their keys
     VkDescriptorSet sets[FRAMES_IN_FLIGHT][WAYS] = {};
     VkSampler sampler = VK_NULL_HANDLE;
     dai_texture near_sides = 0, other_sides = 0, flames = 0;    // 0 = not made yet
@@ -43,9 +50,9 @@ struct dai_particle_pass {
 
 namespace {
 
-bool build_pipelines(dai_renderer *r, dai_particle_pass *p) {
+bool build_pipelines(dai_renderer *r, const char *frag, ScenePipeline *(&pipes)[WAYS]) {
     PipelineSpec s;
-    s.vert = "particle.vert.spv"; s.frag = "particle.frag.spv";
+    s.vert = "particle.vert.spv"; s.frag = frag;
     s.layout = r->layout;
     s.binds = &vk_particle_binding(); s.bind_count = 1;
     s.attrs = vk_particle_attributes().data(); s.attr_count = (uint32_t)vk_particle_attributes().size();
@@ -58,9 +65,9 @@ bool build_pipelines(dai_renderer *r, dai_particle_pass *p) {
     over.depth = VK_FORMAT_UNDEFINED;
     over.resolved = true;
     const uint32_t lit = SCENE_SPOT_SHADOWS | SCENE_BAKED_LIGHT | SCENE_LIVE_PROBES | SCENE_HAZE | SCENE_AIR | SCENE_SMOKE_SHADOW;
-    p->pipes[INTO_PASS] = vk_create_scene_pipeline(r, s, lit);
-    p->pipes[OVER_PICTURE] = vk_create_scene_pipeline(r, over, lit);
-    return p->pipes[INTO_PASS] && p->pipes[OVER_PICTURE];
+    pipes[INTO_PASS] = vk_create_scene_pipeline(r, s, lit);
+    pipes[OVER_PICTURE] = vk_create_scene_pipeline(r, over, lit);
+    return pipes[INTO_PASS] && pipes[OVER_PICTURE];
 }
 
 bool allocate_sets(dai_renderer *r, dai_particle_pass *p) {
@@ -102,15 +109,30 @@ VkDescriptorSet write_set(dai_renderer *r, int way, VkImageView scene_depth) {
     return set;
 }
 
-void draw(dai_renderer *r, VkDescriptorSet set, const float view[4]) {
-    vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
+// Which pipeline draws a particle: the built in one, or that of the game's effect.
+ScenePipeline *pipe_of(const dai_particle_pass *p, uint32_t blend, int way) {
+    const size_t effect = blend - (uint32_t)DAI_BLEND_FIRST_EFFECT;
+    return blend >= DAI_BLEND_FIRST_EFFECT && effect < p->effects.size() ? p->effects[effect]->pipes[way] : p->pipes[way];
+}
+
+// The particles come sorted back to front, so each stretch of one kind is a draw of its own.
+void draw(dai_renderer *r, int way, VkDescriptorSet set, const float view[4], uint32_t frame_offset) {
+    const dai_particle_pass *p = r->particle_pass;
+    const VkDeviceSize start = 0;
     ParticlePush push{};
     std::copy_n(r->particle_atlas, 3, push.atlas);
     std::copy_n(view, 4, push.view);
-    vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
-    const VkDeviceSize start = 0;
-    vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->particles.buf, &start);
-    vkCmdDraw(r->cmd, 6, r->particle_count, 0, 0);
+    for (uint32_t first = 0, end = 0; first < r->particle_count; first = end) {
+        ScenePipeline *pipe = pipe_of(p, r->particles[first].blend, way);
+        for (end = first + 1; end < r->particle_count && pipe_of(p, r->particles[end].blend, way) == pipe;) ++end;
+        if (!vk_bind_scene_pipeline(r, pipe)) continue;
+        if (way == OVER_PICTURE)
+            vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &frame_offset);
+        vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 1, 1, &set, 0, nullptr);
+        vkCmdPushConstants(r->cmd, r->layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(push), &push);
+        vkCmdBindVertexBuffers(r->cmd, 0, 1, &r->frame->particles.buf, &start);
+        vkCmdDraw(r->cmd, 6, end - first, 0, first);
+    }
 }
 
 void sampled_to_target(dai_renderer *r, VkImage image) {
@@ -159,12 +181,14 @@ const std::vector<VkVertexInputAttributeDescription> &vk_particle_attributes() {
 bool vk_particles_init(dai_renderer *r) {
     dai_particle_pass *p = r->particle_pass = new dai_particle_pass();
     p->sampler = vk_smooth_sampler(r);
-    return p->sampler && allocate_sets(r, p) && build_pipelines(r, p);
+    return p->sampler && allocate_sets(r, p) && build_pipelines(r, "particle.frag.spv", p->pipes);
 }
 
 void vk_particles_destroy(dai_renderer *r) {
     if (!r->particle_pass) return;
     for (ScenePipeline *&pipe : r->particle_pass->pipes) vk_destroy_scene_pipeline(r, &pipe);
+    for (auto &effect : r->particle_pass->effects)
+        for (ScenePipeline *&pipe : effect->pipes) vk_destroy_scene_pipeline(r, &pipe);
     if (r->particle_pass->sampler) vkDestroySampler(r->dev, r->particle_pass->sampler, nullptr);
     delete r->particle_pass;
     r->particle_pass = nullptr;
@@ -202,23 +226,41 @@ extern "C" void dai_render_particles_expect(dai_renderer *r, int blend) {
         p->coming_flames = std::async(std::launch::async, daiparticles::kept_flame_pictures);
 }
 
-void vk_particles_draw(dai_renderer *r) {
-    if (!r->particle_count || !vk_bind_scene_pipeline(r, r->particle_pass->pipes[INTO_PASS])) return;
-    const float unused[4] = {};
-    draw(r, write_set(r, INTO_PASS, texture_view(r, 0)), unused);
+int vk_particle_effect_index(const dai_renderer *r, const std::string &key) {
+    const auto &effects = r->particle_pass->effects;
+    for (size_t i = 0; i < effects.size(); ++i)
+        if (effects[i]->key == key) return (int)i;
+    return -1;
 }
 
+int vk_particle_effect_build(dai_renderer *r, const std::string &key) {
+    dai_particle_pass *p = r->particle_pass;
+    int index = vk_particle_effect_index(r, key);
+    if (index < 0) {
+        index = (int)p->effects.size();
+        p->effects.push_back(std::make_unique<GameEffect>());
+        p->effects.back()->key = key;
+    }
+    GameEffect &effect = *p->effects[index];
+    vkDeviceWaitIdle(r->dev);
+    for (ScenePipeline *&pipe : effect.pipes) vk_destroy_scene_pipeline(r, &pipe);
+    return build_pipelines(r, effect.key.c_str(), effect.pipes) ? index : -1;
+}
+
+void vk_particles_draw(dai_renderer *r) {
+    if (!r->particle_count) return;
+    const float unused[4] = {};
+    draw(r, INTO_PASS, write_set(r, INTO_PASS, texture_view(r, 0)), unused, 0);
+}
 void vk_particles_draw_over(dai_renderer *r, const Image &lit) {
     const VkDescriptorSet set = write_set(r, OVER_PICTURE, vk_effects_depth(r));
     sampled_to_target(r, lit.image);
     begin_over(r, lit);
     for (int view = 0; view < vk_view_count(r); ++view) {
         float rect[4];
-        if (!vk_set_view_rect(r, view) || !vk_bind_scene_pipeline(r, r->particle_pass->pipes[OVER_PICTURE])) continue;
-        const uint32_t offset = (uint32_t)view * r->ubo_stride;
-        vkCmdBindDescriptorSets(r->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, r->layout, 0, 1, &r->frame->dset, 1, &offset);
+        if (!vk_set_view_rect(r, view)) continue;
         vk_view_pixels(r, view, rect);
-        draw(r, set, rect);
+        draw(r, OVER_PICTURE, set, rect, (uint32_t)view * r->ubo_stride);
     }
     vkCmdEndRendering(r->cmd);
     vk_color_to_sampled(r, lit.image);

@@ -107,7 +107,9 @@ static bool read_spv(const std::string &path, std::vector<uint32_t> *code) {
 // The shaders are part of the program: it has to run anywhere, whatever lies in the folder it
 // is started from. A `shaders` folder of another version there once turned a game black.
 // Files are used only where DAI_SHADER_DIR names their folder.
-static bool find_spv(const char *name, std::vector<uint32_t> *code) {
+static bool find_spv(const dai_renderer *r, const char *name, std::vector<uint32_t> *code) {
+    const auto own = r->game_shaders.find(name);
+    if (own != r->game_shaders.end()) { *code = own->second; return true; }
     const char *chosen = std::getenv("DAI_SHADER_DIR");
     if (chosen && read_spv(std::string(chosen) + "/" + name, code)) return true;
     for (int i = 0; i < dai_embedded_shaders_count; ++i) {
@@ -122,7 +124,7 @@ static bool find_spv(const char *name, std::vector<uint32_t> *code) {
 
 VkShaderModule load_module(dai_renderer *r, const char *name, bool *ok) {
     std::vector<uint32_t> code;
-    const bool got = find_spv(name, &code);
+    const bool got = find_spv(r, name, &code);
     if (!got) { *ok = false; return VK_NULL_HANDLE; }
     VkShaderModuleCreateInfo si{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
     si.codeSize = code.size() * 4; si.pCode = code.data();

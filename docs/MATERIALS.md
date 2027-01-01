@@ -241,6 +241,7 @@ that the frame actually changes when the model is drawn.
 
 ## When you really do need a custom shader
 
-Not built yet: a game cannot bring its own shader. The intended escape hatch is a
-per material fragment shader, not a node graph in the engine, so that the material
-stays data and only the one material that needs it carries code.
+Particles can bring one: `assets/shaders/<name>.glsl` as `emitter.look`
+(docs/EFFECTS.md, "Shaders of your own"). A shader per surface material is not built
+yet; it would be a fragment shader on that one material, not a node graph, so the rest
+stays data.

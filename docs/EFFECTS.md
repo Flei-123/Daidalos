@@ -18,7 +18,7 @@ middle and each of its own size. Particles leave along the node's own +y.
 
 | `emitter.` | |
 |---|---|
-| `look` | `smoke` and `flake` take the light of the scene, `flame` and `spark` glow, `dot` is a plain soft dot |
+| `look` | `smoke` and `flake` take the light of the scene, `flame` and `spark` glow, `dot` is a plain soft dot; any other name is a shader of the project (below) |
 | `box` | metres, full size of where they start |
 | `rate`, `burst` | per second; at once, whenever it is switched on |
 | `life`, `lifeJitter` | seconds; 0..1, by which they differ |
@@ -63,7 +63,8 @@ light is drawn after the lit scene and before bloom and lens.
 
 The pictures of smoke and flames take two to four seconds of one core to compute, once per
 run of the program. That starts in the background when a scene with such an emitter is
-loaded, also a disabled one. Only one that a script adds later can still make its first
+loaded, also one switched off; shaders of the project are built then too. Only one that a
+script adds later can still make its first
 picture wait: keep a disabled emitter of the same look in the scene.
 
 `examples/fire_hut` on an RTX 3060 at 1920x1080 (26.12.2026, `quality=high`, medians of 4 to
@@ -82,6 +83,37 @@ are within the noise. Integrated GPUs and other sizes: not measured.
 Limits: smoke does not dim lamps other than the sun (it moves in every picture, so each lamp
 would need its maps of it drawn anew every time), mirrors show it without its soft edge,
 rays do not see it, and nothing burns: a fire is where you put it.
+
+## Shaders of your own
+
+A project can draw its particles itself, without touching the engine: put a GLSL file at
+`assets/shaders/<name>.glsl` and set `emitter.look` to `<name>` (letters, digits, `_`;
+the built-in looks win). The file defines one function:
+
+```glsl
+vec4 effect(Effect e) {                     // rgb: light it sends out, a: share of the scene it hides
+    float round_ = 1.0 - dot(e.place, e.place);
+    return round_ > 0.0 ? vec4(e.color * round_ * 4.0, round_ * 0.5) : vec4(0.0);
+}
+```
+
+| `Effect` | |
+|---|---|
+| `place` | -1..1 across the sprite |
+| `world`, `centre`, `radius` | this pixel of the sprite and the middle of the particle in the world, half its size |
+| `eye`, `ray`, `limit` | the view ray and the metres until it meets something solid: march volumes with these |
+| `age`, `seconds`, `seed` | 0..1 of its life, seconds since it began, its own number 0..1 |
+| `color`, `light`, `pixel` | of the emitter at this age; from sun, lamps and sky; metres a pixel covers |
+
+`gradient_noise(vec3)` (xyz slope, w value about -1..1) and `uint`-hashed `random_in_cell`
+are there to use. `alphaStart/End` and `fadeIn` fade the result, fog and haze lie over it.
+
+`dai shader.build project=P` compiles every shader of a project and reports errors with
+their line (needs `glslangValidator`). A run with the compiler installed builds a changed
+shader by itself. The `.spv` beside the source is what an exported game carries, so build
+before you ship.
+
+The fireball with its chain reaction: `examples/fireball/`.
 
 Where it lives: `src/game/game_emitters.cpp` (nodes), `src/dai_particles.cpp`,
 `src/particles/` (air, burning gas, the pictures of puffs and flames), `src/rhi_vulkan_particles.cpp`,

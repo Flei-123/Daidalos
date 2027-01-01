@@ -64,6 +64,7 @@ from agent_tools import tool_checks
 from agent_use import use_checks
 from agent_coop import coop_checks
 from agent_destruction import destruction_checks
+from agent_effects import effect_checks
 from agent_cad import cad_checks
 from agent_vehicle import vehicle_checks
 from agent_voice import voice_checks
@@ -511,6 +512,7 @@ def main():
         scene_change_checks(dai, check, tmp)
         parts_checks(dai, check, tmp)
         destruction_checks(dai, check)
+        effect_checks(dai, check, tmp, mean_colour)
         warm_checks(dai, check, tmp)
         occlusion_checks(dai, check, tmp)
         depth_checks(dai, check, os.path.join(tmp, "depth"), png_samples)

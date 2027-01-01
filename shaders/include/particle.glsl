@@ -7,6 +7,7 @@
 layout(constant_id = 17) const bool OVER_SCENE = false;     // set per pipeline, see ScenePassBits
 
 const uint ALPHA = 0u, ADD = 1u, FLAKE = 2u, SMOKE = 3u, FLAME = 4u;
+const uint EFFECT = 5u;            // and above: drawn by a shader of the game
 
 const vec2 PUFFS = vec2(4.0, 2.0);
 const vec2 FLAMES = vec2(8.0, 6.0), FLAME_PIXELS = vec2(160.0, 224.0);

@@ -497,6 +497,7 @@ struct dai_renderer {
     uint32_t particle_count = 0;
     dai_texture particle_texture = 0;           // the host's atlas
     float particle_atlas[3] = { 1, 1, 0 };      // columns, rows, 1 = there is one
+    std::map<std::string, std::vector<uint32_t>> game_shaders;      // SPIR-V by name, found before files and built in
     dai_particle_pass *particle_pass = nullptr;
     dai_smoke_shadow *smoke_shadow = nullptr;
     dai_glass_pass *glass = nullptr;

@@ -3,6 +3,7 @@
 // particle system with game.burst().
 #include "game_state.hpp"
 #include "loading.hpp"
+#include "effects/effect_shaders.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -11,7 +12,6 @@ namespace daigame {
 namespace {
 
 const uint32_t MAX_PARTICLES = 8192;
-const uint64_t RESCAN_TICKS = 30;
 const float WARMUP_STEP = 1.0f / 30.0f;
 const float LONGEST_WARMUP = 60.0f;
 
@@ -23,7 +23,8 @@ const struct { const char *name; int blend; } LOOKS[] = {
 int blend_of(const char *look) {
     for (const auto &l : LOOKS)
         if (!std::strcmp(l.name, look)) return l.blend;
-    return DAI_BLEND_ALPHA;
+    const int effect = effect_blend(look);
+    return effect < 0 ? DAI_BLEND_ALPHA : effect;
 }
 
 int hit_world(void *, dai_vec3 from, dai_vec3 direction, float distance, dai_vec3 *point, dai_vec3 *normal) {
@@ -67,7 +68,7 @@ bool emits(const dai_node_desc &r) { return r.emitter && !r.disabled; }
 // New ones begin switched off, so the next tick lets go of their burst.
 void look_for_emitters() {
     State &g = state();
-    g.emitters_seen_among = dai_doc_count(g.doc);
+    g.emitters_seen_at = dai_doc_revision(g.doc);
     for (dai_node n : all_nodes(g.doc)) {
         const dai_node_desc *record = dai_doc_peek(g.doc, n);
         if (!record) continue;
@@ -145,7 +146,8 @@ void expect_emitters() {
     if (!state().renderer || !state().feel.particles) return;
     for (dai_node n : all_nodes(state().doc)) {
         const dai_node_desc *r = dai_doc_peek(state().doc, n);
-        if (r && r->emitter) dai_render_particles_expect(state().renderer, blend_of(r->emitter_look));
+        // also those still switched off: a shader or picture made at the first burst would stall it
+        if (r && (r->emitter || r->emitter_look[0])) dai_render_particles_expect(state().renderer, blend_of(r->emitter_look));
     }
 }
 
@@ -160,8 +162,8 @@ void start_emitters() {
 void update_emitters(double dt) {
     State &g = state();
     if (!g.feel.particles) return;
-    const bool due = run_tick() % RESCAN_TICKS == 0 || g.emitters_seen_among != dai_doc_count(g.doc);
-    if (due) look_for_emitters();
+    // any edit may switch one on, and its burst belongs to this tick
+    if (g.emitters_seen_at != dai_doc_revision(g.doc)) look_for_emitters();
     if (!g.emitters.empty()) follow_all();
     if (g.particles) dai_particles_update(g.particles, (float)dt);
 }
@@ -171,7 +173,8 @@ void release_emitters() {
     dai_particles_destroy(g.particles);
     g.particles = nullptr;
     g.emitters.clear();
-    g.emitters_seen_among = 0;
+    g.emitters_seen_at = 0;
+    forget_effects();
 }
 
 void draw_particles(const Camera &camera, float alpha) {

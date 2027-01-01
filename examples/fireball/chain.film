@@ -1,0 +1,10 @@
+# One drum goes up at second 1.5, the rest of the yard follows.
+size 1280x720
+fps 30
+scene scenes/yard.daidalos
+effects quality=high
+
+shot yard 0 7
+  cam.eye -13,5,15 3,6,18
+  cam.target -6,2.2,0 3,3,0
+  cam.fov 52

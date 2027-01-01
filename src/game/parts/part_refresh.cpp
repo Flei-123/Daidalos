@@ -16,7 +16,7 @@ void refresh_after_parts(bool reflections_changed) {
     g.run.power.scanned = -1;
     g.run.eyes.scanned = -1;
     rebuild_reverb_zones();
-    g.emitters_seen_among = UINT_MAX;
+    g.emitters_seen_at = UINT64_MAX;
     expect_touch_effects();
     if (reflections_changed) g.reflections.boxes_changed = true;
 }

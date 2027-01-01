@@ -638,6 +638,16 @@ Writes a behaviour file and optionally attaches it to a node.
 - `source*` (string): file contents
 - `attach` (any): node name or id that gets the behaviour
 
+## shader.build
+
+Compiles assets/shaders/*.glsl (particle shaders, named by emitter.look) and reports errors by line.
+
+- `project` (string): project directory (default: the running one, DAI_PROJECT)
+- `scene` (string): scene relative to the project
+- `seed` (integer): random seed of a newly started run (default 1)
+- `feel` (string): game feel of a new run: off, or e.g. "shake=off hitstop=off"
+- `menu` (boolean): a new run stops at the game's title and pause menu, as for a player (default false)
+
 ## sim.seek
 
 Goes to a tick of the running game; backwards replays it from the start.

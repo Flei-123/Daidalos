@@ -80,6 +80,8 @@ void on_its_way(vec3 to_eye, inout vec2 place, inout vec3 offset) {
     offset = (cross(way / far, to_eye) * place.x + way / far * place.y) * (iSize * 0.5);
 }
 
+layout(location = 13) flat out vec4 vBall;
+
 void pass_light(vec3 light[6]) {
     vLight0 = light[0]; vLight1 = light[1]; vLight2 = light[2];
     vLight3 = light[3]; vLight4 = light[4]; vLight5 = light[5];
@@ -98,6 +100,7 @@ void main() {
     else if (is_dot && F.shutter.y > 0.0) on_its_way(to_eye, q, offset);
     vWorld = middle + offset;
     gl_Position = F.viewproj * vec4(vWorld, 1.0);
+    vBall = vec4(middle, iSize * 0.5);
 
     vPlace = q;
     vColor = vec4(iColor, iAlpha);
@@ -114,9 +117,9 @@ void main() {
     if (iBlend >= SMOKE) vColor.a *= smoothstep(0.1, 0.1 + iSize * 0.6, dot(iPos - F.cam_pos.xyz, cross(F.cam_up.xyz, F.cam_right.xyz)));
 
     pass_light(vec3[6](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0)));
-    if (iBlend != FLAKE && iBlend != SMOKE) return;
+    if (iBlend != FLAKE && iBlend != SMOKE && iBlend < EFFECT) return;
     // half way to the corner: the edge of a puff is nearly clear, its light would count too much
-    vec3 at = iBlend == SMOKE ? middle + offset * 0.6 : iPos;
+    vec3 at = iBlend == SMOKE ? middle + offset * 0.6 : iPos;      // an effect: like a flake, its middle
     pass_light(light_on(at, iSize, mat3(right, up, to_eye), to_eye,
                         iBlend == SMOKE ? SMOKE_ONWARDS : FLAKE_ONWARDS).light);
 }
