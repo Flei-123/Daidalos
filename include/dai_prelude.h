@@ -389,7 +389,7 @@ static const char *const DAI_JS_PRELUDE = R"JS(
             call("player", controls || "walk", id(node), facing || 0, look ? look.pitch : 0, look ? look.turn : 0,
                  look ? id(look.eyes) : 0);
         },
-        objective: function (node) { call("objective", "", id(node)); },
+        objective: function (node, words) { call("objective", words || "", id(node)); },
         freeze: function (ticks) { call("freeze", "", ticks); },
         shake: function (strength, ticks) { call("shake", "", strength, ticks || 12); },
         burst: function (preset, x, y, z) { call("burst", preset, x, y, z); },

@@ -33,7 +33,7 @@ saved: they are rebuilt by replaying, so loading a late tick takes its time.
 
 | call | does |
 |---|---|
-| `game.player(node, "walk"\|"look"\|"fly"\|"held", facing, look)`, `game.objective(node)` | tells the playtest bot what to steer where; `kit.walk`, `kit.firstPerson` and `kit.fly` call it. `look` = `{pitch, turn, eyes}`: radians it looks up, radians per mouse pixel, the camera |
+| `game.player(node, "walk"\|"look"\|"fly"\|"held", facing, look)`, `game.objective(node, words)` | tells the playtest bot what to steer where; `kit.walk`, `kit.firstPerson` and `kit.fly` call it. `look` = `{pitch, turn, eyes}`: radians it looks up, radians per mouse pixel, the camera |
 | `game.win(reason)`, `game.lose(reason)`, `game.progress(0..1)`, `game.over()` | the outcome |
 | `game.save(slot)`, `game.load(slot)`, `game.hasSave(slot)`, `game.restart()` | saves are state files |
 | `game.freeze(ticks)`, `game.shake(strength, ticks)`, `game.burst(preset, x, y, z)` | hit stop, camera shake, particles (`hit`, `dust`, `sparkle`, `explosion`); what burns or smokes for longer is a node (docs/EFFECTS.md) |
@@ -348,6 +348,10 @@ goals, `random` mashes keys, `idle` does nothing. Findings:
 | `over_budget` | a limit of the budget was broken |
 
 Each finding has the tick, a picture and a state file for `state.load`.
+
+The run of the `goal` bot also lists `milestones`: each new objective with its tick and, with
+`out=`, a picture of what the player saw then (`width=`/`height=` for its size). Ticks / 60 are
+the bot's seconds; the pictures show whether a person could tell where to go.
 
 **Where the goal bot goes.** `game.objective(node)` in a behaviour (change it as
 the story moves on), or `goals=["Stairs","Exit"]`: node names dealt with in

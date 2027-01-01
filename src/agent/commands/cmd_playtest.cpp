@@ -19,6 +19,8 @@ Result wanted_styles(const Args &args, std::vector<PlayStyle> *out) {
     return Result();
 }
 
+const int MIN_EDGE = 64, MAX_EDGE = 4096;
+
 Result wanted_goals(const Args &args, std::vector<std::string> *out) {
     const daijson::Value *list = args.raw("goals");
     for (size_t i = 0; list && i < list->items.size(); ++i) {
@@ -34,6 +36,7 @@ Json run_json(PlayStyle style, const Playthrough &run) {
     out.set("style", style_name(style)).set("outcome", OUTCOMES[(int)run.outcome])
        .set("ticks", run.ticks).set("progress", run.progress);
     if (!run.reason.empty()) out.set("reason", run.reason);
+    if (style == PlayStyle::GOAL) out.set("milestones", run.milestones);
     if (run.goals_reached) out.set("goals_reached", (uint64_t)run.goals_reached).set("goals_done", run.goals_done);
     return out;
 }
@@ -47,6 +50,10 @@ Result playtest(const Args &args) {
     setup.max_ticks = (uint64_t)ticks;
     setup.seed = (uint32_t)args.integer("seed", 1);
     setup.out_dir = args.str("out");
+    setup.width = args.integer("width", setup.width);
+    setup.height = args.integer("height", setup.height);
+    if (setup.width < MIN_EDGE || setup.height < MIN_EDGE || setup.width > MAX_EDGE || setup.height > MAX_EDGE)
+        return Result::fail(code::BAD_PARAM, "width/height must be 64..4096");
     if (!setup.out_dir.empty() && !make_parent_dirs(setup.out_dir + "/"))
         return Result::fail(code::IO, "cannot create " + setup.out_dir);
     result = wanted_goals(args, &setup.goals);
@@ -84,7 +91,9 @@ void register_playtest_commands() {
                     { "seed", INTEGER, false, "seed of game and bot (default 1)" },
                     { "styles", ARRAY, false, "of goal, random, idle (default all)" },
                     { "goals", ARRAY, false, "node names to deal with in order (default: game.objective)" },
-                    { "out", STRING, false, "directory for a picture and a state file per finding" } },
+                    { "out", STRING, false, "directory for a picture and a state file per finding, and a picture per new objective" },
+                    { "width", INTEGER, false, "pixels of the pictures (default 640)" },
+                    { "height", INTEGER, false, "pixels of the pictures (default 360)" } },
                   playtest, true });
 }
 

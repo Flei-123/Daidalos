@@ -1,5 +1,7 @@
 #include "playtest_run.hpp"
 
+#include "playtest_milestones.hpp"
+
 #include "text_file.hpp"
 
 #include <cmath>
@@ -60,7 +62,7 @@ void Findings::add(const char *kind, PlayStyle style, const std::string &message
 }
 
 Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findings, Playthrough *out) {
-    Result result = start_session(setup.ref, setup.seed, 640, 360);
+    Result result = start_session(setup.ref, setup.seed, setup.width, setup.height);
     if (!result.ok) return result;
     PerfProbe probe;
     result = probe.load_budget(setup.ref);
@@ -68,6 +70,7 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
 
     PlaytestBot bot(style, setup.seed, setup.goals);
     StuckWatch watch;
+    Milestones milestones(setup.out_dir);
     std::set<std::string> reported;
     bool knows_goal = false;                // every scene says it again, in its first frame
     for (uint64_t frame = 0; frame < setup.max_ticks; ++frame) {
@@ -77,6 +80,7 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
         knows_goal = knows_goal || (daigame::goal().player != DAI_INVALID_NODE &&
                                     (!setup.goals.empty() || daigame::goal().objective != DAI_INVALID_NODE));
         report_errors(style, findings);
+        if (style == PlayStyle::GOAL) milestones.watch(current_tick());
         if (!bot.problem().empty()) {
             findings.add("unreachable", style, bot.problem());
             break;
@@ -94,6 +98,7 @@ Result play_through(const PlaytestSetup &setup, PlayStyle style, Findings &findi
                 findings.add("over_budget", style, line);
     }
     const daigame::Goal &goal = daigame::goal();
+    out->milestones = milestones.list();
     out->outcome = goal.outcome;
     out->reason = goal.reason;
     out->progress = goal.progress;

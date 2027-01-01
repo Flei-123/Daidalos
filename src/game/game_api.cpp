@@ -119,6 +119,7 @@ double set_player(const CallArgs &a) {
 
 double set_objective(const CallArgs &a) {
     state().run.goal.objective = (dai_node)(uint32_t)a.at(0);
+    state().run.goal.words = a.text;
     return 0;
 }
 

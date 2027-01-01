@@ -239,6 +239,7 @@ struct Goal {
     dai_node player = DAI_INVALID_NODE;
     std::string controls;           // "walk", "look", "fly", "held" (docs/GAME_API.md); "" = the game did not say
     dai_node objective = DAI_INVALID_NODE;
+    std::string words;              // what the player is told to do about it, as the game wrote it
     double facing = 0;              // kit.walk's opts.facing: where "w" leads
     // "look": what the mouse does. Radians it looks up, radians one pixel turns it.
     double pitch = 0, turn = 0;

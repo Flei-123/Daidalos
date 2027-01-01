@@ -22,6 +22,8 @@ goal.run        Lauf.
 goal.key        Der Studioschlüssel hängt im Personalraum.
 goal.whistle    Entscheide, wer die Pfeife bekommt.
 
+hint.torch      F  Taschenlampe an und aus
+
 use.open        Öffnen
 use.close       Schließen
 use.lever       Hebel ziehen
@@ -104,7 +106,7 @@ end.goodNight.sound   end_goodNight_de
 goal.handle         Dem Hebel im Kassenhaus fehlt der Griff. Jemand saß zum Reparieren auf der Bank am Tor.
 goal.streetEnd      Das Plakat ist zerrissen: Das Ende der Melodie fehlt. Jemand hat Mandeln darin eingewickelt.
 goal.streetPlay     Pfeif beide Hälften der Melodie am Straßentor.
-goal.organWind      Die Orgel schweigt. Der Schalter des Karussells sitzt am Popcornstand in der Südwestecke.
+goal.organWind      Die Orgel schweigt. Der Schalter des Karussells sitzt am Popcornstand, gleich links hinter dem Tor zum Platz.
 goal.organEnd       Die Orgel kennt nur die Hälfte. Der Rest hängt an der Losbude.
 goal.drawer         Der Werkstattschlüssel liegt im verschlossenen Schminktisch. Die Figuren an der Garderobe haben dessen Schlüssel.
 goal.weights        Der Notausgang klemmt. Zieh beide Gegengewichtshebel neben der Bühne.

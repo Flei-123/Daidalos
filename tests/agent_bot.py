@@ -80,6 +80,8 @@ def forgets_the_retired(dai, check, project):
                          ("Exit", EXIT)):
         dai.ok("script.write", project=project, path=name.lower() + ".js", source=source, attach=name)
     run, findings = play(dai, project)
+    said = [m["words"] for m in run.get("milestones", [])]
+    check(said == ["Out"], "the run lists each new goal with its words: %s" % said)
     check(run["outcome"] == "won" and findings == [], "a creature that hunts no more is no danger: %s %s" % (run, findings))
 
 

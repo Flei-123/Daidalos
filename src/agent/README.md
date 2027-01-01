@@ -6,6 +6,7 @@ lines on `dai serve` (used by `tools/dai_mcp.py`). No editor code.
 - Entry points: `main.cpp` (command line), `protocol.cpp` (answers; stdout is
   reserved for them), `registry.hpp` (the command table), `session.cpp` (the
   running game).
+- `playtest_milestones.*` each new objective with tick and picture
 - `playtest_run.*` one playthrough of the `playtest` command: `playtest_bot.*`
   its hands, `playtest_plan.*` what it goes for next, `playtest_steer.*`
   directions into keys, `playtest_caution.*` keeping out of the sight of creatures

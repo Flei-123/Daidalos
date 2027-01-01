@@ -11,6 +11,7 @@ story away. Play first, read later.**
     build/dai playtest project=examples/whistle_peak/project styles='["goal"]' ticks=22000
 
 - The park opens on its title; escape pauses (`kit.gameMenu` in `scripts/player.js`).
+- Indoors the torch is on by itself (`scripts/player.js`), F switches it.
 - WASD or the left stick walks, the mouse or the right stick looks, shift runs, C ducks,
   E uses. The tunes: `docs/GAME_API.md`, `kit.whistle`.
 - Language: *Settings > Project > Language*, `en` or `de`.

@@ -234,6 +234,9 @@ class Place(ProjectBuilder):
                  rotation=[0, facing, 0], motion="dynamic", script="player.js", props={"renderer.enabled": 0})
         self.add("Eyes", kind="camera", position=[start[0], STAND + EYES, start[1]], rotation=[0, facing, 0], tag="MainCamera",
                  props={"camera.fov": 68})
+        # held a little low and right, so that near things are not lit from the eye itself
+        self.add("Torch", kind="light", light="spot", position=[0.18, -0.16, 0], parent="Eyes", intensity=5, range=16,
+                 props={"light.color": TORCH, "light.enabled": 0})
         self.mark("Chapter", [0, 0, 0], "chapter.js")
         self.mark("Mood", [0, 0, 0], "mood.js")
         self.screen_star("tilly.js")
@@ -266,9 +269,10 @@ class Place(ProjectBuilder):
                  props={"light.color": WARM, "light.flicker": 0.3})
 
 
+TORCH = [1.0, 0.93, 0.82]
 DUSK = ("sky=0.075,0.11,0.21 ground=0.06,0.07,0.11 ambient=0.75 exposure=1.25 fog=0.004 fog_color=0.05,0.07,0.13 "
         "shadow_extent=60")
-INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=1.0 exposure=1.3 fog=0 shadow_extent=40"
+INDOORS = "sky=0.05,0.055,0.07 ground=0.04,0.04,0.045 ambient=1.0 exposure=2.2 fog=0 shadow_extent=40"
 SKY = {"sky.sunward": "0:0.36,0.17,0.13;0.06:0.22,0.14,0.15;0.2:0.06,0.08,0.17;1:0.012,0.02,0.06",
        "sky.away": "0:0.05,0.06,0.11;0.2:0.03,0.045,0.1;1:0.012,0.02,0.06", "sky.clouds": 0.2, "sky.stars": 0.5,
        "sky.glowBegins": 85, "sky.glowFull": 10}

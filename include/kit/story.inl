@@ -8,7 +8,7 @@ R"JS(
     // The one thing to do now: words at the top of the screen, and where the playtest bot
     // heads for. Call every frame.
     kit.goal = function (target, text) {
-        if (target !== null && +target > 0) game.objective(target);
+        if (target !== null && +target > 0) game.objective(target, text || "");
         if (!text) return;
         ui.show(ui.column({ id: "goal", class: "plate", anchor: "top", y: 32 }, [ui.text({ text: text, class: "goal" })]));
     };

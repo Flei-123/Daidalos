@@ -17,6 +17,7 @@ struct PlaytestSetup {
     uint64_t max_ticks = 3600;
     std::string out_dir;            // pictures and state files of findings
     std::vector<std::string> goals; // node names in order; empty: game.objective
+    int width = 640, height = 360;  // of the pictures
 };
 
 // Findings carry kind, style, tick, message and, with out_dir, a picture and a
@@ -39,6 +40,7 @@ struct Playthrough {
     double progress = 0;
     uint64_t ticks = 0;
     bool knows_goal = false;        // there is a player and something to head for
+    daijson::Json milestones = daijson::Json::array();
     size_t goals_reached = 0;
     bool goals_done = false;        // every named goal dealt with
 };

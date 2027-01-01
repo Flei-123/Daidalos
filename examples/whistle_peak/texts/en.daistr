@@ -22,6 +22,8 @@ goal.run        Run.
 goal.key        The studio key hangs in the staff room.
 goal.whistle    Decide who gets the whistle.
 
+hint.torch      F  Torch on and off
+
 use.open        Open
 use.close       Close
 use.lever       Pull the lever
@@ -104,7 +106,7 @@ end.goodNight.sound   end_goodNight_en
 goal.handle         The booth's lever has no handle. Someone sat on the bench by the gate to mend it.
 goal.streetEnd      The poster is torn: the end of the tune is missing. Somebody wrapped almonds in it.
 goal.streetPlay     Whistle both halves of the tune at the street gate.
-goal.organWind      The organ is silent. The carousel's switch is on the popcorn stall in the south-west corner.
+goal.organWind      The organ is silent. The carousel's switch is on the popcorn stall, just left behind the gate to the square.
 goal.organEnd       The organ knows only half. The rest is pinned to the lottery stall.
 goal.drawer         The workshop key is in the locked dressing table. The cloakroom figures kept its key.
 goal.weights        The fire exit is held. Pull both counterweight levers beside the stage.
