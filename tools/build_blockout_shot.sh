@@ -36,14 +36,13 @@ AUDIO_LIB=""
 [ -f "$AULOS/build/libaulos.a" ] && AUDIO_LIB="$AULOS/build/libaulos.a"
 TALOS_LIB=""
 [ -f "$TALOS/build/libtalos.a" ] && TALOS_LIB="$TALOS/build/libtalos.a"
-X11_LIB=""
-[ -f /usr/include/X11/Xlib.h ] && X11_LIB="-lX11"
+. tools/window_libs.sh
 
 ASSETS_INC=""
 [ -f "$MNEMOSYNE/include/mnemosyne.h" ] && ASSETS_INC="-I$MNEMOSYNE/include"
 
 VKLIBS="build/libdaidalos_editor.a build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
-        $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm -ldl"
+        $AUDIO_LIB $TALOS_LIB -lvulkan $WINDOW_LIBS -lpthread -lm -ldl"
 
 echo "-- blockout_shot"
 # shellcheck disable=SC2086

@@ -42,6 +42,7 @@ test_uikit
 test_loc
 test_svg
 test_keys
+test_wayland_keyboard
 test_euler
 test_modelling
 test_modelling_forms
@@ -186,8 +187,7 @@ AULOS=${AULOS:-$PWD/../aulos}
 SPLIT_LIBS=""
 [ -f "$AULOS/build/libaulos.a" ] && SPLIT_LIBS="$SPLIT_LIBS $AULOS/build/libaulos.a"
 [ -f "$TALOS/build/libtalos.a" ] && SPLIT_LIBS="$SPLIT_LIBS $TALOS/build/libtalos.a"
-SPLIT_X11=""
-[ -f /usr/include/X11/Xlib.h ] && SPLIT_X11="-lX11"
+. tools/window_libs.sh
 for s in $SPLIT_SUITES; do
     [ -f "tests/$s.cpp" ] || continue
     if [ ! -f build/libdaidalos.a ] || [ ! -f build/libdaidalos_vk.a ]; then
@@ -200,7 +200,7 @@ for s in $SPLIT_SUITES; do
            -Iinclude -Itests "tests/$s.cpp" \
            build/libdaidalos_editor.a \
            build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a $SPLIT_LIBS \
-           -lvulkan $SPLIT_X11 -lpthread -lm -ldl -o "build/$s" \
+           -lvulkan $WINDOW_LIBS -lpthread -lm -ldl -o "build/$s" \
            >"build/$s.build.log" 2>&1; then
         echo "-- $s compiled (the GPU-less half of a suite build.sh does not name)"
     else

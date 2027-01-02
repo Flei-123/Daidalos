@@ -57,8 +57,8 @@ DISPLAY=:77 DAI_SHADER_DIR=shaders ./build/test_window
 # the same test against a Wayland compositor, also headless:
 mkdir -p /tmp/wl && chmod 700 /tmp/wl
 XDG_RUNTIME_DIR=/tmp/wl weston --backend=headless-backend.so --socket=wl-daidalos &
-DAI_WINDOW=wayland ./build.sh
-XDG_RUNTIME_DIR=/tmp/wl WAYLAND_DISPLAY=wl-daidalos DAI_SHADER_DIR=shaders ./build/test_window
+# no DISPLAY: the same binary takes Wayland
+env -u DISPLAY XDG_RUNTIME_DIR=/tmp/wl WAYLAND_DISPLAY=wl-daidalos DAI_SHADER_DIR=shaders ./build/test_window
 
 ./build_win.sh                  # the Windows programs, cross compiled with mingw-w64
 DISPLAY=:77 DAI_SHADER_DIR=shaders ./build/window_demo
@@ -532,7 +532,7 @@ lavapipe, on a GPU through the identical code path).
   not crawl), squared distance fog, procedural sky with a sun disc, ACES
   tonemapping, 4× MSAA.
 - **window**: three backends behind the same four functions - **X11**,
-  **Wayland** (xdg-shell) and **Win32** - selected with `DAI_WINDOW=`.
+  **Wayland** (xdg-shell) and **Win32** - X11 and Wayland picked when the window opens.
   Presenting is a blit of the finished offscreen frame, so the headless tests
   and the on screen build run identical code.
 - **output**: `dai_render_write_png` (no zlib dependency) and `write_ppm`.

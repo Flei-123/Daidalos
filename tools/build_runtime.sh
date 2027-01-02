@@ -44,8 +44,7 @@ build_linux() {
     [ -f "$AULOS/build/libaulos.a" ] && AUDIO_LIB="$AULOS/build/libaulos.a"
     TALOS_LIB=""
     [ -f "$TALOS/build/libtalos.a" ] && TALOS_LIB="$TALOS/build/libtalos.a"
-    X11_LIB=""
-    [ -f /usr/include/X11/Xlib.h ] && X11_LIB="-lX11"
+    . tools/window_libs.sh
 
     # The archive layer and the exporter, compiled here rather than taken from
     # build.sh - they are new files and build.sh does not know about them yet.
@@ -85,7 +84,7 @@ build_linux() {
     ar rcs build/libdaidalos_game.a $GAME_OBJS
 
     VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a \
-            $AUDIO_LIB $TALOS_LIB -lvulkan $X11_LIB -lpthread -lm"
+            $AUDIO_LIB $TALOS_LIB -lvulkan $WINDOW_LIBS -lpthread -lm"
 
     g++ $FLAGS $ARCH $SCRIPT_DEF $INCLUDES examples/runtime_main.cpp \
         build/libdaidalos_game.a $SCRIPT_LIB build/libdaidalos_model.a $VKLIBS -o build/daidalos_runtime

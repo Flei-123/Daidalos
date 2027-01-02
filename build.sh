@@ -141,33 +141,19 @@ Jwait
     echo "-- renderer: vulkan 1.3"
     OBJS=""
     compile render
-    # Window backend: DAI_WINDOW=x11|wayland|none (default: x11 if available).
-    # Exactly one is linked - they define the same four entry points, which is
-    # the same "one .cpp per platform" rule the renderer itself follows.
-    X11_LIB=""
-    DAI_WINDOW=${DAI_WINDOW:-auto}
-    if [ "$DAI_WINDOW" = "auto" ]; then
-        if [ -f /usr/include/X11/Xlib.h ]; then DAI_WINDOW=x11; else DAI_WINDOW=none; fi
-    fi
-    case "$DAI_WINDOW" in
-    x11)
-Jwait
-        echo "-- window backend: X11"
-        compile window_x11
-        X11_LIB="-lX11"
-        ;;
-    wayland)
-Jwait
-        echo "-- window backend: Wayland"
-        gcc $ARCH -O2 -Iinclude -Isrc -c src/generated/xdg-shell-protocol.c -o build/xdg-shell-protocol.o
-        compile window_wayland
-        OBJS="$OBJS build/xdg-shell-protocol.o"
-        X11_LIB="-lwayland-client"
-        ;;
-    *)
-Jwait
+    # Every window system this machine has headers for goes into one binary;
+    # the window picks one when it opens (src/rhi_vulkan_window_linux.cpp).
+    . tools/window_libs.sh
+    if [ -z "$WINDOW_GROUPS" ]; then
         echo "-- window backend: none (headless only)"
-        ;;
+    else
+        echo "-- window backends:$WINDOW_DEFS"
+        for group in $WINDOW_GROUPS; do compile "$group" $WINDOW_DEFS; done
+    fi
+    case "$WINDOW_GROUPS" in
+    *window_wayland*)
+        gcc $ARCH -O2 -Iinclude -Isrc -c src/generated/xdg-shell-protocol.c -o build/xdg-shell-protocol.o
+        OBJS="$OBJS build/xdg-shell-protocol.o" ;;
     esac
     for group in media model_view particles font ui; do compile $group; done
     # Native (C++) behaviours carry their header as text.
@@ -217,7 +203,7 @@ Jwait
 fi
 
 LIBS="build/libdaidalos.a $AUDIO_LIB ${TALOS_LIB:-} -lpthread -lm"
-VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a $AUDIO_LIB ${TALOS_LIB:-} -lvulkan ${X11_LIB:-} -lpthread -lm"
+VKLIBS="build/libdaidalos_vk.a build/libdaidalos.a build/libdaidalos_vk.a $AUDIO_LIB ${TALOS_LIB:-} -lvulkan ${WINDOW_LIBS:-} -lpthread -lm"
 # Only editor tests and editor programs link these two.
 ELIBS="build/libdaidalos_editor.a $LIBS"
 EVKLIBS="build/libdaidalos_editor.a $VKLIBS"
@@ -516,6 +502,11 @@ if [ "$VK_OK" = "1" ]; then
     J $CXX $FLAGS $ARCH -Iinclude tests/test_keys.cpp -o build/test_keys
 Jwait
     ./build/test_keys
+    if [ -f /usr/include/xkbcommon/xkbcommon.h ]; then
+        $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_wayland_keyboard.cpp src/wayland_keyboard.cpp \
+            -lxkbcommon -o build/test_wayland_keyboard
+        ./build/test_wayland_keyboard
+    fi
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_strings.cpp src/dai_strings.cpp -o build/test_strings
 # Degrees <-> quaternion, the conversion the inspector and every level script
 # share since include/dai_euler.h exists. Header only, so it costs nothing.
@@ -576,11 +567,11 @@ Jwait
     ./build/test_assetkind
     # Against stand-ins for the driver, so it needs neither a display nor libvulkan.
     J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_present_swapchain.cpp src/rhi_vulkan_present.cpp -o build/test_present_swapchain
-    [ -n "${X11_LIB:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window.cpp $VKLIBS -o build/test_window
+    [ -n "${WINDOW_GROUPS:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window.cpp $VKLIBS -o build/test_window
     # Two windows on one renderer: the claim that a torn off panel can be a
     # real OS window without a second render pass. Needs a display, so it is
     # built here and run by tools/run_tests.sh under Xvfb.
-    [ -n "${X11_LIB:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window_two.cpp $VKLIBS -o build/test_window_two
+    [ -n "${WINDOW_GROUPS:-}" ] && J $CXX $FLAGS $ARCH -Iinclude tests/test_window_two.cpp $VKLIBS -o build/test_window_two
     if [ -n "$ASSETS_LIB" ]; then
         J $CXX $FLAGS $ARCH -Iinclude -I"$MNEMOSYNE/include" tests/test_assets.cpp \
             $ASSETS_LIB $LIBS $VKLIBS -o build/test_assets

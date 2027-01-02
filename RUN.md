@@ -44,7 +44,7 @@ Useful variants:
 
 ```bash
 ./build.sh noaudio          # without Aulos
-DAI_WINDOW=wayland ./build.sh
+env -u DISPLAY ./build/test_window   # Wayland: one binary carries both
 DAI_WINDOW=win32 ./build.sh # cross compile check with mingw-w64
 ```
 

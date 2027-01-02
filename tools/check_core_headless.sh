@@ -32,7 +32,8 @@ if [ "$fail" = 0 ]; then
     [ -f "$AULOS/build/libaulos.a" ] && libs="$AULOS/build/libaulos.a"
     [ -f "$TALOS/build/libtalos.a" ] && libs="$libs $TALOS/build/libtalos.a"
     [ -f extern/quickjs/libquickjs.a ] && libs="extern/quickjs/libquickjs.a $libs"
-    [ -f /usr/include/X11/Xlib.h ] && libs="$libs -lX11"
+    . tools/window_libs.sh
+    libs="$libs $WINDOW_LIBS"
     out=$(mktemp -d)
     trap 'rm -rf "$out"' EXIT
     echo 'int main() { return 0; }' > "$out/main.cpp"

@@ -25,7 +25,8 @@ render      src/particles/*.cpp
 # the Vulkan subset the renderer runs on in a browser
 webgpu      src/webgpu/*.cpp
 window_x11      src/rhi_vulkan_window.cpp
-window_wayland  src/rhi_vulkan_window_wayland.cpp
+window_wayland  src/rhi_vulkan_window_wayland.cpp src/wayland_keyboard.cpp
+window_linux    src/rhi_vulkan_window_linux.cpp
 window_win32    src/rhi_vulkan_window_win32.cpp
 window_web      src/rhi_vulkan_window_web.cpp
 media       src/dai_image.cpp src/dai_deflate.cpp src/dai_inflate.cpp src/dai_png_read.cpp src/dai_jpeg.cpp src/dai_json.cpp

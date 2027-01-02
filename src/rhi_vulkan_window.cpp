@@ -13,6 +13,8 @@
 // millisecond and buys the entire property above.
 
 #include "rhi_vulkan_present.hpp"
+#include "rhi_vulkan_window_backend.hpp"
+#include "window_key_table.hpp"
 #include "dai_ui.h"            // DAI_CURSOR_NONE
 #include "dai_font.h"
 
@@ -25,6 +27,11 @@
 #include <cstdio>
 #include <cstring>
 
+namespace dai_x11 {
+
+struct dai_window;
+void dai_window_close(dai_window *w);
+
 struct dai_window : Presenter {
     Display *dpy = nullptr;
     Window win = 0;
@@ -32,7 +39,7 @@ struct dai_window : Presenter {
     bool open = true;
 
     // input state, filled by dai_window_poll
-    bool keys[256] = {};                 // hashed keysym -> down
+    KeyTable keys;
     int mouse_x = 0, mouse_y = 0;
     // Mouse look. While captured the pointer is invisible and warped back to
     // the middle after every move, so it can never reach an edge; what the
@@ -79,7 +86,6 @@ struct dai_window : Presenter {
 
 namespace {
 
-uint32_t key_slot(uint32_t keysym) { return (keysym ^ (keysym >> 8)) & 0xFF; }
 
 int hexv(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -142,8 +148,6 @@ Cursor blank_cursor_of(dai_window *w) {
 }
 
 } // namespace
-
-extern "C" {
 
 dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, uint32_t height,
                             char *err, size_t err_len) {
@@ -322,7 +326,7 @@ int dai_window_poll(dai_window *w) {
             break;
         case KeyPress: case KeyRelease: {
             KeySym ks = XLookupKeysym(&e.xkey, 0);
-            w->keys[key_slot((uint32_t)ks)] = (e.type == KeyPress);
+            w->keys.set((uint32_t)ks, e.type == KeyPress);
             if (e.type == KeyPress) {
                 // The text half of the same press. Control keys (backspace,
                 // tab, enter) stay out of the stream - the fields read those
@@ -482,7 +486,7 @@ uint32_t dai_window_text(dai_window *w, uint32_t *out, uint32_t max) {
 }
 
 int dai_window_key_down(dai_window *w, uint32_t keysym) {
-    return (w && w->keys[key_slot(keysym)]) ? 1 : 0;
+    return (w && w->keys.down(keysym)) ? 1 : 0;
 }
 
 // X11 selection ownership means answering SelectionRequest events from the
@@ -636,4 +640,6 @@ void dai_window_size(dai_window *w, uint32_t *width, uint32_t *height) {
     if (height) *height = w->height;
 }
 
-} // extern "C"
+} // namespace dai_x11
+
+const WindowBackend kX11Window = DAI_WINDOW_BACKEND(dai_x11, "X11");

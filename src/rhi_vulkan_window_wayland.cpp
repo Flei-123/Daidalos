@@ -1,10 +1,8 @@
 // Daidalos - window backend #2: Wayland.
 //
-// Same four entry points as the X11 backend, same contract: present is a BLIT
-// of the finished offscreen frame, never a second render path. Which backend
-// gets compiled is a build decision (DAI_WINDOW_WAYLAND), and the engine above
-// it does not know the difference - that is the whole point of keeping the
-// window behind dai_render.h rather than inside the renderer.
+// Same calls as the X11 backend, same contract: present is a BLIT of the
+// finished offscreen frame, never a second render path. Both are linked in and
+// rhi_vulkan_window_linux.cpp picks one when the window opens.
 //
 // Wayland differs from X11 in ways that matter here:
 //   * there is no "window position" and no server side decoration to rely on
@@ -17,16 +15,26 @@
 // required, which is the same trick the X11 backend uses with Xvfb.
 
 #include "rhi_vulkan_present.hpp"
+#include "rhi_vulkan_window_backend.hpp"
+#include "wayland_keyboard.hpp"
+#include "window_key_table.hpp"
 
 #include <wayland-client.h>
 #include "generated/xdg-shell-client-protocol.h"
 #include <vulkan/vulkan_wayland.h>
 #include <linux/input-event-codes.h>
+#include <poll.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <cstdio>
 #include <cstring>
+
+namespace dai_wayland {
+
+struct dai_window;
+void dai_window_close(dai_window *w);
 
 struct dai_window : Presenter {
     float wheel = 0.0f;
@@ -47,14 +55,15 @@ struct dai_window : Presenter {
     bool open = true;
     uint32_t pending_w = 0, pending_h = 0;
 
-    bool keys[256] = {};
+    KeyTable keys;
+    WaylandKeyboard layout;
+    uint32_t text[64] = {};
+    uint32_t text_head = 0, text_tail = 0;
     int mouse_x = 0, mouse_y = 0;
     uint32_t buttons = 0;
 };
 
 namespace {
-
-uint32_t key_slot(uint32_t keysym) { return (keysym ^ (keysym >> 8)) & 0xFF; }
 
 // ---- listeners
 
@@ -75,17 +84,36 @@ void top_configure(void *data, xdg_toplevel *, int32_t width, int32_t height, wl
 void top_close(void *data, xdg_toplevel *) { ((dai_window *)data)->open = false; }
 const xdg_toplevel_listener kTopListener = { .configure = top_configure, .close = top_close };
 
-void kb_keymap(void *, wl_keyboard *, uint32_t format, int fd, uint32_t size) { close(fd); }
+void kb_keymap(void *data, wl_keyboard *, uint32_t format, int fd, uint32_t size) {
+    dai_window *w = (dai_window *)data;
+    void *text = format == WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1
+                     ? mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0) : MAP_FAILED;
+    if (text == MAP_FAILED || !w->layout.load((const char *)text, size))
+        std::fprintf(stderr, "wayland: no usable keymap (format %u), the keyboard stays silent\n", format);
+    if (text != MAP_FAILED) munmap(text, size);
+    close(fd);
+}
 void kb_enter(void *, wl_keyboard *, uint32_t, wl_surface *, wl_array *) {}
-void kb_leave(void *, wl_keyboard *, uint32_t, wl_surface *) {}
+// The releases of keys held across a focus change go to another window.
+void kb_leave(void *data, wl_keyboard *, uint32_t, wl_surface *) { ((dai_window *)data)->keys.clear(); }
+void push_text(dai_window *w, uint32_t character) {
+    const uint32_t next = (w->text_head + 1) % 64;
+    if (character < 32 || character == 127 || next == w->text_tail) return;
+    w->text[w->text_head] = character;
+    w->text_head = next;
+}
 void kb_key(void *data, wl_keyboard *, uint32_t, uint32_t, uint32_t key, uint32_t state) {
     dai_window *w = (dai_window *)data;
-    // evdev code + 8 is the X11 keycode; without a keymap we cannot resolve a
-    // keysym, so the raw code is what the host gets. Documented, not hidden.
-    w->keys[key_slot(key + 8)] = state == WL_KEYBOARD_KEY_STATE_PRESSED;
-    if (key == KEY_ESC && state == WL_KEYBOARD_KEY_STATE_PRESSED) w->open = false;
+    const bool down = state == WL_KEYBOARD_KEY_STATE_PRESSED;
+    const uint32_t keysym = w->layout.keysym(key);
+    w->keys.set(keysym, down);
+    if (down) push_text(w, w->layout.character(key));
+    if (down && keysym == DAI_KEY_ESCAPE) w->open = false;
 }
-void kb_modifiers(void *, wl_keyboard *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) {}
+void kb_modifiers(void *data, wl_keyboard *, uint32_t, uint32_t depressed, uint32_t latched,
+                  uint32_t locked, uint32_t group) {
+    ((dai_window *)data)->layout.modifiers(depressed, latched, locked, group);
+}
 void kb_repeat(void *, wl_keyboard *, int32_t, int32_t) {}
 const wl_keyboard_listener kKbListener = { .keymap = kb_keymap, .enter = kb_enter, .leave = kb_leave,
                                            .key = kb_key, .modifiers = kb_modifiers, .repeat_info = kb_repeat };
@@ -149,9 +177,22 @@ void reg_global(void *data, wl_registry *reg, uint32_t id, const char *iface, ui
 void reg_remove(void *, wl_registry *, uint32_t) {}
 const wl_registry_listener kRegListener = { reg_global, reg_remove };
 
-} // namespace
+// Never waits. wl_display_dispatch_pending alone does not read the socket, so
+// input would only arrive when presenting happens to read it.
+bool read_events(wl_display *display) {
+    while (wl_display_prepare_read(display) != 0)
+        if (wl_display_dispatch_pending(display) < 0) return false;
+    wl_display_flush(display);
+    pollfd socket = { wl_display_get_fd(display), POLLIN, 0 };
+    if (::poll(&socket, 1, 0) > 0) {
+        if (wl_display_read_events(display) < 0 && errno != EAGAIN) return false;
+    } else {
+        wl_display_cancel_read(display);
+    }
+    return wl_display_dispatch_pending(display) >= 0;
+}
 
-extern "C" {
+} // namespace
 
 dai_window *dai_window_open(dai_renderer *r, const char *title, uint32_t width, uint32_t height,
                             char *err, size_t err_len) {
@@ -214,6 +255,7 @@ void dai_window_close(dai_window *w) {
     if (w->wm_base) xdg_wm_base_destroy(w->wm_base);
     if (w->compositor) wl_compositor_destroy(w->compositor);
     if (w->registry) wl_registry_destroy(w->registry);
+    w->layout.release();
     if (w->display) wl_display_disconnect(w->display);
     delete w;
 }
@@ -222,9 +264,7 @@ void dai_window_keep_open(dai_window *w) { if (w) w->open = true; }
 
 int dai_window_poll(dai_window *w) {
     if (!w || !w->open) return 0;
-    // non blocking: dispatch what has arrived, never wait for an event
-    wl_display_dispatch_pending(w->display);
-    wl_display_flush(w->display);
+    if (!read_events(w->display)) w->open = false;
     if (w->pending_w && (w->pending_w != w->width || w->pending_h != w->height)) {
         w->width = w->pending_w; w->height = w->pending_h;
         vk_presenter_rebuild(w);
@@ -239,8 +279,25 @@ dai_result dai_window_present(dai_window *w) {
     return shown;
 }
 
-int dai_window_key_down(dai_window *w, uint32_t keysym) { return (w && w->keys[key_slot(keysym)]) ? 1 : 0; }
+int dai_window_key_down(dai_window *w, uint32_t keysym) { return (w && w->keys.down(keysym)) ? 1 : 0; }
 
+uint32_t dai_window_text(dai_window *w, uint32_t *out, uint32_t max) {
+    if (!w || !out || !max) return 0;
+    uint32_t n = 0;
+    while (w->text_tail != w->text_head && n + 1 < max) {
+        out[n++] = w->text[w->text_tail];
+        w->text_tail = (w->text_tail + 1) % 64;
+    }
+    out[n] = 0;
+    return n;
+}
+
+// The clipboard needs wl_data_device, which is not bound: the host keeps its own.
+int dai_window_clipboard_set(dai_window *, const char *) { return 0; }
+uint32_t dai_window_clipboard_get(dai_window *, char *out, uint32_t max) {
+    if (out && max) out[0] = 0;
+    return 0;
+}
 
 // No portable file dialog on Linux, so the desktop's own is asked for by
 // name: zenity on GNOME, kdialog on KDE. Neither present means 0, and the
@@ -374,4 +431,6 @@ void dai_window_size(dai_window *w, uint32_t *width, uint32_t *height) {
     if (height) *height = w->height;
 }
 
-} // extern "C"
+} // namespace dai_wayland
+
+const WindowBackend kWaylandWindow = DAI_WINDOW_BACKEND(dai_wayland, "Wayland");
