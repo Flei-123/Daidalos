@@ -9,7 +9,6 @@
 // white, for the picture; the colours keep all of it, for the glow.
 
 #include "include/gathered.glsl"
-#include "include/broken_number.glsl"
 
 layout(set = 1, binding = 0) uniform sampler2D uScene;
 
@@ -24,6 +23,5 @@ void main() {
     vec3 light = texelFetch(uScene, ivec2(gl_FragCoord.xy), 0).rgb;
     // one pixel that holds no number, in one of the frames, would be a hole in the picture
     if (broken_number(light)) light = vec3(0.0);
-    float held = min(1.0, P.settings.y / max(max(light.r, max(light.g, light.b)), 1e-6));
-    outSum = vec4(light, amount_of(light) * held) * P.settings.x;
+    outSum = vec4(light, held_amount(light, P.settings.y)) * P.settings.x;
 }

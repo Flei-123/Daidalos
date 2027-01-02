@@ -5,6 +5,7 @@
 #include "rhi_vulkan_gather.hpp"
 
 #include "halton.hpp"
+#include "rhi_vulkan_denoise.hpp"
 #include "rhi_vulkan_effects.hpp"
 #include "rhi_vulkan_frame.hpp"
 
@@ -112,6 +113,14 @@ void vk_gather_camera(const dai_renderer *r, Viewpoint *camera) {
     vk_shift_picture(r, pixels, &camera->proj);
 }
 
+void vk_gather_shift(const dai_renderer *r, float shift[2]) {
+    const Spot spot = spot_of_pixel(r->gather);
+    shift[0] = spot.x / PIXEL_SPREAD;
+    shift[1] = spot.y / PIXEL_SPREAD;
+}
+
+float vk_gather_brightest(const dai_renderer *r) { return BRIGHTEST / r->exposure; }
+
 float vk_gather_share(const dai_renderer *r) {
     return vk_gathers(r) ? 1.0f / (float)r->gather.count : 1.0f;
 }
@@ -126,9 +135,10 @@ const Image *vk_gather_record(dai_renderer *r, const Image &lit) {
     run.adds = r->gather.index > 0;
     run.inputs[0] = lit.view;
     run.push.settings[0] = 1.0f / (float)r->gather.count;
-    run.push.settings[1] = BRIGHTEST / r->exposure;
+    run.push.settings[1] = vk_gather_brightest(r);
     vk_effect_run(r, run);
-    return r->gather.last() ? &sum : nullptr;
+    if (!r->gather.last()) return nullptr;
+    return vk_denoises(r) ? vk_denoise_record(r, sum) : &sum;
 }
 
 VkFormat vk_pick_sum_format(VkPhysicalDevice phys) {

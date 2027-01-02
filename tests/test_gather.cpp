@@ -200,7 +200,7 @@ void check_noise(Stage *s) {
     s->add(DAI_MESH_BOX, { 0, 0, 0 }, { 3, 3, 0.02f }, { 1, 1, 1 }, s->material(0.4f, 1));
     s->add(DAI_MESH_BOX, { 0, 0, 5 }, { 1, 1, 0.1f }, { 1, 1, 1 }, 0, 1);
     s->look({ 0, 0, 2 }, { 0, 0, 0 }, 50);
-    s->effects("reflections=on");
+    s->effects("reflections=on denoise=off");      // it is the noise that is looked at
     const auto numbered = [&](uint32_t number) {
         dai_render_noise(s->r, number);
         return s->draw(4);

@@ -95,6 +95,9 @@ typedef struct dai_effects {
     float reflection_rays;     /* per pixel and picture, 0 -> 1, up to 64: less
                                 * noise at the full price, for films           */
 
+    int   denoise;             /* dai_effect_switch: the grain of those rays is
+                                * filtered out of a gathered picture (a film) */
+
     int   bounce;              /* dai_bounce_level                             */
 
     int   spot_shadows;        /* dai_effect_switch: spots nearest the camera  */

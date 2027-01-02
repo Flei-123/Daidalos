@@ -5,6 +5,7 @@
 // them records nothing from this file but one barrier.
 
 #include "rhi_vulkan_effects.hpp"
+#include "rhi_vulkan_denoise.hpp"
 #include "rhi_vulkan_frame.hpp"
 #include "rhi_vulkan_fullscreen.hpp"
 #include "rhi_vulkan_gather.hpp"
@@ -19,6 +20,7 @@
 namespace {
 
 const uint32_t kInputs = 4;
+const VkFormat kDenoiseFormat = VK_FORMAT_R16G16B16A16_SFLOAT;     // its guide and results
 
 bool has_lens(const dai_effects &fx) { return fx.depth_of_field == DAI_EFFECT_ON || fx.night_vision > 0.0f; }
 bool has_occlusion(const dai_effects &fx) { return fx.occlusion > DAI_OCCLUSION_OFF; }
@@ -71,6 +73,10 @@ bool build_pipelines(dai_renderer *r, dai_scene_effects *e) {
         { "light_shafts.frag.spv", r->hdr_format, SCENE_AIR },
         { "gather.frag.spv", r->sum_format },
         { "gather.frag.spv", r->sum_format, 0, Blend::Sum },
+        { "gather_spread.frag.spv", r->sum_format },
+        { "gather_spread.frag.spv", r->sum_format, 0, Blend::Sum },
+        { "denoise_guide.frag.spv", kDenoiseFormat },
+        { "denoise.frag.spv", kDenoiseFormat },
         { "motion_camera.frag.spv", WAYS_FORMAT },
         { "motion_longest.frag.spv", WAYS_FORMAT },
         { "motion_longest.frag.spv", WAYS_FORMAT },
@@ -135,6 +141,10 @@ bool ensure_targets(dai_renderer *r) {
         { &dai_scene_effects::scene, has_occlusion(fx) || has_shafts(r) || has_lens(fx) || moves || vk_underwater_active(r),
           r->hdr_format, 1, one },
         { &dai_scene_effects::sum, vk_gathers(r), r->sum_format, 1, one },
+        { &dai_scene_effects::roots, vk_denoises(r), r->sum_format, 1, one },
+        { &dai_scene_effects::guide, vk_denoises(r), kDenoiseFormat, 1, one },
+        { &dai_scene_effects::calmed, vk_denoises(r), kDenoiseFormat, 1, one },
+        { &dai_scene_effects::calm, vk_denoises(r), kDenoiseFormat, 1, one },
         { &dai_scene_effects::picture, fx.antialias >= DAI_ANTIALIAS_FXAA, DAI_DISPLAY_FORMAT, 1, one },
     };
     for (const Wanted &w : wanted)
@@ -348,6 +358,7 @@ void vk_effect_run(dai_renderer *r, EffectRun run) {
 
 const Image *vk_effects_record(dai_renderer *r, const MovingThings &moving) {
     vk_color_to_sampled(r, r->hdr.image);
+    if (vk_denoises(r)) vk_denoise_collect(r, r->hdr);
     if (!vk_effects_need_depth(r)) return &r->hdr;
     dai_scene_effects *e = r->scene_effects;
     depth_layout(r, true);
@@ -398,7 +409,8 @@ void vk_effects_free_targets(dai_renderer *r) {
     dai_scene_effects *e = r->scene_effects;
     if (!e) return;
     for (Image *i : { &e->depth, &e->occlusion_raw, &e->occlusion, &e->shafts_raw, &e->shafts, &e->ways, &e->tile_ways,
-                      &e->near_ways, &e->scene, &e->sum, &e->picture, &e->history[0], &e->history[1] })
+                      &e->near_ways, &e->scene, &e->sum, &e->roots, &e->guide,
+                      &e->calmed, &e->calm, &e->picture, &e->history[0], &e->history[1] })
         free_image(r, i);
     for (Image &i : e->bloom_down) free_image(r, &i);
     for (Image &i : e->bloom_up) free_image(r, &i);
