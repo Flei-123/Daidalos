@@ -11,7 +11,9 @@ constexpr uint32_t XKB_EVDEV_OFFSET = 8;
 
 bool WaylandKeyboard::load(const char *text, size_t size) {
     if (!text || !size) return false;
-    if (!context) context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+    // The compositor's text is complete in itself. With default includes the context cannot even be
+    // created on a system without /usr/share/X11/xkb (OrientOS).
+    if (!context) context = xkb_context_new(XKB_CONTEXT_NO_DEFAULT_INCLUDES);
     if (!context) return false;
     xkb_keymap *next = xkb_keymap_new_from_buffer(context, text, strnlen(text, size),
                                                   XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);

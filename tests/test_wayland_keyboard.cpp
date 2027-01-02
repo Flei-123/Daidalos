@@ -4,6 +4,7 @@
 //   ./build/test_wayland_keyboard
 
 #include "dai_render.h"
+#include "env.hpp"
 #include "wayland_keyboard.hpp"
 #include "window_key_table.hpp"
 
@@ -24,12 +25,18 @@ void check(const char *what, uint32_t got, uint32_t want) {
     ++failed;
 }
 
+// Every place libxkbcommon looks for keyboard data.
+const char *const XKB_DATA_VARS[] = { "XKB_CONFIG_ROOT", "XKB_CONFIG_EXTRA_PATH", "XDG_CONFIG_HOME" };
+
+// Compiles the text first, then loads it on a "system" without any keyboard data, as on OrientOS.
 bool load(WaylandKeyboard &keyboard, const char *layout) {
     xkb_context *context = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
     const xkb_rule_names names = { "evdev", "pc105", layout, "", "" };
     xkb_keymap *keymap = context ? xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS) : nullptr;
     char *text = keymap ? xkb_keymap_get_as_string(keymap, XKB_KEYMAP_FORMAT_TEXT_V1) : nullptr;
+    for (const char *name : XKB_DATA_VARS) set_env(name, "/nonexistent");
     const bool ok = text && keyboard.load(text, std::strlen(text) + 1);
+    for (const char *name : XKB_DATA_VARS) unset_env(name);
     std::free(text);
     if (keymap) xkb_keymap_unref(keymap);
     if (context) xkb_context_unref(context);
