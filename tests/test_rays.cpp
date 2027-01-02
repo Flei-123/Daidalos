@@ -24,6 +24,7 @@ namespace {
 
 const dai_vec3 WHITE{ 1, 1, 1 }, RED{ 1, 0, 0 }, GREEN{ 0, 1, 0 };
 const char *const ON = "reflections=on", *const OFF = "reflections=off";
+const char *const NOISY = "reflections=on denoise=off";     // where the grain itself is looked at
 
 bool red(const Rgb &c) { return c.r > 120 && c.g < 60 && c.b < 60; }
 bool green(const Rgb &c) { return c.g > 120 && c.r < 60 && c.b < 60; }
@@ -115,9 +116,9 @@ double grain_of(Stage *s, const char *effects, uint32_t pictures = 1) {
 }
 
 void check_grain(Stage *s) {
-    const double one = grain_of(s, ON), many = grain_of(s, "reflections=on reflection_rays=16");
+    const double one = grain_of(s, NOISY), many = grain_of(s, "reflections=on reflection_rays=16 denoise=off");
     CHECK(many < one * 0.5, "16 rays per pixel leave %.1f of %.1f grain", many, one);
-    const double averaged = grain_of(s, ON, 16), longer = grain_of(s, ON, 64);
+    const double averaged = grain_of(s, NOISY, 16), longer = grain_of(s, NOISY, 64);
     CHECK(averaged < one * 0.5, "16 averaged pictures leave %.1f of %.1f grain", averaged, one);
     CHECK(longer < averaged * 0.7, "64 averaged pictures leave %.1f, 16 of them %.1f", longer, averaged);
 }
@@ -125,7 +126,7 @@ void check_grain(Stage *s) {
 // What is left of the grain has no order: a pattern shows as cloth or a grid even
 // when it is faint. How alike the grain is some pixels further, 1 = the same.
 void check_no_weave(Stage *s) {
-    rough_mirror(s, ON);
+    rough_mirror(s, NOISY);
     const Picture few = s->draw(8), many = s->draw(128);
     const uint32_t left = WIDTH / 2 - 24, top = HEIGHT / 2 - 24, side = 40, reach = 8;
     auto grain = [&](uint32_t x, uint32_t y) { return few.at(left + x, top + y).r - many.at(left + x, top + y).r; };

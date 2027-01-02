@@ -14,6 +14,7 @@ Shared code is in `include/`.
 | `occlusion.frag`, `light_shafts.frag`, `noise_blur.frag`, `surface_effects.frag`, `lens.frag` | render effects on the lit scene, before tone mapping |
 | `motion_camera.frag`, `motion_things.*`, `motion_longest.frag`, `motion_smear.frag` | motion blur: the way of each pixel, the longest around it, the smear |
 | `gather.frag` | adds a frame to a picture that is made of many |
+| `gather_spread.frag`, `denoise_guide.frag`, `denoise.frag` | how much those frames disagree, and the grain filtered out where they do (`tests/test_denoise.cpp`) |
 | `bloom_*.frag` | the glow of bright light, mixed in by `tonemap.frag` |
 | `fxaa.frag`, `temporal.frag` | edge smoothing after it: within one picture, over many frames |
 | `reflection_filter.frag` | reflection probes, blurred by roughness |

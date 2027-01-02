@@ -151,9 +151,12 @@ void check_gathered(Stage *s) {
     std::printf("[4] gathered\n");
     set_post(s);
     look_aside(s, 0);
+    // the gaps are between moments: the filter of tests/test_denoise.cpp would take them for grain
+    s->effects("denoise=off");
     const double steps = ripple_of_flight(s, 0), smooth = ripple_of_flight(s, 1);
     CHECK(steps > 0.95, "without smear the gaps between two moments are only %.2f deep", steps);
     CHECK(smooth < 0.5, "%.2f deep with it", smooth);
+    s->effects("");
 }
 
 // A post that hangs on one joint.

@@ -34,6 +34,7 @@ The Vulkan backend is `rhi_vulkan*`, the only place Vulkan types may appear
 | `dai_effects.cpp` | names, levels and defaults of the render effects (no Vulkan) |
 | `rhi_vulkan_effects.cpp`, `_antialias.cpp` | render effects between scene and overlays |
 | `rhi_vulkan_gather.cpp` | one picture out of many frames, as film gathers light (`dai_render_gather`) |
+| `rhi_vulkan_denoise.cpp` | the grain of traced rays filtered out of that picture (effects `denoise`) |
 | `rhi_vulkan_motion.cpp` | motion blur: the way of each pixel since the last frame, and its smear (`dai_render_motion`) |
 | `rhi_vulkan_readback.cpp` | finished pictures back to the CPU, several on their way at once |
 | `rhi_vulkan_fullscreen.cpp` | one fullscreen pass, used by every screen space effect |

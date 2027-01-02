@@ -109,6 +109,7 @@ test_bloom
 test_fog
 test_camera_guard
 test_gather
+test_denoise
 test_motion_blur
 test_weather
 test_film

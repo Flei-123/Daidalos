@@ -20,12 +20,15 @@ enum EffectPass { PASS_OCCLUSION, PASS_OCCLUSION_BLUR, PASS_SURFACE, PASS_LENS, 
                   PASS_TEMPORAL_RAYS, PASS_BLOOM_DOWN, PASS_BLOOM_UP, PASS_SHAFTS, PASS_SHAFTS_BLUR,
                   PASS_SURFACE_AIR, PASS_SHAFTS_AIR,                   // the same with SCENE_AIR
                   PASS_GATHER_FIRST, PASS_GATHER,                      // starts a sum, adds to it
+                  PASS_SPREAD_FIRST, PASS_SPREAD, PASS_DENOISE_GUIDE, PASS_DENOISE,   // rhi_vulkan_denoise.cpp
                   PASS_MOTION_CAMERA, PASS_MOTION_TILES, PASS_MOTION_AROUND, PASS_MOTION_SMEAR, PASS_COUNT };
 
 // Each level is half the one before. Six reach across a third of the picture.
 const uint32_t kBloomLevels = 6;
-// One per pass, and one for each step of the bloom, which repeats two of them.
-const uint32_t kEffectSlots = PASS_COUNT + 2 * kBloomLevels - 1;
+// One per pass, one for each step of the bloom, which repeats two of them, and one
+// for the second round of the denoiser.
+const uint32_t kSecondDenoiseSlot = PASS_COUNT + 2 * kBloomLevels - 1;
+const uint32_t kEffectSlots = kSecondDenoiseSlot + 1;
 
 // Push constants of all of them; `settings` and `light` mean what the shader
 // of the pass says.
@@ -43,6 +46,7 @@ struct dai_scene_effects {
     Image tile_ways, near_ways;     // the longest in each tile, and around it
     Image scene;                    // the HDR image the passes swap with r->hdr
     Image sum;                      // of the frames that make one picture (rhi_vulkan_gather.cpp)
+    Image roots, guide, calmed, calm;   // its denoiser (rhi_vulkan_denoise.cpp)
     Image picture;                  // tone mapped, before edge smoothing
     Image bloom_down[kBloomLevels], bloom_up[kBloomLevels - 1];
     Image history[2];               // smoothed pictures, this frame's and the last
