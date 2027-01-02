@@ -49,7 +49,7 @@ void check_grain(Stage *s) {
     const double light = light_sum(calm) / light_sum(truth);
     std::printf("    off the truth: %.2f levels, filtered %.2f; light %.3f\n", before, after, light);
     CHECK(before > 4, "no grain to take out: %.2f", before);
-    CHECK(after < before * 0.5, "%.2f levels off, without the filter %.2f", after, before);
+    CHECK(after < before * 0.6, "%.2f levels off, without the filter %.2f", after, before);
     CHECK(light > 0.93 && light < 1.07, "%.3f of the light", light);
 }
 

@@ -353,9 +353,12 @@ notes how much the frames of a pixel disagree by chance, less what the shift of
 the frames inside the pixel explains (`shaders/gather_spread.frag`). Afterwards a
 pixel is averaged with those whose surroundings look the same within that noise
 (`shaders/denoise.frag`). Where the frames agree there is no noise, and nothing
-is changed. It needs four frames (`samples=4`); single frames, games and pictures
-without rays are not filtered. It cannot bring back what no ray has met: where a
-bright spot is hit by one ray in hundreds, `reflection_rays` still helps.
+is changed. It needs four frames (`samples=4`); single frames, games, pictures
+without rays and pictures with rain are not filtered (rain is drawn with the
+scene, and its streaks would pass for grain). It cannot bring back what no ray has
+met: where a bright spot is hit by one ray in hundreds, `reflection_rays` still
+helps. Frames of a moving camera differ at every edge: there it smooths a little
+more than the grain.
 
 GPU time at 1920x1080 on an RTX 3060, 25.12.2026, milliseconds, `ultra` before with
 the mirrored picture on floors -> now with rays. `low`, `medium` and `high` stayed
