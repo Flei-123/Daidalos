@@ -176,7 +176,6 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     }
     const Reach reach = reach_of(pieces);
     if (pieces.empty() || !(reach.height() > 0) || !(reach.wide > 0)) return false;
-    CardDrawing drawing(reach);
     float translucency = 0;             // of the leaves: hardly any wood is seen from afar
     for (const Piece &piece : pieces) translucency = std::max(translucency, piece.skin.translucency);
     std::vector<uint8_t> color, normal;
@@ -184,6 +183,8 @@ bool make_far_card(dai_renderer *r, const dai_render_part *parts, uint32_t count
     bool drawn = false;
     float stray = 0;
     const auto draw = [&] {
+        // Made here: clearing its samples (66 MB) took a picture's time on the render thread.
+        CardDrawing drawing(reach);
         drawing.draw(pieces);
         drawing.slices(slices);
         stray = drawing.stray();

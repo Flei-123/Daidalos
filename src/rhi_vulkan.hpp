@@ -4,6 +4,7 @@
 #define DAI_RHI_VULKAN_HPP
 
 #include "cull/occlusion.hpp"
+#include "dai_range_store.hpp"
 #include "rhi_vulkan_caster_trace.hpp"
 #include "rhi_vulkan_depth.hpp"
 #include "rhi_vulkan_frames.hpp"
@@ -437,8 +438,8 @@ struct dai_renderer {
     std::vector<PendingUpload> uploads;
     TextureUploads texture_uploads;
     // What vbo and ibo hold: nothing can read graphics memory.
-    std::vector<dai_vertex> vertices;
-    std::vector<uint32_t> indices;
+    dai::RangeStore<dai_vertex> vertices;
+    dai::RangeStore<uint32_t> indices;
 
     uint32_t content_version = 0;       // of the last mesh or texture that was filled
     std::vector<MeshEntry> meshes;

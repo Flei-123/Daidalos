@@ -500,6 +500,7 @@ void record_script_error(const std::string &script, const char *phase,
 
 bool open_renderer(std::string *error);
 void release_ui();                      // game_ui.cpp: with the renderer, its textures go
+void forget_ui_run();                   // game_ui.cpp: the run ends, the renderer stays
 void close_renderer();
 // All that the things of the scene wear, and the shapes the engine makes beside them:
 // materials, baked light, glow, power, pictures. Before anything lists them.

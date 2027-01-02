@@ -36,8 +36,9 @@ void pose(const dai_renderer *r, const dai_render_instance &in, const dai_vertex
 void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, float shaft, uint32_t leaf_size, Shape *shape) {
     const MeshEntry &e = r->meshes[mesh];
     std::vector<float> at(e.vertex_count * 3);
+    const dai_vertex *vertices = r->vertices.at(e.vertex_offset);
     for (uint32_t i = 0; i < e.vertex_count; ++i) {
-        const dai_vertex &v = r->vertices[e.vertex_offset + i];
+        const dai_vertex &v = vertices[i];
         float p[3] = { v.position.x, v.position.y, v.position.z };
         if (e.shapes) vk_add_shapes(r, in.face, v.cap, p);
         else p[1] += v.cap * shaft;
@@ -45,7 +46,8 @@ void build(const dai_renderer *r, const dai_render_instance &in, uint32_t mesh, 
         std::copy_n(p, 3, &at[i * 3]);
     }
     const uint32_t count = e.index_count / 3;
-    const auto corner = [&](uint32_t triangle, int k) { return &at[r->indices[e.first_index + triangle * 3 + k] * 3]; };
+    const uint32_t *indices = r->indices.at(e.first_index);
+    const auto corner = [&](uint32_t triangle, int k) { return &at[indices[triangle * 3 + k] * 3]; };
     std::vector<Box> boxes(count);
     for (uint32_t t = 0; t < count; ++t)
         for (int k = 0; k < 3; ++k) boxes[t].add(corner(t, k));

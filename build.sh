@@ -340,6 +340,7 @@ J $CXX $FLAGS $ARCH -Iinclude tests/test_merge.cpp $LIBS -o build/test_merge
 J $CXX $FLAGS $ARCH -Iinclude tests/test_save.cpp $LIBS -o build/test_save
 J $CXX $FLAGS $ARCH -Iinclude tests/test_input.cpp $LIBS -o build/test_input
 J $CXX $FLAGS $ARCH -Iinclude tests/test_nav.cpp $LIBS -o build/test_nav
+J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_range_store.cpp -o build/test_range_store
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_occlusion.cpp src/cull/occlusion.cpp src/cull/solid_box.cpp -o build/test_occlusion
 J $CXX $FLAGS $ARCH -Iinclude -Isrc tests/test_light_merge.cpp src/light/light_merge.cpp -o build/test_light_merge
 J $CXX $FLAGS $ARCH -Isrc/game tests/test_gamepad.cpp src/game/gamepad{,_xinput,_evdev}.cpp -o build/test_gamepad

@@ -1,6 +1,7 @@
 // Models come out of the VFS, not the editor's asset layer: a shipped game has
 // no folders to mount and nothing in it ever changes.
 #include "game_state.hpp"
+#include "loading.hpp"
 
 #include "dai_material.h"
 
@@ -61,6 +62,21 @@ std::string names_in(const dai_model *m) {
     return out;
 }
 
+namespace {
+
+// A model is megabytes: read on this thread it stops the loading picture. `why`: filled when
+// it fails, the reader's last error belongs to its thread.
+void *read_model_file(const std::string &file, size_t *size, std::string *why = nullptr) {
+    void *bytes = nullptr;
+    load_beside([&] {
+        bytes = dai_vfs_read(file.c_str(), size);
+        if (!bytes && why) *why = dai_vfs_last_error();
+    });
+    return bytes;
+}
+
+}  // namespace
+
 dai_model *asset_model(const std::string &file) {
     auto it = state().models.find(file);
     if (it != state().models.end()) return it->second;
@@ -68,9 +84,10 @@ dai_model *asset_model(const std::string &file) {
     if (state().failed_assets.count(file)) return nullptr;
 
     size_t n = 0;
-    void *bytes = dai_vfs_read(file.c_str(), &n);
+    std::string why;
+    void *bytes = read_model_file(file, &n, &why);
     if (!bytes) {
-        asset_failed(file, dai_vfs_last_error());
+        asset_failed(file, why.c_str());
         return nullptr;
     }
     char err[256] = { 0 };
@@ -146,7 +163,7 @@ std::vector<dai_render_part> model_parts(const char *asset) {
 void announce_asset(const std::string &file) {
     if (state().models.count(file) || state().failed_assets.count(file)) return;
     size_t n = 0;
-    void *bytes = dai_vfs_read(file.c_str(), &n);
+    void *bytes = read_model_file(file, &n);
     if (!bytes) return;             // the load says so
     std::string base = dir_of(file);
     g_sidecar_hold.clear();

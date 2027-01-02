@@ -148,7 +148,7 @@ int dai_render_mesh_morphs(dai_renderer *r, dai_mesh mesh, uint32_t level, const
     }
     std::copy(entries.begin(), entries.end(), r->morphs.entries.begin() + e.first_morph);
     vk_upload(r, r->morphs.card, e.first_morph * sizeof(MorphEntry), entries.data(), entries.size() * sizeof(MorphEntry));
-    dai_vertex *vertices = &r->vertices[(size_t)e.vertex_offset];
+    dai_vertex *vertices = r->vertices.at((size_t)e.vertex_offset);
     for (uint32_t v = 0; v < e.vertex_count; ++v)
         vertices[v].cap = first[v + 1] > first[v] ? (float)(e.first_morph + first[v] + 1) : 0.0f;
     vk_upload(r, r->vbo, e.vertex_offset * sizeof(dai_vertex), vertices, e.vertex_count * sizeof(dai_vertex));

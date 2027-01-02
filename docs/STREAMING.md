@@ -94,6 +94,10 @@ Geometry goes to the card in portions while loading (`dai_render_uploads_step`, 
 picture carries one too), so no frame has to take a whole scene (`tests/test_upload_portions.cpp`).
 A geometry buffer that has to grow moves on the card (`vk_replace_card_buffer`): what is in it is
 never sent again and nobody waits; the old buffer is freed with the frame that copied it.
+Its CPU copy never moves either (`src/dai_range_store.hpp`): one long vector was copied as a
+whole each time it grew, 150 ms for a park. Model files are read beside, big working buffers
+(a far card's samples) are made by the worker, and a new run keeps the font atlases of the last
+(`tests/test_range_store.cpp`, `tests/test_uikit.cpp`).
 The warm-up pictures at the end of a load draw a growing part of the scene each, so that no single
 one pays for everything the card meets for the first time.
 `perf` reports each load as `loads[].longest_gap_ms` and late ticks as `slow_frames`

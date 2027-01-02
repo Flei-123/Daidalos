@@ -3,6 +3,7 @@
 #include "screen_views.hpp"
 #include "dai_hud.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace daigame {
@@ -86,20 +87,41 @@ daiui::Host host_of(GameUi &ui) {
     return host;
 }
 
+namespace {
+
+// Half of what the book of fonts holds (uikit/fonts.cpp): sizes that come and go with the
+// window must not fill it for good.
+const size_t MOST_ATLASES_KEPT = 24;
+
+// What a new UI and a new run both start from.
+void open_player_view(daiui::Context &context) {
+    const State &g = state();
+    const float w = g.view_width > 0 ? g.view_width : 1920, h = g.view_height > 0 ? g.view_height : 1080;
+    context.set_view("", w, h);
+    load_style(context);
+}
+
+// A run reads its pictures anew: their files may have changed.
+void release_pictures(GameUi &ui) {
+    for (const auto &entry : ui.pictures) {
+        const dai_texture texture = (dai_texture)entry.second.texture;
+        if (!texture) continue;
+        dai_render_texture_destroy(state().renderer, texture);
+        ui.textures.erase(std::find(ui.textures.begin(), ui.textures.end(), texture));
+    }
+    ui.pictures.clear();
+}
+
+}  // namespace
+
 GameUi &game_ui() {
     State &g = state();
     if (!g.ui) {
         g.ui = std::make_shared<GameUi>();
         g.ui->context.reset(new daiui::Context(host_of(*g.ui)));
-        const float w = g.view_width > 0 ? g.view_width : 1920, h = g.view_height > 0 ? g.view_height : 1080;
-        g.ui->context->set_view("", w, h);
-        load_ui_style();
+        open_player_view(*g.ui->context);
     }
     return *g.ui;
-}
-
-void load_ui_style() {
-    if (state().ui) load_style(*state().ui->context);
 }
 
 void load_style(daiui::Context &context) {
@@ -128,6 +150,23 @@ void ui_after_scripts(double dt) {
 }
 
 void release_ui() { state().ui.reset(); }
+
+// The font atlases stay: rasterising them again held up the first pictures of every scene.
+void forget_ui_run() {
+    GameUi *ui = state().ui.get();
+    if (!ui) return;
+    release_pictures(*ui);
+    if (ui->textures.size() > MOST_ATLASES_KEPT) {
+        release_ui();
+        return;
+    }
+    ui->context->start_over();
+    open_player_view(*ui->context);
+    ui->inbox.clear();
+    ui->keys_held = 0;
+    ui->pointer_x = ui->pointer_y = 0;
+    ui->pointer_used = ui->committed = false;
+}
 
 // Pictures and font atlases live in the renderer and go with their UI.
 GameUi::~GameUi() {

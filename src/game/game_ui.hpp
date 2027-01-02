@@ -27,7 +27,6 @@ dai_script_ui_host ui_script_host();
 // Where a UI gets words, pictures, textures and fonts.
 daiui::Host host_of(GameUi &ui);
 // The built in look and the project's assets/ui.fss.
-void load_ui_style();
 void load_style(daiui::Context &context);
 // Around the behaviours of a tick: what the player did goes in, what they declared is laid out.
 void ui_before_scripts();

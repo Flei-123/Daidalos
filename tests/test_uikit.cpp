@@ -69,6 +69,24 @@ static void test_layout() {
     }
 }
 
+// A scene change starts the UI anew. Its font atlases must not be built again: tens of ms each.
+static void test_start_over() {
+    int atlases = 0;
+    Host host;
+    host.texture = [&atlases](const uint8_t *, uint32_t, uint32_t) { return (uint32_t)++atlases; };
+    Context ui{ host };
+    ui.set_view("", 1920, 1080);
+    frame(ui, menu(0.5));
+    ui.paint("");
+    const int first = atlases;
+    ui.start_over();
+    CHECK(ui.dump().empty(), "elements survive a start over");
+    ui.set_view("", 1920, 1080);
+    frame(ui, menu(0.5));
+    CHECK(!ui.paint("").empty(), "nothing painted after a start over");
+    CHECK(atlases == first, "%d font atlases were built again", atlases - first);
+}
+
 static void test_input() {
     Context ui{ Host{} };
     ui.set_view("", 1920, 1080);
@@ -202,6 +220,7 @@ static void test_colour_is_inherited() {
 int main() {
     test_colour_is_inherited();
     test_layout();
+    test_start_over();
     test_input();
     test_modal_and_focus();
     test_errors_and_style();

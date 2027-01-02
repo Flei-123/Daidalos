@@ -297,6 +297,13 @@ void Context::clear() {
     }
 }
 
+void Context::start_over() {
+    clear();
+    d->screens.clear();
+    d->settings = Settings();
+    reset_style();
+}
+
 std::string Context::missing_glyphs(const std::string &utf8) {
     const Face &face = d->fonts.face("", 16, 1);
     std::string out;

@@ -38,8 +38,8 @@ bool grow_geometry(dai_renderer *r, size_t vertices_so_far, size_t indices_so_fa
 // The only writer of both buffers and of the copies that answer every read.
 void write_geometry(dai_renderer *r, MeshEntry &e, const dai_vertex *verts, const uint32_t *indices) {
     e.version = ++r->content_version;
-    std::copy_n(verts, e.vertex_count, r->vertices.begin() + e.vertex_offset);
-    std::copy_n(indices, e.index_count, r->indices.begin() + e.first_index);
+    std::copy_n(verts, e.vertex_count, r->vertices.at(e.vertex_offset));
+    std::copy_n(indices, e.index_count, r->indices.at(e.first_index));
     vk_upload(r, r->vbo, e.vertex_offset * sizeof(dai_vertex), verts, e.vertex_count * sizeof(dai_vertex));
     vk_upload(r, r->ibo, e.first_index * sizeof(uint32_t), indices, e.index_count * sizeof(uint32_t));
 }
@@ -89,11 +89,11 @@ dai_mesh dai_render_mesh_create(dai_renderer *r, const dai_vertex *verts, uint32
     e.vertex_offset = (int32_t)r->vertices.size();
     e.index_count = e.index_cap = icount;
     e.vertex_count = e.vertex_cap = vcount;
-    r->vertices.resize(r->vertices.size() + vcount);
-    r->indices.resize(r->indices.size() + icount);
+    r->vertices.append(vcount);
+    r->indices.append(icount);
     if (!grow_geometry(r, e.vertex_offset, e.first_index)) {
-        r->vertices.resize(e.vertex_offset);
-        r->indices.resize(e.first_index);
+        r->vertices.drop_last();
+        r->indices.drop_last();
         vk_refuse(r, "out of geometry memory");
         return DAI_MESH_BOX;
     }
@@ -135,11 +135,11 @@ int dai_render_mesh_read(dai_renderer *r, dai_mesh m, uint32_t level, dai_vertex
     if (vertex_count) *vertex_count = e.vertex_count;
     if (index_count) *index_count = e.index_count;
     if (screen_size) *screen_size = level ? r->meshes[m].lod_screen[level - 1] : 0.0f;
-    if (vertices) std::copy_n(r->vertices.begin() + e.vertex_offset, e.vertex_count, vertices);
+    if (vertices) std::copy_n(r->vertices.at(e.vertex_offset), e.vertex_count, vertices);
     if (vertices && e.shapes)       // what stands there is a place in MorphStore
         for (uint32_t v = 0; v < e.vertex_count; ++v) vertices[v].cap = 0.0f;
     if (indices)
-        std::memcpy(indices, r->indices.data() + e.first_index, (size_t)e.index_count * sizeof(uint32_t));
+        std::memcpy(indices, r->indices.at(e.first_index), (size_t)e.index_count * sizeof(uint32_t));
     return 1;
 }
 

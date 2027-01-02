@@ -216,7 +216,7 @@ void unload_run() {
     g.input.mouse_dx = g.input.mouse_dy = 0;
     g.input.mouse_buttons = 0;
     g.input.pad = PadState();
-    release_ui();               // its layers, focus and project style belong to this run
+    forget_ui_run();            // its layers, focus and project style belong to this run
     g.errors.clear();
     g.events.clear();
     g.heard.clear();

@@ -135,6 +135,8 @@ public:
     // What Host::text makes of "@key" and its placeholders.
     std::string words(const std::string &text, const Value *args) const;
     void clear();
+    // As new, but the rasterised fonts stay: building one costs tens of ms.
+    void start_over();
     // The size and texture of a picture the host knows.
     Image image(const std::string &path) const;
 
