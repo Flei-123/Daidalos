@@ -5,8 +5,10 @@
 
 namespace {
 
-// Fewer frames tell too little about how much they would disagree.
-const uint32_t FEWEST_FRAMES = 4;
+// Fewer frames tell too little about how much they would disagree: the fit in
+// denoise_guide.frag spends three of them, and what is left from four or five
+// guesses noise so wildly that small dark details get averaged away.
+const uint32_t FEWEST_FRAMES = 8;
 
 // A close look at every neighbour, then a wider one at every third of what that
 // has left: together a square of 19 pixels for the price of 74 looks. Wider

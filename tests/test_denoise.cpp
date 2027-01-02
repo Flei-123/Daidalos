@@ -73,7 +73,7 @@ void check_untouched(Stage *s) {
     std::printf("[3] nothing to go by\n");
     add_grainy_floor(s);
     const struct { const char *rays; uint32_t frames; const char *why; } cases[] = {
-        { "reflections=on", 3, "three frames" },
+        { "reflections=on", FILM_FRAMES - 1, "too few frames" },
         { "reflections=off", FILM_FRAMES, "no rays" },
     };
     for (const auto &c : cases) {
