@@ -82,11 +82,17 @@ def main():
     add_land(world)
     add_tower(world)
     add_scorch(world)
+    # the clouds of the collapse, and the great one the blow itself raises at the foot
+    world.dust_cloud("Dust", **{"emitter.wind": [1.6, 0.2, 0.5]})
+    world.dust_cloud("Surge", position=[15, 3.5, 0], **{"emitter.burst": 70, "emitter.box": [16, 2, 24], "emitter.speed": 9.0,
+                                 "emitter.spread": 95, "emitter.life": 10.0, "emitter.sizeStart": 7.0,
+                                 "emitter.sizeEnd": 17.0, "emitter.wind": [1.6, 0.2, 0.5]})
     world.add("Sun", kind="light", light="sun", rotation=[-42, -30, 0], intensity=3.5)
     world.add("Surroundings", kind="empty", props={"environment": DAYLIGHT})
     shutil.copy(os.path.join(HERE, "strike.js"), os.path.join(world.folder("scripts"), "strike.js"))
     world.add("Strike", kind="empty", script="scripts/strike.js")
     shutil.copy(os.path.join(HERE, "tower.film"), os.path.join(world.project, "tower.film"))
+    world.order("shader.build", project=PROJECT)
     world.starts_here("Cooling tower")
     world.stop()
 

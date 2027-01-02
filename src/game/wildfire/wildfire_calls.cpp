@@ -31,7 +31,7 @@ void stats(const CallArgs &, std::vector<double> *out) {
 }
 
 double crater(const CallArgs &a) {
-    return dig_crater((float)a.at(0), (float)a.at(1), (float)a.at(2), (float)a.at(3));
+    return dig_crater((float)a.at(0), (float)a.at(1), (float)a.at(2), (float)a.at(3), a.text);
 }
 
 const NumberCall NUMBERS[] = { { "fire.make", make }, { "fire.ignite", ignite }, { "land.crater", crater } };

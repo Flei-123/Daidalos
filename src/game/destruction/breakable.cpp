@@ -42,12 +42,13 @@ dai_body standing_collider(const daidestruct::Piece &p, dai_node node) {
 
 }  // namespace
 
-int make_breakable(dai_node root, float reserve, float span) {
+int make_breakable(dai_node root, float reserve, float span, dai_node dust) {
     State &g = state();
     std::vector<dai_node> children(dai_doc_children(g.doc, root, nullptr, 0));
     if (!children.empty()) dai_doc_children(g.doc, root, children.data(), (uint32_t)children.size());
 
     Structure s;
+    s.dust = dust;
     std::vector<daidestruct::Piece> shapes;
     for (dai_node child : children) {
         const dai_node_desc *record = dai_doc_peek(g.doc, child);
@@ -60,7 +61,8 @@ int make_breakable(dai_node root, float reserve, float span) {
             continue;
         }
         shapes.push_back(shape_of(child, *record));
-        s.pieces.push_back({ child, entity, standing_collider(shapes.back(), child), -1 });
+        const bool plain = record->shape == DAI_SHAPE_BOX && !record->asset[0] && !dai_scene_part_count(g.scene, entity);
+        s.pieces.push_back({ child, entity, standing_collider(shapes.back(), child), -1, plain });
     }
     daidestruct::Rules rules;
     if (reserve > 0) rules.reserve = reserve;

@@ -72,6 +72,22 @@ class ProjectBuilder:
         if nodes:
             self.send("scene.add_many", dict(project=self.project, scene=self.scene, nodes=nodes))
 
+    def dust_cloud(self, name, position=(0, 0, 0), **overrides):
+        """A switched-off emitter of thick lit dust: what `kit.breakable` copies its clouds
+        from (`{dust: node}`), or a single great cloud once a script switches it on."""
+        shutil.copy(os.path.join(ROOT, "tools", "effects", "dust_cloud.glsl"),
+                    os.path.join(self.folder("shaders"), "dust_cloud.glsl"))
+        props = {"emitter.look": "dust_cloud", "emitter.enabled": 0, "emitter.rate": 0, "emitter.burst": 4,
+                 "emitter.life": 8.0, "emitter.lifeJitter": 0.3, "emitter.speed": 3.0,
+                 "emitter.speedJitter": 0.7, "emitter.spread": 100, "emitter.gravity": 0.0,
+                 "emitter.drag": 1.1, "emitter.turbulence": 0.7, "emitter.eddySize": 4.0,
+                 "emitter.sizeStart": 5.0, "emitter.sizeEnd": 13.0, "emitter.alphaStart": 0.9,
+                 "emitter.alphaEnd": 0.0, "emitter.fadeIn": 0.05, "emitter.softness": 1.5,
+                 "emitter.colorStart": [0.62, 0.55, 0.45], "emitter.colorEnd": [0.66, 0.60, 0.52],
+                 "emitter.glow": 1.0, "emitter.warmup": 0.0, "emitter.collide": 0, "light.enabled": 0}
+        props.update(overrides)
+        self.add(name, kind="dust", position=list(position), size=[3, 1, 3], props=props)
+
     def folder(self, name):
         path = os.path.join(self.project, "assets", name)
         os.makedirs(path, exist_ok=True)

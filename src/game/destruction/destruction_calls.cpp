@@ -10,14 +10,14 @@ namespace daigame {
 namespace {
 
 double make(const CallArgs &a) {
-    return make_breakable((dai_node)(uint32_t)a.at(0), (float)a.at(1), (float)a.at(2));
+    return make_breakable((dai_node)(uint32_t)a.at(0), (float)a.at(1), (float)a.at(2), (dai_node)(uint32_t)a.at(3));
 }
 
 double hit(const CallArgs &a) {
     return hit_breakables({ (float)a.at(0), (float)a.at(1), (float)a.at(2) }, (float)a.at(3), (float)a.at(4));
 }
 
-// standing, fallen, crumbled, waiting, bodies, highest moving chunk (m)
+// standing, fallen, crumbled, waiting, bodies, highest moving chunk (m), rubble bits, dust clouds
 void stats(const CallArgs &, std::vector<double> *out) {
     const DestructionRun &run = state().run.destruction;
     double standing = 0;
@@ -30,7 +30,7 @@ void stats(const CallArgs &, std::vector<double> *out) {
             highest = std::max(highest, (double)t.position.y);
     }
     *out = { standing, (double)run.fallen, (double)run.crumbled, (double)run.waiting.size(),
-             (double)run.bodies, highest };
+             (double)run.bodies, highest, (double)run.rubble.bits.size(), (double)run.clouds };
 }
 
 const NumberCall NUMBERS[] = { { "break.make", make }, { "break.hit", hit } };

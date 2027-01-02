@@ -10,10 +10,21 @@ Any node whose children are the pieces. A piece is a box-shaped node (or model) 
 ```js
 kit.breakable.make(scene.find("Tower"), { reserve: 2.5, span: 2 });   // once
 kit.breakable.hit(x, y, z, radius, speed);                            // a blow
-kit.breakable.stats();   // { standing, fallen, crumbled, waiting, bodies, highest }
+kit.breakable.stats();   // { standing, fallen, crumbled, waiting, bodies, highest, rubble, dust }
 ```
 
 Pieces that touch hold each other; those touching the lowest level stand on the ground.
+**What a break looks like.** A piece that is a bare box (no model) is shown cracked into
+shards when it comes loose, loose bits fly off it and lie on the ground (pictures only), and
+dust rises. The dust is copied from an emitter node of yours, best a switched-off one with a
+thick shader such as `tools/effects/dust_cloud.glsl` (`ProjectBuilder.dust_cloud`):
+
+```js
+kit.breakable.make(scene.find("Tower"), { dust: scene.find("Dust") });
+```
+
+Its `emitter.burst` is what one small break raises; without a node the built-in dust is used.
+
 Every 8 ticks the structure is asked again, so a collapse runs in waves:
 
 - a piece carrying more than `reserve` times its intact load is crushed to dust,
@@ -25,8 +36,8 @@ turn to dust. A body that hits hard splits in two.
 
 ## Craters
 
-`kit.crater(x, z, radius, depth)` digs a bowl with a rim into the terrain: physics, picture
-and ground height. The files stay as they are and every run starts from them again.
+`kit.crater(x, z, radius, depth, soil)` digs a bowl with a torn rim into the terrain: physics,
+picture and ground height, with thrown earth and dust, and lays the decal material `soil` over it if named. The files stay as they are and every run starts from them again.
 
 ## Wildfire
 

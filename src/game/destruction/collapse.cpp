@@ -155,6 +155,22 @@ void shatter(size_t index, dai_vec3 velocity) {
     give_body(second);
 }
 
+// Where a chunk strikes: dust in proportion, and splinters off it.
+void land_hard(const Chunk &chunk, dai_vec3 at, float lost) {
+    const Structure &s = state().run.destruction.structures[chunk.structure];
+    const float wide = std::cbrt((float)chunk.pieces.size()) * 2.0f;
+    raise_dust(s, at, wide * 1.5f);
+    Throw t;
+    t.at = at;
+    t.spread = { wide * 0.5f, 0.4f, wide * 0.5f };
+    dai_scene_color(state().scene, s.pieces[chunk.pieces[0]].entity, &t.color);
+    t.count = (int)std::min(chunk.pieces.size(), (size_t)12);
+    t.size = 0.35f;
+    t.out = std::min(8.0f, lost * 0.7f);
+    t.up = t.out * 0.6f;
+    throw_rubble(t);
+}
+
 void feel_impacts() {
     DestructionRun &run = state().run.destruction;
     bool shattered = false;
@@ -170,7 +186,7 @@ void feel_impacts() {
         if (lost < SHATTERS_AT) continue;
         dai_transform t{};
         dai_body_get(state().world, chunk.body, &t);
-        game_burst("dust", t.position);
+        land_hard(chunk, t.position, lost);
         game_shake(std::min(0.4f, lost * 0.03f), 12);
         if (!shattered && chunk.pieces.size() > SHATTERS_ABOVE && run.bodies + BODIES_KEPT_FREE < MOST_BODIES) {
             shatter(c, velocity);
@@ -181,8 +197,9 @@ void feel_impacts() {
 
 }  // namespace
 
-void update_destruction() {
+void update_destruction(double dt) {
     DestructionRun &run = state().run.destruction;
+    update_rubble((float)dt);
     if (run.structures.empty()) return;
     if (++run.ticks % JUDGE_EVERY == 0)
         for (size_t i = 0; i < run.structures.size(); ++i)

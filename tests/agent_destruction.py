@@ -49,6 +49,8 @@ def destruction_checks(dai, check):
     check(whole["standing"] == PIECES and whole["fallen"] == 0, "the tower stands before the hit: %s" % whole)
     check(tower["standing"] < PIECES / 4, "the hit brings it down: %s" % tower)
     check(tower["fallen"] > PIECES / 4, "in chunks, not only as dust: %s" % tower)
+    check(tower["rubble"] > 500 and tower["dust"] > 30, "it breaks into rubble under clouds of dust: %s" % tower)
+    check(whole["rubble"] == 0 and whole["dust"] == 0, "none of that before the hit: %s" % whole)
     check(fire["burning"] + fire["burnt"] > 60, "the fire spreads: %s" % fire)
     check(run(dai, project)[1] == [tower, fire], "and the same happens on a second run")
     check(tower["highest"] < 5, "nothing is left hanging or flying: %s" % tower)
