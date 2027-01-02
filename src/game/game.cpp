@@ -123,7 +123,7 @@ void after_physics(double dt) {
     if (dai_doc_sync_apply(g.sync) != 0) g.sync_changed = true;
     ride_carry();
     ride_settle();
-    update_destruction();
+    update_destruction(dt);
     update_wildfires();
     update_land(dt);
     g.times.sync += since_ms(&mark);
@@ -235,6 +235,7 @@ void unload_run() {
     release_screens();
     release_dive_sound();
     release_parts();
+    release_rubble_meshes();
     g.still = StillPicture();
     g.run = Run();
 }

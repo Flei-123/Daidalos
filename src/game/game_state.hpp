@@ -481,6 +481,10 @@ void expect_emitters();                 // as early as possible: the pictures of
 void start_emitters();                  // after loading: those with a warmup have been going for a while
 void release_emitters();                // a new run begins with clear air and the same eddies
 void update_emitters(double dt);        // once per tick, moves all particles
+// A cloud of dust about `size` metres wide. `like` is an emitter node to copy (its burst,
+// its look) or 0 for the built-in dust; `count` 0 takes its own burst. `variety` keeps
+// two clouds from looking alike.
+void puff_dust(dai_node like, dai_vec3 at, float size, uint32_t count, uint32_t variety);
 void release_blockouts();
 
 void open_audio();

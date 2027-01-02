@@ -5,6 +5,8 @@
 #include "loading.hpp"
 #include "effects/effect_shaders.hpp"
 
+#include "dai_emitter_presets.h"
+
 #include <algorithm>
 #include <cstring>
 
@@ -166,6 +168,25 @@ void update_emitters(double dt) {
     if (g.emitters_seen_at != dai_doc_revision(g.doc)) look_for_emitters();
     if (!g.emitters.empty()) follow_all();
     if (g.particles) dai_particles_update(g.particles, (float)dt);
+}
+
+void puff_dust(dai_node like, dai_vec3 at, float size, uint32_t count, uint32_t variety) {
+    State &g = state();
+    if (!g.feel.particles) return;
+    dai_node_desc r{};
+    // a template is usually switched off, so what counts is that it names a look
+    if (like == DAI_INVALID_NODE || dai_doc_get(g.doc, like, &r) != DAI_OK || !r.emitter_look[0]) {
+        r = dai_node_desc{};
+        const float wide = std::max(size, 0.5f);
+        dai_emitter_preset_apply(*dai_emitter_preset_named("dust"), { wide, wide * 0.5f, wide }, &r);
+        r.emitter_burst = 4;
+        r.emitter_alpha_start = 0.5f;
+        like = DAI_INVALID_NODE;
+    }
+    dai_emitter_desc d = describe(like, r);
+    d.turn = { 0, 0, 0, 1 };
+    d.seed += variety * 2654435761u;
+    dai_particles_burst_at(particles(), &d, at, count ? count : (uint32_t)std::max(r.emitter_burst, 1));
 }
 
 void release_emitters() {
