@@ -108,7 +108,6 @@ void kb_key(void *data, wl_keyboard *, uint32_t, uint32_t, uint32_t key, uint32_
     const uint32_t keysym = w->layout.keysym(key);
     w->keys.set(keysym, down);
     if (down) push_text(w, w->layout.character(key));
-    if (down && keysym == DAI_KEY_ESCAPE) w->open = false;
 }
 void kb_modifiers(void *data, wl_keyboard *, uint32_t, uint32_t depressed, uint32_t latched,
                   uint32_t locked, uint32_t group) {

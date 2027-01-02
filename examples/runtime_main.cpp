@@ -224,20 +224,25 @@ bool handle_escape(dai_window *win, bool *was_down) {
 
 // A game with a menu of its own (paused() in a behaviour) keeps the mouse while it is played. In the menu the
 // pointer of the system is shown and free to leave the window: nothing in the game draws one. Whoever leaves the window
-// while playing finds the menu open, and any click into the picture takes the mouse again.
+// while playing finds the menu open, and any click into the picture takes the mouse again. Only a mouse that was
+// held can be lost: a window system without capture (the Wayland backend) would otherwise pause every game at once.
 void keep_mouse(dai_window *win, bool *was_open) {
+    static bool had_mouse = false;
     const bool open = daigame::in_menu(), resumed = *was_open && !open;
     *was_open = open;
     if (open) {
         dai_window_mouse_capture(win, 0);
         return;
     }
-    if (dai_window_mouse_captured(win)) return;
+    if (dai_window_mouse_captured(win)) {
+        had_mouse = true;
+        return;
+    }
     if (resumed) {
         dai_window_mouse_capture(win, 1);
         return;
     }
-    daigame::ask_to_pause();
+    if (had_mouse) daigame::ask_to_pause();
     uint32_t buttons = 0;
     dai_window_mouse(win, nullptr, nullptr, &buttons);
     if (buttons) dai_window_mouse_capture(win, 1);
